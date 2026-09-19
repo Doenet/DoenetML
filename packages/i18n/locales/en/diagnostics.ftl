@@ -135,6 +135,10 @@ pretzel-indices-repeated = Ignoring indices specified for pretzel as some indice
 
 pretzel-circuit-first-index = Ignoring indices specified for pretzel in circuit mode as the first index must be 1.
 
+parsons-indices-count-mismatch = Ignoring indices specified for parsons as number of indices doesn't match number of block children.
+
+parsons-indices-repeated = Ignoring indices specified for parsons as some indices are repeated.
+
 ## `<shuffle>` and `<sort>`
 
 # $component is `shuffle` or `sort`. These two components accept the same
@@ -903,6 +907,10 @@ pretzel-problem-copy-not-supported = A `<problem>` that copies or extends anothe
 pretzel-extend-changes-ignored = A `<pretzel>` that extends another shows the same problems in the same mode, so the problems or `mode` given to it are ignored. To add problems or change the mode, use `copy` instead of `extend`.
 
 pretzel-circuit-first-problem-distractor = Invalid pretzel: in mode="circuit", the first `<problem>` cannot be a distractor.
+
+parsons-no-blocks = A `<parsons>` has no `<block>` children, so there is nothing for the reader to arrange.
+
+parsons-all-distractors = Every `<block>` in the `<parsons>` is a distractor, so the only correct solution is to leave them all unused.
 
 ## Attribute values
 
