@@ -247,7 +247,6 @@
         "stickyGroup",
         "pretzel",
         "parsons",
-        "block",
         "cascade",
         "page",
         "pointList",
@@ -4127,9 +4126,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -5138,9 +5134,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -6147,9 +6140,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -8111,9 +8101,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -40370,9 +40357,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -41728,9 +41712,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -42973,9 +42954,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -43954,9 +43932,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -44919,9 +44894,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -45896,9 +45868,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -60622,9 +60591,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -61854,9 +61820,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -63090,9 +63053,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -64322,9 +64282,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -65565,9 +65522,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -66797,9 +66751,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -68040,9 +67991,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -69279,9 +69227,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -70522,9 +70467,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -71763,9 +71705,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -72995,9 +72934,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -74231,9 +74167,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -75463,9 +75396,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -76699,9 +76629,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -77931,9 +77858,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -79167,9 +79091,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -80393,9 +80314,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -81610,9 +81528,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -82850,9 +82765,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -84573,9 +84485,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -91976,9 +91885,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -93149,9 +93055,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -94083,9 +93986,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -95096,9 +94996,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -96048,9 +95945,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -96923,9 +96817,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -97830,9 +97721,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -100036,9 +99924,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -100817,9 +100702,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -101729,9 +101611,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -106356,6 +106235,7 @@
                         "award",
                         "bestFitLine",
                         "bezierControls",
+                        "block",
                         "callAction",
                         "case",
                         "cellBlock",
@@ -106391,6 +106271,7 @@
                         "option",
                         "orbitalDiagram",
                         "parabola",
+                        "parsons",
                         "pegboard",
                         "periodicSet",
                         "piecewiseFunction",
@@ -107152,6 +107033,9 @@
                     "ref": "pretzel"
                 },
                 {
+                    "ref": "parsons"
+                },
+                {
                     "ref": "cascade"
                 },
                 {
@@ -107228,6 +107112,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -109359,9 +109246,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -127775,9 +127659,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -134241,9 +134122,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -136576,9 +136454,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -138554,9 +138429,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -139362,9 +139234,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -140280,9 +140149,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -140359,6 +140225,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -141278,9 +141147,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -141357,6 +141223,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -144841,9 +144710,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -144917,6 +144783,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -147046,9 +146915,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -147125,6 +146991,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -150617,9 +150486,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -153011,9 +152877,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -155264,9 +155127,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -156132,9 +155992,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -157016,9 +156873,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -158455,9 +158309,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -159919,9 +159770,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -159998,6 +159846,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -160829,9 +160680,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -161693,9 +161541,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -161763,6 +161608,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -163130,9 +162978,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -164906,9 +164751,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -164985,6 +164827,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -165922,9 +165767,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -166851,9 +166693,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -166930,6 +166769,9 @@
                 },
                 {
                     "ref": "description"
+                },
+                {
+                    "ref": "block"
                 },
                 {
                     "ref": "shortDescription"
@@ -169625,9 +169467,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -173075,9 +172914,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -178991,9 +178827,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -179866,9 +179699,6 @@
                 },
                 {
                     "ref": "parsons"
-                },
-                {
-                    "ref": "block"
                 },
                 {
                     "ref": "cascade"
@@ -180874,6 +180704,12 @@
                         "string"
                     ]
                 },
+                "copyWithState": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
                 "weight": {
                     "optional": true,
                     "type": [
@@ -180927,12 +180763,6 @@
                         "string"
                     ]
                 },
-                "submitLabelNoCorrectness": {
-                    "optional": true,
-                    "type": [
-                        "string"
-                    ]
-                },
                 "displayDigitsForResponses": {
                     "optional": true,
                     "type": [
@@ -180978,6 +180808,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -181070,13 +180903,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "maxNumAttempts",
-                    "type": "integer",
-                    "isArray": false,
-                    "description": "Maximum number of times the response can be submitted.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "disableAfterCorrect",
                     "type": "boolean",
                     "isArray": false,
@@ -181139,13 +180965,7 @@
                     "name": "submitLabel",
                     "type": "text",
                     "isArray": false,
-                    "description": "Label for the submit button when correctness is shown."
-                },
-                {
-                    "name": "submitLabelNoCorrectness",
-                    "type": "text",
-                    "isArray": false,
-                    "description": "Label for the submit button when correctness is not shown."
+                    "description": "Label for the submit button: “Check Work” by default when correctness is shown, “Submit Response” when it is not."
                 },
                 {
                     "name": "showCorrectness",
@@ -181184,6 +181004,12 @@
                     "description": "Total number of times a response has been submitted."
                 },
                 {
+                    "name": "maxNumAttempts",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "Maximum number of times the response can be submitted: the smaller of the `maxNumAttempts` attribute and any limit the hosting page sets."
+                },
+                {
                     "name": "numAttemptsLeft",
                     "type": "integer",
                     "isArray": false,
@@ -181212,6 +181038,26 @@
                     "type": "text",
                     "isArray": false,
                     "description": "Heading of the area holding the blocks not used in the solution."
+                },
+                {
+                    "name": "numSubmittedResponses",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The number of blocks in the most recently submitted solution."
+                },
+                {
+                    "name": "submittedResponses",
+                    "type": "integer",
+                    "isArray": true,
+                    "description": "The indices of the blocks in the most recently submitted solution, counting from 1, from top to bottom.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "integer",
+                            "numDimensions": 1
+                        }
+                    ]
                 },
                 {
                     "name": "shortDescription",
@@ -181248,26 +181094,6 @@
                     "type": "integer",
                     "isArray": true,
                     "description": "The indices of the blocks currently in the solution area, counting from 1, from top to bottom.",
-                    "numDimensions": 1,
-                    "indexedArrayDescription": [
-                        {
-                            "isArray": true,
-                            "type": "integer",
-                            "numDimensions": 1
-                        }
-                    ]
-                },
-                {
-                    "name": "numSubmittedResponses",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "The number of blocks in the most recently submitted solution."
-                },
-                {
-                    "name": "submittedResponses",
-                    "type": "integer",
-                    "isArray": true,
-                    "description": "The indices of the blocks in the most recently submitted solution, counting from 1, from top to bottom.",
                     "numDimensions": 1,
                     "indexedArrayDescription": [
                         {
@@ -181337,6 +181163,12 @@
                     ]
                 },
                 "copy": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copyWithState": {
                     "optional": true,
                     "type": [
                         "string"
@@ -181542,6 +181374,12 @@
                 },
                 {
                     "ref": "alert"
+                },
+                {
+                    "ref": "delete"
+                },
+                {
+                    "ref": "insert"
                 },
                 {
                     "ref": "q"
@@ -181751,6 +181589,9 @@
                     "ref": "mathList"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "tupleList"
                 },
                 {
@@ -181872,6 +181713,9 @@
                 },
                 {
                     "ref": "column"
+                },
+                {
+                    "ref": "col"
                 },
                 {
                     "ref": "cellBlock"
@@ -182072,10 +181916,10 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
+                    "ref": "cascade"
                 },
                 {
-                    "ref": "cascade"
+                    "ref": "page"
                 },
                 {
                     "ref": "pointList"
@@ -183026,9 +182870,6 @@
                     "ref": "parsons"
                 },
                 {
-                    "ref": "block"
-                },
-                {
                     "ref": "cascade"
                 },
                 {
@@ -183923,6 +183764,9 @@
                 },
                 {
                     "ref": "pretzel"
+                },
+                {
+                    "ref": "parsons"
                 },
                 {
                     "ref": "cascade"
