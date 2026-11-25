@@ -1066,6 +1066,16 @@ const curveReaders: Record<string, Reader> = {
 };
 
 /**
+ * The flags that hold an element, a 0/1 prop of every type (ADR 0087): read
+ * on any type the core built with them. A flag the core has no value for
+ * (a component it made, not one written) is not set.
+ */
+const HOLD_READERS: Record<string, Reader> = {
+    fixed: (g) => g("fixed") === 1,
+    fixLocation: (g) => g("fixLocation") === 1,
+};
+
+/**
  * JavaScript-core state variable name -> reader over the cells core's props,
  * per component type.
  */
@@ -2401,7 +2411,7 @@ export async function createTestCoreCells({
             const e = errorShownBy(idx);
             if (e !== null) throw errorGap(e);
         }
-        const reader = STATE[componentType]?.[name];
+        const reader = STATE[componentType]?.[name] ?? HOLD_READERS[name];
         if (!reader)
             throw new CellsCoreGap(
                 `state variable \`${componentType}.${name}\``,
@@ -2447,7 +2457,8 @@ export async function createTestCoreCells({
                 has(_target, name) {
                     return (
                         typeof name === "string" &&
-                        STATE[componentType]?.[name] !== undefined
+                        (STATE[componentType]?.[name] ?? HOLD_READERS[name]) !==
+                            undefined
                     );
                 },
                 ownKeys() {
