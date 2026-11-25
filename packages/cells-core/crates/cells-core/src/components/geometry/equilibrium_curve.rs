@@ -3,7 +3,7 @@
 //! (ADR 0049). A renderer draws it solid when stable and dashed when not;
 //! with `switchable`, a click switches it.
 
-use super::curve::{self as plain, plan_curve};
+use super::curve::{self as plain, constrain_target as curve_target, plan_curve};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -26,6 +26,12 @@ component! {
         parametric: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
         samplesX: by_planner { rendered, sampled: parametric },
+        functionExpr: by_planner,
+        variable: by_planner,
+        domainMin: by_planner,
+        domainMax: by_planner,
+        domainMinClosed: by_planner,
+        domainMaxClosed: by_planner,
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
     }
@@ -41,6 +47,8 @@ component! {
     // Whether a click switches it: read by the renderer from the
     // literal attribute.
     presentation { switchable }
+    // As a curve's (ADR 0087).
+    constrain_target { by_element: curve_target }
     attributes {
         through: Points,
         parMin: Scalar,
@@ -57,8 +65,8 @@ component! {
 // Planned as a curve, whose table and attributes it starts with.
 const _: () = {
     assert!(
-        Props::AT.samplesX == plain::Props::AT.samplesX
-            && Props::AT.stable == plain::Props::AT.samplesX + 1,
+        Props::AT.domainMaxClosed == plain::Props::AT.domainMaxClosed
+            && Props::AT.stable == plain::Props::AT.domainMaxClosed + 1,
         "an equilibrium curve's props must start as a curve's"
     );
     assert!(

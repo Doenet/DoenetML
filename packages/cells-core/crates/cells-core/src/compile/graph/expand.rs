@@ -332,8 +332,14 @@ impl<'c> Stamp<'c> {
                         let hide = self.slot(Comp::Made(pt), hide);
                         self.set(hide, Def::Const(Some(0.0)));
                     }
-                    // Unconstrained and draggable (ADR 0080, ADR 0070).
-                    for (name, v) in [("constraintUsed", 0.0), ("draggable", 1.0)] {
+                    // Unconstrained, draggable and not held (ADR 0080, ADR
+                    // 0070, ADR 0087).
+                    for (name, v) in [
+                        ("constraintUsed", 0.0),
+                        ("draggable", 1.0),
+                        ("fixed", 0.0),
+                        ("fixLocation", 0.0),
+                    ] {
                         if let Some(i) = ty.prop_index(name) {
                             let s = self.slot(Comp::Made(pt), i);
                             self.set(s, Def::Const(Some(v)));
@@ -359,26 +365,31 @@ impl<'c> Stamp<'c> {
         self.elem_children.insert((t, e), kids);
     }
 
-    /// The holds: every port of a held element is held by its flags, and
-    /// one whose source aliases another element's port is a copy of it
-    /// instead, a cell of its own, the first such of its target and flags,
-    /// which the others held alike alias in turn. A port aliasing its own
-    /// element, a value no component holds, or an element held by the
-    /// same flags keeps its alias; a later source's alias that would not
-    /// is a copy.
+    /// The holds: every port of a held element is held by its flags but
+    /// those that spare it (ADR 0087), and one whose source aliases
+    /// another element's port is a copy of it instead, a cell of its own,
+    /// the first such of its target and flags, which the others held alike
+    /// alias in turn. A port aliasing its own element, a value no
+    /// component holds, or an element held by the same flags keeps its
+    /// alias; a later source's alias that would not is a copy.
     pub(super) fn holds(&mut self) {
-        let mut flags_of: FxMap<(TemplateId, ElemId), Vec<GraphNode>> = FxMap::default();
-        // The need of each flag's walk, by element, in its flags' order.
-        let mut flag_needs: FxMap<(TemplateId, ElemId), Vec<Option<u32>>> = FxMap::default();
+        // Per held element: each flag (an own flag's port through its
+        // aliases, so two elements reading one cell are held alike), the
+        // need of its walk, and the table ports it spares.
+        type Flags = Vec<(GraphNode, Option<u32>, Vec<u16>)>;
+        let mut held_by: FxMap<(TemplateId, ElemId), Flags> = FxMap::default();
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
-            let flags = match &self.c.plans.templates[t.index()].plan(e).hold {
-                Hold::Off => continue,
-                Hold::Always => vec![(self.constant(1.0), None)],
-                Hold::While(refs) => refs
-                    .iter()
-                    .map(|&p| {
+            let hold = &self.c.plans.templates[t.index()].plan(e).hold;
+            if hold.is_off() {
+                continue;
+            }
+            let mut flags: Flags = Vec::with_capacity(hold.0.len());
+            for by in hold.0.clone() {
+                let (flag, need) = match by.flag {
+                    HoldFlag::Always => (self.constant(1.0), None),
+                    HoldFlag::Ref(p) => {
                         let (flags, _) = self.resolve_ref(p, t, Some(1));
                         let need = self.need;
                         if flags.len() != 1 {
@@ -391,21 +402,49 @@ impl<'c> Stamp<'c> {
                         }
                         let flag = flags.first().copied().flatten();
                         (self.or_missing(flag), need)
-                    })
-                    .collect(),
-            };
-            flag_needs.insert((t, e), flags.iter().map(|f| f.1).collect());
-            flags_of.insert((t, e), flags.into_iter().map(|f| f.0).collect());
+                    }
+                    HoldFlag::Own(port) => {
+                        let mut n = self.g.port(t, e, port.index());
+                        while let Def::Alias(target) = self.g.defs[n.index()] {
+                            n = target;
+                        }
+                        // A flag that is a constant where it is defined (a
+                        // copy's, reading its referent's) holds always or
+                        // never, as the referent's does.
+                        match self.g.defs[n.index()] {
+                            Def::Const(Some(v)) if v == 0.0 || v.is_nan() => continue,
+                            Def::Const(Some(_)) => (self.constant(1.0), None),
+                            _ => (n, None),
+                        }
+                    }
+                };
+                flags.push((flag, need, by.spares));
+            }
+            if !flags.is_empty() {
+                held_by.insert((t, e), flags);
+            }
         }
-        if flags_of.is_empty() {
+        if held_by.is_empty() {
             return;
         }
+        let flags_of: FxMap<(TemplateId, ElemId), Vec<GraphNode>> = held_by
+            .iter()
+            .map(|(&k, fs)| (k, fs.iter().map(|f| f.0).collect()))
+            .collect();
+        // The flags that hold port `pi` of element `comp`.
+        let flags_at = |comp: &(TemplateId, ElemId), pi: usize| -> Vec<(GraphNode, Option<u32>)> {
+            held_by[comp]
+                .iter()
+                .filter(|(_, _, spares)| !spares.contains(&(pi as u16)))
+                .map(|&(f, need, _)| (f, need))
+                .collect()
+        };
         // Every held port, in the order a build numbers their
         // slots.
-        let mut held: Vec<(GraphNode, (TemplateId, ElemId))> = Vec::new();
-        for &(t, e) in flags_of.keys() {
+        let mut held: Vec<(GraphNode, (TemplateId, ElemId), usize)> = Vec::new();
+        for &(t, e) in held_by.keys() {
             for pi in 0..self.g.n_ports[t.index()][e.index()] as usize {
-                held.push((self.g.port(t, e, pi), (t, e)));
+                held.push((self.g.port(t, e, pi), (t, e), pi));
             }
         }
         held.sort();
@@ -422,11 +461,15 @@ impl<'c> Stamp<'c> {
         };
         let copy = |target| Def::Op(GraphOp::Spec(OpSpec::Copy), vec![target]);
         let mut copies: FxMap<(GraphNode, Vec<GraphNode>), GraphNode> = FxMap::default();
-        for (s, comp) in held {
+        for (s, comp, pi) in held {
+            let flags = flags_at(&comp, pi);
+            if flags.is_empty() {
+                continue;
+            }
             if let Def::Alias(target) = self.g.defs[s.index()]
                 && !own(self, comp, target)
             {
-                let key = (target, flags_of[&comp].clone());
+                let key = (target, flags.iter().map(|f| f.0).collect());
                 let def = match copies.get(&key) {
                     // The cell another element held alike copies it to.
                     Some(&first) => Def::Alias(first),
@@ -437,7 +480,7 @@ impl<'c> Stamp<'c> {
                 };
                 self.set(s, def);
             }
-            for (&f, &need) in flags_of[&comp].iter().zip(&flag_needs[&comp]) {
+            for (f, need) in flags {
                 self.g.holds.push((s, f));
                 if let Some(k) = need {
                     self.g.read_needs.insert((s, f), k);
@@ -448,10 +491,13 @@ impl<'c> Stamp<'c> {
             let (s, Def::Alias(target)) = self.g.later[i] else {
                 continue;
             };
-            let Some((Comp::Elem(t, e), _)) = self.comp_of(s) else {
+            let Some((Comp::Elem(t, e), pi)) = self.comp_of(s) else {
                 continue;
             };
-            if flags_of.contains_key(&(t, e)) && !own(self, (t, e), target) {
+            if held_by.contains_key(&(t, e))
+                && !flags_at(&(t, e), pi).is_empty()
+                && !own(self, (t, e), target)
+            {
                 self.g.later[i].1 = copy(target);
             }
         }

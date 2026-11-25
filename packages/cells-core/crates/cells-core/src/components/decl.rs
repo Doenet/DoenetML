@@ -339,7 +339,23 @@ pub enum ConstrainTarget {
         /// the whole line (a `<parabola>`).
         function: bool,
     },
+    /// Decided per element, by what its record says it is (ADR 0087): a
+    /// `<curve>` that is a function's graph is ridden as the function, a
+    /// parametric or Bézier one refused. The function returns the target
+    /// the element is, or why it is none.
+    ByElement(ByElementTarget),
 }
+
+/// What a `<constrainTo>` naming an element of a type whose target is
+/// decided per element makes of it, from the element's record
+/// ([`ConstrainTarget::ByElement`]): never itself `ByElement`.
+#[derive(Debug, Clone, Copy)]
+pub struct ByElementTarget(
+    pub(crate)  fn(
+        &mut crate::compile::api::PlanCtx<'_, '_>,
+        &crate::compile::api::Record,
+    ) -> crate::error::Result<ConstrainTarget>,
+);
 
 /// The props of a function of one variable (ADR 0049) besides its
 /// expression: the math cell holding its variable, and its domain's lower
@@ -1144,7 +1160,20 @@ pub enum PropFrom {
     /// the reader takes it from the nearest referent that gives it. A
     /// value's `hide` is planned the same way (ADR 0071).
     Display,
+    /// A flag that holds the element, `fixed` or `fixLocation`
+    /// ([`HOLD_PROPS`]), which every type has, last in its table: planned
+    /// by the compile for every element, whatever its planner, after the
+    /// planner runs (ADR 0087). Its own attribute, else the nearest
+    /// container's, else the referent's of a copy, else a value of its own,
+    /// 0 to start; the element's hold reads it.
+    Hold,
 }
+
+/// The flags every type has, last in its table, in this order
+/// ([`PropFrom::Hold`], ADR 0087): `fixed`, which holds every cell of the
+/// element but itself, and `fixLocation`, which holds a located element's
+/// location.
+pub const HOLD_PROPS: [&str; 2] = ["fixed", "fixLocation"];
 
 /// A set of components around an element, described at compile time and
 /// materialized by the build. Each reaches through containers, repeats and

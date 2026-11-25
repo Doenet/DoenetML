@@ -120,7 +120,7 @@ pub(crate) mod error {
         /// document: no props; its DAST node names its diagnostic. Made by
         /// the build, never by a tag.
         tags: ["_error"],
-        flags: [internal, owned],
+        flags: [internal, owned, bare],
         roles: [Refused],
     }
 }

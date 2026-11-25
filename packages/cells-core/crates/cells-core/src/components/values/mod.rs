@@ -715,7 +715,7 @@ pub mod tuple {
 
     // One entry for each of the `MAX_TUPLE` a tuple holds.
     const _: () = assert!(
-        PROPS.len() == 1 + MAX_TUPLE,
+        PROPS_LEN == 1 + MAX_TUPLE,
         "a tuple holds MAX_TUPLE entries"
     );
 

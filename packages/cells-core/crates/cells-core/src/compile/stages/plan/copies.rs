@@ -170,8 +170,15 @@ impl<'a> Planning<'a> {
         let extend = self.tables[t.index()].plans[e.index()]
             .extend
             .expect("a bare copy extends");
-        let mut props: Vec<Source> = (0..component_type.prop_defs().len())
-            .map(|i| Source::port_of(extend, i))
+        // The flags that hold it are planned after, by name (ADR 0087).
+        let mut props: Vec<Source> = component_type
+            .prop_defs()
+            .iter()
+            .enumerate()
+            .map(|(i, d)| match d.from {
+                PropFrom::Hold => Source::absent(),
+                _ => Source::port_of(extend, i),
+            })
             .collect();
         mark_aggregates(component_type, &mut props);
         let plan = &mut self.tables[t.index()].plans[e.index()];

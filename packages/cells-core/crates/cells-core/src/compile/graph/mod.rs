@@ -957,6 +957,12 @@ impl<'c> Stamp<'c> {
             if reactive {
                 let n = Role::Case.ty().prop_defs().len();
                 let case = self.make(Role::Case.ty(), t, n, MadeKind::Case);
+                // The flags that hold it: nothing holds a made case (ADR
+                // 0087).
+                for k in 0..crate::components::HOLD_PROPS.len() {
+                    let flag = self.slot(Comp::Made(case), Role::Case.ty().hold_prop(k));
+                    self.set(flag, Def::Const(Some(0.0)));
+                }
                 // `active`: whether the choice is this case's position.
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active = self.slot(Comp::Made(case), active);
@@ -1135,7 +1141,7 @@ impl<'c> Stamp<'c> {
         if self.g.list_copies.contains_key(&(t, e)) {
             return;
         }
-        self.share_math = !c.plans.expr_class.is_empty() && matches!(plan.hold, Hold::Off);
+        self.share_math = !c.plans.expr_class.is_empty() && plan.hold.is_off();
         for (pi, src) in plan.props.iter().enumerate() {
             let from = self.g.port(t, e, pi);
             // What the cell holds is the port's type (ADR 0032).

@@ -8,7 +8,7 @@ pub(crate) use super::ir::record::{
     ChildValue, ListPiece, Member, PieceFrag, PointAttr, Record, ValueChildren,
 };
 pub(crate) use super::ir::{
-    Arg, Attr, DefaultPoint, DrawOn, ElemWiring, Flow, GivenId, GivenPoint, Leaf, MathText,
+    Absent, Arg, Attr, DefaultPoint, DrawOn, ElemWiring, Flow, GivenId, GivenPoint, Leaf, MathText,
     NO_VALUE, Param, ParsedMath, Port, ScopeConst, Source, Wire,
 };
 pub(crate) use super::read::ValueKind;

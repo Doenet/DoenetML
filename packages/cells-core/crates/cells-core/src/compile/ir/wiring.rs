@@ -242,6 +242,25 @@ pub(crate) struct ElemWiring {
     draw_on: Option<DrawOn>,
 }
 
+/// A plan's value that can be absent: what a table's flags that hold the
+/// element are until the compile plans them (ADR 0087).
+pub(crate) trait Absent {
+    /// Nothing planned.
+    fn absent() -> Self;
+}
+
+impl Absent for Source {
+    fn absent() -> Self {
+        Source::absent()
+    }
+}
+
+impl Absent for Wire {
+    fn absent() -> Self {
+        Wire::absent()
+    }
+}
+
 /// The props of an element planned from its type's table, one per table
 /// prop by its port.
 pub(crate) struct TableProps(Vec<Option<Source>>);
@@ -291,10 +310,16 @@ impl ElemWiring {
     /// Wiring for an element of `component_type`, one public port per prop
     /// in its table, each set by its name (`Props::PORTS`).
     pub(crate) fn of(component_type: ComponentType) -> Self {
-        let n_table = component_type.prop_defs().len();
+        // The flags that hold the element are the compile's to plan, after
+        // the planner (ADR 0087): absent until then.
+        let props = component_type
+            .prop_defs()
+            .iter()
+            .map(|d| (d.from == PropFrom::Hold).then(Source::absent))
+            .collect();
         ElemWiring {
             component_type,
-            props: vec![None; n_table],
+            props,
             n_points: 0,
             own_entry: None,
             given: HashMap::new(),
@@ -548,7 +573,9 @@ impl ElemWiring {
                 PropFrom::Computed { .. } | PropFrom::Aggregate(_) => {
                     Some(Wire::from_table(ty, Port::table(i)).source)
                 }
-                PropFrom::Anchor { .. } | PropFrom::Display => Some(Source::absent()),
+                PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold => {
+                    Some(Source::absent())
+                }
                 PropFrom::ListLen => Some(Source::constant(self.n_points as f64)),
                 _ => None,
             };

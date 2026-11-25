@@ -226,7 +226,10 @@ fn an_interval_list_holds_intervals() {
     );
     assert_eq!(text(&doc, "p"), "(1, 2), [3, 4], [0, 1), (5, 6]");
     assert_eq!(doc.value("l", "numComponents"), Some(4.0));
-    let entry = |k: usize| doc.math_ast(doc.comp_cells(doc.resolve_path("l").unwrap())[k]);
+    let l = doc.resolve_path("l").unwrap();
+    // The list's entries follow its table's props.
+    let n_table = doc.component_type(l).prop_defs().len();
+    let entry = |k: usize| doc.math_ast(doc.comp_cells(l)[n_table + k - 1]);
     assert_eq!(
         entry(1),
         r#"["interval",["tuple",1,2],["tuple",false,false]]"#
