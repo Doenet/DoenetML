@@ -195,6 +195,9 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | StyleDefinition
+            | StylePalette
+            | StyleDefinitions
             | VariantControl
             | Title
             | Ref
@@ -235,7 +238,6 @@ impl ComponentType {
             | Pre
             | BlockQuote
             | Ol
-            | Proof
             | Solution
             | Introduction
             | Conclusion
@@ -288,7 +290,11 @@ impl ComponentType {
                 ("source", Is(Text)),
             ],
 
-            Graph => &[],
+            Graph => &[
+                ("xScale", Is(Number)),
+                ("yScale", Is(Number)),
+                ("aspectRatio", Is(Number)),
+            ],
             StickyGroup => &[
                 ("threshold", Is(Number)),
                 ("relativeToGraphScales", Is(Boolean)),
@@ -300,8 +306,21 @@ impl ComponentType {
                 ("listItem", Is(Boolean)),
                 ("sectionNumber", Is(Text)),
                 ("title", Is(Text)),
+                ("collapsible", Is(Boolean)),
+                ("openState", Is(Boolean)),
+                ("notCollapsible", Is(Boolean)),
             ],
-            Aside => &[("label", Code)],
+            Aside => &[
+                ("label", Code),
+                ("collapsible", Is(Boolean)),
+                ("openState", Is(Boolean)),
+                ("notCollapsible", Is(Boolean)),
+            ],
+            Proof => &[
+                ("collapsible", Is(Boolean)),
+                ("openState", Is(Boolean)),
+                ("notCollapsible", Is(Boolean)),
+            ],
             Cascade => &[
                 ("numCompleted", Is(Integer)),
                 ("revealAll", Is(Boolean)),

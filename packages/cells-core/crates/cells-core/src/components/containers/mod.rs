@@ -40,7 +40,9 @@ pub(crate) mod video;
 
 pub(crate) mod blocks;
 pub(crate) mod cascade;
+pub mod graph;
 pub(crate) mod label;
+pub(crate) mod style;
 
 pub use section::SECTION_TAGS;
 
@@ -52,6 +54,7 @@ pub mod document {
         /// The root. `creditAchieved` and `percentCreditAchieved` are
         /// aggregates over the scored items.
         tags: ["document"],
+        flags: [style_scope],
         roles: [Root],
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
@@ -66,40 +69,11 @@ pub mod document {
     pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
-/// `<graph>`: the container shapes are drawn in, and its visible ranges.
-pub mod graph {
-    use super::*;
-
-    component! {
-        /// `<graph>`: its x and y range.
-        tags: ["graph"],
-        flags: [container],
-        encloses: Graph(xmin, xmax, ymin, ymax),
-        needs: Description,
-        props {
-            // Pan and zoom request all four.
-            xmin: attr(-10.0) { interactive, rendered },
-            xmax: attr(10.0) { interactive, rendered },
-            ymin: attr(-10.0) { interactive, rendered },
-            ymax: attr(10.0) { interactive, rendered },
-        }
-        planner: Props,
-    }
-
-    /// The position of `xmin`: the left edge of the visible x-range.
-    pub const XMIN: usize = Props::AT.xmin;
-    /// The position of `xmax`: the right edge of the visible x-range.
-    pub const XMAX: usize = Props::AT.xmax;
-    /// The position of `ymin`: the bottom of the visible y-range.
-    pub const YMIN: usize = Props::AT.ymin;
-    /// The position of `ymax`: the top of the visible y-range.
-    pub const YMAX: usize = Props::AT.ymax;
-}
-
 containers! {
     /// `<p>`: a rendered container; `hide` is its only prop, planned as a
     /// display setting is (ADR 0071).
     p: ["p"] {
+        list_item: Baseline,
         props {
             hide: display,
         }
@@ -135,7 +109,7 @@ containers! {
     };
 
     /// `<setup>`: an unrendered container.
-    setup: ["setup"] {
+    setup: ["setup"] with [style_holder] {
         renders: Never,
         scored: Skip,
     };
@@ -182,7 +156,9 @@ pub mod sticky_group {
 
 containers! {
     /// `<title>`: the heading of the document or of the section it sits in.
-    title: ["title"];
+    title: ["title"] {
+        list_item: Title,
+    };
 
     /// `<ref to="...">`: a link around its content. The renderer reads
     /// `to`.
@@ -191,10 +167,15 @@ containers! {
     };
 
     /// `<ul>`.
-    list: ["ul"];
+    list: ["ul"] {
+        // The marker the renderer draws (`<ol>` shares the definition).
+        presentation { marker }
+    };
 
     /// `<li>`.
-    list_item: ["li"];
+    list_item: ["li"] {
+        list_item: Item,
+    };
 
     /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
     /// shows the referent's value.
@@ -224,6 +205,7 @@ pub(crate) mod aside;
 containers! {
     /// `<sideBySide>`: its children in columns, `widths` wide.
     side_by_side: ["sideBySide"] {
+        list_item: Panels,
         presentation { widths }
     };
 
@@ -231,11 +213,14 @@ containers! {
     stack: ["stack"];
 
     /// `<tabular>`: a table of `<row>`s.
-    tabular: ["tabular"];
+    tabular: ["tabular"] {
+        list_item: Top,
+    };
 
     /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
     /// values and does not edit them.
     spreadsheet: ["spreadsheet"] {
+        list_item: Top,
         presentation { height }
     };
 

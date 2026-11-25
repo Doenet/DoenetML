@@ -414,6 +414,9 @@ const mathReaders: Record<string, Reader> = {
     numDimensions: (g) => g("numDimensions"),
     ...displaySettingReaders,
     hidden: (_g, x) => hiddenOf(x.cells, x.idx),
+    // Whether its value is a finite number, as the current core's
+    // `isNumber` reads the value's tree.
+    isNumber: (g, x) => Number.isFinite((mathValue(g, x) as any).tree),
 };
 
 /** The text a container shows, through active cases only (ADR 0009). */
@@ -497,7 +500,9 @@ function exprOr(exprProp: string, prop: string): Reader {
     return (g, x) => {
         const e = x.cell(exprProp);
         if (e !== undefined && !Number.isNaN(x.cells.value(e))) {
-            return me.fromText(x.cells.core.expr_text(e));
+            // Its tree, not its text: text the current core's parser
+            // reads again splits a function it does not apply (`min`).
+            return heldExpr(x.cells, e);
         }
         return M(g(prop));
     };
@@ -1066,16 +1071,6 @@ const curveReaders: Record<string, Reader> = {
 };
 
 /**
- * The flags that hold an element, a 0/1 prop of every type (ADR 0087): read
- * on any type the core built with them. A flag the core has no value for
- * (a component it made, not one written) is not set.
- */
-const HOLD_READERS: Record<string, Reader> = {
-    fixed: (g) => g("fixed") === 1,
-    fixLocation: (g) => g("fixLocation") === 1,
-};
-
-/**
  * JavaScript-core state variable name -> reader over the cells core's props,
  * per component type.
  */
@@ -1613,6 +1608,11 @@ const STATE: Record<string, Record<string, Reader>> = {
         xMax: (g) => g("xmax"),
         yMin: (g) => g("ymin"),
         yMax: (g) => g("ymax"),
+        // Their scales and the aspect ratio (ADR 0084), numbers in both
+        // cores.
+        xScale: (g) => g("xScale"),
+        yScale: (g) => g("yScale"),
+        aspectRatio: (g) => g("aspectRatio"),
     },
     // A parabola's coefficients, numbers in both cores, and its vertex.
     parabola: {
@@ -1690,6 +1690,90 @@ for (const type of [
         creditAchievedForProgress: (g) => g("creditAchievedForProgress"),
     };
 }
+for (const type of ["aside", "proof"]) {
+    STATE[type] = { ...STATE[type], ...collapsibleReaders() };
+}
+// Where a list item's number lines up (ADR 0084): the core's reading of
+// the lead each list item, section, wrapper, answer and panel row picks
+// and forwards, and the alignment the lead asks for.
+const listItemComponent = (cells: Cells, k: number) => ({
+    componentIdx: k,
+    componentType: cells.table.componentType(k),
+});
+const listItemReaders: Record<string, Reader> = {
+    childrenToRenderInlineForListItem: (_g, x) =>
+        Array.from(x.cells.core.list_item_targets(x.idx) as Uint32Array).map(
+            (k) => listItemComponent(x.cells, k),
+        ),
+    renderInlineForListItem: (_g, x) =>
+        x.cells.core.renders_inline_for_list_item(x.idx),
+    listItemInlineAlignment: (_g, x) =>
+        x.cells.core.list_item_inline_alignment(x.idx),
+    firstChildListItemAlignment: (_g, x) =>
+        x.cells.core.first_child_list_item_alignment(x.idx),
+    firstVisibleChild: (_g, x) => {
+        const k = Number(x.cells.core.first_visible_child(x.idx));
+        if (k === -1) return null;
+        if (k === -2) {
+            const text = x.cells.table
+                .children(x.idx)
+                .find((c) => !("component" in c) && c.text.trim() !== "");
+            return text && !("component" in text) ? text.text : null;
+        }
+        return listItemComponent(x.cells, k);
+    },
+};
+// A list's marker, presentation the renderer reads from the attribute: an
+// `<ol>`'s as written, a `<ul>`'s one of its three (any case), else none.
+STATE.ol = {
+    ...STATE.ol,
+    numbered: () => true,
+    marker: (_g, x) => x.cells.table.attr(x.idx, "marker"),
+};
+STATE.ul = {
+    ...STATE.ul,
+    numbered: () => false,
+    marker: (_g, x) => {
+        const m = x.cells.table.attr(x.idx, "marker")?.trim().toLowerCase();
+        return m && ["disc", "circle", "square"].includes(m) ? m : null;
+    },
+};
+for (const type of [
+    "li",
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+    "aside",
+    "div",
+    "blockQuote",
+    "pre",
+    "figure",
+    "answer",
+    "sideBySide",
+    "p",
+    "graph",
+    "image",
+    "tabular",
+    "spreadsheet",
+    "video",
+    "choiceInput",
+]) {
+    STATE[type] = { ...STATE[type], ...listItemReaders };
+}
 for (const type of ["aside", "proof", "p", "div", "number"]) {
     STATE[type] = { ...STATE[type], ...cascadeStepReaders };
 }
@@ -1759,6 +1843,12 @@ const LEFT_ALONE = ["title", "setup"];
  * attribute, else the nearest section or cascade above it that writes one,
  * else the default. */
 function titleColorOf(g: Get, x: Ctx): string {
+    return titleColorAndState(g, x)[0];
+}
+
+/** `titleColorOf`'s color, and the index of the completion state it is
+ * the color of (completed, in progress, not started). */
+function titleColorAndState(g: Get, x: Ctx): [string, number] {
     const nearest = (name: string): string | null => {
         for (
             let p: number | null = x.idx;
@@ -1782,13 +1872,31 @@ function titleColorOf(g: Get, x: Ctx): string {
         requiresCredit !== null && requiresCredit.toLowerCase() !== "false"
             ? g("creditAchieved")
             : g("creditAchievedForProgress");
-    const [state, fallback] =
+    const [state, fallback, k] =
         credit === 1
-            ? ["completedColor", "var(--lightGreen)"]
+            ? ["completedColor", "var(--lightGreen)", 0]
             : credit > 0
-              ? ["inProgressColor", "var(--mainGray)"]
-              : ["notStartedColor", "var(--mainGray)"];
-    return nearest(state) ?? fallback;
+              ? ["inProgressColor", "var(--mainGray)", 1]
+              : ["notStartedColor", "var(--mainGray)", 2];
+    return [nearest(state) ?? fallback, k];
+}
+
+/** A section's heading-bar color in dark mode: the core's color of its
+ * completion state (ADR 0084), its own attribute, else derived from its
+ * own light color, else its parent section's, else the default; the state
+ * as `titleColorOf` finds it. */
+function titleColorDarkModeOf(g: Get, x: Ctx): string {
+    const colors = JSON.parse(x.cells.core.heading_colors(x.idx) || "null");
+    if (!colors) throw new CellsCoreGap("`titleColorDarkMode` of no section");
+    return colors.dark[titleColorAndState(g, x)[1]];
+}
+
+/** Whether a division may collapse, and whether it is open (ADR 0084). */
+function collapsibleReaders(): Record<string, Reader> {
+    return {
+        collapsible: (g) => g("collapsible") === 1,
+        open: (g) => g("open") === 1,
+    };
 }
 
 /** The step of cascade `c` chosen to show its own message for the gap
@@ -1827,7 +1935,9 @@ for (const type of [
 ]) {
     STATE[type] = {
         ...STATE[type],
+        ...collapsibleReaders(),
         titleColor: titleColorOf,
+        titleColorDarkMode: titleColorDarkModeOf,
         boxed: (_g, x) =>
             sectionBoxed(x.cells.table, x.idx, sectioningTag(x.cells, x.idx)),
         // What a held-back step hides: all it holds but its title, its
@@ -2045,6 +2155,20 @@ function presentedChildren(
     return out;
 }
 
+/** State variables every type has, read through the core (ADR 0084): its
+ * style number, the nearest of it and its referents that writes one, else
+ * its parent's, else 1; and its style, what that number means in its
+ * scope's table with its own override attributes over it. */
+const ANY_STATE: Record<string, Reader> = {
+    styleNumber: (_g, x) => x.cells.core.style_number(x.idx),
+    selectedStyle: (_g, x) => JSON.parse(x.cells.core.selected_style(x.idx)),
+    // The flags that hold an element, a 0/1 prop of every type (ADR 0087).
+    // A flag the core has no value for (a component it made, not one
+    // written) is not set.
+    fixed: (g) => g("fixed") === 1,
+    fixLocation: (g) => g("fixLocation") === 1,
+};
+
 /** The component fields the harness answers for every type: what a
  * component holds among its children (`presentedChildren`), and for one
  * that stands as its children, what it stands for among its parent's,
@@ -2218,6 +2342,30 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     polyline: ["movePolyline"],
     triangle: ["movePolygon"],
     lineSegment: ["moveLineSegment"],
+    // A division a reader opens and closes (ADR 0084).
+    ...Object.fromEntries(
+        [
+            "section",
+            "subsection",
+            "subsubsection",
+            "problem",
+            "exercise",
+            "example",
+            "question",
+            "activity",
+            "definition",
+            "note",
+            "theorem",
+            "paragraphs",
+            "objectives",
+            "part",
+            "task",
+            "problems",
+            "exercises",
+            "aside",
+            "proof",
+        ].map((tag) => [tag, ["revealSection", "closeSection"]]),
+    ),
 };
 
 function stripPositions(o: any): any {
@@ -2411,7 +2559,7 @@ export async function createTestCoreCells({
             const e = errorShownBy(idx);
             if (e !== null) throw errorGap(e);
         }
-        const reader = STATE[componentType]?.[name] ?? HOLD_READERS[name];
+        const reader = STATE[componentType]?.[name] ?? ANY_STATE[name];
         if (!reader)
             throw new CellsCoreGap(
                 `state variable \`${componentType}.${name}\``,
@@ -2457,7 +2605,7 @@ export async function createTestCoreCells({
                 has(_target, name) {
                     return (
                         typeof name === "string" &&
-                        (STATE[componentType]?.[name] ?? HOLD_READERS[name]) !==
+                        (STATE[componentType]?.[name] ?? ANY_STATE[name]) !==
                             undefined
                     );
                 },

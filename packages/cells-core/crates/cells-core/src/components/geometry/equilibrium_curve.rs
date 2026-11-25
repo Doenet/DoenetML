@@ -46,7 +46,7 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.
-    presentation { switchable }
+    presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
     // As a curve's (ADR 0087).
     constrain_target { by_element: curve_target }
     attributes {

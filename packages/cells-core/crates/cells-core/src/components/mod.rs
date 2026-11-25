@@ -356,6 +356,13 @@ component_types! {
     ConstrainToGraph => geometry::constrain_to_graph::DEFINITION,
     /// `<constrainToInterior>` among a point's constraints (ADR 0080).
     ConstrainToInterior => geometry::constrain_to_interior::DEFINITION,
+    /// `<styleDefinition>`: what a style number means in its scope,
+    /// settled at load (ADR 0084).
+    StyleDefinition => containers::style::style_definition::DEFINITION,
+    /// `<stylePalette>`: the palette a scope's styles start from (ADR 0084).
+    StylePalette => containers::style::style_palette::DEFINITION,
+    /// `<styleDefinitions>`: a setup's wrapper of style definitions (ADR 0084).
+    StyleDefinitions => containers::style::style_definitions::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1471,7 +1478,9 @@ mod tests {
         // ADR 0077 added `place_among`, a choice's place among its input's.
         // ADR 0076 added `boolean_as_number`, for a boolean among an
         // operator's operands (D47).
-        const PLAN_CTX_METHODS: usize = 49;
+        // ADR 0083 added `equation_value`, a line's equation that is a
+        // math value, read in the tick.
+        const PLAN_CTX_METHODS: usize = 50;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
@@ -1639,6 +1648,11 @@ mod tests {
             Award,
             When,
             TextInput,
+            // Read at load into a scope's style table, which
+            // `document/styles.test.rs` specifies (ADR 0084).
+            StyleDefinition,
+            StylePalette,
+            StyleDefinitions,
         ]
     };
 

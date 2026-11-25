@@ -109,6 +109,7 @@ pub(crate) mod limits;
 mod profile;
 pub mod program;
 pub mod session;
+mod style;
 pub mod sym;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -140,8 +141,8 @@ pub use compile::variants::ChosenVariant;
 pub use compile::{Compiled, diagnose, lint};
 pub use diagnostics::{Diagnostic, Kind as DiagnosticKind};
 pub use document::{
-    ActionView, Built, CellIdx, Child, CompIdx, ComponentTable, Document, LoadOptions, LoadTimings,
-    NONE, Revealed, TEXT_BIT,
+    ActionView, Built, CellIdx, Child, CompIdx, ComponentTable, Document, LeadChild, LoadOptions,
+    LoadTimings, NONE, Revealed, TEXT_BIT,
 };
 pub use error::{Error, Result};
 pub use program::ValueType;

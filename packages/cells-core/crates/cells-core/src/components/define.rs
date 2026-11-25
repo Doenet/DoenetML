@@ -347,6 +347,11 @@ pub(super) const fn definition(
             owned: false,
             not_extendable: false,
             located: false,
+            style_scope: false,
+            style_holder: false,
+            style_definition: false,
+            style_palette: false,
+            collapsible: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -381,6 +386,7 @@ pub(super) const fn definition(
         text: None,
         encloses: None,
         needs: None,
+        list_item: None,
         scored: None,
         constrain_target: None,
         params: &[],
@@ -460,6 +466,12 @@ impl ComponentDef {
     /// ([`super::Needs`]).
     pub(super) const fn needs(mut self, needs: super::Needs) -> Self {
         self.needs = Some(needs);
+        self
+    }
+    /// The part the type plays in where a list item's number lines up
+    /// ([`super::ListItemRole`]).
+    pub(super) const fn list_item(mut self, role: super::ListItemRole) -> Self {
+        self.list_item = Some(role);
         self
     }
     /// What the type is to scoring ([`super::Scored`]).
@@ -587,6 +599,26 @@ impl ComponentDef {
     }
     pub(super) const fn located(mut self) -> Self {
         self.flags.located = true;
+        self
+    }
+    pub(super) const fn style_scope(mut self) -> Self {
+        self.flags.style_scope = true;
+        self
+    }
+    pub(super) const fn style_holder(mut self) -> Self {
+        self.flags.style_holder = true;
+        self
+    }
+    pub(super) const fn style_definition(mut self) -> Self {
+        self.flags.style_definition = true;
+        self
+    }
+    pub(super) const fn style_palette(mut self) -> Self {
+        self.flags.style_palette = true;
+        self
+    }
+    pub(super) const fn collapsible(mut self) -> Self {
+        self.flags.collapsible = true;
         self
     }
     /// Where a component of the type is drawn.
@@ -968,6 +1000,7 @@ macro_rules! component {
         $(roles: [$($role:ident),* $(,)?],)?
         $(structure: $stkind:ident $({ $($stfield:ident : $stprop:ident),* $(,)? })?,)?
         $(needs: $needs:ident,)?
+        $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
         $(rewrite { $rwattr:ident : $rwto:ident $(,)? })?
         $(settle: $sekind:ident ($($searg:tt)+),)?
@@ -999,6 +1032,7 @@ macro_rules! component {
                 $(.roles(&[$($crate::components::Role::$role),*]))?
                 $(.structure_kind($crate::components::define::component!(@structure $stkind $({ $($stfield : $stprop),* })?)))?
                 $(.needs($crate::components::Needs::$needs))?
+                $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
                 $(.rewrite(stringify!($rwattr), $crate::components::ComponentType::$rwto))?
                 $(.settle($crate::components::define::component!(@settle $sekind($($searg)+))))?
@@ -1043,6 +1077,7 @@ macro_rules! component {
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
         $(encloses: $ekind:ident ($($eprop:ident),+ $(,)?),)?
         $(needs: $needs:ident,)?
+        $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
         $(rewrite { $rwattr:ident : $rwto:ident $(,)? })?
         $(structural { when: [$($stwhen:ident),+ $(,)?], is: $stis:ident $(,)? })?
@@ -1155,6 +1190,7 @@ macro_rules! component {
                 )))?
                 $(.encloses($crate::components::define::component!(@encloses $ekind($($eprop),+))))?
                 $(.needs($crate::components::Needs::$needs))?
+                $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
                 $(.rewrite(stringify!($rwattr), $crate::components::ComponentType::$rwto))?
                 $(.structural($crate::components::Structural {
