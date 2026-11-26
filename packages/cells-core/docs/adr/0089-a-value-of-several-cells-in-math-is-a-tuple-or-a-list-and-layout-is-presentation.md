@@ -91,9 +91,10 @@ none of their 38 tests.
    nothing (ADR 0021):
    - A reference in one of them would do nothing, as the renderer reads
      only what is written: it is refused on its element (`cells-banned`,
-     `layout::literal_layout`, in the unread check), and no reference
-     names them (`$sbs.width1`, `$c.halign` name no prop), so an input
-     bound to one is refused too.
+     `layout::literal_layout`, in the unread check). No reference names
+     them either: `$sbs.width1` or `$c.halign` names no prop
+     (`cells-unknown-prop`, the missing value), so an input bound to one
+     writes nothing.
    - A size in absolute units (`100px`, or a number with no unit) is read
      as relative, with the current core's warnings (`doenet-w0018` for
      the widths, `doenet-w0019` for the margins), which lint gives
