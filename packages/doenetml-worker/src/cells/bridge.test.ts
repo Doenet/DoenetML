@@ -1500,9 +1500,105 @@ describe("the layout containers and the formatted values", () => {
 </sbsGroup>`);
         expect(all("sbsGroup")).toEqual([]);
         expect(all("stack")).toHaveLength(1);
+        const top = ["top", "top"];
         expect(props("sideBySide")).toEqual([
-            { widths: [30, 70] },
-            { widths: [50, 50] },
+            { widths: [30, 70], margins: [0, 0], gapWidth: 0, valigns: top },
+            { widths: [50, 50], margins: [0, 0], gapWidth: 0, valigns: top },
+        ]);
+    });
+
+    it("hands a side-by-side's layout attributes to the renderer, resolved (ADR 0089)", async () => {
+        const { props } = await open(`<sbsGroup margins="5%" valigns="bottom">
+<sideBySide width="20%"><p>a</p><p>b</p></sideBySide>
+<sideBySide widths="30% 40%" margins="2% 3%" valign="Middle"><p>c</p><p>d</p></sideBySide>
+</sbsGroup>
+<sideBySide widths="25% 25%" margins="5% 5%"><p>e</p><p>f</p></sideBySide>`);
+        const [first, second, third] = props("sideBySide") as any[];
+        // Each panel 20%, between the group's margins; what is left of the
+        // row, the gap between the two.
+        expect(first.widths).toEqual([20, 20]);
+        expect(first.margins).toEqual([5, 5]);
+        expect(first.gapWidth).toBeCloseTo(40);
+        expect(first.valigns).toEqual(["bottom", "top"]);
+        expect(second.widths).toEqual([30, 40]);
+        expect(second.margins).toEqual([2, 3]);
+        expect(second.gapWidth).toBeCloseTo(20);
+        expect(second.valigns).toEqual(["middle", "middle"]);
+        // 25 + 25 + 2 × (5 + 5) is 70: what is left goes between them.
+        expect(third.gapWidth).toBeCloseTo(30);
+    });
+
+    it("hands a tabular's alignment and borders to its rows and cells, inherited (ADR 0089)", async () => {
+        const { props } =
+            await open(`<tabular width="80%" halign="end" topBorder="minor" bottomBorder="medium">
+<col width="25%"/><col halign="center" endBorder="major"/>
+<row header valign="top" startBorder="minor">
+  <cell>A</cell><cell>B</cell>
+</row>
+<row halign="start"><cell colSpan="2" bottomBorder="none">C</cell><cell>D</cell></row>
+</tabular>`);
+        expect(props("tabular")).toEqual([
+            {
+                width: { size: 80, isAbsolute: false },
+                height: null,
+                topBorder: "minor",
+                numColumns: 3,
+                columnSpecs: [
+                    {
+                        width: { size: 25, isAbsolute: false },
+                        halign: null,
+                        topBorder: null,
+                        endBorder: null,
+                    },
+                    {
+                        width: null,
+                        halign: "center",
+                        topBorder: null,
+                        endBorder: "major",
+                    },
+                    {
+                        width: null,
+                        halign: null,
+                        topBorder: null,
+                        endBorder: null,
+                    },
+                ],
+            },
+        ]);
+        expect(props("row")).toEqual([
+            { startBorder: "minor", valign: "top" },
+            { startBorder: "none", valign: "center" },
+        ]);
+        expect(props("cell")).toEqual([
+            {
+                bottomBorder: "medium",
+                endBorder: "none",
+                colspan: 1,
+                halign: "end",
+                header: true,
+            },
+            {
+                bottomBorder: "medium",
+                endBorder: "major",
+                colspan: 1,
+                halign: "center",
+                header: true,
+            },
+            // Spanning both columns: the last one's end border.
+            {
+                bottomBorder: "none",
+                endBorder: "major",
+                colspan: 2,
+                halign: "start",
+                header: false,
+            },
+            {
+                bottomBorder: "medium",
+                endBorder: "none",
+                colspan: 1,
+                halign: "start",
+                header: false,
+            },
         ]);
     });
 
