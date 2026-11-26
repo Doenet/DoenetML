@@ -960,7 +960,8 @@ impl<'c> Stamp<'c> {
                 // The flags that hold it: nothing holds a made case (ADR
                 // 0087).
                 for k in 0..crate::components::HOLD_PROPS.len() {
-                    let flag = self.slot(Comp::Made(case), Role::Case.ty().hold_prop(k));
+                    let at = Role::Case.ty().hold_prop(k).expect("a case has props");
+                    let flag = self.slot(Comp::Made(case), at);
                     self.set(flag, Def::Const(Some(0.0)));
                 }
                 // `active`: whether the choice is this case's position.

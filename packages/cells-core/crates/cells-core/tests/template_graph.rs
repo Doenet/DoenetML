@@ -222,7 +222,9 @@ const RESOLVE_FAILURES: &[Findings] = &[
     (
         "point-as-a-flag",
         r#"<point name="p">(1,2)</point><number name="x" fixed="$p">1</number>"#,
-        &["prop '' of <> expects 1 cell(s) but the reference supplies 2"],
+        // The flag is a prop of the number (ADR 0087), which a point
+        // does not fit.
+        &["prop 'fixed' of <number> expects 1 cell(s) but the reference supplies 2"],
     ),
 ];
 

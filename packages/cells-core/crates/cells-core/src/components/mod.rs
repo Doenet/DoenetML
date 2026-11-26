@@ -1022,10 +1022,12 @@ impl ComponentType {
     }
 
     /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0) or
-    /// `fixLocation` (1), which every table ends with (ADR 0087).
-    pub fn hold_prop(self, k: usize) -> usize {
+    /// `fixLocation` (1), which every table ends with (ADR 0087); none on
+    /// a type with no props (the refused box).
+    pub fn hold_prop(self, k: usize) -> Option<usize> {
         debug_assert!(k < HOLD_PROPS.len());
-        self.prop_defs().len() - HOLD_PROPS.len() + k
+        let n = self.prop_defs().len();
+        (n >= HOLD_PROPS.len()).then(|| n - HOLD_PROPS.len() + k)
     }
 
     /// The type a bare reference to a component of this type reads as.

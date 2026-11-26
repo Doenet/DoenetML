@@ -1149,9 +1149,8 @@ impl<'c> Builder<'c> {
     /// by the same flags. Elements held by the same flags that copy one
     /// cell share the copy.
     fn hold_all(&mut self) -> Result<()> {
-        // Per held component: each flag's slot (an own flag's, through its
-        // aliases, so two elements reading one cell are held alike) and
-        // the table ports it spares.
+        // Per held component: each flag's slot and the table ports it
+        // spares.
         let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::new();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
@@ -1164,15 +1163,6 @@ impl<'c> Builder<'c> {
             for by in &hold.0 {
                 let flag = match by.flag {
                     HoldFlag::Always => self.const_slot(1.0),
-                    // A flag that is a constant where it is defined (a
-                    // copy's, reading its referent's) holds always or
-                    // never, as the referent's does.
-                    HoldFlag::Own(port) if let Some(v) = self.own_constant(inst.comp, port) => {
-                        if v == 0.0 || v.is_nan() {
-                            continue;
-                        }
-                        self.const_slot(1.0)
-                    }
                     HoldFlag::Ref(p) => match self.resolve_one(p, inst.scope) {
                         Ok(s) => s,
                         Err(e) => {
@@ -1180,13 +1170,7 @@ impl<'c> Builder<'c> {
                             return Err(e);
                         }
                     },
-                    HoldFlag::Own(port) => {
-                        let mut s = self.slot(inst.comp, port.index());
-                        while let BuiltSource::Alias(t) = self.sources[s.index()] {
-                            s = t;
-                        }
-                        s
-                    }
+                    HoldFlag::Own(port) => self.slot(inst.comp, port.index()),
                 };
                 flags.push((flag, by.spares.clone()));
             }
@@ -1241,19 +1225,6 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(())
-    }
-
-    /// The value of component `comp`'s port `port`, when it is a constant
-    /// where its aliases lead.
-    fn own_constant(&self, comp: CompIdx, port: Port) -> Option<f64> {
-        let mut s = self.slot(comp, port.index());
-        while let BuiltSource::Alias(t) = self.sources[s.index()] {
-            s = t;
-        }
-        match self.sources[s.index()] {
-            BuiltSource::Const(v) => Some(v),
-            _ => None,
-        }
     }
 
     /// Give a `$ref` child its type: a copy of a component, a number aliasing

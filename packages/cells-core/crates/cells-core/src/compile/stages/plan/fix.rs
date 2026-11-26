@@ -91,16 +91,18 @@ impl<'a> Planning<'a> {
         for row in HOLD_ATTRS {
             let holds = (row.holds)(component_type);
             if let Some(k) = row.prop {
-                let pi = component_type.hold_prop(k);
                 // A box has no props.
-                if pi >= n_props {
+                let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n_props) else {
                     continue;
-                }
+                };
                 let flag = self.plan_hold_flag(t, e, k, pi)?;
                 let held = match &flag {
                     _ if !holds => None,
                     f if is_constant(f, 0.0) => None,
                     f if is_constant(f, 1.0) => Some(HoldFlag::Always),
+                    // A reference holds while what it names is set, as
+                    // it held before it was a value (ADR 0022).
+                    Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(HoldFlag::Ref(*p)),
                     _ => Some(HoldFlag::Own(Port::table(pi))),
                 };
                 self.tables[t.index()].plans[e.index()].props[pi] = flag;
@@ -187,9 +189,10 @@ impl<'a> Planning<'a> {
     }
 
     /// Flag `name` of what `p` names, the referent of a copy: its flag of
-    /// the same name, read through any entry index (a list's entries are
-    /// held as the list is). None when `p` names the flag itself, or no
-    /// element whose type has it.
+    /// the same name; of an entry, an item or a pick (`$l[2]`, `$pl[1].x`),
+    /// the flag of what holds it, as a list's entries are held as the list
+    /// is. None when `p` names the flag itself, or no element whose type
+    /// has it.
     fn referent_flag(
         &mut self,
         t: TemplateId,
@@ -200,22 +203,28 @@ impl<'a> Planning<'a> {
         if plan.names_nothing() || names_a_flag(plan) {
             return Ok(None);
         }
+        // What holds an entry, an item or a pick.
+        let mut flag = self.ar.refs[p.index()].clone();
+        flag.entries.clear();
+        flag.prop = None;
+        if let Some(i) = flag.steps.iter().position(|s| matches!(s, Step::Item(..))) {
+            flag.steps.truncate(i);
+        }
+        flag.display = RefDisplay::Prop(Box::new(flag.display), name);
+        let holder = self.ar.push_ref(flag);
         // A referent whose flag the source decides is that constant: no
         // read, and no hold a constant would not make.
         let k = HOLD_PROPS.iter().position(|&n| n == name).expect("a flag");
-        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder)
             && let Some(v) = self.static_flag(rt, re, k, 0)
         {
             return Ok(Some(Source::constant(v)));
         }
-        let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, p, name) else {
+        let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
         };
-        let mut flag = self.ar.refs[p.index()].clone();
-        flag.entries.clear();
-        flag.prop = Some(named);
-        flag.display = RefDisplay::Prop(Box::new(flag.display), name);
-        Ok(Some(Source::reference(self.ar.push_ref(flag))))
+        self.ar.ref_mut(holder).prop = Some(named);
+        Ok(Some(Source::reference(holder)))
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it
@@ -258,7 +267,7 @@ impl<'a> Planning<'a> {
         match (around, of_referent) {
             (Some(c), None) => c,
             (None, Some(r)) => r,
-            (Some(Some(c)), Some(r)) if c == 0.0 => r,
+            (Some(Some(0.0)), Some(r)) => r,
             (Some(Some(c)), Some(_)) => Some(c),
             (Some(None), Some(_)) => None,
             (None, None) if self.flags_named[k] => None,
@@ -318,7 +327,11 @@ fn as_arg(source: &Source) -> Option<Arg> {
 /// (`draggable`, `hide`, the flags themselves).
 fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
     if k == 0 {
-        return vec![component_type.hold_prop(0) as u16];
+        return component_type
+            .hold_prop(0)
+            .map(|pi| pi as u16)
+            .into_iter()
+            .collect();
     }
     component_type
         .prop_defs()

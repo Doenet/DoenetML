@@ -32,8 +32,8 @@ was refused for every curve.
    - the element's own attribute: a literal is the constant 0 or 1, a
      reference is the value it names (planned where it is written);
    - else the nearest container's, as ADR 0022 finds it, or the
-     referent's of a copy (`extend`, read through any entry index: a
-     list's entries take the list's); given by both, the container's,
+     referent's of a copy (`extend`; of an entry, an item or a pick,
+     what holds it: a list's entries take the list's); given by both, the container's,
      unless it is a literal false (the referent's then), and the larger of
      the two when the container's is a reference, as the current core's
      `contextAttribute.js` takes either;
@@ -47,8 +47,10 @@ was refused for every curve.
    flag the source decides (literals all the way, `static_flag`) is that
    constant, not a read of it.
 3. **The hold reads the flags** (`Hold`, a list of `HoldBy`): a flag that
-   is the constant 1 holds always, the constant 0 not at all, any other
-   while the element's own port is set (`HoldFlag::Own`). `fixed` holds
+   is the constant 1 holds always, the constant 0 not at all, a reference
+   while what it names is set, as before (`HoldFlag::Ref`, resolved as
+   any reference is), and a value of the element's own (a `Given` leaf,
+   the larger of two) while its own port is set (`HoldFlag::Own`). `fixed` holds
    every cell of the element but its own `fixed` (the current core's
    `ignoreFixed`), so what fixed it can release it; `fixLocation` holds a
    located type's cells but its 0/1 props, its settings beside its
@@ -57,11 +59,11 @@ was refused for every curve.
    located `fixLocation` is a value that holds nothing, which a container
    may still give to what is inside. `fixAxes` stays an own-only
    attribute and a hold by its reference, as before.
-4. **A build normalizes an own flag that is a constant where its aliases
-   lead** (a copy's, reading its referent's literal): it holds always or
-   not at all, as the referent's does, so a copy and its referent are
-   held alike and share their cells (`own_constant`; the template graph
-   the same).
+4. **A copy whose referent's flag the source decides takes that
+   constant**, not a reference to it (`static_flag`), so a copy of an
+   unheld element is unheld and shares its cells, as before. Where the
+   referent is reached through an index, the copy reads the flag, and is
+   held by the reference, whose cells a held copy copies (ADR 0022's rule).
 5. **A constrain target may be decided per element**
    (`constrain_target { by_element: f }`, `ConstrainTarget::ByElement`):
    `f` reads the target element's record and returns the target it is,
@@ -99,8 +101,10 @@ was refused for every curve.
 
 - Every element has two more slots. A flag the source decides is a
   document constant, pooled (ADR 0028), so no document that names no flag
-  in a reference gains a cell, an instruction or a hold; the cost
-  snapshots and the census do not change.
+  in a reference gains a cell or a hold; the cost snapshots do not
+  change. A choice's interface stand-in chooses among its cases' flags as
+  among every port: the census counts 6 more instructions, all dead, in
+  `choices.doenet`.
 - The bridge and the viewer read neither flag yet (they are not
   `rendered`); the parity adapter reads them on every type.
 - `fixLocation` holding the 0/1 props apart is the per-prop location mark
@@ -110,7 +114,9 @@ was refused for every curve.
 ## Migration
 
 - Done: steps 1 to 5, with tests in `tests/hold_flags.rs` and
-  `compile/stages/plan/fix.rs`.
+  `compile/stages/plan/fix.rs`. A made case, a made list point and an
+  interface stand-in have the flags too: a case's and a point's are 0, a
+  stand-in's chooses among its members'.
 - Not done: the current core's rules for an unlinked copy (`copy=`,
   deferred) and for a container's flag written while the document runs
   (a container's own value is not read by what is inside: inheritance

@@ -373,9 +373,8 @@ impl<'c> Stamp<'c> {
     /// component holds, or an element held by the same flags keeps its
     /// alias; a later source's alias that would not is a copy.
     pub(super) fn holds(&mut self) {
-        // Per held element: each flag (an own flag's port through its
-        // aliases, so two elements reading one cell are held alike), the
-        // need of its walk, and the table ports it spares.
+        // Per held element: each flag, the need of its walk, and the table
+        // ports it spares.
         type Flags = Vec<(GraphNode, Option<u32>, Vec<u16>)>;
         let mut held_by: FxMap<(TemplateId, ElemId), Flags> = FxMap::default();
         for i in 0..self.instances.len() {
@@ -403,20 +402,7 @@ impl<'c> Stamp<'c> {
                         let flag = flags.first().copied().flatten();
                         (self.or_missing(flag), need)
                     }
-                    HoldFlag::Own(port) => {
-                        let mut n = self.g.port(t, e, port.index());
-                        while let Def::Alias(target) = self.g.defs[n.index()] {
-                            n = target;
-                        }
-                        // A flag that is a constant where it is defined (a
-                        // copy's, reading its referent's) holds always or
-                        // never, as the referent's does.
-                        match self.g.defs[n.index()] {
-                            Def::Const(Some(v)) if v == 0.0 || v.is_nan() => continue,
-                            Def::Const(Some(_)) => (self.constant(1.0), None),
-                            _ => (n, None),
-                        }
-                    }
+                    HoldFlag::Own(port) => (self.g.port(t, e, port.index()), None),
                 };
                 flags.push((flag, need, by.spares));
             }
