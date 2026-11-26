@@ -203,18 +203,24 @@ containers! {
 pub(crate) mod aside;
 
 containers! {
-    /// `<sideBySide>`: its children in columns, `widths` wide.
+    /// `<sideBySide>`: its children in columns, `widths` wide, between
+    /// `margins`, aligned by `valigns`: presentation the renderer resolves
+    /// from the attributes as written (ADR 0089), with an `<sbsGroup>`'s.
     side_by_side: ["sideBySide"] {
         list_item: Panels,
-        presentation { widths }
+        presentation { width, widths, margins, valign, valigns }
     };
 
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
 
-    /// `<tabular>`: a table of `<row>`s.
+    /// `<tabular>`: a table of `<row>`s, after its `<col>`s. Its size,
+    /// alignment and borders are presentation, as written (ADR 0089); a
+    /// cell's alignment and borders fall back on its row's, its column's
+    /// and the tabular's.
     tabular: ["tabular"] {
         list_item: Top,
+        presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
     };
 
     /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
@@ -224,11 +230,17 @@ containers! {
         presentation { height }
     };
 
-    /// `<row>` of a tabular or spreadsheet.
-    row: ["row"];
+    /// `<row>` of a tabular or spreadsheet: its alignment and borders, and
+    /// whether it is a header, are presentation, as written (ADR 0089).
+    row: ["row"] {
+        presentation { header, halign, valign, startBorder, bottomBorder }
+    };
 
-    /// `<cell>` of a row.
-    cell: ["cell"];
+    /// `<cell>` of a row: its alignment, borders and span are
+    /// presentation, as written (ADR 0089).
+    cell: ["cell"] {
+        presentation { halign, bottomBorder, endBorder, colSpan }
+    };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.

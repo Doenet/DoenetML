@@ -535,6 +535,7 @@ impl ComponentType {
             | Article
             | Book
             | AxisLabel
+            | Col
             | Page
             | Cascade
             | CascadeMessage

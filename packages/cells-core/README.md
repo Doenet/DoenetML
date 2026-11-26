@@ -62,7 +62,7 @@ operands, a literal `statisticsToDisplay`, ADR 0067) and the boolean ones `and`,
 vertices) and `angle` (by points or a measure), the formatted values
 `integer`, `intComma` (a number, English grouping) and `pluralize` (one
 literal word, or a number and a word), the layout containers `table`
-(numbered with the figures), `sbsGroup`, `asList`, `latex`, `xLabel` and `yLabel` (not
+(numbered with the figures), `sbsGroup`, `col` (a tabular's column; the layout attributes are presentation, ADR 0089), `asList`, `latex`, `xLabel` and `yLabel` (not
 drawn) and the PreTeXt wrappers `pretext`, `article` and `book`, the list
 operators `cumulativeSum`, `cumulativeProduct`, `cumulativeMin`,
 `cumulativeMax` and `differences` (expressions over math, per element, ADR 0075), the index operators `argMin`, `argMax`,
