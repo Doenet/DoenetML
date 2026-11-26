@@ -437,8 +437,25 @@ function inputPresentation(table: CellsTable, c: number) {
         label: label(table, c),
         labelHasLatex: false,
         labelPosition: position === "start" ? "start" : "end",
-        shortDescription: table.attr(c, "shortDescription") ?? "",
+        shortDescription: inputShortDescription(table, c),
     };
+}
+
+/** An input's short description: its `shortDescription` attribute, or,
+ * for the input an answer makes (no source of its own), the answer's
+ * short description, as its label is the answer's (ADR 0077, ADR 0088). */
+export function inputShortDescription(table: CellsTable, c: number): string {
+    const own = table.attr(c, "shortDescription");
+    if (own !== null) return own;
+    const parent = table.parent(c);
+    if (
+        table.node(c) === NONE &&
+        parent !== null &&
+        table.componentType(parent) === "answer"
+    ) {
+        return shortDescription(table, parent);
+    }
+    return "";
 }
 
 /** A choice input's `choiceOrder` (ADR 0053): its cells after its table's,
@@ -1197,9 +1214,8 @@ export const CONTRACTS: Record<string, Contract> = {
                     local_ident: number,
                     preferred_form: "Global",
                 },
-                collapsible: false,
+                ...openState(r, c),
                 boxed: sectionBoxed(r.table, c, tag),
-                open: true,
             };
         },
         excludeChild: (table, _c, child) =>
@@ -1223,9 +1239,8 @@ export const CONTRACTS: Record<string, Contract> = {
                     local_ident: number,
                     preferred_form: "Global",
                 },
-                collapsible: true,
+                ...openState(r, c),
                 boxed: true,
-                open: flag(r.table, c, "startOpen"),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -1337,9 +1352,8 @@ export const CONTRACTS: Record<string, Contract> = {
                     local_ident: "",
                     preferred_form: "Global",
                 },
-                collapsible: true,
+                ...openState(r, c),
                 boxed: flag(r.table, c, "boxed"),
-                open: flag(r.table, c, "startOpen"),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -1784,6 +1798,14 @@ const STATISTICS = [
     "sum",
 ];
 
+/** Whether a division may be collapsed, and whether it is open: its own
+ * state, which a reader changes (`revealSection`, `closeSection`), while
+ * it is collapsible, else always (ADR 0084). */
+function openState(r: Reads, c: number) {
+    const collapsible = r.bool(c, "collapsible");
+    return { collapsible, open: !collapsible || r.bool(c, "openState") };
+}
+
 /** A literal on/off attribute, `fallback` when it is absent. */
 function flagOr(
     table: CellsTable,
@@ -1933,6 +1955,10 @@ export const OMITTED = new Set([
     // `<xLabel>` and `<yLabel>`: the prototype's graph draws no axis
     // labels.
     "xLabel",
+    // What style numbers mean, settled at load (ADR 0084).
+    "styleDefinition",
+    "styleDefinitions",
+    "stylePalette",
     // A document's variant settings, read at load (ADR 0085).
     "variantControl",
 ]);
