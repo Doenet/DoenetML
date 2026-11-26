@@ -39,6 +39,10 @@ pub(crate) struct Plans {
     /// In a document with repeats, each symbolic math text's parse, made
     /// once. Empty in a document without repeats.
     pub(crate) sym_trees: HashMap<ExprId, OnceLock<std::result::Result<Tree<RefId>, String>>>,
+    /// How each reference inside symbolic math that names several cells
+    /// sits in its expression (ADR 0089), as the type pass settled it. A
+    /// reference not here names one cell.
+    pub(crate) leaf_shapes: HashMap<RefId, LeafShape>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,

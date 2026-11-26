@@ -49,7 +49,7 @@ use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
 use crate::sym::Tree;
 use ir::boxes::{Boxes, Visible};
-use ir::expr::{Arena, Expr, ExprId, Parser, Token};
+use ir::expr::{Arena, Expr, ExprId, LeafShape, Parser, Token};
 use ir::names::*;
 use ir::record::{ChildValue, ValueChildren};
 use ir::*;
@@ -371,7 +371,7 @@ impl Compiler {
         ar.warnings.extend(root_warnings);
         boxes.restart_if_needed().map_err(one)?;
         boxes.enter(Stage::Seal);
-        let (sealed, choice_seals, keys) =
+        let (sealed, choice_seals, keys, leaf_shapes) =
             stages::seal::seal(dast, &settled, &ar, &tables, &planned.given)?;
         let _s = crate::trace::span("finish");
         boxes.drop_reports_of_boxes(&settled.templates, &tables, &mut ar.warnings);
@@ -402,6 +402,7 @@ impl Compiler {
             arena,
             sym_text,
             sym_trees: HashMap::new(),
+            leaf_shapes,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),

@@ -344,19 +344,24 @@ fn type_a_tuple_with_a_symbol_is_a_math() {
     assert_eq!(text(&doc, "m3"), "(x, 1, 2)");
 }
 
-/// DIAG-1: a reference to a point compared in a condition is checked at
-/// load like any reference inside math, so the document loads with a
-/// located diagnostic instead of a build finding an error the load missed.
-/// (VAL-3 asks that it compare the coordinates: ADR 0064.)
+/// DIAG-1, VAL-3: a reference to a point compared in a condition is
+/// checked at load like any reference inside math, and compares its
+/// coordinates, a tuple in the expression (ADR 0089).
 #[test]
-fn diag_1_a_point_in_a_condition_is_checked_at_load() {
+fn diag_1_a_point_in_a_condition_compares_its_coordinates() {
     for src in [
         r#"<point name="P">(1,2)</point><boolean name="b">$P = (1,2)</boolean>"#,
-        r#"<math name="m">(1,2)</math><boolean name="b">$m = (1,2)</boolean>"#,
+        r#"<math name="P">(1,2)</math><boolean name="b">$P = (1,2)</boolean>"#,
     ] {
-        let (code, _) = load_error(src);
-        assert_eq!(code, "cells-bad-math", "{src}");
+        let mut doc = load(src).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{src}");
+        assert_eq!(v(&doc, "b", "value"), 1.0, "{src}");
+        move_point(&mut doc, "P", 3.0, 4.0);
+        assert_eq!(v(&doc, "b", "value"), 0.0, "{src}");
     }
+    // A reference that names one cell in numeric math still must.
+    let (code, _) = load_error(r#"<point name="P">(1,2)</point><number name="n">$P + 1</number>"#);
+    assert_eq!(code, "cells-bad-math");
 }
 
 /// The warnings a document's load gave with `code`.

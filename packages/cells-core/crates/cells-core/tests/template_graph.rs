@@ -199,11 +199,12 @@ const RESOLVE_FAILURES: &[Findings] = &[
         <number name="y">$c[$k] + 1</number>"#,
         &["cannot parse math 'c': a reference inside math must name one cell"],
     ),
+    // Symbolic math reads the point as a tuple (ADR 0089): no finding.
     (
         "collected-point-inside-symbolic-math",
         r#"<point name="p">(1,2)</point><group name="g">$p</group>
         <collect name="c" from="$g" componentType="point"/><math name="y">$c[1] + x</math>"#,
-        &["cannot parse math 'c': a reference inside math must name one cell"],
+        &[],
     ),
     (
         "collected-point-as-a-number",
