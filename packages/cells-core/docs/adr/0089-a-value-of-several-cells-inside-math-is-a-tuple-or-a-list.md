@@ -54,6 +54,14 @@ empty list to the blank (`＿ + 1`). Ten parity tests met the refusal.
    are refused as before. A text list inside math stays refused ("a text
    value inside math"): the current core parses each text as math, which
    is reading text as math in a tick.
+4. **A call over numbers is a number** (the user's decision): ADR 0043's
+   rule that `<math>$n + 1</math>` over numbers is a number extends to a
+   call of a function numeric lowering knows (ADR 0083's `Func`):
+   `<math>sin($n)</math>` lowers, as `<number>sin($n)</number>` does,
+   where ADR 0083 kept the call as written (`sin(1)`). A constant call
+   (`sin(1)`, `sqrt(2)`) stays as written, as constant text that is no
+   number as written does, and a call over a symbol is symbolic. ADR
+   0043's Migration records it.
 
 ## Considered options
 

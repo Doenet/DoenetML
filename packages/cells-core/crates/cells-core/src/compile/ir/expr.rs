@@ -221,7 +221,9 @@ impl Func {
     /// Whether only numeric math may call it: DoenetML's own `round`,
     /// `floor`, `min`, `max` and `clamp`, which a symbolic math refuses.
     /// The others are the engine's functions too (ADR 0083), which a
-    /// `<math>` keeps as written (`sin(1)`), as the current core does.
+    /// symbolic `<math>` keeps as written (`sin(x)`, and the constant
+    /// `sin(1)`, ADR 0043); over numbers they lower, as `$n + 1` does
+    /// (`sin($n)`, ADR 0089).
     pub(crate) fn numeric_only(self) -> bool {
         matches!(
             self,
@@ -485,13 +487,6 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
     /// ([`Func::numeric_only`]) anywhere.
     pub(crate) fn has_call(&self, id: ExprId) -> bool {
         self.calls(id, &|f| f.numeric_only())
-    }
-
-    /// Whether the expression calls one of the engine's functions
-    /// (`sin`, `sqrt`; not [`Func::numeric_only`]) anywhere: a `<math>`
-    /// keeps such a call as written (ADR 0083).
-    pub(crate) fn calls_written(&self, id: ExprId) -> bool {
-        self.calls(id, &|f| !f.numeric_only())
     }
 
     /// Whether the expression calls a function the symbolic engine does
