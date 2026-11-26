@@ -36,7 +36,9 @@ was refused for every curve.
      what holds it: a list's entries take the list's); given by both, the container's,
      unless it is a literal false (the referent's then), and the larger of
      the two when the container's is a reference, as the current core's
-     `contextAttribute.js` takes either;
+     `contextAttribute.js` takes either; for a component inside a copied
+     one (a clone), the container's whenever it gives one, as the current
+     core's `sourceOnlyIfUnset`;
    - else a value of its own, 0 to start, which a request may set (a
      `Given` leaf, essential when ADR 0018's walk finds a writer) when the
      source names the flag in some reference (`$x.fixed`), and a constant

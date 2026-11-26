@@ -45,6 +45,22 @@ fn the_flags_are_values() {
     }
 }
 
+/// A component inside a copied one takes what the copy sets, its
+/// original's only where the copy sets nothing.
+#[test]
+fn a_component_inside_a_copy_takes_the_copys_flag() {
+    let doc = load_unpruned(
+        r#"<graph><group name="g"><point name="A">(1,2)</point></group></graph>
+           <graph><group extend="$g" fixed name="g2"/></graph>
+           <graph><group extend="$g2" fixed="false" name="g3"/></graph>
+           <graph><group extend="$g2" name="g4"/></graph>"#,
+    )
+    .unwrap();
+    for (name, fixed) in [("g.A", 0.0), ("g2.A", 1.0), ("g3.A", 0.0), ("g4.A", 1.0)] {
+        assert_eq!(v(&doc, name, "fixed"), fixed, "{name}");
+    }
+}
+
 /// A flag nothing gives is a value a bound input writes, and the hold
 /// reads it: `fixLocation` holds a point's location but not its settings,
 /// `fixed` holds every cell but itself, so what fixed it can release it.
@@ -82,6 +98,20 @@ fn a_bound_input_writes_the_flags_and_the_hold_reads_them() {
     assert_eq!(dropped(&mut doc, "fl", "value", 0.0), 0);
     assert_eq!(dropped(&mut doc, "P", "x", 5.0), 0);
     assert_eq!(v(&doc, "P", "x"), 5.0);
+}
+
+/// An `<updateValue>` writes a flag nothing gives, as a bound input does.
+#[test]
+fn an_update_value_writes_a_flag() {
+    let mut doc = load_unpruned(
+        r#"<graph><point name="A">(1,2)</point></graph>
+           <updateValue name="u" target="$A.fixed" newValue="true" type="boolean"/>"#,
+    )
+    .unwrap();
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "trigger", &[]);
+    assert_eq!(v(&doc, "A", "fixed"), 1.0);
+    assert_eq!(dropped(&mut doc, "A", "x", 5.0), 1);
 }
 
 /// A flag given by a reference is that value, and holds while it is set,

@@ -142,14 +142,16 @@ impl<'a> Planning<'a> {
     /// container's, or the referent's of a copy (`extend`), or, given by
     /// both, the container's unless it is a literal false (the referent's
     /// then), and the larger of the two when it is a reference, as the
-    /// current core's `contextAttribute.js` takes either; else a value of
+    /// current core's `contextAttribute.js` takes either, but for a
+    /// component inside a copied one (a clone), whose container's decides;
+    /// else a value of
     /// its own, 0 to start, which a request may set when the source names
     /// the flag anywhere (else a constant). A reference to the flag itself
     /// (`<booleanInput extend="$P.fixed"/>`) is no copy of its holder.
     fn plan_hold_flag(&mut self, t: TemplateId, e: ElemId, k: usize, pi: usize) -> Result<Source> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
-        let (node, extend) = (row.node, row.extend);
+        let (node, extend, cloned) = (row.node, row.extend, row.cloned);
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
@@ -175,6 +177,10 @@ impl<'a> Planning<'a> {
         };
         Ok(match (around, of_referent) {
             (Some(c), None) => c,
+            // A component inside a copied one sits in the copy in place of
+            // its original: what the copy sets decides, its original's
+            // only where nothing does.
+            (Some(c), Some(_)) if cloned => c,
             (None, Some(r)) => r,
             (Some(c), Some(r)) if is_constant(&c, 0.0) => r,
             (Some(c), Some(r)) => match (as_arg(&c), as_arg(&r)) {
@@ -266,6 +272,7 @@ impl<'a> Planning<'a> {
         };
         match (around, of_referent) {
             (Some(c), None) => c,
+            (Some(c), Some(_)) if row.cloned => c,
             (None, Some(r)) => r,
             (Some(Some(0.0)), Some(r)) => r,
             (Some(Some(c)), Some(_)) => Some(c),
