@@ -98,3 +98,32 @@ export function hasImplicitIndex(element: DastElement): boolean {
         element.name === "conditionalContent" || hasImplicitSingleIndex(element)
     );
 }
+
+/**
+ * Whether `element` is not a collection and has no `numItems` (D72): a
+ * `<conditionalContent>`, or a select-family element that picks one as the
+ * load reads it (`markOnePickChoosers` in the worker): its count attribute
+ * absent or a literal `1` ({@link hasImplicitSingleIndex}). One written with
+ * `copy` or `extend` and no count attribute picks as many as its source,
+ * which this textual rule doesn't follow, so it is left a collection here;
+ * one that writes a literal `1` picks one.
+ */
+export function isOneShownThing(element: DastElement): boolean {
+    if (element.name === "conditionalContent") {
+        return true;
+    }
+    if (!hasImplicitSingleIndex(element)) {
+        return false;
+    }
+    const writtenAsCopy =
+        findAttributeKey(element, "copy") !== undefined ||
+        findAttributeKey(element, "extend") !== undefined ||
+        findAttributeKey(element, "copyWithState") !== undefined;
+    return (
+        !writtenAsCopy ||
+        findAttributeKey(
+            element,
+            SELECT_FAMILY_COUNT_ATTRIBUTE[element.name],
+        ) !== undefined
+    );
+}
