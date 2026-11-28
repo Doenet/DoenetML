@@ -3076,10 +3076,9 @@ export default class Copy extends CompositeComponent {
             }
 
             // Whether a chooser picks one (`onePick`, D72) is decided by the
-            // tag as written, not taken from its source: a tag written with
-            // `copy` or `extend` picks one only when its own `numToSelect`
-            // or `numSamples` is written as `1`, as the resolver reads it
-            // (`branch_container_kind`).
+            // tag as written, as the load decided it (`markOnePickChoosers`):
+            // by its own `numToSelect` or `numSamples`, or, with none
+            // written, by its source's.
             if (copyInChildren) {
                 decideOnePickOfCopy(repl, component, componentInfoObjects);
             }
@@ -8735,12 +8734,12 @@ function missingInPlaceOfCopiedError({
 
 /**
  * Mark `repl`, the chooser or sampler a tag written with `copy` or `extend`
- * (`component`) makes, as picking one (`doenetAttributes.onePick`, D72) only
- * when the tag writes its own `numToSelect` or `numSamples` as a literal
- * `1`, as the resolver reads it (`branch_container_kind` in Rust,
- * `isOnePickChooserWritten` at load). Without one it picks as many as its
- * source, which the resolver can't see, so it is left a collection; the
- * mark its source carries is not its own.
+ * (`component`) makes, as picking one (`doenetAttributes.onePick`, D72)
+ * when the tag was marked so at load (`markOnePickChoosers`: its own
+ * `numToSelect` or `numSamples` written as `1`, or, with none written, its
+ * source picks one), or, for a tag the load didn't see (made as the
+ * document runs), when it writes its own as a literal `1`. The mark its
+ * source carries is not its own.
  */
 function decideOnePickOfCopy(repl, component, componentInfoObjects) {
     const componentClass =
@@ -8761,7 +8760,8 @@ function decideOnePickOfCopy(repl, component, componentInfoObjects) {
                 children.every((child) => typeof child === "string")
               ? children.join("")
               : undefined;
-    const onePick = text?.trim() === "1";
+    const onePick =
+        component.doenetAttributes?.onePick === true || text?.trim() === "1";
     const doenetAttributes = { ...repl.doenetAttributes };
     if (onePick) {
         doenetAttributes.onePick = true;

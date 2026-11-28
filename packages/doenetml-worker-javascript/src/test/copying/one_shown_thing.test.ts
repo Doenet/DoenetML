@@ -203,12 +203,75 @@ describe("A one-shown-thing has no numItems (D72) @group4", () => {
         expect(await e.text("p1")).eq("＿");
         expect(e.codes()).eqls(["doenet-w0104"]);
 
-        // a copy that doesn't say is left a collection, as the resolver leaves it
+        // a copy that doesn't say picks as many as its source (CPY-1)
         const f = await load(
             `<select name="s"><option><math>1</math></option></select><select name="s2" copy="$s"/><p name="p1">$s2.numItems</p>`,
         );
-        expect(await f.text("p1")).eq("1");
-        expect(f.codes()).eqls([]);
+        expect(await f.text("p1")).eq("＿");
+        expect(f.codes()).eqls(["doenet-w0104"]);
+    });
+});
+
+describe("A chooser written with extend, or copy, of one that picks one picks one (D72, REF-7, CPY-1) @group4", () => {
+    it("an index after it reaches into the pick, and it has no numItems", async () => {
+        for (const how of ["extend", "copy"]) {
+            const d = await load(
+                `<select name="s"><option><point>(1,2)</point></option></select><select name="s2" ${how}="$s"/><select name="s3" copy="$s2"/><p name="p0">$s2</p><p name="p1">$s2[1]</p><p name="p2">$s2[2]</p><p name="p3">$s3[1]</p><p name="n">$s2.numItems</p>`,
+            );
+            expect(await d.text("p0")).eq("(1, 2)");
+            expect(await d.text("p1")).eq("1");
+            expect(await d.text("p2")).eq("2");
+            expect(await d.text("p3")).eq("1");
+            expect(await d.text("n")).eq("＿");
+            expect(d.codes()).eqls(["doenet-w0104"]);
+            await d.reload();
+            expect(await d.text("p1")).eq("1");
+            expect(await d.text("p3")).eq("1");
+        }
+    });
+
+    it("of a one-pick chooser of values, an index after it reaches into its one value", async () => {
+        for (const how of ["extend", "copy"]) {
+            const d = await load(
+                `<selectFromSequence name="a" from="5" to="5"/><selectFromSequence name="a2" ${how}="$a"/><p name="p0">$a2</p><p name="p1">$a2[1]</p>`,
+            );
+            expect(await d.text("p0")).eq("5");
+            expect(await d.text("p1")).eq("＿");
+            expect(d.codes()).eqls(["doenet-w0100"]);
+        }
+    });
+
+    it("an index after it is decided at load from its source's options (D74)", async () => {
+        for (const how of ["extend", "copy"]) {
+            const d = await load(
+                `<select name="s"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" ${how}="$s"/><p name="p1">$s2[1]</p><math name="m" extend="$s2[1]"/>`,
+            );
+            expect(await d.typeOf("p1")).eq("p");
+            expect(await d.typeOf("m")).eq("_error");
+            expect(d.codes()).eqls(["doenet-e0095", "doenet-e0095"]);
+        }
+    });
+
+    it("a copy picking several of one picking one is still a collection", async () => {
+        const d = await load(
+            `<select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><select name="s3" copy="$s2"/><p name="p1">$s3.numItems</p><p name="p2">$s3[2]</p>`,
+        );
+        expect(await d.text("p1")).eq("2");
+        expect(["1", "2"]).includes(await d.text("p2"));
+        expect(d.codes()).eqls([]);
+    });
+});
+
+describe('A copy written with numToSelect="1" of a select of several is decided at load (DIAG-6) @group4', () => {
+    it("an index after it is read at load as reaching into the pick", async () => {
+        const d = await load(
+            `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" copy="$s" numToSelect="1"/><p name="p1">$s2[1]</p><point name="P" extend="$s2[1]"/>`,
+        );
+        expect(await d.typeOf("p1")).eq("p");
+        expect(await d.typeOf("P")).eq("_error");
+        expect(d.codes()).eqls(["doenet-e0095", "doenet-e0095"]);
+        await d.reload();
+        expect(await d.typeOf("P")).eq("_error");
     });
 });
 

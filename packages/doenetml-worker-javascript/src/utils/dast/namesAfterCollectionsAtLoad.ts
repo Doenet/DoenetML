@@ -1553,33 +1553,122 @@ export function isOnePickChooserWritten(
 }
 
 /**
- * Mark each chooser or sampler written to pick one
- * ({@link isOnePickChooserWritten}) with `doenetAttributes.onePick`, which
- * the worker reads as it runs (D72): its `numItems` is not its own, and an
- * index after one that makes a list of values reaches into its one value.
+ * Whether `node`, a tag written with `copy` or `extend` of a chooser or
+ * sampler (a `_copy` making one), picks one: its own `numToSelect` or
+ * `numSamples` written as a literal `1`, or, with none written, what it
+ * copies picks one (an extend is the same chooser, REF-7; a copy without one
+ * takes its source's, CPY-1). `componentAt` finds the component a reference
+ * resolved to. The resolver can't see the source's attribute
+ * (`branch_container_kind` in Rust), but the DoenetML decides it.
+ */
+function copyPicksOne(
+    node: SerializedComponent,
+    componentAt: (idx: number) => SerializedComponent | undefined,
+    componentInfoObjects: ComponentInfoObjects,
+    seen: Set<number> = new Set(),
+): boolean {
+    if (node.componentType !== "_copy" || seen.has(node.componentIdx)) {
+        return false;
+    }
+    seen.add(node.componentIdx);
+    const chooser = literalText(node.attributes?._createComponentOfType);
+    const componentClass =
+        chooser === undefined
+            ? undefined
+            : (componentInfoObjects.allComponentClasses as Record<string, any>)[
+                  chooser
+              ];
+    if (!componentClass) {
+        return false;
+    }
+    const pickAttribute = PICK_ATTRIBUTES.find(
+        (name) => name in componentClass.createAttributesObject(),
+    );
+    if (!pickAttribute) {
+        return false;
+    }
+    const written = attributeOf(node, pickAttribute);
+    if (written !== undefined) {
+        return literalText(written)?.trim() === "1";
+    }
+    const ref = refOf(node);
+    const target =
+        ref && ref.nodeIdx >= 0 && !((ref.unresolvedPath?.length ?? 0) > 0)
+            ? componentAt(ref.nodeIdx)
+            : undefined;
+    if (!target) {
+        return false;
+    }
+    if (target.componentType === "_copy") {
+        return (
+            literalText(target.attributes?._createComponentOfType) ===
+                chooser &&
+            copyPicksOne(target, componentAt, componentInfoObjects, seen)
+        );
+    }
+    return (
+        target.componentType === chooser &&
+        isOnePickChooserWritten(target, componentInfoObjects)
+    );
+}
+
+/**
+ * Mark each chooser or sampler that picks one with
+ * `doenetAttributes.onePick`, which the checks at load and the worker read
+ * as it runs (D72): its `numItems` is not its own, and an index after it
+ * reaches into its pick. One written as a tag picks one by its own
+ * `numToSelect` or `numSamples` ({@link isOnePickChooserWritten}); one
+ * written with `copy` or `extend` (a `_copy` making it) by its own, or, with
+ * none written, by its source's ({@link copyPicksOne}), and the `_copy` is
+ * marked, for `decideOnePickOfCopy` in `Copy.js` to mark what it makes.
  */
 export function markOnePickChoosers(
     components: (SerializedComponent | string)[],
     componentInfoObjects: ComponentInfoObjects,
 ) {
-    for (const component of components) {
-        if (typeof component !== "object" || component === null) {
-            continue;
+    const byIdx = new Map<number, SerializedComponent>();
+    const copies: SerializedComponent[] = [];
+
+    function collect(components: (SerializedComponent | string)[]) {
+        for (const component of components) {
+            if (typeof component !== "object" || component === null) {
+                continue;
+            }
+            byIdx.set(component.componentIdx, component);
+            if (component.componentType === "_copy") {
+                copies.push(component);
+                const created = literalText(
+                    component.attributes?._createComponentIdx,
+                );
+                if (created !== undefined && !byIdx.has(Number(created))) {
+                    byIdx.set(Number(created), component);
+                }
+            }
+            if (isOnePickChooserWritten(component, componentInfoObjects)) {
+                component.doenetAttributes = {
+                    ...component.doenetAttributes,
+                    onePick: true,
+                };
+            }
+            for (const attribute of Object.values(component.attributes ?? {})) {
+                const attr: any = attribute;
+                if (attr.type === "component" && attr.component) {
+                    collect([attr.component]);
+                } else if (Array.isArray(attr.children)) {
+                    collect(attr.children);
+                }
+            }
+            collect(component.children ?? []);
         }
-        if (isOnePickChooserWritten(component, componentInfoObjects)) {
-            component.doenetAttributes = {
-                ...component.doenetAttributes,
+    }
+    collect(components);
+
+    for (const copy of copies) {
+        if (copyPicksOne(copy, (idx) => byIdx.get(idx), componentInfoObjects)) {
+            copy.doenetAttributes = {
+                ...copy.doenetAttributes,
                 onePick: true,
             };
         }
-        for (const attribute of Object.values(component.attributes ?? {})) {
-            const attr: any = attribute;
-            if (attr.type === "component" && attr.component) {
-                markOnePickChoosers([attr.component], componentInfoObjects);
-            } else if (Array.isArray(attr.children)) {
-                markOnePickChoosers(attr.children, componentInfoObjects);
-            }
-        }
-        markOnePickChoosers(component.children ?? [], componentInfoObjects);
     }
 }
