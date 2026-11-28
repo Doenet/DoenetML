@@ -318,8 +318,10 @@ export default class ValueListComponent extends BaseComponent {
         if (entryKind(this.listEntryComponentType) !== "math") {
             return undefined;
         }
-        // `x1`, `x2`, … are made here, one for each index asked for.
-        const match = /^x([1-9]\d*)$/.exec(name);
+        // `x1`, `x2`, … are made here, one for each index asked for, and
+        // `listItem1`, … (`$l[2].list[1]`), the same items of the entry read
+        // as a list, as `$m.list[1]` is `$m.x1` of a `<math>` (#2684).
+        const match = /^(?:x|listItem)([1-9]\d*)$/.exec(name);
         if (match) {
             return entryCoordinateProperty(Number(match[1]));
         }
@@ -1509,6 +1511,17 @@ function entryVector(value) {
     ]);
 }
 
+// The items of the entry as a list (`1, 2` of `(1,2)`, one item of a scalar),
+// as `list` of a `<math>` gives them.
+function entryItems(value) {
+    const numDimensions = entryNumDimensions(value);
+    const { vector } = mathStructure.vector.arrayDefinitionByKey({
+        globalDependencyValues: { value },
+        arraySize: [numDimensions],
+    }).setValue;
+    return Array.from({ length: numDimensions }, (_, i) => vector[i]);
+}
+
 // The entry as a matrix (a number is a 1 × 1 matrix).
 function entryMatrix(value) {
     const [numRows, numColumns] = entryMatrixSize(value);
@@ -1567,11 +1580,14 @@ const MATH_ENTRY_DERIVED_PROPERTIES = {
         companionsOf: "vector",
         compute: entryVector,
     },
+    // its items, as a list (`$l[2].list`), as `$m.list` gives a `<math>`'s
+    // items (D59, #2684); one item of it (`$l[2].list[2]`) is
+    // `listItem2` (`derivedEntryProperty`)
     list: {
         from: "value",
-        componentType: "math",
+        componentType: "mathList",
         companionsOf: "list",
-        compute: entryVector,
+        compute: entryItems,
     },
     matrix: {
         from: "value",

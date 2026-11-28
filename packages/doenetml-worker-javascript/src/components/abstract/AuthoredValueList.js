@@ -100,6 +100,15 @@ export default class AuthoredValueList extends ValueListComponent {
 
     static listEntriesFixedByDefault = false;
 
+    // Whether the list's `entryDisplaySettings`, `entryPresentation`,
+    // `entryFixed` and `entryFixLocation` are arrays read entry by entry, so
+    // that a reference to one entry (`$l[1]` among `l`'s children) reads only
+    // that entry's child (D79). The list form of `<collect>` says not: it
+    // reads them from what it collects, as a whole, and its registered class
+    // must hold them as the class it is made as does (a list of points,
+    // whose `entryFixed` is one value).
+    static listEntrySettingsPerEntry = true;
+
     // Each display setting of each entry is an array of its own
     // (`entryDisplayDigits`, …).
     static get listEntryOwnArrays() {
@@ -882,8 +891,8 @@ export default class AuthoredValueList extends ValueListComponent {
         // lists merge (`component` of `nComponents`), or the array the list
         // shadows (`shadowInd`). Only merging reads the values, to count the
         // items. A reference with nothing to read (`referentInfo` of
-        // `null`, as for `$r.x` of a `<repeat>`) or to an entry past the end
-        // of a list (`pastEndOfList`, `ValueRef.js`) gives none.
+        // `null`, as for `$r.x` of a `<repeat>`) gives a blank entry
+        // (`missing`).
         stateVariableDefinitions.entryStructure = {
             stateVariablesDeterminingDependencies: ["mergeMathLists"],
             returnDependencies({ stateValues }) {
@@ -892,8 +901,8 @@ export default class AuthoredValueList extends ValueListComponent {
                         dependencyType: "child",
                         childGroups,
                         variableNames: stateValues.mergeMathLists
-                            ? ["value", "referentInfo", "pastEndOfList"]
-                            : ["referentInfo", "pastEndOfList"],
+                            ? ["value", "referentInfo"]
+                            : ["referentInfo"],
                         variablesOptional: true,
                         skipComponentIndices: true,
                     },
@@ -998,14 +1007,19 @@ export default class AuthoredValueList extends ValueListComponent {
                         }
                     } else {
                         // A reference with nothing to read (`$nothing`, a
-                        // `_missing`), or past the end of a list, is a blank
-                        // entry (D40, #2461), whose value is not read. In a
-                        // list of points or vectors it is a missing point,
-                        // drawn as a blank, not one at the origin (VAL-5).
+                        // `_missing`) is a blank entry (D40, #2461), whose
+                        // value is not read. In a list of points or vectors
+                        // it is a missing point, drawn as a blank, not one at
+                        // the origin (VAL-5). A reference past the end of a
+                        // list is one entry too, a blank one, as its value
+                        // and `valueMissing` say (`entriesMissing`): whether
+                        // it is past the end is not read here, as that reads
+                        // how many entries the list has, which an index into
+                        // this list (`$l[5]` among its children) would read
+                        // from itself (D79).
                         if (
                             child.componentType === "_missing" ||
-                            child.stateValues?.referentInfo === null ||
-                            child.stateValues?.pastEndOfList
+                            child.stateValues?.referentInfo === null
                         ) {
                             entryStructure.push({
                                 componentInd,
@@ -1398,35 +1412,63 @@ export default class AuthoredValueList extends ValueListComponent {
             stateVariableDefinitions,
             arrayName,
             displayNames,
+            settingsPerEntry: listClass.listEntrySettingsPerEntry,
         });
 
+        // For each component among the children, whether a `copy=` or
+        // `extend=` of the list made it, as what the list references
+        // (`childrenFromReference`).
+        stateVariableDefinitions.childrenFromListReference = {
+            returnDependencies: () => ({
+                children: {
+                    dependencyType: "child",
+                    childGroups: componentGroups,
+                },
+                copyListViaComposite: {
+                    dependencyType: "stateVariable",
+                    variableName: "copyListViaComposite",
+                },
+                extendListViaComposite: {
+                    dependencyType: "stateVariable",
+                    variableName: "extendListViaComposite",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    childrenFromListReference:
+                        childrenFromReference(dependencyValues),
+                },
+            }),
+        };
+
+        // The display settings of each entry, or `null` for the list's. An
+        // array, read entry by entry, so that a reference to one entry
+        // (`$l[1]` inside `l`'s second child) reads only that entry's child
+        // (D79), not every child, whose settings may come from it.
         stateVariableDefinitions.entryDisplaySettings = {
             // A reference to the whole list reads them from the list.
             shadowVariable: true,
-            returnDependencies() {
-                return {
+            isArray: true,
+            entryPrefixes: ["entryDisplaySetting"],
+            stateVariablesDeterminingDependencies: ["entryStructure"],
+            returnArraySizeDependencies: () => ({
+                numEntries: {
+                    dependencyType: "stateVariable",
+                    variableName: "numEntries",
+                },
+            }),
+            returnArraySize({ dependencyValues }) {
+                return [dependencyValues.numEntries];
+            },
+            returnArrayDependenciesByKey({ arrayKeys, stateValues }) {
+                const globalDependencies = {
                     entryStructure: {
                         dependencyType: "stateVariable",
                         variableName: "entryStructure",
                     },
-                    children: {
-                        dependencyType: "child",
-                        childGroups: componentGroups,
-                        variableNames: [
-                            ...displayNames,
-                            "displaySettings",
-                            "referentInfo",
-                            "entryOfReference",
-                        ],
-                        variablesOptional: true,
-                    },
-                    copyListViaComposite: {
+                    childrenFromListReference: {
                         dependencyType: "stateVariable",
-                        variableName: "copyListViaComposite",
-                    },
-                    extendListViaComposite: {
-                        dependencyType: "stateVariable",
-                        variableName: "extendListViaComposite",
+                        variableName: "childrenFromListReference",
                     },
                     ...Object.fromEntries(
                         displayNames.map((name) => [
@@ -1458,43 +1500,70 @@ export default class AuthoredValueList extends ValueListComponent {
                           )
                         : {}),
                 };
+                const dependenciesByKey = {};
+                for (const arrayKey of arrayKeys) {
+                    const source = stateValues.entryStructure[arrayKey];
+                    if (source?.componentInd !== undefined) {
+                        dependenciesByKey[arrayKey] = {
+                            child: {
+                                dependencyType: "child",
+                                childGroups: componentGroups,
+                                variableNames: [
+                                    ...displayNames,
+                                    "displaySettings",
+                                    "referentInfo",
+                                    "entryOfReference",
+                                ],
+                                variablesOptional: true,
+                                childIndices: [source.componentInd],
+                            },
+                        };
+                    }
+                }
+                return { globalDependencies, dependenciesByKey };
             },
-            definition({ dependencyValues, usedDefault }) {
+            arrayDefinitionByKey({
+                globalDependencyValues,
+                globalUsedDefault,
+                dependencyValuesByKey,
+                usedDefaultByKey,
+                arrayKeys,
+            }) {
                 const listSettings = {};
                 const listSetsDisplay = {};
                 for (const name of displayNames) {
-                    listSettings[name] = dependencyValues[name];
+                    listSettings[name] = globalDependencyValues[name];
                     listSetsDisplay[name] =
-                        !usedDefault[name] &&
-                        (!(`written_${name}` in dependencyValues) ||
-                            dependencyValues[`written_${name}`] !== null);
+                        !globalUsedDefault[name] &&
+                        (!(`written_${name}` in globalDependencyValues) ||
+                            globalDependencyValues[`written_${name}`] !== null);
                 }
                 // The children a `copy=` or `extend=` of the list makes
                 // (`<mathList copy="$P.xs" displayDigits="3" />`) are what
                 // the list references, so its own settings win over theirs.
-                const fromReference = childrenFromReference(dependencyValues);
-                const settingsByChild = dependencyValues.children.map(
-                    (child, componentInd) =>
-                        childDisplaySettings({
-                            child,
-                            fromReference: fromReference[componentInd],
-                            childUsedDefault:
-                                usedDefault.children?.[componentInd],
-                            displayNames,
-                            listSettings,
-                            listSetsDisplay,
-                        }),
-                );
-                return {
-                    setValue: {
-                        entryDisplaySettings:
-                            dependencyValues.entryStructure.map((source) =>
-                                source.componentInd === undefined
-                                    ? null
-                                    : settingsByChild[source.componentInd],
-                            ),
-                    },
-                };
+                const entryDisplaySettings = {};
+                for (const arrayKey of arrayKeys) {
+                    const source =
+                        globalDependencyValues.entryStructure[arrayKey];
+                    const child = dependencyValuesByKey[arrayKey]?.child?.[0];
+                    entryDisplaySettings[arrayKey] =
+                        source?.componentInd === undefined || !child
+                            ? null
+                            : childDisplaySettings({
+                                  child,
+                                  fromReference:
+                                      globalDependencyValues
+                                          .childrenFromListReference[
+                                          source.componentInd
+                                      ],
+                                  childUsedDefault:
+                                      usedDefaultByKey[arrayKey]?.child?.[0],
+                                  displayNames,
+                                  listSettings,
+                                  listSetsDisplay,
+                              });
+                }
+                return { setValue: { entryDisplaySettings } };
             },
         };
 
@@ -2065,6 +2134,18 @@ function returnEntryGraphDefinitions(listClass) {
 
     for (const [name, { none, orList }] of Object.entries(sourceVariables)) {
         const arrayName = ENTRY_GRAPH_ARRAYS[name];
+        if (
+            name in ENTRY_CONTEXT_ARRAYS &&
+            listClass.listEntrySettingsPerEntry
+        ) {
+            definitions[arrayName] = entryContextArrayDefinition({
+                name,
+                arrayName,
+                none,
+                orList,
+            });
+            continue;
+        }
         definitions[arrayName] = {
             forRenderer: true,
             returnDependencies: () => ({
@@ -2165,12 +2246,14 @@ function returnEntryGraphDefinitions(listClass) {
  * (`entryDisplayDigits`, …, its `listEntryOwnArrays`), read from its
  * `entryDisplaySettings`, `null` for the list's: what an entry read by itself
  * (`$l[2]`, `<math copy="$l[2]"/>`) takes as its own, so that it is shown as
- * it is in the list.
+ * it is in the list. With `settingsPerEntry`, `entryDisplaySettings` is an
+ * array, and each entry reads only its own (D79).
  */
 export function addEntryOwnDisplayArrays({
     stateVariableDefinitions,
     arrayName,
     displayNames,
+    settingsPerEntry = false,
 }) {
     const valuesShadowing = {};
     for (const name of displayNames) {
@@ -2197,31 +2280,56 @@ export function addEntryOwnDisplayArrays({
             returnArraySize({ dependencyValues }) {
                 return [dependencyValues.numEntries];
             },
-            returnArrayDependenciesByKey: () => ({
-                globalDependencies: {
-                    entryDisplaySettings: {
-                        dependencyType: "stateVariable",
-                        variableName: "entryDisplaySettings",
-                    },
-                    listSetting: {
-                        dependencyType: "stateVariable",
-                        variableName: name,
-                    },
-                },
-            }),
+            returnArrayDependenciesByKey: ({ arrayKeys }) =>
+                settingsPerEntry
+                    ? {
+                          globalDependencies: {
+                              listSetting: {
+                                  dependencyType: "stateVariable",
+                                  variableName: name,
+                              },
+                          },
+                          dependenciesByKey: Object.fromEntries(
+                              arrayKeys.map((arrayKey) => [
+                                  arrayKey,
+                                  {
+                                      settings: {
+                                          dependencyType: "stateVariable",
+                                          variableName: `entryDisplaySetting${Number(arrayKey) + 1}`,
+                                      },
+                                  },
+                              ]),
+                          ),
+                      }
+                    : {
+                          globalDependencies: {
+                              entryDisplaySettings: {
+                                  dependencyType: "stateVariable",
+                                  variableName: "entryDisplaySettings",
+                              },
+                              listSetting: {
+                                  dependencyType: "stateVariable",
+                                  variableName: name,
+                              },
+                          },
+                      },
             // A setting neither the entry nor the list sets is a default,
             // so a copy of the entry (`<math copy="$l[1]"/>`) leaves it
             // to where the copy is.
             arrayDefinitionByKey({
                 globalDependencyValues,
                 globalUsedDefault,
+                dependencyValuesByKey,
                 arrayKeys,
             }) {
                 const values = {};
                 const defaults = {};
                 for (const arrayKey of arrayKeys) {
-                    const settings =
-                        globalDependencyValues.entryDisplaySettings?.[arrayKey];
+                    const settings = settingsPerEntry
+                        ? dependencyValuesByKey[arrayKey]?.settings
+                        : globalDependencyValues.entryDisplaySettings?.[
+                              arrayKey
+                          ];
                     const value =
                         settings?.[name] ?? globalDependencyValues.listSetting;
                     if (
@@ -2582,69 +2690,94 @@ function returnEntryPresentationDefinitions(listClass) {
     const componentGroups = listClass.listChildGroups.map((x) => x.group);
     const definitions = {};
 
+    // An array, read entry by entry, so that a reference to one entry
+    // (`$l[1]` among `l`'s children) reads only that entry's child (D79),
+    // not every child, whose `hide` may come from it.
     definitions.entryPresentation = {
         // A reference to the whole list reads the list's.
         shadowVariable: true,
-        returnDependencies: () => ({
-            entryStructure: {
+        isArray: true,
+        entryPrefixes: ["entryPresentation"],
+        stateVariablesDeterminingDependencies: ["entryStructure"],
+        returnArraySizeDependencies: () => ({
+            numEntries: {
                 dependencyType: "stateVariable",
-                variableName: "entryStructure",
-            },
-            children: {
-                dependencyType: "child",
-                childGroups: componentGroups,
-                variableNames: [
-                    ...ENTRY_PRESENTATION_SOURCE_VARIABLES,
-                    "hiddenIgnoreParent",
-                    "hiddenWithinList",
-                ],
-                variablesOptional: true,
-            },
-            copyListViaComposite: {
-                dependencyType: "stateVariable",
-                variableName: "copyListViaComposite",
-            },
-            extendListViaComposite: {
-                dependencyType: "stateVariable",
-                variableName: "extendListViaComposite",
+                variableName: "numEntries",
             },
         }),
-        definition({ dependencyValues, usedDefault }) {
-            const fromReference = childrenFromReference(dependencyValues);
-            return {
-                setValue: {
-                    entryPresentation: dependencyValues.entryStructure.map(
-                        (source) => {
-                            const ind = source.componentInd;
-                            if (ind === undefined) {
-                                return {};
-                            }
-                            const stateValues =
-                                dependencyValues.children[ind]?.stateValues;
-                            // A child hidden by a container of its source
-                            // between it and the list, such as an inner
-                            // `<textList hide>` or a `<group hide>` it is a
-                            // replacement of, hides the entry as the list's
-                            // own `hide` does: not drawn and `hidden`, but its
-                            // `hide` is still the source's own (D29, #2390).
-                            // The list a `copy=` or `extend=` of this one is
-                            // made of is not such a container: this list's
-                            // own `hide` decides in its place.
-                            return {
-                                ...sourcePresentation(
-                                    stateValues,
-                                    usedDefault.children?.[ind],
-                                ),
-                                hiddenByContainer: Boolean(
-                                    fromReference[ind]
-                                        ? stateValues?.hiddenWithinList
-                                        : stateValues?.hiddenIgnoreParent,
-                                ),
-                            };
-                        },
-                    ),
+        returnArraySize({ dependencyValues }) {
+            return [dependencyValues.numEntries];
+        },
+        returnArrayDependenciesByKey({ arrayKeys, stateValues }) {
+            const globalDependencies = {
+                entryStructure: {
+                    dependencyType: "stateVariable",
+                    variableName: "entryStructure",
+                },
+                childrenFromListReference: {
+                    dependencyType: "stateVariable",
+                    variableName: "childrenFromListReference",
                 },
             };
+            const dependenciesByKey = {};
+            for (const arrayKey of arrayKeys) {
+                const source = stateValues.entryStructure[arrayKey];
+                if (source?.componentInd !== undefined) {
+                    dependenciesByKey[arrayKey] = {
+                        child: {
+                            dependencyType: "child",
+                            childGroups: componentGroups,
+                            variableNames: [
+                                ...ENTRY_PRESENTATION_SOURCE_VARIABLES,
+                                "hiddenIgnoreParent",
+                                "hiddenWithinList",
+                            ],
+                            variablesOptional: true,
+                            childIndices: [source.componentInd],
+                        },
+                    };
+                }
+            }
+            return { globalDependencies, dependenciesByKey };
+        },
+        arrayDefinitionByKey({
+            globalDependencyValues,
+            dependencyValuesByKey,
+            usedDefaultByKey,
+            arrayKeys,
+        }) {
+            const entryPresentation = {};
+            for (const arrayKey of arrayKeys) {
+                const ind =
+                    globalDependencyValues.entryStructure[arrayKey]
+                        ?.componentInd;
+                if (ind === undefined) {
+                    entryPresentation[arrayKey] = {};
+                    continue;
+                }
+                const stateValues =
+                    dependencyValuesByKey[arrayKey]?.child?.[0]?.stateValues;
+                // A child hidden by a container of its source between it
+                // and the list, such as an inner `<textList hide>` or a
+                // `<group hide>` it is a replacement of, hides the entry as
+                // the list's own `hide` does: not drawn and `hidden`, but
+                // its `hide` is still the source's own (D29, #2390). The
+                // list a `copy=` or `extend=` of this one is made of is not
+                // such a container: this list's own `hide` decides in its
+                // place.
+                entryPresentation[arrayKey] = {
+                    ...sourcePresentation(
+                        stateValues,
+                        usedDefaultByKey[arrayKey]?.child?.[0],
+                    ),
+                    hiddenByContainer: Boolean(
+                        globalDependencyValues.childrenFromListReference[ind]
+                            ? stateValues?.hiddenWithinList
+                            : stateValues?.hiddenIgnoreParent,
+                    ),
+                };
+            }
+            return { setValue: { entryPresentation } };
         },
     };
 
@@ -2765,6 +2898,7 @@ export function returnEntryPresentationArrays(listClass) {
             definitions[arrayName] = entryAttributeArrayDefinition(
                 entryVariable,
                 arrayName,
+                listClass.listEntrySettingsPerEntry,
             );
             continue;
         }
@@ -2835,7 +2969,7 @@ export const ENTRY_ATTRIBUTE_TYPES = Object.freeze({
  * nor the source sets is a default, which leaves that attribute to where the
  * component is.
  */
-function entryAttributeArrayDefinition(entryVariable, arrayName) {
+function entryAttributeArrayDefinition(entryVariable, arrayName, perEntry) {
     return {
         isArray: true,
         entryPrefixes: [arrayName.slice(0, -1)],
@@ -2854,12 +2988,33 @@ function entryAttributeArrayDefinition(entryVariable, arrayName) {
         returnArraySize({ dependencyValues }) {
             return [dependencyValues.numEntries];
         },
-        returnArrayDependenciesByKey: () => ({
+        // each entry's presentation alone, where the list holds them one by
+        // one (`listEntrySettingsPerEntry`, D79)
+        returnArrayDependenciesByKey: ({ arrayKeys }) => ({
+            ...(perEntry
+                ? {
+                      dependenciesByKey: Object.fromEntries(
+                          arrayKeys.map((arrayKey) => [
+                              arrayKey,
+                              {
+                                  presentation: {
+                                      dependencyType: "stateVariable",
+                                      variableName: `entryPresentation${Number(arrayKey) + 1}`,
+                                  },
+                              },
+                          ]),
+                      ),
+                  }
+                : {}),
             globalDependencies: {
-                entryPresentation: {
-                    dependencyType: "stateVariable",
-                    variableName: "entryPresentation",
-                },
+                ...(perEntry
+                    ? {}
+                    : {
+                          entryPresentation: {
+                              dependencyType: "stateVariable",
+                              variableName: "entryPresentation",
+                          },
+                      }),
                 // A list has no `simplify` of its own: an entry's is its
                 // source's, or `none`.
                 ...(entryVariable === "simplify"
@@ -2880,6 +3035,7 @@ function entryAttributeArrayDefinition(entryVariable, arrayName) {
         arrayDefinitionByKey({
             globalDependencyValues,
             globalUsedDefault,
+            dependencyValuesByKey,
             arrayKeys,
         }) {
             const listSets =
@@ -2889,10 +3045,11 @@ function entryAttributeArrayDefinition(entryVariable, arrayName) {
             const values = {};
             const defaults = {};
             for (const arrayKey of arrayKeys) {
-                const fromSource =
-                    globalDependencyValues.entryPresentation[arrayKey]?.[
-                        entryVariable
-                    ];
+                const fromSource = (
+                    perEntry
+                        ? dependencyValuesByKey[arrayKey]?.presentation
+                        : globalDependencyValues.entryPresentation[arrayKey]
+                )?.[entryVariable];
                 if (fromSource === undefined && listSets) {
                     values[arrayKey] = globalDependencyValues.listValue;
                 } else if (
@@ -2913,6 +3070,103 @@ function entryAttributeArrayDefinition(entryVariable, arrayName) {
                 setValue: { [arrayName]: values },
                 useEssentialOrDefaultValue: { [arrayName]: defaults },
             };
+        },
+    };
+}
+
+/**
+ * The array `arrayName` holding, for each entry, `name` (`fixed` or
+ * `fixLocation`) of what the entry is placed as or comes from
+ * (`entryGraphSources`, `entryChildContextSources`), or the list's own
+ * (`orList`), which a reference to one entry reads (`listEntryContextArrays`).
+ * Read entry by entry, so that a reference to one entry (`$l[1]` among `l`'s
+ * children) reads only that entry's source (D79), not every entry's, whose
+ * `fixed` may come from it.
+ */
+function entryContextArrayDefinition({ name, arrayName, none, orList }) {
+    return {
+        forRenderer: true,
+        isArray: true,
+        entryPrefixes: [arrayName],
+        stateVariablesDeterminingDependencies: [
+            "entryGraphSources",
+            "entryChildContextSources",
+        ],
+        returnArraySizeDependencies: () => ({
+            numEntries: {
+                dependencyType: "stateVariable",
+                variableName: "numEntries",
+            },
+        }),
+        returnArraySize({ dependencyValues }) {
+            return [dependencyValues.numEntries];
+        },
+        returnArrayDependenciesByKey({ arrayKeys, stateValues }) {
+            const globalDependencies = {
+                listValue: {
+                    dependencyType: "stateVariable",
+                    variableName: orList,
+                },
+            };
+            const dependenciesByKey = {};
+            for (const arrayKey of arrayKeys) {
+                const sourceIdx = stateValues.entryGraphSources[arrayKey];
+                const contextSource =
+                    stateValues.entryChildContextSources?.[arrayKey];
+                if (typeof sourceIdx === "number") {
+                    dependenciesByKey[arrayKey] = {
+                        value: {
+                            dependencyType: "stateVariable",
+                            componentIdx: sourceIdx,
+                            variableName: name,
+                            variablesOptional: true,
+                        },
+                    };
+                } else if (typeof contextSource === "number") {
+                    dependenciesByKey[arrayKey] = {
+                        value: {
+                            dependencyType: "stateVariable",
+                            componentIdx: contextSource,
+                            variableName: name,
+                            variablesOptional: true,
+                        },
+                    };
+                } else if (contextSource) {
+                    // an entry of a list among the children, as that list
+                    // holds it
+                    dependenciesByKey[arrayKey] = {
+                        listValues: {
+                            dependencyType: "stateVariable",
+                            componentIdx: contextSource.listIdx,
+                            variableName: arrayName,
+                            variablesOptional: true,
+                        },
+                        index: {
+                            dependencyType: "value",
+                            value: contextSource.index,
+                        },
+                    };
+                }
+            }
+            return { globalDependencies, dependenciesByKey };
+        },
+        arrayDefinitionByKey({
+            globalDependencyValues,
+            dependencyValuesByKey,
+            arrayKeys,
+        }) {
+            const values = {};
+            for (const arrayKey of arrayKeys) {
+                const dependencies = dependencyValuesByKey[arrayKey] ?? {};
+                const value =
+                    ("listValues" in dependencies
+                        ? dependencies.listValues?.[dependencies.index]
+                        : dependencies.value) ?? none;
+                values[arrayKey] = Boolean(
+                    globalDependencyValues.listValue || value,
+                );
+            }
+            return { setValue: { [arrayName]: values } };
         },
     };
 }

@@ -16,9 +16,15 @@
  *   `<math copy="$x"/>`, `<math copyWithState="$x"/>`) to what it names, when
  *   it reads what is written there:
  *   - the component as a whole;
- *   - an index into a `<math>`, a `<mathList>` or a `<numberList>`, or a type
- *     built on one, such as a `<matrix>` (`$m[2]`), or a reference written as
- *     one (`<math name="m2" extend="$m">`), which reads the whole value;
+ *   - an index into a `<math>`, or a type built on one, such as a
+ *     `<matrix>` (`$m[2]`), or a reference written as one (`<math
+ *     name="m2" extend="$m">`), which reads the whole value;
+ *   - an index into a `<mathList>` or a `<numberList>`: written as a number,
+ *     to the children that may give that entry and those before it whose
+ *     count of entries may vary, which decide where it is
+ *     (`entryReadEdges`, D79), so an entry may read an earlier entry of its
+ *     own list; otherwise (`$l[$i]`, or into a list written with `extend`
+ *     or `copy`) to the whole list;
  *   - a property that the tag named makes from what is written in it
  *     (`PROPERTIES_READ`: the `value` of a `<number>`, the `text` of a `<p>`),
  *     or, for an input, from the attribute it starts from (`INPUTS`: the
@@ -36,8 +42,9 @@
  *     one of what it makes decided only when it runs (`$r[$i-1].m` in the
  *     template reads the iteration before), so reads only the attributes;
  *   - an index into a `<textList>` or a `<booleanList>` written as one of its
- *     own entries (`<booleanList name="l">true $l[5]</booleanList>`), as how
- *     many entries the list has is made from what it holds;
+ *     own entries, as for a `<mathList>` above (`entryReadEdges`), or, not
+ *     written as a number, to the whole list, as how many entries the list
+ *     has is made from what it holds;
  *   - a `<collect>` made a list of values (`collectIsListFormAsWritten`), as
  *     a whole or by an index, which reads the values of what it collects
  *     from (below);
@@ -501,12 +508,12 @@ export const INPUTS: [
  * `<numberList>` that holds the input is not a cycle when the document runs:
  * `<mathList name="l">1 $mi</mathList><mathInput name="mi"
  * prefill="$l[1]"/>` is valid, as is the same through a `<math>` that reads
- * the index (`<math name="y">$l[1]</math>`, `prefill="$y"`). A cycle that
- * goes through both one of these attributes and an index into one of those
- * lists is found here only for an index written as a number into a list
- * whose entry it names is a child the list says (`entryChild`:
- * `prefill="$l[2]"`, which reads the input itself); otherwise it is still
- * reported when it is reached. Each
+ * the index (`<math name="y">$l[1]</math>`, `prefill="$y"`). An index
+ * written as a number reads its entry alone (`entryReadEdges`, D79), so a
+ * cycle through it and one of these attributes is found here when there is
+ * one (`prefill="$l[2]"`, which reads the input itself); one through an
+ * index that reads the whole list (`$l[$i]`) is not, and is still reported
+ * when it is reached. Each
  * found when the document runs; read the same way, a `<choiceInput>`'s
  * `bindValueTo`, a `<slider>`'s `initialValue` and a `<textInput>`'s
  * `prefill` are each a cycle, so are found. Lower case.
@@ -795,16 +802,12 @@ export function breakReferenceCycles({
     const sameIdx = new Map<number, SerializedComponent[]>();
     const copiesByCreatedIdx = new Map<number, SerializedComponent>();
     // The edges from an input to what is in its attributes of
-    // `INPUTS_READING_ONE_ENTRY`, and those from a reference to the
-    // `<mathList>` or `<numberList>` it indexes, as `from>to`: a cycle
-    // through one of each is not one (`INPUTS_READING_ONE_ENTRY`).
+    // `INPUTS_READING_ONE_ENTRY`, and those from a reference to the whole
+    // `<mathList>` or `<numberList>` it indexes (an index not written as a
+    // number, `$l[$i]`), as `from>to`: a cycle through one of each is not
+    // one (`INPUTS_READING_ONE_ENTRY`).
     const inputStartEdges = new Set<string>();
     const listIndexEdges = new Set<string>();
-    // For an edge of `listIndexEdges` from a literal index to the one child
-    // of the list its entry is made from, that child: through an input of
-    // `INPUTS_READING_ONE_ENTRY`, the index reads that entry alone
-    // (`entryChild`).
-    const listEntryEdges = new Map<string, number>();
     // The component each component is written in, as a child.
     const parentOf = new Map<number, SerializedComponent>();
 
@@ -1339,23 +1342,88 @@ export function breakReferenceCycles({
     }
 
     /**
-     * The child of the `<mathList>` or `<numberList>` `list` that its entry
-     * `entry` (from 1) is made from, when it is a component (`$mi` in
-     * `<mathList>1 $mi</mathList>`): the text is split into entries as
-     * sugar split it (`_listSplitting`), and each component that is a
-     * `<math>`, a `<number>`, or a whole reference to one or to an input,
-     * is one entry, unless it is the only child or the list merges math
-     * lists, when its value may be several (`mergesMathChild`).
+     * How many entries the child `child` of a list of values (a
+     * `<mathList>`, a `<numberList>`, …) gives, as far as the DoenetML says
+     * (D79 item 1):
+     * - `"one"`, whatever its value: a `<number>`, a `<text>` or a
+     *   `<boolean>`, written as a tag or as a reference to one, or an index
+     *   written as a number into a list whose entries are one of those
+     *   (`$l[1]` of a `<numberList>`, a blank entry past its end);
+     * - `"atLeastOne"`: one component whose value may be a list, so may be
+     *   several entries (D46.9): a `<math>`, or a reference to one component
+     *   or to one entry of a list (`$mi`, `$m[1]` of a `<mathList>`);
+     * - `"any"`, none included: a reference to a list, a composite or a
+     *   property, a composite, or what is not known.
      */
-    function entryChild(list: SerializedComponent, entry: number) {
-        const children = list.children ?? [];
+    function entryCountOf(child: SerializedComponent) {
+        function countOfType(type: string | undefined) {
+            if (
+                type === undefined ||
+                inherits(type, "_valueList") ||
+                isComposite(type)
+            ) {
+                return "any";
+            }
+            return ["number", "text", "boolean"].some((base) =>
+                inherits(type, base),
+            )
+                ? "one"
+                : "atLeastOne";
+        }
+        if (child.componentType !== "_copy") {
+            return countOfType(child.componentType);
+        }
+        const written = writtenType(child);
+        if (written !== undefined) {
+            return countOfType(written);
+        }
+        const target = targetOf(child);
+        const path = referenceOf(child)?.unresolvedPath ?? [];
+        const targetType = target ? typeOf(target) : undefined;
+        if (!target || targetType === undefined) {
+            return "any";
+        }
+        if (path.length === 0) {
+            return countOfType(targetType);
+        }
         if (
-            list.componentType === "_copy" ||
-            children.length < 2 ||
-            Object.keys(list.attributes ?? {}).some(
-                (name) => name.toLowerCase() === "mergemathlists",
+            path.length === 1 &&
+            path[0].name === "" &&
+            path[0].index?.length === 1 &&
+            literalIndices(path) &&
+            ["mathList", "numberList", "textList", "booleanList"].some((base) =>
+                inherits(targetType, base),
             )
         ) {
+            // one entry, or a blank past the end
+            return ["numberList", "textList", "booleanList"].some((base) =>
+                inherits(targetType, base),
+            )
+                ? "one"
+                : "atLeastOne";
+        }
+        return "any";
+    }
+
+    /**
+     * The edges from an index written as a number into the `<mathList>`,
+     * `<numberList>`, `<textList>` or `<booleanList>` `list`, of its entry
+     * `entry` (from 1), when the list's children are what is written in it
+     * (D79): to the children that may give that entry, and to the children
+     * before it whose count of entries may vary (`entryCountOf`), which
+     * decide where it is, but not to a child that is one entry and is before
+     * it, nor to any child after it. So an entry may read an earlier entry
+     * of its own list (`<numberList name="l"><number>3</number>
+     * <number>$l[1]+1</number></numberList>`), while `<math>$l[2]</math>` as
+     * the first entry reads itself, as its value decides where entry 2 is. A piece of text is as many entries as
+     * sugar split it into (`_listSplitting`) and reads nothing. Also to the
+     * attributes the list is made from (`ATTRIBUTES_READ`: its `maxNumber`,
+     * which decides whether the entry is there). `undefined` for a list
+     * written with `extend` or `copy`, whose children are not all its
+     * entries, which an index reads whole.
+     */
+    function entryReadEdges(list: SerializedComponent, entry: number) {
+        if (list.componentType === "_copy") {
             return undefined;
         }
         const splittingAttribute: any = list.attributes?._listSplitting;
@@ -1364,40 +1432,66 @@ export function breakReferenceCycles({
                 ? String(splittingAttribute.primitive.value)
                 : undefined,
         );
-        const entries: (number | null)[] = [];
-        for (const child of children) {
+        const edges = attributesReadEdgesOf(list);
+        // The fewest entries before the child, and whether that is exactly
+        // how many there are (no child before it varies).
+        let before = 0;
+        let exact = true;
+        for (const child of list.children ?? []) {
+            if (before >= entry) {
+                break;
+            }
             if (typeof child === "string") {
-                entries.push(
-                    ...splitListEntries(child, splitting).map(() => null),
-                );
+                before += splitListEntries(child, splitting).length;
                 continue;
             }
-            let entryType: string | undefined = child.componentType;
-            if (child.componentType === "_copy") {
-                const target = targetOf(child);
-                entryType =
-                    !writtenType(child) &&
-                    target &&
-                    !referenceOf(child)?.unresolvedPath?.length
-                        ? typeOf(target)
-                        : undefined;
+            const count = entryCountOf(child);
+            if (count === "one") {
+                // entry `before + 1`, or, after a child that varies, any
+                // after it
+                if (exact ? before + 1 === entry : before + 1 <= entry) {
+                    edges.push(child.componentIdx);
+                }
+            } else {
+                // holds the entry, or decides where it is
+                edges.push(child.componentIdx);
+                exact = false;
             }
-            if (
-                entryType === undefined ||
-                !(
-                    ["math", "number"].some((base) =>
-                        inherits(entryType!, base),
-                    ) || entryFor(INPUTS, entryType)
-                ) ||
-                ["mathList", "numberList"].some((base) =>
-                    inherits(entryType!, base),
-                )
-            ) {
-                return undefined;
+            if (count !== "any") {
+                before++;
             }
-            entries.push(child.componentIdx);
         }
-        return entries[entry - 1] ?? undefined;
+        return edges;
+    }
+
+    /**
+     * The edges to the components in the attributes a tag that is neither a
+     * composite nor an input is made from (`ATTRIBUTES_READ`), and through
+     * what each attribute is made as from what is written in it (the
+     * `<function>` of `function="$f"`), which is made from that.
+     */
+    function attributesReadEdgesOf(component: SerializedComponent) {
+        const edges: number[] = [];
+        const attributesRead = entryFor(
+            ATTRIBUTES_READ,
+            typeOf(component),
+        )?.attributes;
+        if (!attributesRead) {
+            return edges;
+        }
+        for (const idx of attributeEdges(component, attributesRead)) {
+            edges.push(idx);
+            const made = componentsByIdx.get(idx);
+            if (
+                made &&
+                made.componentType !== "_copy" &&
+                !readsChildren(made.componentType) &&
+                !isComposite(made.componentType)
+            ) {
+                edges.push(...childEdges(made));
+            }
+        }
+        return edges;
     }
 
     /**
@@ -1820,25 +1914,30 @@ export function breakReferenceCycles({
                     inherits(targetType, base),
                 )
             ) {
-                // reads the whole value
                 if (
                     ["mathList", "numberList"].some((base) =>
                         inherits(targetType, base),
                     )
                 ) {
-                    const key = `${from.componentIdx}>${target.componentIdx}`;
-                    listIndexEdges.add(key);
-                    const child =
-                        literal && path.length === 1
-                            ? entryChild(
+                    // an index written as a number reads its entry and what
+                    // decides where it is (D79)
+                    const entryEdges =
+                        literal &&
+                        path.length === 1 &&
+                        path[0].index.length === 1
+                            ? entryReadEdges(
                                   target,
                                   Number(path[0].index[0].value.join("")),
                               )
                             : undefined;
-                    if (child !== undefined) {
-                        listEntryEdges.set(key, child);
+                    if (entryEdges !== undefined) {
+                        return entryEdges;
                     }
+                    listIndexEdges.add(
+                        `${from.componentIdx}>${target.componentIdx}`,
+                    );
                 }
+                // reads the whole value
                 return [target.componentIdx];
             }
             if (
@@ -1847,11 +1946,20 @@ export function breakReferenceCycles({
                 ) &&
                 parentOf.get(from.componentIdx) === target
             ) {
-                // an entry of its own: how many entries the list has is made
-                // from what it makes (`<booleanList name="l">true
-                // $l[5]</booleanList>`), though an entry in an entry of its
-                // own reads that entry (`<text>$l[1]</text>`)
-                return [target.componentIdx];
+                // an entry of its own: written as a number, it reads its
+                // entry and what decides where it is, as above (D79), so
+                // `<booleanList name="l">true $l[1]</booleanList>` is valid,
+                // and so is `$l[5]` there, a blank entry, as every entry is
+                // one; otherwise the whole list. An entry in an entry of its
+                // own reads that entry (`<text>$l[1]</text>`).
+                const entryEdges =
+                    literal && path.length === 1 && path[0].index.length === 1
+                        ? entryReadEdges(
+                              target,
+                              Number(path[0].index[0].value.join("")),
+                          )
+                        : undefined;
+                return entryEdges ?? [target.componentIdx];
             }
             if (listForm) {
                 // its values, as one list, made from what it collects from
@@ -2148,24 +2256,7 @@ export function breakReferenceCycles({
         ) {
             edges.push(...childEdges(component));
         }
-        const attributesRead = entryFor(ATTRIBUTES_READ, type)?.attributes;
-        if (attributesRead) {
-            for (const idx of attributeEdges(component, attributesRead)) {
-                edges.push(idx);
-                // through what an attribute is made as from what is written
-                // in it (the `<function>` of `function="$f"`), which is made
-                // from that
-                const made = componentsByIdx.get(idx);
-                if (
-                    made &&
-                    made.componentType !== "_copy" &&
-                    !readsChildren(made.componentType) &&
-                    !isComposite(made.componentType)
-                ) {
-                    edges.push(...childEdges(made));
-                }
-            }
-        }
+        edges.push(...attributesReadEdgesOf(component));
         return edges;
     }
 
@@ -2341,10 +2432,7 @@ export function breakReferenceCycles({
      * in `left`. Strongly connected parts (Tarjan), iteratively, as a
      * document can be deeper than the stack.
      */
-    function findCycles(
-        left: Set<string>,
-        substitutes = new Map<string, number>(),
-    ) {
+    function findCycles(left: Set<string>) {
         const index = new Map<number, number>();
         const lowLink = new Map<number, number>();
         const onStack = new Set<number>();
@@ -2356,8 +2444,6 @@ export function breakReferenceCycles({
                 const key = `${idx}>${next}`;
                 if (!left.has(key)) {
                     out.push(next);
-                } else if (substitutes.has(key)) {
-                    out.push(substitutes.get(key)!);
                 }
             }
             return out;
@@ -2421,17 +2507,17 @@ export function breakReferenceCycles({
     }
 
     // A cycle through both an attribute of an input of
-    // `INPUTS_READING_ONE_ENTRY` and an index into a `<mathList>` or a
-    // `<numberList>` is not one, so the cycles are those of the graph without
-    // the one kind of edge, or without the other. Each node's edges are
-    // marked as they are made, before they are searched, and all are made by
-    // the first search, which reaches every node.
+    // `INPUTS_READING_ONE_ENTRY` and an index into the whole of a
+    // `<mathList>` or a `<numberList>` is not one, so the cycles are those of
+    // the graph without the one kind of edge, or without the other. Each
+    // node's edges are marked as they are made, before they are searched,
+    // and all are made by the first search, which reaches every node. An
+    // index written as a number reads its entry alone (`entryReadEdges`), so
+    // through an input it is a cycle only when it is one
+    // (`prefill="$l[2]"` of `<mathList name="l">1 $mi</mathList>`).
     findCycles(inputStartEdges);
     if (inputStartEdges.size > 0) {
-        // through an input, an index written as a number into such a list
-        // reads the one entry it names, when the list says which child that
-        // is (`prefill="$l[2]"` of `<mathList name="l">1 $mi</mathList>`)
-        findCycles(listIndexEdges, listEntryEdges);
+        findCycles(listIndexEdges);
     }
     // a tag written with `extend` or `copy` is on a cycle through what it
     // holds as what holds it copies it (`heldNode`)
