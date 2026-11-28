@@ -394,3 +394,26 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
         expect(await d.text("p")).eq("(3, 4) 3");
     });
 });
+
+describe("A reference through a chooser inside a chooser loads (DIAG-5) @group4", () => {
+    it("a composite in a section in an option of one in a section in an option of another", async () => {
+        for (const [inner, shown] of [
+            [`<group name="cc"><math>x</math></group>`, "x"],
+            [
+                `<conditionalContent name="cc"><case condition="true"><math>x</math></case></conditionalContent>`,
+                "x",
+            ],
+        ]) {
+            for (const [index, expected] of [
+                ["", shown],
+                ["[2]", "＿"],
+            ]) {
+                const d = await load(
+                    `<select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p>${inner}</section></option></select></section></option></select><p name="p">$s2.s1.cc${index}</p><p name="q">$s2.s1.s.s0.cc${index}</p>`,
+                );
+                expect(await d.text("p")).eq(expected);
+                expect(await d.text("q")).eq(expected);
+            }
+        }
+    });
+});
