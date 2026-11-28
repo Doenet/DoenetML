@@ -303,6 +303,36 @@ describe("A one-shown-thing with nothing to show shows nothing (D73) @group4", (
     });
 });
 
+describe("A group holding a one-shown-thing that shows nothing holds nothing (D73) @group4", () => {
+    it("an index after it reports what an index after the one-shown-thing reports", async () => {
+        const d = await load(
+            `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case></conditionalContent><group name="g">$cc</group><p name="p1">$cc[1]</p><p name="p2">$g[1]</p><math name="m1" extend="$cc[1]"/><math name="m2" extend="$g[1]"/>`,
+        );
+        const check = async () => {
+            for (const name of ["p1", "p2", "m1", "m2"]) {
+                expect(await d.text(name)).eq("＿");
+            }
+            // infos, in the order reported
+            expect(d.diagnostics().sort()).eqls([
+                "doenet-i0054: `$cc[1]` names nothing now, so this `<math>` is missing until it does.",
+                "doenet-i0054: `$g[1]` names nothing now, so this `<math>` is missing until it does.",
+                "doenet-w0104: No referent found for reference: `$cc[1]`",
+                "doenet-w0104: No referent found for reference: `$g[1]`",
+            ]);
+        };
+        await check();
+        await d.setBoolean("b", true);
+        for (const name of ["p1", "p2", "m1", "m2"]) {
+            expect(await d.text(name)).eq("1");
+        }
+        expect(d.diagnostics()).eqls([]);
+        await d.setBoolean("b", false);
+        await check();
+        await d.reload();
+        await check();
+    });
+});
+
 describe("A reference whose meaning depends on the branch shown is an error (D74) @group4", () => {
     it("a name missing from a branch, bare or on a tag, in place of the reference", async () => {
         const d = await load(
