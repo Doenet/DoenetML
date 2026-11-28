@@ -98,12 +98,18 @@ describe("An entry reading another entry of its own list @group4", async () => {
     });
 
     it("an entry past the end, among entries that are one each, is a blank", async () => {
-        const { texts, errors } = await textsOf(
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
             `<numberList name="n">1 $n[1] $n[9]</numberList><p name="p">$n</p>`,
             ["p"],
         );
         expect(errors).eqls([]);
         expect(await texts()).eqls({ p: "1, 1, ＿" });
+        // missing, by the reference's own `valueMissing`
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                .entriesMissing,
+        ).eqls([false, false, true]);
     });
 
     it("two lists, each reading an entry of the other", async () => {
@@ -153,6 +159,20 @@ describe("An entry reading another entry of its own list @group4", async () => {
             core,
         });
         expect(await texts()).eqls({ p: "7, 8" });
+    });
+
+    it("a sort or a shuffle of points gives each entry's fixed, held whole", async () => {
+        // their class is chosen by the type of the entries, and a list of
+        // points holds `entryFixed` as one value (`listEntrySettingsPerEntry`)
+        const { texts, errors, warnings } = await textsOf(
+            `<sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort>
+<shuffle name="h"><point fixed>(3,4)</point></shuffle>
+<p name="p">$s[1].fixed $s[2].fixed $h[1].fixed</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect(await texts()).eqls({ p: "false true true" });
     });
 });
 
@@ -207,6 +227,22 @@ describe("An array property after an index into a list @group4", async () => {
             d: "4",
             e: "4",
         });
+    });
+
+    it("an item of an entry, read as a list, is written back to the entry", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
+<mathInput name="mi" bindValueTo="$g[2].list[1]"/>
+<p name="p">$g</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        await updateMathInputValue({
+            latex: "9",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "(1, 2), (9, 4)" });
     });
 
     it("an attribute made from the items of an entry", async () => {

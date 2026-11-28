@@ -22,11 +22,11 @@ type ListEntrySource = {
 /**
  * For each of `variables` (variable to the array of the list holding it) of
  * the list component `list` whose array is an array state variable, the name
- * of its entry `index` (from 0): `entryFixed2` for `fixed` of entry 1 of a
- * `<mathList>`. Arrays of the list that are plain values are left out, and
- * read whole. Read from the list itself, as a list whose class is chosen
- * when it is made (a `<collect>` or a `<sort>` of points) holds them as its
- * own class does, not as its registered one.
+ * of its entry `index` (from 0): `entryFixed2` for `fixed` of the second entry
+ * (`index` 1) of a `<mathList>`. Arrays of the list that are plain values are
+ * left out, and read whole. Read from the list itself, as a list whose class
+ * is chosen when it is made (a `<collect>` or a `<sort>` of points) holds them
+ * as its own class does, not as its registered one.
  */
 export function listEntryVariablesByEntry({
     list,

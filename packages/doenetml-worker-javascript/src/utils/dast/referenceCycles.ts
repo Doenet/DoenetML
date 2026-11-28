@@ -510,11 +510,12 @@ export const INPUTS: [
  * `<mathList name="l">1 $mi</mathList><mathInput name="mi"
  * prefill="$l[1]"/>` is valid, as is the same through a `<math>` that reads
  * the index (`<math name="y">$l[1]</math>`, `prefill="$y"`). An index
- * written as a number reads its entry alone (`entryReadEdges`, D79), so a
- * cycle through it and one of these attributes is found here when there is
- * one (`prefill="$l[2]"`, which reads the input itself); one through an
- * index that reads the whole list (`$l[$i]`) is not, and is still reported
- * when it is reached. Each
+ * written as a number reads its entry and what decides where it is
+ * (`entryReadEdges`, D79), so a cycle through it and one of these attributes
+ * is found here when there is one (`prefill="$l[2]"`, which reads the input
+ * itself); one through an index that reads the whole list (`$l[$i]`, or an
+ * index into a list `entryReadEdges` gives no edges for) is not, and is
+ * still reported when it is reached. Each
  * found when the document runs; read the same way, a `<choiceInput>`'s
  * `bindValueTo`, a `<slider>`'s `initialValue` and a `<textInput>`'s
  * `prefill` are each a cycle, so are found. Lower case.
@@ -805,8 +806,9 @@ export function breakReferenceCycles({
     // The edges from an input to what is in its attributes of
     // `INPUTS_READING_ONE_ENTRY`, and those from a reference to the whole
     // `<mathList>` or `<numberList>` it indexes (an index not written as a
-    // number, `$l[$i]`), as `from>to`: a cycle through one of each is not
-    // one (`INPUTS_READING_ONE_ENTRY`).
+    // number, `$l[$i]`, or one into a list `entryReadEdges` gives no edges
+    // for), as `from>to`: a cycle through one of each is not one
+    // (`INPUTS_READING_ONE_ENTRY`).
     const inputStartEdges = new Set<string>();
     const listIndexEdges = new Set<string>();
     // The component each component is written in, as a child.
@@ -2562,8 +2564,8 @@ export function breakReferenceCycles({
     // the graph without the one kind of edge, or without the other. Each
     // node's edges are marked as they are made, before they are searched,
     // and all are made by the first search, which reaches every node. An
-    // index written as a number reads its entry alone (`entryReadEdges`), so
-    // through an input it is a cycle only when it is one
+    // index written as a number reads its entry and what decides where it is
+    // (`entryReadEdges`), so through an input it is a cycle only when it is one
     // (`prefill="$l[2]"` of `<mathList name="l">1 $mi</mathList>`).
     findCycles(inputStartEdges);
     if (inputStartEdges.size > 0) {

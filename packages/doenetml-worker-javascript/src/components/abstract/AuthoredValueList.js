@@ -103,10 +103,11 @@ export default class AuthoredValueList extends ValueListComponent {
     // Whether the list's `entryDisplaySettings`, `entryPresentation`,
     // `entryFixed` and `entryFixLocation` are arrays read entry by entry, so
     // that a reference to one entry (`$l[1]` among `l`'s children) reads only
-    // that entry's child (D79). The list form of `<collect>` says not: it
-    // reads them from what it collects, as a whole, and its registered class
-    // must hold them as the class it is made as does (a list of points,
-    // whose `entryFixed` is one value).
+    // that entry's child (D79). The list form of `<collect>`, and a `<sort>`
+    // or `<shuffle>` (`ReorderedValueList`), say not: their class is chosen
+    // by the type of their entries, so the registered class must hold these
+    // as a list of points does, whose `entryFixed` is one value; a
+    // `<collect>` also reads its settings from what it collects, as a whole.
     static listEntrySettingsPerEntry = true;
 
     // Each display setting of each entry is an array of its own
@@ -1315,9 +1316,10 @@ export default class AuthoredValueList extends ValueListComponent {
         };
 
         // Whether each entry is missing (D40, #2461): a reference among the
-        // children with nothing to read, or past the end of a list
-        // (`entryStructure`), and a child that is itself missing
-        // (`<math extend="$nothing"/>`, `<number>$nothing</number>`). Such an
+        // children with nothing to read (`entryStructure`), and a child whose
+        // `valueMissing` says so: a reference past the end of a list, or a
+        // child that is itself missing (`<math extend="$nothing"/>`,
+        // `<number>$nothing</number>`). Such an
         // entry holds the blank value of its type, is shown as `＿`, and a
         // reference to it is missing.
         // An array, read entry by entry, so that a reference to one entry
