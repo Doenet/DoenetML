@@ -1245,6 +1245,37 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
             ["doenet-e0005 1:22-25", "doenet-e0005 1:68-73"],
         ],
+        // A list with a child that may be a list (a `<sequence>`, a list,
+        // a reference to one) reads every child's value to find any entry
+        // when the document runs, so an index into it reads the whole list.
+        // Found at load: else, past the end while the sequence was empty,
+        // the document stopped once the sequence grew.
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a sequence",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
+            ["doenet-e0005 1:48-53"],
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry a sequence after it gives",
+            '<mathInput name="k" prefill="0"/><numberList name="l">1 <number>$l[3]</number> <sequence length="$k"/></numberList>',
+            ["doenet-e0005 1:65-70"],
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a reference to a list",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number>$o</numberList><numberList name="o">7 8</numberList>',
+            ["doenet-e0005 1:48-53"],
+        ],
+        // and one that merges math lists counts the items of each child's
+        // value
+        [
+            "D79",
+            "a number in a math list that merges math lists reading the entry before it",
+            '<mathList name="l" mergeMathLists><number>3</number><number>$l[1]+1</number></mathList>',
+            ["doenet-e0005 1:61-66"],
+        ],
         [
             "5",
             "an answer's current response, in its award",
@@ -1557,6 +1588,11 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             "D79",
             "two number lists, each reading an entry of the other",
             '<numberList name="a">1 $b[1]</numberList><numberList name="b">2 $a[1]</numberList>',
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a group of numbers",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number><group><number>7</number></group></numberList>',
         ],
         [
             "7",

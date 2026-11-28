@@ -24,7 +24,8 @@
  *     count of entries may vary, which decide where it is
  *     (`entryReadEdges`, D79), so an entry may read an earlier entry of its
  *     own list; otherwise (`$l[$i]`, or into a list written with `extend`
- *     or `copy`) to the whole list;
+ *     or `copy`, one that merges math lists, or one with a child that may
+ *     be a list, which reads every child when it runs) to the whole list;
  *   - a property that the tag named makes from what is written in it
  *     (`PROPERTIES_READ`: the `value` of a `<number>`, the `text` of a `<p>`),
  *     or, for an input, from the attribute it starts from (`INPUTS`: the
@@ -1415,15 +1416,35 @@ export function breakReferenceCycles({
      * it, nor to any child after it. So an entry may read an earlier entry
      * of its own list (`<numberList name="l"><number>3</number>
      * <number>$l[1]+1</number></numberList>`), while `<math>$l[2]</math>` as
-     * the first entry reads itself, as its value decides where entry 2 is. A piece of text is as many entries as
-     * sugar split it into (`_listSplitting`) and reads nothing. Also to the
-     * attributes the list is made from (`ATTRIBUTES_READ`: its `maxNumber`,
-     * which decides whether the entry is there). `undefined` for a list
-     * written with `extend` or `copy`, whose children are not all its
-     * entries, which an index reads whole.
+     * the first entry reads itself, as its value decides where entry 2 is.
+     * A piece of text is as many entries as sugar split it into
+     * (`_listSplitting`) and reads nothing. Also to the attributes the list
+     * is made from (`ATTRIBUTES_READ`: its `maxNumber`, which decides
+     * whether the entry is there).
+     *
+     * `undefined`, which an index reads the whole list for, where the list
+     * reads every child's value to find any entry when the document runs:
+     * - a list written with `extend` or `copy`, whose children are not all
+     *   its entries;
+     * - a list that merges math lists (`mergeMathLists`, or a `<mathList>`
+     *   whose only source is one component, `MathList.mergesMathChild`),
+     *   which counts the items of each child's value;
+     * - a list with a child that may be a list when it runs
+     *   (`mayBeListChild`: a `<sequence>`, a list, a composite, a reference
+     *   to one or to a property), wherever it is among the children: the
+     *   children are then read as one list, the lists among them expanded
+     *   into their entries (`childIndicesAfterExpansion` in
+     *   `childDependencies.ts`), so an entry reads every child.
      */
     function entryReadEdges(list: SerializedComponent, entry: number) {
-        if (list.componentType === "_copy") {
+        const children = list.children ?? [];
+        if (
+            list.componentType === "_copy" ||
+            Object.keys(list.attributes ?? {}).some(
+                (name) => name.toLowerCase() === "mergemathlists",
+            ) ||
+            children.some(mayBeListChild)
+        ) {
             return undefined;
         }
         const splittingAttribute: any = list.attributes?._listSplitting;
@@ -1432,12 +1453,24 @@ export function breakReferenceCycles({
                 ? String(splittingAttribute.primitive.value)
                 : undefined,
         );
+        if (
+            inherits(list.componentType, "mathList") &&
+            children.filter((child) => typeof child !== "string").length ===
+                1 &&
+            children.every(
+                (child) =>
+                    typeof child !== "string" ||
+                    splitListEntries(child, splitting).length === 0,
+            )
+        ) {
+            return undefined;
+        }
         const edges = attributesReadEdgesOf(list);
         // The fewest entries before the child, and whether that is exactly
         // how many there are (no child before it varies).
         let before = 0;
         let exact = true;
-        for (const child of list.children ?? []) {
+        for (const child of children) {
             if (before >= entry) {
                 break;
             }
@@ -1462,6 +1495,23 @@ export function breakReferenceCycles({
             }
         }
         return edges;
+    }
+
+    /**
+     * Whether the child `child` of a list of values may be a list when the
+     * document runs (a `<sequence>`, a `<numberList>`, a `<repeat>` made a
+     * list of values, a reference to a list or to a property such as `$P.xs`):
+     * one whose count of entries `entryCountOf` cannot bound
+     * (`"any"`), except a `<group>`, which is what is in it.
+     */
+    function mayBeListChild(child: SerializedComponent | string): boolean {
+        if (typeof child === "string") {
+            return false;
+        }
+        if (child.componentType === "group") {
+            return (child.children ?? []).some(mayBeListChild);
+        }
+        return entryCountOf(child) === "any";
     }
 
     /**
