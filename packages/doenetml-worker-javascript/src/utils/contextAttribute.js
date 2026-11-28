@@ -11,8 +11,9 @@ import { copyOfLiteralAttribute } from "./literalAttribute";
  * attribute, where it has one, decides. Otherwise it is fixed when anything
  * it sits in or stands for is: its parent, the composite that made it, the
  * component it is an adapter of, the component it is a reference to (its
- * shadow source, or the referent of a value reference), and the source of
- * the list entry it was made from. An unlinked copy, which is its source's
+ * shadow source, or the referent of a value reference, or, for one an
+ * `extend` made of another type, its source, `typeChangedFrom`), and the
+ * source of the list entry it was made from. An unlinked copy, which is its source's
  * DoenetML pasted where it sits, takes the attribute written on its source
  * as its own (`serialize`), and nothing else from it. A
  * setting of false in any of these only stops that one from fixing it. When
@@ -69,6 +70,18 @@ function contextAttributeDependencies({
             attributeName,
         ),
     };
+    // A component an `extend` made of another type, holding what it is made
+    // from (`wrapAsWrittenType` in `utils/copy.js`), reads its source as a
+    // reference does.
+    const typeChangedFrom = component?.doenetAttributes?.typeChangedFrom;
+    if (typeChangedFrom?.variables?.[attributeName]) {
+        dependencies.typeChangedFrom = {
+            dependencyType: "stateVariable",
+            componentIdx: typeChangedFrom.componentIdx,
+            variableName: typeChangedFrom.variables[attributeName],
+            variablesOptional: true,
+        };
+    }
     if (ownAttribute) {
         dependencies.own = {
             dependencyType: "stateVariable",
@@ -145,6 +158,7 @@ function contextAttributeValue({ dependencyValues, usedDefault }) {
         "sourceComposite",
         "adapterSource",
         "referenceSource",
+        "typeChangedFrom",
         "source",
     ]) {
         if (

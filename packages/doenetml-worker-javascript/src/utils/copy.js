@@ -999,6 +999,42 @@ export async function verifyReplacementsMatchSpecifiedType({
 }
 
 /**
+ * The component `wrapped`, a serialized replacement a linked `extend` made
+ * from its source, shadows, with the variable of it that each of `fixed`
+ * and `fixLocation` reads (`typeChangedFrom`, `contextAttribute.js`), or
+ * `undefined` when it shadows no one component as a whole (an unlinked
+ * copy, a property).
+ */
+function linkedSourceOf(wrapped, componentInfoObjects) {
+    if (typeof wrapped !== "object" || !wrapped.downstreamDependencies) {
+        return undefined;
+    }
+    const sources = Object.entries(wrapped.downstreamDependencies);
+    if (sources.length !== 1) {
+        return undefined;
+    }
+    const [sourceIdx, dependencies] = sources[0];
+    const dependency = dependencies?.[0];
+    if (
+        dependencies?.length !== 1 ||
+        dependency.dependencyType !== "referenceShadow" ||
+        dependency.propVariable !== undefined
+    ) {
+        return undefined;
+    }
+    const isList =
+        componentInfoObjects.allComponentClasses[wrapped.componentType]
+            ?.listEntryComponentType !== undefined;
+    return {
+        componentIdx: Number(sourceIdx),
+        variables: {
+            fixed: isList ? "entriesFixed" : "fixed",
+            fixLocation: "fixLocation",
+        },
+    };
+}
+
+/**
  * Makes `wrapper`, a new component of the type an `extend` or `copy` was
  * written as, hold `wrapped`, the replacement made from its source, so that
  * its value is the source's converted to that type (D26, REF-5). Most types
@@ -1047,6 +1083,15 @@ function wrapAsWrittenType({
         ...wrapper.doenetAttributes,
         missingWhenContentMissing: true,
     };
+    // Fixed when what it is made from is (D7, `utils/contextAttribute.js`):
+    // the wrapper is a linked reference to the source as much as the
+    // component it wraps is. A list it is made from (a one-pick
+    // `<selectFromSequence>`) is fixed as its entries are (`entriesFixed`),
+    // as the entry `$a[1]` was.
+    const typeChangedFrom = linkedSourceOf(wrapped, componentInfoObjects);
+    if (typeChangedFrom) {
+        wrapper.doenetAttributes.typeChangedFrom = typeChangedFrom;
+    }
     const convertBoolean = {
         type: "primitive",
         name: "convertBoolean",

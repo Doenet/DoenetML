@@ -57,6 +57,9 @@ const REFERENCES: [string, string, string][] = [
     ["point", "copy", "$pl[1]"],
     ["mathInput", "extend", "$mi"],
     ["math", "extend", "$mi"],
+    // made as another type (D26), still a linked reference (D7)
+    ["text", "extend", "$m"],
+    ["math", "extend", "$n"],
 ];
 
 // where the references sit, and whether that fixes them
