@@ -510,3 +510,45 @@ describe("A reference through a chooser inside a chooser loads (DIAG-5) @group4"
         }
     });
 });
+
+describe("A collection's type in the every-branch rule is a collection of T (D74 amendment) @group4", () => {
+    const branches = (a: string, b: string) =>
+        `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
+    const repeatOfMaths = `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`;
+
+    it("a repeat of maths and a select of maths name alike", async () => {
+        const d = await load(
+            `${branches(repeatOfMaths, `<select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select>`)}<p name="p1">$cc.x</p><p name="p2">$cc.x[2]</p><p name="p3"><mathList name="ml" extend="$cc.x"/></p><math name="m" extend="$cc.x[2]"/><repeat name="r" extend="$cc.x"/>`,
+        );
+        expect(await d.text("p1")).eq("3, 3");
+        expect(await d.text("p2")).eq("3");
+        expect(await d.text("p3")).eq("3, 3");
+        expect(await d.text("m")).eq("3");
+        // a tag that makes its own content is made from one written tag (D78.1)
+        expect(d.codes()).eqls(["doenet-e0071"]);
+        await d.setBoolean("b", true);
+        expect(await d.text("p1")).eq("1, 2");
+        expect(await d.text("p2")).eq("2");
+        expect(await d.text("m")).eq("2");
+        await d.reload();
+        expect(await d.text("p2")).eq("2");
+    });
+
+    it("collections of different item types still differ", async () => {
+        const d = await load(
+            `${branches(repeatOfMaths, `<select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>`)}<p name="p1">$cc.x</p>`,
+        );
+        expect(await d.typeOf("p1")).eq("p");
+        expect(d.codes()).eqls(["doenet-e0094"]);
+    });
+
+    it("a property only some of their tags have is missing in a branch", async () => {
+        const d = await load(
+            `${branches(`<repeat name="x" for="1 2" valueName="v"><number>$v</number></repeat>`, `<selectFromSequence name="x" from="3" to="4" numToSelect="2"/>`)}<p name="p1">$cc.x.numItems</p><p name="p2">$cc.x.displayDigits</p>`,
+        );
+        expect(await d.text("p1")).eq("2");
+        expect(d.diagnostics()).eqls([
+            "doenet-e0093: `$cc.x.displayDigits` can't be used: case 1 of `cc` has no `displayDigits`, so what it names would change with what is shown. Give it one, or use a name every case has.",
+        ]);
+    });
+});

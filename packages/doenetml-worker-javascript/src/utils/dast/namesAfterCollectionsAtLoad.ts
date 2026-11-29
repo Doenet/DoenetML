@@ -1005,6 +1005,20 @@ export function checkNamesAfterCollectionsAtLoad({
                     index: "[1]",
                 };
             }
+            if (collections.every((collection) => collection !== undefined)) {
+                // collections of different tags in different branches,
+                // which the every-branch rule compares by what they hold
+                // (the D74 amendment): a property some of their tags have
+                // as their own and others don't (`selectedIndices` of a
+                // `<select>` and a `<repeat>`) is decided by that rule
+                // (`doenet-e0093`)
+                const own = collections.map((collection) =>
+                    isOwnProperty(collection!, next.name),
+                );
+                if (own.some((o) => o !== own[0])) {
+                    return undefined;
+                }
+            }
             if (collections.some((collection) => collection !== undefined)) {
                 // a collection in some branches only (a `<select>` that
                 // picks several in one case and one in another)

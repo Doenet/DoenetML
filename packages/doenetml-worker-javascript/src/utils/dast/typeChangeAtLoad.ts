@@ -90,6 +90,7 @@ import {
 import { TAGS_MAKING_THEIR_CONTENT } from "../../components/abstract/Copy";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { ownSettingOfWrapper } from "../wrappers";
+import { ownPropertiesOfComposite } from "../numItems";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import {
     checkNamesAfterCollectionsAtLoad,
@@ -212,6 +213,20 @@ type BranchDeclaration =
     | {
           status: "ok";
           type?: string;
+          /**
+           * When every branch declares a collection of this one item type,
+           * of tags that may differ (the D74 amendment, `collectionItemType`)
+           */
+          itemType?: string;
+          /**
+           * When those tags differ, the tag each branch declares, with the
+           * branch, for a property after it (`collectionPropertyIssue`)
+           */
+          collectionTags?: {
+              tag: string;
+              branch: "case" | "else" | "option";
+              ordinal: number;
+          }[];
           canBeAbsent: boolean;
           absent?: Absent;
           unknownBelow?: boolean;
@@ -249,12 +264,19 @@ type BranchDeclaration =
  * what lacks it can itself be absent (`canBeAbsent`).
  */
 type VisibleDeclaration =
-    | { type?: string; canBeAbsent: boolean; unknownBelow?: boolean }
+    | {
+          type?: string;
+          /** see `collectionItemType` */
+          itemType?: string;
+          canBeAbsent: boolean;
+          unknownBelow?: boolean;
+      }
     | { failure: BranchDeclaration }
     | {
           absent: Absent;
           canBeAbsent?: boolean;
           type?: string;
+          itemType?: string;
       };
 
 /**
@@ -2407,6 +2429,35 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * For the every-branch type check, the type of the items of `component`
+     * when it is a collection (COLL-1) whose items the DoenetML gives as all
+     * of one type, else `undefined`. A collection's type there is "a
+     * collection of T", not its tag (the D74 amendment, with D78.1): a
+     * `<repeat>` of maths in one case and a `<select>` of maths in another
+     * name alike, so `$cc.x` shows the list and `$cc.x[2]` is a math.
+     */
+    function collectionItemType(
+        component: SerializedComponent,
+    ): string | undefined {
+        if (
+            collectionTagAsWritten(
+                component,
+                (idx) =>
+                    referents.componentsByIdx.get(idx) ??
+                    referents.copiesByCreatedIdx.get(idx),
+                componentInfoObjects,
+            ) === undefined
+        ) {
+            return undefined;
+        }
+        const held = holding(component, new Set());
+        if (held.skip || held.unknown || held.types.size !== 1) {
+            return undefined;
+        }
+        return [...held.types][0];
+    }
+
+    /**
      * The declarations of `names[0]` among `components`, where a reference
      * from outside them would see one (`branchDeclaration`): written there,
      * or in a component written there, not in a repeat or the options of a
@@ -2435,7 +2486,11 @@ export function checkTypeChangesAtLoad({
             ) {
                 found.push(
                     names.length === 1
-                        ? { type: declaredType(component), canBeAbsent: false }
+                        ? {
+                              type: declaredType(component),
+                              itemType: collectionItemType(component),
+                              canBeAbsent: false,
+                          }
                         : declarationsBelow(component, names.slice(1), visited),
                 );
                 continue;
@@ -2485,10 +2540,12 @@ export function checkTypeChangesAtLoad({
                 absent: declared.absent,
                 canBeAbsent: declared.canBeAbsent,
                 type: declared.type,
+                itemType: declared.itemType,
             };
         }
         return {
             type: declared.type,
+            itemType: declared.itemType,
             canBeAbsent: declared.canBeAbsent,
             ...(declared.unknownBelow && { unknownBelow: true }),
         };
@@ -2512,6 +2569,7 @@ export function checkTypeChangesAtLoad({
         const absent = {
             absent: { name: names[0], remaining: names.length },
             type: declaredType(component),
+            itemType: collectionItemType(component),
         };
         const indexed = names[0] === INDEX;
         const container = branchContainerAt(component.componentIdx, indexed);
@@ -2666,14 +2724,40 @@ export function checkTypeChangesAtLoad({
                       // property of it (`$x.value`), so that its type is
                       // what the every-branch rule compares
                       type: declaration.type,
+                      itemType: declaration.itemType,
                       canBeAbsent: declaration.canBeAbsent ?? false,
                   }
-                : (declaration as { type?: string; canBeAbsent: boolean }),
+                : (declaration as {
+                      type?: string;
+                      itemType?: string;
+                      canBeAbsent: boolean;
+                  }),
         );
         const knownTypes = declarations
             .map(({ type }) => type)
             .filter((type): type is string => type !== undefined);
-        const differs = knownTypes.find((type) => type !== knownTypes[0]);
+        // A collection is compared as "a collection of T", not by its tag
+        // (the D74 amendment, `collectionItemType`).
+        const typeKey = ({
+            type,
+            itemType,
+        }: {
+            type?: string;
+            itemType?: string;
+        }) => (itemType !== undefined ? `collection of ${itemType}` : type);
+        const knownDeclarations = declarations.filter(
+            (declaration) => declaration.type !== undefined,
+        );
+        const collectionsAlike =
+            knownDeclarations.length > 0 &&
+            knownDeclarations.every(
+                (declaration) =>
+                    declaration.itemType !== undefined &&
+                    typeKey(declaration) === typeKey(knownDeclarations[0]),
+            );
+        const differs = collectionsAlike
+            ? undefined
+            : knownTypes.find((type) => type !== knownTypes[0]);
         const canBeAbsent =
             (kind === "case" && !parts.some(({ isElse }) => isElse)) ||
             parts.length === 0 ||
@@ -2701,14 +2785,36 @@ export function checkTypeChangesAtLoad({
         const absentIn = perPart.find(
             ([declaration]) => "absent" in declaration,
         )?.[0] as { absent: Absent } | undefined;
+        const tagsDiffer = knownTypes.some((type) => type !== knownTypes[0]);
+        let ordinalOfCase = 0;
+        const branchesOf = parts.map(({ isElse }) => {
+            if (!(kind === "case" && isElse)) {
+                ordinalOfCase++;
+            }
+            return kind === "case" && isElse
+                ? { branch: "else" as const, ordinal: 1 }
+                : { branch: kind, ordinal: ordinalOfCase };
+        });
         return {
             status: "ok",
             absent: absentIn?.absent,
             unknownBelow: maxReach === undefined,
             type:
-                knownTypes.length === declarations.length
+                knownTypes.length === declarations.length && !tagsDiffer
                     ? knownTypes[0]
                     : undefined,
+            ...(collectionsAlike &&
+                knownDeclarations.length === declarations.length && {
+                    itemType: knownDeclarations[0].itemType,
+                }),
+            ...(collectionsAlike &&
+                tagsDiffer && {
+                    collectionTags: declarations.flatMap(({ type }, ind) =>
+                        type === undefined
+                            ? []
+                            : [{ tag: type, ...branchesOf[ind] }],
+                    ),
+                }),
             canBeAbsent,
         };
     }
@@ -2946,6 +3052,41 @@ export function checkTypeChangesAtLoad({
             indexed,
         );
         const followed = names.filter((name) => name !== INDEX).length;
+        const property = namePath[followed]?.name;
+        if (
+            declared.status === "ok" &&
+            declared.collectionTags &&
+            typeof property === "string" &&
+            property !== ""
+        ) {
+            // Collections of one item type, of different tags: a property
+            // only some of their tags have (`$cc.x.selectedIndices` of a
+            // `<select>` in one case and a `<repeat>` in another) is missing
+            // in the others, so what it names changes with what is shown
+            // (D74, D75). One none has names nothing (`doenet-w0200`).
+            const has = declared.collectionTags.map((tag) =>
+                isComposite(tag.tag)
+                    ? [...ownPropertiesOfComposite(allClasses[tag.tag])].some(
+                          (own) => own.toLowerCase() === property.toLowerCase(),
+                      )
+                    : typeHasProperty({
+                          componentType: tag.tag,
+                          propName: property,
+                          componentInfoObjects,
+                      }),
+            );
+            const lacking = has.indexOf(false);
+            if (lacking >= 0 && has.includes(true)) {
+                const { branch, ordinal } = declared.collectionTags[lacking];
+                return {
+                    status: "missing",
+                    container,
+                    branch,
+                    ordinal,
+                    name: property,
+                } as BranchDeclaration;
+            }
+        }
         if (declared.status === "types" && namePath[followed]?.name) {
             // A property after the names (`$x.value`, `value` not a name of
             // the document) is of components of different types
