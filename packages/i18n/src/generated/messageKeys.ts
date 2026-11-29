@@ -656,6 +656,8 @@ export type MessageKey =
     | "answer-responses-of-several-types"
     | "property-type-undecided"
     | "answer-type-disagrees-with-input"
+    | "update-value-type-disagrees-with-target"
+    | "update-value-targets-of-several-types"
     | "award-content-type-mix"
     | "award-content-several-inputs"
     | "award-content-for-answer-input"
@@ -1389,6 +1391,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "answer-responses-of-several-types",
     "property-type-undecided",
     "answer-type-disagrees-with-input",
+    "update-value-type-disagrees-with-target",
+    "update-value-targets-of-several-types",
     "award-content-type-mix",
     "award-content-several-inputs",
     "award-content-for-answer-input",

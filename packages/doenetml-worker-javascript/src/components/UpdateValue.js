@@ -108,10 +108,16 @@ export default class UpdateValue extends InlineComponent {
                 "Reference to the state variable that will be updated.",
         };
 
+        // Not needed: `newValue` is read as the target's type, decided
+        // when the document loads and written here
+        // (`updateValueTypesAtLoad.ts`, ACT-2a, D54). One written that
+        // disagrees with the target is an error there, and ignored. Not a
+        // `defaultPrimitiveValue`, which would be written before the load
+        // can tell it from one the author wrote.
         attributes.type = {
             createPrimitiveOfType: "string",
             createStateVariable: "type",
-            defaultPrimitiveValue: "math",
+            defaultValue: "math",
             toLowerCase: true,
             validValues: [
                 {
@@ -131,7 +137,8 @@ export default class UpdateValue extends InlineComponent {
                     description: "Treat the new value as text.",
                 },
             ],
-            description: "Component type used to interpret the new value.",
+            description:
+                "The type the new value is read as. Optional: the new value is read as the target's type, and a type that disagrees with it is an error.",
         };
 
         attributes.newValue = {
@@ -635,6 +642,12 @@ export default class UpdateValue extends InlineComponent {
 
         stateVariableDefinitions.newValue = {
             returnDependencies: () => ({
+                // targets of more than one type, reported at load
+                // (`doenet-e0097`, D54 decision 3): nothing is changed
+                targetTypesDifferAtLoad: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "targetTypesDifferAtLoad",
+                },
                 newValueAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "newValue",
@@ -650,7 +663,10 @@ export default class UpdateValue extends InlineComponent {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                if (dependencyValues.newValueAttr === null) {
+                if (
+                    dependencyValues.newValueAttr === null ||
+                    dependencyValues.targetTypesDifferAtLoad
+                ) {
                     return {
                         setValue: {
                             newValue: null,

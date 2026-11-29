@@ -1155,8 +1155,10 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 # value is a blank in its place. $source is what was written: a reference
 # (`$b`, when $form is `reference`), a tag (`<isInteger>`, when $form is
 # `tag`), a reference to a list (`$bl`, when $form is `list`), a literal
-# number (`1`, when $form is `literal`), or an expression (`x - x + 1`, when
-# $form is `expression`). $place is `attribute` when it is written in an
+# (`1` where a boolean is wanted, or the word `true` or `false`, as written,
+# as the `newValue` of an `<updateValue>` whose target is a number or a math,
+# when $form is `literal`), or an expression (`x - x + 1`, when $form is
+# `expression`). $place is `attribute` when it is written in an
 # attribute (`<point x="$b">`), where no tag can be written, so a
 # `<number convertBoolean>` is suggested outside it, named, and referred to,
 # and `content` otherwise. $reason says which mix it is:
@@ -1187,6 +1189,7 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 boolean-number-mix = { $reason ->
         [booleanAsNumber] { $form ->
             [tag] This `{ $source }` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write it inside a `<number convertBoolean>`.
+            [literal] `{ $source }` is true or false, not a number, so it is a blank here. Write a number, such as `1` or `0`.
             [list] { $place ->
                 [attribute] `{ $source }` holds values that are true or false, not numbers, so it is a blank here. To count one as 1 or 0, write it inside a `<number convertBoolean>` outside this attribute, such as `<number convertBoolean>{ $source }[1]</number>`, give that a name, and refer to it here.
                *[other] `{ $source }` holds values that are true or false, not numbers, so it is a blank here. To count one as 1 or 0, write it inside a `<number convertBoolean>`, such as `<number convertBoolean>{ $source }[1]</number>`.
@@ -2605,6 +2608,23 @@ property-type-undecided =
 # stays in English), and $inputType the type it gives (`math`, `text` or
 # `boolean`, also DoenetML).
 answer-type-disagrees-with-input = This `<answer>` has `type="{ $typeWritten }"`, but the `<{ $input }>` written in it gives a `{ $inputType }`, and its awards compare their content with that input. The `type` is ignored: remove it, or use an input that gives a `{ $type }`.
+
+# An `<updateValue>` reads `newValue` as its target's type (ACT-2a, D54), so
+# a `type` that disagrees with the target is ignored. $typeWritten is the
+# `type` as written (trimmed), $reference the `target` as written (with its
+# `$`), $targetTag the target's tag and $type the type `newValue` is read as
+# (`math`, `number`, `text` or `boolean`). All are DoenetML, which stays in
+# English.
+update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typeWritten }"`, but its `target`, `{ $reference }`, is a `<{ $targetTag }>`, so `newValue` is read as a `{ $type }`. The `type` is ignored: remove it.
+
+# An `<updateValue>`'s `target` may be of more than one type, as the cases of
+# a `<conditionalContent>` or the options of a `<select>` hold components of
+# different types (ACT-2a, D54 decision 3). `newValue` is one value, read one
+# way, so the `<updateValue>` changes nothing. $reference is the `target` as
+# written (with its `$`), $firstTag and $secondTag two of the tags it may be,
+# and $firstType and $secondType the types each reads `newValue` as. All are
+# DoenetML, which stays in English.
+update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{ $reference }`, may be a `<{ $firstTag }>` or a `<{ $secondTag }>`, but `newValue` is one value, read as one type, so this `<updateValue>` changes nothing. Give what the `target` names one type in every case or option.
 
 # The content of an `<award>` (or written in the `<answer>`) is of another type
 # than the input it is compared with (ANS-4, D55), so it never earns credit.
