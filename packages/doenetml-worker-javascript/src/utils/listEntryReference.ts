@@ -173,9 +173,48 @@ function indexedEntryProperty(
         componentClass: entryClass,
         componentInfoObjects,
     });
-    const prefixes =
-        componentInfoObjects.stateVariableInfo[listClass.listEntryComponentType]
-            ?.arrayEntryPrefixes ?? {};
+    const info =
+        componentInfoObjects.stateVariableInfo[
+            listClass.listEntryComponentType
+        ];
+    const prefixes = info?.arrayEntryPrefixes ?? {};
+    // An array of more than one dimension (a `<math>`'s `matrix`): its
+    // entry named by the indices, as for a component of the entries' type
+    // (`arrayVarNameFromPropIndex`): one index names a row (`row1`), two an
+    // entry (`matrixEntry1_2`), Doenet/DoenetML#2699 item 5. The caller
+    // gives as many indices as the array has dimensions.
+    const arrayVariable = info?.stateVariableDescriptions[arrayName]?.isArray
+        ? arrayName
+        : prefixes[arrayName]?.arrayVariableName;
+    const numDimensions =
+        arrayVariable === undefined
+            ? 1
+            : (info.stateVariableDescriptions[arrayVariable]?.numDimensions ??
+              1);
+    if (numDimensions > 1) {
+        const indices = part.index.map((piece: any) =>
+            Array.isArray(piece?.value) &&
+            piece.value.length === 1 &&
+            typeof piece.value[0] === "string"
+                ? Number(piece.value[0])
+                : NaN,
+        );
+        const fromIndex =
+            arrayDefinitionsOf(entryClass)[arrayVariable!]
+                ?.arrayVarNameFromPropIndex;
+        if (
+            !fromIndex ||
+            !indices.every(
+                (index: number) => Number.isInteger(index) && index >= 1,
+            )
+        ) {
+            return undefined;
+        }
+        const name = fromIndex(indices, arrayName);
+        return typeof name === "string"
+            ? entryPropertyOf(listClass, name, componentInfoObjects)
+            : undefined;
+    }
     const prefix = Object.keys(prefixes).find(
         (prefix) =>
             prefixes[prefix].arrayVariableName === arrayName &&
@@ -190,6 +229,59 @@ function indexedEntryProperty(
         `${prefix}${index}`,
         componentInfoObjects,
     );
+}
+
+const arrayDefinitionsByClass = new WeakMap<any, Record<string, any>>();
+
+/**
+ * The state variable definitions of the class `componentClass`, made once,
+ * for what each array names by an index (`arrayVarNameFromPropIndex`).
+ */
+function arrayDefinitionsOf(componentClass: any): Record<string, any> {
+    let definitions = arrayDefinitionsByClass.get(componentClass);
+    if (!definitions) {
+        definitions = componentClass.returnNormalizedStateVariableDefinitions();
+        arrayDefinitionsByClass.set(componentClass, definitions!);
+    }
+    return definitions!;
+}
+
+/**
+ * How many indices after the property `name` of an entry of a list of class
+ * `listClass` name one entry property (`indexedEntryProperty`): as many as
+ * the property's array has dimensions, so two after a `<math>` entry's
+ * `matrix` (`$l[2].matrix[1][2]`), and otherwise one.
+ */
+function indicesOfEntryProperty(
+    listClass: any,
+    name: string,
+    componentInfoObjects: ComponentInfoObjects,
+): number {
+    const entryClass =
+        componentInfoObjects.allComponentClasses[
+            listClass.listEntryComponentType
+        ];
+    if (!entryClass) {
+        return 1;
+    }
+    const [arrayName] = publicAliasSubstitutions({
+        stateVariables: [name],
+        componentClass: entryClass,
+        componentInfoObjects,
+    });
+    const info =
+        componentInfoObjects.stateVariableInfo[
+            listClass.listEntryComponentType
+        ];
+    const arrayVariable = info?.stateVariableDescriptions[arrayName]?.isArray
+        ? arrayName
+        : info?.arrayEntryPrefixes?.[arrayName]?.arrayVariableName;
+    return arrayVariable === undefined
+        ? 1
+        : Math.max(
+              1,
+              info.stateVariableDescriptions[arrayVariable]?.numDimensions ?? 1,
+          );
 }
 
 const attributeDefaultsByClass = new WeakMap<any, Record<string, unknown>>();
@@ -442,9 +534,14 @@ export function listEntryPropertyPath({
         // many for the entry's array (`arrayEntryNamesFromPropIndex`), so
         // `$l[2].xs[1][1]` names nothing and is reported as `$P.xs[1][1]`
         // is (D27, NAME-2, #2478), where it was resolved as it is.
+        const numRead = indicesOfEntryProperty(
+            listClass,
+            second.name,
+            componentInfoObjects,
+        );
         const entryProperty = indexedEntryProperty(
             listClass,
-            { ...second, index: second.index.slice(0, 1) },
+            { ...second, index: second.index.slice(0, numRead) },
             componentInfoObjects,
         );
         if (entryProperty === undefined) {
@@ -459,7 +556,7 @@ export function listEntryPropertyPath({
                         entryProperty,
                         componentInfoObjects,
                     ),
-                    index: [...first.index, ...second.index.slice(1)],
+                    index: [...first.index, ...second.index.slice(numRead)],
                 },
             ],
             entryProperty,

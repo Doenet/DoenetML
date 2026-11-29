@@ -325,6 +325,19 @@ export default class ValueListComponent extends BaseComponent {
         if (match) {
             return entryCoordinateProperty(Number(match[1]));
         }
+        // A row, a column or an entry of the entry read as a matrix
+        // (`$l[2].matrix[1]`, `$l[2].matrix[1][2]`), as `row1`, `column1`
+        // and `matrixEntry1_2` are of a `<math>` (Doenet/DoenetML#2699
+        // item 5).
+        const matrixPart =
+            /^(row|column)([1-9]\d*)$/.exec(name) ??
+            /^(matrixEntry)([1-9]\d*)_([1-9]\d*)$/.exec(name);
+        if (matrixPart) {
+            return entryMatrixPartProperty(
+                matrixPart[1],
+                matrixPart.slice(2).map(Number),
+            );
+        }
         // What an index into the entry reads (`$l[2][1]`), as `$m[1]` reads
         // of a `<math>` (D27).
         // Further indices index that entry in turn (`$l[2][1][2]`,
@@ -1648,6 +1661,57 @@ function entryCoordinateProperty(n) {
         });
     }
     return coordinatePropertiesByIndex.get(n);
+}
+
+const matrixPartPropertiesByName = new Map();
+
+/**
+ * A part of a `<math>` entry read as a matrix (`entryMatrix`, a number a 1 × 1
+ * matrix), as a `<math>` gives it of its `matrix`: `row` `i` (from 1), as a
+ * 1 × n matrix; `column` `j`, as an n × 1 matrix; or `matrixEntry` `i, j`.
+ * Past the matrix's rows or columns it names nothing, so a reference to it
+ * is missing (VAL-5), as `$m.matrix[3]` of a 1 × 1 `<math>` is.
+ */
+function entryMatrixPartProperty(part, indices) {
+    const key = `${part}${indices.join("_")}`;
+    if (!matrixPartPropertiesByName.has(key)) {
+        matrixPartPropertiesByName.set(key, {
+            from: "value",
+            componentType: "math",
+            companionsOf: "matrix",
+            compute(value) {
+                const matrix = entryMatrix(value);
+                const [numRows, numColumns] = matrix.tree[1].slice(1);
+                const rows = matrix.tree[2].slice(1);
+                const [i, j] = indices;
+                if (part === "row") {
+                    return i > numRows
+                        ? undefined
+                        : me.fromAst([
+                              "matrix",
+                              ["tuple", 1, numColumns],
+                              ["tuple", rows[i - 1]],
+                          ]);
+                }
+                if (part === "column") {
+                    return i > numColumns
+                        ? undefined
+                        : me.fromAst([
+                              "matrix",
+                              ["tuple", numRows, 1],
+                              [
+                                  "tuple",
+                                  ...rows.map((row) => ["tuple", row[i]]),
+                              ],
+                          ]);
+                }
+                return i > numRows || j > numColumns
+                    ? undefined
+                    : me.fromAst(rows[i - 1][j]);
+            },
+        });
+    }
+    return matrixPartPropertiesByName.get(key);
 }
 
 const valueEntryPropertiesByIndex = new Map();
