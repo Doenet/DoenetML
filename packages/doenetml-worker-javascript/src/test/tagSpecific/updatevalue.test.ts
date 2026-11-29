@@ -4044,6 +4044,9 @@ describe("UpdateValue tag tests @group1", async () => {
                 resolvePathToNodeIdx,
                 errors: diagnostics.errors.map((d: any) => d.code),
                 warnings: diagnostics.warnings.map((d: any) => d.code),
+                warningMessages: diagnostics.warnings.map(
+                    (d: any) => d.message,
+                ),
             };
         }
 
@@ -4185,6 +4188,26 @@ describe("UpdateValue tag tests @group1", async () => {
             );
             expect(r.values).eqls([NaN, NaN]);
             expect(r.warnings).eqls(["doenet-w0203", "doenet-w0203"]);
+        });
+
+        it("true on a math target is a blank too, not the product of its letters", async () => {
+            const r = await run(
+                `
+    <math name="m">1</math>
+    <point name="P">(1,2)</point>
+    <updateValue name="u1" target="$m" newValue=" TRUE "/>
+    <updateValue name="u2" target="$P.x" newValue="false"/>
+    `,
+                ["u1", "u2"],
+                ["m"],
+            );
+            expect(r.values).eqls(["＿"]);
+            const P =
+                r.stateVariables[await r.resolvePathToNodeIdx("P")].stateValues;
+            expect(P.xs.map((x: any) => x.tree)).eqls(["＿", 2]);
+            expect(r.warnings).eqls(["doenet-w0203", "doenet-w0203"]);
+            // quoted as written
+            expect(r.warningMessages[0]).contains("`TRUE`");
         });
 
         it("a written type that agrees is allowed; one that disagrees is an error and ignored", async () => {

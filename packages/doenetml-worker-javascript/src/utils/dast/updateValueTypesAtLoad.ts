@@ -594,10 +594,11 @@ export function decideUpdateValueTypesAtLoad({
         // decisions 3 and 4, D54 decision 2), a blank, as a reference to a
         // `<boolean>` there is (`doenet-w0203`, `booleanNumberMixAtLoad.ts`).
         const newValueText = attributeOf(update, "newValue");
-        const literal =
+        const literalWritten =
             newValueText === undefined
                 ? undefined
-                : literalText(newValueText)?.trim().toLowerCase();
+                : literalText(newValueText)?.trim();
+        const literal = literalWritten?.toLowerCase();
         if (
             (decided === "number" || decided === "math") &&
             (literal === "true" || literal === "false")
@@ -608,7 +609,8 @@ export function decideUpdateValueTypesAtLoad({
                     code: "doenet-w0203",
                     args: {
                         reason: "booleanAsNumber",
-                        source: literal,
+                        // quoted as written
+                        source: literalWritten,
                         form: "literal",
                         place: "attribute",
                         literal: "",
@@ -617,6 +619,18 @@ export function decideUpdateValueTypesAtLoad({
                 position: (newValueText as any)?.position ?? update.position,
                 sourceDoc: update.sourceDoc,
             });
+            // The blank the warning names: a `<math>` would read the word
+            // as the product of its letters (`t r u e`).
+            const attr: any = newValueText;
+            if (attr?.type === "component" && attr.component) {
+                update.attributes = {
+                    ...update.attributes,
+                    newValue: {
+                        ...attr,
+                        component: { ...attr.component, children: [] },
+                    },
+                };
+            }
         }
     }
 
