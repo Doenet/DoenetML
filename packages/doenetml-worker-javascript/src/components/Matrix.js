@@ -19,11 +19,14 @@ export default class Matrix extends MathComponent {
     /**
      * Of the children written on a copy or extend (`added`), those a matrix
      * does not use beside those from its source (`fromSource`): a `<math>`
-     * is its value only when it has no rows or columns. Rows and columns are
-     * added to the source's (REF-4). (`addChildrenFromComposite`, #2486)
+     * is its value only when it has no rows or columns. On a copy, rows or
+     * a `<math>` written replace the source's (D78 decision 2), so this is a
+     * `<math>` written on an extend. Rows written beside a `<math>` are the
+     * matrix's own, which it warns of itself (`doenet-w0194`), as when
+     * written without `copy`. (`addChildrenFromComposite`, #2486)
      */
     static childrenIgnoredBeside({ fromSource, added, groupOf }) {
-        const hasRowsOrColumns = [...fromSource, ...added].some((child) =>
+        const hasRowsOrColumns = fromSource.some((child) =>
             ["rows", "columns"].includes(groupOf(child)),
         );
         return added.filter(

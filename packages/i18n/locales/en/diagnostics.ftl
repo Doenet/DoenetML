@@ -1063,10 +1063,9 @@ extend-attribute-ignored = The `{ $attribute }` attribute is ignored: a `<{ $com
 
 extend-children-ignored = Children written inside a `<{ $componentType }>` with `extend` are ignored: it shows the same content as the component it extends.
 
-# Children written inside a tag with `copy` (or `copyWithState`) are added to
-# those of what it copies, but some a $componentType doesn't use beside those:
-# a `<math>` beside the rows of a `<matrix>`, or a curve's functions beside its
-# `through` points. $componentType is DoenetML and stays in English, as does
+# Children written inside a tag with `copy` (or `copyWithState`) that a
+# $componentType doesn't use beside what it copies: a curve's functions
+# beside its `through` points, or its `<bezierControls>` without them. $componentType is DoenetML and stays in English, as does
 # `copy`.
 copy-children-ignored = A child written inside a `<{ $componentType }>` with `copy` is ignored: a `<{ $componentType }>` doesn't use it beside the children of what it copies.
 
@@ -1311,13 +1310,20 @@ extend-attribute-changes-content = A `<{ $componentType }>` makes its content fr
 # a list, an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
 # what it holds, so an extend of it can't be given more (D71). For a value,
 # the message suggests a new tag holding the reference and the children, which
-# gives the value meant; for an object, or an input, whose children say what
-# it is bound to, a `copy`, which makes a new one. `logic` is a value whose
-# children are one logical expression (a `<boolean>`): the children are
-# joined to the reference with `and` or `or`, `and` in the example.
+# gives the value meant; for an object, or an input (also a `<slider>`, a
+# `<codeEditor>`, a `<subsetOfRealsInput>` or an `<orbitalDiagramInput>`),
+# whose children say what it is bound to, a `copy`, which makes a new one.
+# `logic` is a value whose children are one logical expression (a `<boolean>`): the children are
+# joined to the reference with `and` or `or`, `and` in the example; children
+# that go on from the reference (`= false`) are written right after it, with
+# kind `value`. `test` is a tag that tests what its children are
+# (`<isNumber>`, `<isBetween>`, `<matchesPattern>`), whose reference, true or
+# false, is nothing it could test, so no form is suggested.
 # $written is the children as written (`+1`), without a `<label>`,
 # `<shortDescription>` or `<description>` the tag takes no such child for,
-# or `…`. `presentation` is for an extend of a value or an object given only
+# or `…` where they hold a backtick; for `value`, it starts with a space
+# where it would otherwise run into the reference (` x`, and in a list
+# ` $b`, which next to the reference would be one entry with it). `presentation` is for an extend of a value or an object given only
 # such children, a `<label>`, `<shortDescription>` or `<description>` its tag
 # doesn't take (a `<number>` takes no `<label>`, a `<point>` no
 # `<shortDescription>`): $children lists them, already joined (`<label>`, or
@@ -1332,6 +1338,7 @@ extend-children-change-content =
         }
         [value] Children written inside an `extend` of a `<{ $componentType }>` would change what it holds, but an extend is the same `<{ $componentType }>` as `{ $source }`. To make a new `<{ $componentType }>` from `{ $source }` and more, write `<{ $componentType }>{ $source }{ $written }</{ $componentType }>`.
         [logic] Children written inside an `extend` of a `<{ $componentType }>` would change what it holds, but an extend is the same `<{ $componentType }>` as `{ $source }`. To make a new `<{ $componentType }>` from `{ $source }` and more, write a `<{ $componentType }>` joining them with `and` or `or`, such as `<{ $componentType }>{ $source } and { $written }</{ $componentType }>`.
+        [test] An `extend` of `{ $source }` is the same `<{ $componentType }>`, so it takes no children.
         [object] Children written inside an `extend` of a `<{ $componentType }>` would change what it is, but an extend is the same `<{ $componentType }>` as `{ $source }`. To make a new `<{ $componentType }>` starting from `{ $source }`, use `copy`: `<{ $componentType } copy="{ $source }">{ $written }</{ $componentType }>`.
         [template] Children written inside an `extend` of a `<{ $componentType }>` would be a new template, but an extend shows the same content as `{ $source }`. To repeat a different template, use `copy`.
         [options] Children written inside an `extend` of a `<{ $componentType }>` would be new options, but an extend shows the same choice as `{ $source }`. To choose from more options, use `copy`.
@@ -1617,12 +1624,15 @@ type-change-property-not-one-value = { $holds ->
 # $value is the value of `$source` now. $valueCheck says what it would have
 # to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
 # (`measure`), not a tuple, vector, list, matrix, interval or set, for an
-# angle made from a math; or a number, for a number or an angle made from a
-# text.
+# angle made from a math or a text (D78 decision 3); or a number, for a
+# number made from a text. `numberInContent` is for a `<number>` whose
+# content holds a text that isn't a number (`<number>$t</number>`, REF-5):
+# $source is then empty.
 type-change-value-not-convertible =
     { $valueCheck ->
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
+        [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.
        *[number] A `<{ $componentType }>` can't be made from `{ $source }` while its value, “{ $value }”, isn't a number, so it is missing until it is.
     }
 

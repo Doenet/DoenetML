@@ -496,16 +496,32 @@ export function checkExtendErrorsAtLoad({
             return undefined;
         }
         // An input's children say what it is bound to, so a new one is
-        // made with `copy`, as an object is.
-        const isInput = componentInfoObjects.isInheritedComponentType({
-            inheritedComponentType: componentType,
-            baseComponentType: "_input",
-        });
+        // made with `copy`, as an object is. So are those of a `<slider>`, a
+        // `<codeEditor>`, a `<subsetOfRealsInput>` and an
+        // `<orbitalDiagramInput>`, which a reader edits as an input but which
+        // aren't built on `_input`: a value that is not built on a value's
+        // tag, and stands for what it holds (`variableForImplicitProp`).
+        const inheritsAny = (bases: string[]) =>
+            bases.some((base) =>
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: componentType,
+                    baseComponentType: base,
+                }),
+            );
+        const isInput =
+            inheritsAny(["_input"]) ||
+            (Boolean(writtenClass.isValue) &&
+                writtenClass.variableForImplicitProp !== undefined &&
+                writtenClass.listEntryComponentType === undefined &&
+                writtenClass.listEntryTypeAttribute === undefined &&
+                !inheritsAny(["math", "number", "text", "boolean"]));
+        const isList =
+            writtenClass.listEntryComponentType !== undefined ||
+            writtenClass.listEntryTypeAttribute !== undefined;
         const isValue = Boolean(
             (writtenClass.isValue && !isInput) ||
             writtenClass.extendTakesNoContent ||
-            writtenClass.listEntryComponentType !== undefined ||
-            writtenClass.listEntryTypeAttribute !== undefined,
+            isList,
         );
         // A `<label>`, `<shortDescription>` or `<description>` the tag
         // takes no such child for is no more allowed in a new tag holding
@@ -542,31 +558,74 @@ export function checkExtendErrorsAtLoad({
                 },
             };
         }
-        const written = writtenChildrenText(copy, leftOut);
+        const writtenAsIs = writtenChildrenText(copy, leftOut);
+        // Quoted in inline code, which a backtick would end.
+        const written = writtenAsIs.includes("`") ? "…" : writtenAsIs;
+        // A test of what its children are (`<isNumber>`, `<isBetween>`,
+        // `<matchesPattern>`): a `<boolean>` that is not logic, and whose
+        // children are not booleans, so the reference to it, a boolean,
+        // isn't one more thing to test. No form is suggested.
+        const isBooleanTag = componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: "boolean",
+        });
+        const takesBooleans = (writtenClass.childGroups ?? []).some(
+            (group: { componentTypes: string[] }) =>
+                group.componentTypes.some((type) =>
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: "boolean",
+                        baseComponentType: type,
+                    }),
+                ),
+        );
         // A `<boolean>`'s children are one expression, so what is written
         // is joined to the reference by a logical operator
         // (`<boolean>$b and false</boolean>`), not written beside it. So
         // are those of a tag that reads its children as a `<boolean>` does
         // (`<when>`, `<not>`), but not of one whose children are operands
         // (`<and>$a false</and>`, `<isNumber>`).
-        const isLogic =
-            componentInfoObjects.isInheritedComponentType({
-                inheritedComponentType: componentType,
-                baseComponentType: "boolean",
-            }) &&
+        const readsAsBoolean =
+            isBooleanTag &&
             writtenClass.returnChildGroups ===
                 allClasses.boolean.returnChildGroups;
+        // What is written goes on from the reference (`= false`, `and
+        // $c`), so it is written right after it, not joined to it.
+        const continues = /^\s*(=|<|>|!|≠|≤|≥|(and|or)\b)/.test(written);
+        const isLogic = readsAsBoolean && !continues;
+        if (isBooleanTag && !readsAsBoolean && !takesBooleans) {
+            return {
+                code: "doenet-e0057",
+                args: {
+                    componentType,
+                    kind: "test",
+                    source: doenetMLReferenceAsWritten(
+                        ref.originalPath,
+                        sources,
+                    ),
+                    written,
+                },
+            };
+        }
         return {
             code: "doenet-e0057",
             args: {
                 componentType,
-                kind: isLogic ? "logic" : isValue ? "value" : "object",
+                kind: isLogic
+                    ? "logic"
+                    : isValue || readsAsBoolean
+                      ? "value"
+                      : "object",
                 source: doenetMLReferenceAsWritten(ref.originalPath, sources),
                 // after the reference in `<math>$m x</math>`, a space, so
-                // that what is written isn't read as part of its name
+                // that what is written isn't read as part of its name; in a
+                // list, before anything not already spaced, since what is
+                // written next to the reference (`$ml$b`) is one entry with
+                // it, not entries of their own
                 written: isLogic
                     ? written.trim()
-                    : isValue && /^[A-Za-z0-9_]/.test(written)
+                    : (isValue || readsAsBoolean) &&
+                        (/^[A-Za-z0-9_=<>!≠≤≥…]/.test(written) ||
+                            (isList && /^\S/.test(written)))
                       ? ` ${written}`
                       : written,
             },

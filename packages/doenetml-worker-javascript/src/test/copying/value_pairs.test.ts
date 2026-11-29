@@ -602,23 +602,40 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
         }
     });
 
-    it("from a text that isn't a number is missing with an info, and follows the text", async () => {
+    it("from a text, reads it as a math (D78 decision 3), missing with an info only while that is no measure", async () => {
         const d = await load(`
-<textInput name="ti" prefill="hello"/>
+<textInput name="ti" prefill="(1,2)"/>
 <angle name="a" extend="$ti"/>
-<text name="t">hello</text>
+<text name="t">x</text>
 <angle name="a2" extend="$t"/>
+<text name="t3">hello</text>
+<angle name="a3" extend="$t3"/>
+<math name="m3" extend="$t3"/>
 <math name="r" extend="$a.radians"/>
+<math name="r2" extend="$a2.radians"/>
 `);
+        // a text `x` makes the angle a math `x` makes, as `<angle
+        // extend="$m"/>` of a math `x` does; it was missing, as a text was
+        // read as a number
         expect(d.diagnostics()).eqls([
-            "doenet-i0053: A `<angle>` can't be made from `$ti` while its value, “hello”, isn't a number, so it is missing until it is.",
-            "doenet-i0053: A `<angle>` can't be made from `$t` while its value, “hello”, isn't a number, so it is missing until it is.",
+            "doenet-i0053: A `<angle>` can't be made from `$ti` while its value, (1,2), isn't the measure of an angle, so it is missing until it is.",
         ]);
         expect(await d.stateValue("a", "valueMissing")).eq(true);
-        expect(await d.stateValue("a2", "valueMissing")).eq(true);
+        expect(await d.stateValue("a2", "valueMissing")).eq(false);
+        expect(await d.text("r2")).eq("x");
+        // `hello` makes what `<math extend="$t"/>` makes
+        expect(await d.stateValue("a3", "valueMissing")).eq(false);
+        expect(
+            (await d.stateValue("a3", "radians")).equals(
+                await d.stateValue("m3", "value"),
+            ),
+        ).eq(true);
+
+        await d.reload();
+        expect(d.codes()).eqls(["doenet-i0053"]);
 
         await d.setText("ti", "1");
-        expect(d.codes()).eqls(["doenet-i0053"]);
+        expect(d.codes()).eqls([]);
         expect(await d.stateValue("a", "valueMissing")).eq(false);
         expect(await d.text("r")).eq("1");
     });
