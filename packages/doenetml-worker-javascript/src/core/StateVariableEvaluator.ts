@@ -108,8 +108,30 @@ export class StateVariableEvaluator {
         let justUpdatedForNewComponent = false;
         let justRestoredAtLoad = false;
 
-        for (let varName of allStateVariablesAffected) {
-            if (!component.state[varName].isResolved) {
+        // Resolving one of the variables can leave another unresolved again,
+        // one resolved earlier in this loop: resolving can expand a composite
+        // whose new replacements change what a variable of this group depends
+        // on (a reference through a chooser inside a chooser, whose path
+        // resolves further as each expands). So resolve until every variable
+        // of the group is resolved at once, as the definition sets them all.
+        // Each pass expands what was left to expand, so few passes are
+        // needed; the bound only keeps a fault from looping forever.
+        for (let pass = 0; ; pass++) {
+            const unresolved = allStateVariablesAffected.filter(
+                (varName) => !component.state[varName].isResolved,
+            );
+            if (unresolved.length === 0) {
+                break;
+            }
+            if (pass >= 100) {
+                throw Error(
+                    `Can't get value of ${stateVariable} of ${component.componentIdx} as ${unresolved[0]} couldn't be resolved.`,
+                );
+            }
+            for (let varName of unresolved) {
+                if (component.state[varName].isResolved) {
+                    continue;
+                }
                 let result = await this.core.dependencies.resolveItem({
                     componentIdx: component.componentIdx,
                     type: "stateVariable",
@@ -123,7 +145,9 @@ export class StateVariableEvaluator {
                     );
                 }
             }
+        }
 
+        for (let varName of allStateVariablesAffected) {
             const restored =
                 component.state[varName].justUpdatedForNewComponent;
             if (restored) {

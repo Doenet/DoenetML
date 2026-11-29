@@ -525,7 +525,9 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
     it("a name after a one-pick select, or an index into a select's picks, is an error when options declare different types", async () => {
         // An index after a one-pick select reaches into what it picks
         // (D72), so a name after it is written after the select. A select
-        // written with `extend` is a collection of its picks, as before.
+        // written with `extend` picks as many as its source: one that picks
+        // one is not a collection either, so an index after it reaches into
+        // the pick, which holds a different type in each option.
         for (const [numToSelect, s] of [
             ["", "$s"],
             [`numToSelect="2"`, "$s[1]"],
@@ -543,7 +545,9 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
                 numToSelect,
             ).eqls([
                 `\`${s}.x\` can't be used: \`x\` is a \`<math>\` in one option of \`s\` and a \`<text>\` in another, so its type would change with what is shown. Use the same type, or different names.`,
-                "`$s2[1].x` can't be used: `x` is a `<math>` in one option of `s` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                numToSelect
+                    ? "`$s2[1].x` can't be used: `x` is a `<math>` in one option of `s` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names."
+                    : "`$s2[1].x` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<math>` and another a `<text>`. Hold one type in each.",
             ]);
         }
     });
@@ -808,7 +812,9 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
 <p name="p">[$t[1].x][$t.x]</p>`);
         expect(await text()).eq("[][]");
         expect(diagnostics.errors.map((w) => w.message)).eqls([
-            "`$t[1].x` can't be used: `x` is a `<math>` in one option of `t` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+            // a copy of a one-pick select picks one (CPY-1), so an index
+            // after it reaches into the pick (D72)
+            "`$t[1].x` can't be used: an index after `t` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<math>` and another a `<text>`. Hold one type in each.",
             "`$t.x` can't be used: `x` is a `<math>` in one option of `t` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
         ]);
     });

@@ -22,7 +22,7 @@ import type {
 import type { DastElement } from "@doenet/parser";
 import { AutoCompleter } from "../index";
 import { walkIndexAliases } from "../index-aliases";
-import { hasImplicitIndex } from "../select-family";
+import { hasImplicitIndex, isOneShownThing } from "../select-family";
 import { mergeDeclaredIntoSchemaAttributes } from "../module-attributes";
 import { getElementAttributeValue } from "../dast-attribute-utils";
 import { generateAnnotationSkeletonSnippet } from "./generate-annotation-skeleton";
@@ -1208,6 +1208,12 @@ export async function getCompletionItems(
             prefix ? name.toLowerCase().startsWith(prefix) : true,
         );
         const hiddenMemberNames = new Set(resolved.hiddenMemberNames ?? []);
+        // A one-shown-thing has no `numItems` (D72): `$s.numItems` of a
+        // one-pick select names nothing, though its schema, shared with a
+        // select of several, lists it.
+        if (!resolvedPartHasIndex && isOneShownThing(resolvedNode)) {
+            hiddenMemberNames.add("numItems");
+        }
         const filteredPropertyNames = propertyNames.filter(
             (name) =>
                 (!prefix || name.toLowerCase().startsWith(prefix)) &&

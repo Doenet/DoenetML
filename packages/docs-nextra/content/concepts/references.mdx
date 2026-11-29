@@ -589,9 +589,11 @@ if each of those groups declares `x`, with the same type.
 ```
 
 A [`<select>`](../reference/select) that picks one option (`numToSelect`
-written as `1`, or left out) works the same way, with every option in place of
-every case. A `<select>` that picks several keeps its names private, as a
-`<repeat>` does: reach a name in one pick with an index, as in `$s[2].x`.
+written as `1`, or left out; a `<select>{:dn}` written with `extend`, or with
+`copy` and no `numToSelect`, picks as many as the one it copies) works the
+same way, with every option in place of every case. A `<select>` that picks
+several keeps its names private, as a `<repeat>` does: reach a name in one
+pick with an index, as in `$s[2].x`.
 That works under the same rule: every option must declare `x`, with the same
 type, or `$s[2].x` is an error.
 
@@ -811,7 +813,10 @@ unless every case (or option) holds at most one component, all of one type:
 otherwise what it reaches would change with what is shown. While no case is
 shown, or the one shown holds nothing, it names nothing. The same holds for a
 `<selectFromSequence>{:dn}` or other chooser that picks one: `$s` is its one
-value, and an index after it reaches into that value.
+value, and an index after it reaches into that value. A chooser written with
+`extend`, or with `copy` and no `numToSelect`, of one that picks one picks one
+too: with `<select name="s2" extend="$s"/>{:dn}`, `$s2[1]` reaches into the
+pick, as `$s[1]` does.
 
 A `<group>` that extends or copies an iteration, such as
 `<group name="g" extend="$table[2]"/>{:dn}`, is the iteration again and takes

@@ -143,6 +143,52 @@ async function referenceLabels(source: string): Promise<string[]> {
             });
         });
 
+        describe("autocomplete leaves out numItems after a one-shown-thing (D72)", () => {
+            /** The property labels offered at the end of `source`. */
+            async function propertyLabels(source: string) {
+                return (await completionItemsAtEnd(source))
+                    .filter((i) => i.kind === CompletionItemKind.Property)
+                    .map((i) => i.label);
+            }
+
+            it("of a select picking one, written or left out", async () => {
+                for (const attrs of ["", ' numToSelect="1"']) {
+                    const labels = await propertyLabels(
+                        `<select name="s"${attrs}><option><text name="t">a</text></option></select>\n$s.`,
+                    );
+                    expect(labels, attrs).toContain("hide");
+                    expect(labels, attrs).not.toContain("numItems");
+                }
+            });
+
+            it("of a selectFromSequence picking one and of a conditionalContent", async () => {
+                expect(
+                    await propertyLabels(
+                        `<selectFromSequence name="s" from="1" to="5"/>\n$s.`,
+                    ),
+                ).not.toContain("numItems");
+                expect(
+                    await propertyLabels(
+                        `<conditionalContent name="cc"><case condition="true"><text>a</text></case></conditionalContent>\n$cc.`,
+                    ),
+                ).not.toContain("numItems");
+            });
+
+            it("of a copy writing numToSelect as 1", async () => {
+                const labels = await propertyLabels(
+                    `<select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select><select name="s2" copy="$s" numToSelect="1"/>\n$s2.`,
+                );
+                expect(labels).not.toContain("numItems");
+            });
+
+            it("but not of a select picking several", async () => {
+                const labels = await propertyLabels(
+                    `<select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>\n$s.`,
+                );
+                expect(labels).toContain("numItems");
+            });
+        });
+
         describe("autocomplete continues to suppress descendants when the strict rule doesn't apply", () => {
             it('numToSelect="2"', async () => {
                 const source = `<select name="s" numToSelect="2"><option><text name="t">a</text></option><option><text name="t">b</text></option></select>\n$s.`;

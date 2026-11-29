@@ -90,6 +90,7 @@ import {
 import { TAGS_MAKING_THEIR_CONTENT } from "../../components/abstract/Copy";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { ownSettingOfWrapper } from "../wrappers";
+import { ownPropertiesOfComposite } from "../numItems";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import {
     checkNamesAfterCollectionsAtLoad,
@@ -212,6 +213,20 @@ type BranchDeclaration =
     | {
           status: "ok";
           type?: string;
+          /**
+           * When every branch declares a collection of this one item type,
+           * of tags that may differ (the D74 amendment, `collectionItemType`)
+           */
+          itemType?: string;
+          /**
+           * When those tags differ, the tag each branch declares, with the
+           * branch, for a property after it (`collectionPropertyIssue`)
+           */
+          collectionTags?: {
+              tag: string;
+              branch: "case" | "else" | "option";
+              ordinal: number;
+          }[];
           canBeAbsent: boolean;
           absent?: Absent;
           unknownBelow?: boolean;
@@ -233,6 +248,11 @@ type BranchDeclaration =
           types: string[];
           name: string;
           property?: boolean;
+          /**
+           * Whether the container is reached through an iteration or a copy
+           * on the way (`branchNameOf`), whose types `decide` does not read
+           */
+          reachedThrough?: boolean;
           /** as for `ok` */
           canBeAbsent: boolean;
       }
@@ -249,12 +269,19 @@ type BranchDeclaration =
  * what lacks it can itself be absent (`canBeAbsent`).
  */
 type VisibleDeclaration =
-    | { type?: string; canBeAbsent: boolean; unknownBelow?: boolean }
+    | {
+          type?: string;
+          /** see `collectionItemType` */
+          itemType?: string;
+          canBeAbsent: boolean;
+          unknownBelow?: boolean;
+      }
     | { failure: BranchDeclaration }
     | {
           absent: Absent;
           canBeAbsent?: boolean;
           type?: string;
+          itemType?: string;
       };
 
 /**
@@ -2407,6 +2434,35 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * For the every-branch type check, the type of the items of `component`
+     * when it is a collection (COLL-1) whose items the DoenetML gives as all
+     * of one type, else `undefined`. A collection's type there is "a
+     * collection of T", not its tag (the D74 amendment, with D78.1): a
+     * `<repeat>` of maths in one case and a `<select>` of maths in another
+     * name alike, so `$cc.x` shows the list and `$cc.x[2]` is a math.
+     */
+    function collectionItemType(
+        component: SerializedComponent,
+    ): string | undefined {
+        if (
+            collectionTagAsWritten(
+                component,
+                (idx) =>
+                    referents.componentsByIdx.get(idx) ??
+                    referents.copiesByCreatedIdx.get(idx),
+                componentInfoObjects,
+            ) === undefined
+        ) {
+            return undefined;
+        }
+        const held = holding(component, new Set());
+        if (held.skip || held.unknown || held.types.size !== 1) {
+            return undefined;
+        }
+        return [...held.types][0];
+    }
+
+    /**
      * The declarations of `names[0]` among `components`, where a reference
      * from outside them would see one (`branchDeclaration`): written there,
      * or in a component written there, not in a repeat or the options of a
@@ -2435,7 +2491,11 @@ export function checkTypeChangesAtLoad({
             ) {
                 found.push(
                     names.length === 1
-                        ? { type: declaredType(component), canBeAbsent: false }
+                        ? {
+                              type: declaredType(component),
+                              itemType: collectionItemType(component),
+                              canBeAbsent: false,
+                          }
                         : declarationsBelow(component, names.slice(1), visited),
                 );
                 continue;
@@ -2485,10 +2545,12 @@ export function checkTypeChangesAtLoad({
                 absent: declared.absent,
                 canBeAbsent: declared.canBeAbsent,
                 type: declared.type,
+                itemType: declared.itemType,
             };
         }
         return {
             type: declared.type,
+            itemType: declared.itemType,
             canBeAbsent: declared.canBeAbsent,
             ...(declared.unknownBelow && { unknownBelow: true }),
         };
@@ -2512,6 +2574,7 @@ export function checkTypeChangesAtLoad({
         const absent = {
             absent: { name: names[0], remaining: names.length },
             type: declaredType(component),
+            itemType: collectionItemType(component),
         };
         const indexed = names[0] === INDEX;
         const container = branchContainerAt(component.componentIdx, indexed);
@@ -2666,14 +2729,40 @@ export function checkTypeChangesAtLoad({
                       // property of it (`$x.value`), so that its type is
                       // what the every-branch rule compares
                       type: declaration.type,
+                      itemType: declaration.itemType,
                       canBeAbsent: declaration.canBeAbsent ?? false,
                   }
-                : (declaration as { type?: string; canBeAbsent: boolean }),
+                : (declaration as {
+                      type?: string;
+                      itemType?: string;
+                      canBeAbsent: boolean;
+                  }),
         );
         const knownTypes = declarations
             .map(({ type }) => type)
             .filter((type): type is string => type !== undefined);
-        const differs = knownTypes.find((type) => type !== knownTypes[0]);
+        // A collection is compared as "a collection of T", not by its tag
+        // (the D74 amendment, `collectionItemType`).
+        const typeKey = ({
+            type,
+            itemType,
+        }: {
+            type?: string;
+            itemType?: string;
+        }) => (itemType !== undefined ? `collection of ${itemType}` : type);
+        const knownDeclarations = declarations.filter(
+            (declaration) => declaration.type !== undefined,
+        );
+        const collectionsAlike =
+            knownDeclarations.length > 0 &&
+            knownDeclarations.every(
+                (declaration) =>
+                    declaration.itemType !== undefined &&
+                    typeKey(declaration) === typeKey(knownDeclarations[0]),
+            );
+        const differs = collectionsAlike
+            ? undefined
+            : knownTypes.find((type) => type !== knownTypes[0]);
         const canBeAbsent =
             (kind === "case" && !parts.some(({ isElse }) => isElse)) ||
             parts.length === 0 ||
@@ -2701,14 +2790,36 @@ export function checkTypeChangesAtLoad({
         const absentIn = perPart.find(
             ([declaration]) => "absent" in declaration,
         )?.[0] as { absent: Absent } | undefined;
+        const tagsDiffer = knownTypes.some((type) => type !== knownTypes[0]);
+        let ordinalOfCase = 0;
+        const branchesOf = parts.map(({ isElse }) => {
+            if (!(kind === "case" && isElse)) {
+                ordinalOfCase++;
+            }
+            return kind === "case" && isElse
+                ? { branch: "else" as const, ordinal: 1 }
+                : { branch: kind, ordinal: ordinalOfCase };
+        });
         return {
             status: "ok",
             absent: absentIn?.absent,
             unknownBelow: maxReach === undefined,
             type:
-                knownTypes.length === declarations.length
+                knownTypes.length === declarations.length && !tagsDiffer
                     ? knownTypes[0]
                     : undefined,
+            ...(collectionsAlike &&
+                knownDeclarations.length === declarations.length && {
+                    itemType: knownDeclarations[0].itemType,
+                }),
+            ...(collectionsAlike &&
+                tagsDiffer && {
+                    collectionTags: declarations.flatMap(({ type }, ind) =>
+                        type === undefined
+                            ? []
+                            : [{ tag: type, ...branchesOf[ind] }],
+                    ),
+                }),
             canBeAbsent,
         };
     }
@@ -2921,21 +3032,47 @@ export function checkTypeChangesAtLoad({
         if (!ref || ref.nodeIdx < 0) {
             return undefined;
         }
-        const path = ref.unresolvedPath ?? [];
-        const indexed = isIndexIntoPicks(path);
-        const first = isIndexIntoPicks(path) ? path[1] : path[0];
+        let path = ref.unresolvedPath ?? [];
+        let indexed = isIndexIntoPicks(path);
+        let first = isIndexIntoPicks(path) ? path[1] : path[0];
         if (typeof first?.name !== "string" || first.name === "") {
             return undefined;
         }
         const placeholder = referents.componentsByIdx.get(ref.nodeIdx);
-        const container =
+        let reachedThrough = false;
+        let container =
             branchContainerAt(ref.nodeIdx, indexed) ??
             (placeholder?.componentType === "_placeholder" &&
             !isIndexIntoPicks(path)
                 ? repeatItemsAsBranches(placeholder)
                 : undefined);
         if (!container) {
-            return undefined;
+            // A container the names reach where the resolver leaves them to
+            // an iteration (`$outer[1].cc.r`) or a copy (`$sec2.cc.r`),
+            // found as for D78.1 (`branchWalker`): the names after it are
+            // held to the rule as after one the reference names.
+            const reached = path.every(
+                (part: any) =>
+                    part.name === "" ||
+                    (typeof part.name === "string" && allNames.has(part.name)),
+            )
+                ? branchWalker(copy.componentIdx, () => false)(
+                      ref.nodeIdx,
+                      path,
+                      new Set(),
+                  )
+                : undefined;
+            if (!reached || reached.parts.length === 0) {
+                return undefined;
+            }
+            container = reached.container;
+            reachedThrough = true;
+            path = reached.parts;
+            indexed = reached.indexed;
+            first = indexed ? path[1] : path[0];
+            if (typeof first?.name !== "string" || first.name === "") {
+                return undefined;
+            }
         }
         const namePath = path.slice(isIndexIntoPicks(path) ? 1 : 0);
         const names = namesOf(namePath);
@@ -2946,6 +3083,41 @@ export function checkTypeChangesAtLoad({
             indexed,
         );
         const followed = names.filter((name) => name !== INDEX).length;
+        const property = namePath[followed]?.name;
+        if (
+            declared.status === "ok" &&
+            declared.collectionTags &&
+            typeof property === "string" &&
+            property !== ""
+        ) {
+            // Collections of one item type, of different tags: a property
+            // only some of their tags have (`$cc.x.selectedIndices` of a
+            // `<select>` in one case and a `<repeat>` in another) is missing
+            // in the others, so what it names changes with what is shown
+            // (D74, D75). One none has names nothing (`doenet-w0200`).
+            const has = declared.collectionTags.map((tag) =>
+                isComposite(tag.tag)
+                    ? [...ownPropertiesOfComposite(allClasses[tag.tag])].some(
+                          (own) => own.toLowerCase() === property.toLowerCase(),
+                      )
+                    : typeHasProperty({
+                          componentType: tag.tag,
+                          propName: property,
+                          componentInfoObjects,
+                      }),
+            );
+            const lacking = has.indexOf(false);
+            if (lacking >= 0 && has.includes(true)) {
+                const { branch, ordinal } = declared.collectionTags[lacking];
+                return {
+                    status: "missing",
+                    container,
+                    branch,
+                    ordinal,
+                    name: property,
+                } as BranchDeclaration;
+            }
+        }
         if (declared.status === "types" && namePath[followed]?.name) {
             // A property after the names (`$x.value`, `value` not a name of
             // the document) is of components of different types
@@ -2972,7 +3144,9 @@ export function checkTypeChangesAtLoad({
                 name: first.name,
             } as BranchDeclaration;
         }
-        return declared;
+        return reachedThrough && declared.status === "types"
+            ? { ...declared, reachedThrough }
+            : declared;
     }
 
     /**
@@ -3411,6 +3585,37 @@ export function checkTypeChangesAtLoad({
             if (
                 declared.status === "types" &&
                 !declared.property &&
+                declared.reachedThrough &&
+                (isScalarTag(copy) ||
+                    copy.doenetAttributes?.forList !== undefined)
+            ) {
+                // Through an iteration or a copy (`$outer[1].cc.r`), which
+                // `decide` does not read: the types that differ are the
+                // error a tag made from them has (`doenet-e0066`), as for
+                // a composite holding them.
+                const types = typesAs(new Set(declared.types), tagType(copy));
+                if (types.length > 1) {
+                    copy.doenetAttributes = {
+                        ...copy.doenetAttributes,
+                        typeChangeAtLoad: {
+                            code: "doenet-e0066",
+                            args: {
+                                isList:
+                                    copy.doenetAttributes?.forList !== undefined
+                                        ? "true"
+                                        : "false",
+                                types: types
+                                    .map((type) => `\`<${type}>\``)
+                                    .join(", "),
+                            },
+                        },
+                    };
+                    return true;
+                }
+            }
+            if (
+                declared.status === "types" &&
+                !declared.property &&
                 (isScalarTag(copy) ||
                     copy.doenetAttributes?.forList !== undefined)
             ) {
@@ -3452,68 +3657,35 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
-     * The error for a tag that makes its own content
-     * (`TAGS_MAKING_THEIR_CONTENT`: a `<repeat>`, a `<select>`, a
-     * `<collect>`, a `<sort>`, a `<sequence>`, a chooser or sampler, …)
-     * made with `extend`, `copy` or `copyWithState` from a reference that
-     * can name different written tags as what is shown changes (D78.1): one
-     * that is a `<conditionalContent>` or a `<select>` that picks one
-     * (`$cc`), or that reaches through one (`$cc.r`, `$s.r`), or through
-     * the picks of any `<select>` (`$s[2].r`), also where the resolver
-     * leaves the names to an iteration (`$outer[1].cc`, `$outer[1].cc.r`)
-     * or a copy (`$sec2.cc.r`) holding one, decided by the same rules at each
-     * component on the way (`throughBranch`). Such a tag
-     * is made only from a reference that always names the same written tag
-     * of its kind, so this is `doenet-e0071`, worded for what is shown
-     * (`sourceIs` `branch`), decided when the document loads (DIAG-7). Not
-     * for one of the same tag (`<conditionalContent extend="$cc"/>`), which
-     * is that component again. A name written in one branch only (`$cc.r`
-     * of a `<conditionalContent>` with one case) is an error too: it names
-     * that tag only while the branch is shown, and nothing otherwise. A
-     * reference through other names (`$sec.r`,
-     * `$g.r`) or the iterations of a repeat (`$outer[k].inner`) always
-     * names the one written tag, and is decided as before, as are a
-     * property of the container (`$cc.hidden`) or of a pick
-     * (`$s[2].hidden`), which names nothing in the branches, a reference
-     * with a part after the names that is not a name of the document (a
-     * property, `$cc.r.hidden`, or an unknown name, `$cc.r.x.y`), which is
-     * worded as for any value or name not found, and an index past the
-     * picks (`$s[3].r` of a select of two, `doenet-w0181`), which names
-     * nothing at all.
+     * The branch container a reference reaches through (D78.1, D74), with
+     * the kind of branch, whether it is reached by an index into its picks
+     * (`indexed`), and the parts of the path from it (`parts`, the names held
+     * in its branches, after that index).
      */
-    function branchSourceError(
-        copy: SerializedComponent,
-    ): TypeChangeAtLoadError | undefined {
-        const writtenType = tagType(copy);
-        if (
-            writtenType === undefined ||
-            writtenType === "group" ||
-            !TAGS_MAKING_THEIR_CONTENT.has(writtenType) ||
-            literalText(copy.attributes._copyInChildren) !== "true" ||
-            copy.doenetAttributes?.forList !== undefined
-        ) {
-            return undefined;
-        }
-        const ref = refOf(copy);
-        if (!ref || ref.nodeIdx < 0) {
-            return undefined;
-        }
-        /**
-         * Whether the component at `idx` is of a tag the DoenetML gives
-         * other than `writtenType` (a `<conditionalContent>` for a
-         * `<repeat>`), not that tag again (`<conditionalContent
-         * extend="$cc"/>`).
-         */
-        const isOtherTag = (idx: number) => {
-            const sourceType = referents.referentType(idx);
-            return (
-                sourceType !== undefined &&
-                sourceType !== writtenType &&
-                !componentInfoObjects.isInheritedComponentType({
-                    inheritedComponentType: sourceType,
-                    baseComponentType: writtenType,
-                })
-            );
+    type BranchReached = {
+        kind: "case" | "option";
+        container: SerializedComponent;
+        indexed: boolean;
+        parts: any[];
+    };
+
+    /**
+     * The walk of `throughBranch` (below) for the reference `copyIdx`:
+     * `isOtherTag` says whether a branch container the whole path names is
+     * the error (`branchSourceError`), or none is (`branchNameOf`, which
+     * holds the names after a container to the every-branch rule).
+     */
+    function branchWalker(
+        copyIdx: number,
+        isOtherTag: (idx: number) => boolean,
+    ) {
+        const reached = (
+            container: SerializedComponent,
+            indexed: boolean,
+            parts: any[],
+        ): BranchReached | undefined => {
+            const kind = branchKind(container, indexed);
+            return kind ? { kind, container, indexed, parts } : undefined;
         };
         /**
          * The names of the document at the start of `parts` that a branch
@@ -3696,7 +3868,7 @@ export function checkTypeChangesAtLoad({
             idx: number,
             parts: any[],
             seen: Set<number>,
-        ): "case" | "option" | undefined => {
+        ): BranchReached | undefined => {
             if (seen.has(idx)) {
                 return undefined;
             }
@@ -3704,10 +3876,10 @@ export function checkTypeChangesAtLoad({
             if (parts.length === 0) {
                 const container = branchContainerAt(idx);
                 return container && isOtherTag(idx)
-                    ? branchKind(container)
+                    ? reached(container, false, parts)
                     : undefined;
             }
-            if (boundsAt(idx, parts, new Set([copy.componentIdx]))) {
+            if (boundsAt(idx, parts, new Set([copyIdx]))) {
                 return undefined;
             }
             const [first, ...rest] = parts;
@@ -3730,7 +3902,7 @@ export function checkTypeChangesAtLoad({
                         namesHeld(rest),
                         allNames.has(rest[0].name),
                     )
-                    ? branchKind(container, true)
+                    ? reached(container, true, parts)
                     : undefined;
             }
             if (typeof first.name !== "string") {
@@ -3743,7 +3915,7 @@ export function checkTypeChangesAtLoad({
                     namesHeld(parts),
                     allNames.has(first.name),
                 )
-                    ? branchKind(container)
+                    ? reached(container, false, parts)
                     : undefined;
             }
             return isRepeat(idx)
@@ -3769,7 +3941,7 @@ export function checkTypeChangesAtLoad({
             components: (SerializedComponent | string)[],
             parts: any[],
             seen: Set<number>,
-        ): "case" | "option" | undefined => {
+        ): BranchReached | undefined => {
             const [first, ...rest] = parts;
             for (const component of components) {
                 if (
@@ -3798,7 +3970,7 @@ export function checkTypeChangesAtLoad({
                 const container = branchContainerAt(component.componentIdx);
                 if (container) {
                     if (namedThrough(container, namesHeld(parts), false)) {
-                        return branchKind(container);
+                        return reached(container, false, parts);
                     }
                     continue;
                 }
@@ -3825,6 +3997,74 @@ export function checkTypeChangesAtLoad({
             }
             return undefined;
         };
+        return throughBranch;
+    }
+
+    /**
+     * The error for a tag that makes its own content
+     * (`TAGS_MAKING_THEIR_CONTENT`: a `<repeat>`, a `<select>`, a
+     * `<collect>`, a `<sort>`, a `<sequence>`, a chooser or sampler, …)
+     * made with `extend`, `copy` or `copyWithState` from a reference that
+     * can name different written tags as what is shown changes (D78.1): one
+     * that is a `<conditionalContent>` or a `<select>` that picks one
+     * (`$cc`), or that reaches through one (`$cc.r`, `$s.r`), or through
+     * the picks of any `<select>` (`$s[2].r`), also where the resolver
+     * leaves the names to an iteration (`$outer[1].cc`, `$outer[1].cc.r`)
+     * or a copy (`$sec2.cc.r`) holding one, decided by the same rules at each
+     * component on the way (`throughBranch`). Such a tag
+     * is made only from a reference that always names the same written tag
+     * of its kind, so this is `doenet-e0071`, worded for what is shown
+     * (`sourceIs` `branch`), decided when the document loads (DIAG-7). Not
+     * for one of the same tag (`<conditionalContent extend="$cc"/>`), which
+     * is that component again. A name written in one branch only (`$cc.r`
+     * of a `<conditionalContent>` with one case) is an error too: it names
+     * that tag only while the branch is shown, and nothing otherwise. A
+     * reference through other names (`$sec.r`,
+     * `$g.r`) or the iterations of a repeat (`$outer[k].inner`) always
+     * names the one written tag, and is decided as before, as are a
+     * property of the container (`$cc.hidden`) or of a pick
+     * (`$s[2].hidden`), which names nothing in the branches, a reference
+     * with a part after the names that is not a name of the document (a
+     * property, `$cc.r.hidden`, or an unknown name, `$cc.r.x.y`), which is
+     * worded as for any value or name not found, and an index past the
+     * picks (`$s[3].r` of a select of two, `doenet-w0181`), which names
+     * nothing at all.
+     */
+    function branchSourceError(
+        copy: SerializedComponent,
+    ): TypeChangeAtLoadError | undefined {
+        const writtenType = tagType(copy);
+        if (
+            writtenType === undefined ||
+            writtenType === "group" ||
+            !TAGS_MAKING_THEIR_CONTENT.has(writtenType) ||
+            literalText(copy.attributes._copyInChildren) !== "true" ||
+            copy.doenetAttributes?.forList !== undefined
+        ) {
+            return undefined;
+        }
+        const ref = refOf(copy);
+        if (!ref || ref.nodeIdx < 0) {
+            return undefined;
+        }
+        /**
+         * Whether the component at `idx` is of a tag the DoenetML gives
+         * other than `writtenType` (a `<conditionalContent>` for a
+         * `<repeat>`), not that tag again (`<conditionalContent
+         * extend="$cc"/>`).
+         */
+        const isOtherTag = (idx: number) => {
+            const sourceType = referents.referentType(idx);
+            return (
+                sourceType !== undefined &&
+                sourceType !== writtenType &&
+                !componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: sourceType,
+                    baseComponentType: writtenType,
+                })
+            );
+        };
+        const throughBranch = branchWalker(copy.componentIdx, isOtherTag);
         const path = ref.unresolvedPath ?? [];
         if (
             !path.every(
@@ -3837,7 +4077,7 @@ export function checkTypeChangesAtLoad({
             // `$cc.r.x.y`) is decided as before
             return undefined;
         }
-        const branch = throughBranch(ref.nodeIdx, path, new Set());
+        const branch = throughBranch(ref.nodeIdx, path, new Set())?.kind;
         if (!branch) {
             return undefined;
         }

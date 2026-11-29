@@ -472,26 +472,55 @@ describe("A reference written as a tag of a composite is decided when the docume
         expect(d.newDiagnostics()).eqls([]);
     });
 
-    // A tag made from a pick (`$s`, D72) or a shown case holding a
-    // `<conditionalContent>` is a blank, with no message, on `main` before
-    // D72 as well (a `<group>` holding one works). It was reached as `$s[1]`
-    // before D72, which made it from the pick's `<group>`. Expected to fail
-    // until that is fixed.
-    it.fails(
-        "a pick holding a conditionalContent is held to the same rules",
-        async () => {
-            const d = await setup(`
+    // A one-shown-thing in a case or pick stands for what it shows (D72,
+    // COLL-1), so a tag made from the case or pick is made from that.
+    it("a pick holding a conditionalContent is held to the same rules", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <select name="s">
   <option><conditionalContent><case condition="$b"><math>1</math></case><else><math>3</math></else></conditionalContent></option>
 </select>
 <p name="p3"><math name="m3" extend="$s"/></p>
 `);
-            expect(await d.texts(["m3"])).eqls({ m3: "3" });
-            await d.setBoolean("b", true);
-            expect(await d.texts(["m3"])).eqls({ m3: "1" });
-        },
-    );
+        expect(await d.texts(["m3"])).eqls({ m3: "3" });
+        await d.setBoolean("b", true);
+        expect(await d.texts(["m3"])).eqls({ m3: "1" });
+        expect(d.newDiagnostics()).eqls([]);
+        await d.reload();
+        expect(await d.texts(["m3"])).eqls({ m3: "1" });
+    });
+
+    it("a case holding a conditionalContent, and a pick holding a one-pick select, are held to the same rules", async () => {
+        const d = await setup(`
+<booleanInput name="b"/>
+<conditionalContent name="n">
+  <case condition="true"><conditionalContent><case condition="$b"><math>1</math></case><else><math>3</math></else></conditionalContent></case>
+</conditionalContent>
+<select name="s">
+  <option><select><option><math>5</math></option></select></option>
+</select>
+<p name="p1"><math name="m1" extend="$n"/></p>
+<p name="p2"><math name="m2" extend="$s"/></p>
+`);
+        expect(await d.texts(["m1", "m2"])).eqls({ m1: "3", m2: "5" });
+        await d.setBoolean("b", true);
+        expect(await d.texts(["m1", "m2"])).eqls({ m1: "1", m2: "5" });
+        expect(d.newDiagnostics()).eqls([]);
+    });
+
+    it("a pick holding a conditionalContent with no case shown holds nothing", async () => {
+        const d = await setup(`
+<booleanInput name="b"/>
+<select name="s">
+  <option><conditionalContent><case condition="$b"><math>1</math></case></conditionalContent></option>
+</select>
+<p name="p1"><math name="m1" extend="$s"/></p>
+`);
+        expect(await d.texts(["m1"])).eqls({ m1: "＿" });
+        expect(d.newDiagnostics().map((x) => x.code)).eqls(["doenet-i0055"]);
+        await d.setBoolean("b", true);
+        expect(await d.texts(["m1"])).eqls({ m1: "1" });
+    });
 
     it("a name in what a copy copies is found there", async () => {
         const d = await setup(`

@@ -106,6 +106,15 @@ impl Resolver {
                     self.node_resolver_data[idx + 1].source_sequence =
                         Some(extract_source_sequence_from_attribute(source_sequence));
                 }
+                // A `<select>` a copy or an extend made that picks one, as the worker decided
+                // (`FlatFragment::parent_picks_one`), shows one of its options, as the select
+                // it copies does: a branch container, so that its options' names and an index
+                // after it reach the pick (D72).
+                if flat_fragment.parent_picks_one {
+                    self.node_resolver_data[idx + 1].branch_kind =
+                        Some(BranchContainerKind::OnePickSelect);
+                    self.node_resolver_data[idx + 1].names_per_item = false;
+                }
                 if let Some(num_children) = flat_fragment.parent_content {
                     let content =
                         &flat_fragment.children[..num_children.min(flat_fragment.children.len())];
