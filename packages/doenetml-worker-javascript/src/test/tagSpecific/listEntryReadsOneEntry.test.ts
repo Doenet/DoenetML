@@ -457,7 +457,7 @@ describe("A list placing an entry by the counts of the children before it @group
     it("a math reading the entry before it, in a math list and a number list (#2678)", async () => {
         const { texts, errors, warnings } = await textsOf(
             `<mathList name="l"><math>3</math><math simplify>$l[1]+1</math></mathList>
-<numberList name="n"><number>3</number><math>$n[1]+1, 7</math></numberList>
+<numberList name="n"><number>3</number><math>$n[1]+1</math> 7</numberList>
 <mathList name="m"><math>3</math><math>$m[1]+1</math></mathList>
 <p name="pl">$l</p><p name="pn">$n</p><p name="pm">$m</p>`,
             ["pl", "pn", "pm"],
@@ -472,12 +472,27 @@ describe("A list placing an entry by the counts of the children before it @group
         });
     });
 
-    it("a math reading an entry after it is a cycle, as its value decides where that entry is (D79 item 2)", async () => {
+    // A math is one entry whatever its value, so its value decides where
+    // no entry is, and it may read an entry after it too (option D, which
+    // amends D79 item 2's "a `<math>` child reading an entry after it").
+    it("a math reading an entry after it is not a cycle, as a math is one entry", async () => {
+        const { texts, errors } = await textsOf(
+            `<mathList name="l"><math simplify>$l[2]+1</math><math>5</math></mathList>
+<numberList name="n"><math>$n[2]+1</math><number>5</number></numberList>
+<p name="pl">$l</p><p name="pn">$n</p>`,
+            ["pl", "pn"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ pl: "6, 5", pn: "6, 5" });
+    });
+
+    it("two maths, each reading the other's entry, are a cycle", async () => {
         const { errors } = await textsOf(
-            `<mathList name="l"><math>$l[2]+1</math><math>5</math></mathList>`,
+            `<mathList name="l"><math>$l[2]+1</math><math>$l[1]</math></mathList>`,
             [],
         );
-        expect(errors).eqls(["doenet-e0005"]);
+        expect(errors.length).toBeGreaterThan(0);
+        expect(errors.every((code) => code === "doenet-e0005")).toBe(true);
     });
 
     it("an entry after a sequence, a nested list or a repeat may read an entry before them", async () => {
@@ -536,28 +551,57 @@ describe("A list placing an entry by the counts of the children before it @group
         expect(await texts()).eqls({ pl: "1, 1, 1, 2", pt: "a, a, a, b" });
     });
 
-    it("a math holding a list among other children is merged, and reading its items reads no other child", async () => {
+    // A math is one value, so a math whose value is a list (`2, 3`) is one
+    // entry, never merged into several (option D), and a value written to
+    // that entry goes to the math whole.
+    it("a math whose value is a list is one entry, among other children", async () => {
         const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
             `<math name="m">2, 3</math>
 <mathList name="l"><math>1</math>$m<math simplify>$l[1]+5</math></mathList>
-<p name="p">$l</p><p name="q">$l[4]</p><p name="n">$l.numComponents</p>
-<mathInput name="mi" bindValueTo="$l[3]"/>`,
-            ["p", "q", "n"],
+<p name="p">$l</p><p name="q">$l[3]</p><p name="r">$l[2]</p><p name="n">$l.numComponents</p>
+<mathInput name="mi" bindValueTo="$l[2]"/>`,
+            ["p", "q", "r", "n"],
         );
         expect(errors).eqls([]);
-        expect(await texts()).eqls({ p: "1, 2, 3, 6", q: "6", n: "4" });
-        // a value written to an item of the math goes to that item
+        expect(await texts()).eqls({
+            p: "1, 2, 3, 6",
+            q: "6",
+            r: "2, 3",
+            n: "3",
+        });
         await updateMathInputValue({
             latex: "9",
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        expect(await texts()).eqls({ p: "1, 2, 9, 6", q: "6", n: "4" });
+        expect(await texts()).eqls({ p: "1, 9, 6", q: "6", r: "9", n: "3" });
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
-        ).eqls(["list", 2, 9]);
+        ).eq(9);
+    });
+
+    // A math input given `1, 2` holds one value that is a list, which is one
+    // entry of a list holding the input, for now (option D): the input
+    // decides nothing about where the entries after it are, so an entry
+    // after it may read one before it, and an input may start from an
+    // entry of the list that holds it.
+    it("a math input given a list is one entry", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathList name="l"><math>1</math>$mi<math simplify>$l[1]+5</math></mathList>
+<mathInput name="mi" prefill="$l[1]"/>
+<p name="p">$l</p><p name="q">$l[3]</p><p name="n">$l.numComponents</p>`,
+            ["p", "q", "n"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "1, 1, 6", q: "6", n: "3" });
+        await updateMathInputValue({
+            latex: "7,8",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "1, 7, 8, 6", q: "6", n: "3" });
     });
 });
 

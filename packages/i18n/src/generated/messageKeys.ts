@@ -508,6 +508,7 @@ export type MessageKey =
     | "text-ordered-against-number"
     | "list-brackets-unmatched"
     | "list-math-pieces-read-as-products"
+    | "list-math-child-with-commas"
     | "list-math-tuples-in-graph"
     | "list-reference-joins-entry"
     | "extend-attribute-changes-content"
@@ -1246,6 +1247,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "text-ordered-against-number",
     "list-brackets-unmatched",
     "list-math-pieces-read-as-products",
+    "list-math-child-with-commas",
     "list-math-tuples-in-graph",
     "list-reference-joins-entry",
     "extend-attribute-changes-content",

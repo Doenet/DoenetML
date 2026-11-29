@@ -393,4 +393,90 @@ describe("list tag tests @group3", async () => {
         ]);
         expect(codes(diagnostics.warnings)).eqls(["doenet-i0058"]);
     });
+
+    // A math is one value; several values are a list (option D). Each math
+    // child of a list is one entry, never merged into several.
+    it("each math child is one entry, and the D79 example is 3, 4", async () => {
+        const { textOf, component, diagnostics } = await load(`
+    <p name="p"><list name="l"><math>3</math><math simplify>$l[1]+1</math></list></p>
+    <p name="n">$l.numItems</p>
+    <p name="t"><list name="tl"><math>(1, 2)</math><math>[0, 1)</math><math>f(x, y)</math><math>{1, 2}</math></list></p>
+    <p name="tn">$tl.numItems</p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(await textOf("p")).eq("3, 4");
+        expect(await textOf("n")).eq("2");
+        expect((await component("l")).componentType).eq("mathList");
+        // commas inside brackets are one value each
+        expect(await textOf("tn")).eq("4");
+    });
+
+    it("a math written with commas in a list is an error, suggesting the items be written in the list", async () => {
+        for (const tag of ["list", "mathList", "numberList"]) {
+            const { diagnostics } = await load(
+                `<${tag} name="l"><math>1, 2</math></${tag}><p name="q">rest</p>`,
+            );
+            expect(codes(diagnostics.errors), tag).eqls(["doenet-e0098"]);
+            expect(diagnostics.errors[0].message, tag).toContain(
+                `\`<${tag}>1, 2</${tag}>\``,
+            );
+        }
+        // with a reference among the items, and beside other children
+        const { textOf, diagnostics } = await load(`
+    <math name="a">x</math>
+    <list name="l">7 <math>$a, 2</math></list><p name="q">rest</p>
+    `);
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0098"]);
+        expect(diagnostics.errors[0].message).toContain("`<list>$a, 2</list>`");
+        expect(await textOf("q")).eq("rest");
+    });
+
+    it("a math written with commas outside a list, or in a list's own text, is not an error", async () => {
+        const { textOf, diagnostics } = await load(`
+    <p name="p"><list name="l">1, 2</list></p>
+    <p name="pn">$l.numItems</p>
+    <p name="m"><math name="m">1, 2</math></p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(await textOf("p")).eq("1, 2");
+        expect(await textOf("pn")).eq("2");
+        expect(await textOf("m")).eq("1, 2");
+    });
+
+    // The blanks between references separate entries, as in a typed list.
+    it("references separated by spaces are separate entries", async () => {
+        const { textOf, diagnostics } = await load(`
+    <math name="k">2</math>
+    <p name="p"><list name="l">$k $k</list></p>
+    <p name="n">$l.numItems</p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(await textOf("p")).eq("2, 2");
+        expect(await textOf("n")).eq("2");
+    });
+
+    // A math whose value is a list only when the document runs (a math input
+    // given `1, 2`, a referenced `<math>` outside the list) is one entry, for
+    // now (option D).
+    it("a math whose value is a list at run time is one entry", async () => {
+        const { core, resolvePathToNodeIdx, textOf, diagnostics } = await load(`
+    <math name="m">2, 3</math>
+    <mathInput name="mi" prefill="5"/>
+    <p name="p"><list name="l">1 $m $mi</list></p>
+    <p name="n">$l.numItems</p>
+    <p name="p2">$l[2]</p>
+    <p name="p3">$l[3]</p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(await textOf("n")).eq("3");
+        expect(await textOf("p2")).eq("2, 3");
+        await updateMathInputValue({
+            latex: "7,8",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await textOf("n")).eq("3");
+        expect(await textOf("p3")).eq("7, 8");
+        expect(await textOf("p")).eq("1, 2, 3, 7, 8");
+    });
 });

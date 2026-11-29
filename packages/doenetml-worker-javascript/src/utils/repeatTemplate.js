@@ -392,18 +392,10 @@ export function evaluateRepeatTemplate({
     if (node.type === "evaluate" || isMathNode(node)) {
         let value;
         if (node.type === "evaluate") {
-            let inputs = node.codes.map((code) => asMath(valueOf(code)));
-            // One input whose value is a list (`1, 2`) is one input per
-            // item, as a `<mathList>` reads its only child.
-            if (
-                inputs.length === 1 &&
-                Array.isArray(inputs[0].tree) &&
-                inputs[0].tree[0] === "list"
-            ) {
-                inputs = inputs[0].tree
-                    .slice(1)
-                    .map((tree) => me.fromAst(tree));
-            }
+            // Each input is one math, as each is one entry of the
+            // `<evaluate>`'s `<mathList>`: one whose value is a list
+            // (`1, 2`) is one input, never split (a math is one value).
+            const inputs = node.codes.map((code) => asMath(valueOf(code)));
             const evaluator = evaluators?.[ind];
             value = evaluator ? evaluator(inputs) : BLANK;
         } else if (node.expressionWithCodes === null) {

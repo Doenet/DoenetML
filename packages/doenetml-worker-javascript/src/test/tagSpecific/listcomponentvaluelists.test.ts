@@ -253,23 +253,25 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a nested list contributes its entries, and a list-valued math is merged, alone or not (D46.9)", async () => {
+    // A math is one value, so a math whose value is a list is one entry,
+    // alone or among other children (option D); a nested list contributes
+    // its entries.
+    it("a nested list contributes its entries, and a list-valued math is one entry, alone or not", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="outer">a <mathList>b c</mathList> d</mathList>
     <numberList name="outerN">1 <numberList>2 3</numberList> 4</numberList>
     <math name="lm">1, 2, 3</math>
-    <mathList name="merged">$lm</mathList>
-    <mathList name="mergedWith">$lm 4</mathList>
-    <numberList name="mergedN">$lm</numberList>
+    <mathList name="alone">$lm</mathList>
+    <mathList name="with">$lm 4</mathList>
+    <numberList name="aloneN">$lm</numberList>
     <p name="pouter">$outer</p>
     <p name="pouterN">$outerN</p>
-    <p name="pmerged">$merged</p>
-    <p name="pmergedWith">$mergedWith</p>
-    <p name="pmergedN">$mergedN</p>
-    <p name="index">$outer[3] $outerN[3] $merged[2] $mergedWith[4] $mergedN[3]</p>
-    <p name="counts"><count>$outer</count> <count>$merged</count> <count>$mergedWith</count></p>
-    <mathInput name="mi" bindValueTo="$merged[2]" />
+    <p name="palone">$alone</p>
+    <p name="pwith">$with</p>
+    <p name="index">$outer[3] $outerN[3] $alone[1] $with[2]</p>
+    <p name="counts"><count>$outer</count> <count>$alone</count> <count>$with</count> <count>$aloneN</count></p>
+    <mathInput name="mi" bindValueTo="$alone[1]" />
     <mathInput name="mi2" bindValueTo="$outer[2]" />
     `,
         });
@@ -279,9 +281,8 @@ describe("Value lists as list components @group4", async () => {
                 await textsOf(core, resolvePathToNodeIdx, [
                     "pouter",
                     "pouterN",
-                    "pmerged",
-                    "pmergedWith",
-                    "pmergedN",
+                    "palone",
+                    "pwith",
                     "index",
                     "counts",
                 ]),
@@ -291,12 +292,17 @@ describe("Value lists as list components @group4", async () => {
         await check({
             pouter: "a, b, c, d",
             pouterN: "1, 2, 3, 4",
-            pmerged: "1, 2, 3",
-            pmergedWith: "1, 2, 3, 4",
-            pmergedN: "1, 2, 3",
-            index: "c 3 2 4 3",
-            counts: "4 3 4",
+            palone: "1, 2, 3",
+            pwith: "1, 2, 3, 4",
+            index: "c 3 1, 2, 3 4",
+            counts: "4 1 2 1",
         });
+        // a list is not a number
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("aloneN")].stateValues
+                .numbers,
+        ).eqls([NaN]);
 
         await updateMathInputValue({
             latex: "7",
@@ -311,11 +317,10 @@ describe("Value lists as list components @group4", async () => {
         await check({
             pouter: "a, e, c, d",
             pouterN: "1, 2, 3, 4",
-            pmerged: "1, 7, 3",
-            pmergedWith: "1, 7, 3, 4",
-            pmergedN: "1, 7, 3",
-            index: "c 3 7 4 3",
-            counts: "4 3 4",
+            palone: "7",
+            pwith: "7, 4",
+            index: "c 3 7 4",
+            counts: "4 1 2 1",
         });
     });
 

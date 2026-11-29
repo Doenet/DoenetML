@@ -25,7 +25,7 @@
  *     count of entries may vary, which decide where it is
  *     (`entryReadEdges`, D79), so an entry may read an earlier entry of its
  *     own list; otherwise (`$l[$i]`, or into a list written with `extend`
- *     or `copy`, one that merges math lists, or, in one with a child that
+ *     or `copy`, or, in one with a child that
  *     may be a list, an entry not surely a piece of text, which reads every
  *     child when it runs) to the whole list, but for an index into a
  *     `<textList>` or a `<booleanList>` not written as one number and not
@@ -1349,43 +1349,28 @@ export function breakReferenceCycles({
      * How many entries the child `child` of a list of values (a
      * `<mathList>`, a `<numberList>`, …) gives, as far as the DoenetML says
      * (D79 item 1):
-     * - `"one"`, whatever its value: a `<number>`, a `<text>` or a
-     *   `<boolean>`, written as a tag or as a reference to one, or an index
-     *   written as a number into a list whose entries are one of those
-     *   (`$l[1]` of a `<numberList>`, a blank entry past its end);
-     * - `"atLeastOne"`: one component whose value may be a list, which a
-     *   list of maths or numbers merges, so may be several entries (D46.9):
-     *   a `<math>`, or a reference to one component (`$mi`); in a list
-     *   that does not merge maths (`mergesMaths` false) it is `"one"`. An
-     *   index into a `<mathList>` is one entry, never itself a list;
+     * - `"one"`, whatever its value: a component that is neither a list
+     *   nor a composite (a `<math>`, a `<number>`, a `<text>`, a
+     *   `<boolean>`, an input), written as a tag or as a reference to one,
+     *   or an index into a list (`$l[1]`, a blank entry past its end). A
+     *   math is one value, so one entry even when its value is a list
+     *   (`1, 2`), which is never merged into several;
      * - `"any"`, none included: a reference to a list, a composite or a
      *   property holding several values, a composite, or what is not known.
      *
      * An index into a list is one entry of it whether or not it is written
      * as a number (`$o[$i]`), and a reference to a property is counted by
      * the type of one value the property holds, which the load decides
-     * (TYPE-3, D45, `propertyTypeReader`): `$P.x` is a math, so
-     * `"atLeastOne"`, as `$m` is (Doenet/DoenetML#2699 item 2).
+     * (TYPE-3, D45, `propertyTypeReader`): `$P.x` is one entry, and
+     * `$P.xs`, which holds several, is `"any"`.
      */
-    function entryCountOf(child: SerializedComponent, listType: string) {
-        // whether a child that is a math whose value is a list is merged
-        // into its entries (`listMergesMathChildren`)
-        const mergesMaths = ["mathList", "numberList"].some((base) =>
-            inherits(listType, base),
-        );
+    function entryCountOf(child: SerializedComponent) {
         function countOfType(type: string | undefined) {
-            if (
-                type === undefined ||
+            return type === undefined ||
                 inherits(type, "_valueList") ||
                 isComposite(type)
-            ) {
-                return "any";
-            }
-            return ["number", "text", "boolean"].some((base) =>
-                inherits(type, base),
-            ) || !mergesMaths
-                ? "one"
-                : "atLeastOne";
+                ? "any"
+                : "one";
         }
         if (child.componentType !== "_copy") {
             return countOfType(child.componentType);
@@ -1411,8 +1396,7 @@ export function breakReferenceCycles({
                 inherits(targetType, base),
             )
         ) {
-            // one entry, or a blank past the end, whatever the index: an
-            // entry of a list is never itself a list (D46.9)
+            // one entry, or a blank past the end, whatever the index
             return "one";
         }
         if (path.length === 1 && path[0].name !== "") {
@@ -1458,13 +1442,12 @@ export function breakReferenceCycles({
      * is made from (`ATTRIBUTES_READ`: its `maxNumber`, which decides
      * whether the entry is there).
      *
-     * A child whose count may vary (a `<math>`, whose value may be a list
-     * that the list merges, D46.9; a `<sequence>`, a list, a composite, a
+     * A child whose count may vary (a `<sequence>`, a list, a composite, a
      * reference to a list) decides where the entries after it are, so it is
      * an edge for each of them, and, as it may give no entry, the children
-     * after it up to the entry may give it. The list reads such a child's
-     * count, not its value, when it runs (`numListEntries`, and the count
-     * of a list among the children), and an entry of a list among the
+     * after it up to the entry may give it. Any other child is one entry,
+     * whatever its value. The list reads a list child's count, not its
+     * values, when it runs, and an entry of a list among the
      * children alone (`childIndicesBeforeExpansion`), so the entry reads
      * nothing else (Doenet/DoenetML#2699 item 3). The load edge to such a
      * child reads what is in it, so is a little stricter than the run time,
@@ -1501,7 +1484,7 @@ export function breakReferenceCycles({
                 before += splitListEntries(child, splitting).length;
                 continue;
             }
-            const count = entryCountOf(child, list.componentType);
+            const count = entryCountOf(child);
             if (count === "one") {
                 // entry `before + 1`, or, after a child that varies, any
                 // after it
@@ -1527,144 +1510,19 @@ export function breakReferenceCycles({
                 before++;
             }
         }
-        // A child after the entry whose count of entries a value decides (a
-        // `<sequence>`, a list, a reference to a list or to an input, a math
-        // that is a copy): the list holds as many entries as all its
-        // children give, which the entry is read through when the document
-        // runs, though it does not decide where the entry is
-        // (`AuthoredValueList`'s `entryStructure`). A child whose count is
-        // decided by how it is written (`<math>$l[1]+1</math>`, one) is
-        // none (`countFollowsValue`).
+        // A child after the entry whose count of entries may vary (a
+        // `<sequence>`, a list, a reference to a list): the list holds as
+        // many entries as all its children give, which the entry is read
+        // through when the document runs, though it does not decide where
+        // the entry is (`AuthoredValueList`'s `entryStructure`). Any other
+        // child is one entry, whatever its value (`<math>$l[1]+1</math>`, or
+        // a reference to an input), so is none.
         for (const child of children.slice(childInd)) {
-            if (
-                typeof child !== "string" &&
-                (entryCountOf(child, list.componentType) === "any" ||
-                    countFollowsValue(child, list.componentType, new Set()))
-            ) {
+            if (typeof child !== "string" && entryCountOf(child) === "any") {
                 edges.push(child.componentIdx);
             }
         }
         return edges;
-    }
-
-    /**
-     * Whether the count of entries the child `child` of a list of type
-     * `listType` gives is decided by its value when the document runs, not
-     * by how it is written, as `numListEntries` of `Math.js` and of a value
-     * reference decide it: in a list that merges a math whose value is a
-     * list (D46.9), a `<math>` with no content of its own (a copy), or holding
-     * only a reference whose count follows a value, or a type built on
-     * `<math>` with a value of its own (an operator), and a reference to an
-     * input, to a property, or to a `<math>` whose count follows its value,
-     * which presents as a math there. A reference to a number, a text, a boolean or an
-     * entry of a list is one entry, and so is a `<math>` written with
-     * anything else (a sum, items with commas, each one).
-     */
-    function countFollowsValue(
-        child: SerializedComponent,
-        listType: string,
-        visiting: Set<number>,
-    ): boolean {
-        const mergesMaths = ["mathList", "numberList"].some((base) =>
-            inherits(listType, base),
-        );
-        if (!mergesMaths) {
-            return false;
-        }
-        if (child.componentType === "_copy") {
-            return referenceCountFollowsValue(child, visiting);
-        }
-        return mathCountFollowsValue(child, visiting);
-    }
-
-    /** `countFollowsValue` of a component that may be a `<math>`. */
-    function mathCountFollowsValue(
-        component: SerializedComponent,
-        visiting: Set<number>,
-    ): boolean {
-        const type = typeOf(component);
-        if (type === undefined || !inherits(type, "math")) {
-            return false;
-        }
-        if (component.componentType !== "math" || component.extending) {
-            return true;
-        }
-        if (visiting.has(component.componentIdx)) {
-            return false;
-        }
-        visiting.add(component.componentIdx);
-        const content = (component.children ?? []).filter(
-            (child) => typeof child !== "string" || child.trim() !== "",
-        );
-        if (content.length === 0) {
-            return true;
-        }
-        if (content.length === 1 && typeof content[0] !== "string") {
-            const only = content[0];
-            return only.componentType === "_copy"
-                ? referenceCountFollowsValue(only, visiting)
-                : mathCountFollowsValue(only, visiting);
-        }
-        return false;
-    }
-
-    /** `countFollowsValue` of a reference read as a math. */
-    function referenceCountFollowsValue(
-        reference: SerializedComponent,
-        visiting: Set<number>,
-    ): boolean {
-        if (writtenType(reference) !== undefined) {
-            return mathCountFollowsValue(reference, visiting);
-        }
-        const target = targetOf(reference);
-        const targetType = target ? typeOf(target) : undefined;
-        if (!target || targetType === undefined) {
-            return false;
-        }
-        const path = referenceOf(reference)?.unresolvedPath ?? [];
-        if (path.length === 0) {
-            if (
-                ["number", "text", "boolean"].some((base) =>
-                    inherits(targetType, base),
-                )
-            ) {
-                return false;
-            }
-            return target.componentType === "_copy"
-                ? referenceCountFollowsValue(target, visiting)
-                : inherits(targetType, "math")
-                  ? mathCountFollowsValue(target, visiting)
-                  : true;
-        }
-        if (
-            path.length === 1 &&
-            path[0].name === "" &&
-            path[0].index?.length === 1 &&
-            inherits(targetType, "_valueList")
-        ) {
-            // an entry of a list, never itself a list
-            return false;
-        }
-        if (
-            path.length === 1 &&
-            path[0].name !== "" &&
-            !path[0].index?.length
-        ) {
-            // a property presents as the type of its value: one, unless it
-            // is a math (`$P.x`), whose value is read
-            const property = propertyTypes().propertyOfReference(reference);
-            if (
-                property &&
-                "type" in property &&
-                !property.several &&
-                ["number", "text", "boolean"].some((base) =>
-                    inherits(property.type, base),
-                )
-            ) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

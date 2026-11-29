@@ -75,7 +75,7 @@ describe("PeriodicSet tag tests @group3", async () => {
     <answer name="ans">
       <award>
         <when>
-          <periodicSet name="s1"  offsets="$o" period="$p" />
+          <periodicSet name="s1"  offsets="$o.list" period="$p" />
           =
           <periodicSet name="s2"  offsets="pi/4 3pi/4" period="pi" />
         </when>
@@ -300,8 +300,8 @@ describe("PeriodicSet tag tests @group3", async () => {
     <p>Offsets 2: <mathInput name="offsets2" /></p>
     <p>Period 2: <mathInput name="period2" /></p>
     
-    <periodicSet name="a"  offsets="$offsets" period="$period" />
-    <periodicSet name="b"  offsets="$offsets2" period="$period2" />
+    <periodicSet name="a"  offsets="$offsets.list" period="$period" />
+    <periodicSet name="b"  offsets="$offsets2.list" period="$period2" />
     
     <answer name="ans">
       <award>
@@ -1209,13 +1209,13 @@ describe("PeriodicSet tag tests @group3", async () => {
     <p>Period: <mathInput name="period" /></p>
     <p>Offsets: <mathInput name="offsets" /></p>
 
-    <periodicSet period="$period" offsets="$offsets" name="pset" />
+    <periodicSet period="$period" offsets="$offsets.list" name="pset" />
   
     <p name="pL1">As list: $pset.asList</p>
 
     <p>Min index: <mathInput name="minIndex" />, <mathInput name="maxIndex" /></p>
 
-    <periodicSet period="$period" offsets="$offsets" name="pset2" minIndexAsList="$minIndex" maxIndexAsList="$maxIndex" />
+    <periodicSet period="$period" offsets="$offsets.list" name="pset2" minIndexAsList="$minIndex" maxIndexAsList="$maxIndex" />
 
     <p name="pL2">As list with specified min/max: $pset2.asList</p>
 

@@ -1298,6 +1298,19 @@ list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don
 # tag stay in English.
 list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $piece }` is read as a product of variables, one per letter. For a list of words, write `<list type="text">`.
 
+# A `<math>` written with a comma outside brackets (`1, 2`) as a child of a
+# list of maths or numbers ($component, the list's tag as written: `list`,
+# `mathList`, `numberList`, …). A math is one value, and each `<math>` in a
+# list is one entry, so several values belong in the list itself, whose text
+# is split at its commas. Commas inside brackets (a tuple, an interval) are
+# fine. $items is the `<math>`'s content as written (`1, 2`, `$a, 2`), given
+# when $hasItems is `yes`. The tags and $items are DoenetML, which stays in
+# English.
+list-math-child-with-commas = A `<math>` is one value, and each `<math>` in a `<{ $component }>` is one entry, so it can't hold several values separated by commas. Write the items in the `<{ $component }>` itself{ $hasItems ->
+        [yes] , as `<{ $component }>{ $items }</{ $component }>`
+       *[other] {""}
+    }.
+
 # A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
 # ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.

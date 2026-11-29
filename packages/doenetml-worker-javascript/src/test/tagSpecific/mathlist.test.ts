@@ -5,6 +5,7 @@ import {
     updateMathInputValue,
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -741,7 +742,11 @@ describe("MathList tag tests @group3", async () => {
         await check_items(maxNum);
     });
 
-    it("a math whose value is a list is merged, among other children (D46.9)", async () => {
+    // A math is one value; several values are a list (option D, which
+    // amends D46.9). A `<math>` written with a comma outside brackets as a
+    // child of a list is an error at load, suggesting the items be written
+    // in the list; a tuple is one entry.
+    it("a math written with commas among other children is an error, and a tuple is one entry", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><mathList name="ml1">
@@ -751,169 +756,58 @@ describe("MathList tag tests @group3", async () => {
       <math>g</math>
       <math>(x, y)</math>
     </mathList></p>
-
-    <p name="p2">Third math: $ml1[3]</p>
-    <p name="p3">Fifth math: $ml1[5]</p>
-
-    <p>Change values:
-      <mathInput name="mi1">$ml1[1]</mathInput>
-      <mathInput name="mi2">$ml1[2]</mathInput>
-      <mathInput name="mi3">$ml1[3]</mathInput>
-      <mathInput name="mi4">$ml1[4]</mathInput>
-      <mathInput name="mi5">$ml1[5]</mathInput>
-      <mathInput name="mi6">$ml1[6]</mathInput>
-      <mathInput name="mi7">$ml1[7]</mathInput>
-    </p>
+    <p name="p2"><mathList name="ml2">
+      <math>a</math>
+      <math>g</math>
+      <math>(x, y)</math>
+    </mathList></p>
     `,
         });
 
-        async function check_items(vals: (string | string[])[]) {
-            let maths = vals.map((v) =>
-                Array.isArray(v) ? ["tuple", ...v] : v,
-            );
-
-            let texts = vals.map((v) =>
-                Array.isArray(v) ? `(${v.join(", ")})` : v,
-            );
-
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml1`,
-                maths,
-                pName: `p1`,
-                text: texts.join(", "),
-            });
-
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-
-            const p2Idx = await resolvePathToNodeIdx("p2");
-            expect(stateVariables[p2Idx].stateValues.text).eq(
-                `Third math: ${texts[2]}`,
-            );
-
-            const p3Idx = await resolvePathToNodeIdx("p3");
-            expect(stateVariables[p3Idx].stateValues.text).eq(
-                `Fifth math: ${texts[4]}`,
-            );
-        }
-
-        // a tuple is one entry
-        let vals = ["a", "b", "c", "d", "e", "f", "g", ["x", "y"]];
-        await check_items(vals);
-
-        // each entry of a merged math is placed by its item of the math
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const entryStructure =
-            stateVariables[await resolvePathToNodeIdx("ml1")].stateValues
-                .entryStructure;
-        expect(
-            entryStructure.map((source: any) => [
-                source.componentInd,
-                source.component,
-                source.nComponents,
-            ]),
-        ).eqls([
-            [0, undefined, undefined],
-            [1, 0, 3],
-            [1, 1, 3],
-            [1, 2, 3],
-            [2, 0, 2],
-            [2, 1, 2],
-            [3, undefined, undefined],
-            [4, undefined, undefined],
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map((e: any) => e.code)).eqls([
+            "doenet-e0098",
+            "doenet-e0098",
         ]);
+        expect(errors[0].message).toContain("`<mathList>b,c,d</mathList>`");
+        expect(errors[1].message).toContain("`<mathList>e,f</mathList>`");
 
-        // a value written to an entry of a merged math goes to its item
-        vals = ["l", "m", "n", "o", "p", "q", "r", ["x", "y"]];
-        for (let [i, v] of vals.slice(0, 7).entries()) {
-            await updateMathInputValue({
-                latex: v.toString(),
-                componentIdx: await resolvePathToNodeIdx(`mi${i + 1}`),
-                core,
-            });
-        }
-        await check_items(vals);
-        const m2 = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("m2")
-        ].stateValues.value.tree;
-        expect(m2).eqls(["list", "m", "n", "o"]);
+        await test_mathList({
+            resolvePathToNodeIdx,
+            core,
+            name: "ml2",
+            maths: ["a", "g", ["tuple", "x", "y"]],
+            pName: "p2",
+            text: "a, g, (x, y)",
+        });
     });
 
-    it("always merge math lists when have one math child", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
+    it("a math written with commas as the only child is an error", async () => {
+        let { core } = await createTestCore({
             doenetML: `
     <p name="p1"><mathList name="ml1">
       <math>a,b,c,d,e</math>
     </mathList></p>
-
-    <p name="p2">Third math: $ml1[3]</p>
-    <p name="p3">Fifth math: $ml1[5]</p>
-
-    <p>Change values:
-      <mathInput name="mi1">$ml1[1]</mathInput>
-      <mathInput name="mi2">$ml1[2]</mathInput>
-      <mathInput name="mi3">$ml1[3]</mathInput>
-      <mathInput name="mi4">$ml1[4]</mathInput>
-      <mathInput name="mi5">$ml1[5]</mathInput>
-    </p>
     `,
         });
-
-        async function check_items(vals: string[]) {
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml1`,
-                maths: vals,
-                pName: `p1`,
-                text: vals.join(", "),
-            });
-
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-
-            const p2Idx = await resolvePathToNodeIdx("p2");
-            expect(stateVariables[p2Idx].stateValues.text).eq(
-                `Third math: ${vals[2]}`,
-            );
-
-            const p3Idx = await resolvePathToNodeIdx("p3");
-            expect(stateVariables[p3Idx].stateValues.text).eq(
-                `Fifth math: ${vals[4]}`,
-            );
-        }
-
-        let vals = ["a", "b", "c", "d", "e"];
-
-        await check_items(vals);
-
-        vals = ["f", "g", "h", "i", "j"];
-        for (let [i, v] of vals.entries()) {
-            await updateMathInputValue({
-                latex: v.toString(),
-                componentIdx: await resolvePathToNodeIdx(`mi${i + 1}`),
-                core,
-            });
-        }
-        await check_items(vals);
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map((e: any) => e.code)).eqls(["doenet-e0098"]);
+        expect(errors[0].message).toContain("`<mathList>a,b,c,d,e</mathList>`");
     });
 
-    it("maxNumber with when have one math child", async () => {
+    // a math whose value is a list is one entry (option D)
+    it("maxNumber, with a math whose value is a list as one entry", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
+    <math name="m">a,b,c,d,e</math>
     <p name="p1"><mathList maxNumber="3" name="ml">
-      <math name="m">a,b,c,d,e</math>
+      $m x y z
     </mathList></p>
 
     <p name="p2">Copied math: $m</p>
 
     <p name="p3">Copied mathList: $ml</p>
+    <p name="p4">$ml.numComponents</p>
 
     `,
         });
@@ -924,9 +818,9 @@ describe("MathList tag tests @group3", async () => {
             resolvePathToNodeIdx,
             core,
             name: `ml`,
-            maths: vals.slice(0, 3),
+            maths: [["list", ...vals], "x", "y"],
             pName: `p1`,
-            text: vals.slice(0, 3).join(", "),
+            text: [...vals, "x", "y"].join(", "),
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
@@ -937,20 +831,23 @@ describe("MathList tag tests @group3", async () => {
         );
         const p3Idx = await resolvePathToNodeIdx("p3");
         expect(stateVariables[p3Idx].stateValues.text).eq(
-            `Copied mathList: ${vals.slice(0, 3).join(", ")}`,
+            `Copied mathList: ${[...vals, "x", "y"].join(", ")}`,
         );
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
+        ).eq("3");
     });
 
-    it("maxNumber, with math lists merged", async () => {
+    it("maxNumber, with lists among the children", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 
     <p name="p"><mathList maxNumber="$maxNum" name="ml">
       <math>1</math>
-      <mathList><math>2, 3</math><math>4</math><mathList>5 6</mathList></mathList>
-      <math>7,8,9</math>
+      <mathList><mathList>2, 3</mathList><math>4</math><mathList>5 6</mathList></mathList>
+      <mathList>7,8,9</mathList>
       <mathList>10 11</mathList>
-      <math>12, 13, 14, 15</math>
+      <mathList>12, 13, 14, 15</mathList>
       <mathList>16 17 18 19 20</mathList>
     </mathList></p>
     <p>Maximum number: <mathInput name="maxNum" prefill="3" /></p>

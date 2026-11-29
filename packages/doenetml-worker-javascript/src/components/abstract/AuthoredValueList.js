@@ -362,19 +362,6 @@ export default class AuthoredValueList extends ValueListComponent {
         throw Error(`${this.componentType} must define parseTextPiece`);
     }
 
-    /**
-     * Whether a child whose value is a math list (`1, 2, 3`) is several
-     * entries, one for each of its items (D46.9): in a list of maths or
-     * numbers, a math child always is, whether alone or among others; a
-     * tuple (`(1, 2)`) is one entry. Text is split into entries by the rule
-     * for lists, so a piece of it is never a list to merge.
-     */
-    static get listMergesMathChildren() {
-        return this.listChildGroups.some((group) =>
-            group.componentTypes.includes("math"),
-        );
-    }
-
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
 
@@ -831,39 +818,45 @@ export default class AuthoredValueList extends ValueListComponent {
         // `writeKey`), a child (`componentInd`, among the children that are
         // not text once a list among them is its entries; `childInd`, among
         // them as they are, with `entryInd`, the entry of a list among them),
-        // an item of a child whose value is a list, which the list merges
-        // (`component` of `nComponents`, D46.9), or the array the list
-        // shadows (`shadowInd`). How many entries a child gives is read from
-        // its count (`numListEntries`, the count of a list among them), not
-        // its value, so that an entry is placed by the counts of the children
-        // before it (D79). A reference with nothing to read (`referentInfo`
+        // or the array the list shadows (`shadowInd`). A child that is not a
+        // list is one entry, whatever its value: a math is one value, even
+        // one whose value is a list (`1, 2`), which is never merged into
+        // several entries. A list among the children gives its count of
+        // entries, read without its values, so that an entry is placed by
+        // the counts of the children before it (D79). The one exception is
+        // a list of coordinates whose only child holds a list (below): an
+        // item of it (`component` of `nComponents`). A reference with
+        // nothing to read (`referentInfo`
         // of `null`, as for `$r.x` of a `<repeat>`) gives a blank entry
         // (`missing`).
         stateVariableDefinitions.entryStructure = {
             returnDependencies() {
-                // A list of coordinates, which a point's coordinates
-                // (`($a, 3)`) or a copy of an array of them are made into
-                // (`coordinateChildren`), merges a math only when it is the
-                // only child (`($a)` of a list `a`): each of several is one
-                // coordinate, whose count is not read, as reading it would
-                // wait on the references in it (`$Q.x`), which may read this
-                // point's.
+                // A list of coordinates, which a point's or vector's
+                // coordinates written in brackets are made into, each
+                // coordinate wrapped in a `<math>`, or a copy of an array of
+                // them (`coordinateChildren`), whose only child holds a list
+                // (`($a)` for `a` a list or a composite of two numbers) takes
+                // the items of that list as the coordinates: the brackets
+                // make a tuple of them, as `(7, 8)` is. Only then is the
+                // child's value read, as there is no other entry to place.
+                // Each of several coordinates is one, whatever its value.
                 const component = this.svComponent;
-                const merges =
-                    listClass.listMergesMathChildren &&
-                    (!component?.doenetAttributes?.coordinateChildren ||
-                        (component.definingChildren ?? []).filter(
-                            (child) =>
-                                typeof child !== "string" ||
-                                child.trim() !== "",
-                        ).length === 1);
+                const spreadsOnlyChild =
+                    Boolean(component?.doenetAttributes?.coordinateChildren) &&
+                    (component.definingChildren ?? []).filter(
+                        (child) =>
+                            typeof child !== "string" || child.trim() !== "",
+                    ).length === 1;
                 return {
-                    merges: { dependencyType: "value", value: merges },
+                    spreadsOnlyChild: {
+                        dependencyType: "value",
+                        value: spreadsOnlyChild,
+                    },
                     children: {
                         dependencyType: "child",
                         childGroups,
-                        variableNames: merges
-                            ? ["referentInfo", "numListEntries"]
+                        variableNames: spreadsOnlyChild
+                            ? ["referentInfo", "value"]
                             : ["referentInfo"],
                         variablesOptional: true,
                         skipComponentIndices: true,
@@ -968,13 +961,15 @@ export default class AuthoredValueList extends ValueListComponent {
                     ) {
                         entryStructure.push({ ...source, missing: true });
                     } else {
+                        const value = child.stateValues?.value;
                         const nComponents =
-                            child.stateValues?.numListEntries ?? 1;
-                        if (
-                            dependencyValues.merges &&
+                            dependencyValues.spreadsOnlyChild &&
+                            children.length === 1 &&
                             child.listEntryIndex === undefined &&
-                            nComponents !== 1
-                        ) {
+                            isMathList(value)
+                                ? value.tree.length - 1
+                                : 1;
+                        if (nComponents !== 1) {
                             for (let i = 0; i < nComponents; i++) {
                                 entryStructure.push({
                                     ...source,

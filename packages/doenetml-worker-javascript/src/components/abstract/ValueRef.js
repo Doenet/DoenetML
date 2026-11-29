@@ -458,66 +458,6 @@ export default class ValueRef extends BaseComponent {
                 ),
         });
 
-        // How many entries it is as a child of a list of maths, which merges
-        // a math whose value is a list into its entries (D46.9), as
-        // `Math.js` counts them: one for a reference presenting as another
-        // type, for an entry of a list (never itself a list) and for one
-        // with nothing to read; the referent's own count for a reference to
-        // a math's value, so that the list does not read the value (D79);
-        // and otherwise the number of items of the value.
-        stateVariableDefinitions.numListEntries = {
-            stateVariablesDeterminingDependencies: ["referentInfo"],
-            returnDependencies({ stateValues = {}, componentInfoObjects }) {
-                const component = this.svComponent;
-                const referentInfo =
-                    component.fixedReferent ?? stateValues.referentInfo;
-                const isMath = (type) =>
-                    type !== undefined &&
-                    componentInfoObjects.isInheritedComponentType({
-                        inheritedComponentType: type,
-                        baseComponentType: "math",
-                    });
-                if (
-                    !referentInfo ||
-                    referentInfo.listEntryPosition !== undefined ||
-                    !isMath(component.presentedComponentType)
-                ) {
-                    return {};
-                }
-                if (
-                    referentInfo.referencedPrimaryValue &&
-                    isMath(referentInfo.componentType)
-                ) {
-                    return {
-                        fromReferent: {
-                            dependencyType: "stateVariable",
-                            componentIdx: referentInfo.componentIdx,
-                            variableName: "numListEntries",
-                            variablesOptional: true,
-                        },
-                    };
-                }
-                return {
-                    value: {
-                        dependencyType: "stateVariable",
-                        variableName: "value",
-                    },
-                };
-            },
-            definition({ dependencyValues }) {
-                let numListEntries = 1;
-                if ("fromReferent" in dependencyValues) {
-                    numListEntries = dependencyValues.fromReferent ?? 1;
-                } else if ("value" in dependencyValues) {
-                    const tree = dependencyValues.value?.tree;
-                    if (Array.isArray(tree) && tree[0] === "list") {
-                        numListEntries = tree.length - 1;
-                    }
-                }
-                return { setValue: { numListEntries } };
-            },
-        };
-
         return stateVariableDefinitions;
     }
 

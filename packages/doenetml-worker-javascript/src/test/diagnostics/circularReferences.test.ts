@@ -1045,8 +1045,24 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
             `<group name="g" hide="$g[1]"><boolean>false</boolean></group>`,
         ],
         // an input that starts from an index into a list that holds it
-        // reads only that entry, where the input is one entry whatever its
-        // value: in a list that does not merge maths
+        // reads only that entry, as the input is one entry whatever its
+        // value (a math is one value, option D)
+        [
+            "a mathInput prefilled with an index into a math list that holds it",
+            `<mathList name="l">1 $mi</mathList><mathInput name="mi" prefill="$l[1]"/>`,
+        ],
+        [
+            "a mathInput bound to an index into a number list that holds it",
+            `<numberList name="l">1 $mi</numberList><mathInput name="mi" bindValueTo="$l[1]"/>`,
+        ],
+        [
+            "a mathInput prefilled with a math reading an index into a math list that holds it",
+            `<mathList name="l">1 $mi</mathList><math name="y">$l[1]</math><mathInput name="mi" prefill="$y"/>`,
+        ],
+        [
+            "a matrixInput prefilled with an index into a math list that holds it",
+            `<mathList name="l">1 $mi</mathList><matrixInput name="mi" prefill="$l[1]"/>`,
+        ],
         [
             "a textInput prefilled with an index into a text list that holds it",
             `<textList name="l">a $ti</textList><textInput name="ti" prefill="$l[1]"/>`,
@@ -1213,57 +1229,6 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             "two entries of a number list, each reading the other",
             '<numberList name="l"><number>$l[2]</number><number>$l[1]</number></numberList>',
             ["doenet-e0005 1:30-35", "doenet-e0005 1:52-57"],
-        ],
-        [
-            "D79",
-            "a math in a math list reading an entry after it",
-            '<mathList name="l"><math>$l[2]</math><math>1</math></mathList>',
-            ["doenet-e0005 1:26-31"],
-        ],
-        [
-            "D79",
-            "an input's prefill from an entry of a math list after the input, which may be a list",
-            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
-            ["doenet-e0005 1:22-25", "doenet-e0005 1:68-73"],
-        ],
-        // A math list's count follows the value of an input among its
-        // children, which may be several entries (D46.9, `<mathInput>` typed
-        // `1,2`), and an index into it reads that count, as the list holds as
-        // many entries as its children give, even after the entry it reads
-        // (`entryReadEdges`'s `countFollowsValue`).
-        [
-            "D46.9",
-            "an input's prefill from an entry of a math list before the input",
-            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[1]"/>',
-            ["doenet-e0005 1:22-25", "doenet-e0005 1:68-73"],
-        ],
-        [
-            "D46.9",
-            "a mathInput prefilled with an index into a math list that holds it",
-            '<mathList name="l">1 $mi</mathList><mathInput name="mi" prefill="$l[1]"/>',
-            ["doenet-e0005 1:22-25", "doenet-e0005 1:66-71"],
-        ],
-        [
-            "D46.9",
-            "a mathInput bound to an index into a number list that holds it",
-            '<numberList name="l">1 $mi</numberList><mathInput name="mi" bindValueTo="$l[1]"/>',
-            ["doenet-e0005 1:24-27", "doenet-e0005 1:74-79"],
-        ],
-        [
-            "D46.9",
-            "a mathInput prefilled with a math reading an index into a math list that holds it",
-            '<mathList name="l">1 $mi</mathList><math name="y">$l[1]</math><mathInput name="mi" prefill="$y"/>',
-            [
-                "doenet-e0005 1:22-25",
-                "doenet-e0005 1:51-56",
-                "doenet-e0005 1:93-95",
-            ],
-        ],
-        [
-            "D46.9",
-            "a matrixInput prefilled with an index into a math list that holds it",
-            '<mathList name="l">1 $mi</mathList><matrixInput name="mi" prefill="$l[1]"/>',
-            ["doenet-e0005 1:22-25", "doenet-e0005 1:68-73"],
         ],
         [
             "5",
@@ -1530,6 +1495,27 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             "an answer's submitted response, in its award",
             '<answer name="a"><mathInput/><award><when>$a.submittedResponse=5</when></award></answer>',
         ],
+        // An input in a list is one entry whatever its value (a math is one
+        // value, option D), so an input may start from another entry of the
+        // list that holds it.
+        [
+            "6",
+            "an input's prefill from another entry of a math list holding it",
+            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
+        ],
+        [
+            "D79",
+            "an input's prefill from an entry of a math list before the input",
+            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[1]"/>',
+        ],
+        // A math is one entry whatever its value, so it decides where no
+        // entry is, and may read an entry after it (option D amends D79 item
+        // 2's "a `<math>` child reading an entry after it").
+        [
+            "D79",
+            "a math in a math list reading an entry after it",
+            '<mathList name="l"><math>$l[2]</math><math>1</math></mathList>',
+        ],
         // An entry reads an earlier entry of its own list (D79, #2685), and
         // an entry past the end of a list whose entries are each one entry
         // is a blank, whatever it reads.
@@ -1580,8 +1566,8 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
         ],
         // A list places an entry by the counts of the children before it,
         // which it reads, not their values (D79, Doenet/DoenetML#2699 item
-        // 3): beside a sequence, a reference to a list, or a math that may
-        // be several entries (D46.9).
+        // 3): beside a sequence or a reference to a list. A math is one
+        // entry.
         [
             "D79",
             "a number in a number list reading the entry before it, beside a sequence",
@@ -1599,7 +1585,7 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
         ],
         [
             "D79",
-            "a number in a math list, which merges a math whose value is a list, reading the entry before it",
+            "a number in a math list reading the entry before it",
             '<mathList name="l"><number>3</number><number>$l[1]+1</number></mathList>',
         ],
         [

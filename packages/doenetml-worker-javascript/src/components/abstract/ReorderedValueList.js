@@ -103,10 +103,6 @@ export function reorderedValueListClass(Base) {
             );
         }
 
-        // A math whose value is a list (`1, 2, 3`) is one value, as it was
-        // one child the composite reordered.
-        static listMergesMathChildren = false;
-
         // The composite this is the list form of (`<sort>` or `<shuffle>`),
         // whose properties of its own are the list's (COMP-4, COLL-2): a
         // subclass gives it.

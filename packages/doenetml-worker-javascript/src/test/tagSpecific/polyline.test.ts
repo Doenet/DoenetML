@@ -5223,7 +5223,7 @@ describe("Polyline tag tests @group1", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="vertexInput">(0,0),(2,2),(-1,5),(-5,1)</mathInput>
-    <mathList name="vertices">$vertexInput</mathList>
+    <mathList name="vertices">$vertexInput.list</mathList>
 
     <graph name="g1">
         <polyline vertices="$vertices" name="pg" />

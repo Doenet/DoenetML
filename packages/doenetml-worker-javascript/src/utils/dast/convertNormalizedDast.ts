@@ -54,6 +54,7 @@ import { markCompositesMakingNoSectioning } from "./sectionNumberingAtLoad";
 import { markCopiedAwards, removeCopiedAwardMarks } from "./copiedAwards";
 import { decideAnswerTypesAtLoad } from "./answerTypesAtLoad";
 import { decideListTypesAtLoad } from "./listTypesAtLoad";
+import { mathCommasInListAtLoad } from "./mathCommasInListAtLoad";
 import { decideUpdateValueTypesAtLoad } from "./updateValueTypesAtLoad";
 import { markChoiceReferencesInChoiceInputs } from "./choiceReferencesAtLoad";
 import { checkExtendErrorsAtLoad } from "./extendErrorsAtLoad";
@@ -953,6 +954,18 @@ export async function normalizedDastToSerializedComponents(
         ...decideListTypesAtLoad({
             serializedComponents: expandedRoot,
             componentInfoObjects,
+        }),
+    );
+
+    // A math is one value, and each `<math>` in a list of maths or numbers
+    // is one entry, so one written there with a comma outside brackets
+    // (`<list><math>1, 2</math></list>`) is an error, suggesting the items
+    // be written in the list itself. After the `<list>`s are typed.
+    diagnostics.push(
+        ...mathCommasInListAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+            sources: normalized_root.sources,
         }),
     );
 
