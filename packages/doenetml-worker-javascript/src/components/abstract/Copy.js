@@ -10861,7 +10861,10 @@ export function addChildrenFromComposite({
         newChildren.some((child) =>
             typeof child === "string"
                 ? child.trim() !== ""
-                : !isPresentationChild(child, componentInfoObjects, components),
+                : // the `<_dynamicChildren>` normalization appends to a tag
+                  // taking `addChildren` (a `<spreadsheet>`) isn't written
+                  child.componentType !== "_dynamicChildren" &&
+                  !isPresentationChild(child, componentInfoObjects, components),
         )
     ) {
         replaceContentOfCopy(repl, componentInfoObjects, components);

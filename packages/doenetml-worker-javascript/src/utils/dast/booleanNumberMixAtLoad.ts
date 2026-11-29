@@ -530,8 +530,10 @@ export function checkBooleanNumberMixAtLoad({
     }
 
     /**
-     * Whether `child` is a composite written as a tag, a reference written
-     * alone that names one (`$cc`), or an index into one (`$r[1]`).
+     * Whether `child` is a reference that names a composite (`$cc`), written
+     * alone or as one, or an index into one (`$r[1]`). A composite written
+     * in place is not: a `<group>` holding a `<label>` there is the label
+     * written as a tag, which is not read as a stand-in.
      */
     function isComposite(child: SerializedComponent) {
         const composite = (type: string | undefined) =>
@@ -541,7 +543,7 @@ export function checkBooleanNumberMixAtLoad({
                 includeNonStandard: true,
             });
         if (child.componentType !== "_copy") {
-            return composite(child.componentType);
+            return false;
         }
         const created = createdTypeOf(child);
         if (created !== undefined) {
