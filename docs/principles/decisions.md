@@ -2992,7 +2992,28 @@ and that `<list>` would be content, not a collection.
    A list's count may then follow a value (a `<mathInput>` typed `1,2` holds two entries), as a
    `<sequence length="$n">` does; the load decides the count only where the DoenetML does.
 
-Implementation: #2678 (PR 69; stage 2 with the converter, #2457).
+10. **`<list>` has only `numItems`** among the count properties (decided, November 2026). The
+    typed tags keep `numComponents`/`numValues` until stage 2 removes them (PR 60, D65.9).
+11. **`type` takes the tags that have a typed list today:** `math`, `number`, `text`, `boolean`,
+    `point`, `vector`, `interval`. There is no `<tuple>` tag: `<tupleList>` becomes a math list,
+    whose text is already split into tuples (`<mathList>(1,2) (3,4)</mathList>` is two tuples
+    today; `<tupleList>` only adds a check that each piece is in brackets). `<orbitalDiagram>`,
+    whose sugar wraps its text in a `<tupleList>`, uses a math `<list>`.
+12. **How a list shows its items:** with commas between inline items (values, objects); one
+    after another, as a `<group>` does, when they are content (`<p>`s, groups kept as records).
+    D46's "shows its items with commas" is read this way.
+13. **The two hints of item 5 are in stage 1.**
+14. **Per-entry reading (D79) is one per-entry variable** (#2697 option 2), built into PR 69's
+    stage 1: each entry's display, presentation, `fixed` and `fixLocation` come from one variable
+    that reads that entry's child once. Target: dot-plot dependency setups within about 3% of
+    their count before #2696 (#2697's comment measured +7–8%); if it misses, read per entry only
+    in lists that need it (option 1). Point and vector lists get the same design (#2699 item 4).
+15. **D79 at run time is part of PR 69** (#2699 item 3): the list places an entry by the counts
+    of the children before it, not their values. D46.9's always-merging makes every `<math>`
+    child possibly a list, so without this `<list><math>3</math><math>$l[1]+1</math></list>`
+    would be a false `e0005`.
+
+Implementation: #2678 (PR 69; stage 2 with the converter, #2457), with #2697 and #2699 items 3–4.
 
 ## D47. Decisions from the review of #2571–#2576 (November 2026)
 
