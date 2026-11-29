@@ -369,7 +369,8 @@ describe("Children a copy or extend does not use @group3", () => {
 <matrix name="B"><row>5 6</row><row>7 8</row></matrix>
 <matrix name="Mc" copy="$M"><math>$B</math></matrix>
 <matrix name="Me" extend="$M"><math>$B</math></matrix>
-<matrix name="Mr" copy="$M"><row>5 6</row></matrix>`,
+<matrix name="Mr" copy="$M"><row>5 6</row></matrix>
+<matrix name="Mrm" copy="$M"><row>5 6</row><math>$B</math></matrix>`,
         );
         expect(errors.map((e) => [e.code, e.position?.start.line])).eqls([
             ["doenet-e0057", 4],
@@ -377,11 +378,17 @@ describe("Children a copy or extend does not use @group3", () => {
         // A `<math>` written on the copy was ignored beside the source's
         // rows (`doenet-w0190`), and a `<row>` was appended to them; the
         // children written are its content now, in place of the source's.
-        expect(warnings).eqls([]);
+        // A `<math>` written beside the copy's own rows is ignored as on a
+        // matrix written without `copy` (`doenet-w0194`), not as if beside
+        // the source's (`doenet-w0190`).
+        expect(warnings.map((w) => [w.code, w.position?.start.line])).eqls([
+            ["doenet-w0194", 6],
+        ]);
         expect((await sv("Mc")).matrixSize).eqls([2, 2]);
         expect((await sv("Mc")).text).eq("[[5, 6], [7, 8]]");
         expect((await sv("Mr")).matrixSize).eqls([1, 2]);
         expect((await sv("Mr")).text).eq("[[5, 6]]");
+        expect((await sv("Mrm")).text).eq("[[5, 6]]");
     });
 
     it("a math written on a matrix copy replaces its source's, and on an extend is an error", async () => {
@@ -411,11 +418,11 @@ describe("Children a copy or extend does not use @group3", () => {
         expect((await sv("Mb")).text).eq((await sv("B")).text);
         expect((await sv("Mb")).matrixSize).eqls([2, 2]);
         expect((await sv("Mm")).text).eq((await sv("B")).text);
-        // A row written on a copy of a matrix whose value is a math is
-        // added, and the rows give the copy its entries, as before.
+        // A row written on a copy of a matrix whose value is a math
+        // replaces the source's math (D78 decision 2).
         expect((await sv("Mr")).text).eq("[[5, 6]]");
-        // Plain text is one `<math>`, and a group holding a math is read
-        // after the source's, so is the last one (REF-4a).
+        // Plain text is one `<math>`, and so is a group holding a math, in
+        // place of the source's (D78 decision 2).
         expect((await sv("Mg")).text).eq((await sv("B")).text);
         expect((await sv("Mt")).text).eq("[[5]]");
     });

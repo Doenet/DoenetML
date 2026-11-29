@@ -515,11 +515,13 @@ export function checkExtendErrorsAtLoad({
                 writtenClass.listEntryComponentType === undefined &&
                 writtenClass.listEntryTypeAttribute === undefined &&
                 !inheritsAny(["math", "number", "text", "boolean"]));
+        const isList =
+            writtenClass.listEntryComponentType !== undefined ||
+            writtenClass.listEntryTypeAttribute !== undefined;
         const isValue = Boolean(
             (writtenClass.isValue && !isInput) ||
             writtenClass.extendTakesNoContent ||
-            writtenClass.listEntryComponentType !== undefined ||
-            writtenClass.listEntryTypeAttribute !== undefined,
+            isList,
         );
         // A `<label>`, `<shortDescription>` or `<description>` the tag
         // takes no such child for is no more allowed in a new tag holding
@@ -615,11 +617,15 @@ export function checkExtendErrorsAtLoad({
                       : "object",
                 source: doenetMLReferenceAsWritten(ref.originalPath, sources),
                 // after the reference in `<math>$m x</math>`, a space, so
-                // that what is written isn't read as part of its name
+                // that what is written isn't read as part of its name; in a
+                // list, before anything not already spaced, since what is
+                // written next to the reference (`$ml$b`) is one entry with
+                // it, not entries of their own
                 written: isLogic
                     ? written.trim()
                     : (isValue || readsAsBoolean) &&
-                        /^[A-Za-z0-9_=<>!≠≤≥…]/.test(written)
+                        (/^[A-Za-z0-9_=<>!≠≤≥…]/.test(written) ||
+                            (isList && /^\S/.test(written)))
                       ? ` ${written}`
                       : written,
             },

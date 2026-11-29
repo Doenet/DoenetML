@@ -1063,10 +1063,9 @@ extend-attribute-ignored = The `{ $attribute }` attribute is ignored: a `<{ $com
 
 extend-children-ignored = Children written inside a `<{ $componentType }>` with `extend` are ignored: it shows the same content as the component it extends.
 
-# Children written inside a tag with `copy` (or `copyWithState`) are added to
-# those of what it copies, but some a $componentType doesn't use beside those:
-# a `<math>` beside the rows of a `<matrix>`, or a curve's functions beside its
-# `through` points. $componentType is DoenetML and stays in English, as does
+# Children written inside a tag with `copy` (or `copyWithState`) that a
+# $componentType doesn't use beside what it copies: a curve's functions
+# beside its `through` points, or its `<bezierControls>` without them. $componentType is DoenetML and stays in English, as does
 # `copy`.
 copy-children-ignored = A child written inside a `<{ $componentType }>` with `copy` is ignored: a `<{ $componentType }>` doesn't use it beside the children of what it copies.
 
@@ -1311,10 +1310,10 @@ extend-attribute-changes-content = A `<{ $componentType }>` makes its content fr
 # a list, an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
 # what it holds, so an extend of it can't be given more (D71). For a value,
 # the message suggests a new tag holding the reference and the children, which
-# gives the value meant; for an object, or an input (also a `<slider>` or a
-# `<codeEditor>`), whose children say what it is bound to, a `copy`, which
-# makes a new one. $written is `…` where the children hold a backtick. `logic` is a value whose
-# children are one logical expression (a `<boolean>`): the children are
+# gives the value meant; for an object, or an input (also a `<slider>`, a
+# `<codeEditor>`, a `<subsetOfRealsInput>` or an `<orbitalDiagramInput>`),
+# whose children say what it is bound to, a `copy`, which makes a new one.
+# `logic` is a value whose children are one logical expression (a `<boolean>`): the children are
 # joined to the reference with `and` or `or`, `and` in the example; children
 # that go on from the reference (`= false`) are written right after it, with
 # kind `value`. `test` is a tag that tests what its children are
@@ -1322,7 +1321,9 @@ extend-attribute-changes-content = A `<{ $componentType }>` makes its content fr
 # false, is nothing it could test, so no form is suggested.
 # $written is the children as written (`+1`), without a `<label>`,
 # `<shortDescription>` or `<description>` the tag takes no such child for,
-# or `…`. `presentation` is for an extend of a value or an object given only
+# or `…` where they hold a backtick; for `value`, it starts with a space
+# where it would otherwise run into the reference (` x`, and in a list
+# ` $b`, which next to the reference would be one entry with it). `presentation` is for an extend of a value or an object given only
 # such children, a `<label>`, `<shortDescription>` or `<description>` its tag
 # doesn't take (a `<number>` takes no `<label>`, a `<point>` no
 # `<shortDescription>`): $children lists them, already joined (`<label>`, or

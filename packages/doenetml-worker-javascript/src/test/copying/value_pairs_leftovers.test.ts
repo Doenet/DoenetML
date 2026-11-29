@@ -335,8 +335,8 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 <booleanList extend="$bl">$n</booleanList>
 `);
         expect(d.diagnostics()).eqls([
-            "doenet-e0057: Children written inside an `extend` of a `<mathList>` would change what it holds, but an extend is the same `<mathList>` as `$ml`. To make a new `<mathList>` from `$ml` and more, write `<mathList>$ml$b</mathList>`.",
-            "doenet-e0057: Children written inside an `extend` of a `<booleanList>` would change what it holds, but an extend is the same `<booleanList>` as `$bl`. To make a new `<booleanList>` from `$bl` and more, write `<booleanList>$bl$n</booleanList>`.",
+            "doenet-e0057: Children written inside an `extend` of a `<mathList>` would change what it holds, but an extend is the same `<mathList>` as `$ml`. To make a new `<mathList>` from `$ml` and more, write `<mathList>$ml $b</mathList>`.",
+            "doenet-e0057: Children written inside an `extend` of a `<booleanList>` would change what it holds, but an extend is the same `<booleanList>` as `$bl`. To make a new `<booleanList>` from `$bl` and more, write `<booleanList>$bl $n</booleanList>`.",
         ]);
     });
 
@@ -399,6 +399,22 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
             "doenet-e0057: Children written inside an `extend` of a `<boolean>` would change what it holds, but an extend is the same `<boolean>` as `$b`. To make a new `<boolean>` from `$b` and more, write `<boolean>$b = false</boolean>`.",
             "doenet-e0057: Children written inside an `extend` of a `<boolean>` would change what it holds, but an extend is the same `<boolean>` as `$c`. To make a new `<boolean>` from `$c` and more, write a `<boolean>` joining them with `and` or `or`, such as `<boolean>$c and false</boolean>`.",
         ]);
+    });
+
+    it("the form suggested for a list keeps what is written an entry of its own", async () => {
+        // `$ml$c` would be one entry, the product of the two
+        const d = await load(`
+<math name="c">3</math>
+<mathList name="ml">1 2</mathList>
+<mathList extend="$ml">$c</mathList>
+<mathList name="suggested">$ml $c</mathList>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-e0057: Children written inside an `extend` of a `<mathList>` would change what it holds, but an extend is the same `<mathList>` as `$ml`. To make a new `<mathList>` from `$ml` and more, write `<mathList>$ml $c</mathList>`.",
+        ]);
+        expect(
+            (await d.stateValue("suggested", "maths")).map((m: any) => m.tree),
+        ).eqls([1, 2, 3]);
     });
 
     it("a <booleanInput> made from a point is e0065, suggesting no input (#2677 item 10)", async () => {
