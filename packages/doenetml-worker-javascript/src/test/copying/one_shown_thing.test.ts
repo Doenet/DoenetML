@@ -331,6 +331,19 @@ describe("A group holding a one-shown-thing that shows nothing holds nothing (D7
         await d.reload();
         await check();
     });
+
+    it("through a group holding such a group, and not for a group holding an empty group", async () => {
+        const d = await load(
+            `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case></conditionalContent><group name="g">$cc</group><group name="h">$g</group><group name="e"/><group name="f">$e</group><p name="p1">$h[1]</p><p name="p2">$e[1]</p><p name="p3">$f[1]</p>`,
+        );
+        expect(d.codes()).eqls([
+            "doenet-w0104",
+            "doenet-w0188",
+            "doenet-w0188",
+        ]);
+        await d.setBoolean("b", true);
+        expect(await d.text("p1")).eq("1");
+    });
 });
 
 describe("A reference whose meaning depends on the branch shown is an error (D74) @group4", () => {

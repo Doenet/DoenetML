@@ -1530,7 +1530,10 @@ export class RefResolutionDependency extends Dependency {
         const container =
             this.dependencyHandler._components[childIndex.containerIdx];
         const held = holderReference(container);
-        if (!held) {
+        if (
+            !held ||
+            !namesConditionalContent(held, this.dependencyHandler._components)
+        ) {
             return false;
         }
         if (this.isScalarTag(composite)) {
@@ -2317,4 +2320,38 @@ function listCopiesOf(list: any): any[] {
     };
     visit(list);
     return copies;
+}
+
+/**
+ * Whether `reference`, a reference a `<group>` holds as its whole content
+ * (`holderReference`), names a whole `<conditionalContent>`, directly or
+ * through a group whose whole content is such a reference in turn
+ * (`<group name="h">$g</group>`, `g` holding `$cc`). An index after such a
+ * group, when it holds nothing, reports what one after the
+ * conditionalContent does (`reportHolderShowsNothing`); one after a group
+ * holding anything else that holds nothing (`$e` of an empty group) reports
+ * that the group holds no components, as an index after that does.
+ */
+function namesConditionalContent(
+    reference: any,
+    components: Record<number, any>,
+    seen: Set<number> = new Set(),
+): boolean {
+    const resolution = refResolutionAt(reference);
+    if (
+        !resolution ||
+        resolution.unresolvedPath !== null ||
+        seen.has(resolution.nodeIdx)
+    ) {
+        return false;
+    }
+    seen.add(resolution.nodeIdx);
+    const referent = components[resolution.nodeIdx];
+    if (referent?.componentType === "conditionalContent") {
+        return true;
+    }
+    const held = holderReference(referent);
+    return (
+        held !== undefined && namesConditionalContent(held, components, seen)
+    );
 }
