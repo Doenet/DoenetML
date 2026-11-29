@@ -405,6 +405,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0093": "reference-name-missing-in-some-branch",
     "doenet-e0094": "reference-name-type-changes-with-branch",
     "doenet-e0095": "reference-index-into-branches",
+    "doenet-e0096": "update-value-type-disagrees-with-target",
+    "doenet-e0097": "update-value-targets-of-several-types",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",
