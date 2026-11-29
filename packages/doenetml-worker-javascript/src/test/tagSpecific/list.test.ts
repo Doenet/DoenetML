@@ -277,17 +277,27 @@ describe("list tag tests @group3", async () => {
         ]);
     });
 
-    it("a type in another case is applied with a warning, one naming no type is ignored", async () => {
-        const { component, diagnostics } = await load(`
+    // D76: an invalid attribute value is an error. The list still decides
+    // its type from what it holds.
+    it("a type in another case is applied with a warning, one naming no type is an error and ignored", async () => {
+        const { component, textOf, diagnostics } = await load(`
     <list name="l1" type="Text">a b</list>
-    <list name="l2" type="line">a b</list>
+    <p name="p2"><list name="l2" type="line">a b</list></p>
+    <p name="p3"><list name="l3" type="line"><point>(1,2)</point><point>(3,4)</point></list></p>
     `);
         expect((await component("l1")).componentType).eq("textList");
         expect((await component("l2")).componentType).eq("mathList");
-        expect(codes(diagnostics.warnings)).eqls([
-            "doenet-w0197",
-            "doenet-w0116",
+        expect((await component("l3")).componentType).eq("pointList");
+        expect(await textOf("p2")).eq("a, b");
+        expect(await textOf("p3")).eq("(1, 2), (3, 4)");
+        expect(codes(diagnostics.warnings)).eqls(["doenet-w0197"]);
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0099",
+            "doenet-e0099",
         ]);
+        expect(diagnostics.errors[0].message).eq(
+            '`type="line"` names no type of list: a `<list>`\'s `type` is one of "math", "number", "text", "boolean", "point", "vector", "interval". It is ignored, and the list\'s type is decided from what it holds.',
+        );
     });
 
     it("only numItems counts a <list>; a property it doesn't have is an error", async () => {
@@ -490,6 +500,75 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("n")).eq("3");
         expect(await textOf("p3")).eq("7, 8");
         expect(await textOf("p")).eq("1, 2, 3, 7, 8");
+    });
+
+    // D46 part 1 item 12: every `<list>` takes `asList`. Its default is set
+    // by kind: commas between inline items, none for content. Written
+    // `false`, a list of values shows its entries one after another, as a
+    // `<group>` does; the typed tags take it too.
+    it("asList is taken by every list, its default set by kind", async () => {
+        const { textOf, component, diagnostics } = await load(`
+    <p name="p1"><list name="l1" asList="false">1 2 3</list></p>
+    <p name="p2"><list name="l2" type="text" asList="false">a b</list></p>
+    <p name="p3"><list name="l3" asList="false"><number>1</number><number>2</number></list></p>
+    <p name="p4"><list name="l4" asList="false"><point>(1,2)</point><point>(3,4)</point></list></p>
+    <p name="p5"><mathList name="l5" asList="false">x y</mathList></p>
+    <p name="p6"><list name="l6">1 2 3</list></p>
+    <p name="p7"><list name="l7" asList><p>one</p><p>two</p></list></p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(await textOf("p1")).eq("123");
+        expect(await textOf("p2")).eq("ab");
+        expect(await textOf("p3")).eq("12");
+        expect(await textOf("p4")).eq("(1, 2)(3, 4)");
+        expect(await textOf("p5")).eq("xy");
+        expect(await textOf("p6")).eq("1, 2, 3");
+        expect((await component("l1")).stateValues.asList).eq(false);
+        expect((await component("l6")).stateValues.asList).eq(true);
+        // content written with `asList` keeps what is written
+        expect((await component("l7")).stateValues.asList).eq(true);
+    });
+
+    // D81: `$$f($l)` of a real list (a `<list>` or a typed list) gives its
+    // items as the arguments, as `<evaluate input="$l">` reads them. A math
+    // holding a list is one argument (a math is one value).
+    it("a list given to a function call gives its items as the arguments", async () => {
+        const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <function name="g">x^2</function>
+    <list name="l">2 5</list>
+    <mathList name="ml">2 5</mathList>
+    <numberList name="nl">2 5</numberList>
+    <list name="one">3</list>
+    <math name="m">2, 5</math>
+    <p name="p1">$$f($l)</p>
+    <p name="p2">$$f($ml)</p>
+    <p name="p3">$$f($nl)</p>
+    <p name="p4">$$f( $l )</p>
+    <p name="p5">$$f($one, 1)</p>
+    <p name="p6">$$f($l[1], 3)</p>
+    <p name="p7">$$f($m)</p>
+    <p name="p8"><evaluate function="$f" input="$l"/></p>
+    <p name="g1">$$g($l)</p>
+    <p name="g2">$$g(2, 5)</p>
+    <p name="g3"><evaluate function="$g" input="$l"/></p>
+    <p name="g4">$$g($one)</p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        for (const name of ["p1", "p2", "p3", "p4", "p8"]) {
+            expect(await textOf(name), name).eq("7");
+        }
+        expect(await textOf("p5")).eq("4");
+        expect(await textOf("p6")).eq("5");
+        // a math is one argument, at which a function of two variables has
+        // no value
+        expect(await textOf("p7")).eq("＿");
+        // a function of one variable given a list of two has no value, as
+        // when given two arguments, or the list by \`<evaluate input>\`
+        for (const name of ["g1", "g2", "g3"]) {
+            expect(await textOf(name), name).eq("＿");
+        }
+        expect(await textOf("g4")).eq("9");
     });
 
     // R4 (DIAG-7, D75.3): the load check reads the counts the DoenetML

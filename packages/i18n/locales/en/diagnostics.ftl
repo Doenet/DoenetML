@@ -1311,6 +1311,13 @@ list-math-child-with-commas = A `<math>` is one value, and each `<math>` in a `<
        *[other] {""}
     }.
 
+# A `<list>`'s `type` names no type of list (D76: an invalid attribute value is
+# an error). The `type` is ignored and the list's type is decided from what it
+# holds, as if no `type` were written. $type is what the author wrote, and
+# $allowed the types a list may be, each already in double quotes and joined.
+# Both are DoenetML, which stays in English.
+list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }. It is ignored, and the list's type is decided from what it holds.
+
 # A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
 # ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.

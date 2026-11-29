@@ -411,6 +411,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0096": "update-value-type-disagrees-with-target",
     "doenet-e0097": "update-value-targets-of-several-types",
     "doenet-e0098": "list-math-child-with-commas",
+    "doenet-e0099": "list-type-unknown",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

@@ -2691,9 +2691,8 @@ describe("Evaluate tag tests @group2", async () => {
   <p>Evaluate 2a: 
     <evaluate name="result2a" function="$f" input="$input2" />
   </p>
-  <!-- a list given as the one argument is one input, a list, at which
-  a function of two variables has no value (option D: a math is one
-  value; the arguments are written one by one) -->
+  <!-- a list given as the one argument gives its items as the
+  arguments, as <evaluate input> reads it (D81) -->
   <p>Evaluate 2b:  <m name="result2b">$$f($input2)</m></p>
 
   <p>Evaluate 3a: 
@@ -2756,7 +2755,7 @@ describe("Evaluate tag tests @group2", async () => {
                 stateVariables[await resolvePathToNodeIdx("result2b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls("＿");
+        ).eqls(["/", 4, 27]);
         expect(
             stateVariables[await resolvePathToNodeIdx("result3a")].stateValues
                 .value.tree,
@@ -2766,7 +2765,7 @@ describe("Evaluate tag tests @group2", async () => {
                 stateVariables[await resolvePathToNodeIdx("result3b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls("＿");
+        ).eqls(["/", 4, 27]);
         expect(
             stateVariables[await resolvePathToNodeIdx("result4a")].stateValues
                 .value.tree,
@@ -2895,7 +2894,7 @@ describe("Evaluate tag tests @group2", async () => {
                 stateVariables[await resolvePathToNodeIdx("result2b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls("＿");
+        ).eqls(["/", 9, 125]);
         expect(
             stateVariables[await resolvePathToNodeIdx("result3a")].stateValues
                 .value.tree,
@@ -2905,7 +2904,7 @@ describe("Evaluate tag tests @group2", async () => {
                 stateVariables[await resolvePathToNodeIdx("result3b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls("＿");
+        ).eqls(["/", 9, 125]);
         expect(
             stateVariables[await resolvePathToNodeIdx("result4a")].stateValues
                 .value.tree,

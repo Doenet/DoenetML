@@ -28,8 +28,8 @@
  * - `doenet-e0004`: an attribute that the list of the decided type doesn't
  *   take (D76), such as `displayDigits` on a text list.
  *
- * A `type` naming no type of list is ignored, with a warning
- * (`doenet-w0116`), and the type decided from the items. An `<li>` written
+ * A `type` naming no type of list is an error (`doenet-e0099`, D76), and
+ * is ignored: the type is decided from the items. An `<li>` written
  * directly in a `<list>` is left out, with a warning suggesting `<ul>` or
  * `<ol>` (`doenet-w0212`, D46 part 1 item 4).
  *
@@ -456,17 +456,17 @@ export function decideListTypesAtLoad({
             if (value !== undefined && Object.hasOwn(LIST_TYPES, value)) {
                 written = value;
             } else {
+                // an invalid attribute value is an error (D76); the list
+                // still decides its type from what it holds
                 diagnostics.push(
                     codedDiagnostic({
-                        type: "warning",
-                        code: "doenet-w0116",
+                        type: "error",
+                        code: "doenet-e0099",
                         args: {
-                            attribute: "type",
-                            tag: "list",
+                            type: value ?? "",
                             allowed: Object.keys(LIST_TYPES)
                                 .map((type) => `"${type}"`)
                                 .join(", "),
-                            isList: "false",
                         },
                         position:
                             (typeAttribute as any).position ?? list.position,

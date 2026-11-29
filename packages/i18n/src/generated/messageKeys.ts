@@ -509,6 +509,7 @@ export type MessageKey =
     | "list-brackets-unmatched"
     | "list-math-pieces-read-as-products"
     | "list-math-child-with-commas"
+    | "list-type-unknown"
     | "list-math-tuples-in-graph"
     | "list-reference-joins-entry"
     | "extend-attribute-changes-content"
@@ -1248,6 +1249,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "list-brackets-unmatched",
     "list-math-pieces-read-as-products",
     "list-math-child-with-commas",
+    "list-type-unknown",
     "list-math-tuples-in-graph",
     "list-reference-joins-entry",
     "extend-attribute-changes-content",

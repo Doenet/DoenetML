@@ -94,6 +94,14 @@ export default class List extends Shuffle {
             ],
         };
 
+        // every `<list>` takes `asList`, its default set by kind (D46 part 1
+        // item 12): the load sets it false for content
+        attributes.asList = {
+            ...attributes.asList,
+            description:
+                "Whether to show the items separated by commas (true) or one after another with no separator (false). The default is true, except for a list of content, such as paragraphs.",
+        };
+
         return attributes;
     }
 
