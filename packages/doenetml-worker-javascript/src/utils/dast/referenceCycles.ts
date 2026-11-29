@@ -204,6 +204,14 @@ import {
     listSplittingFromAttribute,
     splitListEntries,
 } from "../../components/commonsugar/lists";
+import { calculateSequenceParameters } from "../sequence";
+
+/**
+ * The lists of values whose entries an index written as a number reads one
+ * by one (`entryReadEdges`, D79), and whose children's counts the load reads
+ * (`knownEntryCount`).
+ */
+const VALUE_LISTS = ["mathList", "numberList", "textList", "booleanList"];
 
 /** Whether a reference to a section's number has its edges (`setSectionNumberEdges`). */
 let sectionNumberEdgesOn = true;
@@ -1392,9 +1400,7 @@ export function breakReferenceCycles({
             path.length === 1 &&
             path[0].name === "" &&
             path[0].index?.length === 1 &&
-            ["mathList", "numberList", "textList", "booleanList"].some((base) =>
-                inherits(targetType, base),
-            )
+            VALUE_LISTS.some((base) => inherits(targetType, base))
         ) {
             // one entry, or a blank past the end, whatever the index
             return "one";
@@ -1406,6 +1412,314 @@ export function breakReferenceCycles({
             }
         }
         return "any";
+    }
+
+    /**
+     * How many entries `child`, a child of a list of values, gives when the
+     * DoenetML decides it, whatever the values (DIAG-7, D79 item 1), with
+     * the components that decide where the entries after it are
+     * (`placement`: the index of a reference written with one not given as
+     * a number, `$o[$l[2]]`, which the list reads to find the entries after
+     * it). `undefined` when the count can't be known at load. Counted:
+     * - a child that is one entry (`entryCountOf`): 1;
+     * - a list of values written in the list (`<list>5 6</list>`), the
+     *   entries its children give, its text split as it splits it, and at
+     *   most its `maxNumber` written as a number;
+     * - a reference to a whole list whose count is known (`$k`), and an
+     *   extend of one, as many as it holds;
+     * - a `<sequence>` (or a `<repeatForSequence>`, per iteration) of
+     *   numbers with no `exclude`, whose `length` is written as a number,
+     *   or whose `from`, `to` and `step` are each written as a number or
+     *   left out;
+     * - a `<repeat>` over values whose count is known (`for="1 2 3"`,
+     *   `for="$k"`), times the entries each iteration gives, where `$v`
+     *   and `$i` (its `valueName` and `indexName`) are one entry each.
+     *
+     * The run time reads such a child's count from how it is written, never
+     * from a value, so an entry after it is placed exactly
+     * (`AuthoredValueList`'s `entryStructure`, D79). `visiting` keeps a list
+     * that holds or repeats over itself from being counted (`undefined`).
+     */
+    function knownEntryCount(
+        child: SerializedComponent,
+        visiting: Set<number> = new Set(),
+    ): { count: number; placement: number[] } | undefined {
+        if (visiting.has(child.componentIdx)) {
+            return undefined;
+        }
+        const inside = new Set(visiting).add(child.componentIdx);
+        if (entryCountOf(child) === "one") {
+            return {
+                count: 1,
+                placement:
+                    child.componentType === "_copy"
+                        ? indexComponents(
+                              referenceOf(child)?.unresolvedPath,
+                          ).map((index) => index.componentIdx)
+                        : [],
+            };
+        }
+        const type = typeOf(child);
+        if (child.componentType === "_copy") {
+            const path = referenceOf(child)?.unresolvedPath ?? [];
+            const target = targetOf(child);
+            if (path.length > 0 || !target) {
+                return undefined;
+            }
+            if (target.componentType === "_placeholder") {
+                return placeholderCount(target);
+            }
+            if (
+                type !== undefined &&
+                !VALUE_LISTS.some((base) => inherits(type, base))
+            ) {
+                return undefined;
+            }
+            return knownEntryCount(target, inside);
+        }
+        if (type === undefined) {
+            return undefined;
+        }
+        if (VALUE_LISTS.some((base) => inherits(type, base))) {
+            return childrenCount(child, inside);
+        }
+        if (inherits(type, "sequence")) {
+            const length = sequenceLength(child);
+            return length === undefined
+                ? undefined
+                : { count: length, placement: [] };
+        }
+        if (inherits(type, "repeat") || inherits(type, "repeatForSequence")) {
+            const iterations = inherits(type, "repeat")
+                ? forCount(child, inside)
+                : sequenceLength(child);
+            if (iterations === undefined) {
+                return undefined;
+            }
+            const template = templateCount(child, inside);
+            if (template === undefined) {
+                return undefined;
+            }
+            return {
+                count: iterations * template.count,
+                placement: template.placement,
+            };
+        }
+        return undefined;
+    }
+
+    /**
+     * The entries the list of values `list`, written in a list or named by
+     * a reference, gives (`knownEntryCount`): its children's, its text
+     * split as it splits it, and at most its `maxNumber` (or that of the
+     * list it extends) written as a number.
+     */
+    function childrenCount(
+        list: SerializedComponent,
+        visiting: Set<number>,
+    ): { count: number; placement: number[] } | undefined {
+        let maxNumber = Infinity;
+        for (const holder of [
+            list,
+            list.doenetAttributes?.extendsList !== undefined
+                ? componentsByIdx.get(list.doenetAttributes.extendsList)
+                : undefined,
+        ]) {
+            const attribute: any = holder?.attributes?.maxNumber;
+            if (attribute === undefined) {
+                continue;
+            }
+            const value = literalNumber(attribute);
+            if (value === undefined) {
+                return undefined;
+            }
+            maxNumber = Math.min(maxNumber, Math.floor(value));
+        }
+        const splittingAttribute: any = list.attributes?._listSplitting;
+        const splitting = listSplittingFromAttribute(
+            splittingAttribute?.type === "primitive"
+                ? String(splittingAttribute.primitive.value)
+                : undefined,
+        );
+        let count = 0;
+        const placement: number[] = [];
+        for (const child of list.children ?? []) {
+            if (typeof child === "string") {
+                count += splitListEntries(child, splitting).length;
+                continue;
+            }
+            const known = knownEntryCount(child, visiting);
+            if (known === undefined) {
+                return undefined;
+            }
+            count += known.count;
+            placement.push(...known.placement);
+        }
+        return { count: Math.min(count, maxNumber), placement };
+    }
+
+    /**
+     * The number the attribute `attribute` is written as, when it is
+     * written as one number (`length="3"`, `from="-2"`), else `undefined`.
+     */
+    function literalNumber(attribute: any): number | undefined {
+        let text: string | undefined;
+        if (attribute?.type === "primitive") {
+            text = String(attribute.primitive.value);
+        } else if (attribute?.type === "component") {
+            let pieces = attribute.component?.children ?? [];
+            if (
+                pieces.length === 1 &&
+                typeof pieces[0] === "object" &&
+                ["number", "integer", "math"].includes(
+                    pieces[0].componentType,
+                ) &&
+                !pieces[0].extending
+            ) {
+                // what a `_componentWithSelectableType` holds
+                pieces = pieces[0].children ?? [];
+            }
+            if (pieces.every((piece: unknown) => typeof piece === "string")) {
+                text = pieces.join("");
+            }
+        }
+        if (text === undefined || !/^\s*-?\d+(\.\d+)?\s*$/.test(text)) {
+            return undefined;
+        }
+        return Number(text);
+    }
+
+    /**
+     * How many values the `<sequence>` (or `<repeatForSequence>`)
+     * `sequence` holds when its attributes are written as numbers
+     * (`knownEntryCount`), else `undefined`.
+     */
+    function sequenceLength(sequence: SerializedComponent) {
+        const attributes: any = sequence.attributes ?? {};
+        if (attributes.exclude !== undefined) {
+            return undefined;
+        }
+        if (attributes.length !== undefined) {
+            const length = literalNumber(attributes.length);
+            return length !== undefined &&
+                Number.isInteger(length) &&
+                length >= 0
+                ? length
+                : undefined;
+        }
+        const type =
+            attributes.type?.type === "primitive"
+                ? String(attributes.type.primitive.value).trim().toLowerCase()
+                : "number";
+        if (type !== "number") {
+            return undefined;
+        }
+        const values: Record<string, number | null> = {};
+        for (const name of ["from", "to", "step"]) {
+            if (attributes[name] === undefined) {
+                values[name] = null;
+                continue;
+            }
+            const value = literalNumber(attributes[name]);
+            if (value === undefined) {
+                return undefined;
+            }
+            values[name] = value;
+        }
+        if (values.step === 0) {
+            return undefined;
+        }
+        const { length } = calculateSequenceParameters({
+            from: values.from,
+            to: values.to,
+            step: values.step,
+            length: null,
+            type: "number",
+        });
+        return length;
+    }
+
+    /**
+     * How many values the `for` of the `<repeat>` `repeat` holds, when
+     * known (`knownEntryCount`), else `undefined`.
+     */
+    function forCount(repeat: SerializedComponent, visiting: Set<number>) {
+        const attribute: any = repeat.attributes?.for;
+        const holder = attribute?.component;
+        if (attribute?.type !== "component" || !holder) {
+            return undefined;
+        }
+        const pieces =
+            holder.componentType === "group"
+                ? (holder.children ?? [])
+                : [holder];
+        let count = 0;
+        for (const piece of pieces) {
+            if (typeof piece === "string") {
+                if (piece.trim() !== "") {
+                    return undefined;
+                }
+                continue;
+            }
+            const known = knownEntryCount(piece, visiting);
+            if (known === undefined) {
+                return undefined;
+            }
+            count += known.count;
+        }
+        return count;
+    }
+
+    /**
+     * How many entries one iteration of the `<repeat>` or
+     * `<repeatForSequence>` `repeat` gives (`knownEntryCount`), else
+     * `undefined`.
+     */
+    function templateCount(
+        repeat: SerializedComponent,
+        visiting: Set<number>,
+    ): { count: number; placement: number[] } | undefined {
+        let count = 0;
+        const placement: number[] = [];
+        for (const child of repeat.children ?? []) {
+            if (typeof child === "string") {
+                if (child.trim() !== "") {
+                    return undefined;
+                }
+                continue;
+            }
+            if (child.componentType === "_repeatSetup") {
+                continue;
+            }
+            const known = knownEntryCount(child, visiting);
+            if (known === undefined) {
+                return undefined;
+            }
+            count += known.count;
+            placement.push(...known.placement);
+        }
+        return { count, placement };
+    }
+
+    /**
+     * A reference to the `valueName` or `indexName` of a repeat (the
+     * `_placeholder` `placeholder` in its `_repeatSetup`): one value each,
+     * an item of what the repeat is over or a number.
+     */
+    function placeholderCount(placeholder: SerializedComponent) {
+        const setup = parentOf.get(placeholder.componentIdx);
+        const repeat = setup ? parentOf.get(setup.componentIdx) : undefined;
+        if (
+            setup?.componentType !== "_repeatSetup" ||
+            !repeat ||
+            !(
+                inherits(repeat.componentType, "repeat") ||
+                inherits(repeat.componentType, "repeatForSequence")
+            )
+        ) {
+            return undefined;
+        }
+        return { count: 1, placement: [] };
     }
 
     let reader: ReturnType<typeof propertyTypeReader> | undefined;
@@ -1430,36 +1744,39 @@ export function breakReferenceCycles({
      * The edges from an index written as a number into the `<mathList>`,
      * `<numberList>`, `<textList>` or `<booleanList>` `list`, of its entry
      * `entry` (from 1), when the list's children are what is written in it
-     * (D79): to the children that may give that entry, and to the children
-     * before it whose count of entries may vary (`entryCountOf`), which
-     * decide where it is, but not to a child that is one entry and is before
-     * it, nor to any child after it. So an entry may read an earlier entry
+     * (D79): to the child that gives that entry, and to what decides where it
+     * is, but not to the other children. So an entry may read another entry
      * of its own list (`<numberList name="l"><number>3</number>
-     * <number>$l[1]+1</number></numberList>`), while `<math>$l[2]</math>` as
-     * the first entry reads itself, as its value decides where entry 2 is.
-     * A piece of text is as many entries as sugar split it into
-     * (`_listSplitting`) and reads nothing. Also to the attributes the list
-     * is made from (`ATTRIBUTES_READ`: its `maxNumber`, which decides
-     * whether the entry is there).
+     * <number>$l[1]+1</number></numberList>`). A piece of text is as many
+     * entries as sugar split it into (`_listSplitting`) and reads nothing.
+     * Also to the attributes the list is made from (`ATTRIBUTES_READ`: its
+     * `maxNumber`, which decides whether the entry is there).
      *
-     * A child whose count may vary (a `<sequence>`, a list, a composite, a
-     * reference to a list) decides where the entries after it are, so it is
-     * an edge for each of them, and, as it may give no entry, the children
-     * after it up to the entry may give it. Any other child is one entry,
-     * whatever its value. The list reads a list child's count, not its
-     * values, when it runs, and an entry of a list among the
-     * children alone (`childIndicesBeforeExpansion`), so the entry reads
-     * nothing else (Doenet/DoenetML#2699 item 3). The load edge to such a
-     * child reads what is in it, so is a little stricter than the run time,
-     * which reads only how many entries it gives: `<math>$l[2]+1</math>` as
-     * the first child is `e0005` (D79 item 2).
+     * A child whose count of entries the DoenetML decides (`knownEntryCount`:
+     * one entry, a list written in it, a `<sequence>` of written numbers, a
+     * `<repeat>` over a known list, a reference to a list whose count is
+     * known) places the entries after it exactly, as the run time reads only
+     * how it is written: the entry is read from the child that holds it
+     * (into a list, its entry there), through what places it (`placement`),
+     * and nothing else. So `<list name="l">1 <list>5 6</list>
+     * <math>$l[3]+10</math></list>` is `1, 5, 6, 16`. A child whose count is
+     * not known (`<sequence length="$n"/>`) is an edge for every entry: it
+     * decides where the entries after it are, may hold the entry, and the
+     * list's size, which every entry is read through, reads it. After it, a
+     * child is the entry only for some counts, so is no edge (D75.3, DIAG-7:
+     * a false `e0005` is worse than a missed one). Such a cycle, when the
+     * document loads, is found by the load's backstop (D57); a `<textList>`
+     * that reads every child when it runs (Doenet/DoenetML#2699 item 7) is
+     * found there too.
      *
      * `undefined`, which an index reads the whole list for, for a list
      * written with `extend` or `copy`, whose children are not all its
      * entries.
      */
-    function entryReadEdges(list: SerializedComponent, entry: number) {
-        const children = list.children ?? [];
+    function entryReadEdges(
+        list: SerializedComponent,
+        entry: number,
+    ): number[] | undefined {
         if (list.componentType === "_copy") {
             return undefined;
         }
@@ -1470,59 +1787,66 @@ export function breakReferenceCycles({
                 : undefined,
         );
         const edges = attributesReadEdgesOf(list);
-        // The fewest entries before the child, and whether that is exactly
-        // how many there are (no child before it varies).
-        let before = 0;
-        let exact = true;
-        let childInd = 0;
-        for (; childInd < children.length; childInd++) {
-            const child = children[childInd];
-            if (before >= entry) {
-                break;
-            }
+        // How many entries are before the child, while that is known (no
+        // child before it has a count the DoenetML leaves open).
+        let before: number | undefined = 0;
+        for (const child of list.children ?? []) {
             if (typeof child === "string") {
-                before += splitListEntries(child, splitting).length;
+                if (before !== undefined) {
+                    before += splitListEntries(child, splitting).length;
+                }
                 continue;
             }
-            const count = entryCountOf(child);
-            if (count === "one") {
-                // entry `before + 1`, or, after a child that varies, any
-                // after it
-                if (exact ? before + 1 === entry : before + 1 <= entry) {
-                    edges.push(child.componentIdx);
-                } else if (child.componentType === "_copy") {
-                    // An entry before: one entry, but the list finds the
-                    // entries after it only once it is made, which an index
-                    // not written as a number decides (`$o[$l[2]]` in `l`
-                    // reads `$l[2]` to place entry 2)
-                    edges.push(
-                        ...indexComponents(
-                            referenceOf(child)?.unresolvedPath,
-                        ).map((index) => index.componentIdx),
-                    );
-                }
-            } else {
-                // holds the entry, or decides where it is
+            const known = knownEntryCount(child);
+            if (known === undefined) {
+                // decides where the entries after it are, may hold the
+                // entry, and the list's size reads it
                 edges.push(child.componentIdx);
-                exact = false;
+                before = undefined;
+                continue;
             }
-            if (count !== "any") {
-                before++;
+            if (before === undefined) {
+                // the entry only for some counts of a child before it
+                continue;
             }
-        }
-        // A child after the entry whose count of entries may vary (a
-        // `<sequence>`, a list, a reference to a list): the list holds as
-        // many entries as all its children give, which the entry is read
-        // through when the document runs, though it does not decide where
-        // the entry is (`AuthoredValueList`'s `entryStructure`). Any other
-        // child is one entry, whatever its value (`<math>$l[1]+1</math>`, or
-        // a reference to an input), so is none.
-        for (const child of children.slice(childInd)) {
-            if (typeof child !== "string" && entryCountOf(child) === "any") {
-                edges.push(child.componentIdx);
+            if (before + known.count < entry) {
+                // before the entry, placing it
+                edges.push(...known.placement);
+            } else if (before < entry) {
+                // holds the entry
+                edges.push(...heldEntryEdges(child, entry - before));
             }
+            before += known.count;
         }
         return edges;
+    }
+
+    /**
+     * The edges to entry `entry` of `child`, a child of a list of values
+     * that holds it (`entryReadEdges`): into a list written
+     * there, or a list a reference names whole (`$k`), its entry; else the
+     * child itself.
+     */
+    function heldEntryEdges(child: SerializedComponent, entry: number) {
+        let list: SerializedComponent | undefined = child;
+        if (
+            child.componentType === "_copy" &&
+            writtenType(child) === undefined &&
+            (referenceOf(child)?.unresolvedPath ?? []).length === 0 &&
+            !Object.keys(child.attributes ?? {}).some(
+                (name) => !name.startsWith("_"),
+            )
+        ) {
+            list = targetOf(child);
+        }
+        if (
+            list &&
+            list.componentType !== "_copy" &&
+            VALUE_LISTS.some((base) => inherits(list.componentType, base))
+        ) {
+            return entryReadEdges(list, entry) ?? [child.componentIdx];
+        }
+        return [child.componentIdx];
     }
 
     /**
@@ -1970,11 +2294,7 @@ export function breakReferenceCycles({
             target.componentType === "collect" &&
             collectIsListFormAsWritten(target, componentInfoObjects);
         if (numIndices === path.length) {
-            if (
-                ["mathList", "numberList", "textList", "booleanList"].some(
-                    (base) => inherits(targetType, base),
-                )
-            ) {
+            if (VALUE_LISTS.some((base) => inherits(targetType, base))) {
                 // An index written as a number reads its entry and what
                 // decides where it is (D79), wherever the index is written:
                 // so `<booleanList name="l">true $l[1]</booleanList>` is
