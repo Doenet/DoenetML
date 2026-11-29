@@ -2940,7 +2940,8 @@ attribute is an error), that is checkable: the list's entry type is fixed at loa
    `<booleanList>`, `<pointList>`, `<vectorList>`, …) and is also the tag for a list of
    components with no typed list (`<atom>`s, `<p>`s, `<group>`s kept whole as records). It is a
    collection (COLL-1's many things): an index picks an item, `numItems` counts them, a property
-   or a name applies to each item (COLL-2), a `<sort>` or `<shuffle>` flattens it, and it shows
+   or a name after it is the list's own (COLL-2, D59; `$l[2].x` reaches an item's), a `<sort>` or
+   `<shuffle>` flattens it, and it shows
    its items with commas. A `<list>` inside a `<list>` is flattened (COLL-4).
 2. **Its entry type is decided at load**, with part 2's kinds: from `type` when written (a
    literal tag name, D63.4: `type="text"`, `type="point"`), else from the components in it
@@ -2982,15 +2983,12 @@ and that `<list>` would be content, not a collection.
    `0.3333…`, and the display would flip as a piece changed (`1/2, 3` showing `0.5, 3`, then
    `1/2, 3, x`). `type="number"` asks for numbers.
 
-9. **A math whose value is a list is always merged into the list** (decided, November 2026;
-   `mergeMathLists` is removed). An entry of a math list is one math that isn't itself a list,
-   as a list inside a list is flattened (item 1, COLL-4). Today a `<math>` holding `b,c,d` is one
-   entry, shown `a, b, c, d` with no sign of the grouping, unless it is the only child or
-   `mergeMathLists` is written; so adding a second child changed the first's count, and
-   `mergeMathLists="$bi"` changed it as the reader clicked. Merged, `<list><math>b,c,d</math></list>`
-   is what `<list>b,c,d</list>` already is. A tuple (`(1,2)`) is one thing and stays one entry.
-   A list's count may then follow a value (a `<mathInput>` typed `1,2` holds two entries), as a
-   `<sequence length="$n">` does; the load decides the count only where the DoenetML does.
+9. **A math is one entry; several values are a `<list>`** (revised November 2026, on review of
+   #2708; it first said a math whose value is a list is always merged). `mergeMathLists` is
+   removed. Each math child, and each reference to a math or a math input, is exactly one entry,
+   whatever its value; a list inside a list is still flattened (item 1, COLL-4). So no entry's
+   place follows a value, and D79 and this item no longer pull apart. See D81: a math holding
+   several values is being removed altogether.
 
 10. **`<list>` has only `numItems`** among the count properties (decided, November 2026). The
     typed tags keep `numComponents`/`numValues` until stage 2 removes them (PR 60, D65.9).
@@ -3963,8 +3961,9 @@ count the entries a math holding a list gives.
    a list or a composite). A `<number>`, a `<text>`, a `<boolean>` or a literal piece of text is
    one entry whatever its value, so it decides no place.
 2. **So an entry may read an earlier entry of its own list.** A real cycle is still `e0005`:
-   entry 1 reading `$L[2]` while entry 2 reads `$L[1]`, or a `<math>` child reading an entry after
-   it, since its own value then decides where that entry is.
+   entry 1 reading `$L[2]` while entry 2 reads `$L[1]`. (A `<math>` child reading an entry after it
+   was a second example while a math could be several entries; under D46.9 as revised it is one
+   entry, so that is valid.)
 3. The load-time edge (`referenceCycles.ts`) and the run time's entry structure
    (`AuthoredValueList.js`) both follow this; `<textList>` and `<booleanList>` already did.
    PR 69's one `<list>` (D46 part 1, with D46.9's always-merging) must keep it.
@@ -3996,3 +3995,26 @@ pinned that, and D59 carried it to list entries (`$pl[2].coords[1]`).
 
 Reverses B18's `$pl[2].coords[1]` and B27's `$l.coords[1]` (`w0100`). The converter (#2457) has
 nothing to rewrite: those references showed nothing. Implementation: #2702 (PR 78).
+
+## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
+
+**Why.** D46.9 first merged a math whose value is a list into the list holding it, which made an
+entry's place follow a value and pulled against D79 (an index reads one entry). A math that is
+several values also gives two ways to write a list (`<math>2,3</math>` and `<list>2, 3</list>`),
+two types for one thing, and special cases in every list, operator and answer.
+
+1. **A math holds one value.** A top-level comma in a `<math>` (outside brackets: tuples,
+   intervals, sets and function arguments are unaffected) is an error at load suggesting a
+   `<list>`. Inside a list it is `doenet-e0098` since #2708; everywhere else is a follow-up.
+2. **Several values are a `<list>`** (D46 part 1). Each math in a list is one entry (D46.9).
+3. **Inputs:** `<mathInput list>`, a literal attribute decided at load, makes a list of maths
+   (its value is a `<list type="math">`, so `$mi[2]` is an entry, REF-1a); a plain `<mathInput>`
+   rejects a top-level comma as invalid input. A `<textInput>` keeps commas as text (a text is one
+   text); a `<textInput list>`, if added, needs its own separator.
+4. **Answers** compare lists through a list input and a `<list>` in the award (`unordered`,
+   partial credit, systems of equations), D55's type following the input.
+5. **Operators** that would make a list into a math (`<math>$l + 1</math>`) are a type mismatch
+   (D47); a function given a `<list>` takes its items as its arguments, as `<evaluate input>` does.
+
+Implementation: #2708 (PR 69) does items 1 and 2 inside lists; follow-ups for the rest, filed when
+it merges.
