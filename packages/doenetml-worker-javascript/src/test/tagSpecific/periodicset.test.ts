@@ -633,7 +633,7 @@ describe("PeriodicSet tag tests @group3", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
-      <mathList name="correct_offsets" mergeMathLists="true">30,150</mathList>
+      <mathList name="correct_offsets">30,150</mathList>
       <number name="n_correct_offsets">2</number>
       <math name="correct_period">180</math>
       <periodicSet name="correct"  offsets="$correct_offsets" period="$correct_period" />

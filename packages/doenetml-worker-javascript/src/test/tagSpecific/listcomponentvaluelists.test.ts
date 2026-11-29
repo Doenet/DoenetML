@@ -253,24 +253,22 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a nested list contributes its entries, and mergeMathLists splits a list-valued math", async () => {
+    it("a nested list contributes its entries, and a list-valued math is merged, alone or not (D46.9)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="outer">a <mathList>b c</mathList> d</mathList>
     <numberList name="outerN">1 <numberList>2 3</numberList> 4</numberList>
     <math name="lm">1, 2, 3</math>
     <mathList name="merged">$lm</mathList>
-    <mathList name="notMerged">$lm 4</mathList>
-    <mathList name="mergedForced" mergeMathLists>$lm 4</mathList>
+    <mathList name="mergedWith">$lm 4</mathList>
     <numberList name="mergedN">$lm</numberList>
     <p name="pouter">$outer</p>
     <p name="pouterN">$outerN</p>
     <p name="pmerged">$merged</p>
-    <p name="pnotMerged">$notMerged</p>
-    <p name="pmergedForced">$mergedForced</p>
+    <p name="pmergedWith">$mergedWith</p>
     <p name="pmergedN">$mergedN</p>
-    <p name="index">$outer[3] $outerN[3] $merged[2] $mergedForced[4] $mergedN[3]</p>
-    <p name="counts"><count>$outer</count> <count>$merged</count> <count>$notMerged</count> <count>$mergedForced</count></p>
+    <p name="index">$outer[3] $outerN[3] $merged[2] $mergedWith[4] $mergedN[3]</p>
+    <p name="counts"><count>$outer</count> <count>$merged</count> <count>$mergedWith</count></p>
     <mathInput name="mi" bindValueTo="$merged[2]" />
     <mathInput name="mi2" bindValueTo="$outer[2]" />
     `,
@@ -282,8 +280,7 @@ describe("Value lists as list components @group4", async () => {
                     "pouter",
                     "pouterN",
                     "pmerged",
-                    "pnotMerged",
-                    "pmergedForced",
+                    "pmergedWith",
                     "pmergedN",
                     "index",
                     "counts",
@@ -295,11 +292,10 @@ describe("Value lists as list components @group4", async () => {
             pouter: "a, b, c, d",
             pouterN: "1, 2, 3, 4",
             pmerged: "1, 2, 3",
-            pnotMerged: "1, 2, 3, 4",
-            pmergedForced: "1, 2, 3, 4",
+            pmergedWith: "1, 2, 3, 4",
             pmergedN: "1, 2, 3",
             index: "c 3 2 4 3",
-            counts: "4 3 2 4",
+            counts: "4 3 4",
         });
 
         await updateMathInputValue({
@@ -316,11 +312,10 @@ describe("Value lists as list components @group4", async () => {
             pouter: "a, e, c, d",
             pouterN: "1, 2, 3, 4",
             pmerged: "1, 7, 3",
-            pnotMerged: "1, 7, 3, 4",
-            pmergedForced: "1, 7, 3, 4",
+            pmergedWith: "1, 7, 3, 4",
             pmergedN: "1, 7, 3",
             index: "c 3 7 4 3",
-            counts: "4 3 2 4",
+            counts: "4 3 4",
         });
     });
 

@@ -343,7 +343,9 @@ export default class Vector extends GraphicalComponent {
                                 skipSugar: true,
                                 state: {},
                                 attributes: {},
-                                doenetAttributes: {},
+                                // a list of coordinates (`coordinateChildren`
+                                // in `AuthoredValueList`)
+                                doenetAttributes: { coordinateChildren: true },
                             },
                         },
                     };

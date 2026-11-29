@@ -5912,7 +5912,10 @@ export async function replacementFromProp({
                                 stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
                                 children,
                                 attributes,
-                                doenetAttributes: {},
+                                // a list wrapping them is a list of
+                                // coordinates (`coordinateChildren` in
+                                // `AuthoredValueList`)
+                                doenetAttributes: { coordinateChildren: true },
                                 state: {},
                                 skipSugar: true,
                             },

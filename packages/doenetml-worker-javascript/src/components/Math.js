@@ -582,6 +582,133 @@ export default class MathComponent extends InlineComponent {
             },
         };
 
+        // How many entries it is as a child of a list of maths or numbers,
+        // which merges a math whose value is a list into its entries
+        // (D46.9): the number of items of its value when that is a list, and
+        // otherwise one. A `<math>` decides it from how it is written, not
+        // from its value, so that a list places its entries without reading
+        // their values and an entry may read an earlier entry of its own
+        // list (`<math>$l[1]+1</math>`, D79): items written with commas are
+        // that many entries, each item that is a child alone counting as
+        // that child's entries, as the value merges a list among them; a
+        // child alone is as many as the child; anything else (a sum, a
+        // product, a tuple) is one. When a reference among its children has
+        // not been made yet, that is read from the children as written, each
+        // reference one item, so that the count does not wait on what the
+        // reference reads (`$Q.x` in a point's coordinates, whose list of
+        // coordinates is counted to find the point's dimensions). A math with
+        // no content of its own (a copy) and a type built on `<math>` with a
+        // value of its own (an operator) count the items of their value.
+        const countsFromExpression = this.componentType === "math";
+        stateVariableDefinitions.numListEntries = {
+            ...(countsFromExpression
+                ? { stateVariablesDeterminingDependencies: ["format"] }
+                : {}),
+            returnDependencies({ stateValues = {}, componentInfoObjects }) {
+                // made from another component (a `<number>` in a math list),
+                // as many as it is: one, if it holds no list
+                const adaptedFrom = this.svComponent?.adaptedFrom;
+                if (adaptedFrom) {
+                    return adaptedFrom.state?.numListEntries
+                        ? {
+                              adaptedFrom: {
+                                  dependencyType: "stateVariable",
+                                  componentIdx: adaptedFrom.componentIdx,
+                                  variableName: "numListEntries",
+                              },
+                          }
+                        : {};
+                }
+                const children = countsFromExpression
+                    ? (this.svComponent?.definingChildren ?? [])
+                    : [];
+                if (children.length === 0) {
+                    return {
+                        value: {
+                            dependencyType: "stateVariable",
+                            variableName: "value",
+                        },
+                    };
+                }
+                if (
+                    children.some(
+                        (child) =>
+                            typeof child === "object" &&
+                            componentInfoObjects.isCompositeComponent({
+                                componentType: child.componentType,
+                            }),
+                    )
+                ) {
+                    const codes = writtenItemCodes(
+                        children,
+                        stateValues.format,
+                    );
+                    if (codes && codes.every((code) => code === null)) {
+                        return {
+                            numItems: {
+                                dependencyType: "value",
+                                value: codes.length,
+                            },
+                        };
+                    }
+                }
+                return {
+                    expressionWithCodes: {
+                        dependencyType: "stateVariable",
+                        variableName: "expressionWithCodes",
+                    },
+                    codePre: {
+                        dependencyType: "stateVariable",
+                        variableName: "codePre",
+                    },
+                    mathChildren: {
+                        dependencyType: "child",
+                        childGroups: ["maths"],
+                        variableNames: ["numListEntries"],
+                        variablesOptional: true,
+                    },
+                };
+            },
+            definition({ dependencyValues }) {
+                if (Object.keys(dependencyValues).length === 0) {
+                    return { setValue: { numListEntries: 1 } };
+                }
+                if ("adaptedFrom" in dependencyValues) {
+                    return {
+                        setValue: {
+                            numListEntries: dependencyValues.adaptedFrom ?? 1,
+                        },
+                    };
+                }
+                if ("value" in dependencyValues) {
+                    const tree = dependencyValues.value?.tree;
+                    return {
+                        setValue: {
+                            numListEntries:
+                                Array.isArray(tree) && tree[0] === "list"
+                                    ? tree.length - 1
+                                    : 1,
+                        },
+                    };
+                }
+                if ("numItems" in dependencyValues) {
+                    return {
+                        setValue: { numListEntries: dependencyValues.numItems },
+                    };
+                }
+                const codes = childCodesOfItems(dependencyValues) ?? [null];
+                let numListEntries = 0;
+                for (const code of codes) {
+                    numListEntries +=
+                        code === null
+                            ? 1
+                            : (dependencyValues.mathChildren[code]?.stateValues
+                                  .numListEntries ?? 1);
+                }
+                return { setValue: { numListEntries } };
+            },
+        };
+
         stateVariableDefinitions.mathChildrenWithCanBeModified = {
             returnDependencies: () => ({
                 mathChildren: {
@@ -1446,4 +1573,48 @@ async function invertMath({
         success: true,
         instructions,
     };
+}
+
+/**
+ * For each item of a math's value as written (`expressionWithCodes`): the
+ * index of the math child that is the item alone, or `null` for an item that
+ * is not a child alone. One item for a value that is not written as a list.
+ * `null` for a math with no content of its own, whose value comes from
+ * elsewhere (`valueShadow`).
+ */
+function childCodesOfItems({ expressionWithCodes, codePre }) {
+    if (!expressionWithCodes) {
+        return null;
+    }
+    const tree = expressionWithCodes.tree;
+    const items =
+        Array.isArray(tree) && tree[0] === "list" ? tree.slice(1) : [tree];
+    return items.map((item) => {
+        if (typeof item !== "string" || !item.startsWith(codePre)) {
+            return null;
+        }
+        const ind = item.slice(codePre.length);
+        return /^\d+$/.test(ind) ? Number(ind) : null;
+    });
+}
+
+/**
+ * `childCodesOfItems` of a math written as `children` (strings and
+ * components, a reference not made yet among them), each component one code,
+ * parsed as `format` says.
+ */
+function writtenItemCodes(children, format = "text") {
+    const codePre = mathCodePre(
+        children.filter((child) => typeof child === "string"),
+    );
+    const expressionWithCodes = mathExpressionWithCodes({
+        content: children,
+        codePre,
+        format,
+        functionSymbols: [],
+        functionSymbolChildIndices: [],
+        splitSymbols: false,
+        parseScientificNotation: false,
+    });
+    return childCodesOfItems({ expressionWithCodes, codePre });
 }

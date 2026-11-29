@@ -422,7 +422,9 @@ export default class Point extends GraphicalComponent {
                                 skipSugar: true,
                                 attributes: {},
                                 state: {},
-                                doenetAttributes: {},
+                                // a list of coordinates (`coordinateChildren`
+                                // in `AuthoredValueList`)
+                                doenetAttributes: { coordinateChildren: true },
                             },
                         },
                     };

@@ -260,12 +260,6 @@ export function listEntryCountAtLoad(
         return undefined;
     }
 
-    // Merging the items of a math whose value is a list into entries is
-    // decided by values.
-    if (attributeOf(list, "mergeMathLists") !== undefined) {
-        return undefined;
-    }
-
     const splittingAttribute: any = list.attributes?._listSplitting;
     const splitting = listSplittingFromAttribute(
         splittingAttribute?.type === "primitive"

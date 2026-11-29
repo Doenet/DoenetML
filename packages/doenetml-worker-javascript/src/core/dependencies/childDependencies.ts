@@ -48,6 +48,18 @@ export class ChildDependency extends Dependency {
             );
         }
 
+        // `childIndices` count the children as they are, a list component
+        // among them one child, rather than once the lists are expanded into
+        // their entries, so that a parent that knows where an entry is (a
+        // list's `entryStructure`) reads that child alone, not every child
+        // to place it (D79).
+        this.childIndicesBeforeExpansion =
+            this.definition.childIndicesBeforeExpansion;
+        // With `childIndicesBeforeExpansion`, the entry of a list component
+        // at those indices that is given, alone, of the entries it is
+        // expanded into.
+        this.listEntryIndex = this.definition.listEntryIndex;
+
         this.skipComponentIndices = this.definition.skipComponentIndices;
         this.skipPlaceholders = this.definition.skipPlaceholders;
 
@@ -162,6 +174,7 @@ export class ChildDependency extends Dependency {
         this.childIndicesAfterExpansion = false;
         if (this.childIndices) {
             if (
+                !this.childIndicesBeforeExpansion &&
                 activeChildrenIndices.some(
                     (x: any) =>
                         parent.activeChildren[x]?.constructor
@@ -846,7 +859,18 @@ export class ChildDependency extends Dependency {
 
             const firstInd = expanded.length;
 
-            if (numEntries === 0 && this.listMustHaveAnEntry(comp)) {
+            // One entry alone (`listEntryIndex`), when the list has it.
+            const entryIndices =
+                this.listEntryIndex === undefined
+                    ? undefined
+                    : this.listEntryIndex < numEntries
+                      ? [this.listEntryIndex]
+                      : [];
+            if (
+                entryIndices === undefined &&
+                numEntries === 0 &&
+                this.listMustHaveAnEntry(comp)
+            ) {
                 expanded.push(
                     this.blankListEntry({ comp, item, isArray, presented }),
                 );
@@ -868,7 +892,8 @@ export class ChildDependency extends Dependency {
                 continue;
             }
 
-            for (let entryInd = 0; entryInd < numEntries; entryInd++) {
+            for (const entryInd of entryIndices ??
+                Array.from({ length: numEntries }, (_, i) => i)) {
                 const entry: any = {
                     componentType: presented.componentType,
                     listEntryIndex: entryInd,
@@ -903,29 +928,30 @@ export class ChildDependency extends Dependency {
                 newDownInd++;
             }
 
-            // The list was one child at `firstInd` and is now `numEntries`.
+            // The list was one child at `firstInd` and is now `numMade`.
+            const numMade = expanded.length - firstInd;
             for (const range of ranges) {
                 if (range.firstInd <= firstInd && range.lastInd >= firstInd) {
                     range.potentialListComponents.splice(
                         firstInd - range.firstInd,
                         1,
-                        ...Array(numEntries).fill(true),
+                        ...Array(numMade).fill(true),
                     );
-                    range.lastInd += numEntries - 1;
+                    range.lastInd += numMade - 1;
                 } else if (range.firstInd > firstInd) {
-                    range.firstInd += numEntries - 1;
-                    range.lastInd += numEntries - 1;
+                    range.firstInd += numMade - 1;
+                    range.lastInd += numMade - 1;
                 }
             }
             ranges.push({
                 compositeIdx: componentIdx,
                 firstInd,
-                lastInd: firstInd + numEntries - 1,
+                lastInd: firstInd + numMade - 1,
                 asList:
                     "asList" in comp.state
                         ? await comp.stateValues.asList
                         : true,
-                potentialListComponents: Array(numEntries).fill(true),
+                potentialListComponents: Array(numMade).fill(true),
             });
 
             downInd++;
@@ -942,6 +968,11 @@ export class ChildDependency extends Dependency {
         }
 
         expanded.compositeReplacementRange = ranges;
+        // where each child comes from: a primitive, or a component among
+        // the children as they are (`downstreamInd`), and for an entry of a
+        // list, its index there (`entryIndex`), which a parent reading one
+        // entry alone names (`childIndicesBeforeExpansion`)
+        expanded.expandedChildSources = childSources;
 
         if (valuesChanged) {
             result.changes.valuesChanged = newValuesChanged;
