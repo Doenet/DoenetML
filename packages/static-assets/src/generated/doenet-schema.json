@@ -122088,7 +122088,8 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type used to interpret the new value.",
+                    "description": "The type the new value is read as. Optional: the new value is read as the target's type, and a type that disagrees with it is an error.",
+                    "defaultValue": "math",
                     "values": [
                         "math",
                         "number",
