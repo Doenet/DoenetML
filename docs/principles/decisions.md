@@ -4014,7 +4014,8 @@ two types for one thing, and special cases in every list, operator and answer.
 4. **Answers** compare lists through a list input and a `<list>` in the award (`unordered`,
    partial credit, systems of equations), D55's type following the input.
 5. **Operators** that would make a list into a math (`<math>$l + 1</math>`) are a type mismatch
-   (D47); a function given a `<list>` takes its items as its arguments, as `<evaluate input>` does.
+   (D47). **Proposed, not yet decided:** a function given a `<list>` (`$$f($l)`) takes its items as
+   its arguments, as `<evaluate input="$l">` does.
 
 Implementation: #2708 (PR 69) does items 1 and 2 inside lists; follow-ups for the rest, filed when
 it merges.
