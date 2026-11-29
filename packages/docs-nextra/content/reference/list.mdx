@@ -8,7 +8,9 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 <ComponentDisplay name='list'/>
 
 `<list>{:dn}` defines a list of maths, numbers, texts, booleans, points,
-vectors or intervals. It is the one tag for a list: a `<list>{:dn}` of maths
+vectors or intervals, or of other components, such as
+[`<atom>{:dn}`](atom.mdx)s, [`<line>{:dn}`](line.mdx)s or
+[`<p>{:dn}`](p.mdx)s. It is the one tag for a list: a `<list>{:dn}` of maths
 behaves as a [`<mathList>{:dn}`](mathList.mdx), one of points as a
 [`<pointList>{:dn}`](pointList.mdx), and so on.
 
@@ -33,9 +35,29 @@ Separate the entries written as text by **commas** or by **spaces**, as for any
 brackets, commas separate the entries, and otherwise spaces do.
 
 The items of a list are all of one type: a `<list>{:dn}` holding a
-`<point>{:dn}` and a `<text>{:dn}` is an error. An attribute that a list of its
-type doesn't take, such as `displayDigits` on a list of texts, is an error too.
-A `<list>{:dn}` counts its entries with `numItems`.
+`<point>{:dn}` and a `<text>{:dn}` is an error, as is one holding an
+`<atom>{:dn}` and a `<math>{:dn}`, or a `<p>{:dn}` and a `<math>{:dn}`. All
+content (paragraphs, sections, a `<group>{:dn}` of several components) is one
+type. An attribute that a list of its type doesn't take, such as
+`displayDigits` on a list of texts, is an error too. A `<list>{:dn}` counts its
+entries with `numItems`.
+
+A list of other components (objects, such as atoms or lines, or content, such
+as paragraphs) is a collection of those components, each kept whole: an index
+picks one (`$l[2]`), `numItems` counts them, a list in it is flattened into its
+items, and a [`<sort>{:dn}`](sort.mdx) or [`<shuffle>{:dn}`](shuffle.mdx) of
+it sorts or shuffles its items. Commas or spaces may separate the items as
+written; any other text beside them is an error. It takes only the attributes
+every component has, and `asList`.
+
+A list shows its items with commas between them, except content, which it
+shows one item after another.
+
+When a list with no `type` is read as maths, two hints may be given: a list
+whose entries are words, such as `<list>red, green, blue</list>{:dn}`, which
+math reads as products of letters, suggests `type="text"`, and a list of
+tuples in a [`<graph>{:dn}`](graph.mdx), which draws nothing, suggests
+`type="point"`. Where a list is written never changes its type.
 
 For a bulleted or numbered list of content, use [`<ul>{:dn}`](ul.mdx) or
 [`<ol>{:dn}`](ol.mdx) with [`<li>{:dn}`](li.mdx) items instead.
@@ -97,6 +119,50 @@ attributes such as `displayDigits`.
 The components in the list are points, so the list is a list of points, and
 the text `(3,4)` beside them is read as a point. Each point can be dragged in
 the graph.
+
+
+
+---
+
+### Example: A list of atoms
+
+
+```doenet-editor-horiz
+<p><list name="atoms"><atom symbol="H"/>, <atom symbol="He"/>, <atom symbol="Li"/></list></p>
+
+<p>The second is $atoms[2].name, and there are $atoms.numItems.</p>
+<p>By atomic mass:
+  <sort sortByProp="atomicMass" name="sorted">$atoms</sort>
+</p>
+```
+
+
+
+Atoms have no typed list, so this list is a collection of the atoms
+themselves. An index picks one, and a `<sort>{:dn}` sorts its items.
+
+
+
+---
+
+### Example: A list of paragraphs
+
+
+```doenet-editor-horiz
+<list name="steps">
+  <p>Mix the flour and the water.</p>
+  <p>Knead the dough.</p>
+  <p>Let it rise.</p>
+</list>
+
+<p>The list has $steps.numItems paragraphs. The last one:</p>
+$steps[3]
+```
+
+
+
+Paragraphs are content, so the list shows them one after another, with no
+commas.
 
 
 

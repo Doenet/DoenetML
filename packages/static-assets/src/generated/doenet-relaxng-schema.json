@@ -10389,6 +10389,9 @@
                     "ref": "mrow"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -10637,6 +10640,9 @@
             "children": [
                 {
                     "ref": "mrow"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -12366,6 +12372,9 @@
                     "ref": "booleanList"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -12745,6 +12754,9 @@
                 },
                 {
                     "ref": "booleanList"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -13128,6 +13140,9 @@
                     "ref": "booleanList"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -13509,6 +13524,9 @@
                     "ref": "booleanList"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -13888,6 +13906,9 @@
                 },
                 {
                     "ref": "booleanList"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -46163,6 +46184,9 @@
                     "ref": "xLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -46323,9 +46347,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -46865,6 +46886,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -47016,9 +47040,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -59795,6 +59816,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -60243,9 +60267,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -61023,6 +61044,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -61471,9 +61495,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -62251,6 +62272,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -62699,9 +62723,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -63479,6 +63500,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -63927,9 +63951,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -64714,6 +64735,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -65162,9 +65186,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -65942,6 +65963,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -66390,9 +66414,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -67177,6 +67198,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -67625,9 +67649,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -68412,6 +68433,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -68860,9 +68884,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -69647,6 +69668,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -70095,9 +70119,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -70882,6 +70903,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -71330,9 +71354,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -72110,6 +72131,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -72558,9 +72582,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -73338,6 +73359,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -73786,9 +73810,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -74566,6 +74587,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -75014,9 +75038,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -75794,6 +75815,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -76242,9 +76266,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -77022,6 +77043,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -77470,9 +77494,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -78250,6 +78271,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -78698,9 +78722,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -79484,6 +79505,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -79932,9 +79956,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -80711,6 +80732,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -81159,9 +81183,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -81945,6 +81966,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -82393,9 +82417,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -83069,6 +83090,9 @@
                     "ref": "li"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -83375,6 +83399,9 @@
             "children": [
                 {
                     "ref": "li"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -84711,6 +84738,9 @@
                     "ref": "rightHandSide"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -85298,6 +85328,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -85937,6 +85970,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -86076,9 +86112,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -86765,6 +86798,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -86958,9 +86994,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -87646,6 +87679,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -87848,9 +87884,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -88842,6 +88875,9 @@
                     "ref": "atom"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -89105,6 +89141,9 @@
                 },
                 {
                     "ref": "ion"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -90702,6 +90741,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -91696,6 +91738,9 @@
                     "ref": "p"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -91996,6 +92041,9 @@
             "children": [
                 {
                     "ref": "sideBySide"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -98054,6 +98102,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -98543,6 +98594,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -98742,9 +98796,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -100731,6 +100782,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -101176,9 +101230,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -104295,6 +104346,9 @@
                     "ref": "booleanList"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -106083,7 +106137,31 @@
             },
             "children": [
                 {
+                    "ref": "title"
+                },
+                {
                     "ref": "rightHandSide"
+                },
+                {
+                    "ref": "xLabel"
+                },
+                {
+                    "ref": "yLabel"
+                },
+                {
+                    "ref": "statement"
+                },
+                {
+                    "ref": "introduction"
+                },
+                {
+                    "ref": "conclusion"
+                },
+                {
+                    "ref": "br"
+                },
+                {
+                    "ref": "hr"
                 },
                 {
                     "ref": "m"
@@ -106095,7 +106173,40 @@
                     "ref": "men"
                 },
                 {
+                    "ref": "md"
+                },
+                {
+                    "ref": "mdn"
+                },
+                {
                     "ref": "mrow"
+                },
+                {
+                    "ref": "not"
+                },
+                {
+                    "ref": "and"
+                },
+                {
+                    "ref": "or"
+                },
+                {
+                    "ref": "xor"
+                },
+                {
+                    "ref": "iff"
+                },
+                {
+                    "ref": "implies"
+                },
+                {
+                    "ref": "isInteger"
+                },
+                {
+                    "ref": "isNumber"
+                },
+                {
+                    "ref": "isBetween"
                 },
                 {
                     "ref": "sum"
@@ -106197,6 +106308,9 @@
                     "ref": "binCounts"
                 },
                 {
+                    "ref": "chart"
+                },
+                {
                     "ref": "clampFunction"
                 },
                 {
@@ -106209,10 +106323,142 @@
                     "ref": "extractMathOperator"
                 },
                 {
+                    "ref": "em"
+                },
+                {
+                    "ref": "alert"
+                },
+                {
+                    "ref": "delete"
+                },
+                {
+                    "ref": "insert"
+                },
+                {
+                    "ref": "q"
+                },
+                {
+                    "ref": "sq"
+                },
+                {
+                    "ref": "term"
+                },
+                {
+                    "ref": "c"
+                },
+                {
+                    "ref": "tag"
+                },
+                {
+                    "ref": "tage"
+                },
+                {
+                    "ref": "tagc"
+                },
+                {
+                    "ref": "attr"
+                },
+                {
+                    "ref": "ndash"
+                },
+                {
+                    "ref": "mdash"
+                },
+                {
+                    "ref": "nbsp"
+                },
+                {
+                    "ref": "ellipsis"
+                },
+                {
+                    "ref": "lq"
+                },
+                {
+                    "ref": "rq"
+                },
+                {
+                    "ref": "lsq"
+                },
+                {
+                    "ref": "rsq"
+                },
+                {
+                    "ref": "section"
+                },
+                {
+                    "ref": "subsection"
+                },
+                {
+                    "ref": "subsubsection"
+                },
+                {
+                    "ref": "paragraphs"
+                },
+                {
+                    "ref": "aside"
+                },
+                {
+                    "ref": "objectives"
+                },
+                {
+                    "ref": "problem"
+                },
+                {
+                    "ref": "exercise"
+                },
+                {
+                    "ref": "question"
+                },
+                {
+                    "ref": "activity"
+                },
+                {
+                    "ref": "example"
+                },
+                {
+                    "ref": "definition"
+                },
+                {
+                    "ref": "note"
+                },
+                {
+                    "ref": "theorem"
+                },
+                {
+                    "ref": "part"
+                },
+                {
+                    "ref": "task"
+                },
+                {
+                    "ref": "proof"
+                },
+                {
+                    "ref": "problems"
+                },
+                {
+                    "ref": "exercises"
+                },
+                {
+                    "ref": "ol"
+                },
+                {
+                    "ref": "ul"
+                },
+                {
+                    "ref": "odeSystem"
+                },
+                {
+                    "ref": "cobwebPolyline"
+                },
+                {
                     "ref": "equilibriumPoint"
                 },
                 {
                     "ref": "equilibriumLine"
+                },
+                {
+                    "ref": "equilibriumCurve"
                 },
                 {
                     "ref": "atom"
@@ -106227,16 +106473,67 @@
                     "ref": "electronConfiguration"
                 },
                 {
+                    "ref": "orbitalDiagram"
+                },
+                {
+                    "ref": "orbitalDiagramInput"
+                },
+                {
+                    "ref": "sideBySide"
+                },
+                {
+                    "ref": "sbsGroup"
+                },
+                {
+                    "ref": "stack"
+                },
+                {
+                    "ref": "div"
+                },
+                {
+                    "ref": "span"
+                },
+                {
+                    "ref": "pre"
+                },
+                {
+                    "ref": "displayDoenetML"
+                },
+                {
+                    "ref": "paginator"
+                },
+                {
+                    "ref": "paginatorControls"
+                },
+                {
                     "ref": "matrixInput"
                 },
                 {
                     "ref": "fractionInput"
                 },
                 {
+                    "ref": "solution"
+                },
+                {
+                    "ref": "givenAnswer"
+                },
+                {
+                    "ref": "document"
+                },
+                {
                     "ref": "text"
                 },
                 {
                     "ref": "textList"
+                },
+                {
+                    "ref": "p"
+                },
+                {
+                    "ref": "boolean"
+                },
+                {
+                    "ref": "booleanList"
                 },
                 {
                     "ref": "math"
@@ -106257,6 +106554,9 @@
                     "ref": "collect"
                 },
                 {
+                    "ref": "ref"
+                },
+                {
                     "ref": "point"
                 },
                 {
@@ -106266,13 +106566,61 @@
                     "ref": "line"
                 },
                 {
+                    "ref": "lineSegment"
+                },
+                {
+                    "ref": "ray"
+                },
+                {
+                    "ref": "polyline"
+                },
+                {
+                    "ref": "polygon"
+                },
+                {
+                    "ref": "triangle"
+                },
+                {
+                    "ref": "rectangle"
+                },
+                {
+                    "ref": "regularPolygon"
+                },
+                {
+                    "ref": "circle"
+                },
+                {
+                    "ref": "parabola"
+                },
+                {
+                    "ref": "curve"
+                },
+                {
+                    "ref": "bezierControls"
+                },
+                {
                     "ref": "vector"
                 },
                 {
                     "ref": "angle"
                 },
                 {
+                    "ref": "answer"
+                },
+                {
+                    "ref": "award"
+                },
+                {
                     "ref": "mathInput"
+                },
+                {
+                    "ref": "textInput"
+                },
+                {
+                    "ref": "booleanInput"
+                },
+                {
+                    "ref": "choiceInput"
                 },
                 {
                     "ref": "choice"
@@ -106282,6 +106630,15 @@
                 },
                 {
                     "ref": "integer"
+                },
+                {
+                    "ref": "graph"
+                },
+                {
+                    "ref": "annotations"
+                },
+                {
+                    "ref": "annotation"
                 },
                 {
                     "ref": "function"
@@ -106296,7 +106653,34 @@
                     "ref": "sequence"
                 },
                 {
+                    "ref": "slider"
+                },
+                {
+                    "ref": "spreadsheet"
+                },
+                {
                     "ref": "cell"
+                },
+                {
+                    "ref": "row"
+                },
+                {
+                    "ref": "column"
+                },
+                {
+                    "ref": "col"
+                },
+                {
+                    "ref": "cellBlock"
+                },
+                {
+                    "ref": "tabular"
+                },
+                {
+                    "ref": "table"
+                },
+                {
+                    "ref": "figure"
                 },
                 {
                     "ref": "repeat"
@@ -106305,10 +106689,19 @@
                     "ref": "repeatForSequence"
                 },
                 {
+                    "ref": "pegboard"
+                },
+                {
                     "ref": "intersection"
                 },
                 {
                     "ref": "conditionalContent"
+                },
+                {
+                    "ref": "asList"
+                },
+                {
+                    "ref": "variantControl"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -106318,6 +106711,9 @@
                 },
                 {
                     "ref": "group"
+                },
+                {
+                    "ref": "animateFromSequence"
                 },
                 {
                     "ref": "evaluate"
@@ -106344,13 +106740,34 @@
                     "ref": "periodicSet"
                 },
                 {
+                    "ref": "image"
+                },
+                {
+                    "ref": "video"
+                },
+                {
+                    "ref": "hint"
+                },
+                {
                     "ref": "intComma"
                 },
                 {
                     "ref": "pluralize"
                 },
                 {
+                    "ref": "feedback"
+                },
+                {
                     "ref": "lorem"
+                },
+                {
+                    "ref": "updateValue"
+                },
+                {
+                    "ref": "callAction"
+                },
+                {
+                    "ref": "triggerSet"
                 },
                 {
                     "ref": "functionIterates"
@@ -106359,7 +106776,16 @@
                     "ref": "module"
                 },
                 {
+                    "ref": "moduleAttributes"
+                },
+                {
                     "ref": "setup"
+                },
+                {
+                    "ref": "footnote"
+                },
+                {
+                    "ref": "caption"
                 },
                 {
                     "ref": "endpoint"
@@ -106374,6 +106800,12 @@
                     "ref": "shuffle"
                 },
                 {
+                    "ref": "solveEquations"
+                },
+                {
+                    "ref": "subsetOfRealsInput"
+                },
+                {
                     "ref": "subsetOfReals"
                 },
                 {
@@ -106383,10 +106815,61 @@
                     "ref": "bestFitLine"
                 },
                 {
+                    "ref": "regionBetweenCurveXAxis"
+                },
+                {
+                    "ref": "regionBetweenCurves"
+                },
+                {
+                    "ref": "slopeField"
+                },
+                {
+                    "ref": "vectorField"
+                },
+                {
+                    "ref": "regionHalfPlane"
+                },
+                {
+                    "ref": "codeEditor"
+                },
+                {
+                    "ref": "hasSameFactoring"
+                },
+                {
+                    "ref": "summaryStatistics"
+                },
+                {
+                    "ref": "legend"
+                },
+                {
+                    "ref": "label"
+                },
+                {
+                    "ref": "matchesPattern"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
+                    "ref": "eigenDecomposition"
+                },
+                {
                     "ref": "latex"
+                },
+                {
+                    "ref": "blockQuote"
+                },
+                {
+                    "ref": "stickyGroup"
+                },
+                {
+                    "ref": "pretzel"
+                },
+                {
+                    "ref": "cascade"
+                },
+                {
+                    "ref": "page"
                 },
                 {
                     "ref": "pointList"
@@ -106396,57 +106879,6 @@
                 },
                 {
                     "ref": "vectorList"
-                },
-                {
-                    "ref": "xLabel"
-                },
-                {
-                    "ref": "yLabel"
-                },
-                {
-                    "ref": "not"
-                },
-                {
-                    "ref": "and"
-                },
-                {
-                    "ref": "or"
-                },
-                {
-                    "ref": "xor"
-                },
-                {
-                    "ref": "iff"
-                },
-                {
-                    "ref": "implies"
-                },
-                {
-                    "ref": "isInteger"
-                },
-                {
-                    "ref": "isNumber"
-                },
-                {
-                    "ref": "isBetween"
-                },
-                {
-                    "ref": "boolean"
-                },
-                {
-                    "ref": "booleanList"
-                },
-                {
-                    "ref": "hasSameFactoring"
-                },
-                {
-                    "ref": "label"
-                },
-                {
-                    "ref": "matchesPattern"
-                },
-                {
-                    "ref": "booleanInput"
                 },
                 {
                     "ref": "constrainToGrid"
@@ -106471,6 +106903,48 @@
                 },
                 {
                     "ref": "constrainToInterior"
+                },
+                {
+                    "ref": "cascadeMessage"
+                },
+                {
+                    "ref": "else"
+                },
+                {
+                    "ref": "series"
+                },
+                {
+                    "ref": "li"
+                },
+                {
+                    "ref": "feedbackDefinition"
+                },
+                {
+                    "ref": "styleDefinition"
+                },
+                {
+                    "ref": "stylePalette"
+                },
+                {
+                    "ref": "controlVectors"
+                },
+                {
+                    "ref": "when"
+                },
+                {
+                    "ref": "option"
+                },
+                {
+                    "ref": "considerAsResponses"
+                },
+                {
+                    "ref": "case"
+                },
+                {
+                    "ref": "description"
+                },
+                {
+                    "ref": "shortDescription"
                 }
             ],
             "textChildrenAllowed": true,
@@ -106494,13 +106968,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether this component is treated as a response for the purposes of assessment.",
-                    "fromAttribute": true
-                },
-                {
-                    "name": "maxNumber",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Maximum number of items to retain in the list.",
                     "fromAttribute": true
                 },
                 {
@@ -106534,46 +107001,10 @@
                     "description": "The DoenetML source code that produced this component."
                 },
                 {
-                    "name": "displayDigits",
-                    "type": "integer",
-                    "isArray": false,
-                    "description": "Number of significant digits to display when rendering this number."
-                },
-                {
-                    "name": "displayDecimals",
-                    "type": "integer",
-                    "isArray": false,
-                    "description": "Number of decimal places to display when rendering this number."
-                },
-                {
-                    "name": "displaySmallAsZero",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Threshold below which numbers are displayed as zero."
-                },
-                {
-                    "name": "padZeros",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to pad displayed numbers with trailing zeros to fill the requested digits/decimals."
-                },
-                {
-                    "name": "avoidScientificNotation",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to render numbers in full decimal form rather than scientific notation."
-                },
-                {
                     "name": "numItems",
                     "type": "integer",
                     "isArray": false,
                     "description": "The number of items, which an index selects among (`$c[2]` is item 2)."
-                },
-                {
-                    "name": "unordered",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether the order of items in this list should be treated as unordered (e.g. for matching)."
                 }
             ]
         },
@@ -108982,6 +109413,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -109121,9 +109555,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -110702,6 +111133,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -110895,9 +111329,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -111514,6 +111945,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -111971,6 +112405,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -112460,6 +112897,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -113039,6 +113479,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -113663,6 +114106,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -114307,6 +114753,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -115000,6 +115449,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -115661,6 +116113,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -115854,9 +116309,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -116545,6 +116997,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -116738,9 +117193,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -117411,6 +117863,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -117613,9 +118068,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -118235,6 +118687,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -118428,9 +118883,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -119466,6 +119918,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -119605,9 +120060,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -120296,6 +120748,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -120447,9 +120902,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -121132,6 +121584,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -121355,9 +121810,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -122137,6 +122589,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -122330,9 +122785,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -123702,6 +124154,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -123901,9 +124356,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -124577,6 +125029,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -124785,9 +125240,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -125250,6 +125702,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -125491,9 +125946,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -125904,6 +126356,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -128824,6 +129279,9 @@
                     "ref": "xLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -128987,9 +129445,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -129678,6 +130133,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -129869,6 +130327,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -131252,6 +131713,9 @@
                 },
                 {
                     "ref": "derivative"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -134594,6 +135058,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -136072,6 +136539,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -136307,6 +136777,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -136681,6 +137154,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -136929,6 +137405,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -137169,6 +137648,9 @@
             "children": [
                 {
                     "ref": "title"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -137478,9 +137960,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -137972,6 +138451,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -138285,9 +138767,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -142357,6 +142836,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -142543,6 +143025,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -143159,6 +143644,9 @@
                     "ref": "equilibriumLine"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -143328,6 +143816,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -143765,9 +144256,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -145348,6 +145836,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -150864,6 +151355,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -151230,6 +151724,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -151476,6 +151973,9 @@
             "children": [
                 {
                     "ref": "title"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -151908,9 +152408,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -156611,6 +157108,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -156898,6 +157398,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -157330,9 +157833,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -157863,6 +158363,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -160103,6 +160606,9 @@
                     "ref": "styleDefinition"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -160542,9 +161048,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -162589,6 +163092,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -162728,9 +163234,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -166737,6 +167240,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -168974,6 +169480,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -169428,6 +169937,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -169709,6 +170221,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -170017,6 +170532,9 @@
                     "ref": "derivative"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -170204,9 +170722,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -170589,6 +171104,9 @@
                     "ref": "derivative"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -170776,9 +171294,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -171141,6 +171656,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -173708,6 +174226,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -175572,6 +176093,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -179138,6 +179662,9 @@
                     "ref": "yLabel"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -179295,9 +179822,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -180023,6 +180547,9 @@
                     "ref": "title"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -180456,9 +180983,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
@@ -183058,6 +183582,9 @@
             },
             "children": [
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "collect"
                 },
                 {
@@ -183254,9 +183781,6 @@
                 },
                 {
                     "ref": "mathList"
-                },
-                {
-                    "ref": "list"
                 },
                 {
                     "ref": "tupleList"
