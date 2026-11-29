@@ -827,8 +827,8 @@ That is worth doing there, not retrofitting into the JavaScript core.
   - math, number and text among each other, and text from a boolean (shown as the word). **A
     text is not a boolean** (D68): `<boolean extend="$t"/>` is an error suggesting
     `<boolean>$t = true</boolean>`; a text where a boolean is wanted is a blank with `w0203`.
-    **Done by #2672** (closing #2659). **Left** (#2677): a text in a `<group>` inside a
-    `<booleanList>` is still read as a boolean. **A boolean is not a number
+    **Done by #2672** (closing #2659). A text in a `<group>` inside a `<booleanList>`
+    is judged too (pinned by #2705). **A boolean is not a number
     or a math** (D47 decision 3): `<math extend="$b"/>` is an error that suggests
     `<number convertBoolean>$b</number>`, the one place a boolean is read as `1` or `0`. A number
     is not a boolean either (D47 decision 4): `<boolean extend="$n"/>` is an error suggesting
@@ -914,10 +914,11 @@ them; an `<angle>` is a math, made only from a value. **Done by #2672** (closing
 #478): each chain past an adapter is `e0065` naming the property to write (`$l.slope`,
 `$f.formula`), the same in content of a value tag a blank with `w0203`, a `<label>` from a value
 `e0065` suggesting `<label>$m</label>`, and a number from a text that isn't a number missing with
-`i0053`. **Left** (#2677): content through a composite (`<number>$cc</number>` showing a line) is
-not judged; `<number>$t</number>` of `hello` is still a silent `NaN`; an angle writes nothing back
-to its math; and an angle from a text `x` is missing where D78.3 reads it as a math (`x`
-radians).
+`i0053`. **Done by #2705** (closing #2677): a reference
+to a composite showing one stand-in is judged (`<number>$cc</number>` showing a line: `w0203`
+naming `$cc.slope`); `<number>$t</number>` of `hello` is missing with `i0053`; an angle writes back
+to its math; an angle reads a text as a math (D78.3). **Left** (#2707): a composite written in
+place in a value tag is not judged.
 
 `<coords>` follows the point group, though it inherits from `<math>`.
 
@@ -1129,9 +1130,9 @@ the document renders.
 - **Done by #2672** (closing #2668; D71): children inside an extend of a value or an object are
   `e0057`, suggesting `<math>$m+1</math>` for a value, a `<boolean>` joining them with `and`/`or`,
   and `copy` for an object or an input (`<point copy="$P">(3,4)</point>`); a container's extend
-  takes children. **Left** (#2677): a list's extend given children is reported twice, some tags
-  get a form that doesn't work (`<slider>`, `<isNumber>`), and the children are not escaped. On a
-  `copy`, a value's or object's children replace its content (D78.2, CPY-1).
+  takes children. #2705 fixed the double report, the forms for `<slider>`
+  and `<isNumber>`, and the quoting. On a `copy`, a value's or object's children replace its
+  content (D78.2, CPY-1).
 - **A reference to an errored extend** (`$e`, `<repeat copy="$e"/>`) shows the error again and
   reports it again at its own location.
 - **Through a composite** (done by #2642): an extend of a `<conditionalContent>` holding the
@@ -1233,8 +1234,11 @@ spot:
 - attributes written on the copy override x's, as in REF-3;
 - children written inside it are appended, as in REF-4, except that on a value or an object the
   children that make its value replace the source's (D78.2): `<number copy="$n">5</number>` is
-  `5`. A `<label>` or description replaces only the source's (REF-4a). **Known violation**
-  (#2677): the number is `25`, the source's `2` with `5` appended;
+  `5`. A `<label>` or description replaces only the source's (REF-4a). **Done by #2705**
+  (closing #2677). **Left** (#2707): a child the copy doesn't take (`<point/>` on a `<number>`
+  copy, a `<label>` on a `<text>` copy) still replaces, or joins, the content with no warning;
+  **open** (#2707 item 1): whether tags holding a set of like things (`<styleDefinitions>`,
+  `<annotations>`, `<constraintUnion>`, …) add children like containers;
 - the link to x itself is cut, so later changes to x do not reach the copy, and the copy's
   changes do not reach x.
 

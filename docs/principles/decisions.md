@@ -3625,7 +3625,7 @@ conversion D47 decision 4 ruled out for a number: one the author didn't ask for.
 
 `<boolean extend="$ci"/>` of a `<choiceInput>` whose choices are "true" and "false" followed the
 selection (`type_change_run_time.test.ts`); it becomes `e0065`, suggesting `$ci = true`.
-Implementation: **done by #2672** (closing #2659). Leftovers in #2677 (items 2–4).
+Implementation: **done by #2672** (closing #2659). Leftovers done by #2705 (closing #2677).
 
 ## D69. A component becomes only what it stands in as (decided, November 2026)
 
@@ -3662,8 +3662,9 @@ adapters a class declares (#2659).
 
 A value conversion that fails within an allowed pair is missing, with an info, as REF-5 already
 says (`<number extend="$t"/>` of `hello` was a silent `NaN`).
-Implementation: **done by #2672** (closing #2659 and #478). Leftovers in #2677: content through a
-composite, an angle writing back, and whether an angle reads a text as a math (item 13, open).
+Implementation: **done by #2672** (closing #2659 and #478). Leftovers done by #2705 (closing #2677):
+content through a composite, a number from a text in content, an angle writing back. Its own in
+#2707.
 
 ## D70. A comparison with a missing operand is missing (decided, November 2026; revises D40)
 
@@ -3722,8 +3723,8 @@ fine and the other isn't.
    their children make one expression, and `<m>$e+1</m>` works the same way.
    `<m extend="$e">+1</m>` is an error suggesting it.
 
-Implementation: **done by #2672** (closing #2668). Leftovers in #2677; what children on a
-`copy` of a value do is open (#2677 item 12).
+Implementation: **done by #2672** (closing #2668). Leftovers done by #2705 (closing #2677);
+what children on a `copy` do is D78.2.
 
 ## D72. A one-shown-thing is not a collection: no item index, no `numItems` (decided, November 2026)
 
@@ -3944,7 +3945,8 @@ Unchanged: a group from a group, a `<module>`, an iteration, a pick, a one-pick 
    `<math extend="$t"/>` makes. It is missing with `i0053` only when that math is not a measure
    (a tuple, a list, a set).
 
-Implementation: items 2 and 3 with #2677 (PR 68); item 1 **done by #2683** (closing #2676), leftovers
+Implementation: items 2 and 3 **done by #2705** (closing #2677); open: which tags' copies add children
+(#2707 item 1, for a decision); item 1 **done by #2683** (closing #2676), leftovers
 in #2686 (through a copy of a section, `$cc[1].r`); D74 through an iteration or a copy done by #2698.
 
 ## D79. An index into a list reads one entry, not the whole list (decided, November 2026; revises #2513's edge)
