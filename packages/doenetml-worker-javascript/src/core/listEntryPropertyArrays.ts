@@ -119,8 +119,14 @@ export function ensureListEntryPropertyArray({
             // A property written through another variable of the list
             // (`writeThrough`), which gathers what one write sets of each
             // entry (the coordinates of a math read as a point).
+            // That variable is an array with an entry per entry of the
+            // list, of which each entry reads its own (D79).
+            const writeThroughPrefix = writeThroughEntryPrefix(
+                component,
+                derived,
+            );
             const globalDependencies: Record<string, any> =
-                derived?.writeThrough
+                derived?.writeThrough && writeThroughPrefix === undefined
                     ? {
                           writeThrough: {
                               dependencyType: "stateVariable",
@@ -131,6 +137,15 @@ export function ensureListEntryPropertyArray({
             const dependenciesByKey: Record<string, any> = {};
             for (const arrayKey of arrayKeys) {
                 dependenciesByKey[arrayKey] = {
+                    ...(writeThroughPrefix !== undefined
+                        ? {
+                              writeThrough: {
+                                  dependencyType: "stateVariable",
+                                  variableName: `${writeThroughPrefix}${Number(arrayKey) + 1}`,
+                                  variablesOptional: true,
+                              },
+                          }
+                        : {}),
                     ...(listArray
                         ? {
                               value: {
@@ -197,7 +212,10 @@ export function ensureListEntryPropertyArray({
             desiredStateVariableValues,
             dependencyNamesByKey,
         }: any) {
-            if (derived?.writeThrough) {
+            if (
+                derived?.writeThrough &&
+                writeThroughEntryPrefix(component, derived) === undefined
+            ) {
                 const desired = desiredStateVariableValues[arrayName];
                 const desiredValue: Record<string, any> = {};
                 for (const arrayKey in desired) {
@@ -211,6 +229,26 @@ export function ensureListEntryPropertyArray({
                         { setDependency: "writeThrough", desiredValue },
                     ],
                 };
+            }
+            if (derived?.writeThrough) {
+                // each entry through the entry of the variable for it, which
+                // takes it at that entry's key
+                const desired = desiredStateVariableValues[arrayName];
+                const instructions = Object.keys(desired)
+                    .filter(
+                        (arrayKey) =>
+                            dependencyNamesByKey[arrayKey]?.writeThrough,
+                    )
+                    .map((arrayKey) => ({
+                        setDependency:
+                            dependencyNamesByKey[arrayKey].writeThrough,
+                        desiredValue: derived.writeThroughValue(
+                            desired[arrayKey],
+                        ),
+                    }));
+                return instructions.length > 0
+                    ? { success: true, instructions }
+                    : { success: false };
             }
             if (
                 listVariable === undefined ||
@@ -470,4 +508,18 @@ function readFromSources(
         }
         return { success: true, instructions };
     };
+}
+
+/**
+ * The entry prefix of the variable a derived property of `component`'s
+ * entries is written through (`writeThrough`), when it is an array with an
+ * entry per entry of the list, which each entry of the property reads alone
+ * (D79); `undefined` for one that is a plain variable, read whole.
+ */
+function writeThroughEntryPrefix(component: any, derived: any) {
+    if (!derived?.writeThrough) {
+        return undefined;
+    }
+    const stateVarObj = component.state[derived.writeThrough];
+    return stateVarObj?.isArray ? stateVarObj.entryPrefixes?.[0] : undefined;
 }

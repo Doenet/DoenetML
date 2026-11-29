@@ -443,3 +443,169 @@ describe("Entries counted at load, and lists holding a list @group4", async () =
         }
     });
 });
+
+/**
+ * A math whose value is a list is merged into the list (D46.9), so a
+ * `<math>` among the children may be several entries. The list places an
+ * entry by the counts of the children before it, read from how each is
+ * written where that says it, not from their values (D79 at run time,
+ * Doenet/DoenetML#2699 item 3): `<math>$l[1]+1</math>` is one entry whatever
+ * its value, so it may read an earlier entry. An entry of a list among the
+ * children is read alone, with the counts of the children before it.
+ */
+describe("A list placing an entry by the counts of the children before it @group4", async () => {
+    it("a math reading the entry before it, in a math list and a number list (#2678)", async () => {
+        const { texts, errors, warnings } = await textsOf(
+            `<mathList name="l"><math>3</math><math simplify>$l[1]+1</math></mathList>
+<numberList name="n"><number>3</number><math>$n[1]+1, 7</math></numberList>
+<mathList name="m"><math>3</math><math>$m[1]+1</math></mathList>
+<p name="pl">$l</p><p name="pn">$n</p><p name="pm">$m</p>`,
+            ["pl", "pn", "pm"],
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        // a math is not simplified unless it says so, as written alone
+        expect(await texts()).eqls({
+            pl: "3, 4",
+            pn: "3, 4, 7",
+            pm: "3, 3 + 1",
+        });
+    });
+
+    it("a math reading an entry after it is a cycle, as its value decides where that entry is (D79 item 2)", async () => {
+        const { errors } = await textsOf(
+            `<mathList name="l"><math>$l[2]+1</math><math>5</math></mathList>`,
+            [],
+        );
+        expect(errors).eqls(["doenet-e0005"]);
+    });
+
+    it("an entry after a sequence, a nested list or a repeat may read an entry before them", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathInput name="k" prefill="2"/>
+<numberList name="s"><number>1</number><sequence length="$k"/><number>$s[1]+5</number></numberList>
+<textList name="t"><text>z</text><sequence type="letters" length="$k"/> <text>$t[1]</text></textList>
+<mathList name="m"><math>1</math><mathList><math>2</math><math>3</math></mathList><math simplify>$m[1]+7</math></mathList>
+<numberList name="r"><number>1</number><repeat for="1 2" valueName="v"><number>$v</number></repeat><number>$r[1]+5</number></numberList>
+<p name="ps">$s</p><p name="pt">$t</p><p name="pm">$m</p><p name="pr">$r</p>
+<p name="last">$s[4] $t[4] $m[4] $r[4]</p>`,
+            ["ps", "pt", "pm", "pr", "last"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({
+            ps: "1, 1, 2, 6",
+            pt: "z, a, b, z",
+            pm: "1, 2, 3, 8",
+            pr: "1, 1, 2, 6",
+            last: "6 z 8 6",
+        });
+        // the sequences change their counts, which place the entry after them
+        await updateMathInputValue({
+            latex: "3",
+            componentIdx: await resolvePathToNodeIdx("k"),
+            core,
+        });
+        expect((await texts()).ps).eq("1, 1, 2, 3, 6");
+        expect((await texts()).pt).eq("z, a, b, c, z");
+        await updateMathInputValue({
+            latex: "0",
+            componentIdx: await resolvePathToNodeIdx("k"),
+            core,
+        });
+        expect((await texts()).ps).eq("1, 6");
+        expect((await texts()).pt).eq("z, z");
+    });
+
+    it("an entry a sequence after it gives, while the sequence is empty, then as it grows", async () => {
+        // Doenet/DoenetML#2699 items 1 and 3: it read every child before, so
+        // the document stopped when the sequence grew
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathInput name="k" prefill="0"/>
+<numberList name="l">1 <number>$l[3]</number> <sequence length="$k"/></numberList>
+<textList name="t">a <text>$t[3]</text> <sequence type="letters" length="$k"/></textList>
+<p name="pl">$l</p><p name="pt">$t</p>`,
+            ["pl", "pt"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ pl: "1, ＿", pt: "a, ＿" });
+        await updateMathInputValue({
+            latex: "2",
+            componentIdx: await resolvePathToNodeIdx("k"),
+            core,
+        });
+        expect(await texts()).eqls({ pl: "1, 1, 1, 2", pt: "a, a, a, b" });
+    });
+
+    it("a math holding a list among other children is merged, and reading its items reads no other child", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<math name="m">2, 3</math>
+<mathList name="l"><math>1</math>$m<math simplify>$l[1]+5</math></mathList>
+<p name="p">$l</p><p name="q">$l[4]</p><p name="n">$l.numComponents</p>
+<mathInput name="mi" bindValueTo="$l[3]"/>`,
+            ["p", "q", "n"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "1, 2, 3, 6", q: "6", n: "4" });
+        // a value written to an item of the math goes to that item
+        await updateMathInputValue({
+            latex: "9",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "1, 2, 9, 6", q: "6", n: "4" });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
+                .tree,
+        ).eqls(["list", 2, 9]);
+    });
+});
+
+/**
+ * A list of points or vectors reads each entry's settings entry by entry
+ * too (Doenet/DoenetML#2699 item 4), so a point or vector among its children
+ * may read a coordinate of another entry (D79).
+ */
+describe("Point and vector lists read one entry @group4", async () => {
+    it("a point reading a coordinate of the point before it", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<pointList name="pl"><point>(1,2)</point><point>(<math>$pl[1].x</math>, 5)</point><point>($pl[2].y, $pl[1].y)</point></pointList>
+<p name="p">$pl</p>
+<mathInput name="mi" bindValueTo="$pl[1].x"/>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "(1, 2), (1, 5), (5, 2)" });
+        await updateMathInputValue({
+            latex: "4",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "(4, 2), (4, 5), (5, 2)" });
+    });
+
+    it("a vector reading a coordinate of the vector before it", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<vectorList name="vl"><vector>(1,2)</vector><vector>(<math>$vl[1].x</math>, 5)</vector></vectorList>
+<p name="p">$vl</p>
+<mathInput name="mi" bindValueTo="$vl[1].x"/>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "(1, 2), (1, 5)" });
+        await updateMathInputValue({
+            latex: "4",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "(4, 2), (4, 5)" });
+    });
+
+    it("a point reading a coordinate of itself is a cycle", async () => {
+        const { errors } = await textsOf(
+            `<pointList name="pl"><point>(<math>$pl[1].y</math>, 5)</point></pointList>`,
+            [],
+        );
+        expect(errors).eqls(["doenet-e0005"]);
+    });
+});
