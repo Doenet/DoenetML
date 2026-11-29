@@ -440,6 +440,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 sampleMultivariateRandomNumber: `<sampleMultivariateRandomNumber name="c" type="hypergeometric" numInCategories="3 4 5" numDraws="5" />`,
                 numberList: `<numberList name="c">1 2 3</numberList>`,
                 mathList: `<mathList name="c">x y z</mathList>`,
+                // made a math list at load
+                list: `<list name="c">x y z</list>`,
                 matrixRow: `<matrixRow name="c">x y z</matrixRow>`,
                 matrixColumn: `<matrixColumn name="c">x y z</matrixColumn>`,
                 tupleList: `<tupleList name="c">(1,2) (3,4)</tupleList>`,

@@ -262,10 +262,13 @@ export function convertRefsToCopies({
                 continue;
             }
             if (
-                newComponent.componentType.endsWith("List") &&
-                !["asList", "convertSetToList"].includes(
-                    newComponent.componentType,
-                )
+                // a `<list>`, whose entry type is decided later
+                // (`listTypesAtLoad.ts`), is kept as one too
+                newComponent.componentType === "list" ||
+                (newComponent.componentType.endsWith("List") &&
+                    !["asList", "convertSetToList"].includes(
+                        newComponent.componentType,
+                    ))
             ) {
                 wrappingComponent = newComponent;
                 wrappingComponent.attributes = outerAttributes;

@@ -1,0 +1,414 @@
+/**
+ * The entry type of each `<list>`, decided from the DoenetML when the
+ * document loads (D46 part 1 item 2, TYPE, D45), before the sugar, which
+ * splits a list's text by its type:
+ *
+ * 1. a literal `type`, a tag name matched exactly (D63.4): `math`, `number`,
+ *    `text`, `boolean`, `point`, `vector` or `interval`;
+ * 2. else the components in it (`<list><point/>…</list>`, `<list>$P
+ *    $Q</list>`, a list or a collection flattened into its items, as a
+ *    `<shuffle>` reads them, `reorderedItemsAtLoad.ts`), with text beside
+ *    them read as their type: maths, or maths beside numbers, are a math
+ *    list, and numbers alone a number list;
+ * 3. else math, for text alone (`<list>1, 2, 3</list>`, D46 item 8).
+ *
+ * A `<list>` made with `extend` or `copy` (`<list extend="$P.xs"/>`) holds
+ * what it is made from as a child (`convertRefsToCopies`), so takes its
+ * type, where the DoenetML decides it, as it takes any child's.
+ *
+ * The `<list>` is then made the typed list of that type (`<mathList>`,
+ * `<pointList>`, …), marked `doenetAttributes.writtenAs` `list`, so that
+ * every behavior is that list's (D-A of PR 69), and messages name `<list>`.
+ * A `<list>` it holds or names is decided first, so that it is read as the
+ * typed list it is made.
+ *
+ * Errors, each making the `<list>` an `_error` in its place:
+ * - `doenet-e0076`: items of more than one type (COLL-4), or, with `type`
+ *   written, an item of another type;
+ * - `doenet-e0004`: an attribute that the list of the decided type doesn't
+ *   take (D76), such as `displayDigits` on a text list.
+ *
+ * A `type` naming no type of list is ignored, with a warning
+ * (`doenet-w0116`), and the type decided from the items. An `<li>` written
+ * directly in a `<list>` is left out, with a warning suggesting `<ul>` or
+ * `<ol>` (`doenet-w0212`, D46 part 1 item 4).
+ *
+ * A `<list>` of components with no typed list (objects such as `<atom>`s or
+ * `<line>`s, content such as `<p>`s, or groups of several) is not decided
+ * here, and stays a `<list>` (`List.js`, a math list): lists of objects and
+ * content are not made yet.
+ */
+import type { SerializedComponent } from "./types";
+import type { ComponentInfoObjects } from "../componentInfoObjects";
+import { documentReferents } from "./valueReferences";
+import { itemReader } from "./reorderedItemsAtLoad";
+import { propertyTypeReader } from "./propertyTypesAtLoad";
+import { unwrapSource } from "./convertNormalizedDast";
+import { attributeOf, literalText } from "./choiceErrorsAtLoad";
+import { codedDiagnostic, DiagnosticError } from "../diagnostics";
+import { convertToErrorComponent } from "./errors";
+import { allComponents } from "./copiedAwards";
+import { LIST_TYPES } from "../listTypes";
+import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
+
+/** The attributes of every tag, which no class lists. */
+const ATTRIBUTES_OF_EVERY_TAG = ["name", "extend", "copy", "copyWithState"];
+
+/**
+ * Decide the type of each `<list>` in `serializedComponents` (see above),
+ * making each the typed list of its type, or its error, and return the
+ * diagnostics. Runs before the sugar.
+ */
+export function decideListTypesAtLoad({
+    serializedComponents,
+    componentInfoObjects,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+    componentInfoObjects: ComponentInfoObjects;
+}) {
+    const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
+
+    const lists = allComponents(serializedComponents).filter(
+        (component) => component.componentType === "list",
+    );
+    if (lists.length === 0) {
+        return diagnostics;
+    }
+
+    const referents = documentReferents({
+        serializedComponents,
+        componentInfoObjects,
+        typeRepeatValues: true,
+    });
+    const { componentsByIdx, copiesByCreatedIdx, parentByIdx } = referents;
+    const reader = itemReader({ componentInfoObjects, referents });
+    const properties = propertyTypeReader({ componentInfoObjects, referents });
+    const allClasses = componentInfoObjects.allComponentClasses as Record<
+        string,
+        any
+    >;
+
+    function inherits(componentType: string, base: string) {
+        return componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: base,
+        });
+    }
+
+    /** Whether each list is being decided, or is decided. */
+    const decided = new Map<SerializedComponent, "deciding" | "done">();
+    /** The components whose lists, and the lists they name, are decided. */
+    const walked = new Set<SerializedComponent>();
+
+    /**
+     * Decide every `<list>` among `components`, or in them, and every one a
+     * reference among them names (with what holds it), so that the items
+     * of a list holding or naming them are read as the typed lists they
+     * are made.
+     */
+    function decideListsReached(components: (SerializedComponent | string)[]) {
+        for (const component of components) {
+            if (typeof component !== "object" || walked.has(component)) {
+                continue;
+            }
+            walked.add(component);
+            if (component.componentType === "list") {
+                decide(component);
+                continue;
+            }
+            if (component.componentType === "_copy" && component.extending) {
+                const ref: any = unwrapSource(component.extending as any);
+                const target =
+                    ref && ref.nodeIdx >= 0
+                        ? (componentsByIdx.get(ref.nodeIdx) ??
+                          copiesByCreatedIdx.get(ref.nodeIdx))
+                        : undefined;
+                if (target) {
+                    decideListsReached([target]);
+                }
+            }
+            if (component.componentType === "_placeholder") {
+                // the value of a repeat, of the type its `for` holds
+                let ancestor = parentByIdx.get(component.componentIdx);
+                while (ancestor && ancestor.componentType !== "repeat") {
+                    ancestor = parentByIdx.get(ancestor.componentIdx);
+                }
+                if (ancestor) {
+                    decideListsReached([ancestor]);
+                }
+            }
+            for (const attribute of Object.values(component.attributes ?? {})) {
+                const attr: any = attribute;
+                if (attr.type === "component" && attr.component) {
+                    decideListsReached([attr.component]);
+                } else if (Array.isArray(attr.children)) {
+                    decideListsReached(attr.children);
+                }
+            }
+            decideListsReached(component.children ?? []);
+        }
+    }
+
+    /**
+     * The type of list of the items of one type `key` (`typeOf`'s), whose
+     * tags are `tags`, or `undefined` for one with no typed list.
+     */
+    function listTypeOf(key: string, tags: string[]) {
+        if (key === "math") {
+            return tags.length > 0 &&
+                tags.every((tag) => inherits(tag, "number"))
+                ? "number"
+                : "math";
+        }
+        return Object.hasOwn(LIST_TYPES, key) ? key : undefined;
+    }
+
+    /** Make `list` the error `error`, in its place. */
+    function makeError(list: SerializedComponent, error: DiagnosticError) {
+        const { component } = convertToErrorComponent(list, error);
+        for (const key of Object.keys(list)) {
+            delete (list as any)[key];
+        }
+        Object.assign(list, component);
+        diagnostics.push(
+            codedDiagnostic({
+                type: "error",
+                code: error.code as any,
+                args: error.args as any,
+                position: component.position,
+                sourceDoc: component.sourceDoc,
+            }),
+        );
+    }
+
+    /**
+     * The items `child`, written in a list, gives: for a reference to a
+     * property (`$P.xs`, `$poly.vertices`, `$s.items`), the type the
+     * property is decided to have (`propertyTypesAtLoad.ts`), with the
+     * entries of a list-valued one; else as a `<shuffle>` reads it.
+     */
+    function itemsOfChild(child: SerializedComponent, seen: Set<number>) {
+        const ref: any =
+            child.componentType === "_copy" &&
+            child.extending &&
+            child.attributes?._createComponentOfType === undefined
+                ? unwrapSource(child.extending as any)
+                : undefined;
+        const path: any[] = ref?.unresolvedPath ?? [];
+        if (
+            ref &&
+            ref.nodeIdx >= 0 &&
+            path.length === 1 &&
+            typeof path[0].name === "string" &&
+            path[0].name !== ""
+        ) {
+            const componentType = referents.referentType(ref.nodeIdx);
+            const owner =
+                componentsByIdx.get(ref.nodeIdx) ??
+                copiesByCreatedIdx.get(ref.nodeIdx);
+            if (
+                componentType !== undefined &&
+                !componentInfoObjects.isCompositeComponent({
+                    componentType,
+                    includeNonStandard: true,
+                })
+            ) {
+                const property = properties.propertyTypeOf({
+                    componentType,
+                    node:
+                        owner?.componentType === "_placeholder"
+                            ? undefined
+                            : owner,
+                    name: path[0].name,
+                    numIndices: path[0].index?.length ?? 0,
+                });
+                if (property && !("undecided" in property)) {
+                    const tag =
+                        allClasses[property.type]?.listEntryComponentType ??
+                        property.type;
+                    return [{ kind: "one" as const, tag }];
+                }
+            }
+        }
+        return reader.itemsOf(child, seen).items;
+    }
+
+    function decide(list: SerializedComponent) {
+        if (decided.has(list)) {
+            return;
+        }
+        decided.set(list, "deciding");
+
+        // An `<li>` belongs in a `<ul>` or `<ol>` (D46 part 1 item 4): one
+        // written directly in a `<list>` is left out, with a warning.
+        list.children = (list.children ?? []).filter((child) => {
+            if (typeof child !== "object" || child.componentType !== "li") {
+                return true;
+            }
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0212",
+                    position: child.position ?? list.position,
+                    sourceDoc: child.sourceDoc ?? list.sourceDoc,
+                }),
+            );
+            return false;
+        });
+
+        decideListsReached(list.children);
+        decided.set(list, "done");
+
+        // a literal `type`, a tag name matched exactly
+        const typeAttribute = attributeOf(list, "type");
+        let written: string | undefined;
+        if (typeAttribute !== undefined) {
+            const value = literalText(typeAttribute);
+            if (value !== undefined && Object.hasOwn(LIST_TYPES, value)) {
+                written = value;
+            } else {
+                diagnostics.push(
+                    codedDiagnostic({
+                        type: "warning",
+                        code: "doenet-w0116",
+                        args: {
+                            attribute: "type",
+                            tag: "list",
+                            allowed: Object.keys(LIST_TYPES)
+                                .map((type) => `"${type}"`)
+                                .join(", "),
+                            isList: "false",
+                        },
+                        position:
+                            (typeAttribute as any).position ?? list.position,
+                        sourceDoc:
+                            (typeAttribute as any).sourceDoc ?? list.sourceDoc,
+                    }),
+                );
+            }
+        }
+
+        const items = (list.children ?? []).flatMap((child) =>
+            typeof child === "object"
+                ? itemsOfChild(child, new Set([list.componentIdx]))
+                : [],
+        );
+        const typed = items.flatMap((item) => {
+            const key = reader.typeOf(item);
+            return key === undefined ? [] : [{ item, key }];
+        });
+
+        let type: string | undefined;
+        if (written !== undefined) {
+            // a number is a math (D44 decision 3)
+            const writtenKey = written === "number" ? "math" : written;
+            const other = typed.find(({ key }) => key !== writtenKey);
+            if (other) {
+                makeError(
+                    list,
+                    new DiagnosticError({
+                        code: "doenet-e0076",
+                        args: {
+                            component: "list",
+                            firstKind: "type",
+                            first: written,
+                            firstCount: 1,
+                            firstPiece: "",
+                            ...reader.describe(other.item, "second"),
+                            suggestType: "no",
+                            wrap: "no",
+                            mTag: "m",
+                        },
+                    }),
+                );
+                return;
+            }
+            type = written;
+        } else {
+            const firstOfType = new Map<string, (typeof typed)[number]>();
+            for (const found of typed) {
+                if (!firstOfType.has(found.key)) {
+                    firstOfType.set(found.key, found);
+                }
+            }
+            if (firstOfType.size > 1) {
+                const [first, second] = [...firstOfType.values()];
+                makeError(
+                    list,
+                    new DiagnosticError({
+                        code: "doenet-e0076",
+                        args: {
+                            component: "list",
+                            ...reader.describe(first.item, "first"),
+                            ...reader.describe(second.item, "second"),
+                            suggestType: "no",
+                            wrap: "no",
+                            mTag: "m",
+                        },
+                    }),
+                );
+                return;
+            }
+            if (firstOfType.size === 0) {
+                // text alone is math
+                type = "math";
+            } else {
+                const [key] = [...firstOfType.keys()];
+                type = listTypeOf(
+                    key,
+                    typed.flatMap(({ item }) =>
+                        item.kind === "one" ? [item.tag] : [],
+                    ),
+                );
+                if (type === undefined) {
+                    // objects or content, with no typed list: left a `<list>`
+                    return;
+                }
+            }
+        }
+
+        const componentType = LIST_TYPES[type];
+        const classAttributes =
+            allClasses[componentType].createAttributesObject();
+        for (const name of Object.keys(list.attributes ?? {})) {
+            if (
+                name === "type" ||
+                name.startsWith("_") ||
+                name.includes(":") ||
+                Object.hasOwn(classAttributes, name)
+            ) {
+                continue;
+            }
+            makeError(
+                list,
+                new DiagnosticError({
+                    code: "doenet-e0004",
+                    args: {
+                        attribute: name,
+                        componentType: "list",
+                        ...suggestionArgs(
+                            nameDifferingOnlyInCase(name, [
+                                ...Object.keys(classAttributes),
+                                ...ATTRIBUTES_OF_EVERY_TAG,
+                            ]),
+                        ),
+                    },
+                }),
+            );
+            return;
+        }
+
+        delete list.attributes.type;
+        list.componentType = componentType;
+        list.doenetAttributes = {
+            ...(list.doenetAttributes ?? {}),
+            writtenAs: "list",
+        };
+    }
+
+    for (const list of lists) {
+        decide(list);
+    }
+
+    return diagnostics;
+}

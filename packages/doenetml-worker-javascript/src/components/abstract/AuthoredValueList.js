@@ -428,6 +428,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 stateIdInfo,
                 isAttributeComponent,
                 parentComponentType,
+                writtenComponentType,
             }) {
                 const { listSplitting, ...result } = group({
                     matchedChildren,
@@ -436,9 +437,10 @@ export default class AuthoredValueList extends ValueListComponent {
                     stateIdInfo,
                     // An attribute's list is reported as the component it is
                     // an attribute of; a list written as a tag, as itself.
+                    // (a `<list>` as `<list>`)
                     parentComponentType: isAttributeComponent
                         ? parentComponentType
-                        : listClass.componentType,
+                        : (writtenComponentType ?? listClass.componentType),
                     // A splitting the list is created with (an attribute
                     // that says how it is split,
                     // `attributesForCreatedComponent`), in place of the rule.

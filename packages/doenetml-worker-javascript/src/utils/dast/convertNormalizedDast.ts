@@ -53,6 +53,7 @@ import {
 import { markCompositesMakingNoSectioning } from "./sectionNumberingAtLoad";
 import { markCopiedAwards, removeCopiedAwardMarks } from "./copiedAwards";
 import { decideAnswerTypesAtLoad } from "./answerTypesAtLoad";
+import { decideListTypesAtLoad } from "./listTypesAtLoad";
 import { decideUpdateValueTypesAtLoad } from "./updateValueTypesAtLoad";
 import { markChoiceReferencesInChoiceInputs } from "./choiceReferencesAtLoad";
 import { checkExtendErrorsAtLoad } from "./extendErrorsAtLoad";
@@ -943,6 +944,17 @@ export async function normalizedDastToSerializedComponents(
     //     JSON.parse(JSON.stringify(expandedRoot)),
     //     nComponents,
     // );
+
+    // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
+    // it is made the typed list of that type, before anything reads it: the
+    // sugar, which splits its text by its type, and the checks after it,
+    // which see the typed list. First, so an answer's type reads it typed.
+    diagnostics.push(
+        ...decideListTypesAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+        }),
+    );
 
     // An `<answer>`'s sugar decides from its awards' children whether it
     // needs an input, so an `<award copy>` is first given the children it
