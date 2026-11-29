@@ -81223,7 +81223,7 @@
                 },
                 {
                     "name": "asList",
-                    "description": "Whether to render the items separated by commas (true) or with no separator (false).",
+                    "description": "Whether to show the items separated by commas (true) or one after another with no separator (false). The default is true, except for a list of content, such as paragraphs.",
                     "highlighted": true,
                     "defaultValue": true,
                     "values": [

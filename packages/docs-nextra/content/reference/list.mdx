@@ -18,7 +18,9 @@ The type of the entries is decided from what is written, when the document
 loads:
 
 - from the `type` attribute, when it is written: `type="math"`, `"number"`,
-  `"text"`, `"boolean"`, `"point"`, `"vector"` or `"interval"`;
+  `"text"`, `"boolean"`, `"point"`, `"vector"` or `"interval"`. A `type` that
+  names none of these is an error, and is ignored: the type is decided as
+  though it weren't written;
 - otherwise from the components in the list, such as
   `<list><point>(1,2)</point><point>(3,4)</point></list>{:dn}` or
   `<list>$P $Q</list>{:dn}` for points `P` and `Q`, with text beside them read
@@ -60,7 +62,15 @@ written; any other text beside them is an error. It takes only the attributes
 every component has, and `asList`.
 
 A list shows its items with commas between them, except content, which it
-shows one item after another.
+shows one item after another. Every list takes `asList`, to choose otherwise:
+`asList="false"` shows the items one after another with no separator, as a
+`<group>{:dn}` does, and `asList` on a list of content puts commas between its
+items.
+
+A list given to a function, as in `$$f($l)`, gives its items as the
+function's arguments, as `<evaluate function="$f" input="$l"/>{:dn}` does: for
+`<list name="l">2 5</list>{:dn}`, `$$f($l)` is `$$f(2, 5)`. A math is one
+value, so a `<math>{:dn}` holding a list is one argument.
 
 When a list with no `type` is read as maths, two hints may be given: a list
 whose entries are words, such as `<list>red, green, blue</list>{:dn}`, which
@@ -211,6 +221,24 @@ those values, of the property's type.
 
 
 A list with `unordered` is compared without regard to the order of its entries.
+
+
+
+---
+
+### Attribute Example: asList
+
+
+```doenet-example
+<p><list>1 2 3</list></p>
+<p><list asList="false">1 2 3</list></p>
+<p><list asList="false"><text>un</text><text>do</text></list></p>
+```
+
+
+
+A list shows its entries with commas between them. With `asList="false"`, it
+shows them one after another, with no separator.
 
 
 
