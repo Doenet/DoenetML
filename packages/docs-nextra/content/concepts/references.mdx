@@ -86,7 +86,9 @@ from another and then changes on its own, use `copy` or `copyWithState`.
   whatever `n` holds, and the coordinates in
   `<point copy="$P">(3,4)</point>{:dn}` put it at (3,4), as `xs="3 4"` would.
   A `<label>{:dn}`, `<shortDescription>{:dn}` or `<description>{:dn}` written
-  there replaces only `x`'s label or description, and keeps its content.
+  there replaces only `x`'s label or description, and keeps its content. A
+  constraint, such as `<constrainToGrid/>{:dn}` in a copy of a point, is added
+  to `x`'s, and the point keeps `x`'s coordinates.
   Children written inside a copy of a container, such as a `<p>{:dn}` or a
   `<section>{:dn}`, are added after `x`'s.
   It starts as written content does: an input starts at its

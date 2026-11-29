@@ -540,13 +540,20 @@ export function convertRefsToCopies({
                               "label",
                               "shortDescription",
                               "description",
-                          ].includes(child.componentType),
+                              "_constraint",
+                          ].some((base) =>
+                              componentInfoObjects.isInheritedComponentType({
+                                  inheritedComponentType: child.componentType,
+                                  baseComponentType: base,
+                              }),
+                          ),
                 )
             ) {
                 // The entries written on a `copy` of a list are its entries
                 // in place of the source's (D78 decision 2): the copy gives
                 // the list only what it takes from its source, not the
-                // source's entries (`Copy.js`).
+                // source's entries (`Copy.js`). A label, a description or a
+                // constraint (a `<pointList>`'s) is not an entry.
                 newComponent.doenetAttributes = {
                     ...newComponent.doenetAttributes,
                     contentReplaced: true,

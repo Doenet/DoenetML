@@ -10864,7 +10864,7 @@ export function addChildrenFromComposite({
                 : // the `<_dynamicChildren>` normalization appends to a tag
                   // taking `addChildren` (a `<spreadsheet>`) isn't written
                   child.componentType !== "_dynamicChildren" &&
-                  !isPresentationChild(child, componentInfoObjects, components),
+                  !isBesideContent(child, componentInfoObjects, components),
         )
     ) {
         replaceContentOfCopy(repl, componentInfoObjects, components);
@@ -11030,7 +11030,8 @@ export function addChildrenFromComposite({
  * added after the source's (REF-4). An `<answer>` and a `<choiceInput>`,
  * whose children are its awards, inputs or choices, which a copy adds to,
  * are left as they were, as `extendChangesContentErrors` leaves them for an
- * extend.
+ * extend, and so is a `<triggerSet>`, which is no value or object: its
+ * children are the actions it triggers, which a copy adds to.
  */
 export function copyChildrenReplaceContent(
     componentType,
@@ -11051,7 +11052,7 @@ export function copyChildrenReplaceContent(
     ) {
         return false;
     }
-    return !["answer", "choiceInput"].some((base) =>
+    return !["answer", "choiceInput", "triggerSet"].some((base) =>
         componentInfoObjects.isInheritedComponentType({
             inheritedComponentType: componentType,
             baseComponentType: base,
@@ -11059,15 +11060,26 @@ export function copyChildrenReplaceContent(
     );
 }
 
-/** The tags that present a component without being its content. */
-const PRESENTATION_TAGS = ["label", "shortDescription", "description"];
+/**
+ * The tags written beside a component's content rather than as part of it:
+ * a `<label>`, `<shortDescription>` or `<description>`, which change how it
+ * is presented, and a constraint (`<constrainToGrid>`, `<attractTo>`), which
+ * changes where a point may go, not where it is (D78 decision 2: only the
+ * children that make the value are replaced).
+ */
+const TAGS_BESIDE_CONTENT = [
+    "label",
+    "shortDescription",
+    "description",
+    "_constraint",
+];
 
 /**
- * Whether the serialized `child` is a `<label>`, `<shortDescription>` or
- * `<description>` (or a reference written as one, or naming one), which
- * changes how a component is presented, not its content.
+ * Whether the serialized `child` is one of `TAGS_BESIDE_CONTENT` (or a
+ * reference written as one, or naming one), which is not the content of the
+ * component it is written in.
  */
-function isPresentationChild(child, componentInfoObjects, components) {
+function isBesideContent(child, componentInfoObjects, components) {
     if (typeof child !== "object" || child === null) {
         return false;
     }
@@ -11076,7 +11088,7 @@ function isPresentationChild(child, componentInfoObjects, components) {
         : child.componentType;
     return (
         componentType !== undefined &&
-        PRESENTATION_TAGS.some((base) =>
+        TAGS_BESIDE_CONTENT.some((base) =>
             componentInfoObjects.isInheritedComponentType({
                 inheritedComponentType: componentType,
                 baseComponentType: base,
@@ -11089,13 +11101,14 @@ function isPresentationChild(child, componentInfoObjects, components) {
  * Drop the content of `repl`, the one replacement of a `copy` of a value or
  * an object given children of its own (`copyChildrenReplaceContent`): its
  * children other than a `<label>`, `<shortDescription>` or `<description>`,
- * which stay unless the copy writes its own (`ignoredBesideSource`), and the
+ * which stay unless the copy writes its own (`ignoredBesideSource`), and a
+ * constraint, which stays beside the copy's own (`TAGS_BESIDE_CONTENT`), and the
  * value it carries from its source (`holdsValue`, or the essential value of
  * an unlinked copy), which would take precedence over the children.
  */
 function replaceContentOfCopy(repl, componentInfoObjects, components) {
     repl.children = (repl.children ?? []).filter((child) =>
-        isPresentationChild(child, componentInfoObjects, components),
+        isBesideContent(child, componentInfoObjects, components),
     );
     // What the source's sugar made of its children (a point's `coords` of
     // `<point><math>(1,2)</math></point>`) is its content too.

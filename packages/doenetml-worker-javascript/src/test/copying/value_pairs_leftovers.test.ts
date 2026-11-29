@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
-import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
+import {
+    triggerActions,
+    updateMathInputValue,
+    updateTextInputValue,
+} from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -297,6 +301,27 @@ describe("Writing back (INT-1) @group4", () => {
         expect(await d.stateValue("ti", "value")).eq("2");
         expect(await d.stateValue("N", "value")).eq(2);
     });
+
+    it("not a NaN, which a text can't hold as a number: the input snaps back", async () => {
+        const d = await load(`
+<textInput name="ti" prefill="3"/>
+<number name="N">$ti</number>
+<mathInput name="mi" bindValueTo="$N"/>
+<text name="t">4</text>
+<number name="N2" extend="$t"/>
+<mathInput name="mi2" bindValueTo="$N2"/>
+`);
+        await d.setMath("mi", "x");
+        expect(await d.stateValue("ti", "value")).eq("3");
+        expect(await d.stateValue("N", "value")).eq(3);
+        await d.setMath("mi2", "x");
+        expect(await d.stateValue("t", "value")).eq("4");
+        // and the number made from the text is still edited after
+        await d.setMath("mi2", "7");
+        expect(await d.stateValue("t", "value")).eq("7");
+        expect(await d.stateValue("N2", "value")).eq(7);
+        expect(d.diagnostics()).eqls([]);
+    });
 });
 
 describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", () => {
@@ -325,16 +350,19 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
         expect(await d.stateValue("mi", "label")).eq("A");
     });
 
-    it("an extend of a <slider> or a <codeEditor> given children suggests copy, as an input's does (#2677 item 9)", async () => {
+    it("an extend of a <slider>, a <codeEditor> or another input not built on _input given children suggests copy, as an input's does (#2677 item 9)", async () => {
         const d = await load(`
 <slider name="s"/>
 <slider extend="$s">x</slider>
 <codeEditor name="c"/>
 <codeEditor extend="$c">x</codeEditor>
+<subsetOfRealsInput name="r"/>
+<subsetOfRealsInput extend="$r">x</subsetOfRealsInput>
 `);
         expect(d.diagnostics()).eqls([
             'doenet-e0057: Children written inside an `extend` of a `<slider>` would change what it is, but an extend is the same `<slider>` as `$s`. To make a new `<slider>` starting from `$s`, use `copy`: `<slider copy="$s">x</slider>`.',
             'doenet-e0057: Children written inside an `extend` of a `<codeEditor>` would change what it is, but an extend is the same `<codeEditor>` as `$c`. To make a new `<codeEditor>` starting from `$c`, use `copy`: `<codeEditor copy="$c">x</codeEditor>`.',
+            'doenet-e0057: Children written inside an `extend` of a `<subsetOfRealsInput>` would change what it is, but an extend is the same `<subsetOfRealsInput>` as `$r`. To make a new `<subsetOfRealsInput>` starting from `$r`, use `copy`: `<subsetOfRealsInput copy="$r">x</subsetOfRealsInput>`.',
         ]);
     });
 
@@ -499,6 +527,41 @@ describe("Children written on a copy of a value or an object replace its content
         ]);
     });
 
+    it("a constraint written is added beside the source's, and keeps the source's content", async () => {
+        const d = await load(`
+<graph>
+<point name="P">(1.2,3.4)</point>
+<point name="Pg" copy="$P"><constrainToGrid/></point>
+<point name="Ps" copyWithState="$P"><constrainToGrid/></point>
+<point name="Pb" copy="$P">(5.3,6.2)<constrainToGrid/></point>
+<point name="Q">(1.2,3.4)<constrainToGrid/></point>
+<point name="Qc" copy="$Q">(5.3,6.2)</point>
+<pointList name="pl">(1.2,3.4) (5.1,6.2)</pointList>
+<pointList name="plg" copy="$pl"><constrainToGrid/></pointList>
+</graph>
+`);
+        expect(d.diagnostics()).eqls([]);
+        for (const [name, xs] of [
+            ["Pg", [1, 3]],
+            ["Ps", [1, 3]],
+            ["Pb", [5, 6]],
+            ["Qc", [5, 6]],
+        ] as const) {
+            expect(
+                (await d.stateValue(name, "xs")).map((x: any) => x.tree),
+                name,
+            ).eqls(xs);
+        }
+        expect(
+            (await d.stateValue("plg", "points")).map((p: any) =>
+                p.map((x: any) => x.tree),
+            ),
+        ).eqls([
+            [1, 3],
+            [5, 6],
+        ]);
+    });
+
     it("a container's children are still added after the source's (REF-4)", async () => {
         const d = await load(`
 <p name="p">a</p>
@@ -517,6 +580,22 @@ describe("Children written on a copy of a value or an object replace its content
                 .filter((c: any) => c.componentType === "p")
                 .map((c: any) => c.stateValues.text),
         ).toHaveLength(2);
+    });
+
+    it("a <triggerSet>'s actions are still added after the source's", async () => {
+        const d = await load(`
+<number name="n">1</number>
+<number name="m">1</number>
+<triggerSet name="ts"><updateValue target="$n" newValue="$n+1"/></triggerSet>
+<triggerSet name="ts2" copy="$ts"><updateValue target="$m" newValue="$m+1"/></triggerSet>
+`);
+        expect(d.diagnostics()).eqls([]);
+        await triggerActions({
+            componentIdx: await d.resolvePathToNodeIdx("ts2"),
+            core: d.core(),
+        });
+        expect(await d.stateValue("n", "value")).eq(2);
+        expect(await d.stateValue("m", "value")).eq(2);
     });
 
     it("after a reload", async () => {

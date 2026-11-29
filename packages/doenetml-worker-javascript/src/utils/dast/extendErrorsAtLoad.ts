@@ -496,10 +496,11 @@ export function checkExtendErrorsAtLoad({
             return undefined;
         }
         // An input's children say what it is bound to, so a new one is
-        // made with `copy`, as an object is. So are those of a `<slider>` or
-        // a `<codeEditor>`, which a reader edits as an input: a value that
-        // is not built on a value's tag, and stands for what it holds
-        // (`variableForImplicitProp`).
+        // made with `copy`, as an object is. So are those of a `<slider>`, a
+        // `<codeEditor>`, a `<subsetOfRealsInput>` and an
+        // `<orbitalDiagramInput>`, which a reader edits as an input but which
+        // aren't built on `_input`: a value that is not built on a value's
+        // tag, and stands for what it holds (`variableForImplicitProp`).
         const inheritsAny = (bases: string[]) =>
             bases.some((base) =>
                 componentInfoObjects.isInheritedComponentType({

@@ -1090,7 +1090,17 @@ export default class NumberComponent extends InlineComponent {
                 if (dependencyValues.textChild.length === 1) {
                     // A number made from a text (`<number extend="$t"/>`,
                     // `<number>$ti</number>`) writes the text of the number
-                    // back to it, as a value made from another does (INT-1)
+                    // back to it, as a value made from another does (INT-1).
+                    // Not a `NaN` (`x` typed into an input bound to it): a
+                    // text that isn't a number makes a missing number, not
+                    // `NaN` (VAL-5), and would leave the text unreadable to
+                    // a number made from it, so the input snaps back.
+                    if (
+                        typeof desiredValue === "number" &&
+                        Number.isNaN(desiredValue)
+                    ) {
+                        return { success: false };
+                    }
                     instructions = [
                         {
                             setDependency: "textChild",
