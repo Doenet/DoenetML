@@ -5,6 +5,7 @@ import {
 } from "./dast/convertNormalizedDast";
 import { preprocessAttributesObject } from "./attributes";
 import { isWrapperOfSeveral } from "./wrappers";
+import { CONTEXT_ATTRIBUTES } from "./contextAttribute";
 
 /**
  * Whether the names inside what `composite` makes are reached through its
@@ -1044,6 +1045,36 @@ function linkedSourceOf(wrapped, componentInfoObjects) {
 }
 
 /**
+ * `listEntrySource` (`utils/listEntrySource.ts`) cut to the variables of
+ * `CONTEXT_ATTRIBUTES`, or `undefined` when it reads none of them.
+ */
+function contextOfListEntrySource(listEntrySource) {
+    if (!listEntrySource) {
+        return undefined;
+    }
+    const pick = (record) =>
+        record &&
+        Object.fromEntries(
+            Object.entries(record).filter(([name]) =>
+                CONTEXT_ATTRIBUTES.includes(name),
+            ),
+        );
+    const variables = pick(listEntrySource.variables);
+    if (Object.keys(variables).length === 0) {
+        return undefined;
+    }
+    const entryVariables = pick(listEntrySource.entryVariables);
+    return {
+        ...listEntrySource,
+        variables,
+        entryVariables:
+            entryVariables && Object.keys(entryVariables).length > 0
+                ? entryVariables
+                : undefined,
+    };
+}
+
+/**
  * Makes `wrapper`, a new component of the type an `extend` or `copy` was
  * written as, hold `wrapped`, the replacement made from its source, so that
  * its value is the source's converted to that type (D26, REF-5). Most types
@@ -1100,6 +1131,17 @@ function wrapAsWrittenType({
     const typeChangedFrom = linkedSourceOf(wrapped, componentInfoObjects);
     if (typeChangedFrom) {
         wrapper.doenetAttributes.typeChangedFrom = typeChangedFrom;
+        // Made from a list entry whose source is fixed on its own (`<text
+        // extend="$ml[1]"/>` of a `<mathList>` holding a `<math fixed>`),
+        // it reads that entry's `fixed` and `fixLocation` from the list, as
+        // `wrapped` does (`listEntrySourceDependencies`, #2239), and nothing
+        // else `wrapped` reads there (a label is the point's, not its own).
+        const listEntrySource = contextOfListEntrySource(
+            wrapped.doenetAttributes?.listEntrySource,
+        );
+        if (listEntrySource) {
+            wrapper.doenetAttributes.listEntrySource = listEntrySource;
+        }
     }
     const convertBoolean = {
         type: "primitive",
