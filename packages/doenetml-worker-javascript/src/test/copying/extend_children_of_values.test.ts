@@ -372,11 +372,11 @@ describe("What an extend of a value or an object may be given (D71, #2668) @grou
     });
 });
 
-describe("A copy with children stays allowed (D71, #2668) @group4", () => {
+describe("A copy with children stays allowed (D71, #2668), and they replace its content (D78 decision 2) @group4", () => {
     it("of a value and of an object", async () => {
         const d = await load(`
 <math name="m">x</math>
-<math name="m2" copy="$m">+1</math>
+<math name="m2" copy="$m">y+1</math>
 <number name="n">2</number>
 <number name="n2" copy="$n">5</number>
 <point name="P">(1,2)</point>
@@ -385,12 +385,14 @@ describe("A copy with children stays allowed (D71, #2668) @group4", () => {
 <text name="t2" copy="$t"> there</text>
 `);
         expect(d.diagnostics()).eqls([]);
-        expect(await d.text("m2")).eq("x + 1");
-        expect(await d.text("n2")).eq("25");
+        // the children written are its content, in place of the source's;
+        // they were appended to it (`x y + 1`, `25`, `hi there`)
+        expect(await d.text("m2")).eq("y + 1");
+        expect(await d.text("n2")).eq("5");
         expect((await d.stateValue("P2", "xs")).map((x: any) => x.tree)).eqls([
             3, 4,
         ]);
-        expect(await d.text("t2")).eq("hi there");
+        expect(await d.text("t2")).eq(" there");
     });
 });
 

@@ -45,9 +45,10 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         expect((await sv("e2")).fixed).eq(false);
         expect((await sv("p2")).text).eq("1.2, 2");
 
-        // an entry a copy adds is shown with the digits it takes (an extend
-        // of a list can't add one, D71)
-        expect((await sv("p3")).text).eq("1.2346, 2, 7.1235");
+        // the entries written on a copy are its entries, in place of the
+        // source's (D78 decision 2), shown with the digits it takes (an
+        // extend of a list can't be given one, D71)
+        expect((await sv("p3")).text).eq("7.1235");
         expect((await sv("e3")).fixed).eq(true);
 
         // as a list of another type
@@ -353,8 +354,8 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="ml" maxNumber="3" splitSymbols="false" functionSymbols="g" parseScientificNotation>a b</mathList>
-    <p name="p1"><mathList copy="$ml" name="e">xy g(x) 1E3</mathList></p>
-    <p name="p2"><mathList copy="$ml" name="eo" maxNumber="5">xy g(x) 1E3</mathList></p>
+    <p name="p1"><mathList copy="$ml" name="e">xy g(x) 1E3 z</mathList></p>
+    <p name="p2"><mathList copy="$ml" name="eo" maxNumber="5">xy g(x) 1E3 z</mathList></p>
     `,
         });
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -362,15 +363,12 @@ describe("Attributes of an extend or copy of a list @group4", () => {
             stateVariables[
                 await resolvePathToNodeIdx(name)
             ].stateValues.maths.map((m: any) => m.tree);
-        // only three entries, and `xy` is one symbol, `g` a function, 1E3 a number
-        expect(await trees("e")).eqls(["a", "b", "xy"]);
-        expect(await trees("eo")).eqls([
-            "a",
-            "b",
-            "xy",
-            ["apply", "g", "x"],
-            1000,
-        ]);
+        // The entries written replace the source's (D78 decision 2), and
+        // are parsed as the source parses its text: `xy` is one symbol, `g`
+        // a function, 1E3 a number; only three of them, the source's
+        // `maxNumber`, unless the copy writes its own.
+        expect(await trees("e")).eqls(["xy", ["apply", "g", "x"], 1000]);
+        expect(await trees("eo")).eqls(["xy", ["apply", "g", "x"], 1000, "z"]);
     });
     it("a copy of a list is unlinked from it as pasted DoenetML is: a later change to the list's attribute does not reach it, a reference it wrote does", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

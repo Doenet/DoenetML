@@ -530,6 +530,28 @@ export function convertRefsToCopies({
         }
 
         if (wrappingComponent) {
+            if (
+                wrappingComponent.doenetAttributes?.copyListViaComposite !==
+                    undefined &&
+                wrappingComponent.children.some((child) =>
+                    typeof child === "string"
+                        ? child.trim() !== ""
+                        : ![
+                              "label",
+                              "shortDescription",
+                              "description",
+                          ].includes(child.componentType),
+                )
+            ) {
+                // The entries written on a `copy` of a list are its entries
+                // in place of the source's (D78 decision 2): the copy gives
+                // the list only what it takes from its source, not the
+                // source's entries (`Copy.js`).
+                newComponent.doenetAttributes = {
+                    ...newComponent.doenetAttributes,
+                    contentReplaced: true,
+                };
+            }
             wrappingComponent.children.unshift(newComponent);
             newComponents.push(wrappingComponent);
         } else {

@@ -158,7 +158,11 @@ export function checkBooleanNumberMixAtLoad({
         child: SerializedComponent,
     ): { type: ValueType; tag: string } | undefined {
         const value = summaryOf(child);
-        return value === "none" ? undefined : value;
+        return value === "none" ||
+            value === undefined ||
+            !VALUE_SUMMARY_TYPES.has(value.type)
+            ? undefined
+            : (value as { type: ValueType; tag: string });
     }
 
     /**
@@ -353,8 +357,10 @@ export function checkBooleanNumberMixAtLoad({
             if (item.kind !== "one") {
                 return undefined;
             }
+            // of a value's type, or another kind of one tag (a `<line>`,
+            // which `standsInOf` reads through a composite)
             const type = reader.typeOf(item);
-            if (type !== "math" && type !== "boolean" && type !== "text") {
+            if (type === undefined) {
                 return undefined;
             }
             summary = union(summary, { type, tag: item.tag });
@@ -468,6 +474,97 @@ export function checkBooleanNumberMixAtLoad({
      * nothing after the name. Its type and the types it stands in as.
      */
     function standsInOf(child: SerializedComponent): StandsIn | undefined {
+        const direct = directStandsInOf(child);
+        if (direct !== undefined) {
+            return direct;
+        }
+        // Through a composite, or a reference to one (`$cc`, `$g`, `$s`,
+        // `$r[1]`), what it shows, when that is always one component of
+        // one tag, read as `summaryOf` reads a boolean–number mix there
+        // (#2677 item 1).
+        const shown = isComposite(child)
+            ? summaryOf(indexedComposite(child) ?? child)
+            : undefined;
+        if (
+            shown === undefined ||
+            shown === "none" ||
+            !allClasses[shown.tag] ||
+            !standsInAsValueOnly(shown.tag, componentInfoObjects)
+        ) {
+            return undefined;
+        }
+        return {
+            type: shown.tag,
+            standsInAs: adapterTypesOf(shown.tag, componentInfoObjects),
+        };
+    }
+
+    /**
+     * The composite `child` indexes into with nothing after the index
+     * (`$r[1]`, `$s[2]`), whose every iteration, pick or case `summaryOf`
+     * reads, if it is one read there.
+     */
+    function indexedComposite(
+        child: SerializedComponent,
+    ): SerializedComponent | undefined {
+        if (child.componentType !== "_copy" || !child.extending) {
+            return undefined;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        const path = ref?.unresolvedPath ?? [];
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            path.length !== 1 ||
+            path[0].name !== "" ||
+            (path[0].index ?? []).length !== 1
+        ) {
+            return undefined;
+        }
+        const node = referents.componentsByIdx.get(ref.nodeIdx);
+        return node !== undefined &&
+            node.extending === undefined &&
+            READ_HERE.has(node.componentType)
+            ? node
+            : undefined;
+    }
+
+    /**
+     * Whether `child` is a composite written as a tag, a reference written
+     * alone that names one (`$cc`), or an index into one (`$r[1]`).
+     */
+    function isComposite(child: SerializedComponent) {
+        const composite = (type: string | undefined) =>
+            type !== undefined &&
+            componentInfoObjects.isCompositeComponent({
+                componentType: type,
+                includeNonStandard: true,
+            });
+        if (child.componentType !== "_copy") {
+            return composite(child.componentType);
+        }
+        const created = createdTypeOf(child);
+        if (created !== undefined) {
+            return composite(created);
+        }
+        if (indexedComposite(child) !== undefined) {
+            return true;
+        }
+        const ref: any = child.extending
+            ? unwrapSource(child.extending as any)
+            : undefined;
+        return (
+            Boolean(ref) &&
+            ref.nodeIdx >= 0 &&
+            (ref.unresolvedPath ?? []).length === 0 &&
+            composite(referents.referentType(ref.nodeIdx))
+        );
+    }
+
+    /** What `child` stands in as, read from its own type (`standsInOf`). */
+    function directStandsInOf(
+        child: SerializedComponent,
+    ): StandsIn | undefined {
         let type: string | undefined;
         if (child.componentType === "_copy") {
             const created = createdTypeOf(child);
@@ -996,12 +1093,27 @@ export function checkBooleanNumberMixAtLoad({
                 return;
             }
             const { type, child } = typeOfTree(tree);
-            const standsIn =
-                type === undefined && child ? standsInOf(child) : undefined;
-            if (
-                (type === "text" && child) ||
-                (standsIn && readAs(standsIn.standsInAs, "text"))
-            ) {
+            // What stands in as a value only through its adapters, even
+            // when one of them is a text (an `<ion>`, an `<m>`): it is a
+            // text only if it stands in only as one (a `<label>`, D68)
+            const standsIn = child ? standsInOf(child) : undefined;
+            const onlyText =
+                standsIn !== undefined &&
+                standsIn.standsInAs.every((adapterType) =>
+                    inherits(adapterType, "text"),
+                );
+            if (standsIn && !onlyText) {
+                // what stands in as a math, or as several types, none true
+                // or false (D69 decision 2), suggesting nothing, as
+                // `<boolean extend="$ion"/>` does (#2677 item 4)
+                found.push({
+                    reason: "standsInAs",
+                    ...asWritten(child!),
+                    written: fullyAsWritten(child!),
+                    children: [child!],
+                    standsIn: { ...standsIn, componentType: "boolean" },
+                });
+            } else if ((type === "text" && child) || onlyText) {
                 // A text is not true or false, nor is what stands in as
                 // one (a `<label>`); a comparison decides a boolean from it
                 // (D68 decision 2)
@@ -1010,16 +1122,6 @@ export function checkBooleanNumberMixAtLoad({
                     ...asWrittenOrList(child!),
                     written: fullyAsWritten(child!),
                     children: [child!],
-                });
-            } else if (standsIn) {
-                // what stands in only as a math, or another type that is
-                // not true or false (D69 decision 2)
-                found.push({
-                    reason: "standsInAs",
-                    ...asWritten(child!),
-                    written: fullyAsWritten(child!),
-                    children: [child!],
-                    standsIn: { ...standsIn, componentType: "boolean" },
                 });
             } else if (type === "math") {
                 const { source, form } = describe(tree, child);
@@ -1632,6 +1734,14 @@ export function checkBooleanNumberMixAtLoad({
      * children written inside it (`doenet-e0057`).
      */
     function isExtendGivenChildren(component: SerializedComponent) {
+        if (component.doenetAttributes?.extendListViaComposite !== undefined) {
+            // A list tag written with `extend` (`<mathList
+            // extend="$ml">$b</mathList>`) holds the extend beside the
+            // children written in it (`convertToCopy.ts`), which are an
+            // error at load if any (`doenet-e0057`, D71), not also judged
+            // as entries (#2677 item 7).
+            return true;
+        }
         if (
             component.componentType !== "_copy" ||
             !component.attributes?._copyInChildren ||
@@ -1767,12 +1877,20 @@ const READ_HERE = new Set([
 /** What stands in as a value only through its adapters (D69). */
 type StandsIn = { type: string; standsInAs: string[] };
 
-type ValueSummary =
-    { type: "math" | "boolean" | "text"; tag: string } | "none" | undefined;
+/**
+ * What the items read are: of one value type (`math`, `boolean`, `text`,
+ * with the first one's tag), or of one other tag (`type` its kind's type,
+ * `kindOfComponentType`), `"none"` for no items, or `undefined`.
+ */
+type ValueSummary = { type: string; tag: string } | "none" | undefined;
+
+/** The types of a value, which `valueOf` reads. */
+const VALUE_SUMMARY_TYPES = new Set(["math", "boolean", "text"]);
 
 /**
- * What the items of two parts are together: of one type if both are (the
- * first one's tag), `"none"` if neither has any.
+ * What the items of two parts are together: of one value type if both are
+ * (the first one's tag), of one tag if both are another kind, `"none"` if
+ * neither has any.
  */
 function union(a: ValueSummary, b: ValueSummary): ValueSummary {
     if (a === undefined || b === undefined) {
@@ -1784,7 +1902,10 @@ function union(a: ValueSummary, b: ValueSummary): ValueSummary {
     if (b === "none") {
         return a;
     }
-    return a.type === b.type ? a : undefined;
+    if (a.type !== b.type) {
+        return undefined;
+    }
+    return VALUE_SUMMARY_TYPES.has(a.type) || a.tag === b.tag ? a : undefined;
 }
 
 /**

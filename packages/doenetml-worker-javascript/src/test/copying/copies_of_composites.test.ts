@@ -339,9 +339,11 @@ describe("Children a copy or extend does not use @group3", () => {
         expect((await sv("fc")).formula.tree).eqls(["^", "x", 3]);
         expect((await sv("m")).value).eq(true);
         expect((await sv("mc")).value).eq(false);
-        // A piece written on a copy of a piecewise function is added.
+        // A piece written on a copy of a piecewise function replaces the
+        // source's pieces: a function is an object, and its pieces are its
+        // content (D78 decision 2).
         expect((await sv("pf")).numericalfs[0](2)).eqls(NaN);
-        expect((await sv("pfc")).numericalfs[0](-2)).eq(2);
+        expect((await sv("pfc")).numericalfs[0](-2)).eqls(NaN);
         expect((await sv("pfc")).numericalfs[0](2)).eq(2);
     });
 
@@ -361,7 +363,7 @@ describe("Children a copy or extend does not use @group3", () => {
         expect((await sv("mil")).label).eq("c");
     });
 
-    it("a matrix copy appends rows, and ignores a math beside them", async () => {
+    it("a matrix copy's rows or math replace its source's rows (D78 decision 2)", async () => {
         const { sv, errors, warnings } = await load(
             `<matrix name="M"><row>1 2</row><row>3 4</row></matrix>
 <matrix name="B"><row>5 6</row><row>7 8</row></matrix>
@@ -372,12 +374,14 @@ describe("Children a copy or extend does not use @group3", () => {
         expect(errors.map((e) => [e.code, e.position?.start.line])).eqls([
             ["doenet-e0057", 4],
         ]);
-        expect(warnings.map((w) => [w.code, w.position?.start.line])).eqls([
-            ["doenet-w0190", 3],
-        ]);
+        // A `<math>` written on the copy was ignored beside the source's
+        // rows (`doenet-w0190`), and a `<row>` was appended to them; the
+        // children written are its content now, in place of the source's.
+        expect(warnings).eqls([]);
         expect((await sv("Mc")).matrixSize).eqls([2, 2]);
-        expect((await sv("Mc")).text).eq("[[1, 2], [3, 4]]");
-        expect((await sv("Mr")).matrixSize).eqls([3, 2]);
+        expect((await sv("Mc")).text).eq("[[5, 6], [7, 8]]");
+        expect((await sv("Mr")).matrixSize).eqls([1, 2]);
+        expect((await sv("Mr")).text).eq("[[5, 6]]");
     });
 
     it("a math written on a matrix copy replaces its source's, and on an extend is an error", async () => {

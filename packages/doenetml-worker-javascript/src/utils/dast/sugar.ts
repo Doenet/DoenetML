@@ -261,6 +261,23 @@ export function applySugar({
                             newComponent.attributes = {
                                 ...newComponent.attributes,
                             };
+                            // What the sugar made of the children (a
+                            // point's `coords`), which children written on a
+                            // copy of it replace (D78 decision 2, `Copy.js`).
+                            // Not on an attribute component, which is not
+                            // copied with children of its own.
+                            if (!isAttributeComponent) {
+                                newComponent.doenetAttributes = {
+                                    ...newComponent.doenetAttributes,
+                                    attributesFromSugar: [
+                                        ...new Set([
+                                            ...(newComponent.doenetAttributes
+                                                ?.attributesFromSugar ?? []),
+                                            ...Object.keys(newAttributes),
+                                        ]),
+                                    ],
+                                };
+                            }
                             // Currently, we accept either serialized or unflattened attributes from the sugar.
                             // TODO: determine which type is the one to use in sugar and standardize on that.
                             if (

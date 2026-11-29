@@ -23,8 +23,8 @@
  * - an angle as the math of its measure, and from a value that is one
  *   (`VALUED_AS`, D66 decision 17, D69 decision 3): a math, missing while
  *   its value is a tuple, a vector or another value that is no measure
- *   (`valueCheck` `"measure"`), a number, or a text, missing while it isn't
- *   a number (`"number"`). An angle is not made from a point, a vector, a
+ *   (`valueCheck` `"measure"`), a number, or a text, read as the math it
+ *   makes (D78 decision 3) and missing while that is no measure. An angle is not made from a point, a vector, a
  *   coords, a `<matrix>` or anything else that is no value (`notAMeasure`,
  *   user decision, 2026-11-24);
  * - any other component as a type it stands in as (its `adapters`), and
@@ -198,6 +198,15 @@ export function typeChangeRule({
     let source = familyOf(sourceType, componentInfoObjects);
 
     if (written.kind === "input") {
+        if (
+            source.kind === "value" &&
+            written.valueType === "boolean" &&
+            GEOMETRIC_TYPES.includes(source.type)
+        ) {
+            // No input edits a point, a vector or coords as true or false,
+            // so there is no input form to suggest (#2677 item 10).
+            return { allowed: false, kind: "unrelated" };
+        }
         if (source.kind === "value") {
             // An input whose value would be a type mix with the source's
             // (`<booleanInput extend="$n"/>`, D47, D68) can't edit it
@@ -312,16 +321,17 @@ export function typeChangeRule({
             if (mix !== undefined) {
                 return { allowed: false, kind: "mix", mix };
             }
-            if (
-                (written.type === "number" || writtenIsAngle) &&
-                source.type === "text"
-            ) {
-                // a text that isn't a number makes a missing number (VAL-5),
-                // and a missing angle
+            if (written.type === "number" && source.type === "text") {
+                // a text that isn't a number makes a missing number (VAL-5)
                 return { allowed: true, valueCheck: "number" };
             }
-            if (writtenIsAngle && source.type === "math") {
-                // a math that is a tuple or a vector makes a missing angle
+            if (
+                writtenIsAngle &&
+                (source.type === "math" || source.type === "text")
+            ) {
+                // An angle is a math, so a text is read as the math
+                // `<math extend="$t"/>` makes (D78 decision 3); a math that
+                // is a tuple or a vector makes a missing angle
                 return { allowed: true, valueCheck: "measure" };
             }
             return { allowed: true };
@@ -504,7 +514,12 @@ export function valueAllowsTypeChange(
     value,
     { isLatex = false } = {},
 ) {
-    const tree = value?.tree;
+    // a text is read as the math it makes (`textToMath`), as an angle made
+    // from it reads it (D78 decision 3)
+    const tree =
+        typeof value === "string"
+            ? textToMath({ value, isLatex: Boolean(isLatex) }).tree
+            : value?.tree;
     if (valueCheck === "tuple") {
         return Array.isArray(tree) && vectorOperators.includes(tree[0]);
     }

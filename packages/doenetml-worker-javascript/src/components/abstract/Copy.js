@@ -2258,7 +2258,7 @@ export default class Copy extends CompositeComponent {
         // An extend that would change what its source makes is that error
         // instead (`extendChangesContentErrors`).
         const found = {};
-        const typeChange = heldTypeChange(
+        let typeChange = heldTypeChange(
             replacements.some((x) => x?.doenetAttributes?.inPlaceOfExtend)
                 ? undefined
                 : await typeChangeStatus({
@@ -2271,6 +2271,21 @@ export default class Copy extends CompositeComponent {
                   }),
             heldMadeFrom,
         );
+        if (
+            typeChange?.level === "info" &&
+            typeChange.diagnostic?.args?.valueCheck === "number" &&
+            !(await component.stateValues.link) &&
+            !(await component.stateValues.effectivePropNameBySource)?.[0]
+        ) {
+            // An unlinked copy of a text as a `<number>` is the text's
+            // DoenetML pasted into a `<number>` (CPY-5 holds a value only
+            // for a property): what the text holds is still live
+            // (`<number copy="$t"/>` of `<text>$ti</text>`), so the number
+            // follows it, as `<number>$ti</number>` does, missing with an
+            // info of its own while it isn't a number (`Number.js`), not
+            // missing for good (#2677 item 11).
+            typeChange = null;
+        }
         workspace.typeChangeKey = typeChangeKey(typeChange);
         reportTypeChange(workspace, typeChange);
         if (workspace.typeChangeKey !== undefined) {
@@ -2442,6 +2457,16 @@ export default class Copy extends CompositeComponent {
             for (const replacement of results.serializedReplacements ?? []) {
                 if (typeof replacement === "object") {
                     delete replacement.attributes?.name;
+                    // A `copy` of a list given entries of its own
+                    // (`contentReplaced`, `convertToCopy.ts`): its entries
+                    // replace the source's (D78 decision 2).
+                    if (args.component.doenetAttributes.contentReplaced) {
+                        replaceContentOfCopy(
+                            replacement,
+                            args.componentInfoObjects,
+                            args.components,
+                        );
+                    }
                 }
             }
         }
@@ -9310,7 +9335,7 @@ async function typeChangeStatus({
             // a text that is LaTeX is read as LaTeX, as the `<number>`
             // made from it reads it (`Text.js`'s `number`)
             const isLatex =
-                rule.valueCheck === "number" &&
+                ["number", "measure"].includes(rule.valueCheck) &&
                 ((readIsLatex
                     ? await readTypeChangeValue(component, readIsLatex)
                     : undefined) ??
@@ -10828,6 +10853,24 @@ export function addChildrenFromComposite({
         );
     }
 
+    // On a copy of a value or an object, the children written that make its
+    // value are its content in place of the source's (D78 decision 2).
+    if (
+        !link &&
+        copyChildrenReplaceContent(repl.componentType, componentInfoObjects) &&
+        newChildren.some((child) =>
+            typeof child === "string"
+                ? child.trim() !== ""
+                : !isPresentationChild(child, componentInfoObjects, components),
+        )
+    ) {
+        replaceContentOfCopy(repl, componentInfoObjects, components);
+    }
+
+    // The children as written, before the sugar, which may add one of its
+    // own (a `<matrixInput>`'s grid) that its source already has.
+    const writtenChildren = new Set(newChildren);
+
     if (newChildren.length > 0) {
         // What is already sugared is marked, so that `applySugar`, which
         // goes on to what a component holds, leaves it as it is: the
@@ -10939,7 +10982,16 @@ export function addChildrenFromComposite({
         componentInfoObjects,
         components,
     });
-    if (ignored.size > 0) {
+    // Only a child written, or made by the sugar from what is written, is
+    // warned of: one the sugar adds holding nothing (a `<matrixInput>`'s
+    // grid, which its source has already) is not the author's (#2677 item
+    // 8).
+    const addedEmpty = (child) =>
+        typeof child === "object" &&
+        !writtenChildren.has(child) &&
+        child.position === undefined &&
+        (child.children ?? []).length === 0;
+    if ([...ignored].some((child) => !addedEmpty(child))) {
         const args = { componentType: repl.componentType };
         diagnostics?.push(
             link
@@ -10954,12 +11006,107 @@ export function addChildrenFromComposite({
                       args,
                   }),
         );
+    }
+    if (ignored.size > 0) {
         newChildren = newChildren.filter((child) => !ignored.has(child));
     }
 
     repl.children.push(...newChildren);
 
     return nComponents;
+}
+
+/**
+ * Whether children written on a `copy` of a `componentType` replace the
+ * source's content (D78 decision 2, REF-4a): a value (`<number>`, `<math>`,
+ * `<text>`, a list, an input, an `<m>`, D71 decision 7) or an object
+ * (`<point>`, `<line>`, `<function>`) is what it holds, and what makes its
+ * value is one thing it uses only one of, as a written attribute replaces
+ * the source's. A container (content, D46: `<section>`, `<p>`, `<graph>`),
+ * a composite, and the tags that make their content keep their children
+ * added after the source's (REF-4). An `<answer>` and a `<choiceInput>`,
+ * whose children are its awards, inputs or choices, which a copy adds to,
+ * are left as they were, as `extendChangesContentErrors` leaves them for an
+ * extend.
+ */
+export function copyChildrenReplaceContent(
+    componentType,
+    componentInfoObjects,
+) {
+    const componentClass =
+        componentInfoObjects.allComponentClasses[componentType];
+    if (
+        !componentClass ||
+        componentType.startsWith("_") ||
+        (componentClass.isContent && !componentClass.extendTakesNoContent) ||
+        componentInfoObjects.isCompositeComponent({
+            componentType,
+            includeNonStandard: true,
+        }) ||
+        Object.hasOwn(PARTS_OF_CHOOSING_TAGS, componentType) ||
+        TAGS_MAKING_THEIR_CONTENT.has(componentType)
+    ) {
+        return false;
+    }
+    return !["answer", "choiceInput"].some((base) =>
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: base,
+        }),
+    );
+}
+
+/** The tags that present a component without being its content. */
+const PRESENTATION_TAGS = ["label", "shortDescription", "description"];
+
+/**
+ * Whether the serialized `child` is a `<label>`, `<shortDescription>` or
+ * `<description>` (or a reference written as one, or naming one), which
+ * changes how a component is presented, not its content.
+ */
+function isPresentationChild(child, componentInfoObjects, components) {
+    if (typeof child !== "object" || child === null) {
+        return false;
+    }
+    const componentType = ["_copy", "_ref"].includes(child.componentType)
+        ? referenceType(child, componentInfoObjects, components)
+        : child.componentType;
+    return (
+        componentType !== undefined &&
+        PRESENTATION_TAGS.some((base) =>
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: componentType,
+                baseComponentType: base,
+            }),
+        )
+    );
+}
+
+/**
+ * Drop the content of `repl`, the one replacement of a `copy` of a value or
+ * an object given children of its own (`copyChildrenReplaceContent`): its
+ * children other than a `<label>`, `<shortDescription>` or `<description>`,
+ * which stay unless the copy writes its own (`ignoredBesideSource`), and the
+ * value it carries from its source (`holdsValue`, or the essential value of
+ * an unlinked copy), which would take precedence over the children.
+ */
+function replaceContentOfCopy(repl, componentInfoObjects, components) {
+    repl.children = (repl.children ?? []).filter((child) =>
+        isPresentationChild(child, componentInfoObjects, components),
+    );
+    // What the source's sugar made of its children (a point's `coords` of
+    // `<point><math>(1,2)</math></point>`) is its content too.
+    for (const attrName of repl.doenetAttributes?.attributesFromSugar ?? []) {
+        delete repl.attributes?.[attrName];
+    }
+    if (repl.state) {
+        delete repl.state[
+            primaryEssentialStateVariableOf({
+                componentType: repl.componentType,
+                componentInfoObjects,
+            })
+        ];
+    }
 }
 
 /**
