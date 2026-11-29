@@ -39,6 +39,13 @@ export default class List extends Shuffle {
             "A list of maths, numbers, texts, booleans, points, vectors or intervals, of the type its `type` says or its items have, or of other components (objects or content)",
     };
 
+    // The blanks between its children separate the entries of a typed list
+    // (`1 $a $b` is three), so they are kept until the load decides its type
+    // and the sugar splits its text, as a typed list keeps them
+    // (`AuthoredValueList`).
+    static includeBlankStringChildren = true;
+    static removeBlankStringChildrenPostSugar = true;
+
     // Its items are in the order written: nothing is chosen, so adding a
     // child to a `copyWithState` of it changes no choice (`Copy.js`).
     static choiceChildTypes = undefined;
