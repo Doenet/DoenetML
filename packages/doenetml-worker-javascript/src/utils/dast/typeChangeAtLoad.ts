@@ -91,6 +91,7 @@ import { TAGS_MAKING_THEIR_CONTENT } from "../../components/abstract/Copy";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { ownSettingOfWrapper } from "../wrappers";
 import { ownPropertiesOfComposite } from "../numItems";
+import { writtenComponentType } from "../listTypes";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import {
     checkNamesAfterCollectionsAtLoad,
@@ -103,6 +104,11 @@ import type { DiagnosticRecord } from "@doenet/utils";
 export type TypeChangeAtLoadError = {
     code: string;
     args: Record<string, string | number>;
+    /**
+     * Reported as an error, though of a code otherwise a warning: a name or
+     * property after a `<list>` that names nothing (D75).
+     */
+    error?: boolean;
 };
 
 /**
@@ -422,9 +428,12 @@ export function typeChangeAtLoadDiagnostic({
         : { componentType: writtenType, source, ...mark.args };
     // A reference that names nothing gives a missing tag, with the warning
     // the same reference written bare gives (D37); only a type is an error.
-    const level: "warning" | "error" = MISSING_AT_LOAD_CODES.has(mark.code)
-        ? "warning"
-        : "error";
+    // (After a `<list>`, a name or property that names nothing is an error,
+    // D75, `namesAfterCollectionsAtLoad.ts`.)
+    const level: "warning" | "error" =
+        MISSING_AT_LOAD_CODES.has(mark.code) && !mark.error
+            ? "warning"
+            : "error";
     return {
         level,
         diagnostic: codedDiagnostic({
@@ -485,9 +494,12 @@ export function reportTypeChangesAtLoad({
         const mark = copy.doenetAttributes!
             .typeChangeAtLoad as TypeChangeAtLoadError;
         const forList = copy.doenetAttributes?.forList;
+        // a typed list made from a `<list>` is written `<list>`
+        const listWritten =
+            forList !== undefined ? byIdx.get(forList) : undefined;
         const writtenValue =
             forList !== undefined
-                ? byIdx.get(forList)?.componentType
+                ? listWritten && writtenComponentType(listWritten)
                 : (copy.attributes?._createComponentOfType as any)?.primitive
                       ?.value;
         const writtenType =
@@ -1100,7 +1112,8 @@ export function checkTypeChangesAtLoad({
         }
         return {
             notOne: { reason: "count", count: entries.count, part: "entries" },
-            notOneTag: list.componentType,
+            // as written: `list` for a `<list>`
+            notOneTag: writtenComponentType(list),
             types: new Set([type]),
         };
     }
@@ -4602,7 +4615,8 @@ export function checkTypeChangesAtLoad({
             code: "doenet-e0064",
             args: {
                 reason: "count",
-                sourceType: list.componentType,
+                // as written: `list` for a `<list>`
+                sourceType: writtenComponentType(list),
                 part: "other",
                 count: entries.count,
                 holdsNothing: entries.count === 0 ? "true" : "false",
@@ -4917,10 +4931,12 @@ export function checkTypeChangesAtLoad({
                     return undefined;
                 }
                 if (property.several) {
+                    // named as the `<list>` that holds them
+                    // (`<list extend="$P.xs"/>`, D46 part 1 item 3)
                     const listTag = `${property.type}List`;
                     return allClasses[listTag]?.listEntryComponentType ===
                         property.type
-                        ? { sourceType: listTag, groupFrom: "collection" }
+                        ? { sourceType: "list", groupFrom: "collection" }
                         : undefined;
                 }
                 return valueTypeSource(property.type);
@@ -4975,7 +4991,9 @@ export function checkTypeChangesAtLoad({
             return undefined;
         }
         if (allClasses[type].listEntryComponentType !== undefined) {
-            return { sourceType: type, groupFrom: "collection" };
+            // a value that is a list (a `<slider>`'s `items`), named as the
+            // `<list>` that holds it
+            return { sourceType: "list", groupFrom: "collection" };
         }
         return isComposite(type)
             ? undefined

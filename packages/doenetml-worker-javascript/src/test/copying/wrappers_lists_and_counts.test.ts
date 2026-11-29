@@ -432,7 +432,7 @@ describe("A tag that makes its own content is made only from a reference that al
         branch: "case shown" | "option picked",
         makes = "makes its content itself",
     ) {
-        return `doenet-e0071: A \`<${tag}>\` ${makes}, so it can be made only from a reference that always names the same \`<${tag}>\`, and \`${source}\` names what the ${branch} holds, which would change with what is shown. To show it as it is, write \`${source}\`.`;
+        return `doenet-e0071: A \`<${tag}>\` ${makes}, so it can be made only from a reference that always names the same \`<${tag}>\`, and \`${source}\` names what the ${branch} holds, which would change with what is shown. To keep what is shown as a list, write \`<list extend="${source}"/>\`.`;
     }
 
     const throughBranches: [string, string, string, string, string?][] = [

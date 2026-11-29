@@ -7666,10 +7666,16 @@ async function typeChangeAtLoadError({
     // The list the copy fills is its parent; `forList` is the index of the
     // list as written, which in an iteration of a repeat is in the template,
     // not made.
-    const writtenValue =
+    // a typed list made from a `<list>` is written `<list>`
+    const listWritten =
         forList !== undefined
             ? (components[forList] ?? components[component.parentIdx])
-                  ?.componentType
+            : undefined;
+    const writtenValue =
+        forList !== undefined
+            ? listWritten &&
+              (listWritten.doenetAttributes?.writtenAs ??
+                  listWritten.componentType)
             : component.attributes._createComponentOfType?.primitive?.value;
     const writtenType =
         writtenValue &&
@@ -9296,8 +9302,13 @@ async function typeChangeStatus({
                     ...args,
                     ...(args.sourceType && {
                         sourceType:
-                            TAGS_OF_LIST_FORMS[args.sourceType] ??
-                            args.sourceType,
+                            // a typed list made from a `<list>` is written
+                            // `<list>`
+                            (args.sourceType ===
+                                sourceComponent.componentType &&
+                                sourceComponent.doenetAttributes?.writtenAs) ||
+                            (TAGS_OF_LIST_FORMS[args.sourceType] ??
+                                args.sourceType),
                     }),
                 },
             }),

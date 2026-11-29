@@ -309,6 +309,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0209": "answer-label-not-on-input",
     "doenet-w0210": "choice-reference-in-choice-input",
     "doenet-w0211": "action-target-not-a-component",
+    "doenet-w0212": "list-item-in-list",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

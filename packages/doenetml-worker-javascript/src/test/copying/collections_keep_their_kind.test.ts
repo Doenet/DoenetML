@@ -509,13 +509,14 @@ describe("A <group> made from a property or an entry of a list is an error at lo
             "one",
             "math",
         ],
-        ["a property of several values", P, "$P.xs", "collection", "mathList"],
+        // named as the `<list>` that holds them (D46 part 1 item 3)
+        ["a property of several values", P, "$P.xs", "collection", "list"],
         [
             "the vertices of a polygon",
             P,
             "$poly.vertices",
             "collection",
-            "pointList",
+            "list",
         ],
     ];
     const message = (
