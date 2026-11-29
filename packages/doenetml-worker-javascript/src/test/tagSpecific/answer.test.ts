@@ -2986,20 +2986,26 @@ The animal is a <answer name="answer1">
         }
     });
 
-    it("award and choice credit written as a boolean or text become numbers", async () => {
+    it("award and choice credit are set as numbers, whatever type is written (D54)", async () => {
+        // `newValue` is read as the target's type, a number: a `type` that
+        // disagrees is an error at load (`doenet-e0096`), and ignored.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <answer name="ans">
       <mathInput name="x" />
       <award name="aw"><when>true</when></award>
     </answer>
-    <updateValue name="uv0" target="$aw.credit" newValue="0" type="number" />
-    <updateValue name="uvBool" target="$aw.credit" newValue="true" type="boolean" />
+    <updateValue name="uv0" target="$aw.credit" newValue="0" />
+    <updateValue name="uvBool" target="$aw.credit" newValue="1" type="boolean" />
     <choiceInput><choice name="c">a</choice></choiceInput>
     <updateValue name="uvText" target="$c.credit" newValue="0.25" type="text" />
     <p name="p">$aw.credit, $c.credit</p>
     `,
         });
+        expect(getDiagnosticsByType(core).errors.map((e: any) => e.code)).eqls([
+            "doenet-e0096",
+            "doenet-e0096",
+        ]);
 
         async function check(text: string) {
             const stateVariables = await core.returnAllStateVariables(
@@ -3018,7 +3024,6 @@ The animal is a <answer name="answer1">
         });
         await check("0, 0");
 
-        // true is full credit, as with `credit="true"`
         await updateValue({
             componentIdx: await resolvePathToNodeIdx("uvBool"),
             core,

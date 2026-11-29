@@ -99,10 +99,10 @@ An `<updateValue>{:dn}` is used to set the `tail` property of a `<vector>{:dn}`,
 <p>Scores: $scores</p>
 
 <p>
-<updateValue target="$scores[2]" newValue="$scores[2] + 1" type="number">
+<updateValue target="$scores[2]" newValue="$scores[2] + 1">
   <label>Add 1 to the second score</label>
 </updateValue>
-<updateValue target="$scores" newValue="0" type="number">
+<updateValue target="$scores" newValue="0">
   <label>Reset all scores</label>
 </updateValue>
 </p>
@@ -152,7 +152,6 @@ The `target` attribute specifies which component or component property to update
 ```doenet-editor-horiz
 <updateValue 
   target="$character" 
-  type="text" 
   newValue="prince" 
   disabled="$character = prince"
 >
@@ -164,7 +163,11 @@ The `target` attribute specifies which component or component property to update
 
 
 
-The `type` attribute specifies the type of component that is changing. The default type is `math`, and valid values are `math`, `number`, `boolean`, or `text`.
+The `newValue` is read as the type of the `target`, so the `type` attribute is not needed. Here the target is a `<text>{:dn}`, so `newValue` is the text `prince`. In the same way, `newValue="true"` sets a `<boolean>{:dn}` or a `<booleanInput>{:dn}` to true, and `newValue="$n + 1"` sets a `<number>{:dn}` to a number.
+
+The `type` attribute may still be written, as `math`, `number`, `boolean` or `text`. One that agrees with the target is allowed but changes nothing, and `math` and `number` agree with each other. One that disagrees with the target is an error, and is ignored.
+
+A `target` that may be of more than one type, such as a `<conditionalContent>{:dn}` holding a `<number>{:dn}` in one case and a `<boolean>{:dn}` in another, is an error, and the `<updateValue>{:dn}` changes nothing: `newValue` is one value, read as one type. Setting a `<number>{:dn}` target to `true` or `false` leaves it blank, with a warning, as `true` is not a number.
 
 
 
@@ -314,7 +317,6 @@ A `<text>{:dn}`, `<number>{:dn}`, `<label>{:dn}`, or `<image>{:dn}` outside a gr
   triggerWhenObjectsClicked="$word" 
   target="$hideDefinition" 
   newValue="not $hideDefinition"
-  type="boolean"
 />
 ```
 

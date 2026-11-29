@@ -53,6 +53,7 @@ import {
 import { markCompositesMakingNoSectioning } from "./sectionNumberingAtLoad";
 import { markCopiedAwards, removeCopiedAwardMarks } from "./copiedAwards";
 import { decideAnswerTypesAtLoad } from "./answerTypesAtLoad";
+import { decideUpdateValueTypesAtLoad } from "./updateValueTypesAtLoad";
 import { markChoiceReferencesInChoiceInputs } from "./choiceReferencesAtLoad";
 import { checkExtendErrorsAtLoad } from "./extendErrorsAtLoad";
 import { checkChoiceErrorsAtLoad } from "./choiceErrorsAtLoad";
@@ -958,6 +959,17 @@ export async function normalizedDastToSerializedComponents(
     // an `<award copy>` is read by what it will hold.
     diagnostics.push(
         ...decideAnswerTypesAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+            sources: normalized_root.sources,
+        }),
+    );
+
+    // An `<updateValue>` reads `newValue` as its target's type (ACT-2a,
+    // D54): decided now and written as its `type`, which the sugar of its
+    // `newValue` reads.
+    diagnostics.push(
+        ...decideUpdateValueTypesAtLoad({
             serializedComponents: expandedRoot,
             componentInfoObjects,
             sources: normalized_root.sources,

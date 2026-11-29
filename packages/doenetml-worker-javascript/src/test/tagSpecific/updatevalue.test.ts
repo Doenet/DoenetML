@@ -4014,59 +4014,272 @@ describe("UpdateValue tag tests @group1", async () => {
         });
     });
 
-    it("an update of a text input or code editor without type does not throw (#2607)", async () => {
-        // Without `type`, `newValue` is read as a math, which a text input
-        // or code editor refuses, as a `<text>` written with content does
-        // (an empty `<text/>` takes the math's text): each is left as it
-        // was. Before, a text input stored the math as its value, and its
-        // word count threw. Reading `newValue` as the target's type is D54.
-        for (const [tag, target] of [
-            ["textInput", "$ti"],
-            ["textInput", "$ti.value"],
-            ["textInput", "$ti.immediateValue"],
-            ["codeEditor", "$ti"],
-        ]) {
+    describe("newValue is read as the target's type (D54, ACT-2a, #2607)", () => {
+        /** Act on each `<updateValue>` in `acts`, in order, and read `names`. */
+        async function run(doenetML: string, acts: string[], names: string[]) {
             const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
-    <${tag} name="ti" prefill="hi"/>
-    <updateValue name="uv" target="${target}" newValue="bye"/>
-    <p name="p">$ti.value</p>
-    `,
+                doenetML,
             });
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx("uv"),
-                core,
-            });
+            for (const name of acts) {
+                await updateValue({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const ti =
-                stateVariables[await resolvePathToNodeIdx("ti")].stateValues;
-            expect(ti.value, `${tag} ${target}`).eq("hi");
-            expect(ti.immediateValue, `${tag} ${target}`).eq("hi");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq("hi");
+            const values: any[] = [];
+            for (const name of names) {
+                const value =
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .value;
+                values.push(value?.tree ?? value);
+            }
+            const diagnostics = getDiagnosticsByType(core);
+            return {
+                values,
+                stateVariables,
+                resolvePathToNodeIdx,
+                errors: diagnostics.errors.map((d: any) => d.code),
+                warnings: diagnostics.warnings.map((d: any) => d.code),
+            };
         }
 
-        // with type="text", the update is made
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-    <textInput name="ti" prefill="hi"/>
-    <updateValue name="uv" target="$ti" newValue="bye now" type="text"/>
+        it("a boolean, without type", async () => {
+            const r = await run(
+                `
+    <boolean name="b">false</boolean>
+    <boolean name="c">true</boolean>
+    <updateValue name="u1" target="$b" newValue="true"/>
+    <updateValue name="u2" target="$c" newValue="false"/>
     `,
+                ["u1", "u2"],
+                ["b", "c"],
+            );
+            expect(r.values).eqls([true, false]);
+            expect(r.errors).eqls([]);
+            expect(r.warnings).eqls([]);
         });
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("uv"),
-            core,
+
+        it("a boolean input, as itself, its value, and through a boolean", async () => {
+            const r = await run(
+                `
+    <booleanInput name="bi1" prefill="true"/>
+    <booleanInput name="bi2" prefill="true"/>
+    <booleanInput name="bi3" prefill="true"/>
+    <boolean name="b">$bi3</boolean>
+    <updateValue name="u1" target="$bi1" newValue="false"/>
+    <updateValue name="u2" target="$bi2.value" newValue="false"/>
+    <updateValue name="u3" target="$b" newValue="false"/>
+    `,
+                ["u1", "u2", "u3"],
+                ["bi1", "bi2", "bi3", "b"],
+            );
+            expect(r.values).eqls([false, false, false, false]);
+            expect(r.errors).eqls([]);
         });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const ti = stateVariables[await resolvePathToNodeIdx("ti")].stateValues;
-        expect(ti.value).eq("bye now");
-        expect(ti.immediateValue).eq("bye now");
-        expect(ti.numWords).eq(2);
+
+        it("a text, a text input and a code editor", async () => {
+            for (const target of [
+                "$t",
+                "$ti",
+                "$ti.value",
+                "$ti.immediateValue",
+                "$ce",
+            ]) {
+                const r = await run(
+                    `
+    <text name="t">hi</text>
+    <textInput name="ti" prefill="hi"/>
+    <codeEditor name="ce" prefill="hi"/>
+    <updateValue name="uv" target="${target}" newValue="bye now"/>
+    `,
+                    ["uv"],
+                    ["t", "ti", "ce"],
+                );
+                const name = target.slice(1).split(".")[0];
+                // an input's `immediateValue` is what is typed, not yet
+                // entered as its `value`
+                const entered = target !== "$ti.immediateValue";
+                const expected = ["t", "ti", "ce"].map((n) =>
+                    n === name && entered ? "bye now" : "hi",
+                );
+                expect(r.values, target).eqls(expected);
+                expect(r.errors, target).eqls([]);
+                if (name === "ti") {
+                    const ti =
+                        r.stateVariables[await r.resolvePathToNodeIdx("ti")]
+                            .stateValues;
+                    expect(ti.immediateValue, target).eq("bye now");
+                    expect(ti.numWords, target).eq(entered ? 2 : 1);
+                }
+            }
+        });
+
+        it("a number, a math and a property keep working", async () => {
+            const r = await run(
+                `
+    <number name="n">1</number>
+    <math name="m">x</math>
+    <point name="P">(1,2)</point>
+    <updateValue name="u1" target="$n" newValue="$n+1"/>
+    <updateValue name="u2" target="$m" newValue="$m+y"/>
+    <updateValue name="u3" target="$P.x" newValue="5"/>
+    `,
+                ["u1", "u2", "u3"],
+                ["n", "m"],
+            );
+            expect(r.values).eqls([2, ["+", "x", "y"]]);
+            const P =
+                r.stateVariables[await r.resolvePathToNodeIdx("P")].stateValues;
+            expect(P.xs.map((x: any) => x.tree)).eqls([5, 2]);
+            expect(r.errors).eqls([]);
+        });
+
+        it("a label, its own and a point's", async () => {
+            const r = await run(
+                `
+    <label name="l">Hello</label>
+    <point name="P"><label>A</label></point>
+    <updateValue name="u1" target="$l" newValue="Bye now"/>
+    <updateValue name="u2" target="$P.label" newValue="B c"/>
+    `,
+                ["u1", "u2"],
+                ["l"],
+            );
+            expect(r.values).eqls(["Bye now"]);
+            expect(
+                r.stateVariables[await r.resolvePathToNodeIdx("P")].stateValues
+                    .label,
+            ).eq("B c");
+            expect(r.errors).eqls([]);
+        });
+
+        it("a math read into a text target is its text", async () => {
+            const r = await run(
+                `
+    <math name="m">x^2</math>
+    <text name="t">hi</text>
+    <updateValue name="uv" target="$t" newValue="$m"/>
+    `,
+                ["uv"],
+                ["t"],
+            );
+            expect(r.values).eqls(["x²"]);
+            expect(r.errors).eqls([]);
+        });
+
+        it("true on a number target is a type mix, a blank", async () => {
+            const r = await run(
+                `
+    <number name="n">1</number>
+    <number name="n2">1</number>
+    <boolean name="b">true</boolean>
+    <updateValue name="u1" target="$n" newValue="true"/>
+    <updateValue name="u2" target="$n2" newValue="$b"/>
+    `,
+                ["u1", "u2"],
+                ["n", "n2"],
+            );
+            expect(r.values).eqls([NaN, NaN]);
+            expect(r.warnings).eqls(["doenet-w0203", "doenet-w0203"]);
+        });
+
+        it("a written type that agrees is allowed; one that disagrees is an error and ignored", async () => {
+            const r = await run(
+                `
+    <boolean name="b">false</boolean>
+    <number name="n">1</number>
+    <math name="m">1</math>
+    <text name="t">a</text>
+    <updateValue name="u1" target="$b" newValue="true" type="boolean"/>
+    <updateValue name="u2" target="$n" newValue="1+1" type="math"/>
+    <updateValue name="u3" target="$m" newValue="x+y" type="number"/>
+    <updateValue name="u4" target="$t" newValue="b c" type="Text"/>
+    <updateValue name="u5" target="$t" newValue="d e" type="math"/>
+    <updateValue name="u6" target="$t" newValue="f g" type="banana"/>
+    `,
+                ["u1", "u2", "u3", "u4"],
+                ["b", "n", "m", "t"],
+            );
+            // a number and a math agree, and the target's type is used
+            expect(r.values).eqls([true, 2, ["+", "x", "y"], "b c"]);
+            expect(r.errors).eqls(["doenet-e0096", "doenet-e0096"]);
+
+            const r2 = await run(
+                `
+    <text name="t">a</text>
+    <updateValue name="u5" target="$t" newValue="d e" type="math"/>
+    `,
+                ["u5"],
+                ["t"],
+            );
+            expect(r2.values).eqls(["d e"]);
+        });
+
+        it("targets of two types are an error at load, and change nothing", async () => {
+            const r = await run(
+                `
+    <booleanInput name="bi"/>
+    <conditionalContent name="cc">
+      <case condition="$bi"><number name="n">1</number></case>
+      <else><boolean name="b">false</boolean></else>
+    </conditionalContent>
+    <updateValue name="uv" target="$cc" newValue="true"/>
+    `,
+                ["uv"],
+                ["cc.b"],
+            );
+            expect(r.values).eqls([false]);
+            expect(r.errors).eqls(["doenet-e0097"]);
+        });
+
+        it("cases and options of one type decide it", async () => {
+            const r = await run(
+                `
+    <booleanInput name="bi" prefill="true"/>
+    <conditionalContent name="cc">
+      <case condition="$bi"><boolean name="b">false</boolean></case>
+      <else><boolean name="c">false</boolean></else>
+    </conditionalContent>
+    <select name="s"><option><text name="t">a</text></option></select>
+    <updateValue name="u1" target="$cc" newValue="true"/>
+    <updateValue name="u2" target="$s" newValue="b c"/>
+    `,
+                ["u1", "u2"],
+                ["cc.b", "s.t"],
+            );
+            expect(r.values).eqls([true, "b c"]);
+            expect(r.errors).eqls([]);
+        });
+
+        it("through a wrapper, an iteration and a list", async () => {
+            const r = await run(
+                `
+    <group name="g"><boolean name="b1">false</boolean></group>
+    <repeat name="r" for="1 2" valueName="v"><boolean name="b">false</boolean></repeat>
+    <booleanList name="bl">false false</booleanList>
+    <textList name="tl">a b</textList>
+    <updateValue name="u1" target="$g" newValue="true"/>
+    <updateValue name="u2" target="$r[1]" newValue="true"/>
+    <updateValue name="u3" target="$r[2].b" newValue="true"/>
+    <updateValue name="u4" target="$bl" newValue="true"/>
+    <updateValue name="u5" target="$tl[2]" newValue="c d"/>
+    `,
+                ["u1", "u2", "u3", "u4", "u5"],
+                ["b1", "r[1].b", "r[2].b"],
+            );
+            expect(r.values).eqls([true, true, true]);
+            const lists = (name: string) =>
+                r
+                    .resolvePathToNodeIdx(name)
+                    .then((idx: number) => r.stateVariables[idx].stateValues);
+            expect((await lists("bl")).booleans).eqls([true, true]);
+            expect((await lists("tl")).texts).eqls(["a", "c d"]);
+            expect(r.errors).eqls([]);
+        });
     });
 
     describe("a target reaches the component a wrapper stands for, and an item by index (#2598 items 1 and 2, D59)", () => {
