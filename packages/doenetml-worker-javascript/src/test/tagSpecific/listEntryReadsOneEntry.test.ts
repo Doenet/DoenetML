@@ -262,6 +262,97 @@ describe("An array property after an index into a list @group4", async () => {
         expect(sampled.reduce((a, b) => a + b, 0)).eq(5);
     });
 
+    it("a row, a column or an entry of the entry read as a matrix, as of the entry written alone (#2699)", async () => {
+        const properties = [
+            "matrix[1]",
+            "matrix[2]",
+            "matrix[3]",
+            "matrix[2][1]",
+            "matrix[1][3]",
+            "columns[2]",
+            "rows[1]",
+        ];
+        for (const value of [
+            "3",
+            "(3,4)",
+            "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}",
+        ]) {
+            for (const property of properties) {
+                const entry = await textsOf(
+                    `<mathList name="g"><math>1</math><math format="latex">${value}</math></mathList><p name="a">$g[2].${property}</p>`,
+                    ["a"],
+                );
+                const alone = await textsOf(
+                    `<math name="w" format="latex">${value}</math><p name="a">$w.${property}</p>`,
+                    ["a"],
+                );
+                expect(await entry.texts(), `${value} ${property}`).eqls(
+                    await alone.texts(),
+                );
+                expect(entry.warnings, `${value} ${property}`).eqls(
+                    alone.warnings,
+                );
+            }
+        }
+    });
+
+    it("a row or an entry of the entry read as a matrix is read only", async () => {
+        // unlike the same property of a `<math>` written alone, which an
+        // input bound to it changes; each value is of the property's shape
+        const matrix = "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}";
+        for (const [property, latex] of [
+            ["matrix[1][1]", "9"],
+            ["matrix[1]", "\\begin{bmatrix}9&8\\end{bmatrix}"],
+            ["matrix", "\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}"],
+        ]) {
+            for (const [doenetML, changes] of [
+                [
+                    `<mathList name="g"><math>1</math><math format="latex">${matrix}</math></mathList>
+<mathInput name="mi" bindValueTo="$g[2].${property}"/>
+<p name="p">$g</p>`,
+                    false,
+                ],
+                [
+                    `<math name="g" format="latex">${matrix}</math>
+<mathInput name="mi" bindValueTo="$g.${property}"/>
+<p name="p">$g</p>`,
+                    true,
+                ],
+            ] as const) {
+                const { core, resolvePathToNodeIdx, texts, errors } =
+                    await textsOf(doenetML, ["p", "mi"]);
+                expect(errors, property).eqls([]);
+                const before = await texts();
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                const after = await texts();
+                if (changes) {
+                    expect(after.p, property).not.eq(before.p);
+                } else {
+                    expect(after, property).eqls(before);
+                }
+            }
+        }
+    });
+
+    it("a property the entry doesn't have names nothing, as on the entry written alone (#2699)", async () => {
+        for (const property of ["xs", "Text", "nothing"]) {
+            const entry = await textsOf(
+                `<mathList name="g"><math>1</math><math>3</math></mathList><p name="a">$g[2].${property}</p>`,
+                ["a"],
+            );
+            const alone = await textsOf(
+                `<math name="w">3</math><p name="a">$w.${property}</p>`,
+                ["a"],
+            );
+            expect(await entry.texts(), property).eqls(await alone.texts());
+            expect(entry.warnings, property).eqls(alone.warnings);
+        }
+    });
+
     it("an index after a property that is not an array names nothing, as for a point (B18)", async () => {
         for (const property of ["coords[1]", "xs[0]", "xs[2]", "coords"]) {
             const entry = await textsOf(
@@ -274,6 +365,81 @@ describe("An array property after an index into a list @group4", async () => {
             );
             expect(await entry.texts(), property).eqls(await alone.texts());
             expect(entry.warnings, property).eqls(alone.warnings);
+        }
+    });
+});
+
+/**
+ * The entries an index decides at load, beyond #2696 (Doenet/DoenetML#2699):
+ * a `<textList>` or `<booleanList>` holding a `<sequence>` is held to D79 as
+ * a `<mathList>` is, a reference to a property is counted by the type of its
+ * value (TYPE-3), and an index not written as a number into a list is one
+ * entry of it.
+ */
+describe("Entries counted at load, and lists holding a list @group4", async () => {
+    it("an entry beside a sequence may read a piece of text before it, in each list", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathInput name="mi" prefill="2"/>
+<textList name="t">a <text>$t[1]</text> <sequence type="letters" length="$mi"/></textList>
+<numberList name="n">3 <number>$n[1]+1</number><sequence length="$mi"/></numberList>
+<p name="pt">$t</p><p name="pn">$n</p>`,
+            ["pt", "pn"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ pt: "a, a, a, b", pn: "3, 4, 1, 2" });
+        for (const latex of ["3", "0"]) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+        }
+        expect(await texts()).eqls({ pt: "a, a", pn: "3, 4" });
+    });
+
+    it("a reference to a property is one entry, of its type", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors, warnings } =
+            await textsOf(
+                `<mathInput name="mi" prefill="3"/>
+<point name="P">($mi, 4)</point>
+<numberList name="L">$P.x <number>$L[1]+1</number></numberList>
+<text name="s">hi</text>
+<textList name="T">$s.value <text>$T[1]</text></textList>
+<p name="p">$L</p><p name="q">$T</p>`,
+                ["p", "q"],
+            );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect(await texts()).eqls({ p: "3, 4", q: "hi, hi" });
+        await updateMathInputValue({
+            latex: "7",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "7, 8", q: "hi, hi" });
+    });
+
+    it("an index not written as a number is one entry of the list", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathInput name="mi" prefill="1"/>
+<numberList name="o">5 6</numberList>
+<numberList name="L">$o[$mi] <number>$L[1]+1</number></numberList>
+<p name="p">$L</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "5, 6" });
+        for (const [latex, p] of [
+            ["2", "6, 7"],
+            ["5", "＿, ＿"],
+            ["1", "5, 6"],
+        ]) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await texts(), latex).eqls({ p });
         }
     });
 });

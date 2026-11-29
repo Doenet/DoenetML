@@ -4408,6 +4408,43 @@ async function diagnosticForUnusedIndex({
         });
     }
 
+    // A property after an entry of a list that the entry's type does not
+    // have (`$g[2].xs` of a `<mathList>`) names nothing, as the same property
+    // of a component of that type does (`$w.xs` of a `<math>`,
+    // `doenet-w0104`), not an index left over (D59, Doenet/DoenetML#2699
+    // item 6).
+    const entryType = sourceClass?.listEntryComponentType;
+    const unresolvedPath = await component.stateValues.unresolvedPath;
+    const propName = unresolvedPath?.[1]?.name;
+    if (
+        entryType !== undefined &&
+        unresolvedPath.length === 2 &&
+        unresolvedPath[0].name === "" &&
+        unresolvedPath[0].index?.length === 1 &&
+        propName &&
+        !typeHasProperty({
+            componentType: entryType,
+            propName,
+            componentInfoObjects,
+        })
+    ) {
+        return codedDiagnostic({
+            type: "warning",
+            code: "doenet-w0104",
+            args: {
+                reference,
+                ...suggestionArgs(
+                    referenceWithPropertyCase({
+                        reference,
+                        propName,
+                        componentTypes: [entryType],
+                        componentInfoObjects,
+                    }),
+                ),
+            },
+        });
+    }
+
     return codedDiagnostic({
         type: "warning",
         code: "doenet-w0180",
