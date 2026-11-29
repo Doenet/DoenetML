@@ -7,6 +7,7 @@ import {
     updateMathInputValue,
 } from "../utils/actions";
 import { censusOfCore } from "../perf/census";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -775,14 +776,20 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             ]);
         });
 
-        it("a write to a text literal that is not text is ignored", async () => {
+        it("a write to a text literal is a text", async () => {
+            // `newValue` is read as the target's type (D54): `type="number"`
+            // disagrees, an error at load, and is ignored, so `5` is written
+            // as a text.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <textInput name="ti" prefill="abc" />
     <updateValue name="u1" target="$ti.prefill" newValue="5" type="number" />
-    <updateValue name="u2" target="$ti.prefill" newValue="zz" type="text" />
+    <updateValue name="u2" target="$ti.prefill" newValue="zz" />
     `,
             });
+            expect(
+                getDiagnosticsByType(core).errors.map((e: any) => e.code),
+            ).eqls(["doenet-e0096"]);
             const prefill = async () =>
                 (await core.returnAllStateVariables(false, true))[
                     await resolvePathToNodeIdx("ti")
@@ -794,11 +801,11 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     args: {},
                 });
             await update("u1");
-            expect(await prefill()).eq("abc");
+            expect(await prefill()).eq("5");
             await update("u2");
             expect(await prefill()).eq("zz");
             await update("u1");
-            expect(await prefill()).eq("zz");
+            expect(await prefill()).eq("5");
         });
 
         it("an unlinked copy of a variable takes the literal attributes it shadows, with a write", async () => {

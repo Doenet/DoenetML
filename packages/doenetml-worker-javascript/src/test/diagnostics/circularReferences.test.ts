@@ -1246,10 +1246,12 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             ["doenet-e0005 1:22-25", "doenet-e0005 1:68-73"],
         ],
         // A list with a child that may be a list (a `<sequence>`, a list,
-        // a reference to one) reads every child's value to find any entry
-        // when the document runs, so an index into it reads the whole list.
-        // Found at load: else, past the end while the sequence was empty,
-        // the document stopped once the sequence grew.
+        // a reference to one) reads every child's value to find an entry
+        // that is a component when the document runs, so an index into it
+        // reads the whole list unless it surely names a piece of text
+        // (Doenet/DoenetML#2699 item 1). Found at load: else, past the end
+        // while the sequence was empty, the document stopped once the
+        // sequence grew.
         [
             "D79",
             "a number in a number list reading the entry before it, beside a sequence",
@@ -3525,4 +3527,117 @@ describe("A point read where a value is read, in its own label through an extend
             "(1, 2)",
         ]);
     });
+});
+
+/**
+ * An index into a list holding a list (a `<sequence>`, a reference to a
+ * list), and the entries counted at load (Doenet/DoenetML#2699 items 1–2),
+ * found by the load check itself: with the run time's backstop off (D57), a
+ * cycle it missed would stop the document.
+ */
+describe("An index into a list holding a list, decided at load @group2", async () => {
+    async function loadChecked(doenetML: string) {
+        const backstopWas = setLoadCycleBackstop(false);
+        try {
+            return await errorsAndRest(doenetML);
+        } finally {
+            setLoadCycleBackstop(backstopWas);
+        }
+    }
+
+    const cycles: [string, string, string[]][] = [
+        [
+            "a text in a text list reading the entry a sequence after it gives, while the sequence is empty (#2699 item 1)",
+            '<mathInput name="k" prefill="0"/><textList name="t">a <text>$t[3]</text> <sequence type="letters" length="$k"/></textList>',
+            ["doenet-e0005 1:61-66"],
+        ],
+        [
+            "a text in a text list reading the text before it, beside a sequence",
+            '<textList name="t"><text>a</text><text>$t[1]</text><sequence type="letters" length="2"/></textList>',
+            ["doenet-e0005 1:40-45"],
+        ],
+        [
+            "a boolean in a boolean list reading itself, before a reference to a list",
+            '<booleanList name="b">true <boolean>$b[2]</boolean> $o</booleanList><booleanList name="o">false</booleanList>',
+            ["doenet-e0005 1:37-42"],
+        ],
+        [
+            "a number in a number list reading the entry before it, beside a sequence",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
+            ["doenet-e0005 1:48-53"],
+        ],
+        [
+            "a number in a number list reading the entry after a math, beside a sequence",
+            '<numberList name="l"><math>3</math> 4 <number>$l[2]+1</number><sequence length="2"/></numberList>',
+            ["doenet-e0005 1:47-52"],
+        ],
+        [
+            "an index not written as a number, in an entry of its own list, reading the entry after it (the list places that entry only once the index is known)",
+            '<numberList name="o">5 6</numberList><numberList name="l">$o[$l[2]] 2</numberList>',
+            ["doenet-e0005 1:62-67"],
+        ],
+        [
+            "an index not written as a number, in an entry of a text list, read by an index into that list",
+            '<textList name="o">a b</textList><textList name="l">$o[$n] 2</textList><number name="n">$l[2]</number>',
+            ["doenet-e0005 1:56-58", "doenet-e0005 1:89-94"],
+        ],
+        [
+            "a math input's prefill reading an entry of a text list holding a sequence, whose first entry reads the input",
+            '<textList name="t"><text>$mi</text> <sequence type="letters" length="2"/></textList><mathInput name="mi" prefill="$t[2]"/>',
+            ["doenet-e0005 1:26-29", "doenet-e0005 1:115-120"],
+        ],
+    ];
+    for (const [description, doenetML, expected] of cycles) {
+        it(`${description} is an error at load`, async () => {
+            const { errors, rest } = await loadChecked(doenetML);
+            expect(errors).eqls(expected);
+            expect(rest).eq("rest");
+        });
+    }
+
+    const notCycles: [string, string][] = [
+        [
+            "a text in a text list reading a piece of text before it, beside a sequence (#2699 item 1)",
+            '<mathInput name="k" prefill="0"/><textList name="t">a <text>$t[1]</text> <sequence type="letters" length="$k"/></textList>',
+        ],
+        [
+            "a number in a number list reading a piece of text after a number, beside a sequence",
+            '<numberList name="l"><number>3</number> 4 <number>$l[2]+1</number> <sequence length="2"/></numberList>',
+        ],
+        [
+            "a number in a number list reading a piece of text before a sequence, after it",
+            '<numberList name="l">4 <sequence length="2"/> 7 <number>$l[1]</number></numberList>',
+        ],
+        [
+            "a number in a number list reading the entry a reference to a property gives (#2699 item 2)",
+            '<point name="P">(3,4)</point><numberList name="l">$P.x <number>$l[1]+1</number></numberList>',
+        ],
+        [
+            "a number in a number list reading the entry an index not written as a number gives (#2699 item 2)",
+            '<number name="i">1</number><numberList name="o">5 6</numberList><numberList name="l">$o[$i] <number>$l[1]+1</number></numberList>',
+        ],
+        [
+            "an entry after an index not written as a number, whose list reads that entry",
+            '<number name="i">1</number><numberList name="o"><number>$l[2]</number></numberList><numberList name="l">$o[$i] 2</numberList>',
+        ],
+        [
+            "a text reading an entry of a text list by an index not written as a number, the entry it names not reading the text",
+            '<textList name="t"><text>$x</text> b</textList><text name="x">$t[$n]</text><number name="n">2</number>',
+        ],
+        [
+            "a boolean reading an entry of a boolean list by an index not written as a number, the entry it names not reading the boolean",
+            '<booleanList name="b"><boolean>$x</boolean> true</booleanList><boolean name="x">$b[$n] and true</boolean><number name="n">2</number>',
+        ],
+        [
+            "a text in a text list reading an entry by an index not written as a number",
+            '<textList name="t">a <text>$t[$n]</text></textList><number name="n">1</number>',
+        ],
+    ];
+    for (const [description, doenetML] of notCycles) {
+        it(`${description} is not a cycle`, async () => {
+            const { errors, rest } = await loadChecked(doenetML);
+            expect(errors).eqls([]);
+            expect(rest).eq("rest");
+        });
+    }
 });
