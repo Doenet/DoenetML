@@ -296,6 +296,27 @@ describe("An array property after an index into a list @group4", async () => {
         }
     });
 
+    it("a row or an entry of the entry read as a matrix is read only", async () => {
+        // unlike `$w.matrix[1][1]` of a `<math>` written alone, which an
+        // input bound to it changes
+        for (const property of ["matrix[1][1]", "matrix[1]", "matrix"]) {
+            const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+                `<mathList name="g"><math>1</math><math format="latex">\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}</math></mathList>
+<mathInput name="mi" bindValueTo="$g[2].${property}"/>
+<p name="p">$g</p>`,
+                ["p", "mi"],
+            );
+            expect(errors, property).eqls([]);
+            const before = await texts();
+            await updateMathInputValue({
+                latex: "9",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await texts(), property).eqls(before);
+        }
+    });
+
     it("a property the entry doesn't have names nothing, as on the entry written alone (#2699)", async () => {
         for (const property of ["xs", "Text", "nothing"]) {
             const entry = await textsOf(

@@ -128,9 +128,10 @@ ones before it. Two entries that each read the other depend on each other, which
 is an error.
 
 In a list that also holds a `<sequence>{:dn}` or another list, an entry can read
-only an entry typed as text, such as the `3` in
+a number written directly in the list, outside any tag, such as the `3` in
 `<numberList name="l">3 <number>$l[1]+1</number> <sequence length="2"/></numberList>{:dn}`,
-and only when each tag before that text gives one entry.
+when each tag before that number is a `<number>{:dn}`. An entry written as a tag,
+such as `<number>3</number>{:dn}`, can't be read by another entry of that list.
 
 
 
