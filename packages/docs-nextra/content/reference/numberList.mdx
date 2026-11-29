@@ -127,6 +127,11 @@ An entry can read another entry of the same list, as each entry here reads the
 ones before it. Two entries that each read the other depend on each other, which
 is an error.
 
+In a list that also holds a `<sequence>{:dn}` or another list, an entry can read
+only an entry typed as text, such as the `3` in
+`<numberList name="l">3 <number>$l[1]+1</number> <sequence length="2"/></numberList>{:dn}`,
+and only when each tag before that text gives one entry.
+
 
 
 ## Attribute Examples

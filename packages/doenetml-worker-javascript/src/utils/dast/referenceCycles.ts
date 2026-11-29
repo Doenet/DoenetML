@@ -28,8 +28,8 @@
  *     or `copy`, one that merges math lists, or, in one with a child that
  *     may be a list, an entry not surely a piece of text, which reads every
  *     child when it runs) to the whole list, but for an index into a
- *     `<textList>` or a `<booleanList>` not written as one number outside
- *     the list's own children (`$t[$n]` in a `<text>`), which reads one
+ *     `<textList>` or a `<booleanList>` not written as one number and not
+ *     itself a child of the list (`$t[$n]` in a `<text>`), which reads one
  *     entry when it runs, so is no edge;
  *   - a property that the tag named makes from what is written in it
  *     (`PROPERTIES_READ`: the `value` of a `<number>`, the `text` of a `<p>`),
@@ -2033,9 +2033,11 @@ export function breakReferenceCycles({
                 // for the `<textList>` index below. An
                 // index into a `<textList>` or `<booleanList>` is held to the
                 // same rule as one into a `<mathList>`: one in an entry of
-                // its own (`<text>$t[3]</text>`) naming an entry at or after
-                // a `<sequence>` reads every child when the document runs,
-                // so it is a cycle there too (Doenet/DoenetML#2699 item 1).
+                // its own (`<text>$t[3]</text>`), in a list holding a
+                // `<sequence>`, reads every child when the document runs
+                // unless it names a piece of text before the sequence, after
+                // children each one entry, so it is a cycle there too
+                // (Doenet/DoenetML#2699 item 1).
                 const oneLiteralIndex =
                     literal && path.length === 1 && path[0].index.length === 1;
                 const entryEdges = oneLiteralIndex
@@ -2055,8 +2057,8 @@ export function breakReferenceCycles({
                     parentOf.get(from.componentIdx) !== target
                 ) {
                     // An index into a `<textList>` or `<booleanList>` not
-                    // written as one number (`$t[$n]`, `$t[2][1]`), outside
-                    // the list's own children, reads one entry when the
+                    // written as one number (`$t[$n]`, `$t[2][1]`), and not
+                    // itself a child of the list, reads one entry when the
                     // document runs, so `<text name="x">$t[$n]</text>` is
                     // valid beside `<textList name="t"><text>$x</text>
                     // b</textList>` when `n` is 2. Which entry is decided only
