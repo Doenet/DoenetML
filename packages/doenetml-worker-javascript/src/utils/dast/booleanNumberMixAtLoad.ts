@@ -75,7 +75,7 @@ import { codedDiagnostic } from "../diagnostics";
 import { documentReferents } from "./valueReferences";
 import { itemReader } from "./reorderedItemsAtLoad";
 import { unwrapSource } from "./convertNormalizedDast";
-import { literalText } from "./choiceErrorsAtLoad";
+import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { buildParsedExpression } from "../booleanLogic";
 import me from "math-expressions";
@@ -481,15 +481,20 @@ export function checkBooleanNumberMixAtLoad({
         // Through a composite, or a reference to one (`$cc`, `$g`, `$s`,
         // `$r[1]`), what it shows, when that is always one component of
         // one tag, read as `summaryOf` reads a boolean–number mix there
-        // (#2677 item 1).
-        const shown = isComposite(child)
-            ? summaryOf(indexedComposite(child) ?? child)
-            : undefined;
+        // (#2677 item 1). What may show several (`$r` of a repeat, `$s` of
+        // a select of two picks) is not: the property the message suggests
+        // (`$r.slope`) doesn't reach into its items (`doenet-w0200`).
+        if (!isComposite(child)) {
+            return undefined;
+        }
+        const indexed = indexedComposite(child);
+        const shown = summaryOf(indexed ?? child);
         if (
             shown === undefined ||
             shown === "none" ||
             !allClasses[shown.tag] ||
-            !standsInAsValueOnly(shown.tag, componentInfoObjects)
+            !standsInAsValueOnly(shown.tag, componentInfoObjects) ||
+            !(indexed ? eachPartShowsAtMostOne(indexed) : showsAtMostOne(child))
         ) {
             return undefined;
         }
@@ -497,6 +502,130 @@ export function checkBooleanNumberMixAtLoad({
             type: shown.tag,
             standsInAs: adapterTypesOf(shown.tag, componentInfoObjects),
         };
+    }
+
+    const atMostOneCache = new Map<number, boolean>();
+    const readingAtMostOne = new Set<number>();
+
+    /**
+     * Whether `component` shows at most one component, whatever case or
+     * pick is shown: a `<group>`, a `<conditionalContent>` and a select of
+     * one pick each showing at most one, or a reference to one, but not a
+     * repeat, a `<sort>` or a `<shuffle>`, which are collections, nor a
+     * select whose `numToSelect` may be more than one.
+     */
+    function showsAtMostOne(component: SerializedComponent): boolean {
+        const idx = component.componentIdx;
+        const cached = atMostOneCache.get(idx);
+        if (cached !== undefined) {
+            return cached;
+        }
+        if (readingAtMostOne.has(idx)) {
+            // a cycle, an error of its own at load
+            return false;
+        }
+        readingAtMostOne.add(idx);
+        const result = readShowsAtMostOne(component);
+        readingAtMostOne.delete(idx);
+        atMostOneCache.set(idx, result);
+        return result;
+    }
+    function readShowsAtMostOne(component: SerializedComponent): boolean {
+        const type = component.componentType;
+        if (type === "_copy") {
+            const target = plainReferent(component);
+            if (target !== undefined) {
+                return showsAtMostOne(target);
+            }
+            const indexed = indexedComposite(component);
+            return indexed !== undefined
+                ? eachPartShowsAtMostOne(indexed)
+                : itemsAtMostOne(component);
+        }
+        if (component.extending !== undefined) {
+            return itemsAtMostOne(component);
+        }
+        if (type === "group" || type === "conditionalContent") {
+            return eachPartShowsAtMostOne(component);
+        }
+        if (type === "select") {
+            const numToSelect = attributeOf(component, "numToSelect");
+            return (
+                (numToSelect === undefined ||
+                    literalText(numToSelect) === "1") &&
+                eachPartShowsAtMostOne(component)
+            );
+        }
+        if (READ_HERE.has(type)) {
+            // a repeat, a `<sort>` or a `<shuffle>`: a collection
+            return false;
+        }
+        return itemsAtMostOne(component);
+    }
+
+    /**
+     * Whether each part of the composite `component` shows at most one
+     * component: each case or option of a `<conditionalContent>` or
+     * `<select>`, the template of a repeat (one iteration), and the
+     * children of a `<group>` together, or each item of a `<sort>` or
+     * `<shuffle>` (one entry).
+     */
+    function eachPartShowsAtMostOne(component: SerializedComponent): boolean {
+        const children = component.children ?? [];
+        switch (component.componentType) {
+            case "group":
+            case "repeat":
+            case "repeatForSequence":
+                return wrapperShowsAtMostOne(children);
+            case "select":
+            case "conditionalContent":
+                return children.every(
+                    (part) =>
+                        typeof part !== "object" ||
+                        wrapperShowsAtMostOne(
+                            withoutSugarGroup(part.children ?? []),
+                        ),
+                );
+            default:
+                return children.every(
+                    (child) =>
+                        typeof child !== "object" || showsAtMostOne(child),
+                );
+        }
+    }
+
+    /** Whether a wrapper holding `children` shows at most one component. */
+    function wrapperShowsAtMostOne(
+        children: (SerializedComponent | string)[],
+    ): boolean {
+        const held = children.filter((child) =>
+            typeof child === "string"
+                ? child.trim() !== ""
+                : child.componentType !== "setup" &&
+                  child.componentType !== "_repeatSetup",
+        );
+        if (held.length > 1) {
+            return false;
+        }
+        const [only] = held;
+        return (
+            only === undefined ||
+            typeof only === "string" ||
+            showsAtMostOne(only)
+        );
+    }
+
+    /** Whether `component`, read by `itemReader`, is at most one item of one. */
+    function itemsAtMostOne(component: SerializedComponent): boolean {
+        const { items, unknown } = reader.itemsOfChildren(
+            [component],
+            new Set(),
+        );
+        return (
+            !unknown &&
+            items.length <= 1 &&
+            items.every((item) => item.kind === "one")
+        );
     }
 
     /**

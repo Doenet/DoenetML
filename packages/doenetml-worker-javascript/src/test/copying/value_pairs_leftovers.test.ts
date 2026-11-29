@@ -138,6 +138,17 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
         expect(await d.stateValue("b", "valueMissing")).eq(true);
     });
 
+    it("a composite that may show several components is not judged as a stand-in, since a property after it reaches into none", async () => {
+        const d = await load(
+            `<repeat name="r" for="1 2">${LINE}</repeat><number name="n">$r</number>
+<select name="s" numToSelect="2"><option>${LINE}</option><option>${LINE}</option></select><number name="n2">$s</number>
+<group name="g"><repeat for="1">${LINE}</repeat></group><number name="n3">$g</number>`,
+        );
+        expect(d.diagnostics()).eqls([]);
+        // the silent `NaN` it was (no one property to suggest)
+        expect(await d.stateValue("n", "value")).eqls(NaN);
+    });
+
     it("a composite showing values, or components of several tags, is not judged as a stand-in", async () => {
         const d = await load(
             `<group name="g"><math>2</math></group><number name="n">$g</number>
