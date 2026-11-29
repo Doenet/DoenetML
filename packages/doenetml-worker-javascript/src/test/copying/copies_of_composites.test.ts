@@ -502,7 +502,9 @@ describe("Children a copy or extend does not use @group3", () => {
 <curve name="f"><function>x^2</function></curve>
 <curve name="fc" copy="$f"><bezierControls/></curve>
 <function name="g">x^3</function>
-<curve name="cr" copy="$c">$g</curve></graph>`,
+<curve name="cr" copy="$c">$g</curve>
+<curve name="b" through="(1,2) (3,4)"><bezierControls>(1,0) (0,1)</bezierControls></curve>
+<curve name="bf" copy="$b"><function>x</function></curve></graph>`,
         );
         expect(errors).eqls([]);
         // A reference is matched as what it names (`referenceType`): `$g`
@@ -511,10 +513,21 @@ describe("Children a copy or extend does not use @group3", () => {
             ["doenet-w0190", 2],
             ["doenet-w0190", 4],
             ["doenet-w0190", 6],
+            ["doenet-w0190", 8],
         ]);
         expect((await sv("cc")).curveType).eq("bezier");
         expect((await sv("cr")).curveType).eq("bezier");
         expect((await sv("fc")).curveType).eq("function");
+        // An ignored child makes no value, so it replaces none of the
+        // source's content (D78 decision 2): `fc` is still x², and `bf`
+        // keeps its source's bezier controls.
+        expect((await sv("fc")).fs[0](2)).eq(4);
+        expect((await sv("bf")).haveBezierControls).eq(true);
+        const trees = (vectors: any[][][]) =>
+            vectors.map((point) => point.map((v) => v.map((x) => x.tree)));
+        expect(trees((await sv("bf")).controlVectors)).eqls(
+            trees((await sv("b")).controlVectors),
+        );
     });
 
     it("an orbital diagram copy's diagram applies", async () => {

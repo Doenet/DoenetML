@@ -88,7 +88,9 @@ from another and then changes on its own, use `copy` or `copyWithState`.
   A `<label>{:dn}`, `<shortDescription>{:dn}` or `<description>{:dn}` written
   there replaces only `x`'s label or description, and keeps its content. A
   constraint, such as `<constrainToGrid/>{:dn}` in a copy of a point, is added
-  to `x`'s, and the point keeps `x`'s coordinates.
+  to `x`'s, and the point keeps `x`'s coordinates. A child the copy ignores,
+  with a warning, such as a `<bezierControls>{:dn}` in a copy of a curve with no
+  `through` points, leaves `x`'s content.
   Children written inside a copy of a container, such as a `<p>{:dn}` or a
   `<section>{:dn}`, are added after `x`'s.
   It starts as written content does: an input starts at its

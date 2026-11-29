@@ -10854,7 +10854,10 @@ export function addChildrenFromComposite({
     }
 
     // On a copy of a value or an object, the children written that make its
-    // value are its content in place of the source's (D78 decision 2).
+    // value are its content in place of the source's (D78 decision 2). What
+    // it had from its source is kept (`fromSource`), for a written child it
+    // ignores makes no value, and replaces none (below).
+    let fromSource;
     if (
         !link &&
         copyChildrenReplaceContent(repl.componentType, componentInfoObjects) &&
@@ -10867,8 +10870,14 @@ export function addChildrenFromComposite({
                   !isBesideContent(child, componentInfoObjects, components),
         )
     ) {
+        fromSource = {
+            children: repl.children,
+            attributes: repl.attributes && { ...repl.attributes },
+            state: repl.state && { ...repl.state },
+        };
         replaceContentOfCopy(repl, componentInfoObjects, components);
     }
+    let setBySugar = false;
 
     // The children as written, before the sugar, which may add one of its
     // own (a `<matrixInput>`'s grid) that its source already has.
@@ -10906,7 +10915,7 @@ export function addChildrenFromComposite({
         const sugared = sugarResult.components[0];
         if (sugared.componentType === repl.componentType) {
             newChildren = sugared.children;
-            const setBySugar = Object.keys(sugared.attributes).some(
+            setBySugar = Object.keys(sugared.attributes).some(
                 (attrName) =>
                     sugared.attributes[attrName] !==
                     repl.attributes?.[attrName],
@@ -11012,6 +11021,24 @@ export function addChildrenFromComposite({
     }
     if (ignored.size > 0) {
         newChildren = newChildren.filter((child) => !ignored.has(child));
+    }
+
+    // If every written child that would make the value is ignored (a
+    // `<bezierControls>` on a copy of a curve with no `through` points), the
+    // copy has its source's content, as the warning says (D78 decision 2).
+    if (
+        fromSource &&
+        !setBySugar &&
+        !newChildren.some((child) =>
+            typeof child === "string"
+                ? child.trim() !== ""
+                : child.componentType !== "_dynamicChildren" &&
+                  !isBesideContent(child, componentInfoObjects, components),
+        )
+    ) {
+        repl.children = fromSource.children;
+        repl.attributes = fromSource.attributes;
+        repl.state = fromSource.state;
     }
 
     repl.children.push(...newChildren);
