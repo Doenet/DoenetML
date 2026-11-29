@@ -19,10 +19,13 @@ are both lists of three entries, and with commas an entry can hold spaces:
 `<mathList>x + 1, y</mathList>{:dn}` is the two entries `x + 1` and `y`.
 The component will default to displaying the list with commas.
 
-A math child whose value is itself a list (`<math>x, y, z</math>{:dn}`) is
-merged into the list: it gives one entry for each of its items, whether it is
-the only child or one of several. A tuple (`<math>(x, y)</math>{:dn}`) is one
-entry.
+Each math child is one entry. A math is one value, so a `<math>{:dn}` child
+written with a comma outside brackets (`<math>x, y, z</math>{:dn}`) is an
+error: write several items in the list itself, as
+`<mathList>x, y, z</mathList>{:dn}`. Commas inside brackets are part of one
+value, so a tuple (`<math>(x, y)</math>{:dn}`) or an interval is one entry. A
+math whose value is a list only when the document runs, such as a
+`<mathInput>{:dn}` given `1, 2`, is one entry too.
 
 <AttrPropDisplay name='mathList'/>
 
@@ -226,7 +229,7 @@ unordered automatically.
   </mathInput>
 </p>
 
-<p><mathList name="mL1" maxNumber="2">$mi1</mathList></p>
+<p><mathList name="mL1" maxNumber="2">$mi1.list</mathList></p>
 <p>$mL1</p>    
 ```
 
@@ -238,25 +241,27 @@ The `maxNumber` attribute imposes a limit on the number of maths that can be sto
 
 ---
 
-### Example: a math whose value is a list
+### Example: each math is one entry
 
 
 ```doenet-example
 <mathList name="mL1">
   <math>a</math>
-  <math>b,c,d</math>
-  <math>e,f</math>
-  <math>g</math>
+  <math>(b, c)</math>
+  <math>d + e</math>
+  f, g
 </mathList>
 
-<p>The third math in the list is: $mL1[3]</p>
+<p>The second math in the list is: $mL1[2]</p>
+<p>The list has $mL1.numComponents entries.</p>
 ```
 
 
 
-A math child whose value is a list gives one entry for each of its items, so
-the list above has the seven entries `a`, `b`, `c`, `d`, `e`, `f`, `g`, and its
-third is `c`.
+Each math child is one entry, and a tuple is one value, so the second entry
+is `(b, c)`. The text `f, g` is split at its commas into two entries, so the
+list has five. Writing `<math>b, c</math>{:dn}` in the list would be an error:
+a math is one value, and several values are written in the list itself.
 
 
 
@@ -273,7 +278,7 @@ third is `c`.
 </p>
   <mathList name="mL1" maxNumber="$n">
     <math>(e^t, cos(t))</math>
-    <math>y, z, f(x), g(y)</math>
+    y, z, f(x), g(y)
     <math functionSymbols="h">h(z)</math>
     <math>4x+2</math>
   </mathList>
@@ -299,7 +304,7 @@ are not properties of the list.
 ```doenet-editor-horiz
   <mathList name="mL1">
     <math>(a, b)</math>
-    <math>c, d, e</math>
+    c, d, e
     <math>f</math>
   </mathList>
 
@@ -311,9 +316,9 @@ are not properties of the list.
 
 The `numComponents` property returns the number of items stored
 in a `<mathList>{:dn}`. The first math in the example above counts as one
-item, because it is a <em>tuple</em> (enclosed by parentheses). The second
-math is a list of three items, which are merged into the list, so it counts
-as three items: the list has five.
+item, because it is a <em>tuple</em> (enclosed by parentheses). The text
+`c, d, e` between the maths is split at its commas into three items, and each
+math is one item, so the list has five.
 
 
 

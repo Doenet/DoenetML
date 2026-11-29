@@ -34,6 +34,13 @@ Separate the entries written as text by **commas** or by **spaces**, as for any
 [list](../concepts/essentialConcepts#lists): if the text has a comma outside
 brackets, commas separate the entries, and otherwise spaces do.
 
+Each component in a list is one entry. A math is one value, so a
+`<math>{:dn}` in a list written with a comma outside brackets
+(`<list><math>1, 2</math></list>{:dn}`) is an error: write several items in
+the list itself, as `<list>1, 2</list>{:dn}`. Commas inside brackets are part
+of one value, so a tuple (`<math>(1, 2)</math>{:dn}`), an interval or a set is
+one entry.
+
 The items of a list are all of one type: a `<list>{:dn}` holding a
 `<point>{:dn}` and a `<text>{:dn}` is an error, as is one holding an
 `<atom>{:dn}` and a `<math>{:dn}`, or a `<p>{:dn}` and a `<math>{:dn}`. All
@@ -228,7 +235,7 @@ The `maxNumber` attribute limits the number of entries kept in the list.
 ```doenet-editor-horiz
 <list name="l">
   <math>(a, b)</math>
-  <math>c, d, e</math>
+  c, d, e
   <math>f</math>
 </list>
 
@@ -239,5 +246,5 @@ The `maxNumber` attribute limits the number of entries kept in the list.
 
 
 The `numItems` property is the number of entries in the list. A tuple is one
-entry, and a math whose value is a list gives one entry for each of its items,
-so this list has five.
+entry, each math is one entry, and the text `c, d, e` is split at its commas
+into three, so this list has five.
