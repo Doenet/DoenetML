@@ -248,6 +248,11 @@ type BranchDeclaration =
           types: string[];
           name: string;
           property?: boolean;
+          /**
+           * Whether the container is reached through an iteration or a copy
+           * on the way (`branchNameOf`), whose types `decide` does not read
+           */
+          reachedThrough?: boolean;
           /** as for `ok` */
           canBeAbsent: boolean;
       }
@@ -3027,21 +3032,47 @@ export function checkTypeChangesAtLoad({
         if (!ref || ref.nodeIdx < 0) {
             return undefined;
         }
-        const path = ref.unresolvedPath ?? [];
-        const indexed = isIndexIntoPicks(path);
-        const first = isIndexIntoPicks(path) ? path[1] : path[0];
+        let path = ref.unresolvedPath ?? [];
+        let indexed = isIndexIntoPicks(path);
+        let first = isIndexIntoPicks(path) ? path[1] : path[0];
         if (typeof first?.name !== "string" || first.name === "") {
             return undefined;
         }
         const placeholder = referents.componentsByIdx.get(ref.nodeIdx);
-        const container =
+        let reachedThrough = false;
+        let container =
             branchContainerAt(ref.nodeIdx, indexed) ??
             (placeholder?.componentType === "_placeholder" &&
             !isIndexIntoPicks(path)
                 ? repeatItemsAsBranches(placeholder)
                 : undefined);
         if (!container) {
-            return undefined;
+            // A container the names reach where the resolver leaves them to
+            // an iteration (`$outer[1].cc.r`) or a copy (`$sec2.cc.r`),
+            // found as for D78.1 (`branchWalker`): the names after it are
+            // held to the rule as after one the reference names.
+            const reached = path.every(
+                (part: any) =>
+                    part.name === "" ||
+                    (typeof part.name === "string" && allNames.has(part.name)),
+            )
+                ? branchWalker(copy.componentIdx, () => false)(
+                      ref.nodeIdx,
+                      path,
+                      new Set(),
+                  )
+                : undefined;
+            if (!reached || reached.parts.length === 0) {
+                return undefined;
+            }
+            container = reached.container;
+            reachedThrough = true;
+            path = reached.parts;
+            indexed = reached.indexed;
+            first = indexed ? path[1] : path[0];
+            if (typeof first?.name !== "string" || first.name === "") {
+                return undefined;
+            }
         }
         const namePath = path.slice(isIndexIntoPicks(path) ? 1 : 0);
         const names = namesOf(namePath);
@@ -3113,7 +3144,9 @@ export function checkTypeChangesAtLoad({
                 name: first.name,
             } as BranchDeclaration;
         }
-        return declared;
+        return reachedThrough && declared.status === "types"
+            ? { ...declared, reachedThrough }
+            : declared;
     }
 
     /**
@@ -3552,6 +3585,37 @@ export function checkTypeChangesAtLoad({
             if (
                 declared.status === "types" &&
                 !declared.property &&
+                declared.reachedThrough &&
+                (isScalarTag(copy) ||
+                    copy.doenetAttributes?.forList !== undefined)
+            ) {
+                // Through an iteration or a copy (`$outer[1].cc.r`), which
+                // `decide` does not read: the types that differ are the
+                // error a tag made from them has (`doenet-e0066`), as for
+                // a composite holding them.
+                const types = typesAs(new Set(declared.types), tagType(copy));
+                if (types.length > 1) {
+                    copy.doenetAttributes = {
+                        ...copy.doenetAttributes,
+                        typeChangeAtLoad: {
+                            code: "doenet-e0066",
+                            args: {
+                                isList:
+                                    copy.doenetAttributes?.forList !== undefined
+                                        ? "true"
+                                        : "false",
+                                types: types
+                                    .map((type) => `\`<${type}>\``)
+                                    .join(", "),
+                            },
+                        },
+                    };
+                    return true;
+                }
+            }
+            if (
+                declared.status === "types" &&
+                !declared.property &&
                 (isScalarTag(copy) ||
                     copy.doenetAttributes?.forList !== undefined)
             ) {
@@ -3593,68 +3657,35 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
-     * The error for a tag that makes its own content
-     * (`TAGS_MAKING_THEIR_CONTENT`: a `<repeat>`, a `<select>`, a
-     * `<collect>`, a `<sort>`, a `<sequence>`, a chooser or sampler, …)
-     * made with `extend`, `copy` or `copyWithState` from a reference that
-     * can name different written tags as what is shown changes (D78.1): one
-     * that is a `<conditionalContent>` or a `<select>` that picks one
-     * (`$cc`), or that reaches through one (`$cc.r`, `$s.r`), or through
-     * the picks of any `<select>` (`$s[2].r`), also where the resolver
-     * leaves the names to an iteration (`$outer[1].cc`, `$outer[1].cc.r`)
-     * or a copy (`$sec2.cc.r`) holding one, decided by the same rules at each
-     * component on the way (`throughBranch`). Such a tag
-     * is made only from a reference that always names the same written tag
-     * of its kind, so this is `doenet-e0071`, worded for what is shown
-     * (`sourceIs` `branch`), decided when the document loads (DIAG-7). Not
-     * for one of the same tag (`<conditionalContent extend="$cc"/>`), which
-     * is that component again. A name written in one branch only (`$cc.r`
-     * of a `<conditionalContent>` with one case) is an error too: it names
-     * that tag only while the branch is shown, and nothing otherwise. A
-     * reference through other names (`$sec.r`,
-     * `$g.r`) or the iterations of a repeat (`$outer[k].inner`) always
-     * names the one written tag, and is decided as before, as are a
-     * property of the container (`$cc.hidden`) or of a pick
-     * (`$s[2].hidden`), which names nothing in the branches, a reference
-     * with a part after the names that is not a name of the document (a
-     * property, `$cc.r.hidden`, or an unknown name, `$cc.r.x.y`), which is
-     * worded as for any value or name not found, and an index past the
-     * picks (`$s[3].r` of a select of two, `doenet-w0181`), which names
-     * nothing at all.
+     * The branch container a reference reaches through (D78.1, D74), with
+     * the kind of branch, whether it is reached by an index into its picks
+     * (`indexed`), and the parts of the path from it (`parts`, the names held
+     * in its branches, after that index).
      */
-    function branchSourceError(
-        copy: SerializedComponent,
-    ): TypeChangeAtLoadError | undefined {
-        const writtenType = tagType(copy);
-        if (
-            writtenType === undefined ||
-            writtenType === "group" ||
-            !TAGS_MAKING_THEIR_CONTENT.has(writtenType) ||
-            literalText(copy.attributes._copyInChildren) !== "true" ||
-            copy.doenetAttributes?.forList !== undefined
-        ) {
-            return undefined;
-        }
-        const ref = refOf(copy);
-        if (!ref || ref.nodeIdx < 0) {
-            return undefined;
-        }
-        /**
-         * Whether the component at `idx` is of a tag the DoenetML gives
-         * other than `writtenType` (a `<conditionalContent>` for a
-         * `<repeat>`), not that tag again (`<conditionalContent
-         * extend="$cc"/>`).
-         */
-        const isOtherTag = (idx: number) => {
-            const sourceType = referents.referentType(idx);
-            return (
-                sourceType !== undefined &&
-                sourceType !== writtenType &&
-                !componentInfoObjects.isInheritedComponentType({
-                    inheritedComponentType: sourceType,
-                    baseComponentType: writtenType,
-                })
-            );
+    type BranchReached = {
+        kind: "case" | "option";
+        container: SerializedComponent;
+        indexed: boolean;
+        parts: any[];
+    };
+
+    /**
+     * The walk of `throughBranch` (below) for the reference `copyIdx`:
+     * `isOtherTag` says whether a branch container the whole path names is
+     * the error (`branchSourceError`), or none is (`branchNameOf`, which
+     * holds the names after a container to the every-branch rule).
+     */
+    function branchWalker(
+        copyIdx: number,
+        isOtherTag: (idx: number) => boolean,
+    ) {
+        const reached = (
+            container: SerializedComponent,
+            indexed: boolean,
+            parts: any[],
+        ): BranchReached | undefined => {
+            const kind = branchKind(container, indexed);
+            return kind ? { kind, container, indexed, parts } : undefined;
         };
         /**
          * The names of the document at the start of `parts` that a branch
@@ -3837,7 +3868,7 @@ export function checkTypeChangesAtLoad({
             idx: number,
             parts: any[],
             seen: Set<number>,
-        ): "case" | "option" | undefined => {
+        ): BranchReached | undefined => {
             if (seen.has(idx)) {
                 return undefined;
             }
@@ -3845,10 +3876,10 @@ export function checkTypeChangesAtLoad({
             if (parts.length === 0) {
                 const container = branchContainerAt(idx);
                 return container && isOtherTag(idx)
-                    ? branchKind(container)
+                    ? reached(container, false, parts)
                     : undefined;
             }
-            if (boundsAt(idx, parts, new Set([copy.componentIdx]))) {
+            if (boundsAt(idx, parts, new Set([copyIdx]))) {
                 return undefined;
             }
             const [first, ...rest] = parts;
@@ -3871,7 +3902,7 @@ export function checkTypeChangesAtLoad({
                         namesHeld(rest),
                         allNames.has(rest[0].name),
                     )
-                    ? branchKind(container, true)
+                    ? reached(container, true, parts)
                     : undefined;
             }
             if (typeof first.name !== "string") {
@@ -3884,7 +3915,7 @@ export function checkTypeChangesAtLoad({
                     namesHeld(parts),
                     allNames.has(first.name),
                 )
-                    ? branchKind(container)
+                    ? reached(container, false, parts)
                     : undefined;
             }
             return isRepeat(idx)
@@ -3910,7 +3941,7 @@ export function checkTypeChangesAtLoad({
             components: (SerializedComponent | string)[],
             parts: any[],
             seen: Set<number>,
-        ): "case" | "option" | undefined => {
+        ): BranchReached | undefined => {
             const [first, ...rest] = parts;
             for (const component of components) {
                 if (
@@ -3939,7 +3970,7 @@ export function checkTypeChangesAtLoad({
                 const container = branchContainerAt(component.componentIdx);
                 if (container) {
                     if (namedThrough(container, namesHeld(parts), false)) {
-                        return branchKind(container);
+                        return reached(container, false, parts);
                     }
                     continue;
                 }
@@ -3966,6 +3997,74 @@ export function checkTypeChangesAtLoad({
             }
             return undefined;
         };
+        return throughBranch;
+    }
+
+    /**
+     * The error for a tag that makes its own content
+     * (`TAGS_MAKING_THEIR_CONTENT`: a `<repeat>`, a `<select>`, a
+     * `<collect>`, a `<sort>`, a `<sequence>`, a chooser or sampler, …)
+     * made with `extend`, `copy` or `copyWithState` from a reference that
+     * can name different written tags as what is shown changes (D78.1): one
+     * that is a `<conditionalContent>` or a `<select>` that picks one
+     * (`$cc`), or that reaches through one (`$cc.r`, `$s.r`), or through
+     * the picks of any `<select>` (`$s[2].r`), also where the resolver
+     * leaves the names to an iteration (`$outer[1].cc`, `$outer[1].cc.r`)
+     * or a copy (`$sec2.cc.r`) holding one, decided by the same rules at each
+     * component on the way (`throughBranch`). Such a tag
+     * is made only from a reference that always names the same written tag
+     * of its kind, so this is `doenet-e0071`, worded for what is shown
+     * (`sourceIs` `branch`), decided when the document loads (DIAG-7). Not
+     * for one of the same tag (`<conditionalContent extend="$cc"/>`), which
+     * is that component again. A name written in one branch only (`$cc.r`
+     * of a `<conditionalContent>` with one case) is an error too: it names
+     * that tag only while the branch is shown, and nothing otherwise. A
+     * reference through other names (`$sec.r`,
+     * `$g.r`) or the iterations of a repeat (`$outer[k].inner`) always
+     * names the one written tag, and is decided as before, as are a
+     * property of the container (`$cc.hidden`) or of a pick
+     * (`$s[2].hidden`), which names nothing in the branches, a reference
+     * with a part after the names that is not a name of the document (a
+     * property, `$cc.r.hidden`, or an unknown name, `$cc.r.x.y`), which is
+     * worded as for any value or name not found, and an index past the
+     * picks (`$s[3].r` of a select of two, `doenet-w0181`), which names
+     * nothing at all.
+     */
+    function branchSourceError(
+        copy: SerializedComponent,
+    ): TypeChangeAtLoadError | undefined {
+        const writtenType = tagType(copy);
+        if (
+            writtenType === undefined ||
+            writtenType === "group" ||
+            !TAGS_MAKING_THEIR_CONTENT.has(writtenType) ||
+            literalText(copy.attributes._copyInChildren) !== "true" ||
+            copy.doenetAttributes?.forList !== undefined
+        ) {
+            return undefined;
+        }
+        const ref = refOf(copy);
+        if (!ref || ref.nodeIdx < 0) {
+            return undefined;
+        }
+        /**
+         * Whether the component at `idx` is of a tag the DoenetML gives
+         * other than `writtenType` (a `<conditionalContent>` for a
+         * `<repeat>`), not that tag again (`<conditionalContent
+         * extend="$cc"/>`).
+         */
+        const isOtherTag = (idx: number) => {
+            const sourceType = referents.referentType(idx);
+            return (
+                sourceType !== undefined &&
+                sourceType !== writtenType &&
+                !componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: sourceType,
+                    baseComponentType: writtenType,
+                })
+            );
+        };
+        const throughBranch = branchWalker(copy.componentIdx, isOtherTag);
         const path = ref.unresolvedPath ?? [];
         if (
             !path.every(
@@ -3978,7 +4077,7 @@ export function checkTypeChangesAtLoad({
             // `$cc.r.x.y`) is decided as before
             return undefined;
         }
-        const branch = throughBranch(ref.nodeIdx, path, new Set());
+        const branch = throughBranch(ref.nodeIdx, path, new Set())?.kind;
         if (!branch) {
             return undefined;
         }

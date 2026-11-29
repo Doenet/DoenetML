@@ -552,3 +552,40 @@ describe("A collection's type in the every-branch rule is a collection of T (D74
         ]);
     });
 });
+
+describe("The every-branch rule through an iteration or a copy (D74) @group4", () => {
+    const cases = (r2: string) =>
+        `<conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else>${r2}</else></conditionalContent>`;
+    const throughIteration = (r2: string, ref: string) =>
+        `<booleanInput name="b"/><repeat name="outer" for="1" valueName="v">${cases(r2)}</repeat><p name="p1">${ref}</p><p name="p2"><math name="m" extend="${ref}"/></p>`;
+    const throughCopy = (r2: string, ref: string) =>
+        `<booleanInput name="b"/><section name="sec">${cases(r2)}</section><section name="sec2" copy="$sec"/><p name="p1">${ref}</p><p name="p2"><math name="m" extend="${ref}"/></p>`;
+
+    for (const [how, doc, ref] of [
+        ["an iteration", throughIteration, "$outer[1].cc.r"],
+        ["a copy", throughCopy, "$sec2.cc.r"],
+    ] as const) {
+        it(`a name of different types through ${how}`, async () => {
+            const d = await load(doc(`<text name="r">t</text>`, ref));
+            expect(await d.typeOf("m")).eq("_error");
+            expect(d.codes()).eqls(["doenet-e0094", "doenet-e0066"]);
+            await d.setBoolean("b", true);
+            expect(await d.typeOf("m")).eq("_error");
+        });
+
+        it(`a name some case lacks through ${how}`, async () => {
+            const d = await load(doc(`<math name="q">2</math>`, ref));
+            expect(await d.typeOf("m")).eq("_error");
+            expect(d.codes()).eqls(["doenet-e0093", "doenet-e0093"]);
+        });
+
+        it(`a name every case has with one type through ${how}`, async () => {
+            const d = await load(doc(`<math name="r">2</math>`, ref));
+            expect(await d.text("p1")).eq("2");
+            expect(await d.text("m")).eq("2");
+            await d.setBoolean("b", true);
+            expect(await d.text("m")).eq("1");
+            expect(d.codes()).eqls([]);
+        });
+    }
+});
