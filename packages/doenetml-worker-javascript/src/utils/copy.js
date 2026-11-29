@@ -5,6 +5,7 @@ import {
 } from "./dast/convertNormalizedDast";
 import { preprocessAttributesObject } from "./attributes";
 import { isWrapperOfSeveral } from "./wrappers";
+import { CONTEXT_ATTRIBUTES } from "./contextAttribute";
 
 /**
  * Whether the names inside what `composite` makes are reached through its
@@ -999,6 +1000,81 @@ export async function verifyReplacementsMatchSpecifiedType({
 }
 
 /**
+ * The component `wrapped`, a serialized replacement a linked `extend` made
+ * from its source, shadows, with the variable of it that each of `fixed`
+ * and `fixLocation` reads (`typeChangedFrom`, `contextAttribute.js`). Made
+ * from a property or a list entry (`$m.value`, `$ml[1]`), `wrapped` itself,
+ * with the property (`ofProp`): the wrapper reads its shadow source's
+ * variable the property names, as `wrapped` does (CTX-7). `undefined` when
+ * it shadows no one component (an unlinked copy).
+ */
+function linkedSourceOf(wrapped, componentInfoObjects) {
+    if (typeof wrapped !== "object" || !wrapped.downstreamDependencies) {
+        return undefined;
+    }
+    const sources = Object.entries(wrapped.downstreamDependencies);
+    if (sources.length !== 1) {
+        return undefined;
+    }
+    const [sourceIdx, dependencies] = sources[0];
+    const dependency = dependencies?.[0];
+    if (
+        dependencies?.length !== 1 ||
+        dependency.dependencyType !== "referenceShadow"
+    ) {
+        return undefined;
+    }
+    if (dependency.propVariable !== undefined) {
+        return wrapped.componentIdx === undefined
+            ? undefined
+            : {
+                  componentIdx: wrapped.componentIdx,
+                  ofProp: dependency.propVariable,
+              };
+    }
+    const isList =
+        componentInfoObjects.allComponentClasses[wrapped.componentType]
+            ?.listEntryComponentType !== undefined;
+    return {
+        componentIdx: Number(sourceIdx),
+        variables: {
+            fixed: isList ? "entriesFixed" : "fixed",
+            fixLocation: "fixLocation",
+        },
+    };
+}
+
+/**
+ * `listEntrySource` (`utils/listEntrySource.ts`) cut to the variables of
+ * `CONTEXT_ATTRIBUTES`, or `undefined` when it reads none of them.
+ */
+function contextOfListEntrySource(listEntrySource) {
+    if (!listEntrySource) {
+        return undefined;
+    }
+    const pick = (record) =>
+        record &&
+        Object.fromEntries(
+            Object.entries(record).filter(([name]) =>
+                CONTEXT_ATTRIBUTES.includes(name),
+            ),
+        );
+    const variables = pick(listEntrySource.variables);
+    if (Object.keys(variables).length === 0) {
+        return undefined;
+    }
+    const entryVariables = pick(listEntrySource.entryVariables);
+    return {
+        ...listEntrySource,
+        variables,
+        entryVariables:
+            entryVariables && Object.keys(entryVariables).length > 0
+                ? entryVariables
+                : undefined,
+    };
+}
+
+/**
  * Makes `wrapper`, a new component of the type an `extend` or `copy` was
  * written as, hold `wrapped`, the replacement made from its source, so that
  * its value is the source's converted to that type (D26, REF-5). Most types
@@ -1047,6 +1123,26 @@ function wrapAsWrittenType({
         ...wrapper.doenetAttributes,
         missingWhenContentMissing: true,
     };
+    // Fixed when what it is made from is (D7, `utils/contextAttribute.js`):
+    // the wrapper is a linked reference to the source as much as the
+    // component it wraps is. A list it is made from (a one-pick
+    // `<selectFromSequence>`) is fixed as its entries are (`entriesFixed`),
+    // as the entry `$a[1]` was.
+    const typeChangedFrom = linkedSourceOf(wrapped, componentInfoObjects);
+    if (typeChangedFrom) {
+        wrapper.doenetAttributes.typeChangedFrom = typeChangedFrom;
+        // Made from a list entry whose source is fixed on its own (`<text
+        // extend="$ml[1]"/>` of a `<mathList>` holding a `<math fixed>`),
+        // it reads that entry's `fixed` and `fixLocation` from the list, as
+        // `wrapped` does (`listEntrySourceDependencies`, #2239), and nothing
+        // else `wrapped` reads there (a label is the point's, not its own).
+        const listEntrySource = contextOfListEntrySource(
+            wrapped.doenetAttributes?.listEntrySource,
+        );
+        if (listEntrySource) {
+            wrapper.doenetAttributes.listEntrySource = listEntrySource;
+        }
+    }
     const convertBoolean = {
         type: "primitive",
         name: "convertBoolean",

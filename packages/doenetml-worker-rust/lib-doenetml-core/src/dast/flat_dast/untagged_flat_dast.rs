@@ -502,6 +502,14 @@ pub struct FlatFragment {
     #[serde(default)]
     #[cfg_attr(feature = "web", tsify(optional))]
     pub index_parent_reference: Option<ReferenceContent>,
+    /// Whether the parent is a `<select>` that a copy or an extend made which picks one, as the
+    /// worker decided when the document loaded: one written with `copy` or `extend` and no
+    /// `numToSelect` of a select that picks one (REF-7, CPY-1), which
+    /// `branch_container_kind` can't see from the tag. The parent is then a branch container
+    /// (`BranchContainerKind::OnePickSelect`), as the select it copies is (D72).
+    #[serde(default)]
+    #[cfg_attr(feature = "web", tsify(optional))]
+    pub parent_picks_one: bool,
     /// A map of the a node's index into its index in the array `nodes`
     idx_map: HashMap<usize, usize>,
 }
@@ -581,6 +589,7 @@ impl FlatFragment {
             copied_content: false,
             parent_content: None,
             index_parent_reference: None,
+            parent_picks_one: false,
             idx_map,
         }
     }

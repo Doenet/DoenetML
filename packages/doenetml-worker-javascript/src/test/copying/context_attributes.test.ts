@@ -57,6 +57,13 @@ const REFERENCES: [string, string, string][] = [
     ["point", "copy", "$pl[1]"],
     ["mathInput", "extend", "$mi"],
     ["math", "extend", "$mi"],
+    // made as another type (D26), still a linked reference (D7)
+    ["text", "extend", "$m"],
+    ["math", "extend", "$n"],
+    ["text", "extend", "$m.value"],
+    ["text", "extend", "$P.x"],
+    ["text", "extend", "$ml[1]"],
+    ["text", "copy", "$m.value"],
 ];
 
 // where the references sit, and whether that fixes them
@@ -149,6 +156,68 @@ describe("Fixed and fixLocation of references @group4", () => {
             }
         });
     }
+
+    it("a tag made as another type from a point fixed by its graph is fixed (CTX-7)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <graph fixed><point name="P">(1,2)</point></graph>
+    <vector extend="$P" name="v" />
+    <math extend="$P" name="m" />
+    <text extend="$P.x" name="t" />
+    <text extend="$m" name="u" />
+    <text copy="$u" name="w" />
+    `,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        for (const name of ["v", "m", "t", "u", "w"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .fixed,
+                name,
+            ).eq(true);
+        }
+    });
+
+    it("a tag made as another type from a list entry is fixed as the entry's source is (CTX-7, #2239)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathList name="ml"><math fixed>a</math><math>b</math></mathList>
+    <pointList name="pl"><point fixLocation>(1,2)</point><point>(3,4)</point></pointList>
+    <group name="g"><math fixed>c</math><math>d</math></group>
+    <collect from="$g" componentType="math" name="c" />
+    <text extend="$ml[1]" name="t1" />
+    <text extend="$ml[2]" name="t2" />
+    <text extend="$c[1]" name="c1" />
+    <text extend="$c[2]" name="c2" />
+    <text extend="$pl[1].x" name="x1" />
+    <text extend="$pl[2].x" name="x2" />
+    <math extend="$pl[1]" name="p1" />
+    <math extend="$pl[2]" name="p2" />
+    `,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const value = async (name: string, attribute: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues[
+                attribute
+            ];
+        for (const [name, fixed] of [
+            ["t1", true],
+            ["t2", false],
+            ["c1", true],
+            ["c2", false],
+        ] as const) {
+            expect(await value(name, "fixed"), name).eq(fixed);
+        }
+        for (const [name, fixLocation] of [
+            ["x1", true],
+            ["x2", false],
+            ["p1", true],
+            ["p2", false],
+        ] as const) {
+            expect(await value(name, "fixLocation"), name).eq(fixLocation);
+            expect(await value(name, "fixed"), name).eq(false);
+        }
+    });
 
     it("a reference's own attribute decides, as a component's does", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

@@ -740,3 +740,62 @@ fn a_name_in_branches_of_an_external_document_is_the_active_branch_s_once_added(
         Ok((y_idx, None))
     );
 }
+
+#[test]
+fn a_select_a_copy_made_that_picks_one_is_a_branch_container() {
+    // `<select name="s2" extend="$s"/>` of a select that picks one: the tag doesn't say how many
+    // it picks, so the resolver can't tell, until the worker adds what the copy made and says the
+    // select picks one (`parent_picks_one`). An index after it then passes to what it shows
+    // (D72).
+    let dast_root = dast_root_no_position(r#"<select name="s2" extend="$s" /><d name="h" />"#);
+    let flat_root = FlatRoot::from_dast(&dast_root);
+    let select_idx = find(&flat_root, "select").unwrap();
+    let d_idx = find(&flat_root, "d").unwrap();
+
+    let mut flat_fragment = flat_fragment_from_str(
+        r#"<option><b name="x" /></option>"#,
+        d_idx + 1,
+        Some(select_idx),
+    );
+    flat_fragment.copied_content = true;
+    let option_idx = d_idx + 1;
+    let s2_1 = || {
+        make_path_with_indices(
+            &[TestPathPart {
+                name: "s2",
+                indices: vec!["1"],
+            }],
+            None,
+        )
+    };
+
+    // Without being told, an index after it selects the option.
+    let mut resolver = Resolver::from_flat_root(&flat_root);
+    resolver.add_nodes(
+        &flat_fragment,
+        IndexResolution::ReplaceAll { parent: select_idx },
+    );
+    let referent = resolver.resolve(s2_1(), d_idx, false).unwrap();
+    assert_eq!(referent.node_idx, option_idx);
+    assert_eq!(referent.unresolved_path, None);
+
+    // Told that it picks one, the index passes to what it shows, which decides it.
+    flat_fragment.parent_picks_one = true;
+    let mut resolver = Resolver::from_flat_root(&flat_root);
+    resolver.add_nodes(
+        &flat_fragment,
+        IndexResolution::ReplaceAll { parent: select_idx },
+    );
+    let referent = resolver.resolve(s2_1(), d_idx, false).unwrap();
+    assert_eq!(referent.node_idx, option_idx);
+    assert_eq!(
+        referent.unresolved_path,
+        Some(make_path_with_indices(
+            &[TestPathPart {
+                name: "",
+                indices: vec!["1"],
+            }],
+            None,
+        ))
+    );
+}

@@ -1,4 +1,5 @@
 import me from "math-expressions";
+import { listEntryVariablesByEntry } from "../../utils/listEntrySource";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { SERIALIZE_ENCOUNTERED_COMPONENT_PREFIX } from "./BaseComponent";
 import CompositeComponent from "./CompositeComponent";
@@ -3075,10 +3076,9 @@ export default class Copy extends CompositeComponent {
             }
 
             // Whether a chooser picks one (`onePick`, D72) is decided by the
-            // tag as written, not taken from its source: a tag written with
-            // `copy` or `extend` picks one only when its own `numToSelect`
-            // or `numSamples` is written as `1`, as the resolver reads it
-            // (`branch_container_kind`).
+            // tag as written, as the load decided it (`markOnePickChoosers`):
+            // by its own `numToSelect` or `numSamples`, or, with none
+            // written, by its source's.
             if (copyInChildren) {
                 decideOnePickOfCopy(repl, component, componentInfoObjects);
             }
@@ -6908,11 +6908,34 @@ function instanceId(component) {
 }
 
 /**
+ * Whether `group`, a `<group>` such as the one a case or a pick makes,
+ * holds a `<conditionalContent>` or a chooser that picks one, which stands
+ * for what it shows (D72): an extend of the case or pick is made from what
+ * that shows (`componentStoodFor`), so it is made again when that changes.
+ */
+function holdsOneShownThing(group, components) {
+    return (
+        group.componentType === "group" &&
+        (group.replacements ?? []).some((replacement) => {
+            const comp =
+                typeof replacement === "object"
+                    ? components[replacement.componentIdx]
+                    : undefined;
+            return (
+                comp?.componentType === "conditionalContent" ||
+                comp?.doenetAttributes?.onePick === true
+            );
+        })
+    );
+}
+
+/**
  * The components a composite stands for as the dependency
  * `allReplacementIdentities` of `needsReplacementsUpdatedWhenStale` sees
  * them: through the composites it holds other than a `<group>`, which is
  * where that dependency stops, with whether each is inactive, and which
- * instance it is (`instanceId`). When this is
+ * instance it is (`instanceId`). A `<group>` holding a one-shown-thing is
+ * walked too (`holdsOneShownThing`). When this is
  * unchanged, nothing that dependency watches changed, so an extend updated
  * only because what it is of changed further in (`typeChangeContent`) is
  * left as it is when it is decided the same way.
@@ -6938,10 +6961,11 @@ async function replacementIdentity(
                 parts.push(`?${replacement.componentIdx}`);
             } else if (
                 child.isExpanded &&
-                componentInfoObjects.isCompositeComponent({
+                (componentInfoObjects.isCompositeComponent({
                     componentType: child.componentType,
                     includeNonStandard: false,
-                })
+                }) ||
+                    holdsOneShownThing(child, components))
             ) {
                 parts.push(`(${child.componentIdx}`);
                 await walk(child);
@@ -7085,6 +7109,10 @@ async function componentStoodFor({
     // nothing, such as a `<repeat>` with no iterations, shows nothing.
     const shown = [];
     let decided = true;
+    // Whether what is shown is reached through a `<conditionalContent>` or
+    // a chooser in `source` (a pick or a case holding one), which stands for
+    // what it shows (D72, COLL-1).
+    let throughOneShown = false;
     async function gather(composite) {
         if (
             !composite.isExpanded ||
@@ -7126,6 +7154,12 @@ async function componentStoodFor({
                     includeNonStandard: true,
                 })
             ) {
+                if (
+                    comp.componentType === "conditionalContent" ||
+                    comp.doenetAttributes?.onePick === true
+                ) {
+                    throughOneShown = true;
+                }
                 await gather(comp);
             } else {
                 shown.push(comp);
@@ -7152,6 +7186,17 @@ async function componentStoodFor({
             }).allowed
             ? shown[0]
             : undefined;
+    }
+    // A component of the type written is made from as it is, unless it is
+    // what a one-shown-thing in `source` shows: the `<group>` `source` is
+    // made into the type written only from what it holds directly, so a
+    // case or pick holding a `<conditionalContent>` or a one-pick `<select>`
+    // stands for what that shows (#2682 item 4).
+    if (
+        throughOneShown &&
+        replacementIsOfType(typeStoodFor(shown[0]), writtenType)
+    ) {
+        return shown[0];
     }
     if (
         !canStandFor(typeStoodFor(shown[0]), writtenType, {
@@ -8734,12 +8779,12 @@ function missingInPlaceOfCopiedError({
 
 /**
  * Mark `repl`, the chooser or sampler a tag written with `copy` or `extend`
- * (`component`) makes, as picking one (`doenetAttributes.onePick`, D72) only
- * when the tag writes its own `numToSelect` or `numSamples` as a literal
- * `1`, as the resolver reads it (`branch_container_kind` in Rust,
- * `isOnePickChooserWritten` at load). Without one it picks as many as its
- * source, which the resolver can't see, so it is left a collection; the
- * mark its source carries is not its own.
+ * (`component`) makes, as picking one (`doenetAttributes.onePick`, D72)
+ * when the tag was marked so at load (`markOnePickChoosers`: its own
+ * `numToSelect` or `numSamples` written as `1`, or, with none written, its
+ * source picks one), or, for a tag the load didn't see (made as the
+ * document runs), when it writes its own as a literal `1`. The mark its
+ * source carries is not its own.
  */
 function decideOnePickOfCopy(repl, component, componentInfoObjects) {
     const componentClass =
@@ -8760,7 +8805,8 @@ function decideOnePickOfCopy(repl, component, componentInfoObjects) {
                 children.every((child) => typeof child === "string")
               ? children.join("")
               : undefined;
-    const onePick = text?.trim() === "1";
+    const onePick =
+        component.doenetAttributes?.onePick === true || text?.trim() === "1";
     const doenetAttributes = { ...repl.doenetAttributes };
     if (onePick) {
         doenetAttributes.onePick = true;
@@ -11268,6 +11314,7 @@ function listEntrySourceDoenetAttributes({
     let variables =
         arrayStateVarObj.shadowingInstructions.listEntrySourceVariables;
     let index = arrayStateVarObj.keyToIndex(arrayKey);
+    const ofContextArrays = !variables;
     if (!variables) {
         // Otherwise, of an entry of a list or a property of one, `fixed` and
         // `fixLocation` of the entry's source (`listEntryContextArrays`,
@@ -11290,6 +11337,16 @@ function listEntrySourceDoenetAttributes({
             componentIdx: target.componentIdx,
             index,
             variables,
+            // its own entry, where the list holds one per entry (D79)
+            ...(ofContextArrays
+                ? {
+                      entryVariables: listEntryVariablesByEntry({
+                          list: target,
+                          variables,
+                          index,
+                      }),
+                  }
+                : {}),
         },
     };
 }

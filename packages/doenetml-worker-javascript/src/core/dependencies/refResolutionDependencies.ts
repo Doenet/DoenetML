@@ -1515,6 +1515,51 @@ export class RefResolutionDependency extends Dependency {
     }
 
     /**
+     * For an index after a `<group>` that holds nothing now only because the
+     * one reference it holds (`holderReference`, `<group>$cc</group>`) names
+     * what shows nothing now (a `<conditionalContent>` with no case shown),
+     * report what the index after that reports (`$cc[1]`, D73): `w0104`, an
+     * info while what the reference names can change (DIAG-2), and, for a
+     * tag, nothing here, as the tag says so itself (`doenet-i0054`). Returns
+     * whether it reported (or left it to the tag).
+     */
+    reportHolderShowsNothing(composite: any, childIndex: any): boolean {
+        if ((childIndex.count ?? 0) !== 0) {
+            return false;
+        }
+        const container =
+            this.dependencyHandler._components[childIndex.containerIdx];
+        const held = holderReference(container);
+        if (
+            !held ||
+            !namesConditionalContent(held, this.dependencyHandler._components)
+        ) {
+            return false;
+        }
+        if (this.isScalarTag(composite)) {
+            return true;
+        }
+        const core = this.dependencyHandler.core;
+        const reference = doenetMLReferenceAsWritten(
+            this.refResolutionOf(composite).originalPath,
+            core.allDoenetMLs,
+        );
+        this.reportNamesNothing(
+            composite,
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0104",
+                args: { reference },
+                position: composite.position,
+                sourceDoc: composite.sourceDoc,
+            }),
+            !this.indexFromValue(composite) &&
+                !canChange(held, changeContext(core), true),
+        );
+        return true;
+    }
+
+    /**
      * Warn that the reference names nothing because an index came after a
      * `<group>` holding several components or none (`childIndex` of the
      * resolution), or one that is text, which takes no index (`w0100`): such
@@ -1530,6 +1575,9 @@ export class RefResolutionDependency extends Dependency {
      */
     reportChildIndex(composite: any, childIndex: any) {
         const core = this.dependencyHandler.core;
+        if (this.reportHolderShowsNothing(composite, childIndex)) {
+            return;
+        }
         const originalPath = this.refResolutionOf(composite).originalPath;
         const start = originalPath?.[0]?.position?.start.offset;
         const source = core.allDoenetMLs?.[originalPath?.[0]?.sourceDoc ?? 0];
@@ -2272,4 +2320,38 @@ function listCopiesOf(list: any): any[] {
     };
     visit(list);
     return copies;
+}
+
+/**
+ * Whether `reference`, a reference a `<group>` holds as its whole content
+ * (`holderReference`), names a whole `<conditionalContent>`, directly or
+ * through a group whose whole content is such a reference in turn
+ * (`<group name="h">$g</group>`, `g` holding `$cc`). An index after such a
+ * group, when it holds nothing, reports what one after the
+ * conditionalContent does (`reportHolderShowsNothing`); one after a group
+ * holding anything else that holds nothing (`$e` of an empty group) reports
+ * that the group holds no components, as an index after that does.
+ */
+function namesConditionalContent(
+    reference: any,
+    components: Record<number, any>,
+    seen: Set<number> = new Set(),
+): boolean {
+    const resolution = refResolutionAt(reference);
+    if (
+        !resolution ||
+        resolution.unresolvedPath !== null ||
+        seen.has(resolution.nodeIdx)
+    ) {
+        return false;
+    }
+    seen.add(resolution.nodeIdx);
+    const referent = components[resolution.nodeIdx];
+    if (referent?.componentType === "conditionalContent") {
+        return true;
+    }
+    const held = holderReference(referent);
+    return (
+        held !== undefined && namesConditionalContent(held, components, seen)
+    );
 }

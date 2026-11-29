@@ -1407,9 +1407,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         // one-value selectFromSequence names nothing and `$a.fixed` is the
         // selectFromSequence's own (D72), so the test reads the value's `fixed`.
         // A `<text extend="$a"/>` made from it, the form left for the value,
-        // doesn't take that `fixed` (it is made from the list, not from the
-        // entry `$a[1]` was); that edits through it are refused is checked
-        // below.
+        // takes that `fixed` (D7), as the entry `$a[1]` was.
         expect(
             (
                 await componentOrListEntry(
@@ -1439,6 +1437,15 @@ describe("SelectFromSequence tag tests @group4", async () => {
                     "c[1]",
                 )
             ).stateValues.fixed,
+        ).eq(true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.fixed,
+        ).eq(true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.fixed,
+        ).eq(false);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.fixed,
         ).eq(true);
 
         await updateTextInputValue({
@@ -1596,6 +1603,15 @@ describe("SelectFromSequence tag tests @group4", async () => {
                     "c[1]",
                 )
             ).stateValues.fixed,
+        ).eq(false);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.fixed,
+        ).eq(true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.fixed,
+        ).eq(true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.fixed,
         ).eq(false);
 
         await updateTextInputValue({

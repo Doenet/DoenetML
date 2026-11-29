@@ -15,9 +15,9 @@
  * added is marked `shown`, has no position, and is never quoted: what is
  * reported quotes the reference as written (`originalPath`).
  *
- * Which `<select>` picks one is read as the resolver reads it
- * (`branch_container_kind`): `numToSelect` left out or written as `1`, not
- * on a copy, which picks as many as the one it copies.
+ * Which `<select>` picks one is read as the load marked it
+ * (`markOnePickChoosers`): `numToSelect` left out or written as `1`, and,
+ * on a copy that doesn't write one, as the one it copies picks.
  *
  * Runs after sugar and before the type checks at load. The function it
  * returns puts each path back as the resolver left it, once those checks
@@ -52,9 +52,8 @@ function showsOne(node: SerializedComponent): boolean {
     if (type !== "select") {
         return false;
     }
-    if (node.componentType === "_copy" || node.extending) {
-        return false;
-    }
+    // marked at load (`markOnePickChoosers`), also a copy, which picks one
+    // by its own `numToSelect`, or, with none written, by its source's
     return node.doenetAttributes?.onePick === true;
 }
 

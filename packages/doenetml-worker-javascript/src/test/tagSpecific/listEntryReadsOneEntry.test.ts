@@ -1,0 +1,279 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+import { updateMathInputValue } from "../utils/actions";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/** Load `doenetML` and return the text of each of `names`, and the diagnostics. */
+async function textsOf(doenetML: string, names: string[]) {
+    const { core, resolvePathToNodeIdx } = await createTestCore({ doenetML });
+    async function texts() {
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const result: Record<string, string> = {};
+        for (const name of names) {
+            result[name] =
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.text;
+        }
+        return result;
+    }
+    const diagnostics = getDiagnosticsByType(core);
+    return {
+        core,
+        resolvePathToNodeIdx,
+        texts,
+        errors: diagnostics.errors.map((error: any) => error.code),
+        warnings: diagnostics.warnings.map((warning: any) => warning.code),
+    };
+}
+
+/**
+ * An index into a list reads one entry, and what decides where that entry
+ * is: the children before it whose count of entries can vary (D79,
+ * Doenet/DoenetML#2685). So an entry may read another entry of its own
+ * list, as it could in 0.7. Real cycles are still errors; those are in
+ * `diagnostics/circularReferences.test.ts`.
+ */
+describe("An entry reading another entry of its own list @group4", async () => {
+    it("a number reading the entry before it (#2685)", async () => {
+        const { texts, errors, warnings } = await textsOf(
+            `<numberList name="L">
+  <number>3</number>
+  <number>$L[1]+1</number>
+</numberList>
+<p name="p">$L</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect(await texts()).eqls({ p: "3, 4" });
+    });
+
+    it("an allocation made one stratum at a time, from an input", async () => {
+        // the shape of the activity #2685 was found in
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathInput name="mi" prefill="20"/>
+<number name="numSamples">$mi</number>
+<numberList name="popSizeSort">5 8 30 40</numberList>
+<numberList name="alloc">
+  <number>round(min(0.8$numSamples, $popSizeSort[1]))</number>
+  <number>round(min(0.9$numSamples-$alloc[1], $popSizeSort[2]))</number>
+  <number>round(min(0.95$numSamples-$alloc[1]-$alloc[2], $popSizeSort[3]))</number>
+  <number>$numSamples-$alloc[1]-$alloc[2]-$alloc[3]</number>
+</numberList>
+<p name="p">$alloc</p>
+<p name="q">$alloc[4]</p>`,
+            ["p", "q"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "5, 8, 6, 1", q: "1" });
+        await updateMathInputValue({
+            latex: "40",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "5, 8, 25, 2", q: "2" });
+    });
+
+    it("a reference among the children reading an earlier entry, in each list", async () => {
+        const { texts, errors } = await textsOf(
+            `<mathList name="m">1 $m[1]</mathList>
+<numberList name="n">$n[2] 5</numberList>
+<textList name="t">a $t[1]</textList>
+<booleanList name="b">true $b[1]</booleanList>
+<p name="pm">$m</p><p name="pn">$n</p><p name="pt">$t</p><p name="pb">$b</p>`,
+            ["pm", "pn", "pt", "pb"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({
+            pm: "1, 1",
+            pn: "5, 5",
+            pt: "a, a",
+            pb: "true, true",
+        });
+    });
+
+    it("an entry past the end, among entries that are one each, is a blank", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<numberList name="n">1 $n[1] $n[9]</numberList><p name="p">$n</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "1, 1, ＿" });
+        // missing, by the reference's own `valueMissing`
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                .entriesMissing,
+        ).eqls([false, false, true]);
+    });
+
+    it("two lists, each reading an entry of the other", async () => {
+        const { texts, errors } = await textsOf(
+            `<numberList name="a">1 $b[1]</numberList><numberList name="b">2 $a[1]</numberList><p name="p">$a; $b</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "1, 2; 2, 1" });
+    });
+
+    it("each entry is shown with its own display settings", async () => {
+        const { texts, errors } = await textsOf(
+            `<numberList name="L" displayDigits="2"><number displayDigits="5">pi</number><number>$L[1]+1</number></numberList>
+<p name="p">$L</p><p name="q">$L[1]</p><p name="r">$L[2]</p>`,
+            ["p", "q", "r"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "3.1416, 4.1", q: "3.1416", r: "4.1" });
+    });
+
+    it("an entry reading a fixed entry is fixed as its source is", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathList name="L"><math fixed>1</math>$L[1] <math>2</math></mathList><p name="p">$L</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(await texts()).eqls({ p: "1, 1, 2" });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("L")].stateValues
+                .entryFixed,
+        ).eqls([true, true, false]);
+    });
+
+    it("an entry follows a change to the entry it reads", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>
+<mathInput name="mi" bindValueTo="$L[1]"/>
+<p name="p">$L</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        await updateMathInputValue({
+            latex: "7",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "7, 8" });
+    });
+
+    it("a sort or a shuffle of points gives each entry's fixed, held whole", async () => {
+        // their class is chosen by the type of the entries, and a list of
+        // points holds `entryFixed` as one value (`listEntrySettingsPerEntry`)
+        const { texts, errors, warnings } = await textsOf(
+            `<sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort>
+<shuffle name="h"><point fixed>(3,4)</point></shuffle>
+<p name="p">$s[1].fixed $s[2].fixed $h[1].fixed</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect(await texts()).eqls({ p: "false true true" });
+    });
+});
+
+/**
+ * A name or property after an index into a list is the entry's own (D59,
+ * COLL-2): `$g[2].list` is what `.list` gives of the entry written alone
+ * (Doenet/DoenetML#2684).
+ */
+describe("An array property after an index into a list @group4", async () => {
+    it("is the entry's, as of the entry written alone (#2684)", async () => {
+        const properties = [
+            "list",
+            "list[2]",
+            "list[3]",
+            "list[0]",
+            "list[2][1]",
+            "vector",
+            "vector[2]",
+            "x",
+            "numListItems",
+        ];
+        for (const property of properties) {
+            const entry = await textsOf(
+                `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList><p name="a">$g[2].${property}</p>`,
+                ["a"],
+            );
+            const alone = await textsOf(
+                `<math name="w">(3,4)</math><p name="a">$w.${property}</p>`,
+                ["a"],
+            );
+            expect(await entry.texts(), property).eqls(await alone.texts());
+            expect(entry.warnings, property).eqls(alone.warnings);
+        }
+    });
+
+    it("the items of an entry, read as a list, as numbers and summed", async () => {
+        const { texts, errors, warnings } = await textsOf(
+            `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
+<p name="a">$g[2].list</p>
+<p name="b">$g[2].list[2]</p>
+<numberList name="cl">$g[1].list $g[2].list</numberList><p name="c">$cl</p>
+<p name="d"><sum>$g[1].list[1] $g[2].list[1]</sum></p>
+<p name="e">$cl.numItems</p>`,
+            ["a", "b", "c", "d", "e"],
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect(await texts()).eqls({
+            a: "3, 4",
+            b: "4",
+            c: "1, 2, 3, 4",
+            d: "4",
+            e: "4",
+        });
+    });
+
+    it("an item of an entry, read as a list, is written back to the entry", async () => {
+        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+            `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
+<mathInput name="mi" bindValueTo="$g[2].list[1]"/>
+<p name="p">$g</p>`,
+            ["p"],
+        );
+        expect(errors).eqls([]);
+        await updateMathInputValue({
+            latex: "9",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls({ p: "(1, 2), (9, 4)" });
+    });
+
+    it("an attribute made from the items of an entry", async () => {
+        // as `numInCategories` of the sampler in the activity #2684 was found in
+        const { core, resolvePathToNodeIdx, errors } = await textsOf(
+            `<mathList name="g"><math>(2,3,4)</math></mathList>
+<sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="$g[1].list" numDraws="5"/>`,
+            [],
+        );
+        expect(errors).eqls([]);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sampler =
+            stateVariables[await resolvePathToNodeIdx("s")].stateValues;
+        expect(sampler.numInCategories).eqls([2, 3, 4]);
+        const sampled = sampler.sampledValues as number[];
+        expect(sampled).toHaveLength(3);
+        expect(sampled.reduce((a, b) => a + b, 0)).eq(5);
+    });
+
+    it("an index after a property that is not an array names nothing, as for a point (B18)", async () => {
+        for (const property of ["coords[1]", "xs[0]", "xs[2]", "coords"]) {
+            const entry = await textsOf(
+                `<pointList name="g">(1,2) (3,4)</pointList><p name="a">$g[2].${property}</p>`,
+                ["a"],
+            );
+            const alone = await textsOf(
+                `<point name="w">(3,4)</point><p name="a">$w.${property}</p>`,
+                ["a"],
+            );
+            expect(await entry.texts(), property).eqls(await alone.texts());
+            expect(entry.warnings, property).eqls(alone.warnings);
+        }
+    });
+});

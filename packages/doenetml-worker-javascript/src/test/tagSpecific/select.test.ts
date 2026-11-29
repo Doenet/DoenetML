@@ -568,45 +568,29 @@ describe("Select tag tests @group2", async () => {
             ].stateValues.value;
         expect(Number.isInteger(num1) && num1 >= 1 && num1 <= 7).eq(true);
         expect(Number.isInteger(num2) && num2 >= 1 && num2 <= 7).eq(true);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noresample1[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noresample1")
+            ].stateValues.value,
         ).eq(num1);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noresample2[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noresample2")
+            ].stateValues.value,
         ).eq(num2);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noreresample1[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noreresample1")
+            ].stateValues.value,
         ).eq(num1);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noreresample2[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noreresample2")
+            ].stateValues.value,
         ).eq(num2);
 
         expect(

@@ -638,6 +638,12 @@ export function serializeValueReference({
             ...(description?.listEntryPosition === undefined
                 ? {}
                 : { listEntryPosition: description.listEntryPosition }),
+            ...(description?.listEntryContextVariables
+                ? {
+                      listEntryContextVariables:
+                          description.listEntryContextVariables,
+                  }
+                : {}),
         },
     };
     if (adapterVariable !== undefined) {

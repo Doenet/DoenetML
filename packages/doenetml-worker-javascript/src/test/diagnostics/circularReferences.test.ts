@@ -794,17 +794,26 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
         ]);
     });
 
-    it("an index into a math list or a number list it is in", async () => {
-        const math = await errorsAndRest(
-            `<mathList name="l">1 $l[1]</mathList>`,
-        );
-        expect(math.errors).eqls(["doenet-e0005 1:22-27"]);
-        expect(math.rest).eq("rest");
-        const number = await errorsAndRest(
-            `<numberList name="l">1 $l[1]</numberList>`,
-        );
-        expect(number.errors).eqls(["doenet-e0005 1:24-29"]);
-        expect(number.rest).eq("rest");
+    // An index reads its entry and what decides where it is, so an entry
+    // may read an earlier entry of its own list (D79, #2685).
+    it("an index into a math list or a number list it is in reads one entry", async () => {
+        for (const tag of ["mathList", "numberList"]) {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<${tag} name="l">1 $l[1]</${tag}><p name="q">$l</p>`,
+                );
+            expect(errors, tag).eqls([]);
+            expect(rest).eq("rest");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("q")].stateValues
+                    .text,
+                tag,
+            ).eq("1, 1");
+        }
     });
 
     // Before, the document failed to load with an internal error.
@@ -1208,35 +1217,64 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             '<line name="P" through="(1,2) (3,4)"><label><p>$P</p></label></line>',
             ["doenet-e0005 1:48-50"],
         ],
+        // An entry may read an earlier entry of its own list (D79, #2685),
+        // but not one whose place it decides: past the end of a math list,
+        // whose entries before it may be lists, entry 9 is wherever the
+        // reference's own value puts it.
         [
-            "4",
-            "an index into a text list as its own entry",
-            '<textList name="l">a $l[1]</textList>',
-            ["doenet-e0005 1:22-27"],
-        ],
-        [
-            "4",
-            "an index into a text list as its own entry, beside a text",
-            '<textList name="l"><text>a</text>$l[1]</textList>',
-            ["doenet-e0005 1:34-39"],
-        ],
-        [
-            "4",
-            "an index past the end of a boolean list as its own entry",
-            '<booleanList name="l"><boolean>true</boolean>$l[5]</booleanList>',
-            ["doenet-e0005 1:46-51"],
-        ],
-        [
-            "4",
-            "an index into a boolean list as its own entry",
-            '<booleanList name="l">true $l[1]</booleanList>',
+            "D79",
+            "an index past the end of a math list as its own entry, after one that is not",
+            '<mathList name="m">1 $m[1] $m[9]</mathList>',
             ["doenet-e0005 1:28-33"],
         ],
         [
-            "4",
-            "indices into a math list as its own entries, past its end too",
-            '<mathList name="m">1 $m[1] $m[9]</mathList>',
-            ["doenet-e0005 1:22-27", "doenet-e0005 1:28-33"],
+            "D79",
+            "two entries of a number list, each reading the other",
+            '<numberList name="l"><number>$l[2]</number><number>$l[1]</number></numberList>',
+            ["doenet-e0005 1:30-35", "doenet-e0005 1:52-57"],
+        ],
+        [
+            "D79",
+            "a math in a math list reading an entry after it",
+            '<mathList name="l"><math>$l[2]</math><math>1</math></mathList>',
+            ["doenet-e0005 1:26-31"],
+        ],
+        [
+            "D79",
+            "an input's prefill from an entry of a math list after the input, which may be a list",
+            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
+            ["doenet-e0005 1:22-25", "doenet-e0005 1:68-73"],
+        ],
+        // A list with a child that may be a list (a `<sequence>`, a list,
+        // a reference to one) reads every child's value to find any entry
+        // when the document runs, so an index into it reads the whole list.
+        // Found at load: else, past the end while the sequence was empty,
+        // the document stopped once the sequence grew.
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a sequence",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
+            ["doenet-e0005 1:48-53"],
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry a sequence after it gives",
+            '<mathInput name="k" prefill="0"/><numberList name="l">1 <number>$l[3]</number> <sequence length="$k"/></numberList>',
+            ["doenet-e0005 1:65-70"],
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a reference to a list",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number>$o</numberList><numberList name="o">7 8</numberList>',
+            ["doenet-e0005 1:48-53"],
+        ],
+        // and one that merges math lists counts the items of each child's
+        // value
+        [
+            "D79",
+            "a number in a math list that merges math lists reading the entry before it",
+            '<mathList name="l" mergeMathLists><number>3</number><number>$l[1]+1</number></mathList>',
+            ["doenet-e0005 1:61-66"],
         ],
         [
             "5",
@@ -1505,8 +1543,56 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
         ],
         [
             "6",
-            "an input's prefill from another entry of a math list holding it",
-            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
+            "an input's prefill from an entry of a math list before the input",
+            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[1]"/>',
+        ],
+        // An entry reads an earlier entry of its own list (D79, #2685), and
+        // an entry past the end of a list whose entries are each one entry
+        // is a blank, whatever it reads.
+        [
+            "D79",
+            "an index into a text list as its own entry",
+            '<textList name="l">a $l[1]</textList>',
+        ],
+        [
+            "D79",
+            "an index into a text list as its own entry, beside a text",
+            '<textList name="l"><text>a</text>$l[1]</textList>',
+        ],
+        [
+            "D79",
+            "an index past the end of a boolean list as its own entry",
+            '<booleanList name="l"><boolean>true</boolean>$l[5]</booleanList>',
+        ],
+        [
+            "D79",
+            "an index into a boolean list as its own entry",
+            '<booleanList name="l">true $l[1]</booleanList>',
+        ],
+        [
+            "D79",
+            "an index into a math list as its own entry",
+            '<mathList name="m">1 $m[1]</mathList>',
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry before it",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number></numberList>',
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry after it",
+            '<numberList name="l"><number>$l[2]+1</number><number>3</number></numberList>',
+        ],
+        [
+            "D79",
+            "two number lists, each reading an entry of the other",
+            '<numberList name="a">1 $b[1]</numberList><numberList name="b">2 $a[1]</numberList>',
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a group of numbers",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number><group><number>7</number></group></numberList>',
         ],
         [
             "7",
