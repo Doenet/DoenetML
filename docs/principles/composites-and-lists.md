@@ -175,8 +175,8 @@ Whether a tag is built as a composite or a list component never changes which ki
   itself, with all its properties, so what follows an index works as on the item named alone:
   `$g[2].list` and `$g[2].list[2]` of a `<mathList>` entry `(3,4)` are `3, 4` and `4`, as
   `$w.list` and `$w.list[2]` of a `<math name="w">` are, and `$g[2].xs` names nothing, as `$w.xs`
-  does (a math has no `xs`). **Done by #2696** (closing #2684). **Left** (#2699): `$g[2].matrix[1]`
-  (a row) is blank, and `$g[2].xs` warns `w0180` where `$w.xs` warns `w0104`. Decided (D80): an
+  does (a math has no `xs`). **Done by #2696** (closing #2684). `$g[2].matrix[1]` (a row) and
+  `$g[2].xs`'s `w0104` follow the math written alone since #2704. Decided (D80): an
   index after any property whose value has entries selects them, so `$pl[2].coords[1]` is `3`,
   as `$P.coords[1]` is; today both are `w0100` (**known violation**, #2702).
 - **Property:** the collection's own, never an item's. Its own properties are `numItems`

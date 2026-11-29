@@ -343,11 +343,13 @@ property has its type. Authors don't write `type`.
   error at load naming the target's type.
 - An update that can't be applied is reported, never silent, and never throws.
 
-**Known violations** (#2607): `type` defaults to math, whatever the target.
-- With `type` left out, `newValue="true"` leaves a `<boolean>` false. `newValue="false"` only seems
-  to work, because a math that isn't `true` reads as false.
-- A `<booleanInput>` or a `<text>` target is unchanged, with no diagnostic.
-- A `<textInput>` target is unchanged, with no diagnostic (it threw in the core until #2609).
+**Done by #2703** (closing #2607): the target's type is decided at load and written as the
+`type` the sugar reads; a disagreeing `type` is **`doenet-e0096`** (ignored), targets of more than
+one type **`doenet-e0097`** (nothing changes), and `newValue="true"` on a number or math target is
+the boolean–number mix `w0203`, a blank. **Left** (#2706): a target the pass doesn't read (a
+`<collect>`, a `<sequence>`, a wrapper made by `extend`/`copy`) still reads `newValue` as a math
+or the written `type`; a `<choiceInput>` target is ignored (`w0044`), where it should select the
+choice with that text (proposed). A `fixed` target is still refused silently (#2693).
 
 **A list target** (proposed, #2689, for a decision): a list is one target, set as a whole, with
 `newValue` read as a list of its entry type (`newValue="$l 4"` appends 4). The number of entries

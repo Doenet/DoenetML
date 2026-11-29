@@ -3218,6 +3218,13 @@ repeat it.
 5. A target whose type the DoenetML doesn't decide is TYPE-3's error at the `target` (#2606).
 6. An update that can't be applied gives a diagnostic, never silence or a throw.
 
+**Done by #2703** (closing #2607): a load-time pass (`updateValueTypesAtLoad.ts`) writes the
+target's type before the sugar reads `newValue`; a disagreeing `type` is
+`doenet-e0096`, targets of two types `doenet-e0097`, `true` on a number or math target the
+boolean–number mix `w0203`. **Left:** composite targets the pass doesn't read (`<collect>`,
+`<sequence>`, a wrapper made by `extend`/`copy`) and a `<choiceInput>` target (#2706); a `fixed`
+target refused silently (#2693, PR 76).
+
 ## D55. An answer's type comes from its input (decided, Tier 1; November 2026; done by #2648)
 
 `<answer><textInput/>hello there</answer>` earned no credit without `type="text"`: the answer's
