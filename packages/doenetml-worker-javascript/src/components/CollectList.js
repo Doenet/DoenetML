@@ -76,6 +76,11 @@ function collectListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
+        // Its `entryDisplaySettings` and `entryPresentation` are read from
+        // what it collects, as a whole (below), and so are its `entryFixed`
+        // and `entryFixLocation`, as a list of points holds them.
+        static listEntrySettingsPerEntry = false;
+
         // A reference to a hidden `<collect>` (`$c`) is hidden with it, as
         // it was when the collect gave its `hide` to each component it
         // collected. Whether that holds for every list is decision D9; an

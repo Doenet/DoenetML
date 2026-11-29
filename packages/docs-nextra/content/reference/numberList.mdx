@@ -104,6 +104,31 @@ Here, a `<numberList>{:dn}` stores multiple input values to be used in the subse
 
 
 
+---
+
+### Example: Entries made from earlier entries
+
+
+```doenet-editor-horiz
+<p><mathInput name="total" prefill="20"><label>Total:</label></mathInput></p>
+
+<numberList name="parts">
+  <number>round(0.5$total)</number>
+  <number>round(0.6($total - $parts[1]))</number>
+  <number>$total - $parts[1] - $parts[2]</number>
+</numberList>
+
+<p>The parts: $parts</p>
+```
+
+
+
+An entry can read another entry of the same list, as each entry here reads the
+ones before it. Two entries that each read the other depend on each other, which
+is an error.
+
+
+
 ## Attribute Examples
 
 ### Attribute Example: unordered

@@ -1,4 +1,5 @@
 import me from "math-expressions";
+import { listEntryVariablesByEntry } from "../../utils/listEntrySource";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { SERIALIZE_ENCOUNTERED_COMPONENT_PREFIX } from "./BaseComponent";
 import CompositeComponent from "./CompositeComponent";
@@ -11268,6 +11269,7 @@ function listEntrySourceDoenetAttributes({
     let variables =
         arrayStateVarObj.shadowingInstructions.listEntrySourceVariables;
     let index = arrayStateVarObj.keyToIndex(arrayKey);
+    const ofContextArrays = !variables;
     if (!variables) {
         // Otherwise, of an entry of a list or a property of one, `fixed` and
         // `fixLocation` of the entry's source (`listEntryContextArrays`,
@@ -11290,6 +11292,16 @@ function listEntrySourceDoenetAttributes({
             componentIdx: target.componentIdx,
             index,
             variables,
+            // its own entry, where the list holds one per entry (D79)
+            ...(ofContextArrays
+                ? {
+                      entryVariables: listEntryVariablesByEntry({
+                          list: target,
+                          variables,
+                          index,
+                      }),
+                  }
+                : {}),
         },
     };
 }

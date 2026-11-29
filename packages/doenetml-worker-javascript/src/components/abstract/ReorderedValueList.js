@@ -54,6 +54,12 @@ export function reorderedValueListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
+        // Its class is chosen by the type of its entries, and a list of
+        // points holds `entryFixed` as one value, so the registered class
+        // holds these whole too (`listEntrySettingsPerEntry`). What it
+        // reorders is not among its own entries, so no entry reads another.
+        static listEntrySettingsPerEntry = false;
+
         // The type of the entries, which the document pass records.
         static listEntryTypeAttribute = "type";
 

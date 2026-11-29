@@ -249,6 +249,12 @@ export function referenceSlotDefinitions({
                         isLocation: referent.isLocation,
                         companions: referent.companions,
                         listEntryPosition: referent.listEntryPosition,
+                        ...(referent.listEntryContextVariables
+                            ? {
+                                  listEntryContextVariables:
+                                      referent.listEntryContextVariables,
+                              }
+                            : {}),
                         ...(referent.nullIsMissing
                             ? { nullIsMissing: true }
                             : {}),

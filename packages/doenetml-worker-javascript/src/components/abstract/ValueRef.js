@@ -680,11 +680,10 @@ export default class ValueRef extends BaseComponent {
      * an `<answer>` (of the references in its awards) and a
      * `<considerAsResponses>` (of its children) ask for. A reference a copy
      * made at run time is missing only when its referent is a missing
-     * component (`fixedReferentMissingDefinition`).
-     * `pastEndOfList` (`pastEndOfListDefinition`), which a list asks of its
-     * children, is likewise the reference's own. So is `namesNothing`
+     * component (`fixedReferentMissingDefinition`). `namesNothing`
      * (`namesNothingDefinition`), which a `<point>` or `<vector>` asks of
-     * what it holds (`contentNamesNothingDefinition`, #2596).
+     * what it holds (`contentNamesNothingDefinition`, #2596), is likewise the
+     * reference's own.
      */
     createOnDemandStateVariableDefinitions({
         stateVariable,
@@ -710,11 +709,6 @@ export default class ValueRef extends BaseComponent {
                     ),
                 ],
             ];
-        }
-        if (stateVariable === "pastEndOfList") {
-            return this.fixedReferent
-                ? []
-                : [[stateVariable, pastEndOfListDefinition()]];
         }
         if (stateVariable === "valueAsResponse") {
             return [
@@ -971,10 +965,13 @@ function referentListEntrySource(component, stateValues) {
     if (!variables) {
         return undefined;
     }
+    const index = referentInfo.listEntryPosition - 1;
     return {
         componentIdx: referentInfo.componentIdx,
-        index: referentInfo.listEntryPosition - 1,
+        index,
         variables,
+        // its own entry, where the list holds one per entry (D79)
+        entryVariables: referentInfo.listEntryContextVariables,
     };
 }
 
@@ -988,53 +985,6 @@ const REFERENT_ACTIONS = {
     math: ["mathClicked", "mathFocused"],
     text: ["textClicked", "textFocused"],
 };
-
-/**
- * The definition of `pastEndOfList`, made on demand for a reference that
- * resolves itself: whether it reads an entry of a list component past the
- * list's last entry (`$l[5]` of a list of two). It reads the number of the
- * list's entries, not the entry's value, so a list that skips such a
- * reference among its values (`AuthoredValueList.js`) counts its entries
- * from the sizes of the lists it reads entries of.
- */
-function pastEndOfListDefinition() {
-    return {
-        stateVariablesDeterminingDependencies: ["referentInfo"],
-        returnDependencies({ stateValues, componentInfoObjects }) {
-            const referentInfo = stateValues.referentInfo;
-            const countVariable =
-                referentInfo?.listEntryPosition === undefined
-                    ? undefined
-                    : componentInfoObjects.allComponentClasses[
-                          referentInfo.componentType
-                      ]?.listEntryCountVariable;
-            if (countVariable === undefined) {
-                return {};
-            }
-            return {
-                referentInfo: {
-                    dependencyType: "stateVariable",
-                    variableName: "referentInfo",
-                },
-                numEntries: {
-                    dependencyType: "stateVariable",
-                    componentIdx: referentInfo.componentIdx,
-                    variableName: countVariable,
-                },
-            };
-        },
-        definition({ dependencyValues }) {
-            return {
-                setValue: {
-                    pastEndOfList:
-                        dependencyValues.numEntries !== undefined &&
-                        dependencyValues.referentInfo.listEntryPosition >
-                            dependencyValues.numEntries,
-                },
-            };
-        },
-    };
-}
 
 /**
  * The definition of `valueAsResponse`, made on demand: the value an
