@@ -514,6 +514,24 @@ export function itemReader({
             return NONE;
         }
         const path = ref.unresolvedPath ?? [];
+        if (
+            path.length === 1 &&
+            path[0].name === "" &&
+            path[0].index?.length === 1
+        ) {
+            // An index into a `<list>` of objects or content (`$l[2]`) is
+            // one of its items, which are all of one type, so is read as its
+            // first item.
+            const listNode =
+                componentsByIdx.get(ref.nodeIdx) ??
+                copiesByCreatedIdx.get(ref.nodeIdx);
+            if (listNode?.componentType === "list") {
+                const listItems = itemsOf(listNode, seen);
+                return listItems.unknown || listItems.items.length === 0
+                    ? UNKNOWN
+                    : { items: [listItems.items[0]], unknown: false };
+            }
+        }
         if (path.length > 0) {
             const targetType = referentType(ref.nodeIdx);
             if (targetType === undefined) {

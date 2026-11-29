@@ -46,6 +46,7 @@ import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { codedDiagnostic } from "../diagnostics";
 import type { DiagnosticArgs, DiagnosticCode } from "@doenet/i18n";
 import { TAGS_OF_LIST_FORMS } from "../copy";
+import { writtenComponentType } from "../listTypes";
 import {
     extendChangesContentErrors,
     onlyCopiedErrors,
@@ -750,13 +751,23 @@ export function checkExtendErrorsAtLoad({
         // the extend (`forList`), beside the children written in it.
         const forList = copy.doenetAttributes?.forList;
         const list = forList === undefined ? undefined : byIdx.get(forList);
-        const childrenError = list
+        const listError = list
             ? childrenOfValueOrObjectError(
                   list,
                   list.componentType,
                   ref,
                   (list.children ?? []).filter((child) => child !== copy),
               )
+            : undefined;
+        const childrenError = list
+            ? listError && {
+                  ...listError,
+                  // a typed list written as `<list>` is named `<list>`
+                  args: {
+                      ...listError.args,
+                      componentType: writtenComponentType(list),
+                  },
+              }
             : copyInChildren
               ? childrenOfValueOrObjectError(
                     copy,

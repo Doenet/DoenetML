@@ -343,6 +343,18 @@ describe("list tag tests @group3", async () => {
         );
     });
 
+    it("children in an extend of a list of values name <list>", async () => {
+        const { component, diagnostics } = await load(`
+    <list name="a">1, 2</list>
+    <list name="l" extend="$a"><math>3</math></list>
+    `);
+        expect((await component("l")).componentType).eq("mathList");
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0057"]);
+        expect(diagnostics.errors[0].message).eq(
+            "Children written inside an `extend` of a `<list>` would change what it holds, but an extend is the same `<list>` as `$a`. To make a new `<list>` from `$a` and more, write `<list>$a <math>3</math></list>`.",
+        );
+    });
+
     it("a list made from what a branch shows (D74's amendment), and e0071 suggesting it", async () => {
         const { core, resolvePathToNodeIdx, textOf, diagnostics } = await load(`
     <booleanInput name="b">true</booleanInput>

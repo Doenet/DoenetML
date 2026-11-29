@@ -34,7 +34,9 @@ Separate the entries written as text by **commas** or by **spaces**, as for any
 [list](../concepts/essentialConcepts#lists): if the text has a comma outside
 brackets, commas separate the entries, and otherwise spaces do.
 
-Each component in a list is one entry. A math is one value, so a
+A list, a `<sequence>{:dn}` or a reference to a list inside a list gives its
+entries one by one: `<list>1 <list>2, 3</list> 4</list>{:dn}` has four. Any
+other component in a list is one entry. A math is one value, so a
 `<math>{:dn}` in a list written with a comma outside brackets
 (`<list><math>1, 2</math></list>{:dn}`) is an error: write several items in
 the list itself, as `<list>1, 2</list>{:dn}`. Commas inside brackets are part

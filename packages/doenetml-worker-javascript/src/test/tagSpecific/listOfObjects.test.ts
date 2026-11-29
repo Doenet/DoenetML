@@ -125,6 +125,35 @@ describe("list of objects or content tests @group3", async () => {
         expect(diagnostics.errors).eqls([]);
     });
 
+    it("an item picked by an index is of the list's type, in a list or an extend", async () => {
+        const { component, textOf, diagnostics } = await load(`
+    <p name="p"><list name="l">$a[2] $a[1]</list> $l.numItems $l[1].name</p>
+    <p name="p2"><list name="l2" extend="$a[2]"/> $l2.numItems $l2[1].name</p>
+    <list name="a"><atom symbol="H"/><atom symbol="C"/></list>
+    <list name="c"><p>one</p><p>two</p></list>
+    <list name="l3">$c[2] $c[1]</list>
+    <p name="p3">$l3.numItems $l3[1].text</p>
+    `);
+        // objects and content, not read as maths
+        expect((await component("l")).componentType).eq("list");
+        expect((await component("l2")).componentType).eq("list");
+        expect((await component("l3")).componentType).eq("list");
+        expect(await textOf("p")).eq("C, H 2 Carbon");
+        expect(await textOf("p2")).eq("C 1 Carbon");
+        expect(await textOf("p3")).eq("2 two");
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+
+        // so text beside one is another type, and a sort of them with
+        // nothing to compare is an error at load
+        const { diagnostics: mixed } = await load(`
+    <list name="a"><atom symbol="H"/><atom symbol="C"/></list>
+    <list>$a[2] 5</list>
+    <sort>$a[2] $a[1]</sort>
+    `);
+        expect(codes(mixed.errors)).eqls(["doenet-e0076", "doenet-e0080"]);
+    });
+
     it("a repeat over it, and an extend or a copy of it", async () => {
         const { textOf, diagnostics } = await load(`
     <list name="l"><atom symbol="H"/><atom symbol="C"/></list>
@@ -205,6 +234,8 @@ describe("list of objects or content tests @group3", async () => {
             `<list type="text">red, green</list>`,
             `<list type="math">red, green</list>`,
             `<list splitSymbols="false">red, green</list>`,
+            // not known at load: `$b` is false, so `red` is one symbol
+            `<boolean name="b">false</boolean><list splitSymbols="$b">red, green</list>`,
             `<mathList>red, green</mathList>`,
         ]) {
             const { diagnostics } = await load(doenetML);

@@ -288,7 +288,9 @@ export function decideListTypesAtLoad({
         const position = list.position;
         const sourceDoc = list.sourceDoc;
 
-        // `splitSymbols="false"` reads a run of letters as one symbol
+        // `splitSymbols="false"` reads a run of letters as one symbol; one
+        // given by a reference (`splitSymbols="$b"`) is not known at load,
+        // so gives no hint
         const splitSymbols: any = attributeOf(list, "splitSymbols");
         const splitSymbolsValue =
             splitSymbols === undefined
@@ -296,7 +298,8 @@ export function decideListTypesAtLoad({
                 : (splitSymbols.component?.state?.value ??
                   literalText(splitSymbols));
         const splits =
-            splitSymbolsValue !== false && splitSymbolsValue !== "false";
+            splitSymbolsValue !== undefined &&
+            String(splitSymbolsValue).trim().toLowerCase() !== "false";
         if (splits && pieces.every((piece) => /^\p{L}+$/u.test(piece))) {
             const product = pieces.find(
                 (piece, ind) =>
