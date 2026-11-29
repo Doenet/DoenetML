@@ -1,9 +1,11 @@
 import MathList from "./MathList";
-import {
-    breakIntoBracketedListEntries,
-    listBracketsUnmatchedDiagnostic,
-} from "./commonsugar/lists";
 
+/**
+ * A list of tuples: a math list (D46 part 1 item 11), whose text is split
+ * into entries by the rule for lists, as a math list's is, so that `(1, 2)
+ * (3, 4)` is two tuples. Its sugar is the math list's, which reports
+ * brackets that don't balance (`doenet-i0058`).
+ */
 export default class TupleList extends MathList {
     static componentType = "tupleList";
 
@@ -13,68 +15,4 @@ export default class TupleList extends MathList {
     };
 
     static includeBlankStringChildren = false;
-
-    static returnSugarInstructions() {
-        let sugarInstructions = [];
-
-        let createTupleList = function ({
-            matchedChildren,
-            nComponents,
-            stateIdInfo,
-            isAttributeComponent,
-            parentComponentType,
-        }) {
-            let results = breakIntoBracketedListEntries({
-                componentList: matchedChildren,
-            });
-
-            if (results.success !== true) {
-                // The list reads its text itself, by the rule for lists, so
-                // brackets that don't balance are ignored there: explain it,
-                // as the sugar of the other lists does.
-                return {
-                    success: false,
-                    diagnostics: results.unmatchedBrackets
-                        ? [
-                              listBracketsUnmatchedDiagnostic(
-                                  isAttributeComponent
-                                      ? parentComponentType
-                                      : "tupleList",
-                                  false,
-                              ),
-                          ]
-                        : [],
-                };
-            }
-
-            return {
-                success: true,
-                newChildren: results.pieces.map(function (piece) {
-                    if (piece.length > 1 || typeof piece[0] === "string") {
-                        return {
-                            type: "serialized",
-                            componentType: "math",
-                            componentIdx: nComponents++,
-                            stateId: stateIdInfo
-                                ? `${stateIdInfo.prefix}${stateIdInfo.num++}`
-                                : undefined,
-                            children: piece,
-                            attributes: {},
-                            doenetAttributes: {},
-                            state: {},
-                        };
-                    } else {
-                        return piece[0];
-                    }
-                }),
-                nComponents,
-            };
-        };
-
-        sugarInstructions.push({
-            replacementFunction: createTupleList,
-        });
-
-        return sugarInstructions;
-    }
 }
