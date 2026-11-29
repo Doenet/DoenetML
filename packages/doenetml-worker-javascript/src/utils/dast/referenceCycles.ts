@@ -25,8 +25,9 @@
  *     count of entries may vary, which decide where it is
  *     (`entryReadEdges`, D79), so an entry may read an earlier entry of its
  *     own list; otherwise (`$l[$i]`, or into a list written with `extend`
- *     or `copy`, one that merges math lists, or one with a child that may
- *     be a list, which reads every child when it runs) to the whole list;
+ *     or `copy`, one that merges math lists, or, in one with a child that
+ *     may be a list, an entry not surely a piece of text, which reads every
+ *     child when it runs) to the whole list;
  *   - a property that the tag named makes from what is written in it
  *     (`PROPERTIES_READ`: the `value` of a `<number>`, the `text` of a `<p>`),
  *     or, for an input, from the attribute it starts from (`INPUTS`: the
@@ -1457,17 +1458,18 @@ export function breakReferenceCycles({
      * - a list that merges math lists (`mergeMathLists`, or a `<mathList>`
      *   whose only source is one component, `MathList.mergesMathChild`),
      *   which counts the items of each child's value;
-     * - an entry at or after a child that may be a list when it runs
+     * - in a list with a child that may be a list when it runs
      *   (`mayBeListChild`: a `<sequence>`, a list, a composite, a reference
-     *   to one or to a property holding several values): it is found among
-     *   the children read as one list, the lists among them expanded into
+     *   to one or to a property holding several values), an entry that is
+     *   not surely a piece of text: the components among the children are
+     *   then found among them read as one list, the lists expanded into
      *   their entries (`childIndicesAfterExpansion` in
-     *   `childDependencies.ts`), which reads every child. An entry before
-     *   the first such child is found without them, so
-     *   `<textList name="t">a <text>$t[1]</text> <sequence
-     *   type="letters"/></textList>` is valid, while `$t[3]` there reads
-     *   itself, whatever the sequence's `length` when the document loads
-     *   (Doenet/DoenetML#2699 item 1).
+     *   `childDependencies.ts`), which reads every child. A piece of text
+     *   after children that are each one entry is found where it is
+     *   written, so `<textList name="t">a <text>$t[1]</text> <sequence
+     *   type="letters"/></textList>` is valid, while `$t[2]` or `$t[3]`
+     *   there reads itself, whatever the sequence's `length` when the
+     *   document loads (Doenet/DoenetML#2699 item 1).
      */
     function entryReadEdges(list: SerializedComponent, entry: number) {
         const children = list.children ?? [];
@@ -1498,6 +1500,12 @@ export function breakReferenceCycles({
             return undefined;
         }
         const edges = attributesReadEdgesOf(list);
+        // With a child that may be a list, the children that are components
+        // are found among every child's entries, the lists expanded, which
+        // reads every child. Only a piece of text, found where it is
+        // written, reads none: so the entry is read alone only when it is
+        // such a piece, after children each one entry.
+        const holdsList = children.some(mayBeListChild);
         // The fewest entries before the child, and whether that is exactly
         // how many there are (no child before it varies).
         let before = 0;
@@ -1510,12 +1518,14 @@ export function breakReferenceCycles({
                 before += splitListEntries(child, splitting).length;
                 continue;
             }
-            if (mayBeListChild(child)) {
-                // the entry is in it or after it: found among every child's
-                // entries, the lists expanded, which reads every child
+            const count = entryCountOf(child);
+            if (
+                holdsList &&
+                (!exact || count !== "one" || before + 1 === entry)
+            ) {
+                // the entry is this component, or is decided by it
                 return undefined;
             }
-            const count = entryCountOf(child);
             if (count === "one") {
                 // entry `before + 1`, or, after a child that varies, any
                 // after it

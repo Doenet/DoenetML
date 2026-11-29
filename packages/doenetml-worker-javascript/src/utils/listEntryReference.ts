@@ -121,7 +121,9 @@ function entryPropertyOf(
  * The entry property that `part`, a property of the entries with one index
  * (`xs[2]`), reads: for an array property with the index written as a
  * number, the entry of that array as an entry of the entries' type names it
- * (`x2`), when the list provides it; for a property that is not an array
+ * (`x2`), when the list provides it, and, for an array of more than one
+ * dimension, what its indices name (`matrix[1]` a row, `row1`;
+ * `matrix[1][2]` an entry, `matrixEntry1_2`); for a property that is not an array
  * (`coords[1]`), the property, ignoring the index. `undefined` otherwise.
  *
  * For that last case, the caller makes the index name nothing, as it does
