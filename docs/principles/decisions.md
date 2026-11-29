@@ -3719,7 +3719,8 @@ nothing.
 4. Wording that taught `$s[1]` for a one-pick select (REF-5: "before they learn `$s[1]`") is
    revised.
 
-Implementation: **done by #2679** (closing #2673). Leftovers in #2682.
+Implementation: **done by #2679** (closing #2673). Leftovers done by #2698 (closing #2682); its own
+in #2700.
 
 ## D73. A wrapper or conditional with nothing to show shows nothing (decided, November 2026)
 
@@ -3766,16 +3767,17 @@ every-branch rule a warning with a blank; this moves it.
    (DIAG-5). The codes are errors' codes.
 
 Revises D37 item 6 for the every-branch rule. Implementation: **done by #2679** (`e0093`–`e0095`;
-`w0183` and `w0184` retired). Leftovers in #2682 and #2674.
+`w0183` and `w0184` retired). Leftovers done by #2698 (closing #2682); others in #2674 and #2700.
 
 
 **Amendment (November 2026, with D78.1):** for the every-branch type check, a collection's type is
 **"a collection of T"**, not its tag. A `<repeat>` of maths in one case and a `<select>` of maths
 (of several) in another match, so bare `$cc.x` shows the list, `$cc.x[2]` is a math, and
 `<list extend="$cc.x"/>` works (REF-1: the bare form and the tag agree). `<repeat extend="$cc.x"/>`
-is still `e0071` (D78.1), and a property only one branch's tag has (`$cc.x.selectedIndices`) is
+is still `e0071` (D78.1), and a property only one branch's tag has (`$cc.x.displayDigits` of a
+`<repeat>` of numbers and a `<selectFromSequence>`) is
 missing in a branch, an error (D74, D75). Collections of different item types (maths and texts)
-stay `e0094`. Implementation: #2682 (PR 70).
+stay `e0094`. Implementation: **done by #2698** (closing #2682), also through an iteration or a copy.
 
 ## D75. A reference the DoenetML proves can never give anything is an error (decided, November 2026)
 
@@ -3915,7 +3917,7 @@ Unchanged: a group from a group, a `<module>`, an iteration, a pick, a one-pick 
    (a tuple, a list, a set).
 
 Implementation: items 2 and 3 with #2677 (PR 68); item 1 **done by #2683** (closing #2676), leftovers
-in #2686 (through a copy of a section, `$cc[1].r`) and #2682 (D74 through an iteration or a copy).
+in #2686 (through a copy of a section, `$cc[1].r`); D74 through an iteration or a copy done by #2698.
 
 ## D79. An index into a list reads one entry, not the whole list (decided, November 2026; revises #2513's edge)
 
@@ -3937,4 +3939,6 @@ count the entries a math holding a list gives.
    (`AuthoredValueList.js`) both follow this; `<textList>` and `<booleanList>` already did.
    PR 69's one `<list>` (D46 part 1, with D46.9's always-merging) must keep it.
 
-Implementation: #2685.
+Implementation: **done by #2696** (closing #2685). The load check counts each child's entries
+(`entryCountOf`); the run time reads each entry's settings one by one. Leftovers in #2699; the
+load-time cost to every list in #2697.

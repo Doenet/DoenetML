@@ -116,6 +116,12 @@ children and attributes:
 
 See [inherited-attributes.md](inherited-attributes.md), CTX-1 to CTX-3.
 
+**Proposed** (#2693, for a decision): `fixed` refuses changes to a component's values, not to
+which children a container holds, so `addChildren`/`deleteChildren` (only ever the author's own
+`<callAction>`) work on a fixed `<graph>` or section; the added children inherit `fixed`. Today
+the internal `<_dynamicChildren>` inherits `fixed` and the action does nothing, silently, against
+ACT-2a's "never silent".
+
 ---
 
 ## 2. Saved state and reload
@@ -364,6 +370,12 @@ document order. No test pins the order of chained actions that hit the same targ
 
 `T/baseComponent/blockerOrder.test.ts` is **not** this guarantee. It tests an internal
 scheduling structure.
+
+**Proposed** (#2692, for a decision): what is chained to an action (`triggerWith`,
+`triggerWhenObjectsClicked`) is read when the action starts, so the chained actions run after it
+even when the action removed its own trigger. **Today** they are dropped when the trigger was in
+one of several cases (deleted), but run when it was in a single case (withheld): the same
+DoenetML acts differently, with no message.
 
 ### ACT-4: a bare `$uv` is the same button; an `extend` or `copy` is a new button that carries no triggers (Tier 2)
 Here `uv` is an action, such as `<updateValue name="uv">`.

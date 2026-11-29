@@ -161,9 +161,9 @@ The kinds, precisely (Tier 2):
   `numToSelect`, or a literal `1`. It is not a collection (D72): an index after it reaches into
   what it shows, as after a `<group>` of one (`$cc[2]` of a shown `(1,2)` is `2`), and through a
   case or pick of several it names nothing. It has no `numItems`. **Done by #2679** (closing
-  #2673). **Left** (#2682): a select written with `extend`, or with `copy` and no
-  `numToSelect`, of a one-pick select is still a collection, and a copy writing
-  `numToSelect="1"` isn't read as one at load.
+  #2673). A select written with `extend`, or with `copy` and no `numToSelect`, of a one-pick
+  select picks one too, and a copy writing `numToSelect="1"` is read as one at load (done by
+  #2698, closing #2682). **Left** (#2700): the editor still offers `numItems` after such a copy.
 - **Wrappers:** `<group>`, an iteration, a pick and a shown case. A wrapper is not indexable
   itself (COLL-3).
 
@@ -173,10 +173,12 @@ Whether a tag is built as a composite or a list component never changes which ki
 ### COLL-2: a collection is indexed by item; a name or property after it is its own (Tier 2; D41, D59)
 - **Index:** an item (NAME-2): `$r[2]`, `$r[2].P`, `$pl[1].x`. The item reached is the component
   itself, with all its properties, so what follows an index works as on the item named alone:
-  `$g[2].list[2]` and `$g[2].xs` of a `<mathList>` entry `(3,4)` are `4` and `3, 4`, as
-  `$w.list[2]` and `$w.xs` of a `<math name="w">` are. **Known violation** (#2684): an array
-  property after an index into a list is lost (`$g[2].xs` blank with `w0180`, `$g[2].list` the
-  whole tuple).
+  `$g[2].list` and `$g[2].list[2]` of a `<mathList>` entry `(3,4)` are `3, 4` and `4`, as
+  `$w.list` and `$w.list[2]` of a `<math name="w">` are, and `$g[2].xs` names nothing, as `$w.xs`
+  does (a math has no `xs`). **Done by #2696** (closing #2684). **Left** (#2699): `$g[2].matrix[1]`
+  (a row) is blank, and `$g[2].xs` warns `w0180` where `$w.xs` warns `w0104`. **Open** (#2509):
+  whether an index after any property whose value has entries selects them (`$P.coords[1]` is
+  `3`), generalizing D27's `$x.value[i]`; today it is `w0100`, for an entry as for the point.
 - **Property:** the collection's own, never an item's. Its own properties are `numItems`
   (entries, iterations, picks), the settings every component has (`hide`, `fixed`, `disabled`),
   and the properties the tag declares for itself. `$pl.x` of a `<pointList>` names nothing, with
@@ -746,7 +748,7 @@ is shown again is compared again, not trusted (SAVE-1).
   - If two of them declare `x` with different types, it is an **error** at the reference, bare
     or on a tag, decided at load (`e0094` bare, `e0066` on a scalar tag; DIAG-7). A collection's
     type is "a collection of T", not its tag: a `<repeat>` and a `<select>` of maths match (D74
-    amendment; **known violation**, #2682: they are `e0094`). A type error is
+    amendment; done by #2698). A type error is
     the same in both forms (REF-1). It is not a deprecation: the reference doesn't work.
   - So a reference's type, and whether a parent accepts it as a child, never change with the
     active case.
@@ -756,9 +758,9 @@ is shown again is compared again, not trusted (SAVE-1).
   the reference, decided at load. While the shown branch holds nothing, or no case is shown, the
   index names nothing (a missing value, as `<math extend="$cc"/>` is). The same holds for a
   one-pick `<select>`'s options. **Done by #2679:** **`doenet-e0095`**, decided at load, also
-  through names that reach one in each option, case or item. **Left** (#2682): a tag made from
-  a case or pick that holds a `<conditionalContent>` or one-pick `<select>` is a blank with no
-  message.
+  through names that reach one in each option, case or item. A tag made from a case or pick
+  that holds a `<conditionalContent>` or one-pick `<select>` stands for what that shows (done by
+  #2698). D74 also holds through an iteration or a copy (`$outer[1].cc.r`, `$sec2.cc.r`; #2698).
 - **Two cases declaring `x` don't make it ambiguous**, since only one can be active. An `x`
   beside the `<conditionalContent>` does (`doenet-w0105`).
 - **On a tag**, `<math extend="$x"/>` is decided by REF-0: a mix of types is an error. A missing
