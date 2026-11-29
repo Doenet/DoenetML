@@ -21,6 +21,8 @@ const COMPOSITES_WITH_OWN_PROPERTIES = new Set([
     "collect",
     "sort",
     "shuffle",
+    // a `<list>` of objects or content
+    "list",
     "conditionalContent",
 ]);
 

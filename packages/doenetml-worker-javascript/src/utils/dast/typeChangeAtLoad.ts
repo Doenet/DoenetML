@@ -380,7 +380,7 @@ const SELECTORS: Record<string, string> = {
 const INDEX = "[]";
 
 /** The composites that hold what is written in them, reordered or not. */
-const HOLD_CHILDREN = new Set(["group", "sort", "shuffle"]);
+const HOLD_CHILDREN = new Set(["group", "sort", "shuffle", "list"]);
 
 /**
  * The codes of what `checkTypeChangesAtLoad` finds that make a reference

@@ -353,6 +353,12 @@ export function itemReader({
                 ? UNKNOWN
                 : itemsOfChildren(component.children ?? [], seen);
         }
+        if (type === "list") {
+            // a `<list>` of objects or content (one of values is made a
+            // typed list when the document loads, before this is read),
+            // flattened into its items
+            return itemsOfChildren(component.children ?? [], seen);
+        }
         if (type === "group") {
             return wrapperItems(
                 component.children ?? [],

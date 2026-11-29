@@ -507,6 +507,8 @@ export type MessageKey =
     | "counted-boolean-compared-with-number"
     | "text-ordered-against-number"
     | "list-brackets-unmatched"
+    | "list-math-pieces-read-as-products"
+    | "list-math-tuples-in-graph"
     | "list-reference-joins-entry"
     | "extend-attribute-changes-content"
     | "extend-children-change-content"
@@ -1243,6 +1245,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "counted-boolean-compared-with-number",
     "text-ordered-against-number",
     "list-brackets-unmatched",
+    "list-math-pieces-read-as-products",
+    "list-math-tuples-in-graph",
     "list-reference-joins-entry",
     "extend-attribute-changes-content",
     "extend-children-change-content",

@@ -99,6 +99,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-i0059": "list-reference-joins-entry",
     "doenet-i0060": "action-target-not-shown",
     "doenet-i0061": "type-change-property-not-one-value",
+    "doenet-i0062": "list-math-pieces-read-as-products",
+    "doenet-i0063": "list-math-tuples-in-graph",
 
     "doenet-w0001": "line-points-undetermined-dimensions",
     "doenet-w0002": "line-points-too-few-dimensions",

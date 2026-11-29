@@ -651,6 +651,8 @@ const MADE_FROM_ATTRIBUTES = [
     "repeatForSequence",
     "shuffle",
     "sort",
+    // a `<list>` of objects or content
+    "list",
     // and `<selectFromSequence>`
     "sequence",
     "selectPrimeNumbers",

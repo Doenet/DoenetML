@@ -77,6 +77,9 @@ const COMPOSITE_COLLECTIONS = new Set([
     "collect",
     "sort",
     "shuffle",
+    // a `<list>` of objects or content (one of values is made a typed list
+    // when the document loads, before this is read)
+    "list",
 ]);
 
 /**
@@ -474,6 +477,7 @@ export function checkNamesAfterCollectionsAtLoad({
         if (
             collection !== "sort" &&
             collection !== "shuffle" &&
+            collection !== "list" &&
             allClasses[collection]?.listEntryComponentType === undefined
         ) {
             return false;

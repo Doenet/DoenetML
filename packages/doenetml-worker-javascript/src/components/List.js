@@ -1,35 +1,54 @@
+import Shuffle from "./Shuffle";
 import MathList from "./MathList";
-import { COUNT_PROPERTIES_NOT_ON_LIST, LIST_TYPES } from "../utils/listTypes";
+import BaseComponent from "./abstract/BaseComponent";
+import { COUNT_PROPERTIES_NOT_ON_LIST } from "../utils/listTypes";
 
 /**
  * `<list>`: the one tag for a list (D46 part 1). Its entry type is decided
  * when the document loads (`utils/dast/listTypesAtLoad.ts`): from a literal
- * `type`, else from the components in it, else math for text alone. The
- * component is then made the typed list of that type (`<mathList>`,
- * `<pointList>`, …), marked as written as `<list>`
- * (`doenetAttributes.writtenAs`), so every behavior is that list's, and
- * messages name `<list>`.
+ * `type`, else from the components in it, else math for text alone.
  *
- * This class is what the schema shows for `<list>`: every attribute any
- * typed list takes, with `type`, and only `numItems` among the count
- * properties. A `<list>` of components with no typed list (`<atom>`s,
- * `<p>`s) is not made one, and stays this class, built on a math list
- * (D46 part 2's objects and content are not lists of values yet).
+ * A `<list>` of values, points, vectors or intervals is then made the typed
+ * list of that type (`<mathList>`, `<pointList>`, …), marked as written as
+ * `<list>` (`doenetAttributes.writtenAs`), so every behavior is that list's,
+ * and messages name `<list>`.
+ *
+ * A `<list>` of components with no typed list (D-B of PR 69): objects such as
+ * `<atom>`s or `<line>`s, or content such as `<p>`s and `<group>`s kept
+ * whole as records (D46 part 2), stays a `<list>`, and is this class: a
+ * collection (COLL-1's many things) built as a composite, as a `<shuffle>`
+ * is, that keeps its items in the order written. So, as for a `<shuffle>`:
+ * an index picks an item (`$l[2]`), `numItems` counts them, a name or a
+ * property after it is its own (COLL-2), a `<list>` or other collection in
+ * it is flattened into its items, a `<group>` of several is one item, and a
+ * `<sort>` or `<shuffle>` of it flattens it (COLL-4). It shows its items with
+ * commas between them when they are objects, and one after another when
+ * they are content (D46 part 1 item 12; the load sets `asList` false for
+ * content).
+ *
+ * The attributes are what the schema shows for `<list>`: every attribute
+ * any typed list takes, with `type`. A `<list>` of objects or content takes
+ * only the attributes every component has, and `asList`: the others are
+ * `doenet-e0004` at load (D76).
  */
-export default class List extends MathList {
+export default class List extends Shuffle {
     static componentType = "list";
 
     static componentDocs = {
         summary:
-            "A list of maths, numbers, texts, booleans, points, vectors or intervals, of the type its `type` says or its items have",
+            "A list of maths, numbers, texts, booleans, points, vectors or intervals, of the type its `type` says or its items have, or of other components (objects or content)",
     };
 
-    static allowInSchemaAsComponent = Object.keys(LIST_TYPES);
+    // Its items are in the order written: nothing is chosen, so adding a
+    // child to a `copyWithState` of it changes no choice (`Copy.js`).
+    static choiceChildTypes = undefined;
+    static choiceTextChildren = false;
 
-    // the children a list of any type takes (a `<pointList>`'s constraints
-    // too)
+    // the children a list of any type takes: a typed list's (a
+    // `<pointList>`'s constraints too), and any component
     static additionalSchemaChildren = [
         "string",
+        "math",
         "number",
         "text",
         "boolean",
@@ -37,10 +56,14 @@ export default class List extends MathList {
         "vector",
         "interval",
         "_constraint",
+        "_base",
     ];
 
     static createAttributesObject() {
-        const attributes = super.createAttributesObject();
+        // a typed list's attributes, the same as `<mathList>`'s (the superset
+        // of every typed list's), so that those of a `<list>` made a typed
+        // list are expanded as that list's are
+        const attributes = MathList.createAttributesObject();
 
         attributes.type = {
             createPrimitiveOfType: "string",
@@ -67,14 +90,48 @@ export default class List extends MathList {
         return attributes;
     }
 
+    // Text beside its items is left out at load (only commas and blanks are
+    // allowed there), so nothing is split.
+    static returnSugarInstructions() {
+        return [];
+    }
+
     static returnStateVariableDefinitions() {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // only `numItems` counts the entries of a `<list>`
+        // only `numItems` counts the items of a `<list>`
         for (const name of COUNT_PROPERTIES_NOT_ON_LIST) {
             delete stateVariableDefinitions[name];
         }
 
+        // the items in the order written
+        stateVariableDefinitions.componentOrder = {
+            shadowVariable: true,
+            returnDependencies: () => ({
+                numComponents: {
+                    dependencyType: "stateVariable",
+                    variableName: "numComponents",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    componentOrder: [
+                        ...Array(dependencyValues.numComponents).keys(),
+                    ].map((x) => x + 1),
+                },
+            }),
+        };
+
         return stateVariableDefinitions;
+    }
+
+    // Its variants are its descendants', as a `<group>`'s are: there is no
+    // order to choose.
+    static determineNumberOfUniqueVariants(args) {
+        return BaseComponent.determineNumberOfUniqueVariants.call(this, args);
+    }
+
+    static getUniqueVariant(args) {
+        return BaseComponent.getUniqueVariant.call(this, args);
     }
 }

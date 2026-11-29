@@ -34,9 +34,20 @@
  * `<ol>` (`doenet-w0212`, D46 part 1 item 4).
  *
  * A `<list>` of components with no typed list (objects such as `<atom>`s or
- * `<line>`s, content such as `<p>`s, or groups of several) is not decided
- * here, and stays a `<list>` (`List.js`, a math list): lists of objects and
- * content are not made yet.
+ * `<line>`s, content such as `<p>`s, or groups of several kept whole as
+ * records) stays a `<list>`, the collection `List.js` is (D-B of PR 69).
+ * Text beside its items only separates them (commas and blanks, left out);
+ * other text is an item of another type, `doenet-e0076`. It takes only the
+ * attributes every component has, and `asList` (others are
+ * `doenet-e0004`), and shows content one item after another (`asList`
+ * false, unless written; D46 part 1 item 12).
+ *
+ * Two hints, as infos, for a `<list>` with no `type` written as text alone,
+ * so a list of maths (D46 part 1 item 5): `doenet-i0062` when its pieces are
+ * runs of letters that math reads as products (`red, green`), suggesting
+ * `type="text"`; `doenet-i0063` when they are tuples and the list is in a
+ * `<graph>`, where a list of maths draws nothing, suggesting
+ * `type="point"`. Where a list sits never changes its type (TYPE-1).
  */
 import type { SerializedComponent } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -50,6 +61,8 @@ import { convertToErrorComponent } from "./errors";
 import { allComponents } from "./copiedAwards";
 import { LIST_TYPES } from "../listTypes";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
+import { splitListEntries } from "../../components/commonsugar/lists";
+import { textToAst } from "../math";
 
 /** The attributes of every tag, which no class lists. */
 const ATTRIBUTES_OF_EVERY_TAG = ["name", "extend", "copy", "copyWithState"];
@@ -233,6 +246,179 @@ export function decideListTypesAtLoad({
         return reader.itemsOf(child, seen).items;
     }
 
+    /** Whether `component` is in a `<graph>`. */
+    function isInGraph(component: SerializedComponent) {
+        let ancestor = parentByIdx.get(component.componentIdx);
+        while (ancestor) {
+            if (inherits(ancestor.componentType, "graph")) {
+                return true;
+            }
+            ancestor = parentByIdx.get(ancestor.componentIdx);
+        }
+        return false;
+    }
+
+    /**
+     * The hints for `list`, a `<list>` with no `type` written as text alone,
+     * so a list of maths (D46 part 1 item 5), as infos: pieces that are all
+     * runs of letters, one of several letters read as a product
+     * (`<list>red, green, blue</list>` is `r·e·d, …`), suggest
+     * `type="text"` (`doenet-i0062`); pieces that are all tuples, in a
+     * `<graph>`, where a list of maths draws nothing, suggest `type="point"`
+     * (`doenet-i0063`). Where the list sits never changes its type (TYPE-1).
+     */
+    function hintsForMathText(list: SerializedComponent) {
+        const children = list.children ?? [];
+        if (!children.every((child) => typeof child === "string")) {
+            return;
+        }
+        const pieces = splitListEntries(children.join("")).map((piece) =>
+            piece.trim(),
+        );
+        if (pieces.length === 0 || pieces.some((piece) => piece === "")) {
+            return;
+        }
+        const trees = pieces.map((piece) => {
+            try {
+                return textToAst.convert(piece);
+            } catch {
+                return undefined;
+            }
+        });
+        const position = list.position;
+        const sourceDoc = list.sourceDoc;
+
+        // `splitSymbols="false"` reads a run of letters as one symbol
+        const splitSymbols: any = attributeOf(list, "splitSymbols");
+        const splitSymbolsValue =
+            splitSymbols === undefined
+                ? true
+                : (splitSymbols.component?.state?.value ??
+                  literalText(splitSymbols));
+        const splits =
+            splitSymbolsValue !== false && splitSymbolsValue !== "false";
+        if (splits && pieces.every((piece) => /^\p{L}+$/u.test(piece))) {
+            const product = pieces.find(
+                (piece, ind) =>
+                    Array.isArray(trees[ind]) &&
+                    trees[ind][0] === "*" &&
+                    trees[ind]
+                        .slice(1)
+                        .every((factor: unknown) => typeof factor === "string"),
+            );
+            if (product !== undefined) {
+                diagnostics.push(
+                    codedDiagnostic({
+                        type: "info",
+                        code: "doenet-i0062",
+                        args: { piece: product },
+                        position,
+                        sourceDoc,
+                    }),
+                );
+            }
+            return;
+        }
+
+        if (
+            trees.every((tree) => Array.isArray(tree) && tree[0] === "tuple") &&
+            isInGraph(list)
+        ) {
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "info",
+                    code: "doenet-i0063",
+                    args: { piece: pieces[0] },
+                    position,
+                    sourceDoc,
+                }),
+            );
+        }
+    }
+
+    /**
+     * Keep `list`, of objects or content with no typed list (`found`, its
+     * first item), a `<list>`, the collection `List.js` is (D-B of PR 69):
+     * text beside its items is only to separate them (commas and blanks,
+     * which are left out), else it is an item of another type, `e0076`; an
+     * attribute other than those every component has and `asList` is
+     * `e0004` (D76); and content is shown one item after another (`asList`
+     * false, unless written, D46 part 1 item 12).
+     */
+    function decideCollection(
+        list: SerializedComponent,
+        found: { item: Parameters<typeof reader.typeOf>[0]; key: string },
+    ) {
+        const text = (list.children ?? []).find(
+            (child): child is string =>
+                typeof child === "string" && !/^[\s,]*$/.test(child),
+        );
+        if (text !== undefined) {
+            makeError(
+                list,
+                new DiagnosticError({
+                    code: "doenet-e0076",
+                    args: {
+                        component: "list",
+                        ...reader.describe(found.item, "first"),
+                        secondKind: "piece",
+                        second: "text",
+                        secondCount: 1,
+                        secondPiece: text.trim(),
+                        suggestType: "no",
+                        wrap: "no",
+                        mTag: "m",
+                    },
+                }),
+            );
+            return;
+        }
+
+        const collectionAttributes = Object.keys(
+            allClasses.shuffle.createAttributesObject(),
+        ).filter((name) => name !== "type");
+        for (const name of Object.keys(list.attributes ?? {})) {
+            if (
+                name.startsWith("_") ||
+                name.includes(":") ||
+                collectionAttributes.includes(name)
+            ) {
+                continue;
+            }
+            makeError(
+                list,
+                new DiagnosticError({
+                    code: "doenet-e0004",
+                    args: {
+                        attribute: name,
+                        componentType: "list",
+                        ...suggestionArgs(
+                            nameDifferingOnlyInCase(name, [
+                                ...collectionAttributes,
+                                ...ATTRIBUTES_OF_EVERY_TAG,
+                            ]),
+                        ),
+                    },
+                }),
+            );
+            return;
+        }
+
+        list.children = (list.children ?? []).filter(
+            (child) => typeof child !== "string",
+        );
+        if (found.key === "content" && list.attributes?.asList === undefined) {
+            list.attributes = {
+                ...list.attributes,
+                asList: {
+                    type: "primitive",
+                    name: "asList",
+                    primitive: { type: "boolean", value: false },
+                } as any,
+            };
+        }
+    }
+
     function decide(list: SerializedComponent) {
         if (decided.has(list)) {
             return;
@@ -352,6 +538,7 @@ export function decideListTypesAtLoad({
             if (firstOfType.size === 0) {
                 // text alone is math
                 type = "math";
+                hintsForMathText(list);
             } else {
                 const [key] = [...firstOfType.keys()];
                 type = listTypeOf(
@@ -361,7 +548,8 @@ export function decideListTypesAtLoad({
                     ),
                 );
                 if (type === undefined) {
-                    // objects or content, with no typed list: left a `<list>`
+                    // objects or content, with no typed list: a collection
+                    decideCollection(list, firstOfType.values().next().value!);
                     return;
                 }
             }

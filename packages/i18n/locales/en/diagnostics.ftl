@@ -1290,6 +1290,21 @@ text-ordered-against-number = { $isSectionNumber ->
 # stays in English.
 list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.
 
+# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`,
+# written as text alone, is a list of maths, and its pieces here are all runs
+# of letters, at least one of several letters ($piece, such as `red`), which
+# math reads as a product of one-letter variables (r·e·d). Text was probably
+# meant. Where the list sits never changes its type. `type="text"` and the
+# tag stay in English.
+list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $piece }` is read as a product of variables, one per letter. For a list of words, write `<list type="text">`.
+
+# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
+# as text alone, is a list of maths, and its pieces here are all tuples
+# ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.
+# Where the list sits never changes its type. `type="point"` and the tags
+# stay in English.
+list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so its tuples, such as `{ $piece }`, are not drawn. To draw them as points, write `<list type="point">`.
+
 # An editor hint, not a run-time diagnostic: in a list separated by spaces
 # (`<mathList>`, `<textList>` and the other list tags), a reference written
 # with no space beside other text or another reference is part of the one
@@ -1663,10 +1678,10 @@ children-invalid-attribute-format = Invalid format for attribute { $attribute } 
 children-invalid = Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
 
 # An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
-# holds values or objects shown with commas; the items of a bulleted or
-# numbered list are written in a `<ul>` or `<ol>`. The `<li>` is left out. The
+# holds values, objects or content; the items of a bulleted or numbered list
+# are written in a `<ul>` or `<ol>`. The `<li>` is left out. The
 # tags stay in English.
-list-item-in-list = An `<li>` isn't an item of a `<list>`, which holds values shown with commas, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
+list-item-in-list = An `<li>` isn't an item of a `<list>`, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
 
 ## Falling back to a default
 
