@@ -165,9 +165,9 @@ The `target` attribute specifies which component or component property to update
 
 The `newValue` is read as the type of the `target`, so the `type` attribute is not needed. Here the target is a `<text>{:dn}`, so `newValue` is the text `prince`. In the same way, `newValue="true"` sets a `<boolean>{:dn}` or a `<booleanInput>{:dn}` to true, and `newValue="$n + 1"` sets a `<number>{:dn}` to a number.
 
-The `type` attribute may still be written, as `math`, `number`, `boolean` or `text`. One that agrees with the target is allowed but changes nothing, and `math` and `number` agree with each other. One that disagrees with the target is an error, and is ignored.
+The `type` attribute may still be written, as `math`, `number`, `boolean` or `text`. One that agrees with the target is allowed but has no effect, and `math` and `number` agree with each other. One that disagrees with the target is an error, and is ignored. When the `target` is a `<collect>{:dn}`, whose content is not known until the document runs, `newValue` is read as the `type` written, or as a math, so write `type` there.
 
-A `target` that may be of more than one type, such as a `<conditionalContent>{:dn}` holding a `<number>{:dn}` in one case and a `<boolean>{:dn}` in another, is an error, and the `<updateValue>{:dn}` changes nothing: `newValue` is one value, read as one type. Setting a `<number>{:dn}` target to `true` or `false` leaves it blank, with a warning, as `true` is not a number.
+A `target` that may be of more than one type, such as a `<conditionalContent>{:dn}` holding a `<number>{:dn}` in one case and a `<boolean>{:dn}` in another, is an error, and the `<updateValue>{:dn}` changes nothing: `newValue` is one value, read as one type. Setting a `<number>{:dn}` or `<math>{:dn}` target to `true` or `false` leaves it blank, with a warning, as `true` is not a number.
 
 
 

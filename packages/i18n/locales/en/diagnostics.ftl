@@ -1155,8 +1155,10 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 # value is a blank in its place. $source is what was written: a reference
 # (`$b`, when $form is `reference`), a tag (`<isInteger>`, when $form is
 # `tag`), a reference to a list (`$bl`, when $form is `list`), a literal
-# number (`1`, when $form is `literal`), or an expression (`x - x + 1`, when
-# $form is `expression`). $place is `attribute` when it is written in an
+# (`1` where a boolean is wanted, or the word `true` or `false`, as written,
+# as the `newValue` of an `<updateValue>` whose target is a number or a math,
+# when $form is `literal`), or an expression (`x - x + 1`, when $form is
+# `expression`). $place is `attribute` when it is written in an
 # attribute (`<point x="$b">`), where no tag can be written, so a
 # `<number convertBoolean>` is suggested outside it, named, and referred to,
 # and `content` otherwise. $reason says which mix it is:

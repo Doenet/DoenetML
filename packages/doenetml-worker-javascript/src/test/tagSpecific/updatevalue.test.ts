@@ -4257,6 +4257,22 @@ describe("UpdateValue tag tests @group1", async () => {
             );
             expect(r.values).eqls([false]);
             expect(r.errors).eqls(["doenet-e0097"]);
+
+            // with the number shown, a value it would take is not set either
+            const r2 = await run(
+                `
+    <booleanInput name="bi" prefill="true"/>
+    <conditionalContent name="cc">
+      <case condition="$bi"><number name="n">1</number></case>
+      <else><boolean name="b">false</boolean></else>
+    </conditionalContent>
+    <updateValue name="uv" target="$cc" newValue="5"/>
+    `,
+                ["uv"],
+                ["cc.n"],
+            );
+            expect(r2.values).eqls([1]);
+            expect(r2.errors).eqls(["doenet-e0097"]);
         });
 
         it("cases and options of one type decide it", async () => {
@@ -4290,17 +4306,39 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="u3" target="$r[2].b" newValue="true"/>
     <updateValue name="u4" target="$bl" newValue="true"/>
     <updateValue name="u5" target="$tl[2]" newValue="c d"/>
+    <number name="i">2</number>
+    <repeat name="r2" for="1 2" valueName="v"><p><boolean name="b">false</boolean></p></repeat>
+    <updateValue name="u6" target="$r2[$i].b" newValue="true"/>
     `,
-                ["u1", "u2", "u3", "u4", "u5"],
-                ["b1", "r[1].b", "r[2].b"],
+                ["u1", "u2", "u3", "u4", "u5", "u6"],
+                ["b1", "r[1].b", "r[2].b", "r2[1].b", "r2[2].b"],
             );
-            expect(r.values).eqls([true, true, true]);
+            // an index that is not a literal, and a name held deeper in
+            // the iteration
+            expect(r.values).eqls([true, true, true, false, true]);
             const lists = (name: string) =>
                 r
                     .resolvePathToNodeIdx(name)
                     .then((idx: number) => r.stateVariables[idx].stateValues);
             expect((await lists("bl")).booleans).eqls([true, true]);
             expect((await lists("tl")).texts).eqls(["a", "c d"]);
+            expect(r.errors).eqls([]);
+        });
+
+        it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
+            // what a `<collect>` holds is not known when the document loads
+            const r = await run(
+                `
+    <p name="p"><math name="m">1</math><text name="t">a</text></p>
+    <collect name="cm" from="$p" componentType="math"/>
+    <collect name="ct" from="$p" componentType="text"/>
+    <updateValue name="u1" target="$cm" newValue="x+1"/>
+    <updateValue name="u2" target="$ct" newValue="b c" type="text"/>
+    `,
+                ["u1", "u2"],
+                ["m", "t"],
+            );
+            expect(r.values).eqls([["+", "x", 1], "b c"]);
             expect(r.errors).eqls([]);
         });
     });

@@ -9,8 +9,9 @@
  * (`$P.x` is a math, `$g.hide` a boolean), an entry of a list its entry type,
  * and a list each of its entries. A wrapper that stands for one component
  * (COLL-3) is that component: a `<group>` holding one, each case of a
- * `<conditionalContent>`, each option of a `<select>`, and an iteration a
- * literal index picks (`$r[1]`).
+ * `<conditionalContent>`, each option of a `<select>`, and an iteration an
+ * index picks (`$r[1]`, `$r[$i]`; every iteration is of the same template),
+ * with a name after it the component of that name it holds (`$r[1].b`).
  *
  * What it is read as, `newValue`'s type, is one of the four an
  * `<updateValue>` takes:
@@ -25,8 +26,9 @@
  * author had written it. Reported here:
  *
  * - a written `type` that disagrees with the target's, or names no type
- *   (`doenet-e0096`): the target's is used. A number and a math agree, as integer, number and math
- *   are one type (D44 decision 3), and the target's is used.
+ *   (`doenet-e0096`): the target's is used. A number and a math agree, as
+ *   integer, number and math are one type (D44 decision 3), and the
+ *   target's is used.
  * - `newValue="true"` (or `false`) on a target read as a number or a math
  *   (`doenet-w0203`, D54 decision 2): a type mix (D47), a blank.
  * - targets of more than one type (`doenet-e0097`, D54 decision 3): a
@@ -35,9 +37,10 @@
  *   `<updateValue>` is marked (`doenetAttributes.targetTypesDifferAtLoad`)
  *   and changes nothing.
  *
- * A target this does not read (a name after an index into a repeat, a
- * composite whose content is made rather than written) is left as before:
- * `newValue` is read as the written `type`, or as a math.
+ * A target this does not read (a composite whose content is made rather than
+ * written, such as a `<collect>`, or a wrapper made by `extend` or `copy`)
+ * is left as before: `newValue` is read as the written `type`, or as a math,
+ * and a `type` that names no type is an invalid value (`doenet-i0048`).
  */
 import type { SerializedComponent, SerializedAttribute } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
