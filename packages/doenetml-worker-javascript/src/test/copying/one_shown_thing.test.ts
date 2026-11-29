@@ -601,4 +601,12 @@ describe("The every-branch rule through an iteration or a copy (D74) @group4", (
             expect(d.codes()).eqls([]);
         });
     }
+
+    it("a name some option of a one-pick select lacks through an iteration", async () => {
+        const d = await load(
+            `<repeat name="outer" for="1" valueName="v"><select name="s"><option><math name="r">1</math></option><option><math name="q">2</math></option></select></repeat><p name="p1">$outer[1].s.r</p><p name="p2"><math name="m" extend="$outer[1].s.r"/></p>`,
+        );
+        expect(await d.typeOf("m")).eq("_error");
+        expect(d.codes()).eqls(["doenet-e0093", "doenet-e0093"]);
+    });
 });

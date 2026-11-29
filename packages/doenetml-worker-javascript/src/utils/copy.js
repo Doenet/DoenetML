@@ -1001,9 +1001,11 @@ export async function verifyReplacementsMatchSpecifiedType({
 /**
  * The component `wrapped`, a serialized replacement a linked `extend` made
  * from its source, shadows, with the variable of it that each of `fixed`
- * and `fixLocation` reads (`typeChangedFrom`, `contextAttribute.js`), or
- * `undefined` when it shadows no one component as a whole (an unlinked
- * copy, a property).
+ * and `fixLocation` reads (`typeChangedFrom`, `contextAttribute.js`). Made
+ * from a property or a list entry (`$m.value`, `$ml[1]`), `wrapped` itself,
+ * with the property (`ofProp`): the wrapper reads its shadow source's
+ * variable the property names, as `wrapped` does (CTX-7). `undefined` when
+ * it shadows no one component (an unlinked copy).
  */
 function linkedSourceOf(wrapped, componentInfoObjects) {
     if (typeof wrapped !== "object" || !wrapped.downstreamDependencies) {
@@ -1017,10 +1019,17 @@ function linkedSourceOf(wrapped, componentInfoObjects) {
     const dependency = dependencies?.[0];
     if (
         dependencies?.length !== 1 ||
-        dependency.dependencyType !== "referenceShadow" ||
-        dependency.propVariable !== undefined
+        dependency.dependencyType !== "referenceShadow"
     ) {
         return undefined;
+    }
+    if (dependency.propVariable !== undefined) {
+        return wrapped.componentIdx === undefined
+            ? undefined
+            : {
+                  componentIdx: wrapped.componentIdx,
+                  ofProp: dependency.propVariable,
+              };
     }
     const isList =
         componentInfoObjects.allComponentClasses[wrapped.componentType]

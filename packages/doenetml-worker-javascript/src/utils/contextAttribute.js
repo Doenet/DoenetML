@@ -72,9 +72,20 @@ function contextAttributeDependencies({
     };
     // A component an `extend` made of another type, holding what it is made
     // from (`wrapAsWrittenType` in `utils/copy.js`), reads its source as a
-    // reference does.
+    // reference does. Made from a property or a list entry, it reads the
+    // variable that property names on its source, through the component it
+    // holds, as that one does (not that one's own, which reads its parent).
     const typeChangedFrom = component?.doenetAttributes?.typeChangedFrom;
-    if (typeChangedFrom?.variables?.[attributeName]) {
+    if (typeChangedFrom?.ofProp !== undefined) {
+        if (typeChangedFrom.ofProp !== attributeName) {
+            dependencies.typeChangedFrom = {
+                dependencyType: "shadowSourceStateVariable",
+                componentIdx: typeChangedFrom.componentIdx,
+                variableName: attributeName,
+                contextVariableOfProp: true,
+            };
+        }
+    } else if (typeChangedFrom?.variables?.[attributeName]) {
         dependencies.typeChangedFrom = {
             dependencyType: "stateVariable",
             componentIdx: typeChangedFrom.componentIdx,

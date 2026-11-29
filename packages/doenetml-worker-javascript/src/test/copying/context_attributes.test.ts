@@ -60,6 +60,10 @@ const REFERENCES: [string, string, string][] = [
     // made as another type (D26), still a linked reference (D7)
     ["text", "extend", "$m"],
     ["math", "extend", "$n"],
+    ["text", "extend", "$m.value"],
+    ["text", "extend", "$P.x"],
+    ["text", "extend", "$ml[1]"],
+    ["text", "copy", "$m.value"],
 ];
 
 // where the references sit, and whether that fixes them
@@ -152,6 +156,27 @@ describe("Fixed and fixLocation of references @group4", () => {
             }
         });
     }
+
+    it("a tag made as another type from a point fixed by its graph is fixed (CTX-7)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <graph fixed><point name="P">(1,2)</point></graph>
+    <vector extend="$P" name="v" />
+    <math extend="$P" name="m" />
+    <text extend="$P.x" name="t" />
+    <text extend="$m" name="u" />
+    <text copy="$u" name="w" />
+    `,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        for (const name of ["v", "m", "t", "u", "w"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .fixed,
+                name,
+            ).eq(true);
+        }
+    });
 
     it("a reference's own attribute decides, as a component's does", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
