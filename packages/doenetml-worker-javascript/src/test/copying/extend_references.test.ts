@@ -6401,7 +6401,7 @@ describe("Extend and references tests @group2", async () => {
     <math name="the-base">x</math>
     <p name="p">$(the-base)</p>
     <math name="m2">$(the-base)+y</math>
-    <math name="m3" copy="$(the-base)">y</math>
+    <math name="m3" copy="$(the-base)">$(the-base) y</math>
     `,
         });
 
@@ -7806,31 +7806,45 @@ describe("Extend and references tests @group2", async () => {
             ).eq("original");
         });
 
-        it("a child added inside a copy of a list reaches the list's children only through the copy's name", async () => {
+        it("a child added inside a copy of a container reaches the container's children only through the copy's name", async () => {
+            // A copy of a list was the example here; the entries written on
+            // one replace its source's now (D78 decision 2), so it has no
+            // `h` of its source to reach, and a `<p>`, whose children a
+            // copy adds to, is (REF-4).
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
-<mathList name="L"><math name="h">1</math><math>2</math></mathList>
+<p name="L"><math name="h">1</math><math>2</math></p>
+<mathList name="ML"><math name="h">1</math><math>2</math></mathList>
 <section name="T">
     <setup><math name="h">5</math></setup>
-    <mathList copy="$L" name="L2"><math name="q">$h</math><math name="q2">$L2.h</math></mathList>
+    <p copy="$L" name="L2"><math name="q">$h</math><math name="q2">$L2.h</math></p>
+    <mathList copy="$ML" name="ML2"><math name="q">$h</math></mathList>
 </section>
 `,
             });
 
             expect(getDiagnosticsByType(core).errors).eqls([]);
-            // (an extend of a list can't be given children, D71)
-            for (const list of ["L2"]) {
+            for (const container of ["L2", "ML2"]) {
                 expect(
-                    (await stateOf(core, resolvePathToNodeIdx, `T.${list}.q`))
-                        .value.tree,
-                    list,
+                    (
+                        await stateOf(
+                            core,
+                            resolvePathToNodeIdx,
+                            `T.${container}.q`,
+                        )
+                    ).value.tree,
+                    container,
                 ).eq(5);
-                expect(
-                    (await stateOf(core, resolvePathToNodeIdx, `T.${list}.q2`))
-                        .value.tree,
-                    list,
-                ).eq(1);
             }
+            expect(
+                (await stateOf(core, resolvePathToNodeIdx, "T.L2.q2")).value
+                    .tree,
+            ).eq(1);
+            expect(
+                (await stateOf(core, resolvePathToNodeIdx, "T.ML2")).maths.map(
+                    (m: any) => m.tree,
+                ),
+            ).eqls([5]);
         });
 
         it("an attribute searches the component's written descendants, then the component, ahead of a same-named sibling", async () => {

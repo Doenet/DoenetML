@@ -27,6 +27,7 @@ import {
     plainComplex,
 } from "../utils/math";
 import { isMissingInput } from "../utils/missing";
+import { codedDiagnostic } from "../utils/diagnostics";
 import { addClickTargetStateVariableDefinition } from "../utils/triggering";
 import {
     numberDisplayString,
@@ -685,6 +686,10 @@ export default class NumberComponent extends InlineComponent {
         // A number can't hold a blank, so it is missing (`valueMissing`),
         // shown as `＿`, rather than `NaN`. A `NaN` from present inputs
         // (`<number>x</number>`, `<number>0/0</number>`) stays `NaN`.
+        //
+        // So is a `NaN` from a text that isn't a number (`<number>$t</number>`
+        // of `hello`), with an info while it isn't, as `<number
+        // extend="$t"/>` is (REF-5, VAL-5, `doenet-i0053`).
         stateVariableDefinitions.computedFromMissing = {
             returnDependencies: () => ({
                 value: {
@@ -700,17 +705,46 @@ export default class NumberComponent extends InlineComponent {
                         "texts",
                         "booleans",
                     ],
-                    variableNames: ["value", "valueMissing"],
+                    // a text's `number`, as the value reads it
+                    variableNames: ["value", "valueMissing", "number"],
                     variablesOptional: true,
                 },
             }),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
+                if (!Number.isNaN(dependencyValues.value)) {
+                    return { setValue: { computedFromMissing: false } };
+                }
+                if (dependencyValues.children.some(isMissingInput)) {
+                    return { setValue: { computedFromMissing: true } };
+                }
+                const notANumber = dependencyValues.children.find(
+                    (child) =>
+                        typeof child === "object" &&
+                        componentInfoObjects.isInheritedComponentType({
+                            inheritedComponentType: child.componentType,
+                            baseComponentType: "text",
+                        }) &&
+                        typeof child.stateValues.value === "string" &&
+                        Number.isNaN(child.stateValues.number),
+                );
+                if (notANumber === undefined) {
+                    return { setValue: { computedFromMissing: false } };
+                }
                 return {
-                    setValue: {
-                        computedFromMissing:
-                            Number.isNaN(dependencyValues.value) &&
-                            dependencyValues.children.some(isMissingInput),
-                    },
+                    setValue: { computedFromMissing: true },
+                    conditionDiagnostics: [
+                        codedDiagnostic({
+                            type: "info",
+                            code: "doenet-i0053",
+                            args: {
+                                componentType: "number",
+                                valueCheck: "numberInContent",
+                                value: notANumber.stateValues.value,
+                                source: "",
+                                sourceType: "text",
+                            },
+                        }),
+                    ],
                 };
             },
         };
@@ -748,7 +782,8 @@ export default class NumberComponent extends InlineComponent {
                         textChild: {
                             dependencyType: "child",
                             childGroups: ["texts"],
-                            variableNames: ["number"],
+                            // `value` to write back to
+                            variableNames: ["number", "value"],
                         },
                         stringChild: {
                             dependencyType: "child",
@@ -1052,7 +1087,30 @@ export default class NumberComponent extends InlineComponent {
 
                 let instructions;
 
-                if (dependencyValues.numberChild.length === 0) {
+                if (dependencyValues.textChild.length === 1) {
+                    // A number made from a text (`<number extend="$t"/>`,
+                    // `<number>$ti</number>`) writes the text of the number
+                    // back to it, as a value made from another does (INT-1).
+                    // Not a `NaN` (`x` typed into an input bound to it): a
+                    // text that isn't a number makes a missing number, not
+                    // `NaN` (VAL-5), and would leave the text unreadable to
+                    // a number made from it, so the input snaps back.
+                    if (
+                        typeof desiredValue === "number" &&
+                        Number.isNaN(desiredValue)
+                    ) {
+                        return { success: false };
+                    }
+                    instructions = [
+                        {
+                            setDependency: "textChild",
+                            desiredValue:
+                                numberToMathExpression(desiredValue).toString(),
+                            childIndex: 0,
+                            variableIndex: 1,
+                        },
+                    ];
+                } else if (dependencyValues.numberChild.length === 0) {
                     if (dependencyValues.stringChild.length === 0) {
                         instructions = [
                             {

@@ -80,9 +80,19 @@ An `extend` is the same component again. To make a new component that starts
 from another and then changes on its own, use `copy` or `copyWithState`.
 
 - `<T copy="$x"/>{:dn}` is as if `x`'s DoenetML were written again in its place.
-  Attributes written on the copy override `x`'s, and children written inside it
-  are added, read as they are on a tag written on its own: the coordinates in
+  Attributes written on the copy override `x`'s. Children written inside a copy
+  of a value or an object are its content in place of `x`'s, read as they are
+  on a tag written on its own: `<number copy="$n">5</number>{:dn}` is `5`
+  whatever `n` holds, and the coordinates in
   `<point copy="$P">(3,4)</point>{:dn}` put it at (3,4), as `xs="3 4"` would.
+  A `<label>{:dn}`, `<shortDescription>{:dn}` or `<description>{:dn}` written
+  there replaces only `x`'s label or description, and keeps its content. A
+  constraint, such as `<constrainToGrid/>{:dn}` in a copy of a point, is added
+  to `x`'s, and the point keeps `x`'s coordinates. A child the copy ignores,
+  with a warning, such as a `<bezierControls>{:dn}` in a copy of a curve with no
+  `through` points, leaves `x`'s content.
+  Children written inside a copy of a container, such as a `<p>{:dn}` or a
+  `<section>{:dn}`, are added after `x`'s.
   It starts as written content does: an input starts at its
   `prefill`, a point where it was written, whatever the reader has done to `x`.
   A random component inside it, such as a `<select>{:dn}`, makes its own random
@@ -246,11 +256,12 @@ only between related types:
   `<math extend="$mi"/>{:dn}` of a `<mathInput>`, and anything its value can
   be made into, such as `<point extend="$mi"/>{:dn}` while `mi` holds a tuple;
 * an `<angle>` as the `<math>` of its measure, and from a math, number or
-  text, as its measure in radians: `<angle extend="$m"/>{:dn}`. An angle is
-  made only from such a value: `<angle extend="$P"/>{:dn}` of a point (or a
-  vector, a `<matrix>`, a `<line>`) is an error, and one made from a math
-  whose value is a tuple, or from a text that isn't a number, is missing until
-  it is a measure;
+  text, as its measure in radians: `<angle extend="$m"/>{:dn}`. A text is read
+  as the math `<math extend="$t"/>{:dn}` makes, so a text `x` is an angle of
+  `x` radians. An angle is made only from such a value:
+  `<angle extend="$P"/>{:dn}` of a point (or a vector, a `<matrix>`, a
+  `<line>`) is an error, and one made from a math or a text whose value is a
+  tuple, a list, a set or an interval is missing until it is a measure;
 * another component as what it stands for wherever its own tag can't go, and
   nothing further: a `<line>` as the `<math>` of its equation, an `<ion>` as
   the `<text>` of its name, a `<label>` as its `<text>`. A line is not a
@@ -258,7 +269,8 @@ only between related types:
   property meant, `<number>$line.slope</number>{:dn}`. So is
   `<text extend="$line"/>{:dn}`, which suggests
   `<text>$line.equation</text>{:dn}`, and a `<number>{:dn}` holding `$line` is
-  a blank, with a warning.
+  a blank, with a warning, also when the line is shown by a composite it names,
+  as `$cc` of a `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`.
 
 A `<group>` can be made from another `<group>`, an iteration (`$r[1]`), a
 pick, a `<conditionalContent>` or a `<select>` that picks one, and holds what
@@ -285,8 +297,12 @@ error:
 
 Made by value, the tag follows the value, and writing to the tag writes it
 back where the conversion runs backward: dragging `<point extend="$mi"/>{:dn}`
-edits `mi`, and a `<text extend="$b"/>{:dn}` of a `<boolean>` set to `false`
-sets `b` to false.
+edits `mi`, a `<text extend="$b"/>{:dn}` of a `<boolean>` set to `false`
+sets `b` to false, and an edit of `<number extend="$t"/>{:dn}` or
+`<angle extend="$m"/>{:dn}` reaches the text or the math. A value that doesn't
+convert, such as a text `hello` made a number, is missing with a note, the
+same whether it is made by `extend` or written in a tag, as
+`<number>$t</number>{:dn}`.
 
 ```doenet-editor-horiz
 <point name="P">(3,4)</point>

@@ -828,6 +828,56 @@ export default class Angle extends GraphicalComponent {
                     setValue: { radians: me.fromAst(radians), swapPointOrder },
                 };
             },
+            // An edit reaches what gives the measure: the `radians` or
+            // `degrees` written, or the value the angle is made from (an
+            // angle made from a math is that math, D69.3, INT-1). One
+            // measured from three points or two lines is not changed.
+            inverseDefinition({
+                desiredStateVariableValues,
+                dependencyValues,
+            }) {
+                const desired = convertValueToMathExpression(
+                    desiredStateVariableValues.radians,
+                );
+                if (dependencyValues.radians !== null) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "radians",
+                                desiredValue: desired,
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
+                if (dependencyValues.degrees !== null) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "degrees",
+                                desiredValue: desired
+                                    .multiply(me.fromAst(["/", 180, "pi"]))
+                                    .simplify(),
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
+                if (dependencyValues.measureFromShadow) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "radiansShadow",
+                                desiredValue: desired,
+                            },
+                        ],
+                    };
+                }
+                return { success: false };
+            },
         };
 
         stateVariableDefinitions.value = {

@@ -1519,7 +1519,9 @@ ${repeat}
             "pi",
             3,
         ]);
-        expect((await component("sc")).stateValues.value.tree).eq(6);
+        // the child is the sum's content, in place of the source's (D78
+        // decision 2): it was added to it, `6`
+        expect((await component("sc")).stateValues.value.tree).eq(3);
         expect((await component("sic")).stateValues.sortedIndices).eqls([
             2, 3, 1,
         ]);
