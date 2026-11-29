@@ -3581,6 +3581,11 @@ describe("An index into a list holding a list, decided at load @group2", async (
             '<textList name="o">a b</textList><textList name="l">$o[$n] 2</textList><number name="n">$l[2]</number>',
             ["doenet-e0005 1:56-58", "doenet-e0005 1:89-94"],
         ],
+        [
+            "a math input's prefill reading an entry of a text list holding a sequence, whose first entry reads the input",
+            '<textList name="t"><text>$mi</text> <sequence type="letters" length="2"/></textList><mathInput name="mi" prefill="$t[2]"/>',
+            ["doenet-e0005 1:26-29", "doenet-e0005 1:115-120"],
+        ],
     ];
     for (const [description, doenetML, expected] of cycles) {
         it(`${description} is an error at load`, async () => {
@@ -3614,6 +3619,18 @@ describe("An index into a list holding a list, decided at load @group2", async (
         [
             "an entry after an index not written as a number, whose list reads that entry",
             '<number name="i">1</number><numberList name="o"><number>$l[2]</number></numberList><numberList name="l">$o[$i] 2</numberList>',
+        ],
+        [
+            "a text reading an entry of a text list by an index not written as a number, the entry it names not reading the text",
+            '<textList name="t"><text>$x</text> b</textList><text name="x">$t[$n]</text><number name="n">2</number>',
+        ],
+        [
+            "a boolean reading an entry of a boolean list by an index not written as a number, the entry it names not reading the boolean",
+            '<booleanList name="b"><boolean>$x</boolean> true</booleanList><boolean name="x">$b[$n] and true</boolean><number name="n">2</number>',
+        ],
+        [
+            "a text in a text list reading an entry by an index not written as a number",
+            '<textList name="t">a <text>$t[$n]</text></textList><number name="n">1</number>',
         ],
     ];
     for (const [description, doenetML] of notCycles) {

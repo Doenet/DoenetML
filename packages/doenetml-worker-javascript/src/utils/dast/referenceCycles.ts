@@ -27,7 +27,10 @@
  *     own list; otherwise (`$l[$i]`, or into a list written with `extend`
  *     or `copy`, one that merges math lists, or, in one with a child that
  *     may be a list, an entry not surely a piece of text, which reads every
- *     child when it runs) to the whole list;
+ *     child when it runs) to the whole list, but for an index into a
+ *     `<textList>` or a `<booleanList>` not written as one number outside
+ *     the list's own children (`$t[$n]` in a `<text>`), which reads one
+ *     entry when it runs, so is no edge;
  *   - a property that the tag named makes from what is written in it
  *     (`PROPERTIES_READ`: the `value` of a `<number>`, the `text` of a `<p>`),
  *     or, for an input, from the attribute it starts from (`INPUTS`: the
@@ -160,7 +163,7 @@
  * 1)</point>`) and are not decided by a graph of whole components, an index into a composite in what it makes that is
  * not written as a number (`$r[$n]`), or both the `prefill` of a
  * `<mathInput>` (or a few other attributes an input starts from) and an
- * index into a list of values (a `<mathList>`, …) whose entry the list does
+ * index into a `<mathList>` or a `<numberList>` whose entry the list does
  * not say (`INPUTS_READING_ONE_ENTRY`) is not found here; it is still
  * reported when it is reached, as above (Doenet/DoenetML#2515).
  *
@@ -803,7 +806,7 @@ export function breakReferenceCycles({
     const copiesByCreatedIdx = new Map<number, SerializedComponent>();
     // The edges from an input to what is in its attributes of
     // `INPUTS_READING_ONE_ENTRY`, and those from a reference to the whole
-    // list of values (`<mathList>`, `<textList>`, …) it indexes (an index not written as a
+    // `<mathList>` or `<numberList>` it indexes (an index not written as a
     // number, `$l[$i]`, or one into a list `entryReadEdges` gives no edges
     // for), as `from>to`: a cycle through one of each is not one
     // (`INPUTS_READING_ONE_ENTRY`).
@@ -2026,25 +2029,57 @@ export function breakReferenceCycles({
                 // so `<booleanList name="l">true $l[1]</booleanList>` is
                 // valid, and so is `$l[5]` there, a blank entry, as every
                 // entry is one. Otherwise (`$l[$i]`, or a list
-                // `entryReadEdges` gives no edges for), the whole list. An
+                // `entryReadEdges` gives no edges for), the whole list, but
+                // for the `<textList>` index below. An
                 // index into a `<textList>` or `<booleanList>` is held to the
                 // same rule as one into a `<mathList>`: one in an entry of
                 // its own (`<text>$t[3]</text>`) naming an entry at or after
                 // a `<sequence>` reads every child when the document runs,
                 // so it is a cycle there too (Doenet/DoenetML#2699 item 1).
-                const entryEdges =
-                    literal && path.length === 1 && path[0].index.length === 1
-                        ? entryReadEdges(
-                              target,
-                              Number(path[0].index[0].value.join("")),
-                          )
-                        : undefined;
+                const oneLiteralIndex =
+                    literal && path.length === 1 && path[0].index.length === 1;
+                const entryEdges = oneLiteralIndex
+                    ? entryReadEdges(
+                          target,
+                          Number(path[0].index[0].value.join("")),
+                      )
+                    : undefined;
                 if (entryEdges !== undefined) {
                     return entryEdges;
                 }
-                listIndexEdges.add(
-                    `${from.componentIdx}>${target.componentIdx}`,
-                );
+                if (
+                    !oneLiteralIndex &&
+                    ["textList", "booleanList"].some((base) =>
+                        inherits(targetType, base),
+                    ) &&
+                    parentOf.get(from.componentIdx) !== target
+                ) {
+                    // An index into a `<textList>` or `<booleanList>` not
+                    // written as one number (`$t[$n]`, `$t[2][1]`), outside
+                    // the list's own children, reads one entry when the
+                    // document runs, so `<text name="x">$t[$n]</text>` is
+                    // valid beside `<textList name="t"><text>$x</text>
+                    // b</textList>` when `n` is 2. Which entry is decided only
+                    // then, so this is no edge; the cycle when `n` is 1 is
+                    // found when it is reached (D57: a missed edge, not a
+                    // false `e0005`).
+                    return [];
+                }
+                if (
+                    ["mathList", "numberList"].some((base) =>
+                        inherits(targetType, base),
+                    )
+                ) {
+                    // A `<mathInput>`'s `prefill` reading one entry of a
+                    // `<textList>` reads every child when the document runs
+                    // (`<textList name="t"><text>$mi</text> <sequence
+                    // type="letters"/></textList>` with `prefill="$t[2]"` is a
+                    // cycle), so only these are marked
+                    // (`INPUTS_READING_ONE_ENTRY`).
+                    listIndexEdges.add(
+                        `${from.componentIdx}>${target.componentIdx}`,
+                    );
+                }
                 return [target.componentIdx];
             }
             if (inherits(targetType, "math")) {
@@ -2598,7 +2633,7 @@ export function breakReferenceCycles({
 
     // A cycle through both an attribute of an input of
     // `INPUTS_READING_ONE_ENTRY` and an index into the whole of a
-    // list of values (a `<mathList>`, …) is not one, so the cycles are those of
+    // `<mathList>` or a `<numberList>` is not one, so the cycles are those of
     // the graph without the one kind of edge, or without the other. Each
     // node's edges are marked as they are made, before they are searched,
     // and all are made by the first search, which reaches every node. An
