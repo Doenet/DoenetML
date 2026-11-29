@@ -105136,13 +105136,6 @@
                         "false"
                     ]
                 },
-                "mergeMathLists": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
-                    ]
-                },
                 "functionSymbols": {
                     "optional": true,
                     "type": [
@@ -105585,12 +105578,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the order of items in this list should be treated as unordered (e.g. for matching)."
-                },
-                {
-                    "name": "mergeMathLists",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether nested math lists are merged into the parent list."
                 },
                 {
                     "name": "numComponents",
@@ -105727,13 +105714,6 @@
                         "false"
                     ]
                 },
-                "mergeMathLists": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
-                    ]
-                },
                 "functionSymbols": {
                     "optional": true,
                     "type": [
@@ -106176,12 +106156,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the order of items in this list should be treated as unordered (e.g. for matching)."
-                },
-                {
-                    "name": "mergeMathLists",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether nested math lists are merged into the parent list."
                 },
                 {
                     "name": "numComponents",

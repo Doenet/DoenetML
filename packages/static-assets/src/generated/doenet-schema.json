@@ -80544,15 +80544,6 @@
                     "type": "boolean"
                 },
                 {
-                    "name": "mergeMathLists",
-                    "description": "Whether nested math-list children should be flattened into this list.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
                     "name": "functionSymbols",
                     "description": "Symbols treated as function names when parsing items.",
                     "defaultValue": [
@@ -80688,12 +80679,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the order of items in this list should be treated as unordered (e.g. for matching)."
-                },
-                {
-                    "name": "mergeMathLists",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether nested math lists are merged into the parent list."
                 },
                 {
                     "name": "numComponents",
@@ -80977,15 +80962,6 @@
                     "type": "boolean"
                 },
                 {
-                    "name": "mergeMathLists",
-                    "description": "Whether nested math-list children should be flattened into this list.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
                     "name": "functionSymbols",
                     "description": "Symbols treated as function names when parsing items.",
                     "defaultValue": [
@@ -81121,12 +81097,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the order of items in this list should be treated as unordered (e.g. for matching)."
-                },
-                {
-                    "name": "mergeMathLists",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether nested math lists are merged into the parent list."
                 },
                 {
                     "name": "numComponents",
@@ -140915,15 +140885,6 @@
                     "type": "boolean"
                 },
                 {
-                    "name": "mergeMathLists",
-                    "description": "Whether nested math-list children should be flattened into this list.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
                     "name": "functionSymbols",
                     "description": "Symbols treated as function names when parsing items.",
                     "defaultValue": [
@@ -141059,12 +141020,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the order of items in this list should be treated as unordered (e.g. for matching)."
-                },
-                {
-                    "name": "mergeMathLists",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether nested math lists are merged into the parent list."
                 },
                 {
                     "name": "numComponents",
@@ -141347,15 +141302,6 @@
                     "type": "boolean"
                 },
                 {
-                    "name": "mergeMathLists",
-                    "description": "Whether nested math-list children should be flattened into this list.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
                     "name": "functionSymbols",
                     "description": "Symbols treated as function names when parsing items.",
                     "defaultValue": [
@@ -141491,12 +141437,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the order of items in this list should be treated as unordered (e.g. for matching)."
-                },
-                {
-                    "name": "mergeMathLists",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether nested math lists are merged into the parent list."
                 },
                 {
                     "name": "numComponents",
