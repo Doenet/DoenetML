@@ -3571,6 +3571,16 @@ describe("An index into a list holding a list, decided at load @group2", async (
             '<numberList name="l"><math>3</math> 4 <number>$l[2]+1</number><sequence length="2"/></numberList>',
             ["doenet-e0005 1:47-52"],
         ],
+        [
+            "an index not written as a number, in an entry of its own list, reading the entry after it (the list places that entry only once the index is known)",
+            '<numberList name="o">5 6</numberList><numberList name="l">$o[$l[2]] 2</numberList>',
+            ["doenet-e0005 1:62-67"],
+        ],
+        [
+            "an index not written as a number, in an entry of a text list, read by an index into that list",
+            '<textList name="o">a b</textList><textList name="l">$o[$n] 2</textList><number name="n">$l[2]</number>',
+            ["doenet-e0005 1:56-58", "doenet-e0005 1:89-94"],
+        ],
     ];
     for (const [description, doenetML, expected] of cycles) {
         it(`${description} is an error at load`, async () => {
@@ -3600,6 +3610,10 @@ describe("An index into a list holding a list, decided at load @group2", async (
         [
             "a number in a number list reading the entry an index not written as a number gives (#2699 item 2)",
             '<number name="i">1</number><numberList name="o">5 6</numberList><numberList name="l">$o[$i] <number>$l[1]+1</number></numberList>',
+        ],
+        [
+            "an entry after an index not written as a number, whose list reads that entry",
+            '<number name="i">1</number><numberList name="o"><number>$l[2]</number></numberList><numberList name="l">$o[$i] 2</numberList>',
         ],
     ];
     for (const [description, doenetML] of notCycles) {

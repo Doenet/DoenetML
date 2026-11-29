@@ -1531,6 +1531,16 @@ export function breakReferenceCycles({
                 // after it
                 if (exact ? before + 1 === entry : before + 1 <= entry) {
                     edges.push(child.componentIdx);
+                } else if (child.componentType === "_copy") {
+                    // An entry before: one entry, but the list finds the
+                    // entries after it only once it is made, which an index
+                    // not written as a number decides (`$o[$l[2]]` in `l`
+                    // reads `$l[2]` to place entry 2)
+                    edges.push(
+                        ...indexComponents(
+                            referenceOf(child)?.unresolvedPath,
+                        ).map((index) => index.componentIdx),
+                    );
                 }
             } else {
                 // holds the entry, or decides where it is
