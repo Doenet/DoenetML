@@ -84,6 +84,7 @@
 <table>
     <title>T</title>
     <tabular>
+        <col width="25%" halign="center" />
         <row><cell>1</cell></row>
     </tabular>
 </table>

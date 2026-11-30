@@ -764,3 +764,35 @@ impl PropType {
         }
     }
 }
+
+impl ComponentType {
+    /// What an input of the type gives an answer, as planning reads values:
+    /// the type it *is* (D55: an answer's type follows its input). `None`
+    /// for a type that is no input.
+    pub(crate) fn input_value_kind(self) -> Option<crate::compile::api::ValueKind> {
+        match self.typing()?.stands_in? {
+            super::StandsIn::IsItsValue { ty, .. } => Is(ty).value_kind(),
+            super::StandsIn::Shows { .. } => None,
+        }
+    }
+}
+
+impl ComponentType {
+    /// A prop of the type an element was written as (`written`, its tag's)
+    /// that the type outlining settled it as (`self`) lacks: a `<math>` held
+    /// as a point or a tuple has a math's `value` and `expr`, which are its
+    /// coordinates (ADR 0064 §1). `None` for any other prop.
+    pub fn written_prop(
+        self,
+        written: ComponentType,
+        name: &str,
+    ) -> Option<crate::components::PropSel> {
+        if written == self {
+            return None;
+        }
+        let i = written.prop_index(name)?;
+        let value = written.default_prop() == Some(written.prop_defs()[i].name)
+            || written.expr_of(i).is_some();
+        if value { self.default_sel() } else { None }
+    }
+}

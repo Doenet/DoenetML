@@ -4,6 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
+use crate::program::{Post, SymKind};
 
 component! {
     /// `<text>` with literal content: `value` is a given value holding the
@@ -63,6 +64,20 @@ fn of_reference(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Ele
             Some(k @ (ValueKind::Number | ValueKind::Math | ValueKind::Boolean)) => {
                 super::joined(&mut wiring, vec![one], k == ValueKind::Boolean).into()
             }
+            // A point's or a vector's coordinates show as the tuple they
+            // are, `(1, 2)` (ADR 0064 §2): its text as a math's.
+            Some(ValueKind::Point) => match ctx.operand_expr(&Source::reference(p)) {
+                Some(id) => {
+                    let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                    let op = OpSpec::Sym(SymKind::Join {
+                        n: 1,
+                        kinds: 0,
+                        booleans: false,
+                    });
+                    Source::computed(op, vec![math]).into()
+                }
+                None => Source::reference(p).into(),
+            },
             _ => Source::reference(p).into(),
         },
     };

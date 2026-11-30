@@ -584,10 +584,8 @@ pub fn join(types: &[ComponentType]) -> Option<ComponentType> {
 }
 
 impl Conversion {
-    /// Whether the build can make the conversion today: a math as a number
-    /// and back, which is the value either way. The text parse, a point's
-    /// and a vector's entries and the rest of REF-5's table are still the
-    /// build's to refuse (ADR 0076, Migration step 4).
+    /// Whether the build can make the conversion after a stand-in: a math
+    /// as a number, which is the value either way.
     pub fn is_built(self) -> bool {
         matches!(
             (self.from, self.to),
@@ -596,6 +594,26 @@ impl Conversion {
                 AuthorType::Tag(ComponentType::Number)
             )
         )
+    }
+
+    /// The prop of an `x` of type `x_type` that is `x` converted, where the
+    /// build makes the conversion by reading one (ADR 0076, Migration step
+    /// 8): a math as a number its value; a point as a vector or a math its
+    /// coordinates; a vector as a point or a math its displacement. `None`
+    /// for one the build cannot make yet (a text parsed as a number, a
+    /// number shown as a text), which is refused saying so.
+    pub fn built_prop(self, x_type: ComponentType) -> Option<&'static str> {
+        use ComponentType as C;
+        let (AuthorType::Tag(from), AuthorType::Tag(to)) = (self.from, self.to) else {
+            return None;
+        };
+        let prop = match (from, to) {
+            (C::Math, C::Number) => return x_type.default_prop(),
+            (C::Point, C::Vector | C::Math) => "coords",
+            (C::Vector, C::Point | C::Math) => "displacement",
+            _ => return None,
+        };
+        x_type.resolve_prop(prop).is_some().then_some(prop)
     }
 }
 
@@ -632,8 +650,10 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),
-        Fit::Converts(c) if c.is_built() => read(from.default_prop()),
-        Fit::StandsIn { .. } | Fit::Converts(_) => ExtendAs::NotBuilt,
+        Fit::Converts(c) => c
+            .built_prop(from)
+            .map_or(ExtendAs::NotBuilt, ExtendAs::Prop),
+        Fit::StandsIn { .. } => ExtendAs::NotBuilt,
         Fit::Mismatch => {
             // An input whose value `from` would be (REF-5, D26).
             let value = to.typing().and_then(|t| match t.stands_in {
@@ -655,19 +675,19 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
     let kind = from.typing().map(|t| t.kind);
     if is_a(to, C::Boolean) {
         if is_a(from, C::Math) {
-            return Some(format!("to test it, write <boolean>${x} != 0</boolean>"));
+            return Some(format!("To test it, write <boolean>${x} != 0</boolean>"));
         }
         if is_a(from, C::Text) {
-            return Some(format!("to test it, write <boolean>${x} = true</boolean>"));
+            return Some(format!("To test it, write <boolean>${x} = true</boolean>"));
         }
     }
     if is_a(from, C::Boolean) && (is_a(to, C::Number) || is_a(to, C::Math)) {
         return Some(format!(
-            "to count it as 1 or 0, write <number convertBoolean>${x}</number>"
+            "To count it as 1 or 0, write <number convertBoolean>${x}</number>"
         ));
     }
     if kind == Some(TypeKind::Content) && is_a(to, C::Text) {
-        return Some(format!("for its text, write <text extend=\"${x}.text\"/>"));
+        return Some(format!("For its text, write <text extend=\"${x}.text\"/>"));
     }
     None
 }

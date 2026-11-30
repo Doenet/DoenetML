@@ -248,6 +248,18 @@ describe("references and copies", () => {
         ]);
     });
 
+    // `labelIsName` makes a label of the component's name, which the core
+    // keeps apart from its literal attributes.
+    it("labels a component by its name", async () => {
+        const bridge = await load(
+            `<textInput name="the_first_input" labelIsName/><textInput name="theSecond" labelIsName/>`,
+        );
+        const labels = byName(bridge.flatDast(), "textInput").map(
+            (e) => (e.data as any).props.label,
+        );
+        expect(labels).toEqual(["the first input", "the second"]);
+    });
+
     // The input an answer makes shows the answer's label; an input the
     // author wrote keeps its own (ADR 0077).
     it("labels the input an answer makes with the answer's label", async () => {

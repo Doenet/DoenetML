@@ -1237,6 +1237,10 @@ impl<'c> Builder<'c> {
     ) -> Result<()> {
         let (target, prop) = self.resolve(plan, scope)?;
         let through_iteration = matches!(target, Resolved::Iter(..));
+        let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty();
+        // A prop that is the referent's own value, several cells (a
+        // point's `coords`), shows as the referent (ADR 0024).
+        let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         match (target, prop) {
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -1244,6 +1248,24 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, ty);
                 let s = self.slot(idx, ty.scalar_prop().expect("a value"));
                 self.sources[s.index()] = BuiltSource::Alias(self.missing_slot());
+            }
+            // Two cells that are a point (a circle's `center`) show as one.
+            (target, Some(prop)) if !entries && prop.is_pair() => {
+                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                let coords = ty.default_sel().expect("a point's coordinates");
+                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
+                    let s = self.slot(idx, usize::from(pi));
+                    self.sources[s.index()] = BuiltSource::Alias(coord);
+                }
+                for (name, v) in crate::components::MADE_POINT {
+                    if let Some(i) = ty.prop_index(name) {
+                        let s = self.slot(idx, i);
+                        self.sources[s.index()] = BuiltSource::Const(v);
+                    }
+                }
             }
             (target, Some(prop)) => {
                 let targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
@@ -1402,19 +1424,7 @@ impl<'c> Builder<'c> {
                         let s = self.slot(pt, usize::from(pi));
                         self.sources[s.index()] = BuiltSource::Alias(coord);
                     }
-                    // Not state: a synthesized point has no essential key.
-                    if let Some(hide) = ty.prop_index("hide") {
-                        let s = self.slot(pt, hide);
-                        self.sources[s.index()] = BuiltSource::Const(0.0);
-                    }
-                    // Unconstrained, draggable and not held (ADR 0080, ADR
-                    // 0070, ADR 0087).
-                    for (name, v) in [
-                        ("constraintUsed", 0.0),
-                        ("draggable", 1.0),
-                        ("fixed", 0.0),
-                        ("fixLocation", 0.0),
-                    ] {
+                    for (name, v) in crate::components::MADE_POINT {
                         if let Some(i) = ty.prop_index(name) {
                             let s = self.slot(pt, i);
                             self.sources[s.index()] = BuiltSource::Const(v);

@@ -594,3 +594,91 @@ fn adr_0076_a_group_of_one_stands_in_as_its_component() {
     assert_eq!(v(&doc, "m", "value"), 3.0);
     assert_eq!(text(&doc, "t"), "hi");
 }
+
+/// ADR 0064 §1, ADR 0076 step 8 in part: a `<math>` written as a tuple is
+/// a math to an author, however the core holds it. A math extending it is
+/// the math again, and a diagnostic names the `<math>` written.
+#[test]
+fn adr_0064_a_math_written_as_a_tuple_is_a_math() {
+    let doc = load(
+        r#"<math name="m">(1,2)</math><math name="e" extend="$m"/>
+           <math name="m3">(1,2,3)</math><math name="e3" extend="$m3"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "e"), "(1, 2)");
+    assert_eq!(text(&doc, "e3"), "(1, 2, 3)");
+    let (code, message) = load_error(r#"<math name="m">(1,2)</math><text name="t" extend="$m"/>"#);
+    assert_eq!(code, "cells-extend-type-mismatch");
+    assert!(message.contains("cannot extend a <math>"), "{message}");
+}
+
+/// REF-5, ADR 0076 step 8 in part: a point, a vector and a math convert
+/// among each other, entries to entries, and back: a drag of a point
+/// made of a vector moves the vector.
+#[test]
+fn ref_5_points_vectors_and_maths_convert_entries_to_entries() {
+    let mut doc = load(
+        r#"<graph>
+             <point name="P">(1,2)</point><vector name="vP" extend="$P"/>
+             <vector name="v" tail="(1,1)" displacement="(3,4)"/><point name="Pv" extend="$v"/>
+             <math name="m2">(7,8)</math><vector name="vm" extend="$m2"/>
+           </graph>
+           <math name="mP" extend="$P"/><math name="mv" extend="$v"/>"#,
+    )
+    .unwrap();
+    assert_eq!((v(&doc, "vP", "x"), v(&doc, "vP", "y")), (1.0, 2.0));
+    assert_eq!((v(&doc, "Pv", "x"), v(&doc, "Pv", "y")), (3.0, 4.0));
+    assert_eq!((v(&doc, "vm", "x"), v(&doc, "vm", "y")), (7.0, 8.0));
+    assert_eq!(text(&doc, "mP"), "(1, 2)");
+    assert_eq!(text(&doc, "mv"), "(3, 4)");
+    move_point(&mut doc, "Pv", 9.0, 9.0);
+    assert_eq!((v(&doc, "v", "x"), v(&doc, "v", "y")), (9.0, 9.0));
+}
+
+/// ADR 0064 §2: a text of a point shows the tuple its coordinates are, and
+/// follows them.
+#[test]
+fn adr_0064_a_text_of_a_point_is_its_tuple() {
+    let mut doc =
+        load(r#"<graph><point name="P">(1,2)</point></graph><text name="t">$P</text>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "(1, 2)");
+    move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(text(&doc, "t"), "(5, 6)");
+}
+
+/// ADR 0064 §1: a `<math>` held as a point or a tuple has a math's
+/// `value` and `expr`, its entries (D27).
+#[test]
+fn adr_0064_a_math_held_as_a_tuple_has_a_maths_value() {
+    let doc = load(
+        r#"<math name="m">(1,2,3)</math><p name="a">$m.value[2]</p>
+           <math name="m2">(4,5)</math><p name="b">$m2.expr[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "2");
+    assert_eq!(text(&doc, "b"), "5");
+}
+
+/// ADR 0024, ADR 0064 §2: a reference child naming several cells presents
+/// them whole. A prop that is its referent's own value (a point's
+/// `coords`, a math held as a point's `value`) shows as the referent;
+/// another pair of cells (a circle's `center`) as a point; an index still
+/// names one cell.
+#[test]
+fn adr_0024_a_reference_child_of_several_cells_shows_them_all() {
+    let mut doc = load(
+        r#"<graph><point name="P">(1,2)</point><circle name="c" center="(3,4)" radius="1"/></graph>
+           <math name="m">(1,2)</math><math name="m3">(1,2,3)</math>
+           <p name="a">$P.coords</p><p name="b">$m.value</p><p name="d">$m3.value</p>
+           <p name="e">$c.center</p><p name="g">$P.coords[2]</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shown(&doc, "a"), "(1, 2)");
+    assert_eq!(shown(&doc, "b"), "(1, 2)");
+    assert_eq!(shown(&doc, "d"), "(1, 2, 3)");
+    assert_eq!(shown(&doc, "e"), "(3, 4)");
+    assert_eq!(shown(&doc, "g"), "2");
+    move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(shown(&doc, "a"), "(5, 6)");
+}

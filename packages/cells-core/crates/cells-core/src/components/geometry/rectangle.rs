@@ -90,7 +90,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let corners: [Port; 4] = if let [v1, v3, ..] = vertices.as_slice() {
         let [px, py] = wiring.hidden_point_of(v1, attr::vertices, 0);
         let [qx, qy] = wiring.hidden_point_of(v3, attr::vertices, 1);
-        [px, py, qx, qy]
+        // One group, so a whole drag against a constrained corner moves
+        // the other with it, as the current core's movePolygon does.
+        let by = PairBy::Points;
+        let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, vec![px, py, qx, qy]);
+        [ports[0], ports[1], ports[2], ports[3]]
     } else {
         let (p, by) = match (vertices.first(), &center) {
             (Some(v), Some(c)) => {
@@ -120,8 +124,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ([px, py, w, h], PairBy::Offset)
             }
         };
-        let ports = wiring.hidden_vector(VecOp::Pair { by }, p.to_vec());
-        [ports[0], ports[1], ports[2], ports[3]]
+        if by == PairBy::Mirror {
+            let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, p.to_vec());
+            [ports[0], ports[1], ports[2], ports[3]]
+        } else {
+            // A point and a size: each axis apart, so that one size may
+            // read the other (`height="$R.width"`) without a loop.
+            let [px, py, w, h] = p;
+            let x = wiring.hidden_vector(VecOp::Pair { by, dim: 1 }, vec![px, w]);
+            let y = wiring.hidden_vector(VecOp::Pair { by, dim: 1 }, vec![py, h]);
+            [x[0], y[0], x[1], y[1]]
+        }
     };
     let [px, py, qx, qy] = corners;
     let [cx, cy] = ElemWiring::vector([at.cx, at.cy], VecOp::Centroid { n: 2 }, corners.to_vec());
