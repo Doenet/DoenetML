@@ -2,6 +2,7 @@
 //! and the `<math>`s a plan inlines.
 
 use super::Planning;
+use super::copies::site_attr;
 use crate::compile::*;
 use crate::components::ListPoints;
 
@@ -32,26 +33,43 @@ impl<'a> Planning<'a> {
     ) -> Result<()> {
         let d = self.rd.dast;
         let Elem {
-            node: el,
             component_type,
-            name_scope: scope,
+            copy,
             ..
         } = *self.rd.own_row(t, e);
+        // Where each attribute is read: the element, then, for a copy
+        // (ADR 0056), the chain of referents it stands on, each planned
+        // where it sits. An extend reads only its own, and takes the rest
+        // as the referent's ports.
+        let sites = match extend {
+            Some(p) if copy.unlinked() => self.copy_sites(t, e, p)?,
+            _ => vec![self.own_site(t, e)],
+        };
+        let unlinked = sites.len() > 1 || (extend.is_some() && copy.unlinked());
         // Without an attribute a prop is the type's default, or under
         // `extend` the referent's port of the same position (ADR 0032).
         let default = |v: f64, pi: usize| match extend {
-            Some(p) => Source::port_of(p, pi),
-            None => Source::given(v),
+            Some(p) if !unlinked => Source::port_of(p, pi),
+            _ => Source::given(v),
         };
         let mut props = TableProps::of(component_type);
         // Hidden ports after the table (`read_as_number`).
         let mut hidden = Vec::new();
         // The element's own children, as its type reads them (ADR 0034):
-        // what a `PropFrom::Children` prop is planned from.
-        let children = if component_type.def().children.kind == ChildrenKind::Value {
-            self.parsed.record(t, e)?.child_value()
+        // what a `PropFrom::Children` prop is planned from; a copy's, its
+        // nearest referent's that writes content.
+        let (child_site, children) = if component_type.def().children.kind == ChildrenKind::Value {
+            let mut found = (0, ValueChildren::blank());
+            for (i, site) in sites.iter().enumerate() {
+                let v = self.parsed.record(site.t, site.e)?.child_value();
+                if !matches!(v.value, ChildValue::Blank) || i + 1 == sites.len() {
+                    found = (i, v);
+                    break;
+                }
+            }
+            found
         } else {
-            ValueChildren::blank()
+            (0, ValueChildren::blank())
         };
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             let _p = crate::trace::tally(match def.from {
@@ -66,75 +84,89 @@ impl<'a> Planning<'a> {
                 PropFrom::Display => "display",
                 PropFrom::Hold => "hold",
             });
-            let bound = match def.bind.and_then(|b| d.attr(el, b)) {
-                Some(a) => {
+            let bound = match def.bind.and_then(|b| site_attr(d, &sites, b)) {
+                Some((si, a)) => {
                     // A bound prop ignores the attribute that would have
                     // given it a first value (`prefill`), as the current
                     // core does: read, so not refused (ADR 0021).
                     if let Some(first) = def.attr {
-                        d.attr(el, first);
+                        site_attr(d, &sites, first);
                     }
                     let bind = def.bind.unwrap();
                     let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
                         attr: bind.into(),
                         text: self.rd.attr_text(a).unwrap_or_default(),
                     })?;
-                    Some(Source::reference(self.rd.plan_ref(
-                        &mut self.ar,
-                        t,
-                        scope,
-                        m,
-                    )?))
+                    let site = &sites[si];
+                    let p = self.rd.plan_ref(&mut self.ar, site.t, site.scope, m)?;
+                    Some(self.read_at_site(site, Source::reference(p)))
                 }
                 None => None,
             };
             let source = match (bound, def.from) {
                 (Some(p), _) => p,
-                (None, PropFrom::Attribute) => match d.attr(el, def.attr_name()) {
-                    Some(a) => self.rd.plan_value(
-                        &mut self.ar,
-                        t,
-                        scope,
-                        def.attr_name(),
-                        d.attr_children(a),
-                        def.ref_prop,
-                    )?,
+                (None, PropFrom::Attribute) => match site_attr(d, &sites, def.attr_name()) {
+                    Some((si, a)) => {
+                        let site = &sites[si];
+                        let v = self.rd.plan_value(
+                            &mut self.ar,
+                            site.t,
+                            site.scope,
+                            def.attr_name(),
+                            d.attr_children(a),
+                            def.ref_prop,
+                        )?;
+                        self.read_at_site(site, v)
+                    }
                     None => default(def.default, pi),
                 },
-                (None, PropFrom::AttributeOr { alias }) => match d.attr(el, def.attr_name()) {
-                    Some(a) => self.rd.plan_value(
-                        &mut self.ar,
-                        t,
-                        scope,
-                        def.attr_name(),
-                        d.attr_children(a),
-                        None,
-                    )?,
-                    None => Source::own(Port::table(alias as usize)),
-                },
+                (None, PropFrom::AttributeOr { alias }) => {
+                    match site_attr(d, &sites, def.attr_name()) {
+                        Some((si, a)) => {
+                            let site = &sites[si];
+                            let v = self.rd.plan_value(
+                                &mut self.ar,
+                                site.t,
+                                site.scope,
+                                def.attr_name(),
+                                d.attr_children(a),
+                                None,
+                            )?;
+                            self.read_at_site(site, v)
+                        }
+                        None => Source::own(Port::table(alias as usize)),
+                    }
+                }
                 (None, PropFrom::Computed { op, args }) => Source::from_def(op, &args),
                 (None, PropFrom::Children) => match &children.value {
                     // A mathInput's `prefill` stands in for blank children.
-                    ChildValue::Blank => match def.attr.and_then(|a| d.attr(el, a)) {
-                        Some(a) => match self.rd.try_value(
-                            &mut self.ar,
-                            t,
-                            scope,
-                            d.attr_children(a),
-                            None,
-                        )? {
-                            Some(p) => p,
-                            None => Source::math(self.rd.plan_math(
+                    ChildValue::Blank => match def.attr.and_then(|a| site_attr(d, &sites, a)) {
+                        Some((si, a)) => {
+                            let site = &sites[si];
+                            let v = match self.rd.try_value(
                                 &mut self.ar,
-                                t,
-                                scope,
+                                site.t,
+                                site.scope,
                                 d.attr_children(a),
-                            )?),
-                        },
+                                None,
+                            )? {
+                                Some(p) => p,
+                                None => Source::math(self.rd.plan_math(
+                                    &mut self.ar,
+                                    site.t,
+                                    site.scope,
+                                    d.attr_children(a),
+                                )?),
+                            };
+                            self.read_at_site(site, v)
+                        }
                         None => default(def.default, pi),
                     },
                     _ => {
-                        let source = self.plan_value_children(t, e, scope, &children)?;
+                        let site = &sites[child_site];
+                        let source =
+                            self.plan_value_children(site.t, site.e, site.scope, &children)?;
+                        let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden)
                     }
                 },

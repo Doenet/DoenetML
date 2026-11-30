@@ -110,7 +110,13 @@ impl Outlining<'_> {
             p,
         )?;
         let scope = self.rd().child_scope(t, e);
-        let kids = self.clone_children(t, r, scope, e)?;
+        self.work
+            .clones
+            .maps
+            .entry((t, e))
+            .or_default()
+            .insert(r, e);
+        let kids = self.clone_children(t, r, scope, e, e)?;
         // The clones come first, then the copy's own children.
         self.outlined_mut(t).elems[e.index()]
             .children
@@ -124,6 +130,7 @@ impl Outlining<'_> {
         from: ElemId,
         scope: ElemId,
         root: ElemId,
+        owner: ElemId,
     ) -> Result<Vec<Child>> {
         let kids = self.outlined(t).elems[from.index()].children.clone();
         let mut out = Vec::with_capacity(kids.len());
@@ -163,20 +170,46 @@ impl Outlining<'_> {
                         node: NodeId::NONE,
                     };
                     let ep = self.ar.push_ref(plan);
+                    let copy = self.outlined(t).elems[root.index()].copy;
                     {
                         let el = &mut self.outlined_mut(t).elems[ne.index()];
                         el.extend = Some(ep);
                         el.cloned = true;
+                        el.copy = copy;
                     }
+                    self.work.clones.of.insert((t, ne), (c, root));
+                    self.work
+                        .clones
+                        .maps
+                        .entry((t, root))
+                        .or_default()
+                        .insert(c, ne);
                     // The clone took its original's row: it reads it (ADR
                     // 0032), and is boxed with it should the original be
                     // boxed later.
                     record_read(&mut self.work.reads, t, ne, ep);
                     let child_scope = if name != StrId::NONE { ne } else { scope };
-                    let sub = self.clone_children(t, c, child_scope, root)?;
+                    let sub = self.clone_children(t, c, child_scope, root, ne)?;
                     self.outlined_mut(t).elems[ne.index()].children = sub;
                     self.work.to_plan.push((t, ne));
                     out.push(Child::Elem(ne));
+                }
+                // A copy's `$ref` child is its own, planned as its
+                // original's and naming the clones (ADR 0056).
+                Child::Macro(id) if self.outlined(t).elems[root.index()].copy.unlinked() => {
+                    let RefChild {
+                        node, has_index, ..
+                    } = self.outlined(t).ref_children[id.index()];
+                    let tpl = self.outlined_mut(t);
+                    let nid = RefChildId::from_index(tpl.ref_children.len());
+                    tpl.ref_children.push(RefChild {
+                        node,
+                        owner: Some(owner),
+                        has_index,
+                    });
+                    self.work.macros.push((t, nid));
+                    self.work.clones.ref_children.insert((t, nid), (id, root));
+                    out.push(Child::Macro(nid));
                 }
                 other => out.push(other),
             }
@@ -196,6 +229,12 @@ impl Outlining<'_> {
         let Some(a) = self.dast.attr(node, "extend") else {
             return Ok(None);
         };
+        // An element is made from one referent, one way (ADR 0056).
+        if self.dast.extend_attr_count(node) > 1 {
+            return Err(Error::Banned(
+                "more than one of extend, copy and copyWithState on one element".into(),
+            ));
+        }
         let m = self.rd().single_macro(a).ok_or_else(|| Error::BadValue {
             attr: "extend".into(),
             text: self.rd().attr_text(a).unwrap_or_default(),

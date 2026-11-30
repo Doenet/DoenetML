@@ -108,6 +108,10 @@ pub(crate) struct Elem {
     /// A child of a container copy (`<graph extend="$g"/>`): every prop
     /// aliases the original's, and the children are clones too.
     pub(crate) cloned: bool,
+    /// What it is made from its referent as (ADR 0056): written as
+    /// `extend`, `copy` or `copyWithState`, or, for a clone, its copy's.
+    /// `Extend` when it names no referent.
+    pub(crate) copy: CopyKind,
     /// The type whose planner plans it: its tag's, where `component_type`
     /// is the type outlining settled (a `<math>` that is a point).
     pub(crate) planned_as: ComponentType,
@@ -129,6 +133,7 @@ impl Elem {
             children: Vec::new(),
             extend: None,
             cloned: self.cloned,
+            copy: self.copy,
             planned_as: self.planned_as,
             body: Body::Plain,
             clones_pending: false,

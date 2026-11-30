@@ -447,7 +447,7 @@ impl Record {
     }
 }
 
-fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
+pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
     match s {
         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => rw.reference(p),
         Source::Flow(Flow::Op(_, args)) => {

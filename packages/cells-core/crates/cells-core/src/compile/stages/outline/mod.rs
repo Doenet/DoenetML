@@ -225,6 +225,11 @@ impl<'a> Outlining<'a> {
             children: Vec::new(),
             extend: None,
             cloned: false,
+            copy: if node == NodeId::NONE {
+                CopyKind::Extend
+            } else {
+                dast.copy_kind(node).unwrap_or_default()
+            },
             planned_as: component_type,
             body: Body::Plain,
             clones_pending: false,

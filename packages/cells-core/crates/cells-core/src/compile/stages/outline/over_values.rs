@@ -27,7 +27,7 @@ impl Outlining<'_> {
         for a in d.attrs(el) {
             match d.attr_name(a) {
                 "name" => {}
-                "extend" => extend = true,
+                n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }
         }

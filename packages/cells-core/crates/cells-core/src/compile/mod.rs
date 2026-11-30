@@ -42,7 +42,7 @@ use crate::components::{
     AggOp, ChildrenKind, Collection, ComponentType, EntryKind, ExtendValue, ListShape, Machinery,
     PropAt, PropFrom, PropSel, ResponseKind, Role, Settle, StructureKind, prop,
 };
-use crate::dast::{AttrId, Dast, NodeId, NodeKind, StrId};
+use crate::dast::{AttrId, CopyKind, Dast, NodeId, NodeKind, StrId};
 use crate::diagnostics::Diagnostic;
 use crate::error::{Error, Result};
 use crate::limits::byte;

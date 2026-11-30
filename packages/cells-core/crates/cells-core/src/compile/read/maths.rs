@@ -764,7 +764,7 @@ const MAX_INLINED_DEPTH: u32 = 8;
 /// The attributes that make a `<function>` other than a plain formula an
 /// evaluation in math inlines (ADR 0088): a domain, interpolation, a
 /// count of inputs or outputs, an extend.
-const NOT_PLAIN_ATTRS: [&str; 10] = [
+const NOT_PLAIN_ATTRS: [&str; 11] = [
     "domain",
     "through",
     "minima",
@@ -775,6 +775,7 @@ const NOT_PLAIN_ATTRS: [&str; 10] = [
     "numOutputs",
     "extend",
     "copy",
+    "copyWithState",
 ];
 
 /// One piece of an evaluation's input: text, or a reference or element.

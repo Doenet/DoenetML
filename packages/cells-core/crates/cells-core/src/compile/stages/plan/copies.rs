@@ -229,10 +229,13 @@ impl<'a> Planning<'a> {
         let own_attrs: Vec<String> = d
             .attrs(el)
             .map(|a| d.attr_name(a).to_string())
-            .filter(|n| n != "name" && n != "extend")
+            .filter(|n| n != "name" && !crate::dast::is_extend_attr(n))
             .collect();
         let has_children = !d.children(el).iter().all(|&n| self.rd.is_not_content(n));
-        if extend.is_some() && own_attrs.is_empty() && !has_children {
+        // A copy is planned from its record always, and shares nothing
+        // (ADR 0056).
+        let copy = self.rd.own_row(t, e).copy;
+        if extend.is_some() && own_attrs.is_empty() && !has_children && !copy.unlinked() {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
@@ -262,7 +265,7 @@ impl<'a> Planning<'a> {
         // current core's copies share their essential state variables. The
         // copy names what it shares, and linking ties it to the port the
         // referent's planning gives it (`link_given_leaves`, ADR 0029).
-        if let Some(r) = referent {
+        if let Some(r) = referent.filter(|_| !copy.unlinked()) {
             for (&id, &port) in wiring.given() {
                 let own = match id {
                     GivenId::Attr(a, _) => {
@@ -421,7 +424,7 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         d.attrs(el).any(|a| {
             let n = d.attr_name(a);
-            n != "name" && n != "extend"
+            n != "name" && !crate::dast::is_extend_attr(n)
         }) || self.writes_content(el)
     }
 
@@ -430,6 +433,107 @@ impl<'a> Planning<'a> {
     fn writes_content(&self, el: NodeId) -> bool {
         let d = self.rd.dast;
         !d.children(el).iter().all(|&n| self.rd.is_not_content(n))
+    }
+}
+
+/// Where a table-planned element's attributes and children are read
+/// (`Planning::plan_table`): the element itself, or a referent a copy
+/// stands on, planned in its own template and scope and read from the
+/// copy's through the paths that reach it.
+pub(super) struct AttrSite {
+    pub(super) t: TemplateId,
+    pub(super) e: ElemId,
+    pub(super) node: NodeId,
+    pub(super) scope: ElemId,
+    /// The paths from the copy's template to this one, outermost first.
+    paths: Vec<RefId>,
+}
+
+/// The first of `sites` that writes attribute `name`, and the attribute;
+/// a hit is recorded as read.
+pub(super) fn site_attr(d: &Dast, sites: &[AttrSite], name: &str) -> Option<(usize, AttrId)> {
+    sites
+        .iter()
+        .enumerate()
+        .find_map(|(i, s)| d.attr(s.node, name).map(|a| (i, a)))
+}
+
+/// Planning, the sites a table-planned copy reads (ADR 0056).
+impl Planning<'_> {
+    /// Element `e` as the one site it reads.
+    pub(super) fn own_site(&self, t: TemplateId, e: ElemId) -> AttrSite {
+        let row = self.rd.own_row(t, e);
+        AttrSite {
+            t,
+            e,
+            node: row.node,
+            scope: row.name_scope,
+            paths: Vec::new(),
+        }
+    }
+
+    /// The sites copy `e` (extend `p`) reads, nearest first: itself, then
+    /// the chain of referents it stands on, through each that extends or
+    /// copies an element of its own type, as [`Self::inherit`] walks it.
+    pub(super) fn copy_sites(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Result<Vec<AttrSite>> {
+        let ty = self.rd.own_row(t, e).planned_as;
+        let mut sites = vec![self.own_site(t, e)];
+        let first = self.extend_referent(t, p).ok_or_else(|| {
+            Error::Unsupported(format!(
+                "a copy of '${}', which names no element",
+                self.ar.ref_display(self.rd.dast, p)
+            ))
+        })?;
+        let mut paths: Vec<RefId> = Vec::new();
+        let mut seen = HashSet::from([(t, e)]);
+        let (mut link_t, mut link) = (t, first);
+        loop {
+            let (rt, re) = match link {
+                Referent::Here(re) => (link_t, re),
+                Referent::Path(path, rt, re) => {
+                    paths.push(path);
+                    (rt, re)
+                }
+            };
+            if !seen.insert((rt, re)) {
+                break;
+            }
+            let row = self.rd.referent_row(rt, re);
+            sites.push(AttrSite {
+                t: rt,
+                e: re,
+                node: row.node,
+                scope: row.name_scope,
+                paths: paths.clone(),
+            });
+            let next = row
+                .extend
+                .filter(|&np| self.ar.refs[np.index()].prop.is_none())
+                .and_then(|np| self.extend_referent(rt, np))
+                .filter(|&r| {
+                    let (nt, ne) = match r {
+                        Referent::Here(x) => (rt, x),
+                        Referent::Path(_, nt, x) => (nt, x),
+                    };
+                    self.rd.referent_row(nt, ne).planned_as == ty
+                });
+            let Some(r) = next else { break };
+            (link_t, link) = (rt, r);
+        }
+        Ok(sites)
+    }
+
+    /// `source`, planned at `site`, as read from the copy's template.
+    pub(super) fn read_at_site(&mut self, site: &AttrSite, mut source: Source) -> Source {
+        for &path in site.paths.iter().rev() {
+            source = self.rd.rebase_source(&mut self.ar, path, source);
+        }
+        source
     }
 }
 
