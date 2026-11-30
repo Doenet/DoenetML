@@ -589,10 +589,16 @@ export class CellsBridge {
         // `<group asList>` written over several lines lists its children.
         const isSpace = (e: FlatDastElementContent) =>
             typeof e === "string" && e.trim() === "";
-        for (const item of items) {
-            while (item.length && isSpace(item[0])) item.shift();
-            while (item.length && isSpace(item[item.length - 1])) item.pop();
-        }
+        // Of gathered or grouped children, only the whitespace a comma
+        // takes the place of goes: the whitespace before the first item
+        // and after the last stays, as the core's text keeps it.
+        items.forEach((item, i) => {
+            const first = byScope || i > 0;
+            const last = byScope || i < items.length - 1;
+            while (first && item.length && isSpace(item[0])) item.shift();
+            while (last && item.length && isSpace(item[item.length - 1]))
+                item.pop();
+        });
         for (let i = items.length - 1; i >= 0; i--) {
             if (items[i].length === 0) items.splice(i, 1);
         }

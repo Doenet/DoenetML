@@ -2214,6 +2214,30 @@ describe("number display settings", () => {
             .map((c: any) => (root.elements[c.id] as any).name);
         expect(shown).toEqual(["number", "number", "number", "text"]);
     });
+
+    it("draw a list's entries rounded by the list's settings, an entry's own first, and leave out a hidden list", async () => {
+        const bridge = await load(
+            `<p><numberList displayDecimals="1">3.14159 <number displayDigits="6">2.718281828</number> 1.23456</numberList></p>
+<p><numberList hide>7 8</numberList>after</p>`,
+        );
+        const root = bridge.flatDast();
+        expect(
+            byName(root, "number").map((e) => (e.data as any).props.text),
+        ).toEqual(["3.1", "2.71828", "1.2"]);
+    });
+
+    it("keep the whitespace after a group's last item (COMP-2)", async () => {
+        const bridge = await load(
+            `<p><group asList><group><number>1</number> </group><group><number>2</number> </group></group></p>`,
+        );
+        const root = bridge.flatDast();
+        const [p] = byName(root, "p");
+        expect(
+            (p as any).children.map((c: any) =>
+                typeof c === "string" ? c : "<n>",
+            ),
+        ).toEqual(["<n>", ", ", "<n>", " "]);
+    });
 });
 
 describe("a cascade (ADR 0062)", () => {

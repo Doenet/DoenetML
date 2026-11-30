@@ -638,6 +638,18 @@ impl Core {
         ]
     }
 
+    /// The list component `idx` is an entry of (a row, ADR 0041 decision
+    /// 4), whose display settings fill in what the entry does not write
+    /// (ADR 0071); none for any other component.
+    pub fn entry_list(&self, idx: u32) -> Option<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .entry_list(CompIdx::new(idx))
+            .map(|c| c.index() as u32)
+    }
+
     /// The style number of component `idx` (ADR 0084): the nearest of it
     /// and its referents that writes one, else its parent's, else 1. NaN
     /// for no component.
