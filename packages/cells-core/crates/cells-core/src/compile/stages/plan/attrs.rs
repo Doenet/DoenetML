@@ -42,10 +42,11 @@ impl<'a> Planning<'a> {
         // where it sits. An extend reads only its own, and takes the rest
         // as the referent's ports.
         let sites = match extend {
-            Some(p) if copy.unlinked() => self.copy_sites(t, e, p)?,
-            _ => vec![self.own_site(t, e)],
-        };
-        let unlinked = sites.len() > 1 || (extend.is_some() && copy.unlinked());
+            Some(p) if copy.unlinked() => self.copy_sites(t, e, p),
+            _ => None,
+        }
+        .unwrap_or_else(|| vec![self.own_site(t, e)]);
+        let unlinked = sites.len() > 1;
         // Without an attribute a prop is the type's default, or under
         // `extend` the referent's port of the same position (ADR 0032).
         let default = |v: f64, pi: usize| match extend {

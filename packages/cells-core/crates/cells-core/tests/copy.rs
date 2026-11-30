@@ -540,3 +540,21 @@ fn a_copy_of_a_computed_prop_holds_its_value() {
         (3.0, 6.0)
     );
 }
+
+/// A copy of an iteration's value, which holds no state of its own, reads
+/// it as an extend does.
+#[test]
+fn a_copy_of_an_iteration_value_reads_it() {
+    for kind in ["copy", "copyWithState"] {
+        let doc = load(&format!(
+            r#"<repeatForSequence name="r" from="3" to="4" valueName="i"><number name="n" {kind}="$i"/></repeatForSequence>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        assert_eq!(
+            (v(&doc, "r[1].n", "value"), v(&doc, "r[2].n", "value")),
+            (3.0, 4.0),
+            "{kind}"
+        );
+    }
+}

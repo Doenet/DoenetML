@@ -332,6 +332,12 @@ impl Planning<'_> {
                 continue;
             }
             remap.plan(&mut self.ar, &mut plan);
+            // What a renderer reads presentation through (a label, a
+            // style), as for any copy: what it was cloned from, where its
+            // original extends nothing.
+            if plan.extend.is_none() {
+                plan.extend = self.rd.own_row(t, to).extend;
+            }
             if self.rd.own_row(t, to).copy == CopyKind::CopyWithState {
                 self.seed_from_source(t, to, &mut plan);
             }

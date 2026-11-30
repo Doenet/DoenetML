@@ -41,7 +41,7 @@ It found three kinds of gap:
 1. **Silent wrong answers.** These are the worst, because an author
    cannot see them. This round found about twenty. Thirteen are fixed
    (§3). The rest are listed in §4.1.
-2. **Refusals the principles want supported**: `copy`, `disabled`,
+2. **Refusals the principles want supported**: `disabled`,
    `hide` beyond a few types, `numItems`, a branch's names seen bare. Each
    is a diagnostic today, so it is a coverage gap, not a wrong answer
    (§4.2).
@@ -64,7 +64,7 @@ not supported, and using it is a diagnostic.
 | NAME-0 | 1 | Tags, props and names are exact. **Partial**: attribute names match without case and with no warning (`Dast::attr_peek`; D51 wants w0197). Keyword values are fixed here (§3) |
 | NAME-1 | 1 | Nearest scope, a tie never guessed; an ambiguous name is a warning and a blank (ADR 0046). **Partial**: two siblings with one name box the second even unreferenced |
 | NAME-2 | 1 | Deep paths and live indices (`$r[$i].x`, ADR 0041) hold. **Partial**: no rounding; `$g[2]` through a one-child group is refused; `$r[$k+1]` is refused |
-| NAME-3 | 1 | Holds for extends; `copy` N/A |
+| NAME-3 | 1 | Holds for extends and copies (ADR 0056) |
 | NAME-4 | 1 | **Partial**: an attribute on an extend does not see children written inside it; a child inside an extend sees the clones' names |
 | NAME-5 | 2 | **Departs**: attributes resolve from the parent's scope, so `<graph xMin="$k"><number name="k"/></graph>` beside an outer `k` is ambiguous |
 | NAME-6 | 1 | N/A, refused |
@@ -91,7 +91,7 @@ not supported, and using it is a diagnostic.
 | REF-8 | 1 | Holds |
 | REF-9 | 2 | N/A |
 | REF-10 | 2 | Holds since §3: `<math extend="$m" simplify="none"/>` re-reads m's text with its own setting, as does a property extend |
-| CPY-1 to CPY-8 | 1, 2 | N/A: `copy`, `copyWithState` and `copySource` are refused |
+| CPY-1 to CPY-8 | 1, 2 | `copy` and `copyWithState` hold (ADR 0056). **Partial**: a container copy of an element in another template is refused, as a container extend of one is; a copy of a prop that is not one value is refused; `copySource` stays refused |
 
 ### Values and attributes
 
@@ -215,8 +215,7 @@ under about 50 lines, M a few files.
 ### 4.2 Coverage, refused today
 
 Each is a located diagnostic, so none misleads; each is a feature to
-build: `copy` and `copyWithState` (CPY-1 to CPY-8: paste at compile with
-seeds, as the earlier review sketched), `disabled` (CTX-4, after D8),
+build: `disabled` (CTX-4, after D8),
 `hide` on every rendered type (CTX-5), `newValue` as an expression
 (ACT-2), an answer typed by its input (ANS-4, D55), extends of a select or
 a conditionalContent (REF-7, D32; an ADR 0009 amendment), references

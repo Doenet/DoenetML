@@ -2489,6 +2489,36 @@ function stripPositions(o: any): any {
     return o;
 }
 
+/**
+ * `dast` with every `copy` attribute read as `copyWithState`. This
+ * repository's JavaScript core predates the principles' D33: its `copy`
+ * is what they call `copyWithState`, and its tests are written with that
+ * meaning (ADR 0056, "Parity"). Until it takes Doenet/DoenetML#2467, the
+ * cells core is asked the same question.
+ */
+function readCopyAsCopyWithState(o: any): any {
+    if (Array.isArray(o)) {
+        for (const x of o) readCopyAsCopyWithState(x);
+        return o;
+    }
+    if (o && typeof o === "object") {
+        if (o.type === "element" && o.attributes) {
+            const key = Object.keys(o.attributes).find(
+                (k) => k.toLowerCase() === "copy",
+            );
+            if (key !== undefined) {
+                const { [key]: attr, ...rest } = o.attributes;
+                o.attributes = {
+                    ...rest,
+                    copyWithState: { ...attr, name: "copyWithState" },
+                };
+            }
+        }
+        for (const v of Object.values(o)) readCopyAsCopyWithState(v);
+    }
+    return o;
+}
+
 /** A latex string typed into a mathInput, as the number the cells core stores. */
 function latexToNumber(latex: string): number {
     const text = latex.trim();
@@ -2540,7 +2570,7 @@ export async function createTestCoreCells({
     );
 
     const normalized = normalizeDocumentDast(lezerToDast(doenetML), true);
-    const dast = stripPositions(normalized);
+    const dast = readCopyAsCopyWithState(stripPositions(normalized));
     let core: any;
     try {
         const bytes = new TextEncoder().encode(JSON.stringify(dast));

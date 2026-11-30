@@ -257,7 +257,14 @@ impl<'a> Planning<'a> {
         // A copy is planned from its record always, and shares nothing
         // (ADR 0056).
         let copy = self.rd.own_row(t, e).copy;
-        if extend.is_some() && own_attrs.is_empty() && !has_children && !copy.unlinked() {
+        // A copy of what is no element written in the source (an
+        // iteration's `valueName`) holds no state of its own: it reads it
+        // as a bare extend does.
+        let bare = !copy.unlinked()
+            || extend.is_some_and(|p| {
+                self.extend_referent(t, p).is_none() && !self.ar.refs[p.index()].names_nothing()
+            });
+        if extend.is_some() && own_attrs.is_empty() && !has_children && bare {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
@@ -514,20 +521,18 @@ impl Planning<'_> {
     /// The sites copy `e` (extend `p`) reads, nearest first: itself, then
     /// the chain of referents it stands on, through each that extends or
     /// copies an element of its own type, as [`Self::inherit`] walks it.
+    /// `None` when the referent is no element written in the source (an
+    /// iteration's `valueName`), which holds no state of its own to copy:
+    /// such a copy reads it as an extend does.
     pub(super) fn copy_sites(
         &mut self,
         t: TemplateId,
         e: ElemId,
         p: RefId,
-    ) -> Result<Vec<AttrSite>> {
+    ) -> Option<Vec<AttrSite>> {
         let ty = self.rd.own_row(t, e).planned_as;
         let mut sites = vec![self.own_site(t, e)];
-        let first = self.extend_referent(t, p).ok_or_else(|| {
-            Error::Unsupported(format!(
-                "a copy of '${}', which names no element",
-                self.ar.ref_display(self.rd.dast, p)
-            ))
-        })?;
+        let first = self.extend_referent(t, p)?;
         let mut paths: Vec<RefId> = Vec::new();
         let mut seen = HashSet::from([(t, e)]);
         let (mut link_t, mut link) = (t, first);
@@ -564,7 +569,7 @@ impl Planning<'_> {
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);
         }
-        Ok(sites)
+        Some(sites)
     }
 
     /// Port `port` of the referent at `site`, as an argument read from the
