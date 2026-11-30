@@ -340,7 +340,7 @@ impl Defined {
                 g.defs[self.def[cell.index()].index()],
                 Def::Op(..) | Def::VecOut(..)
             );
-            if computed && !self.counted_cell(g, cell) {
+            if computed && !self.counted_cell(g, cell) && !g.copied_seeds.contains(&s) {
                 let node = match g.nodes[s.index()].kind {
                     NodeKind::Port { elem, .. } => {
                         let t = g.nodes[s.index()].template;
@@ -349,15 +349,9 @@ impl Defined {
                     _ => None,
                 };
                 let label = refuse::slot_label(g, c, from);
-                let message = if g.copied_seeds.contains(&s) {
-                    format!(
-                        "a copy of '{label}' takes its value when made, which is computed: not supported yet (ADR 0056)"
-                    )
-                } else {
-                    format!(
-                        "prefill=\"${label}\": a prefill reference must name a value that is not computed"
-                    )
-                };
+                let message = format!(
+                    "prefill=\"${label}\": a prefill reference must name a value that is not computed"
+                );
                 return Err(Failure {
                     error: Error::Unsupported(message),
                     node,

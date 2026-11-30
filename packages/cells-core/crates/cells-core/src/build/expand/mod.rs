@@ -209,6 +209,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
     pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    /// Each seeded slot of a copy with state (ADR 0056): its component,
+    /// the slot and its source slot.
+    pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
     pub(in crate::build) arena: Arena<SlotId>,
     pub(in crate::build) root: CompIdx,
     /// How many iterations each repeat is stamped with.
@@ -294,6 +297,9 @@ pub(in crate::build) struct Expanded<'c> {
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
     pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    /// Each seeded slot of a copy with state (ADR 0056): its component,
+    /// the slot and its source slot.
+    pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
     pub(in crate::build) root: CompIdx,
     /// The scope each slot was made in.
     pub(in crate::build) slot_scope: Vec<ScopeId>,
@@ -362,6 +368,7 @@ impl<'c> Builder<'c> {
             seeds,
             seed_entries,
             copied_seeds,
+            copy_makes,
             root,
             slot_scope,
             counted_slots,
@@ -391,6 +398,7 @@ impl<'c> Builder<'c> {
             seeds,
             seed_entries,
             copied_seeds,
+            copy_makes,
             root,
             slot_scope,
             counted_slots,
@@ -609,6 +617,7 @@ impl<'c> Builder<'c> {
             seeds: Vec::new(),
             seed_entries: HashMap::new(),
             copied_seeds: HashSet::new(),
+            copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
@@ -1713,6 +1722,12 @@ impl<'c> Builder<'c> {
                     let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
                     self.seeds.push((s, from));
                     self.copied_seeds.insert(s);
+                    // A copy with state is made again when it is first
+                    // shown (ADR 0056, decision 5).
+                    let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+                    if row.copy == crate::dast::CopyKind::CopyWithState {
+                        self.copy_makes.push((comp, s, from));
+                    }
                     BuiltSource::Given(f64::NAN)
                 }
                 Leaf::Scope(ScopeConst::SeedEntry(m, fallback)) => {

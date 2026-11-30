@@ -311,7 +311,7 @@ impl Emit<'_> {
                 holds.insert(cell, slot_to_cell[f.index()]);
             }
         }
-        self.seed_cells(
+        let late_seeds = self.seed_cells(
             &mut cells,
             &mut essential_defaults,
             n_const,
@@ -319,6 +319,20 @@ impl Emit<'_> {
             &slot_cells,
             dead_cell,
         );
+
+        let copy_seeds = self
+            .x
+            .copy_makes
+            .iter()
+            .filter(|&&(_, s, _)| Some(slot_to_cell[s.index()]) != dead_cell)
+            .map(|&(c, s, from)| {
+                (
+                    c,
+                    slot_to_cell[s.index()],
+                    slot_to_cell[slot_cells.seed_source(&self.x, from).index()],
+                )
+            })
+            .collect();
 
         let mut instrs = Vec::with_capacity(derived_defs.len());
         let mut operands = Operands::default();
@@ -596,6 +610,7 @@ impl Emit<'_> {
             counts: self.x.session.counts.clone(),
             parked,
             touched,
+            made: self.x.session.made.clone(),
             runtime_strings,
             pool,
             last_build: (self.x.components.component_type.len(), self.x.sources.len()),
@@ -605,6 +620,8 @@ impl Emit<'_> {
             essential_keys,
             essential_defaults,
             repeats: self.x.repeats,
+            copy_seeds,
+            late_seeds,
             #[cfg(feature = "testing")]
             walked_essential_slots,
             #[cfg(feature = "testing")]
@@ -755,9 +772,10 @@ impl Emit<'_> {
         slot_to_cell: &[CellIdx],
         slot_cells: &SlotCells,
         dead_cell: Option<CellIdx>,
-    ) {
+    ) -> Vec<(CellIdx, CellIdx)> {
+        let mut late = Vec::new();
         if self.x.seeds.is_empty() {
-            return;
+            return late;
         }
         // Which seed sources hold math, from the few cells that are sources.
         let sources: HashSet<CellIdx> = self
@@ -826,7 +844,14 @@ impl Emit<'_> {
             if !carried || !essential {
                 cells[cell] = seed;
             }
+            // A copy's seed takes its source's value again once the build
+            // has computed it, which a computed source has only then (ADR
+            // 0056, decision 4).
+            if self.x.copied_seeds.contains(&s) && (!carried || !essential) {
+                late.push((CellIdx::from_index(cell), src));
+            }
         }
+        late
     }
 
     /// The instructions this build folds, by defining slot: an operator

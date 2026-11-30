@@ -431,3 +431,112 @@ fn a_copy_of_a_prop_holds_its_value() {
         (1.0, 4.0)
     );
 }
+
+const SNAPSHOT: &str = r#"<booleanInput name="show"><label>show</label></booleanInput>
+<graph>
+  <point name="P" x="1" y="2"/>
+</graph>
+<conditionalContent name="cc">
+  <case condition="$show">
+    <graph><point name="Q" COPY="$P"/></graph>
+  </case>
+  <else><graph><point name="Q" x="0" y="0"/></graph></else>
+</conditionalContent>
+<number name="qx">$cc.Q.x</number>"#;
+
+/// A copy with state revealed after the reader moved its referent shows
+/// where the referent was when it was revealed, and keeps it (CPY-2);
+/// closing and reopening the case does not take it again. A copy shows
+/// where the referent is written.
+#[test]
+fn a_copy_with_state_is_made_when_first_shown() {
+    for (kind, expect) in [("copyWithState", 5.0), ("copy", 1.0)] {
+        let mut doc = load(&SNAPSHOT.replace("COPY", kind)).unwrap();
+        no_errors(&doc);
+        move_point(&mut doc, "P", 5.0, 5.0);
+        set(&mut doc, "show", "value", 1.0);
+        assert_eq!(v(&doc, "qx", "value"), expect, "{kind}");
+        move_point(&mut doc, "P", 7.0, 7.0);
+        assert_eq!(v(&doc, "qx", "value"), expect, "{kind}");
+        set(&mut doc, "show", "value", 0.0);
+        set(&mut doc, "show", "value", 1.0);
+        assert_eq!(v(&doc, "qx", "value"), expect, "{kind}: reopened");
+    }
+}
+
+/// Reload: a copy with state keeps its snapshot through a reload, even
+/// when its referent changed after it was made, and is not made again
+/// when its case next opens (ADR 0056, decision 6).
+#[test]
+fn a_copy_with_state_keeps_its_snapshot_through_a_reload() {
+    let src = SNAPSHOT.replace("COPY", "copyWithState");
+    let mut doc = load(&src).unwrap();
+    move_point(&mut doc, "P", 5.0, 5.0);
+    set(&mut doc, "show", "value", 1.0);
+    move_point(&mut doc, "P", 7.0, 7.0);
+    assert_eq!(v(&doc, "qx", "value"), 5.0);
+    let saved = doc.save_state();
+    let mut again = load(&src).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!((v(&again, "P", "x"), v(&again, "qx", "value")), (7.0, 5.0));
+    set(&mut again, "show", "value", 0.0);
+    set(&mut again, "show", "value", 1.0);
+    assert_eq!(v(&again, "qx", "value"), 5.0);
+}
+
+/// A copy with state made at load whose referent nobody changed after
+/// saves nothing of its own, and a copy never shown saves nothing: each
+/// takes its referent's state as restored.
+#[test]
+fn a_copy_with_state_saves_only_a_snapshot_that_differs() {
+    let src = r#"<graph>
+  <point name="P" x="1" y="2"/>
+  <point name="Q" copyWithState="$P"/>
+</graph>"#;
+    let doc = load(src).unwrap();
+    let saved = doc.save_state();
+    assert!(saved.contains("\"state\":[]"), "{saved}");
+    let mut doc = load(src).unwrap();
+    move_point(&mut doc, "P", 3.0, 3.0);
+    let saved = doc.save_state();
+    let mut again = load(src).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!((v(&again, "P", "x"), v(&again, "Q", "x")), (3.0, 1.0));
+
+    // Never shown: restored and then shown, it takes the referent's
+    // state then.
+    let src = SNAPSHOT.replace("COPY", "copyWithState");
+    let mut doc = load(&src).unwrap();
+    move_point(&mut doc, "P", 5.0, 5.0);
+    let saved = doc.save_state();
+    let mut again = load(&src).unwrap();
+    again.restore_state(&saved).unwrap();
+    set(&mut again, "show", "value", 1.0);
+    assert_eq!(v(&again, "qx", "value"), 5.0);
+}
+
+/// A copy of a computed prop holds the value it has when the copy is made
+/// (CPY-5, ADR 0056 decision 4).
+#[test]
+fn a_copy_of_a_computed_prop_holds_its_value() {
+    let src = r#"<numberInput name="n" value="1"/>
+<graph><point name="P" x="1" y="2"/></graph>
+<number name="s">$P.x + $P.y</number>
+<repeatForSequence name="r" length="$n">
+  <number name="c" copy="$s.value"/>
+</repeatForSequence>
+<number name="d">2 $r[1].c</number>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "d", "value")),
+        (3.0, 6.0)
+    );
+    move_point(&mut doc, "P", 4.0, 2.0);
+    assert_eq!(v(&doc, "r[1].c", "value"), 3.0);
+    set(&mut doc, "n", "value", 2.0);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "r[2].c", "value")),
+        (3.0, 6.0)
+    );
+}

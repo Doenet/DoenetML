@@ -108,18 +108,12 @@ impl SlotCells {
                 x.sources[self.def(cell).index()],
                 BuiltSource::Op(..) | BuiltSource::VecOut(..)
             );
-            if computed && !self.counted_cell(x, cell) {
+            if computed && !self.counted_cell(x, cell) && !x.copied_seeds.contains(&s) {
                 let node = x.components.dast_node[x.slot_comp[s.index()].index()];
                 let label = x.slots().slot_label(from);
-                let message = if x.copied_seeds.contains(&s) {
-                    format!(
-                        "a copy of '{label}' takes its value when made, which is computed: not supported yet (ADR 0056)"
-                    )
-                } else {
-                    format!(
-                        "prefill=\"${label}\": a prefill reference must name a value that is not computed"
-                    )
-                };
+                let message = format!(
+                    "prefill=\"${label}\": a prefill reference must name a value that is not computed"
+                );
                 return Err(Failure {
                     error: Error::Unsupported(message),
                     node: (node != NodeId::NONE).then_some(node),
