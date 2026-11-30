@@ -856,5 +856,17 @@ otherwise.
      sample's `means` and `variances` are named sequences. A named
      sequence with a count other than its list's (a normal mixture's
      `means`) is left for a decision.
+
+     *Repeats and lists triage, 2026-11-30 (sweep 5):* `$l[k][j]`, an
+     index into a math list's entry, and `$v[j]` of a repeat's item over
+     a math list (a math value) are entries inside the value the one
+     cell holds, as `$m[j]` of a math is (decisions 2 and 3). `$r[k][j]`
+     is the component at literal place `j` among iteration `k`'s
+     components, and `r[k].name` names a component inside them. A
+     `<repeat for>` over a `<repeatForSequence>` holding a template is
+     refused, as a repeat over a repeat is: it read the numbers the
+     repeat counts, where the current core iterates the iterations of
+     its body. A sort's entries of texts or numbers are rows of their
+     kind (`EntryKind::Text`, `Number`), not math values.
 7. **Glossary.** `CONTEXT.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.
