@@ -209,6 +209,20 @@ impl RefProp {
         }
     }
 
+    /// Whether it is several cells that are its type's own value (a
+    /// point's `coords`, a math held as a point's `value`): a reference
+    /// to it presents as the referent (ADR 0024).
+    pub(crate) fn is_own_parts(&self) -> bool {
+        matches!(self.sel, crate::components::PropSel::Parts { .. })
+            && self.of.default_sel() == Some(self.sel)
+    }
+
+    /// Whether it is two cells that are a point (a circle's `center`, a
+    /// segment's `midpoint`).
+    pub(crate) fn is_pair(&self) -> bool {
+        matches!(self.sel, crate::components::PropSel::Parts { .. }) && self.sel.parts().len() == 2
+    }
+
     /// Whether this is the table prop `name` (`value`, `expr`): for the
     /// compile's few checks of what a reference reads.
     pub(crate) fn is(&self, name: &str) -> bool {

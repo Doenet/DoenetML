@@ -658,3 +658,27 @@ fn adr_0064_a_math_held_as_a_tuple_has_a_maths_value() {
     assert_eq!(text(&doc, "a"), "2");
     assert_eq!(text(&doc, "b"), "5");
 }
+
+/// ADR 0024, ADR 0064 §2: a reference child naming several cells presents
+/// them whole. A prop that is its referent's own value (a point's
+/// `coords`, a math held as a point's `value`) shows as the referent;
+/// another pair of cells (a circle's `center`) as a point; an index still
+/// names one cell.
+#[test]
+fn adr_0024_a_reference_child_of_several_cells_shows_them_all() {
+    let mut doc = load(
+        r#"<graph><point name="P">(1,2)</point><circle name="c" center="(3,4)" radius="1"/></graph>
+           <math name="m">(1,2)</math><math name="m3">(1,2,3)</math>
+           <p name="a">$P.coords</p><p name="b">$m.value</p><p name="d">$m3.value</p>
+           <p name="e">$c.center</p><p name="g">$P.coords[2]</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shown(&doc, "a"), "(1, 2)");
+    assert_eq!(shown(&doc, "b"), "(1, 2)");
+    assert_eq!(shown(&doc, "d"), "(1, 2, 3)");
+    assert_eq!(shown(&doc, "e"), "(3, 4)");
+    assert_eq!(shown(&doc, "g"), "2");
+    move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(shown(&doc, "a"), "(5, 6)");
+}
