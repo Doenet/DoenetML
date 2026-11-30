@@ -12,6 +12,7 @@ import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
 import { isWrapperOfSeveral } from "../../utils/wrappers";
 import {
     compositesParametersOf,
+    listIsReferenced,
     listIsWrittenInBrackets,
 } from "../../utils/math";
 
@@ -990,7 +991,7 @@ export class ChildDependency extends Dependency {
 
     /**
      * Whether a list with no entries is seen as one blank child: a reference
-     * to the list (the replacement of a `_copy`) where composites must have a
+     * to the list (`listIsReferenced`) where composites must have a
      * replacement, as a copy of an empty composite gets one there
      * (`utils/copy.js`); or a list written directly in a `<math>` (or a
      * `<boolean>`) between brackets or commas (`listIsWrittenInBrackets`),
@@ -998,7 +999,7 @@ export class ChildDependency extends Dependency {
      */
     listMustHaveAnEntry(comp: any) {
         const listParent = this.dependencyHandler._components[comp.parentIdx];
-        if (comp.replacementOf?.componentType !== "_copy") {
+        if (!listIsReferenced(comp)) {
             return listIsWrittenInBrackets(listParent, comp);
         }
         return compositesParametersOf(listParent).mustHaveAReplacement;
@@ -1031,7 +1032,9 @@ export class ChildDependency extends Dependency {
         // was referenced (`$l`), for what the parent says about it.
         // (A list written in the math, not referenced, is marked where it
         // is written.)
-        const reference = comp.replacementOf;
+        const reference = listIsReferenced(comp)
+            ? comp.replacementOf
+            : undefined;
         const position = reference?.position ?? comp.position;
         const sourceDoc = reference ? reference.sourceDoc : comp.sourceDoc;
         const source =

@@ -5,7 +5,11 @@ import {
     expandCompositeOfDefiningChildren,
     replaceCompositeChildren,
 } from "./CompositeExpander";
-import { compositesParametersOf, listIsWrittenInBrackets } from "../utils/math";
+import {
+    compositesParametersOf,
+    listIsReferenced,
+    listIsWrittenInBrackets,
+} from "../utils/math";
 
 /**
  * Resolves a parent's defining children into matched, adapted, ordered
@@ -704,7 +708,7 @@ async function activeIndicesOfExpandedChildren({
             span = await child.stateValues.numEntries;
             if (
                 span === 0 &&
-                (child.replacementOf?.componentType === "_copy"
+                (listIsReferenced(child)
                     ? compositesParametersOf(component).mustHaveAReplacement
                     : listIsWrittenInBrackets(component, child))
             ) {

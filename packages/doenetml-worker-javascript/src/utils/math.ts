@@ -953,6 +953,19 @@ export function compositesParametersOf(parent: any): {
 }
 
 /**
+ * Whether `list`, a child of a `<math>` or other parent, is a reference
+ * written there (`$l`): the replacement of a `_copy` that is a child of the
+ * same parent. A list written in a math that is itself copied
+ * (`<math><sequence/> + 1</math>` in a `<p>` that `$p` copies) is the
+ * replacement of a `_copy` too, the one that copies the `<p>`, yet is written
+ * in the math, and is read as the original is.
+ */
+export function listIsReferenced(list: any): boolean {
+    const copy = list.replacementOf;
+    return copy?.componentType === "_copy" && copy.parentIdx === list.parentIdx;
+}
+
+/**
  * Whether `child`, a list written directly among the children of `parent`
  * (`<math>{<sequence length="$n"/>}</math>`, not a reference), stands
  * between brackets or commas: the text just before it ends with `(`, `[`,

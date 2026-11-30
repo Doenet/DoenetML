@@ -606,6 +606,47 @@ describe("A list in brackets @group3", async () => {
         expect(emptyListInfos(diagnostics, doenetML)).eqls(["$e"]);
     });
 
+    it("a copy of a math with a list written in it is what the math is", async () => {
+        // In a copy (`$p`, `<math extend>` in a repeat), the written list is
+        // the replacement of the `_copy` that copies the `<p>`, not a
+        // reference: it is read as where it is written, beside other
+        // children or in brackets, and its info is at the list.
+        const doenetML = `
+    <mathList name="e" />
+    <p name="p">
+      <math name="A"><sequence length="0" /> + 1</math>
+      <math name="B">x <sequence length="0" /> y</math>
+      <math name="C"><sequence length="0" />, <sequence length="2" /></math>
+      <math name="D">(<sequence length="0" />, 7)</math>
+      <math name="E">$e + 1</math>
+      <math name="F">[<sequence length="0" />]</math>
+    </p>
+    <p name="p2" extend="$p" />
+    <repeat name="r" for="1"><math name="A" extend="$p.A" /></repeat>
+    `;
+        const { core, resolvePathToNodeIdx, diagnostics } =
+            await load(doenetML);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const text = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.text;
+        const expected = {
+            A: "+1",
+            B: "x y",
+            C: "＿, 1, 2",
+            D: "7",
+            E: "＿ + 1",
+            F: "＿",
+        };
+        for (const [name, value] of Object.entries(expected)) {
+            expect(await text(`p.${name}`), name).eq(value);
+            expect(await text(`p2.${name}`), `p2.${name}`).eq(value);
+        }
+        expect(await text("r[1].A")).eq("+1");
+        expect(emptyListInfos(diagnostics, doenetML)).eqls([
+            `<sequence length="0" />`,
+        ]);
+    });
+
     it("a list's entry whose value is a list is one coordinate", async () => {
         // `$k` is one entry of `l` (D81), so `($l)` has two coordinates, as
         // `($k, 3)` written out does; the math's own value merges them.
