@@ -312,3 +312,122 @@ fn a_copy_through_a_path() {
     assert!(set(&mut doc, "Q", "y", 5.0).dropped.is_empty());
     assert_eq!((v(&doc, "Q", "y"), v(&doc, "r[2].P", "y")), (5.0, 0.0));
 }
+
+/// A copy with state keeps its referent's random choices (CPY-8).
+#[test]
+fn a_copy_with_state_keeps_the_draw() {
+    let src = r#"<selectFromSequence name="s" from="1" to="1000000"/>
+<selectFromSequence name="c" copyWithState="$s"/>
+<group name="g"><selectFromSequence name="t" from="1" to="1000000"/></group>
+<group name="h" copyWithState="$g"/>
+<group name="k" copy="$g"/>"#;
+    let mut differ = false;
+    for seed in 1..6 {
+        let doc = load_with_seed(src, seed).unwrap();
+        no_errors(&doc);
+        assert_eq!(v(&doc, "c", "value"), v(&doc, "s", "value"));
+        assert_eq!(v(&doc, "h.t", "value"), v(&doc, "g.t", "value"));
+        differ |= v(&doc, "k.t", "value") != v(&doc, "g.t", "value");
+    }
+    assert!(differ);
+}
+
+/// A copy with state cannot draw again: an attribute that decides the
+/// draw is an error (D33).
+#[test]
+fn a_copy_with_state_that_would_draw_again_is_refused() {
+    let doc = load(
+        r#"<selectFromSequence name="s" from="1" to="10"/>
+<selectFromSequence name="c" copyWithState="$s" from="5"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0068"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    // A copy may.
+    let doc = load(
+        r#"<selectFromSequence name="s" from="1" to="10"/>
+<selectFromSequence name="c" copy="$s" from="5"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert!(v(&doc, "c", "value") >= 5.0);
+}
+
+const GROWING: &str = r#"<numberInput name="n" value="1"/>
+<graph>
+  <point name="P" x="1" y="2"/>
+  <repeatForSequence name="r" length="$n">
+    <point name="Q" COPY="$P"/>
+  </repeatForSequence>
+</graph>"#;
+
+/// A copy with state built after the reader moved its referent starts
+/// where the referent is then (CPY-2); one built before keeps its own
+/// state. A copy starts where the referent is written.
+#[test]
+fn a_copy_with_state_built_later_starts_from_the_state_then() {
+    for (kind, expect) in [("copyWithState", 5.0), ("copy", 1.0)] {
+        let mut doc = load(&GROWING.replace("COPY", kind)).unwrap();
+        no_errors(&doc);
+        move_point(&mut doc, "r[1].Q", 3.0, 3.0);
+        move_point(&mut doc, "P", 5.0, 5.0);
+        let tick = set(&mut doc, "n", "value", 2.0);
+        assert!(tick.rebuilt);
+        assert_eq!(v(&doc, "r[1].Q", "x"), 3.0, "{kind}");
+        assert_eq!(v(&doc, "r[2].Q", "x"), expect, "{kind}");
+        move_point(&mut doc, "r[2].Q", -1.0, -1.0);
+        assert_eq!(v(&doc, "P", "x"), 5.0, "{kind}");
+    }
+}
+
+/// A copy with state of a group: its inputs start where the group's are,
+/// and go their own way.
+#[test]
+fn a_copy_with_state_of_a_group_starts_from_its_inputs() {
+    let src = r#"<group name="g">
+  <booleanInput name="b" prefill="true"><label>b</label></booleanInput>
+</group>
+<group name="h" copyWithState="$g"/>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "h.b", "value"), 1.0);
+    set(&mut doc, "h.b", "value", 0.0);
+    assert_eq!(
+        (v(&doc, "g.b", "value"), v(&doc, "h.b", "value")),
+        (1.0, 0.0)
+    );
+    set(&mut doc, "g.b", "value", 0.0);
+    set(&mut doc, "h.b", "value", 1.0);
+    assert_eq!(
+        (v(&doc, "g.b", "value"), v(&doc, "h.b", "value")),
+        (0.0, 1.0)
+    );
+}
+
+/// A copy of a prop holds the value the prop has when the copy is made
+/// (CPY-5); an extend of it follows it.
+#[test]
+fn a_copy_of_a_prop_holds_its_value() {
+    let src = r#"<numberInput name="n" value="1"/>
+<graph><point name="P" x="1" y="2"/></graph>
+<repeatForSequence name="r" length="$n">
+  <number name="c" copy="$P.x"/>
+  <number name="e" extend="$P.x"/>
+</repeatForSequence>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "r[1].c", "value"), 1.0);
+    move_point(&mut doc, "P", 4.0, 2.0);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "r[1].e", "value")),
+        (1.0, 4.0)
+    );
+    set(&mut doc, "n", "value", 2.0);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "r[2].c", "value")),
+        (1.0, 4.0)
+    );
+}

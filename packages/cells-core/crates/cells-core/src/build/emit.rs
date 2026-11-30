@@ -792,6 +792,8 @@ impl Emit<'_> {
             // A matrix input's box (ADR 0045): its entry of the first
             // seed's matrix, else the second seed, which follows it.
             let seed = match self.x.seed_entries.get(&s) {
+                // A copy with state's (ADR 0056): its source's value as it is.
+                _ if self.x.copied_seeds.contains(&s) => cells[src.index()],
                 Some(_) if k > 0 && self.x.seeds[k - 1].0 == s => continue,
                 Some(&(row, col)) => {
                     let other = self.x.seeds[k + 1].1;

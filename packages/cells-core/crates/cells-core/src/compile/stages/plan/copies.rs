@@ -16,6 +16,28 @@ impl<'a> Planning<'a> {
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        // A copy of a prop holds the value the prop has when the copy is
+        // made (CPY-5, ADR 0056): a seed of its value.
+        if self.rd.own_row(t, e).copy.unlinked() {
+            let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value else {
+                return Err(Error::Unsupported(format!(
+                    "a copy of '${}', a prop that is not one value, as a <{}>",
+                    self.ar.ref_display(self.rd.dast, p),
+                    component_type.tag()
+                )));
+            };
+            let props: Vec<Source> = (0..component_type.prop_defs().len())
+                .map(|pi| {
+                    if pi == value {
+                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Whole))))
+                    } else {
+                        Source::absent()
+                    }
+                })
+                .collect();
+            self.tables[t.index()].plans[e.index()].props = props;
+            return Ok(());
+        }
         let props = match component_type.def().extend_value {
             Some(ExtendValue::Scalar(value)) => {
                 // A number reads what may be a math cell as its number.
@@ -265,7 +287,10 @@ impl<'a> Planning<'a> {
         // current core's copies share their essential state variables. The
         // copy names what it shares, and linking ties it to the port the
         // referent's planning gives it (`link_given_leaves`, ADR 0029).
-        if let Some(r) = referent.filter(|_| !copy.unlinked()) {
+        // A copy with state seeds what an extend shares, and shares its
+        // draw (ADR 0056).
+        let seed = copy == CopyKind::CopyWithState;
+        if let Some(r) = referent.filter(|_| copy != CopyKind::Copy) {
             for (&id, &port) in wiring.given() {
                 let own = match id {
                     GivenId::Attr(a, _) => {
@@ -285,17 +310,30 @@ impl<'a> Planning<'a> {
                     port,
                     referent: r,
                     id,
+                    seed,
                 });
             }
             // A load-time draw is shared as a given value is, whatever
             // else the copy gives, unless it gives what the draw depends
             // on (ADR 0059).
             if let Some(on) = wiring.draw_on() {
-                let own = (on.children && has_children)
-                    || on
-                        .attrs
-                        .iter()
-                        .any(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name())));
+                let own_attr = on
+                    .attrs
+                    .iter()
+                    .find(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name())));
+                let own = (on.children && has_children) || own_attr.is_some();
+                // A copy with state keeps the draw: what would draw again
+                // is an error (D33).
+                if seed && own {
+                    let referent = self.ar.ref_display(self.rd.dast, extend.expect("a copy"));
+                    return Err(match own_attr {
+                        Some(a) => Error::CopyWithStateRedraws {
+                            referent,
+                            attr: a.name().into(),
+                        },
+                        None => Error::CopyWithStateAddsOptions { referent },
+                    });
+                }
                 if !own {
                     self.planned.shares.push(Share {
                         t,
@@ -303,6 +341,7 @@ impl<'a> Planning<'a> {
                         port: wiring.given()[&GivenId::Draw],
                         referent: r,
                         id: GivenId::Draw,
+                        seed: false,
                     });
                 }
             }
@@ -526,6 +565,16 @@ impl Planning<'_> {
             (link_t, link) = (rt, r);
         }
         Ok(sites)
+    }
+
+    /// Port `port` of the referent at `site`, as an argument read from the
+    /// copy's template: an element of it, or through the path that
+    /// reaches it.
+    pub(super) fn referent_port_arg(&self, site: &AttrSite, port: Port) -> Arg {
+        match site.paths.as_slice() {
+            [] => Arg::Elem(site.e, port),
+            [path, ..] => Arg::Ref(*path, Sel::Port(port.index() as u8)),
+        }
     }
 
     /// `source`, planned at `site`, as read from the copy's template.

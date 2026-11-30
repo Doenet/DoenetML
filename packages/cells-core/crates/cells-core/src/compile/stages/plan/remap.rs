@@ -177,6 +177,7 @@ impl Remap {
                     *p = self.reference(ar, *p);
                     *q = self.reference(ar, *q);
                 }
+                Leaf::Scope(ScopeConst::SeedOf(a)) => self.arg(ar, a),
                 _ => {}
             },
             Source::Flow(flow) => match flow {
@@ -227,6 +228,32 @@ impl Remap {
 
 /// Planning, a clone of a copy (ADR 0056, decision 2).
 impl Planning<'_> {
+    /// Clone `to` of a copy with state, its plan `plan`: each given value
+    /// takes the value of its source's port when built, and each draw is
+    /// its source's (ADR 0056, decision 3). Its source is what it was
+    /// cloned from, through the clones of extends, which are planned as
+    /// their originals are not: its ports are the clone's, one for one.
+    fn seed_from_source(&self, t: TemplateId, to: ElemId, plan: &mut ElemPlan) {
+        let Some(&(mut from, _)) = self.clones.of.get(&(t, to)) else {
+            return;
+        };
+        loop {
+            let row = self.rd.own_row(t, from);
+            match self.clones.of.get(&(t, from)) {
+                Some(&(next, _)) if row.cloned && !row.copy.unlinked() => from = next,
+                _ => break,
+            }
+        }
+        for (k, source) in plan.props.iter_mut().enumerate() {
+            let arg = Arg::Elem(from, Port::table(k));
+            if super::attrs::is_seeded_leaf(source) {
+                *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+            } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
+                *source = Source::alias(arg);
+            }
+        }
+    }
+
     /// Plan clone `ne` of a copy, whose original, followed to the element
     /// written in the source, is `w`: plan `w` as it is planned where it
     /// sits, and give the clone that plan, rewritten through the copies'
@@ -305,6 +332,9 @@ impl Planning<'_> {
                 continue;
             }
             remap.plan(&mut self.ar, &mut plan);
+            if self.rd.own_row(t, to).copy == CopyKind::CopyWithState {
+                self.seed_from_source(t, to, &mut plan);
+            }
             self.tables[t.index()].plans[to.index()] = plan;
             if let Some(given) = given {
                 self.planned.given.insert((t, to), given);

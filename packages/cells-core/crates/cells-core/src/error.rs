@@ -233,6 +233,25 @@ pub enum Error {
         /// Why the choice cannot be made.
         reason: String,
     },
+    /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
+    /// it keeps its referent's random choices, so it cannot draw again.
+    #[error(
+        "copyWithState keeps the random choices of '${referent}', so it cannot give `{attr}`, which decides them; use copy to draw again"
+    )]
+    CopyWithStateRedraws {
+        /// The referent, as written.
+        referent: String,
+        /// The attribute written.
+        attr: String,
+    },
+    /// A `copyWithState` adds children a draw chooses among (ADR 0056).
+    #[error(
+        "copyWithState keeps the random choices of '${referent}', so it cannot add options to choose among; use copy to draw again"
+    )]
+    CopyWithStateAddsOptions {
+        /// The referent, as written.
+        referent: String,
+    },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.
     #[error("'{name}' is not in the branch interface of '{choice}': {reason}")]

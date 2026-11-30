@@ -277,6 +277,12 @@ impl Defined {
                 }
             },
         );
+        // A copy's seeded value is a snapshot, state whether or not a
+        // student can write it: a rebuild carries it, never seeding it
+        // again (ADR 0056).
+        for &n in &g.copied_seeds {
+            writable[n.index()] = true;
+        }
         (writable, written_by)
     }
 
@@ -342,11 +348,18 @@ impl Defined {
                     }
                     _ => None,
                 };
+                let label = refuse::slot_label(g, c, from);
+                let message = if g.copied_seeds.contains(&s) {
+                    format!(
+                        "a copy of '{label}' takes its value when made, which is computed: not supported yet (ADR 0056)"
+                    )
+                } else {
+                    format!(
+                        "prefill=\"${label}\": a prefill reference must name a value that is not computed"
+                    )
+                };
                 return Err(Failure {
-                    error: Error::Unsupported(format!(
-                        "prefill=\"${}\": a prefill reference must name a value that is not computed",
-                        refuse::slot_label(g, c, from)
-                    )),
+                    error: Error::Unsupported(message),
                     node,
                 });
             }

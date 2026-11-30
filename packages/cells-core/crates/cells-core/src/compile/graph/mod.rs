@@ -311,6 +311,9 @@ pub(crate) struct TemplateGraph {
     /// Each given math node seeded from another's value when first built
     /// (a prefill), with that node.
     pub(crate) seeds: Vec<(GraphNode, GraphNode)>,
+    /// The seeded nodes that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(crate) copied_seeds: HashSet<GraphNode>,
     /// The binary operators lowered from the author's math, in the order
     /// lowered, which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -1218,6 +1221,14 @@ impl<'c> Stamp<'c> {
                     self.g.seeds.push((from, fallback));
                     Def::Given(Some(f64::NAN))
                 }
+                // A copy with state's seed (ADR 0056): read when built,
+                // never by a tick.
+                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
+                    let (target, _) = self.arg_node(t, e, pi, *arg);
+                    self.g.seeds.push((from, target));
+                    self.g.copied_seeds.insert(from);
+                    Def::Given(Some(f64::NAN))
+                }
             },
             Source::Flow(flow) => match flow {
                 Flow::Alias(arg) => Def::Alias(self.arg(t, e, pi, from, *arg)),
@@ -1317,10 +1328,26 @@ impl<'c> Stamp<'c> {
     /// as node `from`: a reference's read keeps its label; the missing
     /// value for a reference with no referent.
     fn arg(&mut self, t: TemplateId, e: ElemId, pi: usize, from: GraphNode, arg: Arg) -> GraphNode {
+        let (target, label) = self.arg_node(t, e, pi, arg);
+        if let Some(label) = label {
+            self.label(from, target, &label);
+        }
+        target
+    }
+
+    /// The node argument `arg` of port `pi` of element `e` names, and the
+    /// label of a read of it through a reference.
+    fn arg_node(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        pi: usize,
+        arg: Arg,
+    ) -> (GraphNode, Option<Label>) {
         let (target, label) = match arg {
-            Arg::Own(port) => return self.g.port(t, e, port.index()),
-            Arg::Elem(x, port) => return self.g.port(t, x, port.index()),
-            Arg::Const(k) => return self.constant(k),
+            Arg::Own(port) => return (self.g.port(t, e, port.index()), None),
+            Arg::Elem(x, port) => return (self.g.port(t, x, port.index()), None),
+            Arg::Const(k) => return (self.constant(k), None),
             Arg::Ref(p, Sel::Whole) => {
                 let (node, label) = self.one_cell(p, t, e, pi);
                 (Some(node), label)
@@ -1359,8 +1386,7 @@ impl<'c> Stamp<'c> {
             }
         };
         let target = self.or_missing(target);
-        self.label(from, target, &label);
-        target
+        (target, Some(label))
     }
 
     /// The one node plan `p` names from template `t`, read by port `pi` of

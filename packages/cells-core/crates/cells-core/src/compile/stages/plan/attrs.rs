@@ -199,6 +199,28 @@ impl<'a> Planning<'a> {
                     )));
                 }
             };
+            // A copy with state starts a given value where its referent's
+            // is when it is made, unless it writes the value itself (ADR
+            // 0056).
+            let source = if copy == CopyKind::CopyWithState && sites.len() > 1 {
+                let own = sites[0].node;
+                let writes =
+                    |name: Option<&str>| name.is_some_and(|n| d.attr_peek(own, n).is_some());
+                let written = writes(def.bind)
+                    || writes(def.attr)
+                    || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
+                        && writes(Some(def.attr_name())))
+                    || (matches!(def.from, PropFrom::Children) && child_site == 0);
+                if !written && is_seeded_leaf(&source) {
+                    Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
+                        self.referent_port_arg(&sites[1], Port::table(pi)),
+                    )))
+                } else {
+                    source
+                }
+            } else {
+                source
+            };
             props[Port::table(pi)] = Some(source);
         }
         let mut props = props.finish();
@@ -388,6 +410,22 @@ impl<'a> Planning<'a> {
             }
         })
     }
+}
+
+/// Whether `source` is a given value a copy with state seeds from its
+/// referent's (ADR 0056): a given leaf, or a seed of its own.
+pub(super) fn is_seeded_leaf(source: &Source) -> bool {
+    matches!(
+        source,
+        Source::Leaf(
+            Leaf::Given(_)
+                | Leaf::GivenText(_)
+                | Leaf::GivenMath(_)
+                | Leaf::Scope(
+                    ScopeConst::Seed(_) | ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_)
+                )
+        )
+    )
 }
 
 #[cfg(test)]

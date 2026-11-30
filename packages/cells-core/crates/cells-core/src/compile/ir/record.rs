@@ -465,6 +465,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>
             rw.reference(p);
             rw.reference(q);
         }
+        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, _)))) => rw.reference(p),
         _ => {}
     }
 }

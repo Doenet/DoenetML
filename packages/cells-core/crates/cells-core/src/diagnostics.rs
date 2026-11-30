@@ -168,6 +168,8 @@ impl Error {
             NotInInterface { .. } => "cells-not-in-interface",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            CopyWithStateRedraws { .. } => "doenet-e0068",
+            CopyWithStateAddsOptions { .. } => "doenet-e0069",
             Unchecked(_) => "cells-unchecked",
             Internal(_) | AwaitsClones { .. } => "cells-internal",
         }

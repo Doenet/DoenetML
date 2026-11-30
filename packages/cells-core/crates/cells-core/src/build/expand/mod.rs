@@ -206,6 +206,9 @@ pub(in crate::build) struct Builder<'c> {
     /// (row, column), from 1, of the matrix its first seed holds that it
     /// takes, its second seed when the matrix has none there.
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
+    /// The seeded slots that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(in crate::build) copied_seeds: HashSet<SlotId>,
     pub(in crate::build) arena: Arena<SlotId>,
     pub(in crate::build) root: CompIdx,
     /// How many iterations each repeat is stamped with.
@@ -288,6 +291,9 @@ pub(in crate::build) struct Expanded<'c> {
     /// (row, column), from 1, of the matrix its first seed holds that it
     /// takes, its second seed when the matrix has none there.
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
+    /// The seeded slots that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(in crate::build) copied_seeds: HashSet<SlotId>,
     pub(in crate::build) root: CompIdx,
     /// The scope each slot was made in.
     pub(in crate::build) slot_scope: Vec<ScopeId>,
@@ -355,6 +361,7 @@ impl<'c> Builder<'c> {
             holds,
             seeds,
             seed_entries,
+            copied_seeds,
             root,
             slot_scope,
             counted_slots,
@@ -383,6 +390,7 @@ impl<'c> Builder<'c> {
             holds,
             seeds,
             seed_entries,
+            copied_seeds,
             root,
             slot_scope,
             counted_slots,
@@ -600,6 +608,7 @@ impl<'c> Builder<'c> {
             holds: Vec::new(),
             seeds: Vec::new(),
             seed_entries: HashMap::new(),
+            copied_seeds: HashSet::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
@@ -1697,6 +1706,13 @@ impl<'c> Builder<'c> {
                         .resolve_one(*p, inst.scope)
                         .map_err(|e| resolve::arity_error_for(e, component_type, pi))?;
                     self.seeds.push((s, from));
+                    BuiltSource::Given(f64::NAN)
+                }
+                // A copy with state's seed (ADR 0056).
+                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
+                    let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                    self.seeds.push((s, from));
+                    self.copied_seeds.insert(s);
                     BuiltSource::Given(f64::NAN)
                 }
                 Leaf::Scope(ScopeConst::SeedEntry(m, fallback)) => {

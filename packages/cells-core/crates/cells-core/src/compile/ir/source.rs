@@ -99,6 +99,11 @@ pub(crate) enum ScopeConst {
     /// around it, or the second reference's value when the matrix has no
     /// such entry: a seed, as [`ScopeConst::Seed`] is.
     SeedEntry(RefId, RefId),
+    /// A given value whose initial value is the value of the port the
+    /// argument names when the cell is first built, of that port's type:
+    /// a copy with state's state, where an extend would alias the port
+    /// (ADR 0056). A seed, not a binding.
+    SeedOf(Arg),
 }
 
 /// A dataflow expression over ports: an alias, an operator, a lowered math

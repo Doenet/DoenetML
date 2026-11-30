@@ -29,6 +29,10 @@ pub(in crate::compile) struct Share {
     pub(in crate::compile) port: Port,
     pub(in crate::compile) referent: Referent,
     pub(in crate::compile) id: GivenId,
+    /// Whether the port takes the referent's value when first built and
+    /// goes its own way (a copy with state's, ADR 0056), rather than
+    /// aliasing it.
+    pub(in crate::compile) seed: bool,
 }
 
 /// What an extend names: an element of the copy's template, or a path to
