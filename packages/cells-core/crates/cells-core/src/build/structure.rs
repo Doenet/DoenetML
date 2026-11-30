@@ -106,6 +106,18 @@ pub struct Structure {
     pub essential_defaults: Vec<f64>,
     /// Every repeat it expanded.
     pub repeats: Vec<Repeat>,
+    /// Each seeded cell of a copy with state (ADR 0056), in component
+    /// order: its component, the cell and the cell it takes its value
+    /// from, which a copy first shown after it was built takes again.
+    pub copy_seeds: Vec<(
+        crate::document::CompIdx,
+        crate::document::CellIdx,
+        crate::document::CellIdx,
+    )>,
+    /// Each copy's cell this build seeded, with the cell it took its value
+    /// from: once computed, the build gives each its source's value again,
+    /// which a computed source has only then (ADR 0056, decision 4).
+    pub late_seeds: Vec<(crate::document::CellIdx, crate::document::CellIdx)>,
     /// Per value slot this build's own walk finds writable, in slot order:
     /// its essential key, whatever the record says.
     #[cfg(feature = "testing")]

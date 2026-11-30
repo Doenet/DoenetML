@@ -447,7 +447,7 @@ impl Record {
     }
 }
 
-fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
+pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
     match s {
         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => rw.reference(p),
         Source::Flow(Flow::Op(_, args)) => {
@@ -458,13 +458,18 @@ fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
             }
         }
         Source::Flow(
-            Flow::Math(id) | Flow::MathHandle(id, _) | Flow::MathValue(id) | Flow::SymExpr(id, _),
+            Flow::Math(id)
+            | Flow::MathHandle(id, _)
+            | Flow::MathValue(id)
+            | Flow::SymExpr(id, _)
+            | Flow::MathEntry(id),
         ) => rw.expr(id),
         Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))) => rw.reference(p),
         Source::Leaf(Leaf::Scope(ScopeConst::SeedEntry(p, q))) => {
             rw.reference(p);
             rw.reference(q);
         }
+        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, _)))) => rw.reference(p),
         _ => {}
     }
 }
@@ -661,6 +666,16 @@ impl Reader<'_> {
                 Error::Unsupported(format!("<{tag}> among the {}", names.join(" or ")))
             })?;
         let record = self.parse_node_record(ar, t, scope, n, component_type)?;
+        // A member is no component, so no reference reaches it by name: the
+        // name the normalizer gives an unnamed element for compatibility
+        // (`_function1`) is accepted, an author's is not (ADR 0092).
+        if let Some(a) = self.dast.attr_peek(n, "name")
+            && let [text] = self.dast.attr_children(a)
+            && self.dast.kind(*text) == NodeKind::Text
+            && self.dast.str(*text).starts_with('_')
+        {
+            self.dast.attr(n, "name");
+        }
         Ok(Member {
             component_type,
             record,

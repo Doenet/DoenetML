@@ -565,6 +565,23 @@ impl Core {
         self.doc.function_value(CompIdx::new(idx), x)
     }
 
+    /// The `k`th function a `<curve>` is drawn by, at `x` (ADR 0092): a
+    /// function's graph's, or a parametric curve's coordinate `k`'s;
+    /// `None` when it has none.
+    pub fn curve_function_value(&mut self, idx: u32, k: u32, x: f64) -> Option<f64> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .curve_function_value(CompIdx::new(idx), k as usize, x)
+    }
+
+    /// Whether a click on component `idx` presses something (ADR 0092):
+    /// the current core's `clickTarget`, which a renderer shows.
+    pub fn click_target(&self, idx: u32) -> bool {
+        (idx as usize) < self.doc.n_components() && self.doc.click_target(CompIdx::new(idx))
+    }
+
     /// The function component `idx` is at the expressions the math texts
     /// `xs` write, symbolically (ADR 0081), as the JavaScript math tree in
     /// JSON; `None` when it is no function with a formula.
@@ -636,6 +653,18 @@ impl Core {
             f64::from(u8::from(d.avoid_scientific_notation)),
             f64::from(u8::from(d.show_blanks)),
         ]
+    }
+
+    /// The list component `idx` is an entry of (a row, ADR 0041 decision
+    /// 4), whose display settings fill in what the entry does not write
+    /// (ADR 0071); none for any other component.
+    pub fn entry_list(&self, idx: u32) -> Option<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .entry_list(CompIdx::new(idx))
+            .map(|c| c.index() as u32)
     }
 
     /// The style number of component `idx` (ADR 0084): the nearest of it

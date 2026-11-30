@@ -48,6 +48,54 @@ impl StrId {
     }
 }
 
+/// The attributes that name the referent an element is made from (ADR
+/// 0056), as [`Dast::attr_peek`] finds `extend`.
+pub const EXTEND_ATTRS: [&str; 3] = ["extend", "copy", "copyWithState"];
+
+/// Whether attribute `name` names an element's referent: a spelling of
+/// `extend` ([`EXTEND_ATTRS`]).
+pub fn is_extend_attr(name: &str) -> bool {
+    EXTEND_ATTRS.iter().any(|x| x.eq_ignore_ascii_case(name))
+}
+
+/// What an element is made from its referent as (ADR 0056).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CopyKind {
+    /// `extend`: linked to the referent, sharing its state.
+    #[default]
+    Extend,
+    /// `copy`: the referent's DoenetML written again, sharing nothing.
+    Copy,
+    /// `copyWithState`: a copy that starts from the referent's state when
+    /// it is made, and keeps its random choices.
+    CopyWithState,
+}
+
+impl CopyKind {
+    /// The kind attribute `name` makes, if it is a spelling of `extend`.
+    pub fn of_attr(name: &str) -> Option<CopyKind> {
+        [CopyKind::Extend, CopyKind::Copy, CopyKind::CopyWithState]
+            .into_iter()
+            .zip(EXTEND_ATTRS)
+            .find(|(_, a)| a.eq_ignore_ascii_case(name))
+            .map(|(k, _)| k)
+    }
+
+    /// Whether it cuts the link to the referent: a copy of either kind.
+    pub fn unlinked(self) -> bool {
+        self != CopyKind::Extend
+    }
+
+    /// The attribute that writes it.
+    pub fn attr(self) -> &'static str {
+        match self {
+            CopyKind::Extend => "extend",
+            CopyKind::Copy => "copy",
+            CopyKind::CopyWithState => "copyWithState",
+        }
+    }
+}
+
 /// What a DAST node is: an element, text, a macro (`$ref`), or anything else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -287,10 +335,31 @@ impl Dast {
     }
 
     /// `attr` that records no read: for what looks at the source without
-    /// giving the attribute a meaning.
+    /// giving the attribute a meaning. `extend` finds the attribute an
+    /// element is made from by any of its spellings ([`EXTEND_ATTRS`]):
+    /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
+        if name.eq_ignore_ascii_case("extend") {
+            return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
+        }
         self.attrs(n)
             .find(|&a| self.attr_name(a).eq_ignore_ascii_case(name))
+    }
+
+    /// What element `n` is made from its referent as (ADR 0056): an
+    /// extend, a copy or a copy with state; `None` when it names no
+    /// referent. Records no read.
+    pub fn copy_kind(&self, n: NodeId) -> Option<CopyKind> {
+        let a = self.attr_peek(n, "extend")?;
+        Some(CopyKind::of_attr(self.attr_name(a)).expect("an extend spelling"))
+    }
+
+    /// How many of the spellings of `extend` element `n` writes: more than
+    /// one is an error.
+    pub fn extend_attr_count(&self, n: NodeId) -> usize {
+        self.attrs(n)
+            .filter(|&a| is_extend_attr(self.attr_name(a)))
+            .count()
     }
 
     /// Whether `attr` has looked attribute `a` up since the tree was made:

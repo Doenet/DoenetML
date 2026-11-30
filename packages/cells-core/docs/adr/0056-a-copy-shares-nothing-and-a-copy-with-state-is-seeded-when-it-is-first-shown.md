@@ -246,3 +246,30 @@ does, and is saved as any write is.
    (`unlinked copy.test.ts:2112-2312`).
 5. Saved state, decision 6
    (`unlinked_copy_reload.test.ts`).
+
+## Implementation notes
+
+Where the code departs from the text above, and why:
+
+- **Clones** (decision 2) are planned by planning the original where it
+  sits and rewriting that plan through the copies' maps
+  (`compile/stages/plan/remap.rs`): each reference, expression and
+  structural read (`Arg::Elem`) into the copied part names the clone. A
+  copy's `$ref` children get entries of their own, planned the same way.
+- **Seeds** (decisions 3 and 4) are `ScopeConst::SeedOf(Arg)`: a port's
+  value as it is, of the port's type. A copy's seeded cell is state
+  whether or not a student can write it, so a rebuild carries it. A seed
+  of a computed value is given its source's value once the build has
+  computed, and the build computes again (`Structure::late_seeds`), in
+  place of a further pass.
+- **`shown` and `made`** (decision 5) are not ports. The build lists each
+  copy with state's seeded cells and sources (`Structure::copy_seeds`);
+  the document reads `shown` off the gates above the copy, and the session
+  holds `made` by scope and element key (`Session::made`). Each seeded
+  component of a copy is made on its own, which comes to the same, since
+  its clones sit under the cases its root sits under.
+- **Saved state** (decision 6) holds the made copies as a top-level
+  `made` list beside `state`. A restore runs after the load has seeded,
+  so it gives each seeded cell of a made copy that the state did not hold
+  its source's restored value.
+

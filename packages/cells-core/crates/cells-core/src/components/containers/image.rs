@@ -36,6 +36,11 @@ component! {
         source: Text,
         aspectRatio: Scalar,
     }
+    // A click or a focus: what waits on it acts (ADR 0092).
+    actions {
+        imageClicked: crate::components::geometry::point::nothing [Click],
+        imageFocused: crate::components::geometry::point::nothing [Focus],
+    }
     planner: Plan(plan),
 }
 

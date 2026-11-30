@@ -145,7 +145,7 @@ pub(crate) struct Variable {
     /// The name written, or a default's.
     pub(crate) name: Option<String>,
     /// Its expression, a symbol or a reference's leaf.
-    id: ExprId,
+    pub(crate) id: ExprId,
 }
 
 impl Variable {
@@ -190,7 +190,10 @@ fn is_variable_name(text: &str) -> bool {
 /// (ADR 0081), in order: text is the symbol it names, a reference the
 /// math it names. Text that names no variable is warned of, and the
 /// default stands in its place (`None`).
-fn written_variables(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Vec<Option<Variable>>> {
+pub(crate) fn written_variables(
+    ctx: &mut PlanCtx<'_, '_>,
+    attrs: &Attrs,
+) -> Result<Vec<Option<Variable>>> {
     let (name, pieces) = if attrs.variables.is_empty() {
         ("variable", attrs.variable.clone())
     } else {
@@ -247,7 +250,7 @@ fn num_inputs(attrs: &Attrs, written: usize) -> Result<usize> {
 /// defaults for the rest (`returnNVariables`): `x`, `y`, `z` for up to
 /// three, else `x_1`, `x_2`, ...; a default a written name takes is
 /// skipped.
-fn n_variables(
+pub(crate) fn n_variables(
     ctx: &mut PlanCtx<'_, '_>,
     written: Vec<Option<Variable>>,
     n: usize,
@@ -439,6 +442,7 @@ pub(crate) fn referenced_function(
     let Some(ConstrainTarget::Graph {
         expr,
         function: true,
+        flipped: false,
     }) = ty.def().constrain_target
     else {
         return Ok(None);
@@ -613,7 +617,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// The names a function's formula binds: its variables as written, the
 /// current core's defaults (`x`, `y`, `z`) when it writes none, and
 /// `None` when a reference gives them.
-fn formula_binds(attrs: &Attrs) -> Option<Vec<String>> {
+pub(crate) fn formula_binds(attrs: &Attrs) -> Option<Vec<String>> {
     let pieces = if attrs.variables.is_empty() {
         &attrs.variable
     } else {

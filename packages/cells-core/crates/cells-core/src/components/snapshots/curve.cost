@@ -1,4 +1,6 @@
 a function's graph, cut to its domain: cells 217 · essential 4 · constant 11 · instrs 2 · components 3
+a function's graph flipped is sampled over the graph's y-range (ADR 0092): cells 414 · essential 4 · constant 8 · instrs 3 · components 3
+a point rides a flipped graph by its y (ADR 0092): cells 417 · essential 5 · constant 8 · instrs 5 · components 4
 a parametric curve written as a tuple in its variable: cells 416 · essential 4 · constant 412 · instrs 0 · components 3
 a parametric curve of two functions, each in its own variable: cells 417 · essential 4 · constant 413 · instrs 0 · components 3
 a parametric curve of a function returning a tuple: cells 415 · essential 4 · constant 411 · instrs 0 · components 3

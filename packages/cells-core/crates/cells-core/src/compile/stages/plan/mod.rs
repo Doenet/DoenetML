@@ -16,6 +16,7 @@ mod iterates;
 mod lists;
 mod over_iterations;
 mod planner;
+mod remap;
 mod repeat_literal;
 mod rows;
 
@@ -54,6 +55,8 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 2],
+    /// What container copies' clones were cloned from (ADR 0056).
+    clones: Clones,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -72,9 +75,11 @@ pub(in crate::compile) fn plan<'a>(
         to_plan,
         macros,
         reads,
+        clones,
         ..
     } = work;
     let mut planning = Planning::new(rd, parsed, tables, ar, boxes, reads);
+    planning.clones = clones;
     crate::trace::span("plan all").run(|| planning.plan_all(to_plan, macros));
     let Planning {
         tables,
@@ -122,6 +127,7 @@ impl<'a> Planning<'a> {
                 reads,
                 ..Default::default()
             },
+            clones: Clones::default(),
         }
     }
 
@@ -164,11 +170,25 @@ impl<'a> Planning<'a> {
             if dead {
                 continue;
             }
+            // A copy's `$ref` child is planned where its original sits,
+            // naming the clones of what it names in the copied part (ADR
+            // 0056).
+            let origin = self.clones.ref_child_origin(t, id).map(|(from, maps)| {
+                let owner = self.rd.ref_children(t)[from.index()].owner;
+                let maps: Vec<HashMap<ElemId, ElemId>> = maps.into_iter().cloned().collect();
+                (owner, remap::Remap::new(maps))
+            });
+            let owner = origin.as_ref().map_or(owner, |(o, _)| *o);
             let scope = match owner {
                 Some(e) => self.rd.child_scope(t, e),
                 None => ROOT_SCOPE,
             };
-            let plan = match self.rd.plan_ref(&mut self.ar, t, scope, m) {
+            let planned = self.rd.plan_ref(&mut self.ar, t, scope, m);
+            let planned = match origin {
+                Some((_, mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
+                None => planned,
+            };
+            let plan = match planned {
                 Ok(p) => RefChildPlan::Ref(p),
                 // A reference that cannot be planned is boxed where it
                 // stands (ADR 0027).
@@ -190,18 +210,33 @@ impl<'a> Planning<'a> {
         }
         let planned_as = self.rd.own_row(t, e).planned_as;
         let _s = crate::trace::tally(planned_as.tag());
-        let r = self.plan_elem_inner(t, e).and_then(|()| {
-            self.plan_anchor(t, e)?;
-            self.plan_display(t, e)?;
-            self.plan_links(t, e)?;
-            let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
-            self.tables[t.index()].plans[e.index()].hold = hold;
-            Ok(())
-        });
+        // A clone of a copy is planned as its original (ADR 0056).
+        let row = self.rd.own_row(t, e);
+        if row.cloned
+            && row.copy.unlinked()
+            && let Some((w, maps)) = self.clones.origin(t, e)
+        {
+            let maps = maps.into_iter().cloned().collect();
+            self.plan_unlinked_clone(t, e, w, maps);
+            return;
+        }
+        let r = self.plan_elem_body(t, e);
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {
             self.box_in_place(t, e, error);
         }
+    }
+
+    /// Plans element `e`, and what holds it beside its plans, or the error
+    /// that boxes it.
+    fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        self.plan_elem_inner(t, e)?;
+        self.plan_anchor(t, e)?;
+        self.plan_display(t, e)?;
+        self.plan_links(t, e)?;
+        let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
+        self.tables[t.index()].plans[e.index()].hold = hold;
+        Ok(())
     }
 
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {

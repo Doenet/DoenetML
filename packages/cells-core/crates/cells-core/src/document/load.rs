@@ -271,6 +271,8 @@ impl Document {
         let mut math = MathStore::default();
         let (built, session, _) = settle(&compiled, &session, &mut math, Counts::default(), true)?;
         let mut doc = Document::new(built, session, math, Loaded::of(compiled.clone()));
+        // Every copy with state shown when built is made (ADR 0056).
+        doc.make_shown_copies(&mut crate::tick::TickOutcome::default());
         let _s = crate::trace::span("attributes");
         doc.loaded.literal_attrs = Arc::new(crate::dast::LiteralAttrs::new(&compiled.dast));
         Ok((doc, compiled.plans.structural_depth))
@@ -375,6 +377,19 @@ fn settle(
             let _s = crate::trace::span("compute");
             crate::trace::count("cells", built.cells.len());
             built.recompute(&mut math.engine, &mut returned.runtime_strings);
+            // A copy seeded from a computed value takes it now, and what
+            // reads the copy is computed again (ADR 0056, decision 4).
+            let mut late = false;
+            for &(cell, source) in &built.structure.late_seeds {
+                let (a, b) = (built.cells[cell.index()], built.cells[source.index()]);
+                if a != b && !(a.is_nan() && b.is_nan()) {
+                    built.cells[cell.index()] = b;
+                    late = true;
+                }
+            }
+            if late {
+                built.recompute(&mut math.engine, &mut returned.runtime_strings);
+            }
         }
         if built.structure_settled() {
             return Ok((built, returned, pass as u32 + 1));

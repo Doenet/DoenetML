@@ -145,6 +145,8 @@ impl<'a, 'c> Signer<'a, 'c> {
         for &(s, from) in &self.g.seeds {
             let src = self.seed_source(from);
             let seed = match self.value(src) {
+                // A copy with state's (ADR 0056): its source's value as it is.
+                v if self.g.copied_seeds.contains(&s) => v,
                 Value::Raw(v) if self.types[src.index()] == ValueType::Math || v.is_nan() => {
                     Value::Raw(v)
                 }

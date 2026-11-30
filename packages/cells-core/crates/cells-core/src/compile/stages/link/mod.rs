@@ -171,8 +171,11 @@ impl Linking<'_, '_> {
                     Referent::Here(r) => Arg::Elem(r, port),
                     Referent::Path(p, ..) => Arg::Ref(p, Sel::Port(port.index() as u8)),
                 };
-                self.tables[s.t.index()].plans[s.e.index()].props[s.port.index()] =
-                    Source::alias(arg);
+                self.tables[s.t.index()].plans[s.e.index()].props[s.port.index()] = if s.seed {
+                    Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)))
+                } else {
+                    Source::alias(arg)
+                };
             }
         }
     }
@@ -185,6 +188,7 @@ fn elem_reads(source: &Source) -> Vec<ElemId> {
         _ => None,
     };
     match source {
+        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(a))) => elem(a).into_iter().collect(),
         Source::Leaf(_) => Vec::new(),
         Source::Flow(Flow::Alias(a)) => elem(a).into_iter().collect(),
         Source::Flow(Flow::Op(_, args)) => args.iter().filter_map(elem).collect(),

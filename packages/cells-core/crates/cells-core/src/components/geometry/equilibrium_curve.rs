@@ -32,6 +32,14 @@ component! {
         domainMax: by_planner,
         domainMinClosed: by_planner,
         domainMaxClosed: by_planner,
+        flipFunction: by_planner,
+        variableForChild: by_planner,
+        functionExpr2: by_planner,
+        variable2: by_planner,
+        domainMin2: by_planner,
+        domainMax2: by_planner,
+        domainMinClosed2: by_planner,
+        domainMaxClosed2: by_planner,
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
     }
@@ -56,6 +64,7 @@ component! {
         variable: Math,
         splineTension: Number(0.8),
         splineForm: Text,
+        flipFunction: LiteralFlag,
         stable: Flag(true),
     }
     children: Math { functions: [Function], controls: [BezierControls] },
@@ -65,13 +74,13 @@ component! {
 // Planned as a curve, whose table and attributes it starts with.
 const _: () = {
     assert!(
-        Props::AT.domainMaxClosed == plain::Props::AT.domainMaxClosed
-            && Props::AT.stable == plain::Props::AT.domainMaxClosed + 1,
+        Props::AT.domainMaxClosed2 == plain::Props::AT.domainMaxClosed2
+            && Props::AT.stable == plain::Props::AT.domainMaxClosed2 + 1,
         "an equilibrium curve's props must start as a curve's"
     );
     assert!(
         attr::through.index() == plain::attr::through.index()
-            && attr::splineForm.index() == plain::attr::splineForm.index(),
+            && attr::flipFunction.index() == plain::attr::flipFunction.index(),
         "an equilibrium curve's attributes must start as a curve's"
     );
 };

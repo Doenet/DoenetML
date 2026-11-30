@@ -293,6 +293,8 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                     PortType::Math
                 }
+                // Of the type of the port it seeds from (ADR 0056).
+                Leaf::Scope(ScopeConst::SeedOf(arg)) => self.arg_type(t, e, pi, *arg, check)?,
             },
             Source::Flow(flow) => match flow {
                 // Credit, a number, a count; an operator's value, numeric
@@ -336,7 +338,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                     PortType::Num
                 }
-                Flow::MathHandle(id, _) => {
+                Flow::MathHandle(id, _) | Flow::MathEntry(id) => {
                     let symbolic = self.symbolic(t, *id)?;
                     if check {
                         self.check_leaves(t, e, *id, symbolic)?;

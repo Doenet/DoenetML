@@ -42,6 +42,9 @@ pub struct Session {
     /// Every essential value a request has written or saved state restored,
     /// by (scope, template slot), whether or not it equals its default.
     pub touched: Arc<HashSet<(ScopeId, TemplateSlot)>>,
+    /// Every copy with state that is made (ADR 0056), by its scope and
+    /// element key: it took its referent's state when it was first shown.
+    pub made: Arc<HashSet<(ScopeId, ElemKey)>>,
     /// Strings interned since load, appended after every build's own
     /// table.
     pub runtime_strings: Vec<String>,

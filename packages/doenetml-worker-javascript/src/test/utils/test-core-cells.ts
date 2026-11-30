@@ -39,6 +39,7 @@ import {
     TRANSPARENT,
     childrenLatex,
     displaySettings,
+    fieldDefinitions,
     hiddenByHide,
     mdLatex,
     pointLatex,
@@ -733,6 +734,52 @@ function valueListReaders(
         text: textOf,
     };
 }
+/** The one component each iteration of repeat `x.idx` holds, when each
+ * holds one of type `type`; a gap otherwise, as the current core's repeat
+ * is then no list of values. */
+function iterationValues(x: Ctx, type: string): number[] {
+    const byScope = new Map<number, number[]>();
+    for (const child of x.cells.table.children(x.idx)) {
+        if (!("component" in child)) {
+            if (child.text.trim() !== "")
+                throw new CellsCoreGap(
+                    "the values of a repeat whose template holds text",
+                );
+            continue;
+        }
+        const k = child.component;
+        const scope = x.cells.table.scope(k);
+        byScope.set(scope, [...(byScope.get(scope) ?? []), k]);
+    }
+    return [...byScope.values()].map((ks) => {
+        if (ks.length !== 1 || x.cells.table.componentType(ks[0]) !== type)
+            throw new CellsCoreGap(
+                `the values of a repeat whose template is not one ${type}`,
+            );
+        return ks[0];
+    });
+}
+/** The context of a reader of component `k`, beside `x`'s. */
+function ctxOf(x: Ctx, k: number): [Get, Ctx] {
+    const cell = (prop: string) => {
+        const c = x.cells.propCells(k, prop);
+        return c.length === 0 ? undefined : c[0];
+    };
+    const g: Get = (prop) => {
+        const c = cell(prop);
+        if (c === undefined) throw new CellsCoreGap(`prop \`${prop}\``);
+        return x.cells.value(c);
+    };
+    return [g, { idx: k, cells: x.cells, cell }];
+}
+const repeatValueReaders: Record<string, Reader> = {
+    maths: (_g, x) =>
+        iterationValues(x, "math").map((k) => mathValue(...ctxOf(x, k))),
+    numbers: (_g, x) =>
+        iterationValues(x, "number").map((k) => ctxOf(x, k)[0]("value")),
+    text: textOf,
+};
+
 /** A list operator's results are maths in the current core. */
 const mathListOperatorReaders: Record<string, Reader> = {
     maths: (g, x) => (listNumbers(g, x) as number[]).map(M),
@@ -1695,6 +1742,11 @@ const STATE: Record<string, Record<string, Reader>> = {
         text: (_g, x) => x.cells.text(x.cell("text")!),
         selected: (g) => g("selected") === 1,
     },
+    // A repeat whose template is one math or one number is a list of its
+    // values in the current core (`_repeatValueList`): each iteration's
+    // value, read off the cells of the one component it holds.
+    repeat: repeatValueReaders,
+    repeatForSequence: repeatValueReaders,
 };
 
 /** Whether `c` is hidden, as the current core's `hidden`: its own `hide`,
@@ -2236,6 +2288,107 @@ STATE.col = layoutReaders(colLayout, [
     "endBorder",
 ]);
 
+// Props and tags of sweep 5 (ADR 0092).
+// A slider is numeric, from `from` to `to` by `step`, in the cells core: a
+// `type` attribute is refused, and it has no items of its own. Its value
+// and index are numbers, as the current core's are.
+STATE.slider = {
+    ...STATE.slider,
+    type: () => "number",
+    items: (_g, x) => {
+        const items = childComponents(x.cells, x.idx).filter(
+            (k) =>
+                !["label", "shortDescription"].includes(
+                    x.cells.table.componentType(k),
+                ),
+        );
+        if (items.length > 0) {
+            throw new CellsCoreGap("`slider.items` of a slider's children");
+        }
+        return [];
+    },
+    value: (g) => g("value"),
+    immediateValue: (g) => g("value"),
+    index: (g) => g("index"),
+    from: (g) => g("from"),
+    to: (g) => g("to"),
+    step: (g) => g("step"),
+    firstItem: (g) => g("from"),
+    lastItem: (g) => g("from") + g("maxIndex") * g("step"),
+};
+// A hint's title is its last `<title>` child's text, else the word.
+STATE.hint = {
+    ...STATE.hint,
+    title: (_g, x) => {
+        const title = titleChild(x.cells, x.idx);
+        return title === null ? "Hint" : x.cells.core.component_text(title);
+    },
+    open: (g) => g("open") === 1,
+};
+// The document's credit as a percentage, an aggregate as a section's.
+STATE.document = {
+    ...STATE.document,
+    percentCreditAchieved: (g) => g("percentCreditAchieved"),
+};
+// A curve's flip, its children's variable, and the functions it is drawn
+// by (ADR 0092): a function's graph's one, a parametric curve's two.
+for (const type of ["curve", "equilibriumCurve"]) {
+    STATE[type] = {
+        ...STATE[type],
+        flipFunction: (g) => g("flipFunction") === 1,
+        variableForChild: (_g, x) =>
+            heldExpr(x.cells, x.cell("variableForChild")!),
+        fs: (g, x) => {
+            const n = [1, 2][g("curveType")];
+            if (n === undefined) {
+                throw new CellsCoreGap(`\`${type}.fs\` of a Bézier spline`);
+            }
+            return Array.from({ length: n }, (_, k) => (t: number) => {
+                const y = x.cells.core.curve_function_value(x.idx, k, t);
+                if (y === undefined) {
+                    throw new CellsCoreGap(`\`${type}.fs\`: no function`);
+                }
+                return y;
+            });
+        },
+        label: (_g, x) => label(x.cells.table, x.idx),
+    };
+}
+// A slope field's and a vector field's function, as the bridge hands it
+// to the renderer, and their lattice (ADR 0092).
+for (const type of ["slopeField", "vectorField"]) {
+    STATE[type] = {
+        ...STATE[type],
+        haveFunction: (g) => g("haveFunction") === 1,
+        fDefinitions: (_g, x) => fieldDefinitions(reads(x), x.idx),
+        dx: (g) => g("dx"),
+        dy: (g) => g("dy"),
+        xoffset: (g) => g("xoffset"),
+        yoffset: (g) => g("yoffset"),
+        markLength: (g) => g("markLength"),
+        maxMarks: (g) => g("maxMarks"),
+        normalize: (g) => g("normalize") === 1,
+        // A field takes no label (the current core's `includeLabels`).
+        label: () => undefined,
+    };
+}
+// Whether a click on it presses something, as the core says (ADR 0092).
+for (const type of ["text", "number", "label", "image"]) {
+    STATE[type] = {
+        ...STATE[type],
+        clickTarget: (_g, x) => x.cells.core.click_target(x.idx) as boolean,
+    };
+}
+// An input's label and short description, as the bridge shows them.
+for (const type of ["booleanInput", "textInput", "mathInput", "slider"]) {
+    STATE[type] = {
+        ...STATE[type],
+        label: (_g, x) => label(x.cells.table, x.idx),
+        shortDescription: (_g, x) =>
+            inputShortDescription(x.cells.table, x.idx),
+    };
+}
+
 /** State variables a type does not have, as the current core's does not:
  * a test asking whether one is there finds it is not. */
 const ABSENT: Record<string, string[]> = {
@@ -2516,6 +2669,13 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
             "proof",
         ].map((tag) => [tag, ["revealSection", "closeSection"]]),
     ),
+    hint: ["revealHint", "closeHint"],
+    slider: ["changeValue"],
+    // A click or a focus the core carries out (ADR 0092).
+    text: ["textClicked", "textFocused"],
+    number: ["numberClicked", "numberFocused"],
+    label: ["labelClicked", "labelFocused"],
+    image: ["imageClicked", "imageFocused"],
 };
 
 function stripPositions(o: any): any {
@@ -2527,6 +2687,36 @@ function stripPositions(o: any): any {
             r[k] = stripPositions(v);
         }
         return r;
+    }
+    return o;
+}
+
+/**
+ * `dast` with every `copy` attribute read as `copyWithState`. This
+ * repository's JavaScript core predates the principles' D33: its `copy`
+ * is what they call `copyWithState`, and its tests are written with that
+ * meaning (ADR 0056, "Parity"). Until it takes Doenet/DoenetML#2467, the
+ * cells core is asked the same question.
+ */
+function readCopyAsCopyWithState(o: any): any {
+    if (Array.isArray(o)) {
+        for (const x of o) readCopyAsCopyWithState(x);
+        return o;
+    }
+    if (o && typeof o === "object") {
+        if (o.type === "element" && o.attributes) {
+            const key = Object.keys(o.attributes).find(
+                (k) => k.toLowerCase() === "copy",
+            );
+            if (key !== undefined) {
+                const { [key]: attr, ...rest } = o.attributes;
+                o.attributes = {
+                    ...rest,
+                    copyWithState: { ...attr, name: "copyWithState" },
+                };
+            }
+        }
+        for (const v of Object.values(o)) readCopyAsCopyWithState(v);
     }
     return o;
 }
@@ -2582,7 +2772,7 @@ export async function createTestCoreCells({
     );
 
     const normalized = normalizeDocumentDast(lezerToDast(doenetML), true);
-    const dast = stripPositions(normalized);
+    const dast = readCopyAsCopyWithState(stripPositions(normalized));
     let core: any;
     try {
         const bytes = new TextEncoder().encode(JSON.stringify(dast));
@@ -2900,6 +3090,12 @@ export async function createTestCoreCells({
                 );
                 if (effect?.kind === "request") request(effect.pairs);
                 else if (effect?.kind === "points") request(effect.pairs, true);
+                else if (effect?.kind === "act") {
+                    // A core action by name (ADR 0040), as the bridge
+                    // carries it out.
+                    core.act_by_name(effect.component, effect.action);
+                    table.reload();
+                }
                 return;
             }
             if (PRESSES[componentType] === actionName) {

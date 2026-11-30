@@ -51,6 +51,26 @@ impl<'a> SourceReader<'a> {
         record
     }
 
+    /// Source `source`, planned where the referent sits, as read from the
+    /// template the extend `path` is planned from (ADR 0056: a copy's
+    /// table-planned attribute).
+    pub(in crate::compile) fn rebase_source(
+        &self,
+        ar: &mut Arenas,
+        path: RefId,
+        mut source: Source,
+    ) -> Source {
+        let down = self.levels_entered(ar, path);
+        let mut rw = Rebaser {
+            rd: *self,
+            ar,
+            path,
+            down,
+        };
+        crate::compile::ir::record::rebase_source(&mut source, &mut rw);
+        source
+    }
+
     /// A `<math>`'s parsed text `math`, the referent's, as read from the
     /// template the extend `path` is planned from: each expression's
     /// references composed with `path` (`rebase_expr`).
@@ -271,7 +291,7 @@ impl<'a> SourceReader<'a> {
 /// Whether a step enters another template: an index into a repeat or a
 /// select's picks, an interface name into a branch. A gathered item or a
 /// list's point stays in the template.
-fn enters_template(step: &Step) -> bool {
+pub(in crate::compile) fn enters_template(step: &Step) -> bool {
     matches!(
         step,
         Step::Iter(_) | Step::Item(Collection::Picks, _) | Step::Iface(..)

@@ -22,16 +22,20 @@ impl Built {
             };
             if !name.is_empty() {
                 cur = Some(match (cur, iteration.take()) {
-                    // A name of the iteration's, or the one inside it: `r[2].sq`
-                    // of an iteration that is a group holding `sq`.
+                    // A component of the iteration by its name, or one
+                    // named inside one of them (`r[1].ans` of an answer in
+                    // the iteration's `<p>`).
                     (Some(repeat), Some(scope)) => {
-                        let iteration = self.iteration(repeat, scope);
-                        match iteration.iter().find(|&&c| self.name(c) == Some(name)) {
-                            Some(&c) => c,
-                            None => iteration
-                                .iter()
-                                .find_map(|&c| self.find_in_scope(Some(c), name))?,
-                        }
+                        let comps = self.iteration(repeat, scope);
+                        comps
+                            .iter()
+                            .copied()
+                            .find(|&c| self.name(c) == Some(name))
+                            .or_else(|| {
+                                comps
+                                    .iter()
+                                    .find_map(|&c| self.find_in_scope(Some(c), name))
+                            })?
                     }
                     (scope, None) => self.find_in_scope(scope, name)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
@@ -80,6 +84,9 @@ impl Built {
                     {
                         return None;
                     }
+                    // An element built as an error (a boxed repeat) has no
+                    // iterations or entries to index.
+                    ct if ct.plays(Role::Refused) => return None,
                     _ => {
                         cur = self
                             .children(c)

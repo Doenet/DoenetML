@@ -206,6 +206,12 @@ pub(in crate::build) struct Builder<'c> {
     /// (row, column), from 1, of the matrix its first seed holds that it
     /// takes, its second seed when the matrix has none there.
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
+    /// The seeded slots that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    /// Each seeded slot of a copy with state (ADR 0056): its component,
+    /// the slot and its source slot.
+    pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
     pub(in crate::build) arena: Arena<SlotId>,
     pub(in crate::build) root: CompIdx,
     /// How many iterations each repeat is stamped with.
@@ -288,6 +294,12 @@ pub(in crate::build) struct Expanded<'c> {
     /// (row, column), from 1, of the matrix its first seed holds that it
     /// takes, its second seed when the matrix has none there.
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
+    /// The seeded slots that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    /// Each seeded slot of a copy with state (ADR 0056): its component,
+    /// the slot and its source slot.
+    pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
     pub(in crate::build) root: CompIdx,
     /// The scope each slot was made in.
     pub(in crate::build) slot_scope: Vec<ScopeId>,
@@ -355,6 +367,8 @@ impl<'c> Builder<'c> {
             holds,
             seeds,
             seed_entries,
+            copied_seeds,
+            copy_makes,
             root,
             slot_scope,
             counted_slots,
@@ -383,6 +397,8 @@ impl<'c> Builder<'c> {
             holds,
             seeds,
             seed_entries,
+            copied_seeds,
+            copy_makes,
             root,
             slot_scope,
             counted_slots,
@@ -600,6 +616,8 @@ impl<'c> Builder<'c> {
             holds: Vec::new(),
             seeds: Vec::new(),
             seed_entries: HashMap::new(),
+            copied_seeds: HashSet::new(),
+            copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
@@ -1699,6 +1717,19 @@ impl<'c> Builder<'c> {
                     self.seeds.push((s, from));
                     BuiltSource::Given(f64::NAN)
                 }
+                // A copy with state's seed (ADR 0056).
+                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
+                    let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                    self.seeds.push((s, from));
+                    self.copied_seeds.insert(s);
+                    // A copy with state is made again when it is first
+                    // shown (ADR 0056, decision 5).
+                    let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+                    if row.copy == crate::dast::CopyKind::CopyWithState {
+                        self.copy_makes.push((comp, s, from));
+                    }
+                    BuiltSource::Given(f64::NAN)
+                }
                 Leaf::Scope(ScopeConst::SeedEntry(m, fallback)) => {
                     let from = self
                         .resolve_one(*m, inst.scope)
@@ -1791,6 +1822,25 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::SymExpr(expr, post) => self.sym_source(*expr, *post, inst.scope)?,
+                // A tuple's entry: the handle where the compile typed it
+                // math, else lowered (ADR 0064 §1).
+                Flow::MathEntry(expr) => {
+                    if self
+                        .compiled
+                        .plans
+                        .port_type(inst.template.index(), slot_off_of(self, inst).offset(pi))
+                        == PortType::Math
+                    {
+                        self.sym_source(*expr, Post::None, inst.scope)?
+                    } else {
+                        let id = self.instantiate_expr(*expr, inst.scope)?;
+                        if self.arena.is_numeric(id) {
+                            BuiltSource::Alias(self.lower(id, inst.scope))
+                        } else {
+                            BuiltSource::Const(f64::NAN)
+                        }
+                    }
+                }
                 // Symbolic when the compile typed the operator's `expr` math
                 // (ADR 0043).
                 Flow::ValueOf(expr, numeric) => {

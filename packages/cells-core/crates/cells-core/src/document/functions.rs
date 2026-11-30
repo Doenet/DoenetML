@@ -45,6 +45,7 @@ impl Document {
         let Some(ConstrainTarget::Graph {
             expr,
             function: true,
+            flipped: false,
         }) = ty.def().constrain_target
         else {
             return None;
@@ -163,6 +164,37 @@ impl Document {
             &inputs,
         );
         Some(engine.ast_json(h))
+    }
+
+    /// The `k`th function (from 0) a `<curve>` is drawn by, at `x` (ADR
+    /// 0092): a function's graph's function, or a parametric curve's
+    /// coordinate `k`'s, from its props (`functionExpr`, `variable` and
+    /// the domain's, the second's ending in `2`), missing outside its
+    /// domain. `None` when it has no such function.
+    pub fn curve_function_value(&mut self, c: CompIdx, k: usize, x: f64) -> Option<f64> {
+        let suffix = match k {
+            0 => "",
+            1 => "2",
+            _ => return None,
+        };
+        let cell = |prop: &str| {
+            self.prop_cells(c, &format!("{prop}{suffix}"))
+                .and_then(|v| v.first().copied())
+                .map(|k| self.cells[k.index()])
+        };
+        let expr = cell("functionExpr")?;
+        let var = cell(FUNCTION_PROPS[0])?;
+        if var.is_nan() {
+            return None;
+        }
+        let mut f: Vec<f64> = FUNCTION_PROPS[1..]
+            .iter()
+            .map(|p| cell(p))
+            .collect::<Option<_>>()?;
+        f.extend([expr, var, f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0]);
+        let mut out = [f64::NAN];
+        eval_function(&mut self.math.engine, &f, &[x], &mut out);
+        Some(out[0])
     }
 
     /// The function `c` is, at `x` (ADR 0049), as an `<evaluate>` of it

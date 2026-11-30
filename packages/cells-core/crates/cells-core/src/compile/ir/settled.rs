@@ -17,6 +17,62 @@ pub(in crate::compile) struct Outline {
     /// Every read outlining recorded: a container copy's of its referent's
     /// type, and each clone's of its original.
     pub(in crate::compile) reads: Vec<Read>,
+    /// What each container copy's clones were cloned from (ADR 0056).
+    pub(in crate::compile) clones: Clones,
+}
+
+/// What container copies' clones were cloned from: what planning reads to
+/// plan a clone of a copy (ADR 0056) as its original, its references into
+/// the copied part naming the clones.
+#[derive(Default)]
+pub(in crate::compile) struct Clones {
+    /// Each clone, by (template, clone): the element it was cloned from
+    /// and the container copy it belongs to.
+    pub(in crate::compile) of: HashMap<(TemplateId, ElemId), (ElemId, ElemId)>,
+    /// Each container copy's clones, by (template, copy): the element
+    /// each clone was cloned from, to the clone. The copy's referent maps
+    /// to the copy.
+    pub(in crate::compile) maps: HashMap<(TemplateId, ElemId), HashMap<ElemId, ElemId>>,
+    /// Each `$ref` child of a clone of a copy, by (template, child): the
+    /// child it was cloned from and the container copy it belongs to.
+    pub(in crate::compile) ref_children: HashMap<(TemplateId, RefChildId), (RefChildId, ElemId)>,
+}
+
+impl Clones {
+    /// What clone `e` of template `t` was cloned from, followed to the
+    /// element written in the source, and the maps of the copies on the
+    /// way, the one nearest that element first. `None` for an element no
+    /// copy cloned.
+    pub(in crate::compile) fn origin(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(ElemId, Vec<&HashMap<ElemId, ElemId>>)> {
+        let mut maps = Vec::new();
+        let mut at = e;
+        while let Some(&(from, root)) = self.of.get(&(t, at)) {
+            maps.push(&self.maps[&(t, root)]);
+            at = from;
+        }
+        maps.reverse();
+        (at != e).then_some((at, maps))
+    }
+
+    /// [`Self::origin`] of a `$ref` child.
+    pub(in crate::compile) fn ref_child_origin(
+        &self,
+        t: TemplateId,
+        id: RefChildId,
+    ) -> Option<(RefChildId, Vec<&HashMap<ElemId, ElemId>>)> {
+        let mut maps = Vec::new();
+        let mut at = id;
+        while let Some(&(from, root)) = self.ref_children.get(&(t, at)) {
+            maps.push(&self.maps[&(t, root)]);
+            at = from;
+        }
+        maps.reverse();
+        (at != id).then_some((at, maps))
+    }
 }
 
 /// What outlining settles that the stages after it read and never change,

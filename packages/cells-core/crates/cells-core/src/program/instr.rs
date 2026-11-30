@@ -309,6 +309,17 @@ pub enum SymKind {
         /// How many inputs.
         n: u8,
     },
+    /// The tuple of its `n` inputs, each a number or a math cell: a
+    /// `<math>` written as a tuple, over the cells of its entries (ADR
+    /// 0064 §1). A missing entry is the blank. Its inverse writes each
+    /// entry a desired tuple of `n` entries changes: an expression to a
+    /// math cell, its value to a number.
+    Tuple {
+        /// How many inputs.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
     /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
@@ -564,6 +575,8 @@ impl SymKind {
             } => 1,
             SymKind::Entry | SymKind::ListItem => 1,
             SymKind::MatrixSize { .. } => 1,
+            // A `<math>` of its entries writes each (ADR 0064 §1).
+            SymKind::Tuple { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -579,6 +592,13 @@ impl SymKind {
             self,
             SymKind::Join { .. } | SymKind::JoinWith { .. } | SymKind::Letters
         )
+    }
+
+    /// Whether it is told what each input holds when it is bound
+    /// ([`SymKind::typed`]): one that reads text, and a tuple, whose
+    /// inputs may be numbers or math cells.
+    pub fn reads_kinds(self) -> bool {
+        self.reads_text() || matches!(self, SymKind::Tuple { .. })
     }
 
     /// Whether it reads text inputs: a join, an order, a text equality.
@@ -598,7 +618,8 @@ impl SymKind {
     }
 
     /// This kind told what its inputs hold (`types`, in order), when it
-    /// reads text ([`SymKind::reads_text`]); else itself.
+    /// reads text ([`SymKind::reads_text`]) or is a tuple of numbers and
+    /// math cells ([`SymKind::reads_kinds`]); else itself.
     pub fn typed(self, types: impl Iterator<Item = crate::program::ValueType>) -> SymKind {
         match self {
             SymKind::Join { n, booleans, .. } => SymKind::Join {
@@ -616,6 +637,10 @@ impl SymKind {
                 kinds: crate::program::texts::kinds_of(types),
             },
             SymKind::TallyDistinct { n, .. } => SymKind::TallyDistinct {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::Tuple { n, .. } => SymKind::Tuple {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
             },
@@ -645,6 +670,7 @@ impl SymKind {
                 | SymKind::Grid
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
+                | SymKind::Tuple { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -796,6 +822,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
+            OpSpec::Sym(SymKind::Tuple { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             _ => unreachable!(),
         }
@@ -1036,6 +1063,7 @@ mod arity {
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
+            OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::LineCoeffs),
         ]);
         ops
@@ -1141,12 +1169,13 @@ mod arity {
                     // 51 would be vector tag 79 (Span).
                     SymKind::TallyDistinct { .. } => 52,
                     SymKind::LineCoeffs => 53,
+                    SymKind::Tuple { .. } => 54,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 82;
+    const N_TAGS: usize = 83;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

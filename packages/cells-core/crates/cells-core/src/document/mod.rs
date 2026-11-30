@@ -19,6 +19,7 @@ use crate::tick::{Request, TickOutcome};
 
 mod act;
 mod cascade;
+mod copies;
 mod counters;
 mod display;
 mod functions;

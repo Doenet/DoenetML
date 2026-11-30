@@ -83,6 +83,37 @@ describe("flat DAST", () => {
         ]);
     });
 
+    it("draws a slope field and a vector field from their function's formula (ADR 0092)", async () => {
+        const bridge = await load(`<graph>
+<slopeField name="sf" dx="0.5">y - x</slopeField>
+<vectorField name="vf" normalize>(y, -x)</vectorField>
+</graph>`);
+        const root = bridge.flatDast();
+        const [sf] = byName(root, "slopeField").map((e: any) => e.data.props);
+        expect(sf).toMatchObject({
+            haveFunction: true,
+            dx: 0.5,
+            dy: 1,
+            markLength: 20,
+            normalize: false,
+        });
+        expect(sf.fDefinitions).toEqual([
+            {
+                functionType: "formula",
+                formula: ["+", "y", ["-", "x"]],
+                variables: ["x", "y"],
+                numInputs: 2,
+                numOutputs: 1,
+                domain: null,
+                component: 0,
+            },
+        ]);
+        const [vf] = byName(root, "vectorField").map((e: any) => e.data.props);
+        expect(vf.normalize).toBe(true);
+        expect(vf.markLength).toBe(24);
+        expect(vf.fDefinitions.map((d: any) => d.component)).toEqual([0, 1]);
+    });
+
     it("draws a point list's entries as points, in a graph one by one (ADR 0041)", async () => {
         const bridge = await load(`<point name="P">(9,10)</point>
 <graph><pointList name="pl"><point name="A">(1,2)</point> (3,4) $P</pointList></graph>
@@ -163,8 +194,8 @@ describe("flat DAST", () => {
 
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        expect(props("text")).toEqual([{ value: "hello" }]);
-        expect(props("number")).toEqual([{ text: "3.25" }]);
+        expect(props("text")).toEqual([{ value: "hello", clickTarget: false }]);
+        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
         expect(props("math")).toEqual([
             { latex: "x + 1", renderMode: "inline" },
         ]);
@@ -2225,6 +2256,30 @@ describe("number display settings", () => {
             .filter((c: any) => typeof c !== "string")
             .map((c: any) => (root.elements[c.id] as any).name);
         expect(shown).toEqual(["number", "number", "number", "text"]);
+    });
+
+    it("draw a list's entries rounded by the list's settings, an entry's own first, and leave out a hidden list", async () => {
+        const bridge = await load(
+            `<p><numberList displayDecimals="1">3.14159 <number displayDigits="6">2.718281828</number> 1.23456</numberList></p>
+<p><numberList hide>7 8</numberList>after</p>`,
+        );
+        const root = bridge.flatDast();
+        expect(
+            byName(root, "number").map((e) => (e.data as any).props.text),
+        ).toEqual(["3.1", "2.71828", "1.2"]);
+    });
+
+    it("keep the whitespace after a group's last item (COMP-2)", async () => {
+        const bridge = await load(
+            `<p><group asList><group><number>1</number> </group><group><number>2</number> </group></group></p>`,
+        );
+        const root = bridge.flatDast();
+        const [p] = byName(root, "p");
+        expect(
+            (p as any).children.map((c: any) =>
+                typeof c === "string" ? c : "<n>",
+            ),
+        ).toEqual(["<n>", ", ", "<n>", " "]);
     });
 });
 

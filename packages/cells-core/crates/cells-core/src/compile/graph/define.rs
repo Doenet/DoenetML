@@ -277,6 +277,12 @@ impl Defined {
                 }
             },
         );
+        // A copy's seeded value is a snapshot, state whether or not a
+        // student can write it: a rebuild carries it, never seeding it
+        // again (ADR 0056).
+        for &n in &g.copied_seeds {
+            writable[n.index()] = true;
+        }
         (writable, written_by)
     }
 
@@ -334,7 +340,7 @@ impl Defined {
                 g.defs[self.def[cell.index()].index()],
                 Def::Op(..) | Def::VecOut(..)
             );
-            if computed && !self.counted_cell(g, cell) {
+            if computed && !self.counted_cell(g, cell) && !g.copied_seeds.contains(&s) {
                 let node = match g.nodes[s.index()].kind {
                     NodeKind::Port { elem, .. } => {
                         let t = g.nodes[s.index()].template;
@@ -342,11 +348,12 @@ impl Defined {
                     }
                     _ => None,
                 };
+                let label = refuse::slot_label(g, c, from);
+                let message = format!(
+                    "prefill=\"${label}\": a prefill reference must name a value that is not computed"
+                );
                 return Err(Failure {
-                    error: Error::Unsupported(format!(
-                        "prefill=\"${}\": a prefill reference must name a value that is not computed",
-                        refuse::slot_label(g, c, from)
-                    )),
+                    error: Error::Unsupported(message),
                     node,
                 });
             }

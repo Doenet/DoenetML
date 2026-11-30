@@ -184,6 +184,10 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         (Out::Indices, _) => ElemWiring::with_list(ty, n),
         (_, Mode::Point) => ElemWiring::with_entries(ty, n, EntryKind::Point),
         (_, Mode::Boolean) => ElemWiring::with_entries(ty, n, EntryKind::Boolean),
+        // Texts and numbers are rows of their kind, as the current core
+        // presents each sorted entry as its operand's type.
+        (_, Mode::Text) => ElemWiring::with_entries(ty, n, EntryKind::Text),
+        (_, Mode::Number) => ElemWiring::with_entries(ty, n, EntryKind::Number),
         _ => ElemWiring::with_list(ty, n),
     };
     if n > 0 {
