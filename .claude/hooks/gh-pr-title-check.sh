@@ -26,24 +26,23 @@ case "$cmd" in
         sed -E 's/^(--title|-t)[ =]//')
     ;;
 *"gh api"*)
-    # gh_api_pr_fields.py reads the call as gh does and lists the `title`
-    # fields of a gh api call that creates or edits a PR; a title given with
-    # -F title=@<file> is read from that file (stdin can't be checked).
-    hook_dir=$(dirname "$0")
-    command -v python3 >/dev/null 2>&1 || exit 0
-    [ -f "$hook_dir/gh_api_pr_fields.py" ] || exit 0
-    fields=$(printf '%s' "$cmd" | python3 "$hook_dir/gh_api_pr_fields.py") || exit 0
-    titles=$(printf '%s\n' "$fields" | jq -c 'select(.key == "title")' 2>/dev/null)
-    [ -n "$titles" ] || exit 0
-    title=$(printf '%s\n' "$titles" | while IFS= read -r t; do
-        f=$(printf '%s' "$t" | jq -r '.file // empty')
-        if [ -z "$f" ]; then
-            printf '%s' "$t" | jq -r '.value'
-        elif [ "$f" != "-" ] && [ -f "$f" ]; then
-            cat "$f"
-        fi
-        echo
-    done)
+    printf '%s' "$cmd" | grep -qE '/pulls(/[0-9]+)?([?[:space:]"'\'']|$)' || exit 0
+    field=$(printf '%s' "$cmd" |
+        grep -oE -- '(-f|-F|--field|--raw-field)[ =]title=("[^"]*"|'\''[^'\'']*'\''|[^[:space:]]+)' |
+        head -n1 |
+        sed -E 's/^(-f|-F|--field|--raw-field)[ =]title=//')
+    field=${field%\"}
+    field=${field#\"}
+    field=${field%\'}
+    field=${field#\'}
+    case "$field" in
+    @*)
+        # -F title=@file reads the title from a file
+        f=${field#@}
+        [ -f "$f" ] && title=$(cat "$f")
+        ;;
+    *) title=$field ;;
+    esac
     ;;
 *) exit 0 ;;
 esac

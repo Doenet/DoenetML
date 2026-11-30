@@ -7,8 +7,12 @@ defeated by leading global flags (`git -C <path> push upstream`), reordered
 flags (`git push origin main --force`), command chaining (`foo && gh pr merge`),
 and the API equivalents of blocked CLI commands (`gh api --method PUT .../merge`).
 This hook parses the whole command instead, so it enforces the same intent
-regardless of surface form. The one `gh api` PATCH it allows is editing a pull
-request's title or description (`_gh_api_patch_reason`).
+regardless of surface form.
+
+One mutating `gh api` call is allowed: editing a pull request's title or
+description, when the WHOLE command is exactly that call and nothing else
+(`PR_TEXT_EDIT`). Anything that deviates from that form is checked by the
+rules as if there were no exception.
 
 Contract (identical to the other PreToolUse hooks in this dir): read the hook
 JSON on stdin, inspect `.tool_input.command`; on a match, print an explanation
@@ -83,10 +87,17 @@ RULES = [
         "Managing repository/CI secrets is out of bounds for agents.",
     ),
     (
-        rf"\bgh\b{GAP}\bapi\b{GAP}(?:-[A-Za-z]*X=?|--method[= ])\s*(?:PUT|DELETE)\b",
-        "A mutating `gh api` call (PUT/DELETE) is the API equivalent of "
+        # `-X PATCH`, `-XPATCH`, `-X=PATCH`, a cluster such as `-iX PATCH`,
+        # `--method PATCH`; and gh also takes them before `api`
+        # (`gh -X PATCH api ...`).
+        rf"\bgh\b{GAP}(?:\bapi\b{GAP})?(?:-[A-Za-z]*X=?|--method[= ])\s*(?:PUT|PATCH|DELETE)\b",
+        "A mutating `gh api` call (PUT/PATCH/DELETE) is the API equivalent of "
         "merging a PR or deleting/editing a repo/secret/release. Use a read-only "
-        "(GET) or comment-posting (POST) call instead.",
+        "(GET) or comment-posting (POST) call instead. The one exception is "
+        "editing a pull request's title or description, as a command of its "
+        "own in exactly this form: `gh api -X PATCH "
+        "repos/<owner>/<repo>/pulls/<number> -F body=@<file>` (and/or "
+        "`-F title=@<file>`), with a plain file path.",
     ),
     (
         rf"\b(?:npm|pnpm|yarn)\b{GAP}\bpublish\b",
@@ -129,6 +140,23 @@ RULES = [
 
 COMPILED = [(re.compile(pat, re.IGNORECASE), reason) for pat, reason in RULES]
 
+# The one mutating `gh api` call agents may make: editing a pull request's title
+# or description after review. Allowed only when it is the whole command, in
+# exactly this form, with each field read from a file whose path is plain
+# (letters, digits, `_ . / ~ + -`): no quotes, `$`, backticks, spaces, `#` or
+# shell operators anywhere, so there is nothing for the shell to read
+# differently from this pattern. Only `title` and `body`: no `state` (closing
+# the PR), `base` (retargeting it) or `--input`. The footer and title hooks
+# check the files' contents.
+_PLAIN_PATH = r"[\w./~+-]+"
+PR_TEXT_EDIT = re.compile(
+    r"[ \t]*gh[ \t]+api[ \t]+(?:-X[ \t]*PATCH|--method[ \t=]PATCH)"
+    r"[ \t]+repos/[\w.-]+/[\w.-]+/pulls/[0-9]+"
+    rf"(?:[ \t]+(?:-F|--field)[ \t=](?:title|body)=@{_PLAIN_PATH})+"
+    r"(?:[ \t]+(?:--jq|-q)[ \t]+\.[\w.]+)?"
+    r"[ \t]*\n?"
+)
+
 # The command a shell actually executes is unquoted; text passed as data
 # (commit messages, echo/printf, PR `--body`, heredocs) is quoted. Scrub quoted
 # spans and heredoc bodies before pattern-matching so a message that merely
@@ -142,8 +170,10 @@ COMPILED = [(re.compile(pat, re.IGNORECASE), reason) for pat, reason in RULES]
 # `-m "$(printf "... npm publish ...")"`, can still trip a rule. Write such
 # messages/bodies with a heredoc (handled) or `git commit -F <file>` /
 # `--body-file <file>` instead.
-_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1.*?^\s*\2\b",
-                      re.DOTALL | re.MULTILINE)
+_HEREDOC = re.compile(
+    r"<<-?[ \t]*(['\"]?)([A-Za-z_]\w*)\1(?P<rest>[^\n]*)\n.*?^[ \t]*\2(?=[ \t]*(?:\)|$))",
+    re.DOTALL | re.MULTILINE,
+)
 _SQUOTE = re.compile(r"'[^']*'")
 _DQUOTE = re.compile(r'"(?:[^"\\]|\\.)*"')
 
@@ -157,7 +187,8 @@ def _scrub(command: str) -> str:
     # `git checkout main` reads as two commands, not a spurious "push … main".
     s = re.sub(r"\\\n", " ", command)
     s = re.sub(r"(&&|\|\||\|)[ \t]*\n", r"\1 ", s)
-    s = _HEREDOC.sub(" ", s)
+    # The heredoc's body is data; the rest of its opening line is a command.
+    s = _HEREDOC.sub(lambda m: " " + m.group("rest") + "\n", s)
     s = _SQUOTE.sub(" ", s)
     s = _DQUOTE.sub(" ", s)
     return s
@@ -347,214 +378,6 @@ def _gh_api_reason(command: str):
     return None
 
 
-# The one PATCH agents may send: editing a pull request's title or description,
-# `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`.
-_PR_EDIT_ENDPOINT = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls/\d+$")
-_PR_EDIT_FIELDS = {"title", "body"}
-# `gh api` flags that take a value and only shape the request or its output.
-_HARMLESS_VALUE_FLAGS = {
-    "-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview",
-    "--cache",
-}
-_HARMLESS_FLAGS = {"--silent", "-i", "--include", "--verbose"}
-_FIELD_FLAGS = {"-f", "-F", "--field", "--raw-field"}
-# Short flags, for a cluster such as `-iX PATCH` (pflag reads it as `-i -X
-# PATCH`): `i` takes no value; the others take the rest of the token or the
-# next token.
-_SHORT_BOOL = {"i"}
-_SHORT_VALUE = {"X", "f", "F", "H", "q", "t", "p"}
-# Shell operators that end a simple command, and redirections, whose target
-# (the next token) is not an argument.
-_COMMAND_ENDS = {";", "&", "&&", "|", "||", "|&", "\n", "(", ")"}
-_REDIRECTS = {"<", "<<", "<<<", ">", ">>", ">&", "<&", ">|", "&>"}
-
-
-class _Unparseable(Exception):
-    pass
-
-
-def _simple_commands(command: str):
-    """Split a shell command into simple commands, each a list of words.
-
-    Quotes are honoured (a `;`, `&`, `|` or newline inside a quoted field value
-    does not end the command), line continuations are folded, heredoc bodies
-    are dropped (they are data: a commit message that mentions a command does
-    not run it), and redirections are left out. Raises `_Unparseable` when the
-    quotes don't balance."""
-    s = re.sub(r"\\\n", " ", command)
-    s = re.sub(r"(&&|\|\||\|)[ \t]*\n", r"\1 ", s)
-    s = _HEREDOC.sub(" <<HEREDOC ", s)
-    lexer = shlex.shlex(s, posix=True, punctuation_chars="();<>|&\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    try:
-        tokens = list(lexer)
-    except ValueError as err:
-        raise _Unparseable() from err
-    commands, words = [], []
-    i = 0
-    while i < len(tokens):
-        t = tokens[i]
-        if t in _COMMAND_ENDS or set(t) <= set(";&|\n") and t:
-            if words:
-                commands.append(words)
-            words = []
-        elif t in _REDIRECTS or (t and set(t) <= set("<>&|")):
-            # the redirection's target, and an fd number just before it
-            if words and words[-1].isdigit():
-                words.pop()
-            i += 1
-        else:
-            words.append(t)
-        i += 1
-    if words:
-        commands.append(words)
-    return commands
-
-
-def _parse_gh_api(args):
-    """Read `gh api`'s arguments (the words after `api`) as gh's flag parser
-    (pflag) does. Returns (method, endpoints, fields, problem): each field is
-    `(key=value, raw)`, raw for `-f`/`--raw-field` (whose `@` is not a file);
-    problem names a flag not known to be harmless, or `--input`."""
-    method = None
-    endpoints, fields = [], []
-    problem = None
-
-    def value_at(i):
-        return args[i] if i < len(args) else ""
-
-    i = 0
-    while i < len(args):
-        t = args[i]
-        if t == "--":
-            endpoints.extend(args[i + 1 :])
-            break
-        if t.startswith("--"):
-            name, eq, val = t.partition("=")
-            if name == "--method":
-                method = val if eq else value_at(i + 1)
-                i += 1 if eq else 2
-                continue
-            if name in ("--field", "--raw-field"):
-                fields.append(
-                    (val if eq else value_at(i + 1), name == "--raw-field")
-                )
-                i += 1 if eq else 2
-                continue
-            if name == "--input":
-                problem = "`--input`"
-                i += 1 if eq else 2
-                continue
-            if name in _HARMLESS_VALUE_FLAGS:
-                i += 1 if eq else 2
-                continue
-            if name not in _HARMLESS_FLAGS:
-                problem = f"the flag `{name}`"
-            i += 1
-            continue
-        if t.startswith("-") and len(t) > 1:
-            # a cluster of short flags: `-X PATCH`, `-XPATCH`, `-X=PATCH`,
-            # `-iX PATCH`, `-fbody=x`
-            j = 1
-            consumed_next = False
-            while j < len(t):
-                c = t[j]
-                if c in _SHORT_BOOL:
-                    j += 1
-                    continue
-                if c in _SHORT_VALUE:
-                    rest = t[j + 1 :]
-                    if rest:
-                        val = rest[1:] if rest.startswith("=") else rest
-                    else:
-                        val = value_at(i + 1)
-                        consumed_next = True
-                    if c == "X":
-                        method = val
-                    elif c in "fF":
-                        fields.append((val, c == "f"))
-                    break
-                problem = f"the flag `-{c}`"
-                break
-            i += 2 if consumed_next else 1
-            continue
-        endpoints.append(t)
-        i += 1
-    return (method or "").upper() or None, endpoints, fields, problem
-
-
-def _gh_api_patch_reason(command: str):
-    """Return a reason if the command sends a `gh api` PATCH other than an
-    edit of a pull request's title or description, or a PUT or DELETE, else
-    None.
-
-    The RULES regex also blocks PUT and DELETE; PATCH is handled here, because
-    one PATCH is part of the workflow: updating a PR description after review.
-    It is allowed only when the endpoint is exactly
-    `repos/<owner>/<repo>/pulls/<number>` and every field is `title` or `body`
-    given with `-f`/`-F`/`--field`/`--raw-field`. Anything else is blocked: a
-    field such as `state=closed` (closing the PR) or `base=...` (retargeting
-    it), `--input` (a JSON file whose keys can't be checked here), another
-    endpoint (an issue, a repository, a release, `.../pulls/<n>/merge`), or a
-    flag not known to be harmless. A command whose quotes don't balance is
-    blocked if it might send a PATCH."""
-    if not re.search(r"\bapi\b", command) or "gh" not in command:
-        return None
-    try:
-        commands = _simple_commands(command)
-    except _Unparseable:
-        if re.search(r"patch", command, re.IGNORECASE):
-            return (
-                "This `gh api` command's quotes don't balance, so the hook "
-                "can't check whether its PATCH only edits a pull request's "
-                "title or description. Write the description to a file and "
-                "pass it with `-F body=@<file>`."
-            )
-        return None
-    for words in commands:
-        try:
-            at = words.index("gh")
-        except ValueError:
-            continue
-        if words[at + 1 : at + 2] != ["api"]:
-            continue
-        method, endpoints, fields, problem = _parse_gh_api(words[at + 2 :])
-        if method in ("PUT", "DELETE"):
-            return (
-                f"A mutating `gh api` call ({method}) is the API equivalent "
-                "of merging a PR or deleting a repo/branch/release. Use a "
-                "read-only (GET) or comment-posting (POST) call instead."
-            )
-        if method != "PATCH":
-            continue
-        keys = [f.split("=", 1)[0] for f, _ in fields]
-        bad_keys = [k for k in keys if k not in _PR_EDIT_FIELDS]
-        endpoint_ok = len(endpoints) == 1 and _PR_EDIT_ENDPOINT.match(
-            endpoints[0]
-        )
-        if endpoint_ok and keys and not bad_keys and problem is None:
-            continue
-        if bad_keys:
-            why = "the field(s) " + ", ".join(f"`{k}`" for k in bad_keys)
-        elif problem:
-            why = problem
-        elif not endpoint_ok:
-            why = "the endpoint " + (
-                ", ".join(f"`{e}`" for e in endpoints) or "(none)"
-            )
-        else:
-            why = "no `title`/`body` field"
-        return (
-            "A `gh api` PATCH is allowed only to edit a pull request's title or "
-            "description, written on one command: `gh api -X PATCH "
-            "repos/<owner>/<repo>/pulls/<number> -F body=@<file>` (and/or "
-            f"`-f title=...`). This command has {why}. Other PATCH calls "
-            "(closing or retargeting a PR, editing an issue, a repository or a "
-            "release) are blocked."
-        )
-    return None
-
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -564,6 +387,9 @@ def main() -> int:
     if not command:
         return 0
     cwd = payload.get("cwd") or None
+
+    if PR_TEXT_EDIT.fullmatch(command):
+        return 0
 
     scrubbed = _scrub(command)
     for pattern, reason in COMPILED:
@@ -576,7 +402,7 @@ def main() -> int:
         _block(rm_reason)
         return 2
 
-    gh_api_reason = _gh_api_reason(command) or _gh_api_patch_reason(command)
+    gh_api_reason = _gh_api_reason(command)
     if gh_api_reason:
         _block(gh_api_reason)
         return 2
