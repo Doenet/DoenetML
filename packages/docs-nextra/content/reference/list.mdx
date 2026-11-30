@@ -28,10 +28,29 @@ loads:
 - otherwise, for text alone, math: `<list>1, 2, 3</list>{:dn}` is a list of
   maths.
 
-When an item is a reference whose type can't be read when the document loads,
-such as a name in a `<repeat>{:dn}` inside another (`$r[1].inner[1].a`), the
-list is a list of maths too, with a warning naming the reference. If the items
-are values, write `type` to say which.
+A reference to an input in a list is an item of the type of the input's
+value: `$ci` of a `<choiceInput>{:dn}` of text choices gives a text, and `$s`
+of a `<slider>{:dn}` a number.
+
+When the type of an item can't be read when the document loads, the list is a
+list of maths too, with a warning. The item may be a reference, such as a
+name in a `<repeat>{:dn}` inside another (`$r[1].inner[1].a`): the warning
+names the reference and sits at it, or, for
+`<list extend="$r[1].inner[1].a"/>{:dn}`, at the `<list>{:dn}` tag. Or it may
+be a component whose items the load can't read, such as a
+`<collect>{:dn}` with no `componentType`: the warning then names "the items
+of" that component. If the items are values, write `type` to say which. There
+is no such warning for a reference to an entry of the list itself
+(`<list name="l">3 $l[1]</list>{:dn}`), or of another list being typed that
+reads this one: those lists take their types from their other items. Nor for
+a reference that is already an error or a warning of its own, such as a
+property that doesn't exist.
+
+A list with no items and no `type` written, such as `<list/>{:dn}`, or one
+holding only such lists, adds no items to a list holding it, so it adds no
+type: beside `<atom>{:dn}`s it is no error. On its own it is a list of maths.
+A list whose `type` is written, such as `<list type="math"/>{:dn}`, is of that
+type even when empty.
 
 A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
 from: `<list extend="$P.xs"/>{:dn}` is a list of maths and

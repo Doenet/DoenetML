@@ -16,7 +16,8 @@
  *   compared by.
  *
  * What an item is follows COLL-4: a child that is a list or a collection is
- * flattened into its items; a wrapper (a `<group>`, an iteration, a pick, a
+ * flattened into its items (a list the DoenetML proves empty, `<list/>`,
+ * into none, so it adds no type); a wrapper (a `<group>`, an iteration, a pick, a
  * case) is not, and with one component it stands for that component.
  *
  * What a type is follows D46 (`utils/componentKinds.ts`): a value (a
@@ -323,6 +324,18 @@ export function itemReader({
             : itemsOf(only, seen);
     }
 
+    /**
+     * Whether `component` is a `<list>` with no `type` that the DoenetML
+     * proves empty (`<list/>`, or one holding only such lists), as
+     * `listTypesAtLoad.ts` marks it (`doenetAttributes.emptyWithNoType`): it
+     * holds no items and says no type, so it adds no type (COLL-4). A list
+     * holding a `<sequence>`, a reference or a `<repeat>`, of any length, is
+     * not; nor is a typed list, whose tag or `type` says its type.
+     */
+    function isProvenEmptyList(component: SerializedComponent): boolean {
+        return component.doenetAttributes?.emptyWithNoType === true;
+    }
+
     /** The items `component`, written in a collection, is. */
     function itemsOf(component: SerializedComponent, seen: Set<number>): Items {
         const idx = component.componentIdx;
@@ -443,7 +456,11 @@ export function itemReader({
             return { items: [{ kind: "one", tag: written }], unknown: false };
         }
         if (allClasses[type]?.listEntryComponentType !== undefined) {
-            // a list, flattened into its entries
+            // a list, flattened into its entries; one the DoenetML proves
+            // empty adds none, so adds no type (COLL-4)
+            if (isProvenEmptyList(component)) {
+                return NONE;
+            }
             const tag = entryTag(component);
             return tag === undefined
                 ? UNKNOWN
@@ -579,6 +596,9 @@ export function itemReader({
                 targetComponentType: targetType,
                 unresolvedPath: null,
                 componentInfoObjects,
+                // its value's type, where the DoenetML decides it (a
+                // `<slider>` of texts)
+                propertyTypes: node.doenetAttributes?.propertyTypes,
             });
             if (target?.fromImplicitProp) {
                 return {
