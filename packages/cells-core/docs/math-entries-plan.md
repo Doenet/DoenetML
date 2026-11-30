@@ -1,7 +1,7 @@
 # Plan: a `<math>` written as a tuple holds its entries (ADR 0076 step 8, the storage half)
 
-Status: accepted 2026-11-30, its four decisions as written. Steps 1 and
-2 are done.
+Status: accepted 2026-11-30, its four decisions as written. Steps 1 to
+3 are done.
 
 ADR 0076's step 8 is ADR 0064's open work. Its *type* half is done: a
 `<math>` that outlining settles as a point or a tuple is a math to an
@@ -180,6 +180,24 @@ representation.
    parity harness's `math` readers (`numDimensions`, `vector`, `x`…), then
    regenerate the parity gap list. Paste the SIR bench rows in the PR
    (performance harness, `src/test/perf/`).
+   **Done** (2026-11-30). `settled_type` keeps a tuple of three or more
+   entries a math, which `holds_entries` says holds them; the switch now
+   covers pairs only. The SIR fixture loads with its initial value a math,
+   read at three coordinates by its iterates. A `$ref` child naming a
+   prop that stands for an expression (a math's `value`) shows the
+   expression where it holds one, as math text reads it: `<p>$s.value</p>`
+   of `<math>x+1</math>` showed `NaN`, and of a tuple math now shows the
+   tuple (the build's `place` and the template graph's alike). Tests:
+   `diagnostics::a_maths_type_is_settled_from_its_text`,
+   `iterates::tuple_math_and_clamp_number` (by `$t[1]`, `$t.x3`,
+   `$t.numDimensions`) and `outputs` (a tuple math's `expr`, `value` and
+   `entries`); the bridge's (`props("math")`, the same LaTeX) and the
+   interactive reads of the worker and the cells viewer drop
+   `tuple.x3`/`tuple.x8`. The perf census and cost snapshots did not
+   change. Not run here: the prototype's tests and the parity sweep,
+   which need the worker's optimized wasm build (`wasm-opt` cannot be
+   downloaded in this environment); the bridge's tests ran against a
+   `--no-opt` build.
 4. **A pair is a math.** `settled_type` returns `Math` always. Fix
    group B (vector arithmetic, point extends, a polygon's vertices), group
    D (section 4, the drawing change) and group E. The bridge stops sending

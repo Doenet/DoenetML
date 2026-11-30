@@ -682,3 +682,22 @@ fn adr_0024_a_reference_child_of_several_cells_shows_them_all() {
     move_point(&mut doc, "P", 5.0, 6.0);
     assert_eq!(shown(&doc, "a"), "(5, 6)");
 }
+
+/// A reference child naming a math's `value` shows the math, whose value
+/// it is (the current core's `value` of a `<math>`), as the math shows:
+/// `2 + 3` for `<math>2+3</math>`, whose value read as a number is 5.
+#[test]
+fn a_reference_child_of_a_maths_value_shows_the_math() {
+    let doc = load(
+        r#"<math name="s">x+1</math><math name="n">2+3</math><math name="t">(1,2,3)</math>
+           <p name="a">$s.value</p><p name="b">$n.value</p><p name="c">$t.value</p>"#,
+    )
+    .unwrap();
+    for name in ["s", "n", "t"] {
+        let shown = text(&doc, name);
+        let child = ["a", "b", "c"][["s", "n", "t"].iter().position(|n| *n == name).unwrap()];
+        assert_eq!(text(&doc, child), shown, "{name}");
+    }
+    assert_eq!(text(&doc, "a"), "x + 1");
+    assert_eq!(text(&doc, "c"), "(1, 2, 3)");
+}

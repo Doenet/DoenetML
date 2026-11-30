@@ -459,7 +459,8 @@ fn a_maths_type_is_settled_from_its_text() {
         ],
         [
             ComponentType::Point,
-            ComponentType::Tuple,
+            // A tuple of three is a math holding its entries (ADR 0064 §1).
+            ComponentType::Math,
             ComponentType::Math,
             ComponentType::Math,
             ComponentType::Math
@@ -468,6 +469,10 @@ fn a_maths_type_is_settled_from_its_text() {
     assert_eq!(
         (doc.value("a", "x"), doc.value("d", "value")),
         (Some(2.0), Some(2.0))
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("b").unwrap()),
+        "(1, 2, 3)"
     );
 }
 

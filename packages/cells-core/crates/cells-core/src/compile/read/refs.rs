@@ -1252,15 +1252,16 @@ impl<'a> SourceReader<'a> {
         {
             return self.held_entries(ar, ot, oe);
         }
-        if !crate::components::values::math::with_entries()
-            || el.node == NodeId::NONE
+        if el.node == NodeId::NONE
             || el.component_type != el.planned_as
             || el.component_type.resolve_prop("entries").is_none()
         {
             return None;
         }
         let mt = self.math_text(self.dast.children(el.node)).ok()?;
-        expr::tuple_entries(mt.tokens()).map(|entries| entries.len())
+        expr::tuple_entries(mt.tokens())
+            .map(|entries| entries.len())
+            .filter(|&n| crate::components::values::math::holds_entries(n))
     }
 
     /// An entry of the entries element `e` of template `t` holds, by

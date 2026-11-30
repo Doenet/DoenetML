@@ -1286,7 +1286,13 @@ impl<'c> Builder<'c> {
                 }
             }
             (target, Some(prop)) => {
-                let targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
+                let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
+                // A prop that stands for an expression (a math's `value`)
+                // shows the expression where it holds one, as math text
+                // reads it (ADR 0038).
+                if let Some(expr) = self.expr_target(targets[0]) {
+                    targets[0] = expr;
+                }
                 // A string id shows as a text, a math cell as a math.
                 let held = self.value_type(targets[0]);
                 let component_type = match prop.of.shows_as(prop.sel) {

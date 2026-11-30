@@ -101,26 +101,29 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
     }
 }
 
-/// The type a `<math>` is, from its text alone: a tuple of two, `(a, b)`,
-/// is a point; a tuple of more entries is a tuple, one cell per entry;
-/// anything else is a math cell. Each `$ref` is one token. A tuple with a
-/// free symbol (`(x, 1)`) is a math cell too: a point's coordinates are
-/// numbers, and `x` lowered to one would be a silent NaN.
+/// The type a `<math>` is, from its text alone: a math, holding its
+/// entries where it is written as a tuple of three or more
+/// ([`holds_entries`]); a tuple of two, `(a, b)`, a point until the math
+/// entries plan's step 4, unless it has a free symbol (`(x, 1)`): a
+/// point's coordinates are numbers, and `x` lowered to one would be a
+/// silent NaN. Each `$ref` is one token.
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
-    // A math written as a tuple holds its entries (ADR 0076 step 8), for
-    // the tests that ask until it is the only way.
-    if with_entries() {
-        return ComponentType::Math;
-    }
-    let free_symbol = toks.iter().enumerate().any(|(i, tok)| {
-        matches!(tok, Token::Ident(_)) && !matches!(toks.get(i + 1), Some(Token::LParen))
-    });
-    if free_symbol {
-        return ComponentType::Math;
-    }
     match tuple_entries(toks).map(|entries| entries.len()) {
-        Some(2) => ComponentType::Point,
-        Some(n) if n > 2 => ComponentType::Tuple,
+        // A tuple a math holds as its entries (ADR 0064 §1).
+        Some(n) if holds_entries(n) => ComponentType::Math,
+        // A pair, until it is one too (the math entries plan, step 4): a
+        // point, unless it has a free symbol, as a point's coordinates are
+        // numbers (`(x, 1)`).
+        Some(2) => {
+            let free_symbol = toks.iter().enumerate().any(|(i, tok)| {
+                matches!(tok, Token::Ident(_)) && !matches!(toks.get(i + 1), Some(Token::LParen))
+            });
+            if free_symbol {
+                ComponentType::Math
+            } else {
+                ComponentType::Point
+            }
+        }
         _ => ComponentType::Math,
     }
 }
@@ -142,6 +145,13 @@ pub(crate) fn with_entries() -> bool {
     {
         false
     }
+}
+
+/// Whether a `<math>` written as a tuple of `n` entries holds them in
+/// cells of its own (ADR 0064 §1): one of three or more always (the math
+/// entries plan, step 3), a pair where [`with_entries`] says.
+pub(crate) fn holds_entries(n: usize) -> bool {
+    n >= 3 || (n == 2 && with_entries())
 }
 
 /// `f`, with every `<math>` written as a tuple loaded as a math holding

@@ -117,7 +117,13 @@ impl<'c> Stamp<'c> {
             }
             (at, Some(prop)) => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
-                let target = targets.first().copied().flatten();
+                // A prop that stands for an expression shows the expression
+                // where it holds one, as the build places it.
+                let target = targets
+                    .first()
+                    .copied()
+                    .flatten()
+                    .map(|n| self.expr_target(n).unwrap_or(n));
                 let held = target.map(|n| self.value_type(n));
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),

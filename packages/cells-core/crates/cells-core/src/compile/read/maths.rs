@@ -563,9 +563,9 @@ impl SourceReader<'_> {
         // The type that settles from its math text, not what it settled
         // as (a point, a tuple), is one expression; written as a tuple, its
         // entries, where a math holds them (ADR 0076 step 8).
-        let entries = crate::components::values::math::with_entries()
-            && component_type.resolve_prop("entries").is_some()
-            && expr::tuple_entries(mt.tokens()).is_some();
+        let entries = component_type.resolve_prop("entries").is_some()
+            && expr::tuple_entries(mt.tokens())
+                .is_some_and(|e| crate::components::values::math::holds_entries(e.len()));
         if matches!(component_type.def().settle, Some(Settle::FromMathText(_))) && !entries {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         }
