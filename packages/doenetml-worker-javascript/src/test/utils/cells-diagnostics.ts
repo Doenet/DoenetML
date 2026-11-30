@@ -178,6 +178,13 @@ function parserErrors(n: any, out: any[] = []): any[] {
     return out;
 }
 
+/** Whether DAST object `n` is `target` or holds it. */
+function contains(n: any, target: any): boolean {
+    if (n === target) return true;
+    if (!n || typeof n !== "object") return false;
+    return Object.values(n).some((v) => contains(v, target));
+}
+
 /** The name an element is given (`name="P"`), if one. */
 function elementName(n: any): string | undefined {
     if (n?.type !== "element") return undefined;
@@ -230,6 +237,25 @@ export class CellsDiagnostics {
 
     _gap(d: CellsDiagnostic, what = "diagnostic"): Error {
         return this.gap(`${what} \`${d.code}\`: ${d.message}`);
+    }
+
+    /** The gap a diagnostic at DAST node `node`, or at a reference in its
+     * attributes (`extend="$g[$n]"`), reports, if one: what the cells core
+     * does not support of that element. */
+    gapAt(node: number): Error | null {
+        const element = this._node(node);
+        if (!element) return null;
+        const inAttributes = (n: any) =>
+            Object.values(element.attributes ?? {}).some((a: any) =>
+                contains(a, n),
+            );
+        const d = this._list().find(
+            (d) =>
+                this._isGap(d) &&
+                (d.node === node ||
+                    (d.node !== undefined && inAttributes(this._node(d.node)))),
+        );
+        return d ? this._gap(d) : null;
     }
 
     /** Whether `d` says the cells core does not support what the document
