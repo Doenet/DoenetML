@@ -1045,7 +1045,8 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
             `<group name="g" hide="$g[1]"><boolean>false</boolean></group>`,
         ],
         // an input that starts from an index into a list that holds it
-        // reads only that entry
+        // reads only that entry, as the input is one entry whatever its
+        // value (a math is one value, option D)
         [
             "a mathInput prefilled with an index into a math list that holds it",
             `<mathList name="l">1 $mi</mathList><mathInput name="mi" prefill="$l[1]"/>`,
@@ -1061,6 +1062,10 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
         [
             "a matrixInput prefilled with an index into a math list that holds it",
             `<mathList name="l">1 $mi</mathList><matrixInput name="mi" prefill="$l[1]"/>`,
+        ],
+        [
+            "a textInput prefilled with an index into a text list that holds it",
+            `<textList name="l">a $ti</textList><textInput name="ti" prefill="$l[1]"/>`,
         ],
         [
             "a choiceInput preselecting an index into a number list that holds it",
@@ -1218,65 +1223,12 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             ["doenet-e0005 1:48-50"],
         ],
         // An entry may read an earlier entry of its own list (D79, #2685),
-        // but not one whose place it decides: past the end of a math list,
-        // whose entries before it may be lists, entry 9 is wherever the
-        // reference's own value puts it.
-        [
-            "D79",
-            "an index past the end of a math list as its own entry, after one that is not",
-            '<mathList name="m">1 $m[1] $m[9]</mathList>',
-            ["doenet-e0005 1:28-33"],
-        ],
+        // but not one whose place it decides.
         [
             "D79",
             "two entries of a number list, each reading the other",
             '<numberList name="l"><number>$l[2]</number><number>$l[1]</number></numberList>',
             ["doenet-e0005 1:30-35", "doenet-e0005 1:52-57"],
-        ],
-        [
-            "D79",
-            "a math in a math list reading an entry after it",
-            '<mathList name="l"><math>$l[2]</math><math>1</math></mathList>',
-            ["doenet-e0005 1:26-31"],
-        ],
-        [
-            "D79",
-            "an input's prefill from an entry of a math list after the input, which may be a list",
-            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
-            ["doenet-e0005 1:22-25", "doenet-e0005 1:68-73"],
-        ],
-        // A list with a child that may be a list (a `<sequence>`, a list,
-        // a reference to one) reads every child's value to find an entry
-        // that is a component when the document runs, so an index into it
-        // reads the whole list unless it surely names a piece of text
-        // (Doenet/DoenetML#2699 item 1). Found at load: else, past the end
-        // while the sequence was empty, the document stopped once the
-        // sequence grew.
-        [
-            "D79",
-            "a number in a number list reading the entry before it, beside a sequence",
-            '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
-            ["doenet-e0005 1:48-53"],
-        ],
-        [
-            "D79",
-            "a number in a number list reading the entry a sequence after it gives",
-            '<mathInput name="k" prefill="0"/><numberList name="l">1 <number>$l[3]</number> <sequence length="$k"/></numberList>',
-            ["doenet-e0005 1:65-70"],
-        ],
-        [
-            "D79",
-            "a number in a number list reading the entry before it, beside a reference to a list",
-            '<numberList name="l"><number>3</number><number>$l[1]+1</number>$o</numberList><numberList name="o">7 8</numberList>',
-            ["doenet-e0005 1:48-53"],
-        ],
-        // and one that merges math lists counts the items of each child's
-        // value
-        [
-            "D79",
-            "a number in a math list that merges math lists reading the entry before it",
-            '<mathList name="l" mergeMathLists><number>3</number><number>$l[1]+1</number></mathList>',
-            ["doenet-e0005 1:61-66"],
         ],
         [
             "5",
@@ -1543,10 +1495,26 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             "an answer's submitted response, in its award",
             '<answer name="a"><mathInput/><award><when>$a.submittedResponse=5</when></award></answer>',
         ],
+        // An input in a list is one entry whatever its value (a math is one
+        // value, option D), so an input may start from another entry of the
+        // list that holds it.
         [
             "6",
+            "an input's prefill from another entry of a math list holding it",
+            '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
+        ],
+        [
+            "D79",
             "an input's prefill from an entry of a math list before the input",
             '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[1]"/>',
+        ],
+        // A math is one entry whatever its value, so it decides where no
+        // entry is, and may read an entry after it (option D amends D79 item
+        // 2's "a `<math>` child reading an entry after it").
+        [
+            "D79",
+            "a math in a math list reading an entry after it",
+            '<mathList name="l"><math>$l[2]</math><math>1</math></mathList>',
         ],
         // An entry reads an earlier entry of its own list (D79, #2685), and
         // an entry past the end of a list whose entries are each one entry
@@ -1590,6 +1558,40 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             "D79",
             "two number lists, each reading an entry of the other",
             '<numberList name="a">1 $b[1]</numberList><numberList name="b">2 $a[1]</numberList>',
+        ],
+        [
+            "D79",
+            "an index past the end of a math list as its own entry, after one that is not",
+            '<mathList name="m">1 $m[1] $m[9]</mathList>',
+        ],
+        // A list places an entry by the counts of the children before it,
+        // which it reads, not their values (D79, Doenet/DoenetML#2699 item
+        // 3): beside a sequence or a reference to a list. A math is one
+        // entry.
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a sequence",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry a sequence after it gives",
+            '<mathInput name="k" prefill="0"/><numberList name="l">1 <number>$l[3]</number> <sequence length="$k"/></numberList>',
+        ],
+        [
+            "D79",
+            "a number in a number list reading the entry before it, beside a reference to a list",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number>$o</numberList><numberList name="o">7 8</numberList>',
+        ],
+        [
+            "D79",
+            "a number in a math list reading the entry before it",
+            '<mathList name="l"><number>3</number><number>$l[1]+1</number></mathList>',
+        ],
+        [
+            "D79",
+            "a math in a math list reading the entry before it, written as a sum",
+            '<mathList name="l"><math>3</math><math>$l[1]+1</math></mathList>',
         ],
         [
             "D79",
@@ -3547,29 +3549,9 @@ describe("An index into a list holding a list, decided at load @group2", async (
 
     const cycles: [string, string, string[]][] = [
         [
-            "a text in a text list reading the entry a sequence after it gives, while the sequence is empty (#2699 item 1)",
-            '<mathInput name="k" prefill="0"/><textList name="t">a <text>$t[3]</text> <sequence type="letters" length="$k"/></textList>',
-            ["doenet-e0005 1:61-66"],
-        ],
-        [
-            "a text in a text list reading the text before it, beside a sequence",
-            '<textList name="t"><text>a</text><text>$t[1]</text><sequence type="letters" length="2"/></textList>',
-            ["doenet-e0005 1:40-45"],
-        ],
-        [
             "a boolean in a boolean list reading itself, before a reference to a list",
             '<booleanList name="b">true <boolean>$b[2]</boolean> $o</booleanList><booleanList name="o">false</booleanList>',
             ["doenet-e0005 1:37-42"],
-        ],
-        [
-            "a number in a number list reading the entry before it, beside a sequence",
-            '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
-            ["doenet-e0005 1:48-53"],
-        ],
-        [
-            "a number in a number list reading the entry after a math, beside a sequence",
-            '<numberList name="l"><math>3</math> 4 <number>$l[2]+1</number><sequence length="2"/></numberList>',
-            ["doenet-e0005 1:47-52"],
         ],
         [
             "an index not written as a number, in an entry of its own list, reading the entry after it (the list places that entry only once the index is known)",
@@ -3581,11 +3563,6 @@ describe("An index into a list holding a list, decided at load @group2", async (
             '<textList name="o">a b</textList><textList name="l">$o[$n] 2</textList><number name="n">$l[2]</number>',
             ["doenet-e0005 1:56-58", "doenet-e0005 1:89-94"],
         ],
-        [
-            "a math input's prefill reading an entry of a text list holding a sequence, whose first entry reads the input",
-            '<textList name="t"><text>$mi</text> <sequence type="letters" length="2"/></textList><mathInput name="mi" prefill="$t[2]"/>',
-            ["doenet-e0005 1:26-29", "doenet-e0005 1:115-120"],
-        ],
     ];
     for (const [description, doenetML, expected] of cycles) {
         it(`${description} is an error at load`, async () => {
@@ -3596,6 +3573,26 @@ describe("An index into a list holding a list, decided at load @group2", async (
     }
 
     const notCycles: [string, string][] = [
+        // The list places an entry by the counts of the children before it,
+        // not their values, so an entry beside a list among the children
+        // reads that list's count and, for an entry of it, that entry alone
+        // (Doenet/DoenetML#2699 item 3).
+        [
+            "a text in a text list reading the entry a sequence after it gives, while the sequence is empty (#2699 items 1, 3)",
+            '<mathInput name="k" prefill="0"/><textList name="t">a <text>$t[3]</text> <sequence type="letters" length="$k"/></textList>',
+        ],
+        [
+            "a text in a text list reading the text before it, beside a sequence",
+            '<textList name="t"><text>a</text><text>$t[1]</text><sequence type="letters" length="2"/></textList>',
+        ],
+        [
+            "a number in a number list reading the entry before it, beside a sequence",
+            '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
+        ],
+        [
+            "a number in a number list reading the entry after a math, beside a sequence",
+            '<numberList name="l"><math>3</math> 4 <number>$l[2]+1</number><sequence length="2"/></numberList>',
+        ],
         [
             "a text in a text list reading a piece of text before it, beside a sequence (#2699 item 1)",
             '<mathInput name="k" prefill="0"/><textList name="t">a <text>$t[1]</text> <sequence type="letters" length="$k"/></textList>',
@@ -3640,4 +3637,20 @@ describe("An index into a list holding a list, decided at load @group2", async (
             expect(rest).eq("rest");
         });
     }
+    // An entry of a text list read as a math (a math input's prefill) is
+    // read through the maths of every entry, which the load check does not
+    // see (Doenet/DoenetML#2699, its comment's item 7): the cycle through
+    // the input is found when the document runs (D57). With a sequence
+    // among the children, the load check read the whole list before the
+    // list placed an entry by the counts of the children before it.
+    it("a math input's prefill reading an entry of a text list holding a sequence, whose first entry reads the input, is found when the document runs", async () => {
+        const { errors, rest } = await errorsAndRest(
+            '<textList name="t"><text>$mi</text> <sequence type="letters" length="2"/></textList><mathInput name="mi" prefill="$t[2]"/>',
+        );
+        expect(
+            errors.every((error: string) => error.startsWith("doenet-e0005")),
+        ).toBe(true);
+        expect(errors.length).toBeGreaterThan(0);
+        expect(rest).eq("rest");
+    });
 });

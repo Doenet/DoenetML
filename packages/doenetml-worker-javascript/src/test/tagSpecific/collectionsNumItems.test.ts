@@ -601,7 +601,7 @@ describe("A collection's own properties @group4", () => {
     });
 
     it("keeps an attribute documented as a property of a list, a tally or a sampler", async () => {
-        // An authored list's `maxNumber`, `unordered` and `mergeMathLists`,
+        // An authored list's `maxNumber` and `unordered`,
         // a `<tally>`'s `categories` (those that turned up), and the
         // distribution a sampler draws from (the expected `mean`). D41 leaves
         // the older properties of authored lists open.
@@ -611,14 +611,14 @@ describe("A collection's own properties @group4", () => {
 <tally name="t">a b a</tally>
 <sampleRandomNumbers name="srn" numSamples="2" from="1" to="3" type="uniform"/>
 <sampleMultivariateRandomNumber name="smv" type="hypergeometric" numInCategories="5 3 2" numDraws="4"/>
-<p name="p1">[$ml.maxNumber][$ml.unordered][$ml.mergeMathLists][$t.categories]</p>
+<p name="p1">[$ml.maxNumber][$ml.unordered][$t.categories]</p>
 <p name="p2">[$srn.mean][$srn.type][$srn.from][$smv.numTotal]</p>
 <p name="p3">[$srn.numSamples]</p>
 `,
             names: ["p1", "p2", "p3"],
         });
         expect(lists.texts).toEqual({
-            p1: "[3][true][false][a, b]",
+            p1: "[3][true][a, b]",
             p2: "[2][uniform][1][10]",
             p3: "[＿]",
         });

@@ -53,6 +53,22 @@ import {
     propertyDifferingOnlyInCase,
 } from "./nameCase";
 import { sequenceEntryComponentType } from "../sequence";
+import {
+    COUNT_PROPERTIES_NOT_ON_LIST,
+    writtenComponentType,
+} from "../listTypes";
+
+/**
+ * The reference `reference`, as written, with `numItems` in place of the
+ * count property `name` after a `<list>` (`$l.numComponents` →
+ * `$l.numItems`).
+ */
+function numItemsInPlaceOf(reference: string, name: string) {
+    const at = reference.lastIndexOf(`.${name}`);
+    return at < 0
+        ? reference
+        : `${reference.slice(0, at)}.numItems${reference.slice(at + name.length + 1)}`;
+}
 
 /** The collections built as composites, besides a `<select>`. */
 const COMPOSITE_COLLECTIONS = new Set([
@@ -61,6 +77,9 @@ const COMPOSITE_COLLECTIONS = new Set([
     "collect",
     "sort",
     "shuffle",
+    // a `<list>` of objects or content (one of values is made a typed list
+    // when the document loads, before this is read)
+    "list",
 ]);
 
 /**
@@ -207,12 +226,14 @@ export function collectionTagAsWritten(
         return undefined;
     }
     if (node.componentType !== "_copy") {
-        return collectionWritten(
+        const tag = collectionWritten(
             node.componentType,
             node,
             () => undefined,
             componentInfoObjects,
         );
+        // a typed list made from a `<list>` is written `<list>`
+        return tag === undefined ? undefined : writtenComponentType(node);
     }
     const ref = refOf(node);
     const copied = () => {
@@ -456,6 +477,7 @@ export function checkNamesAfterCollectionsAtLoad({
         if (
             collection !== "sort" &&
             collection !== "shuffle" &&
+            collection !== "list" &&
             allClasses[collection]?.listEntryComponentType === undefined
         ) {
             return false;
@@ -1237,7 +1259,17 @@ export function checkNamesAfterCollectionsAtLoad({
             componentsByIdx.get(nodeIdx) ?? copiesByCreatedIdx.get(nodeIdx);
         const path = fullPath.slice(at);
         const first = path[0];
-        if (isOwnProperty(collection, first.name)) {
+        // A `<list>` (made the typed list of its type) counts its items only
+        // with `numItems` (D46 part 1 item 10): a count property of the
+        // typed tags names nothing after it.
+        const writtenAs =
+            collectionNode?.componentType === collection
+                ? writtenComponentType(collectionNode)
+                : collection;
+        const countNotOnList =
+            writtenAs === "list" &&
+            COUNT_PROPERTIES_NOT_ON_LIST.includes(first.name);
+        if (!countNotOnList && isOwnProperty(collection, first.name)) {
             return;
         }
         if (
@@ -1260,24 +1292,32 @@ export function checkNamesAfterCollectionsAtLoad({
         );
         const args = {
             name: first.name,
-            component: collection,
-            kind: itemItself
-                ? "item"
-                : isItemName(nodeIdx, collection, first.name)
-                  ? "name"
-                  : "property",
-            suggestion:
-                withIndex(
-                    { ...ref, unresolvedPath: path },
-                    reference,
-                    sources,
-                    itemItself
-                        ? undefined
-                        : itemNameInOtherCase(nodeIdx, first.name),
-                    index,
-                    itemItself,
-                ) ?? reference,
+            // as written: `list` for a `<list>`
+            component: writtenAs,
+            kind: countNotOnList
+                ? "count"
+                : itemItself
+                  ? "item"
+                  : isItemName(nodeIdx, collection, first.name)
+                    ? "name"
+                    : "property",
+            suggestion: countNotOnList
+                ? numItemsInPlaceOf(reference, first.name)
+                : (withIndex(
+                      { ...ref, unresolvedPath: path },
+                      reference,
+                      sources,
+                      itemItself
+                          ? undefined
+                          : itemNameInOtherCase(nodeIdx, first.name),
+                      index,
+                      itemItself,
+                  ) ?? reference),
         };
+        // After a `<list>`, a new tag, it is an error (D75: the DoenetML
+        // proves it gives nothing); after the typed tags, a warning for now.
+        // It names nothing (a blank, or a missing tag) either way.
+        const onList = writtenAs === "list";
         const isTag =
             !inReferences &&
             (component.doenetAttributes?.forList !== undefined ||
@@ -1290,7 +1330,11 @@ export function checkNamesAfterCollectionsAtLoad({
             // copy is made (`Copy.js`)
             component.doenetAttributes = {
                 ...component.doenetAttributes,
-                typeChangeAtLoad: { code: "doenet-w0200", args },
+                typeChangeAtLoad: {
+                    code: "doenet-w0200",
+                    args,
+                    ...(onList && { error: true }),
+                },
             };
             found.push({ component, collection: collectionNode });
             return;
@@ -1299,7 +1343,7 @@ export function checkNamesAfterCollectionsAtLoad({
             component,
             collection: collectionNode,
             diagnostic: codedDiagnostic({
-                type: "warning",
+                type: onList ? "error" : "warning",
                 // written out, as `lint:i18n` reads the code beside `code:`
                 code: "doenet-w0200",
                 args: { ...args, reference },

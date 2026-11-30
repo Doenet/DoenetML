@@ -37,6 +37,7 @@ import Text from "./components/Text";
 import TextList from "./components/TextList";
 import RandomizedTextList from "./components/RandomizedTextList";
 import MathList from "./components/MathList";
+import List from "./components/List";
 import TupleList from "./components/TupleList";
 import NumberList from "./components/NumberList";
 import P from "./components/P";
@@ -267,6 +268,7 @@ const componentTypeArray = [
     BooleanList,
     MathComponent,
     MathList,
+    List,
     TupleList,
     NumberList,
     Copy,

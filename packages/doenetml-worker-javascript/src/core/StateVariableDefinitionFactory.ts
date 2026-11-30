@@ -931,6 +931,24 @@ function shadowInverseDefinition(
 }
 
 function shadowReturnArrayDependenciesByKey(this: any, { arrayKeys }: any) {
+    // An array marked `shadowReadsWholeArray` is read whole from the target,
+    // in one dependency, rather than entry by entry: a list's per-entry
+    // settings (`entryDisplaySettings`), which a shadow of the list reads
+    // whole, would otherwise make an entry of the target for each of its
+    // entries.
+    if (this.shadowReadsWholeArray && !this.shadowOverrideVarName) {
+        return {
+            globalDependencies: {
+                targetArray: {
+                    dependencyType: "stateVariable",
+                    componentIdx: this.shadowOfComponentIdx,
+                    variableName: this.shadowVarName,
+                },
+            },
+            dependenciesByKey: {},
+        };
+    }
+
     let dependenciesByKey: Record<string, any> = {};
 
     for (let key of arrayKeys) {
@@ -964,6 +982,16 @@ function shadowArrayDefinitionByKey(
 ) {
     const varName = this.shadowVarName;
     let newEntries: Record<string, any> = {};
+
+    if (this.shadowReadsWholeArray && !this.shadowOverrideVarName) {
+        const targetArray = globalDependencyValues.targetArray;
+        for (let arrayKey of arrayKeys) {
+            newEntries[arrayKey] = Array.isArray(targetArray)
+                ? targetArray[Number(arrayKey)]
+                : this.defaultValueByArrayKey?.(arrayKey);
+        }
+        return { setValue: { [varName]: newEntries } };
+    }
 
     for (let arrayKey of arrayKeys) {
         if ("targetVariable" in dependencyValuesByKey[arrayKey]) {

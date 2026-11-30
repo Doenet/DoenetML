@@ -404,6 +404,8 @@ const HOLD_WRITTEN_CONTENT = new Set([
     "repeatForSequence",
     "sort",
     "shuffle",
+    // a `<list>` of objects or content
+    "list",
 ]);
 
 /**

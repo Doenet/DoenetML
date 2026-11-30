@@ -507,6 +507,10 @@ export type MessageKey =
     | "counted-boolean-compared-with-number"
     | "text-ordered-against-number"
     | "list-brackets-unmatched"
+    | "list-math-pieces-read-as-products"
+    | "list-math-child-with-commas"
+    | "list-type-unknown"
+    | "list-math-tuples-in-graph"
     | "list-reference-joins-entry"
     | "extend-attribute-changes-content"
     | "extend-children-change-content"
@@ -532,6 +536,8 @@ export type MessageKey =
     | "attribute-not-a-number"
     | "children-invalid-attribute-format"
     | "children-invalid"
+    | "list-item-in-list"
+    | "list-item-type-unknown"
     | "attribute-value-invalid-using-default"
     | "attribute-value-invalid-ignoring"
     | "doenetml-version-not-found"
@@ -1242,6 +1248,10 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "counted-boolean-compared-with-number",
     "text-ordered-against-number",
     "list-brackets-unmatched",
+    "list-math-pieces-read-as-products",
+    "list-math-child-with-commas",
+    "list-type-unknown",
+    "list-math-tuples-in-graph",
     "list-reference-joins-entry",
     "extend-attribute-changes-content",
     "extend-children-change-content",
@@ -1267,6 +1277,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attribute-not-a-number",
     "children-invalid-attribute-format",
     "children-invalid",
+    "list-item-in-list",
+    "list-item-type-unknown",
     "attribute-value-invalid-using-default",
     "attribute-value-invalid-ignoring",
     "doenetml-version-not-found",

@@ -99,6 +99,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-i0059": "list-reference-joins-entry",
     "doenet-i0060": "action-target-not-shown",
     "doenet-i0061": "type-change-property-not-one-value",
+    "doenet-i0062": "list-math-pieces-read-as-products",
+    "doenet-i0063": "list-math-tuples-in-graph",
 
     "doenet-w0001": "line-points-undetermined-dimensions",
     "doenet-w0002": "line-points-too-few-dimensions",
@@ -309,6 +311,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0209": "answer-label-not-on-input",
     "doenet-w0210": "choice-reference-in-choice-input",
     "doenet-w0211": "action-target-not-a-component",
+    "doenet-w0212": "list-item-in-list",
+    "doenet-w0213": "list-item-type-unknown",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
@@ -407,6 +411,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0095": "reference-index-into-branches",
     "doenet-e0096": "update-value-type-disagrees-with-target",
     "doenet-e0097": "update-value-targets-of-several-types",
+    "doenet-e0098": "list-math-child-with-commas",
+    "doenet-e0099": "list-type-unknown",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

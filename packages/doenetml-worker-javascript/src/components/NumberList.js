@@ -42,14 +42,4 @@ export default class NumberList extends AuthoredValueList {
     static parseTextPiece(text) {
         return plainComplex(numberFromString(text));
     }
-
-    // A single math child whose value is a list (`1, 2, 3`) is one entry
-    // per item.
-    static mergesMathChild({ sources }) {
-        return (
-            sources.length === 1 &&
-            typeof sources[0] !== "string" &&
-            sources[0].componentType === "math"
-        );
-    }
 }

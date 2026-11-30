@@ -140,6 +140,7 @@ export default {
     li: { title: "li" },
     line: { title: "line" },
     lineSegment: { title: "lineSegment" },
+    list: { title: "list" },
     lorem: { title: "lorem" },
     lq: { title: "lq" },
     lsq: { title: "lsq" },

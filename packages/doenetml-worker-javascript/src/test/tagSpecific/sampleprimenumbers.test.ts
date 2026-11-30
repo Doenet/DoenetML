@@ -227,7 +227,7 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
 
     <mathInput prefill="180" name="numSamples2"/>
     <mathInput prefill="7, 19, 29, 37, 47" name="exclude"/>
-    <mathList name="ml_exclude">$exclude</mathList>
+    <mathList name="ml_exclude">$exclude.list</mathList>
     <p>
     <samplePrimeNumbers name="sample2" exclude="$ml_exclude" to="50" numSamples="$numSamples2" />
     </p>
