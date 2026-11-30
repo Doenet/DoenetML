@@ -10,7 +10,10 @@ import { gatherDescendants } from "../../utils/descendants";
 import { LIST_ENTRY_ARRAY_PREFIX } from "../../utils/listEntryReference";
 import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
 import { isWrapperOfSeveral } from "../../utils/wrappers";
-import { listIsWrittenInBrackets } from "../../utils/math";
+import {
+    compositesParametersOf,
+    listIsWrittenInBrackets,
+} from "../../utils/math";
 
 export class ChildDependency extends Dependency {
     static dependencyType = "child";
@@ -998,9 +1001,7 @@ export class ChildDependency extends Dependency {
         if (comp.replacementOf?.componentType !== "_copy") {
             return listIsWrittenInBrackets(listParent, comp);
         }
-        return Boolean(
-            listParent?.sharedParameters?.compositesMustHaveAReplacement,
-        );
+        return compositesParametersOf(listParent).mustHaveAReplacement;
     }
 
     /**
@@ -1021,7 +1022,7 @@ export class ChildDependency extends Dependency {
     }) {
         const listParent = this.dependencyHandler._components[comp.parentIdx];
         const componentType =
-            listParent?.sharedParameters?.compositesDefaultReplacementType ??
+            compositesParametersOf(listParent).defaultReplacementType ??
             presented.componentType;
         const blank = comp.constructor.listBlankEntryStateValues(componentType);
         // `emptyList`: the blank stands for a list with no entries, which a

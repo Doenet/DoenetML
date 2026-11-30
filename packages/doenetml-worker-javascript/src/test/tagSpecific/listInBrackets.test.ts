@@ -560,6 +560,87 @@ describe("A list in brackets @group3", async () => {
         expect(await xs("R")).eqls([1, 2, 7]);
     });
 
+    it("in a repeat, a group and a conditionalContent, as anywhere", async () => {
+        // Their content is made as shadows, which inherit no
+        // `compositesMustHaveAReplacement`; a math there still reads an
+        // empty list as no items.
+        const doenetML = `
+    <list name="e" />
+    <mathList name="l">1 2</mathList>
+    <boolean name="b">true</boolean>
+    <repeat name="r" for="3 4" valueName="v">
+      <math name="A">($e, $v)</math>
+      <math name="S">{$e}</math>
+      <math name="W">(<sequence length="0" />, $v)</math>
+      <point name="P">($e, $v)</point>
+      <point name="Q">($l, $v)</point>
+    </repeat>
+    <group name="g">
+      <math name="A">($e, 7)</math>
+      <point name="P">($e, 7)</point>
+      <point name="B">($e)</point>
+    </group>
+    <conditionalContent name="c" condition="$b">
+      <math name="A">($e, 7)</math>
+      <point name="P">($e, 7)</point>
+    </conditionalContent>
+    <math name="cA">$c.A</math>
+    <math name="cP">$c.P</math>
+    `;
+        const { core, resolvePathToNodeIdx, diagnostics } =
+            await load(doenetML);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        expect((await sv("r[1].A")).value.tree).eq(3);
+        expect((await sv("r[2].A")).value.tree).eq(4);
+        expect((await sv("r[1].S")).value.tree).eqls(["set"]);
+        expect((await sv("r[1].W")).value.tree).eq(3);
+        expect((await sv("r[2].P")).xs.map((x: any) => x.tree)).eqls([4]);
+        expect((await sv("r[1].Q")).xs.map((x: any) => x.tree)).eqls([1, 2, 3]);
+        expect((await sv("g.A")).value.tree).eq(7);
+        expect((await sv("g.P")).xs.map((x: any) => x.tree)).eqls([7]);
+        expect((await sv("g.B")).xs.map((x: any) => x.tree)).eqls(["＿"]);
+        expect((await sv("cA")).value.tree).eq(7);
+        expect((await sv("cP")).value.tree).eq(7);
+        expect(emptyListInfos(diagnostics, doenetML)).eqls(["$e"]);
+    });
+
+    it("a list's entry whose value is a list is one coordinate", async () => {
+        // `$k` is one entry of `l` (D81), so `($l)` has two coordinates, as
+        // `($k, 3)` written out does; the math's own value merges them.
+        const { core, resolvePathToNodeIdx } = await load(`
+    <math name="k">1, 2</math>
+    <list name="l">$k <math>3</math></list>
+    <graph>
+      <point name="P">($l)</point>
+      <point name="Q">($l, 7)</point>
+    </graph>
+    <point name="W">($k, 3)</point>
+    `);
+        async function xs(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[
+                await resolvePathToNodeIdx(name)
+            ].stateValues.xs.map((x: any) => x.tree);
+        }
+        expect(await xs("P")).eqls(await xs("W"));
+        expect(await xs("P")).eqls([["list", 1, 2], 3]);
+        expect(await xs("Q")).eqls([["list", 1, 2], 3, 7]);
+
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("P"),
+            x: 8,
+            y: 9,
+            core,
+        });
+        expect(await xs("P")).eqls([8, 9]);
+        expect(await xs("Q")).eqls([8, 9, 7]);
+    });
+
     it("an input bound to the math types over the value it shows (INT-1)", async () => {
         // The math shows its value with the empty list taken out; typing
         // over it writes back as typing over `(＿, x)` did before.

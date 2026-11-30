@@ -5,7 +5,7 @@ import {
     expandCompositeOfDefiningChildren,
     replaceCompositeChildren,
 } from "./CompositeExpander";
-import { listIsWrittenInBrackets } from "../utils/math";
+import { compositesParametersOf, listIsWrittenInBrackets } from "../utils/math";
 
 /**
  * Resolves a parent's defining children into matched, adapted, ordered
@@ -705,7 +705,7 @@ async function activeIndicesOfExpandedChildren({
             if (
                 span === 0 &&
                 (child.replacementOf?.componentType === "_copy"
-                    ? component.sharedParameters?.compositesMustHaveAReplacement
+                    ? compositesParametersOf(component).mustHaveAReplacement
                     : listIsWrittenInBrackets(component, child))
             ) {
                 // the blank child of `ChildDependency.listMustHaveAnEntry`

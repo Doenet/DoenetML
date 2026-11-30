@@ -1150,6 +1150,14 @@ export default class AuthoredValueList extends ValueListComponent {
                                 dependencyType: "child",
                                 childGroups: componentGroups,
                                 variableNames: ["value"],
+                                // an item of a coordinate that is one list
+                                // (`listContent`) is that list's entry
+                                ...(source.component === undefined
+                                    ? {}
+                                    : {
+                                          variableNames: ["value", "listItems"],
+                                          variablesOptional: true,
+                                      }),
                                 ...entryChildIndices(source),
                             },
                         };
@@ -1179,9 +1187,12 @@ export default class AuthoredValueList extends ValueListComponent {
                         ? undefined
                         : source?.component === undefined
                           ? sourceValue
-                          : isMathList(sourceValue)
-                            ? sourceValue.get_component(source.component)
-                            : undefined;
+                          : componentOfSource({
+                                source,
+                                sourceValue,
+                                dependencyValues:
+                                    dependencyValuesByKey[arrayKey],
+                            });
                     entries[arrayKey] =
                         entries[arrayKey] === undefined
                             ? blankValue(kind)
@@ -1242,10 +1253,15 @@ export default class AuthoredValueList extends ValueListComponent {
                                     globalDependencyValues.compositeTextPieceWrites,
                                 entryType,
                             });
+                            const listItems =
+                                dependencyValuesByKey[arrayKey]?.child?.[0]
+                                    ?.stateValues.listItems;
                             items = workspace.itemsOfSources[sourceKey] =
-                                current.tree
-                                    .slice(1)
-                                    .map((tree) => me.fromAst(tree));
+                                listItems?.length === source.nComponents
+                                    ? [...listItems]
+                                    : current.tree
+                                          .slice(1)
+                                          .map((tree) => me.fromAst(tree));
                         }
                         items[source.component] =
                             convertValueToMathExpression(value);
@@ -2402,6 +2418,22 @@ export function isMathList(value) {
  * dependencies: the piece of text, the child, or the entry of the shadowed
  * array. For an item of a list, the whole list.
  */
+/**
+ * Item `source.component` of a source that gives several entries: entry
+ * `component` of the list that a coordinate is (`listItems`), whose own value
+ * may be a list (`1, 2`) that the math's value merges with the others, or else
+ * item `component` of the source's value, a list.
+ */
+function componentOfSource({ source, sourceValue, dependencyValues }) {
+    const listItems = dependencyValues?.child?.[0]?.stateValues.listItems;
+    if (listItems?.length === source.nComponents) {
+        return listItems[source.component];
+    }
+    return isMathList(sourceValue)
+        ? sourceValue.get_component(source.component)
+        : undefined;
+}
+
 export function entrySourceValue({
     source,
     dependencyValues,

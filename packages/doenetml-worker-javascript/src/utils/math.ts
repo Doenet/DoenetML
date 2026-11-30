@@ -923,6 +923,36 @@ export function withEmptyListsRestored(
 const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
 
 /**
+ * Whether the composites among `parent`'s children must make something
+ * there (`compositesMustHaveAReplacement`), and of what type. A parent made
+ * as a shadow (in an iteration of a `<repeat>`, a `<group>`, a case of a
+ * `<conditionalContent>`) inherits no such parameter (`ComponentBuilder`),
+ * yet a `<math>` or `<boolean>` there reads its children as it does
+ * anywhere (D82: `<repeat><math>($l, 7)</math></repeat>` of an empty `l` is
+ * `7`), as a copy among its children makes what it makes anywhere
+ * (`Copy.js`). So a class whose composites stand in as maths says so itself.
+ */
+export function compositesParametersOf(parent: any): {
+    mustHaveAReplacement: boolean;
+    defaultReplacementType: string | undefined;
+} {
+    const parentClass = parent?.constructor;
+    if (
+        parentClass?.descendantCompositesMustHaveAReplacement === true &&
+        parentClass.descendantCompositesDefaultReplacementType === "math"
+    ) {
+        return { mustHaveAReplacement: true, defaultReplacementType: "math" };
+    }
+    return {
+        mustHaveAReplacement: Boolean(
+            parent?.sharedParameters?.compositesMustHaveAReplacement,
+        ),
+        defaultReplacementType:
+            parent?.sharedParameters?.compositesDefaultReplacementType,
+    };
+}
+
+/**
  * Whether `child`, a list written directly among the children of `parent`
  * (`<math>{<sequence length="$n"/>}</math>`, not a reference), stands
  * between brackets or commas: the text just before it ends with `(`, `[`,
@@ -941,10 +971,9 @@ const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
  * such a child as no items, and a `<boolean>`, where it is a blank.
  */
 export function listIsWrittenInBrackets(parent: any, child: any): boolean {
-    if (
-        !parent?.sharedParameters?.compositesMustHaveAReplacement ||
-        parent.sharedParameters.compositesDefaultReplacementType !== "math"
-    ) {
+    const { mustHaveAReplacement, defaultReplacementType } =
+        compositesParametersOf(parent);
+    if (!mustHaveAReplacement || defaultReplacementType !== "math") {
         return false;
     }
     const children: any[] = parent.activeChildren ?? [];
