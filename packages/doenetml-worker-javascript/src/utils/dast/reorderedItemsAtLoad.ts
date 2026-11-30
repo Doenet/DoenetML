@@ -675,11 +675,14 @@ export function itemReader({
             return UNKNOWN;
         }
         // A reference to a tag that gives a value of its own, as an input
-        // does (`$m` of a `<mathInput>` is its math), is that value.
+        // does (`$m` of a `<mathInput>` is its math), is that value, also
+        // when the tag is made with `extend` or `copy` (`<slider name="s2"
+        // extend="$s"/>`), which says its tag.
         const targetType = referentType(ref.nodeIdx);
         if (
             targetType !== undefined &&
-            node.componentType !== "_copy" &&
+            (node.componentType !== "_copy" ||
+                node.attributes?._createComponentOfType !== undefined) &&
             !isComposite(targetType) &&
             allClasses[targetType]?.listEntryComponentType === undefined
         ) {
