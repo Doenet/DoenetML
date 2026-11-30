@@ -974,10 +974,14 @@ export async function normalizedDastToSerializedComponents(
     // A property holding a list given to a function call (`$$f($P.xs)`)
     // gives its items as the arguments (D81). After the `<list>`s are
     // typed, which the types of properties read.
-    spreadListArgumentsAtLoad({
-        serializedComponents: expandedRoot,
-        componentInfoObjects,
-    });
+    // A list whose items a function doesn't take is a type mix there (D47).
+    diagnostics.push(
+        ...spreadListArgumentsAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+            sources: normalized_root.sources,
+        }),
+    );
 
     // An `<answer>`'s sugar decides from its awards' children whether it
     // needs an input, so an `<award copy>` is first given the children it

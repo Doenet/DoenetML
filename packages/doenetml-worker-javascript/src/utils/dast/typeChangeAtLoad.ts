@@ -2127,13 +2127,17 @@ export function checkTypeChangesAtLoad({
                     // list's first entry when `$x` is a group (`$g[1]`), an
                     // item (`$r[1][1]`), or a `<conditionalContent>` or a
                     // `<select>` holding it in a case or its one pick, which
-                    // an index reaches into (`$cc[1]`, D72)
+                    // an index reaches into (`$cc[1]`, D72); and of a
+                    // `<list>` of components (`<atom>`s), whose index picks
+                    // an item as a list of values' does (COLL-1)
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
                             (notOne.reason === "numToSelect" ||
                                 (notOne.reason === "anyNumber" &&
-                                    HOLD_ANY_NUMBER.has(tag)))) ||
+                                    HOLD_ANY_NUMBER.has(tag)) ||
+                                (notOne.reason === "count" &&
+                                    tag === "list"))) ||
                         (notOne.reason === "count" &&
                             notOne.part === "entries" &&
                             (!direct ||

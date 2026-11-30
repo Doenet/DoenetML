@@ -679,6 +679,65 @@ describe("AutoCompleter", () => {
         expect(diagnostics).toMatchInlineSnapshot("[]");
     });
 
+    it("reports a `<list>` type naming no type of list as the core's error, not a warning", async () => {
+        const violations = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    doenetSchema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.severity, d.message, d.range]);
+        const allowed =
+            '"math", "number", "text", "boolean", "point", "vector", "interval"';
+        // as the core's `doenet-e0099`, at the attribute, with its args
+        expect(await violations(`<list type="banana">1 2</list>`)).toEqual([
+            [
+                "doenet-e0099",
+                1,
+                `\`type="banana"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}. It is ignored, and the list's type is decided from what it holds.`,
+                {
+                    start: { line: 0, character: 6 },
+                    end: { line: 0, character: 19 },
+                },
+            ],
+        ]);
+        const [diagnostic] = await new AutoCompleter(
+            `<list type="banana">1 2</list>`,
+            doenetSchema.elements,
+        ).getSchemaViolations();
+        expect(diagnostic.data).toEqual({ args: { type: "banana", allowed } });
+        // a name matched exactly: spaces around it name no type
+        expect(
+            (await violations(`<list type=" math ">1</list>`)).map(
+                ([code]) => code,
+            ),
+        ).toEqual(["doenet-e0099"]);
+        // each type a list may be, with none
+        for (const type of [
+            "math",
+            "number",
+            "text",
+            "boolean",
+            "point",
+            "vector",
+            "interval",
+        ]) {
+            expect(await violations(`<list type="${type}">1</list>`)).toEqual(
+                [],
+            );
+        }
+        // the core's other diagnostics of `type`, not this one: a value in
+        // another case (`doenet-w0197`), a reference (`doenet-e0090`), no
+        // value (`doenet-e0072`)
+        expect(await violations(`<list type="Math">1</list>`)).toEqual([]);
+        expect(await violations(`<list type="$t">1</list>`)).toEqual([]);
+        expect(await violations(`<list type>1</list>`)).toEqual([]);
+        // another tag's enumerated attribute is still `doenet-w0116`
+        expect(
+            (await violations(`<p hide="maybe">hi</p>`)).map(([code]) => code),
+        ).toEqual(["doenet-w0116"]);
+    });
+
     describe("childContextHelp alias-aware validation (#1174, #1092)", () => {
         // Schema with the same `<matrix>` / `<row>` / `<matrixRow>` shape as
         // the runtime: `<row>` inside `<matrix>` is the `matrixRow` alias,

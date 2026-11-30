@@ -1188,6 +1188,12 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   tag, $componentType the value tag's, $standsInAs the tags it is read as
 #   (with $standsInAsCount their number), and $property a property of it
 #   that gives what is meant (`slope`), or `none`.
+# - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
+#   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
+#   components that are not values a function takes, neither as themselves
+#   nor through what they stand in as ($itemType, their tag, such as
+#   `circle`, or `content` for content such as `<p>`s or a `<group>` of
+#   several). The argument is a blank.
 # The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
 # DoenetML, so they stay in English.
 boolean-number-mix = { $reason ->
@@ -1240,6 +1246,10 @@ boolean-number-mix = { $reason ->
                *[other] To use its { $property }, write `{ $source }.{ $property }`.
             }
         }
+        [functionGivenNotValues] { $itemType ->
+            [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here.
+           *[other] `{ $source }` holds `<{ $itemType }>`s, which aren't values, so a function can't take them as arguments, and it is a blank here.
+        } To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
        *[numberAsBoolean] { $form ->
             [tag] This `{ $source }` is a number, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.
             [list] `{ $source }` holds numbers, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] != 0`.
@@ -1339,6 +1349,15 @@ list-in-brackets-empty = { $hasReference ->
         [yes] , as `{"{"}{ $reference }{"}"}`
        *[other] {""}
     }.
+
+# An info (#2713 item 7): a list of texts shows its entries separated by
+# commas, so an entry whose text holds a comma ($entry, the entry's text, such
+# as `red, green`) reads as several when the list is shown: `red, green` and
+# `blue` show as `red, green, blue`. Each entry is still one text. A separator
+# for such lists is to be chosen later, so for now it is an info, and it goes
+# away once no entry holds a comma. $component is the tag the list was written
+# as (`list`, `textList`, `sort`), which is DoenetML and stays in English.
+list-text-entry-holds-comma = The entry `{ $entry }` of this `<{ $component }>` holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
 
 # An editor hint, not a run-time diagnostic: in a list separated by spaces
 # (`<mathList>`, `<textList>` and the other list tags), a reference written

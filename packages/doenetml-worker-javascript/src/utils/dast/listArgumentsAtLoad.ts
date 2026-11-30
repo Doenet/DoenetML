@@ -7,6 +7,13 @@
  * holding several values (`$P.xs`), which is a list too (D46 part 1 item 3:
  * `<list extend="$P.xs"/>` is a list).
  *
+ * A one-shown-thing (a `<conditionalContent>`, or a `<select>` or other
+ * chooser written to pick one) stands for what it shows (COLL-1, D72), so it
+ * is given as the reference too, as `<evaluate input="$cc">` reads it: a list
+ * shown gives its items, one value is one argument, and nothing shown (no
+ * case, or an empty one, D73) gives none. Which it shows can change as the
+ * document runs; the `<mathList>` reads it then.
+ *
  * Anything else is one argument: a math, even one whose value is a list
  * (`$$f($m)`, a math is one value), an entry (`$$f($l[1])`), a property of
  * one value (`$$f($P.x)`), a `<group>` (a wrapper, not a list, COLL-3).
@@ -18,6 +25,14 @@
  * typed: an argument naming a list is given as the reference, unwrapped, so
  * the `<mathList>` holds the list's items.
  *
+ * A list whose items aren't values a function takes (`<circle>`s, `<p>`s,
+ * a `<group>` of several: what the `<mathList>` takes neither as itself nor
+ * through an adapter, D69) is a type mix (D47, D81 item 5): the argument is a
+ * blank, with `doenet-w0203`, given as a function call's argument
+ * (`$$f($cl)`) or in an `<evaluate>`'s `input` (`input="$cl"`). A list of
+ * objects that stand in as a math (`<atom>`s, `<point>`s, `<line>`s) gives
+ * their maths, as one of them does (`$$f($a)`).
+ *
  * Runs after `decideListTypesAtLoad`, before the sugar.
  */
 import type { SerializedComponent } from "./types";
@@ -26,8 +41,17 @@ import { documentReferents } from "./valueReferences";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import { unwrapSource } from "./convertNormalizedDast";
 import { allComponents } from "./copiedAwards";
-import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
+import {
+    collectionTagAsWritten,
+    isOnePickChooserWritten,
+} from "./namesAfterCollectionsAtLoad";
+import { literalText } from "./choiceErrorsAtLoad";
 import { LIST_TYPES } from "../listTypes";
+import type { DiagnosticRecord } from "@doenet/utils";
+import { codedDiagnostic } from "../diagnostics";
+import { itemReader } from "./reorderedItemsAtLoad";
+import { kindOfComponentType } from "../componentKinds";
+import { doenetMLReferenceAsWritten } from "../sourceLocation";
 
 /**
  * Give each argument of a function call in `serializedComponents` that is
@@ -37,21 +61,37 @@ import { LIST_TYPES } from "../listTypes";
 export function spreadListArgumentsAtLoad({
     serializedComponents,
     componentInfoObjects,
+    sources,
 }: {
     serializedComponents: (SerializedComponent | string)[];
     componentInfoObjects: ComponentInfoObjects;
-}) {
-    const marked = allComponents(serializedComponents).filter(
+    sources?: readonly string[];
+}): DiagnosticRecord[] {
+    const evaluates = allComponents(serializedComponents).filter(
         (component) =>
             component.componentType === "evaluate" &&
-            inputOf(component)?.children.some(
+            inputOf(component) !== undefined,
+    );
+    const marked = evaluates.filter((component) =>
+        inputOf(component)!.children.some(
+            (child) =>
+                typeof child === "object" &&
+                child.doenetAttributes?.functionCallArgument === true,
+        ),
+    );
+    const diagnostics: DiagnosticRecord[] = [];
+    // only references in an input may name a list
+    if (
+        !evaluates.some((evaluate) =>
+            inputOf(evaluate)!.children.some(
                 (child) =>
                     typeof child === "object" &&
-                    child.doenetAttributes?.functionCallArgument === true,
+                    (child.componentType === "_copy" ||
+                        child.doenetAttributes?.functionCallArgument === true),
             ),
-    );
-    if (marked.length === 0) {
-        return;
+        )
+    ) {
+        return diagnostics;
     }
 
     const referents = documentReferents({
@@ -66,9 +106,10 @@ export function spreadListArgumentsAtLoad({
 
     /**
      * Whether `copy`, a reference, names a list: a collection (COLL-1), or
-     * a property holding several values, or a list as one value.
+     * a property holding several values, or a list as one value; or, unless
+     * `orShowsOne` is false, a one-shown-thing (D72).
      */
-    function namesList(copy: SerializedComponent) {
+    function namesList(copy: SerializedComponent, orShowsOne = true) {
         const ref: any = copy.extending
             ? unwrapSource(copy.extending as any)
             : undefined;
@@ -82,7 +123,8 @@ export function spreadListArgumentsAtLoad({
                     copy,
                     componentAt,
                     componentInfoObjects,
-                ) !== undefined
+                ) !== undefined ||
+                (orShowsOne && showsOne(componentAt(ref.nodeIdx)))
             );
         }
         if (
@@ -123,6 +165,42 @@ export function spreadListArgumentsAtLoad({
         );
     }
 
+    /**
+     * Whether `node` is a one-shown-thing (D72): a `<conditionalContent>`,
+     * or a chooser written to pick one, or a reference with nothing after
+     * the name to one.
+     */
+    function showsOne(
+        node: SerializedComponent | undefined,
+        seen: Set<number> = new Set(),
+    ): boolean {
+        if (node === undefined || seen.has(node.componentIdx)) {
+            return false;
+        }
+        seen.add(node.componentIdx);
+        if (node.componentType !== "_copy") {
+            return (
+                node.componentType === "conditionalContent" ||
+                isOnePickChooserWritten(node, componentInfoObjects)
+            );
+        }
+        const ref: any = node.extending
+            ? unwrapSource(node.extending as any)
+            : undefined;
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            (ref.unresolvedPath ?? []).length > 0 ||
+            // a copy of a chooser may pick more than one (`numToSelect`)
+            node.attributes?._createComponentOfType === undefined ||
+            literalText(node.attributes._createComponentOfType) !==
+                "conditionalContent"
+        ) {
+            return false;
+        }
+        return showsOne(componentAt(ref.nodeIdx), seen);
+    }
+
     for (const evaluate of marked) {
         const input = inputOf(evaluate)!;
         input.children = input.children.map((child) => {
@@ -140,6 +218,116 @@ export function spreadListArgumentsAtLoad({
                 : child;
         });
     }
+
+    const reader = itemReader({ componentInfoObjects, referents });
+    const allClasses = componentInfoObjects.allComponentClasses as Record<
+        string,
+        any
+    >;
+    const mathListClass = allClasses.mathList;
+    const inherits = (type: string, base: string) =>
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: type,
+            baseComponentType: base,
+        });
+    /**
+     * Whether the `<mathList>` of an input takes a component of
+     * `componentType`, as itself or through an adapter (D69), as its child
+     * groups match it (`ChildMatcher`).
+     */
+    function takes(componentType: string) {
+        const takesAs = (type: string) =>
+            (mathListClass.childGroups ?? []).some((group: any) =>
+                group.componentTypes.some((base: string) =>
+                    inherits(type, base),
+                ),
+            );
+        if (takesAs(componentType)) {
+            return true;
+        }
+        const childClass = allClasses[componentType];
+        for (let n = 0; n < (childClass?.numAdapters ?? 0); n++) {
+            const adapterType = childClass.getAdapterComponentType(
+                n,
+                componentInfoObjects.publicStateVariableInfo,
+            );
+            if (adapterType && takesAs(adapterType)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A list whose items a function doesn't take (see above).
+    for (const evaluate of evaluates) {
+        for (const child of inputOf(evaluate)!.children) {
+            if (
+                typeof child !== "object" ||
+                child.componentType !== "_copy" ||
+                // what a one-shown-thing shows is its own: a `<group>` of
+                // several shown spreads, as in `input="$cc"`
+                !namesList(child, false)
+            ) {
+                continue;
+            }
+            const { items, unknown } = reader.itemsOf(child, new Set());
+            if (unknown) {
+                continue;
+            }
+            const notTaken = items.find((item) =>
+                item.kind === "several"
+                    ? true
+                    : allClasses[item.tag] !== undefined && !takes(item.tag),
+            );
+            if (notTaken === undefined) {
+                continue;
+            }
+            const ref: any = unwrapSource(child.extending as any);
+            const source = doenetMLReferenceAsWritten(
+                ref?.originalPath,
+                sources,
+            );
+            const itemType =
+                notTaken.kind === "several" ||
+                kindOfComponentType(notTaken.tag, componentInfoObjects)
+                    ?.kind === "content"
+                    ? "content"
+                    : notTaken.tag;
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0203",
+                    args: {
+                        reason: "functionGivenNotValues",
+                        source,
+                        itemType,
+                    },
+                    position: child.position,
+                    sourceDoc: child.sourceDoc,
+                }),
+            );
+            // a blank in its place (VAL-5), as for any type mix
+            // (`booleanNumberMixAtLoad.ts`)
+            const blanked = child as any;
+            blanked.attributes = {};
+            blanked.children = [];
+            blanked.state = {};
+            blanked.doenetAttributes = {
+                noReferent: true,
+                typeMixAtLoad: true,
+                typeMixSource: source,
+            };
+            blanked.extending = {
+                Ref: {
+                    nodeIdx: -1,
+                    unresolvedPath: null,
+                    originalPath: ref?.originalPath ?? [],
+                    nodesInResolvedPath: [],
+                },
+            };
+        }
+    }
+    return diagnostics;
 }
 
 /** The `<mathList>` an `<evaluate>` reads its inputs from, if any. */
