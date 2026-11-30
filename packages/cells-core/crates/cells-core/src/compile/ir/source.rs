@@ -317,15 +317,37 @@ pub(crate) fn port_name(
         .map_or("args", |(d, _)| d.name)
 }
 
-/// What holds an element: when its cells refuse requests.
+/// What holds an element: when each of its cells refuses requests
+/// (ADR 0022). Each flag holds every port of the element but those it
+/// spares (ADR 0087); none, it is held by nothing.
 #[derive(Debug, Clone, Default)]
-pub(crate) enum Hold {
-    #[default]
-    Off,
-    /// A literal `fixed`.
+pub(crate) struct Hold(pub(crate) Vec<HoldBy>);
+
+impl Hold {
+    /// Whether nothing holds the element.
+    pub(crate) fn is_off(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// One flag that holds an element, and the table ports it spares.
+#[derive(Debug, Clone)]
+pub(crate) struct HoldBy {
+    pub(crate) flag: HoldFlag,
+    /// The element's table ports this flag does not hold: `fixed` its own
+    /// flag, `fixLocation` the flags and settings beside the location.
+    pub(crate) spares: Vec<u16>,
+}
+
+/// What a hold reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum HoldFlag {
+    /// Set always: a literal `fixed`.
     Always,
-    /// While any of these flags is set.
-    While(Vec<RefId>),
+    /// The value this reference names (a graph's `fixAxes="$b"`).
+    Ref(RefId),
+    /// The element's own port: its `fixed` or `fixLocation` (ADR 0087).
+    Own(Port),
 }
 
 #[cfg(test)]

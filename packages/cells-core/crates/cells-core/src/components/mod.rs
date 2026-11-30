@@ -1014,6 +1014,22 @@ impl ComponentType {
         self.def().flags.located
     }
 
+    /// Whether prop `name` holds a boolean, by its author type: a setting
+    /// beside a located type's location (`draggable`, `hide`), which
+    /// `fixLocation` does not hold (ADR 0087).
+    pub fn holds_a_boolean(self, name: &str) -> bool {
+        self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
+    }
+
+    /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0) or
+    /// `fixLocation` (1), which every table ends with (ADR 0087); none on
+    /// a type with no props (the refused box).
+    pub fn hold_prop(self, k: usize) -> Option<usize> {
+        debug_assert!(k < HOLD_PROPS.len());
+        let n = self.prop_defs().len();
+        (n >= HOLD_PROPS.len()).then(|| n - HOLD_PROPS.len() + k)
+    }
+
     /// The type a bare reference to a component of this type reads as.
     pub fn reads_as(self) -> Option<ComponentType> {
         self.def().reads_as

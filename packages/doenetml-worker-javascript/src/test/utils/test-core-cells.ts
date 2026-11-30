@@ -2178,6 +2178,11 @@ function presentedChildren(
 const ANY_STATE: Record<string, Reader> = {
     styleNumber: (_g, x) => x.cells.core.style_number(x.idx),
     selectedStyle: (_g, x) => JSON.parse(x.cells.core.selected_style(x.idx)),
+    // The flags that hold an element, a 0/1 prop of every type (ADR 0087).
+    // A flag the core has no value for (a component it made, not one
+    // written) is not set.
+    fixed: (g) => g("fixed") === 1,
+    fixLocation: (g) => g("fixLocation") === 1,
 };
 
 /** The component fields the harness answers for every type: what a

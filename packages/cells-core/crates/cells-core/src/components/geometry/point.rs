@@ -379,6 +379,9 @@ impl Program {
                         "a point constrained to a graph among other constraints or targets".into(),
                     ));
                 }
+                ConstrainTarget::ByElement(_) => {
+                    unreachable!("`constrain_target` decides an element's target")
+                }
             }
         }
         Ok(())

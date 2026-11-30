@@ -59,6 +59,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     // A value's text, an expression.
     ("text", Is(C::Text)),
     ("expr", Is(C::Math)),
+    // The flags that hold it, which every type has (ADR 0087).
+    ("fixed", Is(C::Boolean)),
+    ("fixLocation", Is(C::Boolean)),
     // Whether a drag may move it (ADR 0070).
     ("draggable", Is(C::Boolean)),
     ("verticesDraggable", Is(C::Boolean)),
@@ -539,6 +542,8 @@ impl ComponentType {
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
                 ("parametric", Is(Boolean)),
+                // A function's graph's expression (ADR 0087).
+                ("functionExpr", Is(Math)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
             ],

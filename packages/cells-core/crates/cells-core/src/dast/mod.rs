@@ -339,6 +339,15 @@ impl Dast {
             .any(|p| self.path_i_count[p.index()] > 0)
     }
 
+    /// Whether a part of any macro's path is `name`, ignoring case
+    /// (`$P.fixed` has the part `fixed`): what the source may reference,
+    /// told coarsely.
+    pub fn mentions_part(&self, name: &str) -> bool {
+        self.path
+            .iter()
+            .any(|&p| self.strings.get(p).eq_ignore_ascii_case(name))
+    }
+
     /// A macro's path parts joined by `.`, without the `$` or indices: for
     /// messages.
     pub fn macro_display(&self, n: NodeId) -> String {

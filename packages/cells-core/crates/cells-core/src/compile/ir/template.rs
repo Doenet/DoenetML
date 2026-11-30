@@ -188,7 +188,7 @@ impl ElemPlan {
     pub(crate) const NONE: ElemPlan = ElemPlan {
         props: Vec::new(),
         list: ListLen::None,
-        hold: Hold::Off,
+        hold: Hold(Vec::new()),
         from: None,
         extend: None,
         links: Vec::new(),

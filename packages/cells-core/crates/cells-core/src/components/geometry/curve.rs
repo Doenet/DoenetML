@@ -3,12 +3,12 @@
 //! a Bézier spline through points.
 
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::components::values::curve::{
     self as function, FunctionParts, first_variable, function_curve, plan_domain,
     referenced_function, whole_line,
 };
+use crate::components::{ComponentType, ConstrainTarget};
 use crate::error::{Error, Result};
 use crate::program::{BEZIER_POINT_CELLS, SymKind, bezier_controls};
 
@@ -36,6 +36,15 @@ component! {
         parametric: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
         samplesX: by_planner { rendered, sampled: parametric },
+        // A function's graph's function (ADR 0087), as a function's own
+        // (ADR 0049): its expression, its variable and its domain; no
+        // value for a parametric curve or a spline.
+        functionExpr: by_planner,
+        variable: by_planner,
+        domainMin: by_planner,
+        domainMax: by_planner,
+        domainMinClosed: by_planner,
+        domainMaxClosed: by_planner,
     }
     list {
         names: [throughPoints, through],
@@ -49,6 +58,10 @@ component! {
     }
     // Its style overrides (ADR 0084), over its style's.
     presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    // A point constrained to a function's graph rides it, as it rides the
+    // function's (ADR 0049); constrained to a parametric curve or a
+    // spline, it is refused (ADR 0087).
+    constrain_target { by_element: constrain_target }
     attributes {
         through: Points,
         parMin: Scalar,
@@ -342,10 +355,68 @@ fn vector(toks: &[Token]) -> Result<[Source; 2]> {
     Ok([coord(&entries[0])?, coord(&entries[1])?])
 }
 
+/// What a `<constrainTo>` naming a curve of record `record` makes of it
+/// (ADR 0087): its function's graph, ridden, when it is the graph of one
+/// function; a parametric curve or a spline is refused. Told from what the
+/// author wrote, as the planner tells it: through points make a spline,
+/// two coordinates a parametric curve.
+pub(crate) fn constrain_target(
+    ctx: &mut PlanCtx<'_, '_>,
+    record: &Record,
+) -> Result<ConstrainTarget> {
+    let attrs = Attrs::of(record);
+    if !attrs.through.is_empty() {
+        return Err(Error::Unsupported(
+            "constrainTo a <curve> through points (a Bézier spline): only a function's graph"
+                .into(),
+        ));
+    }
+    let mut n = 0;
+    let mut count = |ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]| -> Result<()> {
+        let text = ctx.math_text(nodes)?;
+        let toks = text.tokens();
+        n += tuple_entries(toks).map_or(usize::from(!toks.is_empty()), |e| e.len());
+        Ok(())
+    };
+    match attrs.children.as_deref() {
+        Some(nodes) => count(ctx, nodes)?,
+        None => {
+            for member in &attrs.functions {
+                let f = function::Attrs::of(&member.record);
+                count(ctx, f.children.as_deref().unwrap_or_default())?;
+            }
+        }
+    }
+    match n {
+        1 => Ok(ConstrainTarget::Graph {
+            expr: "functionExpr",
+            function: true,
+        }),
+        2 => Err(Error::Unsupported(
+            "constrainTo a parametric <curve>: only a function's graph".into(),
+        )),
+        _ => Err(Error::Unsupported(
+            "constrainTo a <curve> that is not one function's graph".into(),
+        )),
+    }
+}
+
 /// The wires of a curve's table, in order, and its through points.
 pub(crate) struct CurveWires {
-    props: [Wire; 9],
+    props: [Wire; 15],
     points: Vec<[Wire; 2]>,
+}
+
+/// No function: the props a parametric curve and a spline leave without a
+/// value.
+fn no_function() -> [Wire; 6] {
+    std::array::from_fn(|_| Wire::absent())
+}
+
+/// A curve's table: its first nine props, then its function's.
+fn table(first: [Wire; 9], function: [Wire; 6]) -> [Wire; 15] {
+    let mut all = first.into_iter().chain(function);
+    std::array::from_fn(|_| all.next().expect("fifteen props"))
 }
 
 /// Plans a curve of type `component_type`, whose table starts as a
@@ -392,17 +463,20 @@ pub(crate) fn plan_curve(
                 inputs.clone(),
             )
         };
-        let props = [
-            constant(2.0),
-            constant(0.0),
-            constant((n - 1) as f64),
-            Wire::absent(),
-            Wire::absent(),
-            constant(1.0),
-            constant(1.0),
-            sample(1),
-            sample(0),
-        ];
+        let props = table(
+            [
+                constant(2.0),
+                constant(0.0),
+                constant((n - 1) as f64),
+                Wire::absent(),
+                Wire::absent(),
+                constant(1.0),
+                constant(1.0),
+                sample(1),
+                sample(0),
+            ],
+            no_function(),
+        );
         return Ok((wiring, CurveWires { props, points }));
     }
     let coords = coordinates(ctx, &mut wiring, &attrs)?;
@@ -421,17 +495,28 @@ pub(crate) fn plan_curve(
                 domain,
                 [at.xmin, at.xmax],
             );
-            let props = [
-                constant(0.0),
-                Wire::own(at.xmin),
-                Wire::own(at.xmax),
-                xmin,
-                xmax,
-                constant(1.0),
-                constant(0.0),
-                samples,
-                Wire::absent(),
-            ];
+            let [lo, hi, lo_closed, hi_closed] = domain;
+            let props = table(
+                [
+                    constant(0.0),
+                    Wire::own(at.xmin),
+                    Wire::own(at.xmax),
+                    xmin,
+                    xmax,
+                    constant(1.0),
+                    constant(0.0),
+                    samples,
+                    Wire::absent(),
+                ],
+                [
+                    Wire::own(expr),
+                    Wire::own(variable),
+                    Wire::own(lo),
+                    Wire::own(hi),
+                    Wire::own(lo_closed),
+                    Wire::own(hi_closed),
+                ],
+            );
             Ok((
                 wiring,
                 CurveWires {
@@ -459,17 +544,20 @@ pub(crate) fn plan_curve(
             };
             let mut coords = coords.into_iter();
             let (x, y) = (coords.next().unwrap(), coords.next().unwrap());
-            let props = [
-                constant(1.0),
-                range(attrs.parMin, attr::parMin, -10.0),
-                range(attrs.parMax, attr::parMax, 10.0),
-                Wire::absent(),
-                Wire::absent(),
-                constant(1.0),
-                constant(1.0),
-                sample(y),
-                sample(x),
-            ];
+            let props = table(
+                [
+                    constant(1.0),
+                    range(attrs.parMin, attr::parMin, -10.0),
+                    range(attrs.parMax, attr::parMax, 10.0),
+                    Wire::absent(),
+                    Wire::absent(),
+                    constant(1.0),
+                    constant(1.0),
+                    sample(y),
+                    sample(x),
+                ],
+                no_function(),
+            );
             Ok((
                 wiring,
                 CurveWires {

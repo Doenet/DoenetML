@@ -1143,37 +1143,48 @@ impl<'c> Builder<'c> {
     }
 
     /// Hold every slot of every element the compile says is held, each by
-    /// its flags, once each has its source. A slot that aliases another
-    /// element's gets a cell of its own first, so the hold is on this
-    /// element, unless the other is held by the same flags. Elements held by
-    /// the same flags that copy one cell share the copy.
+    /// its flags but those that spare it (ADR 0087), once each has its
+    /// source. A slot that aliases another element's gets a cell of its
+    /// own first, so the hold is on this element, unless the other is held
+    /// by the same flags. Elements held by the same flags that copy one
+    /// cell share the copy.
     fn hold_all(&mut self) -> Result<()> {
-        let mut flags_of: HashMap<CompIdx, Vec<SlotId>> = HashMap::new();
+        // Per held component: each flag's slot and the table ports it
+        // spares.
+        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::new();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let c = self.compiled.plans;
-            let flags = match &c.templates[inst.template.index()].plan(inst.elem).hold {
-                Hold::Off => continue,
-                Hold::Always => vec![self.const_slot(1.0)],
-                Hold::While(refs) => {
-                    let mut flags = Vec::with_capacity(refs.len());
-                    for &p in refs {
-                        match self.resolve_one(p, inst.scope) {
-                            Ok(s) => flags.push(s),
-                            Err(e) => {
-                                self.fail_at_comp(inst.comp);
-                                return Err(e);
-                            }
+            let hold = &c.templates[inst.template.index()].plan(inst.elem).hold;
+            if hold.is_off() {
+                continue;
+            }
+            let mut flags = Vec::with_capacity(hold.0.len());
+            for by in &hold.0 {
+                let flag = match by.flag {
+                    HoldFlag::Always => self.const_slot(1.0),
+                    HoldFlag::Ref(p) => match self.resolve_one(p, inst.scope) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            self.fail_at_comp(inst.comp);
+                            return Err(e);
                         }
-                    }
-                    flags
-                }
-            };
-            flags_of.insert(inst.comp, flags);
+                    },
+                    HoldFlag::Own(port) => self.slot(inst.comp, port.index()),
+                };
+                flags.push((flag, by.spares.clone()));
+            }
+            if !flags.is_empty() {
+                held.insert(inst.comp, flags);
+            }
         }
-        if flags_of.is_empty() {
+        if held.is_empty() {
             return Ok(());
         }
+        let flags_of: HashMap<CompIdx, Vec<SlotId>> = held
+            .iter()
+            .map(|(&c, fs)| (c, fs.iter().map(|f| f.0).collect()))
+            .collect();
         let own = |b: &Self, comp: CompIdx, t: SlotId| {
             let owner = b.slot_comp[t.index()];
             owner == comp
@@ -1184,9 +1195,18 @@ impl<'c> Builder<'c> {
         let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::new();
         for s in SlotId::below(self.sources.len()) {
             let comp = self.slot_comp[s.index()];
-            let Some(flags) = flags_of.get(&comp) else {
+            let Some(by) = held.get(&comp) else {
                 continue;
             };
+            let port = s.index() - self.slot_base[comp.index()].index();
+            let flags: Vec<SlotId> = by
+                .iter()
+                .filter(|(_, spares)| !spares.contains(&(port as u16)))
+                .map(|&(f, _)| f)
+                .collect();
+            if flags.is_empty() {
+                continue;
+            }
             if let BuiltSource::Alias(t) = self.sources[s.index()]
                 && !own(self, comp, t)
             {
@@ -1200,7 +1220,7 @@ impl<'c> Builder<'c> {
                     }
                 };
             }
-            for &f in flags {
+            for f in flags {
                 self.holds.push((s, f));
             }
         }
@@ -1387,8 +1407,14 @@ impl<'c> Builder<'c> {
                         let s = self.slot(pt, hide);
                         self.sources[s.index()] = BuiltSource::Const(0.0);
                     }
-                    // Unconstrained and draggable (ADR 0080, ADR 0070).
-                    for (name, v) in [("constraintUsed", 0.0), ("draggable", 1.0)] {
+                    // Unconstrained, draggable and not held (ADR 0080, ADR
+                    // 0070, ADR 0087).
+                    for (name, v) in [
+                        ("constraintUsed", 0.0),
+                        ("draggable", 1.0),
+                        ("fixed", 0.0),
+                        ("fixLocation", 0.0),
+                    ] {
                         if let Some(i) = ty.prop_index(name) {
                             let s = self.slot(pt, i);
                             self.sources[s.index()] = BuiltSource::Const(v);
@@ -1576,12 +1602,10 @@ impl<'c> Builder<'c> {
             .elems[inst.elem.index()]
         .slot_off;
         self.share_math = !self.compiled.plans.expr_class.is_empty()
-            && matches!(
-                self.compiled.plans.templates[inst.template.index()]
-                    .plan(inst.elem)
-                    .hold,
-                Hold::Off
-            );
+            && self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .hold
+                .is_off();
         for pi in 0..n_props {
             let s = self.slot(comp, pi);
             // What the cell holds is the port's type (ADR 0032).

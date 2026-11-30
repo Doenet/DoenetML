@@ -43,6 +43,7 @@ enum DeclaredSource {
     Anchor(u8),
     ListLen,
     Display,
+    Hold,
 }
 
 /// A prop with nothing set: what every prop starts from.
@@ -127,6 +128,24 @@ pub(super) const fn anchor(name: &'static str, coord: u8) -> Prop {
     p.def.rendered = true;
     p
 }
+
+/// A flag that holds the element ([`PropFrom::Hold`], ADR 0087), which
+/// every type has, last in its table: a 0/1 cell shown as a boolean.
+const fn hold_flag(name: &'static str) -> Prop {
+    let mut p = prop_from(name, 0.0, DeclaredSource::Hold);
+    p.def.boolean = true;
+    p
+}
+
+/// The props every table ends with, in order: the flags that hold the
+/// element ([`super::HOLD_PROPS`]).
+pub(super) const HOLD_FLAGS: [Prop; 2] = [
+    hold_flag(super::HOLD_PROPS[0]),
+    hold_flag(super::HOLD_PROPS[1]),
+];
+
+/// The table of a type that declares no props: the flags alone.
+pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
 
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
@@ -265,6 +284,7 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
             DeclaredSource::ListLen => PropFrom::ListLen,
             DeclaredSource::Anchor(coord) => PropFrom::Anchor { coord },
             DeclaredSource::Display => PropFrom::Display,
+            DeclaredSource::Hold => PropFrom::Hold,
             DeclaredSource::AttributeOr(or) => PropFrom::AttributeOr {
                 alias: at(&out, or) as u8,
             },
@@ -409,6 +429,13 @@ impl ComponentDef {
         self
     }
     /// The roles the type plays for the core ([`super::Role`]).
+    /// A type with no props at all, not even the flags that hold an
+    /// element (ADR 0087): the refused box, which stands for what could
+    /// not be built.
+    pub(super) const fn bare(mut self) -> Self {
+        self.props = &[];
+        self
+    }
     pub(super) const fn roles(mut self, roles: &'static [super::Role]) -> Self {
         self.roles = roles;
         self
@@ -991,7 +1018,10 @@ macro_rules! component {
     ) => {
         $(#[$doc])*
         pub(crate) const DEFINITION: $crate::components::ComponentDef =
-            $crate::components::define::definition(&[$($tag),+], &[])
+            $crate::components::define::definition(
+                &[$($tag),+],
+                $crate::components::define::ONLY_HOLD_FLAGS,
+            )
                 $(.variant_of({
                     const VARIANT: &$crate::components::Variant = &$variant;
                     VARIANT
@@ -1097,6 +1127,7 @@ macro_rules! component {
             $(ports: [$($ctport:ident),+ $(,)?], shape: $ctop:ident)?
             $(graph: $ctgraph:ident)?
             $(function: $ctfunction:ident)?
+            $(by_element: $ctby:ident)?
             $(polygon: $ctclosed:literal $(, vertices: $ctcount:literal)?)? $(,)?
         })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
@@ -1202,6 +1233,7 @@ macro_rules! component {
                     $([$($ctport),+] $ctop)?
                     $(graph $ctgraph)?
                     $(function $ctfunction)?
+                    $(by_element $ctby)?
                     $(polygon $ctclosed $($ctcount)?)?
                 )))?
                 .attributes(ATTRS)
@@ -1234,6 +1266,9 @@ macro_rules! component {
                 $crate::components::define::component!(@anchor $anch anchorX 0),
                 $crate::components::define::component!(@anchor $anch anchorY 1),
             )?
+            // The flags that hold it, which every type has (ADR 0087).
+            $crate::components::define::HOLD_FLAGS[0],
+            $crate::components::define::HOLD_FLAGS[1],
         ]);
 
         $(
@@ -1263,8 +1298,9 @@ macro_rules! component {
         }
 
         #[allow(dead_code)]
-        impl<T> Props<T> {
-            /// The props in table order.
+        impl<T: $crate::compile::api::Absent> Props<T> {
+            /// The props in table order, then the flags that hold the
+            /// element absent, for the compile to plan (ADR 0087).
             pub(crate) fn into_vec(self) -> Vec<T> {
                 vec![
                     $(self.$pname,)*
@@ -1272,12 +1308,16 @@ macro_rules! component {
                         $crate::components::define::component!(@with $anch self.anchorX),
                         $crate::components::define::component!(@with $anch self.anchorY),
                     )?
+                    T::absent(),
+                    T::absent(),
                 ]
             }
         }
 
+        /// The table's declared props, without the hold flags every table
+        /// ends with (ADR 0087), which no planner writes.
         #[allow(dead_code)]
-        const PROPS_LEN: usize = PROPS.len();
+        const PROPS_LEN: usize = PROPS.len() - $crate::components::define::HOLD_FLAGS.len();
 
         /// The props in table order, with no allocation.
         impl<T> IntoIterator for Props<T> {
@@ -1638,6 +1678,9 @@ macro_rules! component {
             }
         };
         $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: true }
+    }};
+    (@constrain_target by_element $f:ident) => {{
+        $crate::components::ConstrainTarget::ByElement($crate::components::ByElementTarget($f))
     }};
     (@constrain_target polygon $closed:literal $($count:literal)?) => {{
         $crate::components::ConstrainTarget::Polygon {

@@ -273,10 +273,21 @@ impl<'a> PlanCtx<'_, 'a> {
         let target = self.reference_type(p)?.ok_or_else(|| {
             Error::Unsupported("<constrainTo> must name a component in the same scope".into())
         })?;
-        target
+        let declared = target
             .def()
             .constrain_target
-            .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))
+            .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
+        let ConstrainTarget::ByElement(decide) = declared else {
+            return Ok(declared);
+        };
+        // Decided by what the element is (ADR 0087), from its record.
+        let (rt, re) = self
+            .p
+            .rd
+            .static_target(&self.p.ar, self.t, p)
+            .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
+        let record = self.p.parsed.record(rt, re)?;
+        (decide.0)(self, &record)
     }
 
     /// Math text as tokens, `$ref`s as cell leaves, and where its text came

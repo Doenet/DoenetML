@@ -20,6 +20,7 @@ mod repeat_literal;
 mod rows;
 
 use crate::compile::*;
+use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
 pub(crate) use ctx::PlanCtx;
@@ -49,6 +50,10 @@ struct Planning<'a> {
     boxes: Boxes<'a>,
     /// What planning makes for linking and sealing.
     planned: Planned,
+    /// Per flag of [`HOLD_PROPS`], whether the source names it in a
+    /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
+    /// gives is a constant 0, and holds nothing (ADR 0087).
+    flags_named: [bool; 2],
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -105,7 +110,9 @@ impl<'a> Planning<'a> {
         boxes: Boxes<'a>,
         reads: Vec<Read>,
     ) -> Self {
+        let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         Planning {
+            flags_named,
             rd: Rows::new(rd),
             parsed,
             tables,

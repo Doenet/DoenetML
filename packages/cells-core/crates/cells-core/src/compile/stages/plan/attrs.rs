@@ -64,6 +64,7 @@ impl<'a> Planning<'a> {
                 PropFrom::Anchor { .. } => "anchor",
                 PropFrom::ListLen => "list length",
                 PropFrom::Display => "display",
+                PropFrom::Hold => "hold",
             });
             let bound = match def.bind.and_then(|b| d.attr(el, b)) {
                 Some(a) => {
@@ -140,8 +141,10 @@ impl<'a> Planning<'a> {
                 // Wired by the build from the tree (ADR 0032, decision 4).
                 (None, PropFrom::Aggregate(a)) => Source::aggregate(a),
                 // Planned after the table, for every type (`plan_anchor`,
-                // `plan_display`).
-                (None, PropFrom::Anchor { .. } | PropFrom::Display) => Source::absent(),
+                // `plan_display`, `plan_hold_flags`).
+                (None, PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold) => {
+                    Source::absent()
+                }
                 // A table's list is its own props' points.
                 (None, PropFrom::ListLen) => match component_type.list().map(|l| &l.points) {
                     Some(ListPoints::Table(points)) => Source::constant(points.len() as f64),

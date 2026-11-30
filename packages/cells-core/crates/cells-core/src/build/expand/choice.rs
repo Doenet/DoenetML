@@ -51,6 +51,13 @@ impl<'c> Builder<'c> {
                 let case =
                     self.new_component(Role::Case.ty(), StrId::NONE, comp, NodeId::NONE, scope, n);
                 let pos = self.const_slot(k as f64);
+                // The flags that hold it: nothing holds a made case (ADR
+                // 0087).
+                for h in 0..crate::components::HOLD_PROPS.len() {
+                    let at = Role::Case.ty().hold_prop(h).expect("a case has props");
+                    let flag = self.slot(case, at);
+                    self.sources[flag.index()] = BuiltSource::Const(0.0);
+                }
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active_slot = self.slot(case, active);
                 self.sources[active_slot.index()] = self.op_source(OpSpec::Eq, &[choice, pos]);
