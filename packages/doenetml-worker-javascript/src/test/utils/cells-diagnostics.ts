@@ -178,6 +178,15 @@ function parserErrors(n: any, out: any[] = []): any[] {
     return out;
 }
 
+/** The name an element is given (`name="P"`), if one. */
+function elementName(n: any): string | undefined {
+    if (n?.type !== "element") return undefined;
+    const name = n.attributes?.name?.children;
+    return Array.isArray(name) && name.length === 1 && name[0].type === "text"
+        ? name[0].value
+        : undefined;
+}
+
 /** The names the elements under `n` are given, `n`'s own included. */
 function namesUnder(n: any, out = new Set<string>()): Set<string> {
     if (!n || typeof n !== "object") return out;
@@ -186,9 +195,8 @@ function namesUnder(n: any, out = new Set<string>()): Set<string> {
         return out;
     }
     if (n.type === "element") {
-        const name = n.attributes?.name?.children;
-        if (Array.isArray(name) && name.length === 1 && name[0].type === "text")
-            out.add(name[0].value);
+        const name = elementName(n);
+        if (name !== undefined) out.add(name);
         namesUnder(n.children, out);
     }
     return out;
@@ -293,13 +301,38 @@ export class CellsDiagnostics {
             d.message.includes("<_error>")
         ) {
             const name = /['"]\$([^'"]*)['"]/.exec(d.message)?.[1];
-            const referent = name === undefined ? null : this.errorNodeOf(name);
+            const referent =
+                name === undefined ? null : this._errorNodeOfPrefix(name);
             if (referent !== null && !seen.has(referent)) {
                 const gap = this.errorGap(referent, seen);
                 if (gap) return gap;
             }
         }
         return this._gap(d, "built as an error, diagnostic");
+    }
+
+    /** The DAST node of the component built as an error that `name`, or
+     * the longest path it starts with, names: `tol` of `tol.value`, whose
+     * last part names a prop of it, not a component. */
+    _errorNodeOfPrefix(name: string): number | null {
+        const parts = name.split(".");
+        for (let k = parts.length; k > 0; k--) {
+            const node = this.errorNodeOf(parts.slice(0, k).join("."));
+            if (node !== null) return node;
+        }
+        // A path no name resolves to as written (`r.A` of a repeat's `A`,
+        // which only `r[1].A` names): the element built as an error that
+        // is named as one of its parts, the last first.
+        const errors = this._list()
+            .filter((d) => d.kind === "error" && d.node !== undefined)
+            .map((d) => d.node as number);
+        for (const part of [...parts].reverse()) {
+            const node = errors.find(
+                (n) => elementName(this._node(n)) === part,
+            );
+            if (node !== undefined) return node;
+        }
+        return null;
     }
 
     /** The first name of each reference at DAST node `node` or among its

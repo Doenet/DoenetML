@@ -2694,9 +2694,9 @@ export async function createTestCoreCells({
         name: string,
     ): unknown {
         if (componentType === "_error") throw errorGap(idx);
-        // The text of what holds an element the core built as an error
-        // leaves that element out: the gap is the error's.
-        if (name === "text") {
+        // The text (or LaTeX) of what holds an element the core built as
+        // an error leaves that element out: the gap is the error's.
+        if (name === "text" || name === "latex") {
             const e = errorShownBy(idx);
             if (e !== null) throw errorGap(e);
         }
