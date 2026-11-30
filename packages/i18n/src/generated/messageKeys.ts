@@ -511,6 +511,7 @@ export type MessageKey =
     | "list-math-child-with-commas"
     | "list-type-unknown"
     | "list-math-tuples-in-graph"
+    | "list-in-brackets-empty"
     | "list-reference-joins-entry"
     | "extend-attribute-changes-content"
     | "extend-children-change-content"
@@ -1252,6 +1253,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "list-math-child-with-commas",
     "list-type-unknown",
     "list-math-tuples-in-graph",
+    "list-in-brackets-empty",
     "list-reference-joins-entry",
     "extend-attribute-changes-content",
     "extend-children-change-content",
