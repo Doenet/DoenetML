@@ -389,7 +389,8 @@ function labelChildren(table: CellsTable, c: number): number[] {
 export function label(table: CellsTable, c: number): string {
     const children = labelChildren(table, c);
     if (children.length) {
-        return table.core.component_text(children[children.length - 1]);
+        const last = children[children.length - 1];
+        return hiddenByHide(table, last) ? "" : labelValue(table, last);
     }
     const attr = table.attr(c, "label");
     if (attr !== null) return attr;
@@ -412,13 +413,43 @@ export function label(table: CellsTable, c: number): string {
     return "";
 }
 
+/** The text of a `<label>` component, as the current core's label's
+ * `value` joins its children: text as written, a math or math notation
+ * (`<m>`, `<me>`, `<md>`) as its LaTeX between `\\(` and `\\)`, a label
+ * inside as its own, anything else as its text; a hidden one as nothing. */
+export function labelValue(table: CellsTable, c: number): string {
+    const r = new Reads(table, (k) => k, null);
+    return table
+        .children(c)
+        .map((child) => {
+            if ("text" in child) return child.text;
+            const k = child.component;
+            if (hiddenByHide(table, k)) return "";
+            const type = table.componentType(k);
+            if (type === "label") return labelValue(table, k);
+            if (type === "m" || type === "me" || type === "md") {
+                return `\\(${mdLatex(r, k)}\\)`;
+            }
+            if (type === "math") return `\\(${r.mathLatex(k)}\\)`;
+            return table.core.component_text(k);
+        })
+        .join("")
+        .trim();
+}
+
+/** Whether a label's text holds LaTeX, between `\\(` and `\\)`, as the
+ * current core's label's `hasLatex` reads its value. */
+export function labelHasLatex(text: string): boolean {
+    return /\\\(.*\\\)/.test(text);
+}
+
 /** A label made from a name (`labelIsName`), as the current core makes
  * it: its own name, else the name of what it references; words split at
  * `_` and `-`, or at the capitals of a camel-case or Pascal-case name. */
 function nameAsLabel(table: CellsTable, c: number): string {
     let name = "";
     for (let k: number | null = c; k !== null; k = table.referent(k)) {
-        const own = table.attr(k, "name");
+        const own = table.name(k);
         if (own) {
             name = own.trim();
             break;
@@ -439,9 +470,10 @@ function nameAsLabel(table: CellsTable, c: number): string {
  * document text, not state. */
 function inputPresentation(table: CellsTable, c: number) {
     const position = table.attr(c, "labelPosition")?.toLowerCase();
+    const text = label(table, c);
     return {
-        label: label(table, c),
-        labelHasLatex: false,
+        label: text,
+        labelHasLatex: labelHasLatex(text),
         labelPosition: position === "start" ? "start" : "end",
         shortDescription: inputShortDescription(table, c),
     };
@@ -1768,6 +1800,21 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
     },
 };
+
+// Whether a click on a text, a number or an image presses something, as
+// the core says (ADR 0092): the renderer then shows it as clickable and
+// sends its click. Fixed by the build, so it reads no cell.
+for (const type of ["text", "number", "image"]) {
+    const contract = CONTRACTS[type];
+    const props = contract.props;
+    CONTRACTS[type] = {
+        ...contract,
+        props: (r, c, inGraph) => ({
+            ...(props ? props(r, c, inGraph) : {}),
+            clickTarget: r.table.core.click_target(c) as boolean,
+        }),
+    };
+}
 
 /** What an image and a video draw their box by (ADR 0078). */
 function mediaLayout(r: Reads, c: number) {

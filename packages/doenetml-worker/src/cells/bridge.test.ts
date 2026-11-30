@@ -163,8 +163,8 @@ describe("flat DAST", () => {
 
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        expect(props("text")).toEqual([{ value: "hello" }]);
-        expect(props("number")).toEqual([{ text: "3.25" }]);
+        expect(props("text")).toEqual([{ value: "hello", clickTarget: false }]);
+        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
         expect(props("math")).toEqual([
             { latex: "x + 1", renderMode: "inline" },
         ]);

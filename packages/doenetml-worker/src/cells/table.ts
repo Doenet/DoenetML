@@ -172,6 +172,12 @@ export class CellsTable {
         return this.cols.node[c];
     }
 
+    /** The name the author gave `c`, or null for none. */
+    name(c: number): string | null {
+        const n = this.cols.name[c];
+        return n === NONE ? null : this.string(n);
+    }
+
     scope(c: number): number {
         return this.cols.scope[c];
     }
