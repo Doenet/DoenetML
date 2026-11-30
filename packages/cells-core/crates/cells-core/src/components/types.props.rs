@@ -333,7 +333,9 @@ impl ComponentType {
             Number => &[("value", Is(Number))],
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
             IntComma => &[("value", Is(Integer))],
-            Math | Interval => &[("value", Is(Math))],
+            // A math written as a tuple's entries (ADR 0064 §1).
+            Math => &[("value", Is(Math)), ("entries", ListOf(Math))],
+            Interval => &[("value", Is(Math))],
             Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],

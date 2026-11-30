@@ -1791,6 +1791,25 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::SymExpr(expr, post) => self.sym_source(*expr, *post, inst.scope)?,
+                // A tuple's entry: the handle where the compile typed it
+                // math, else lowered (ADR 0064 §1).
+                Flow::MathEntry(expr) => {
+                    if self
+                        .compiled
+                        .plans
+                        .port_type(inst.template.index(), slot_off_of(self, inst).offset(pi))
+                        == PortType::Math
+                    {
+                        self.sym_source(*expr, Post::None, inst.scope)?
+                    } else {
+                        let id = self.instantiate_expr(*expr, inst.scope)?;
+                        if self.arena.is_numeric(id) {
+                            BuiltSource::Alias(self.lower(id, inst.scope))
+                        } else {
+                            BuiltSource::Const(f64::NAN)
+                        }
+                    }
+                }
                 // Symbolic when the compile typed the operator's `expr` math
                 // (ADR 0043).
                 Flow::ValueOf(expr, numeric) => {

@@ -18,6 +18,9 @@ component! {
     settle: FromMathText(settled_type),
     extend_value: Expr(extended),
     default_prop: value,
+    // A math written as a tuple keeps one cell per entry, `expr` the
+    // tuple of them (ADR 0064 §1); any other has none.
+    sequence: entries,
     props {
         // Both of a math's props are set by the builder from its children.
         expr: children { rendered, expr_of: expr },
@@ -104,6 +107,11 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
 /// free symbol (`(x, 1)`) is a math cell too: a point's coordinates are
 /// numbers, and `x` lowered to one would be a silent NaN.
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
+    // A math written as a tuple holds its entries (ADR 0076 step 8), for
+    // the tests that ask until it is the only way.
+    if with_entries() {
+        return ComponentType::Math;
+    }
     let free_symbol = toks.iter().enumerate().any(|(i, tok)| {
         matches!(tok, Token::Ident(_)) && !matches!(toks.get(i + 1), Some(Token::LParen))
     });
@@ -117,6 +125,64 @@ pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
     }
 }
 
+#[cfg(feature = "testing")]
+thread_local! {
+    static WITH_ENTRIES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a `<math>` written as a tuple is a math holding its entries
+/// (ADR 0076 step 8, the storage half), not a point or a tuple: on only
+/// inside [`math_with_entries`], until it is the only way.
+pub(crate) fn with_entries() -> bool {
+    #[cfg(feature = "testing")]
+    {
+        WITH_ENTRIES.with(std::cell::Cell::get)
+    }
+    #[cfg(not(feature = "testing"))]
+    {
+        false
+    }
+}
+
+/// `f`, with every `<math>` written as a tuple loaded as a math holding
+/// its entries ([`with_entries`]), on this thread.
+#[cfg(feature = "testing")]
+pub(crate) fn math_with_entries<T>(f: impl FnOnce() -> T) -> T {
+    let was = WITH_ENTRIES.with(|w| w.replace(true));
+    let out = f();
+    WITH_ENTRIES.with(|w| w.set(was));
+    out
+}
+
+/// A math written as a tuple (ADR 0064 §1): one cell per entry, each what
+/// its text plans to (a number chain where it is numeric, which a request
+/// writes, a math cell where it is symbolic), and its expression the tuple
+/// of them, whose inverse writes each entry it changes.
+fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<ElemWiring> {
+    let n = entries.len();
+    let Ok(n8) = u8::try_from(n) else {
+        return Err(Error::Unsupported(format!("a tuple of {n} entries")));
+    };
+    // A literal or a reference as itself; any other entry lowered where
+    // numeric, else a math cell.
+    let cells: Vec<Wire> = entries
+        .into_iter()
+        .map(|id| match ctx.plan_expr(id) {
+            Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
+            planned => planned.into(),
+        })
+        .collect();
+    let mut wiring = ElemWiring::with_list(ComponentType::Math, n);
+    wiring.set_sequence("entries", cells);
+    let ports = wiring.sequence_ports("entries");
+    let at = Props::PORTS;
+    wiring.set_planned(Planned {
+        expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
+        value: Source::value_of(at.expr, at.expr).into(),
+    });
+    Ok(wiring)
+}
+
 /// Plans a `<math>` as the type its text makes it: a point's or a tuple's
 /// entries, or a math cell, simplified or expanded as its attributes say.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -127,6 +193,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             };
             let (x, y) = (ctx.plan_expr(x), ctx.plan_expr(y));
             super::super::geometry::point::wiring_of(x, y)
+        }
+        ParsedMath::Entries(entries) if ctx.component_type() == ComponentType::Math => {
+            with_entry_cells(ctx, entries)?
         }
         ParsedMath::Entries(entries) => {
             if entries.len() > super::MAX_TUPLE {

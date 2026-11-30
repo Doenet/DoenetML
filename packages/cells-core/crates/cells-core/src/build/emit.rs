@@ -390,9 +390,10 @@ impl Emit<'_> {
                 if kind.makes_text() {
                     value_types[slot_to_cell[s].index()] = ValueType::Text;
                 }
-                // A text-reading operator is told what each input holds
-                // (ADR 0053), which its cell's value does not say.
-                if kind.reads_text() {
+                // A text-reading operator, and a tuple, is told what each
+                // input holds (ADR 0053, ADR 0064 §1), which its cell's
+                // value does not say.
+                if kind.reads_kinds() {
                     spec = OpSpec::Sym(kind.typed(bound.iter().map(|c| value_types[c.index()])));
                 }
                 let input = self.x.op_inputs[start.index()];

@@ -877,7 +877,16 @@ impl ComponentType {
         let PropSel::At(PropAt::Position(pi)) = sel else {
             return None;
         };
-        (self.list().is_none() && self.expr_of(pi).is_some()).then_some(sel)
+        (!self.lists_entries() && self.expr_of(pi).is_some()).then_some(sel)
+    }
+
+    /// Whether the type has a list of entries, a name of its own (a value
+    /// list's `numbers`, a polygon's `vertices`): not a list of none whose
+    /// only cells are a named sequence (a math's `entries`, a choice
+    /// input's `choiceOrder`, ADR 0086), which leaves the type's value
+    /// what it is.
+    pub fn lists_entries(self) -> bool {
+        self.list().is_some_and(|l| !l.names.is_empty())
     }
 
     /// The table position of a capped list's live length

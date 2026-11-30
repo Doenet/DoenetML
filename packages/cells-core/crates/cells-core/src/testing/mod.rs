@@ -11,6 +11,13 @@ pub mod test_utils;
 
 pub use crate::build::coverage::{GraphEdges, graph_edges, uncovered};
 
+/// `f`, with every `<math>` written as a tuple (`(1, 2)`) loaded as a
+/// math holding its entries rather than a point or a tuple (ADR 0076 step
+/// 8, the storage half), on this thread: until it is the only way.
+pub fn math_with_entries<T>(f: impl FnOnce() -> T) -> T {
+    crate::components::values::math::math_with_entries(f)
+}
+
 /// `f` of every item, computed on as many threads as the machine has
 /// cores, returned in the items' order. A panic stops every thread taking
 /// new items and is raised again here, the first by item order.
