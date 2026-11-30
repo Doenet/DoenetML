@@ -923,6 +923,49 @@ export function withEmptyListsRestored(
 const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
 
 /**
+ * Whether the composites among `parent`'s children must make something
+ * there (`compositesMustHaveAReplacement`), and of what type. A parent made
+ * as a shadow (in an iteration of a `<repeat>`, a `<group>`, a case of a
+ * `<conditionalContent>`) inherits no such parameter (`ComponentBuilder`),
+ * yet a `<math>` or `<boolean>` there reads its children as it does
+ * anywhere (D82: `<repeat><math>($l, 7)</math></repeat>` of an empty `l` is
+ * `7`), as a copy among its children makes what it makes anywhere
+ * (`Copy.js`). So a class whose composites stand in as maths says so itself.
+ */
+export function compositesParametersOf(parent: any): {
+    mustHaveAReplacement: boolean;
+    defaultReplacementType: string | undefined;
+} {
+    const parentClass = parent?.constructor;
+    if (
+        parentClass?.descendantCompositesMustHaveAReplacement === true &&
+        parentClass.descendantCompositesDefaultReplacementType === "math"
+    ) {
+        return { mustHaveAReplacement: true, defaultReplacementType: "math" };
+    }
+    return {
+        mustHaveAReplacement: Boolean(
+            parent?.sharedParameters?.compositesMustHaveAReplacement,
+        ),
+        defaultReplacementType:
+            parent?.sharedParameters?.compositesDefaultReplacementType,
+    };
+}
+
+/**
+ * Whether `list`, a child of a `<math>` or other parent, is a reference
+ * written there (`$l`): the replacement of a `_copy` that is a child of the
+ * same parent. A list written in a math that is itself copied
+ * (`<math><sequence/> + 1</math>` in a `<p>` that `$p` copies) is the
+ * replacement of a `_copy` too, the one that copies the `<p>`, yet is written
+ * in the math, and is read as the original is.
+ */
+export function listIsReferenced(list: any): boolean {
+    const copy = list.replacementOf;
+    return copy?.componentType === "_copy" && copy.parentIdx === list.parentIdx;
+}
+
+/**
  * Whether `child`, a list written directly among the children of `parent`
  * (`<math>{<sequence length="$n"/>}</math>`, not a reference), stands
  * between brackets or commas: the text just before it ends with `(`, `[`,
@@ -932,15 +975,18 @@ const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
  * it stands in as one empty list there, as a referenced list does. Anywhere
  * else, beside another child with no comma between
  * (`(<math>5</math><sequence/><math>1</math>, 4)`), it gives nothing.
+ * The content of a math made of a coordinate that a point or vector has
+ * written in brackets (`writtenInBrackets`: `<point>(<sequence/>, 7)</point>`)
+ * stands between those brackets or commas, so the start and end of its
+ * children count as them.
  * Only for a parent whose composites stand in as maths
  * (`compositesDefaultReplacementType` `"math"`): a `<math>`, which reads
  * such a child as no items, and a `<boolean>`, where it is a blank.
  */
 export function listIsWrittenInBrackets(parent: any, child: any): boolean {
-    if (
-        !parent?.sharedParameters?.compositesMustHaveAReplacement ||
-        parent.sharedParameters.compositesDefaultReplacementType !== "math"
-    ) {
+    const { mustHaveAReplacement, defaultReplacementType } =
+        compositesParametersOf(parent);
+    if (!mustHaveAReplacement || defaultReplacementType !== "math") {
         return false;
     }
     const children: any[] = parent.activeChildren ?? [];
@@ -952,20 +998,21 @@ export function listIsWrittenInBrackets(parent: any, child: any): boolean {
     if (ind === -1) {
         return false;
     }
+    const edgeIsBracket = Boolean(parent.doenetAttributes?.writtenInBrackets);
     const before = textBeside(children.slice(0, ind).reverse(), "end");
     const after = textBeside(children.slice(ind + 1), "start");
     return (
         before !== null &&
-        "([{,".includes(before) &&
+        (before === "" ? edgeIsBracket : "([{,".includes(before)) &&
         after !== null &&
-        ")]},".includes(after)
+        (after === "" ? edgeIsBracket : ")]},".includes(after))
     );
 }
 
 /**
  * The first character of the text in `children` from their `side` toward
- * the list, white space and `\left`/`\right` dropped, or `null` if a
- * component comes first or there is no text.
+ * the list, white space and `\left`/`\right` dropped; `null` if a
+ * component comes first, `""` if there is no more text.
  */
 function textBeside(children: any[], side: "start" | "end"): string | null {
     for (const other of children) {
@@ -980,7 +1027,7 @@ function textBeside(children: any[], side: "start" | "end"): string | null {
             return side === "end" ? text[text.length - 1] : text[0];
         }
     }
-    return null;
+    return "";
 }
 
 /** `tree` with `f` applied to each operand, the same `tree` if none changed. */
