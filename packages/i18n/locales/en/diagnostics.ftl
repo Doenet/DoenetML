@@ -1356,8 +1356,13 @@ list-in-brackets-empty = { $hasReference ->
 # `blue` show as `red, green, blue`. Each entry is still one text. A separator
 # for such lists is to be chosen later, so for now it is an info, and it goes
 # away once no entry holds a comma. $component is the tag the list was written
-# as (`list`, `textList`, `sort`), which is DoenetML and stays in English.
-list-text-entry-holds-comma = The entry `{ $entry }` of this `<{ $component }>` holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
+# as (`list`, `textList`, `sort`), which is DoenetML and stays in English, or
+# `none` for a list a property makes (`$ci.choiceTexts`), which has no tag the
+# author wrote.
+list-text-entry-holds-comma = The entry `{ $entry }` of { $component ->
+        [none] this list
+       *[other] this `<{ $component }>`
+    } holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
 
 # An editor hint, not a run-time diagnostic: in a list separated by spaces
 # (`<mathList>`, `<textList>` and the other list tags), a reference written

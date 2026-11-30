@@ -1130,17 +1130,25 @@ export default class ValueListComponent extends BaseComponent {
                         dependencyType: "ancestor",
                         componentType: "setup",
                     },
+                    shadowInfo: {
+                        dependencyType: "shadowInfo",
+                    },
                 }),
                 definition: ({ dependencyValues }) => {
                     const entryTexts = [...dependencyValues.values];
                     // as written: `list` for a `<list>`, `sort` for the
                     // list form a `<sort>` makes (`_sortList`, as
-                    // `TAGS_OF_LIST_FORMS` in `utils/copy.js` maps it)
+                    // `TAGS_OF_LIST_FORMS` in `utils/copy.js` maps it);
+                    // `none` for a list a property makes
+                    // (`$ci.choiceTexts`), whose tag the author did not
+                    // write (DIAG-3)
                     const component =
                         dependencyValues.writtenAs ??
-                        (listComponentType.startsWith("_")
-                            ? listComponentType.slice(1, -"List".length)
-                            : listComponentType);
+                        (dependencyValues.shadowInfo?.propVariable
+                            ? "none"
+                            : listComponentType.startsWith("_")
+                              ? listComponentType.slice(1, -"List".length)
+                              : listComponentType);
                     const withComma =
                         dependencyValues.asList &&
                         dependencyValues.setupAncestor === null

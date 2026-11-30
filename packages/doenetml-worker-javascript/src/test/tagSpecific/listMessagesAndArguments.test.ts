@@ -75,6 +75,24 @@ describe("list messages and arguments @group3", async () => {
             expect(diagnostics.infos[0].position?.start.line).eq(2);
         });
 
+        it("names no tag for a list a property makes, which the author didn't write", async () => {
+            const { textOf, diagnostics } = await load(`
+    <choiceInput name="ci"><choice>a, b</choice><choice>c</choice></choiceInput>
+    <p name="p1">$ci.choiceTexts</p>
+    <p name="p2"><textList extend="$ci.choiceTexts"/></p>
+    `);
+            expect(await textOf("p1")).eq("a, b, c");
+            expect(diagnostics.infos.map((info) => info.args)).eqls([
+                { entry: "a, b", component: "none" },
+                { entry: "a, b", component: "textList" },
+            ]);
+            expect(diagnostics.infos[0].message).eq(
+                "The entry `a, b` of this list holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.",
+            );
+            // at the reference
+            expect(diagnostics.infos[0].position?.start.line).eq(3);
+        });
+
         it("is none for text split at its commas, an entry with none, or a list shown without commas", async () => {
             const { textOf, diagnostics } = await load(`
     <p name="p1"><list name="l1" type="text">red, green blue</list></p>
@@ -191,6 +209,25 @@ describe("list messages and arguments @group3", async () => {
             ]);
         });
 
+        it("and of a `<sort>` or `<shuffle>`", async () => {
+            const { textOf, diagnostics } = await load(`
+    <sort name="s"><math>2</math><math>1</math></sort>
+    <math extend="$s"/>
+    <math name="first" extend="$s[1]"/>
+    <shuffle name="sh"><p>a</p><p>b</p></shuffle>
+    <p extend="$sh"/>
+    `);
+            expect(await textOf("first")).eq("1");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0064",
+                "doenet-e0064",
+            ]);
+            expect(diagnostics.errors.map((error) => error.message)).eqls([
+                "A `<math>` can be made from a `<sort>` only when it holds one component, and `$s` holds 2. To use one of them, write `$s[1]` or name it. To read them all as one value, write `<math>$s</math>`.",
+                "A `<p>` can be made from a `<shuffle>` only when it holds one component, and `$sh` holds 2. To use one of them, write `$sh[1]` or name it. To read them all as one value, write `<p>$sh</p>`.",
+            ]);
+        });
+
         it("a `<group>` holding several still suggests a name", async () => {
             const { diagnostics } = await load(`
     <group name="g"><atom symbol="H"/><atom symbol="C"/></group>
@@ -215,14 +252,29 @@ describe("list messages and arguments @group3", async () => {
     <p name="p3"><evaluate function="$f" input="$cl"/></p>
     <p name="p4">$$f($pp)</p>
     <p name="p5">$$f($gg)</p>
+    <list name="pg"><polygon vertices="(0,0) (1,0) (0,1)"/><polygon vertices="(0,0) (2,0) (0,1)"/></list>
+    <list name="lb"><label>a</label><label>b</label></list>
+    <list name="g1"><group><math>1</math><math>2</math></group></list>
+    <p name="p6">$$f($pg)</p>
+    <p name="p7">$$f($lb)</p>
+    <p name="p8">$$f($g1)</p>
+    <p name="n8">$g1.numItems</p>
     `);
             expect(await textOf("p1")).eq("＿");
             expect(await textOf("p2")).eq("＿ + 3");
             expect(await textOf("p3")).eq("＿");
             expect(await textOf("p4")).eq("＿");
             expect(await textOf("p5")).eq("＿");
+            expect(await textOf("p6")).eq("＿");
+            expect(await textOf("p7")).eq("＿");
+            // one item, a group of two maths: one argument, not the two maths
+            expect(await textOf("p8")).eq("＿");
+            expect(await textOf("n8")).eq("1");
             expect(diagnostics.errors).eqls([]);
             expect(codes(diagnostics.warnings)).eqls([
+                "doenet-w0203",
+                "doenet-w0203",
+                "doenet-w0203",
                 "doenet-w0203",
                 "doenet-w0203",
                 "doenet-w0203",
@@ -233,6 +285,9 @@ describe("list messages and arguments @group3", async () => {
                 "circle",
                 "circle",
                 "circle",
+                "content",
+                "content",
+                "polygon",
                 "content",
                 "content",
             ]);
@@ -249,16 +304,21 @@ describe("list messages and arguments @group3", async () => {
     <function name="f" variables="x y">x+y</function>
     <list name="bl"><boolean>true</boolean><boolean>false</boolean></list>
     <list name="bi"><booleanInput/><booleanInput/></list>
+    <booleanList name="bb">true false</booleanList>
     <p name="p1">$$f($bl)</p>
     <p name="p2"><evaluate function="$f" input="$bi"/></p>
+    <p name="p3">$$f($bb)</p>
     `);
             expect(await textOf("p1")).eq("＿");
             expect(await textOf("p2")).eq("＿");
+            expect(await textOf("p3")).eq("＿");
             expect(codes(diagnostics.warnings)).eqls([
+                "doenet-w0203",
                 "doenet-w0203",
                 "doenet-w0203",
             ]);
             expect(diagnostics.warnings.map((w) => w.args?.reason)).eqls([
+                "booleanAsNumber",
                 "booleanAsNumber",
                 "booleanAsNumber",
             ]);
@@ -278,12 +338,24 @@ describe("list messages and arguments @group3", async () => {
     <p name="p4">$$f($P)</p>
     <p name="p5">$$f($at.atomicNumber)</p>
     <p name="p6">$$f($at[1].atomicNumber, $at[2].atomicNumber)</p>
+    <list name="vl"><vector>(1,2)</vector><vector>(3,4)</vector></list>
+    <list name="ml"><m>x</m><m>y</m></list>
+    <list name="fl"><function>x^2</function><function>x</function></list>
+    <list name="il"><interval>(1,2)</interval><interval>(3,4)</interval></list>
+    <p name="p7">$$f($vl)</p>
+    <p name="p8">$$f($ml)</p>
+    <p name="p9">$$f($fl)</p>
+    <p name="p10">$$f($il)</p>
     `);
             expect(await textOf("p1")).eq("C + H");
             expect(await textOf("p2")).eq("10 H");
             expect(await textOf("p3")).eq("(4, 6)");
             expect(await textOf("p4")).eq("3");
             expect(await textOf("p6")).eq("7");
+            expect(await textOf("p7")).eq("(4, 6)");
+            expect(await textOf("p8")).eq("x + y");
+            expect(await textOf("p9")).eq("x² + x");
+            expect(await textOf("p10")).eq("(1, 2) + (3, 4)");
             expect(diagnostics.warnings.map((w) => w.code)).not.contains(
                 "doenet-w0203",
             );
@@ -435,6 +507,14 @@ describe("list messages and arguments @group3", async () => {
     <p name="p5"><evaluate function="$f" input="$s"/></p>
     <group name="gr"><list>1 2</list></group>
     <p name="p6">$$h($gr)</p>
+    <conditionalContent name="two"><else><math>1</math><math>2</math></else></conditionalContent>
+    <conditionalContent name="gtwo"><else><group><math>1</math><math>2</math></group></else></conditionalContent>
+    <conditionalContent name="para"><else><p>q</p></else></conditionalContent>
+    <p name="p7">$$f($two)</p>
+    <p name="p8">$$h($two)</p>
+    <p name="p9">$$f($gtwo)</p>
+    <p name="p10">$$h($gtwo)</p>
+    <p name="p11">$$f($para, 1)</p>
     `);
             expect(await textOf("p1")).eq("＿");
             expect(await textOf("p2")).eq("＿");
@@ -443,6 +523,13 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p5")).eq("7");
             // a `<group>` is one argument (D81): the math of what it holds
             expect(await textOf("p6")).eq("1 + (1, 2)");
+            // several shown, or a `<group>` of several, spread
+            expect(await textOf("p7")).eq("3");
+            expect(await textOf("p8")).eq("＿");
+            expect(await textOf("p9")).eq("3");
+            expect(await textOf("p10")).eq("＿");
+            // what isn't a value shown blanks the whole call
+            expect(await textOf("p11")).eq("＿");
             expect(diagnostics.errors).eqls([]);
         });
     });

@@ -354,6 +354,12 @@ type Holding = {
     fewer?: boolean;
 };
 
+/**
+ * Tags that hold a fixed number of items, any of which an index picks
+ * (COLL-1): `$l[1]` is one of them.
+ */
+const INDEX_PICKS_ITEM = new Set(["list", "sort", "shuffle"]);
+
 /** The composites that can hold any number of components. */
 const HOLD_ANY_NUMBER = new Set([
     "repeat",
@@ -2128,8 +2134,9 @@ export function checkTypeChangesAtLoad({
                     // item (`$r[1][1]`), or a `<conditionalContent>` or a
                     // `<select>` holding it in a case or its one pick, which
                     // an index reaches into (`$cc[1]`, D72); and of a
-                    // `<list>` of components (`<atom>`s), whose index picks
-                    // an item as a list of values' does (COLL-1)
+                    // `<list>`, `<sort>` or `<shuffle>` of components
+                    // (`<atom>`s), whose index picks an item as a list of
+                    // values' does (COLL-1)
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
@@ -2137,7 +2144,7 @@ export function checkTypeChangesAtLoad({
                                 (notOne.reason === "anyNumber" &&
                                     HOLD_ANY_NUMBER.has(tag)) ||
                                 (notOne.reason === "count" &&
-                                    tag === "list"))) ||
+                                    INDEX_PICKS_ITEM.has(tag)))) ||
                         (notOne.reason === "count" &&
                             notOne.part === "entries" &&
                             (!direct ||
