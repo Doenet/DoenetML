@@ -215,7 +215,7 @@ describe("A list in brackets @group3", async () => {
         expect(emptyListInfos(diagnostics, doenetML)).eqls([]);
     });
 
-    it("a list written in the math, in brackets, is its items too", async () => {
+    it("a list written in the math, in brackets, is its items too, also after a reload", async () => {
         const doenetML = `
     <mathInput name="n" prefill="2" />
     ${bracketMaths(`<sequence length="$n" />`)}
@@ -223,7 +223,8 @@ describe("A list in brackets @group3", async () => {
     <math name="between">(1, <list />, 2)</math>
     <math name="latexSet" format="latex">\\left\\{<sequence length="$n" />\\right\\}</math>
     `;
-        const { core, resolvePathToNodeIdx, trees } = await load(doenetML);
+        const { core, resolvePathToNodeIdx, scoreState, trees } =
+            await load(doenetML);
         async function tree(name: string) {
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -272,6 +273,22 @@ describe("A list in brackets @group3", async () => {
                 expect(infos()).eqls([]);
             }
         }
+
+        // reloaded with no items, then given one
+        await core.saveImmediately();
+        const reloaded = await load(doenetML, scoreState.state);
+        expect(await reloaded.trees()).eqls(EMPTY);
+        expect(emptyListInfos(reloaded.diagnostics, doenetML)).eqls([
+            `<sequence length="$n" />`,
+            `<sequence length="$n" />`,
+        ]);
+        await updateMathInputValue({
+            latex: "1",
+            componentIdx: await reloaded.resolvePathToNodeIdx("n"),
+            core: reloaded.core,
+        });
+        expect((await reloaded.trees()).set).eqls(["set", 1]);
+        expect(emptyListInfos(reloaded.diagnostics, doenetML)).eqls([]);
     });
 
     it("a list written in the math with no comma beside it gives nothing when empty", async () => {
@@ -352,6 +369,8 @@ describe("A list in brackets @group3", async () => {
     <math name="c">($l, $m)</math>
     <mathInput name="ci" bindValueTo="$c" />
     <math name="mm">$m</math>
+    <math name="e">{$l}</math>
+    <mathInput name="ei" bindValueTo="$e" />
     `);
         async function tree(name: string) {
             const stateVariables = await core.returnAllStateVariables(
@@ -383,6 +402,29 @@ describe("A list in brackets @group3", async () => {
         await type("ci", "(e, f, g)");
         expect(await tree("c")).eqls(["tuple", "c", "d"]);
         expect(await tree("ci")).eqls(["tuple", "c", "d"]);
+
+        // brackets holding only an empty list take nothing typed
+        await type("ei", "\\{5\\}");
+        expect(await tree("e")).eqls(["set"]);
+        expect(await tree("ei")).eqls(["set"]);
+    });
+
+    it("other maths built from children take the value without the empty list", async () => {
+        const { core, resolvePathToNodeIdx } = await load(`
+    <list name="l" />
+    <number name="num">($l, 7)</number>
+    <function name="f">{$l, x}</function>
+    <math name="f2">$$f(2)</math>
+    <math name="nested">(<math>($l, 7)</math>, 1)</math>
+    `);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        async function stateValues(name: string) {
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        }
+        expect((await stateValues("num")).value).eq(7);
+        expect((await stateValues("f")).formula.tree).eqls(["set", "x"]);
+        expect((await stateValues("f2")).value.tree).eqls(["set", 2]);
+        expect((await stateValues("nested")).value.tree).eqls(["tuple", 7, 1]);
     });
 
     /** The bracket maths of a list counted by a `<mathInput>`. */

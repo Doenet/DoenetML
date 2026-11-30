@@ -764,7 +764,8 @@ function isEmptyList(tree: unknown) {
 
 /**
  * Take out the empty lists (`["list"]`) left in a tree where a list with no
- * entries was referenced, as `<math>` gives one (D82, #2711). A list in
+ * entries stood, referenced or written in brackets, as `<math>` gives one
+ * (D82, #2711). A list in
  * brackets is its items written there, so an empty one gives none: `{$l}` is
  * `{}`, `($l, 7)` is `7` (brackets around one value only group it), `{$l, 7}`
  * is `{7}`. There is no empty tuple or array, so `($l)` and `[$l]` are a
@@ -931,8 +932,9 @@ const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
  * it stands in as one empty list there, as a referenced list does. Anywhere
  * else, beside another child with no comma between
  * (`(<math>5</math><sequence/><math>1</math>, 4)`), it gives nothing.
- * Only for a parent that reads such a child as no items, a `<math>`
- * (`compositesDefaultReplacementType`).
+ * Only for a parent whose composites stand in as maths
+ * (`compositesDefaultReplacementType` `"math"`): a `<math>`, which reads
+ * such a child as no items, and a `<boolean>`, where it is a blank.
  */
 export function listIsWrittenInBrackets(parent: any, child: any): boolean {
     if (

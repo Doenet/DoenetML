@@ -989,9 +989,9 @@ export class ChildDependency extends Dependency {
      * Whether a list with no entries is seen as one blank child: a reference
      * to the list (the replacement of a `_copy`) where composites must have a
      * replacement, as a copy of an empty composite gets one there
-     * (`utils/copy.js`); or a list written directly in a `<math>` between
-     * brackets or commas (`listIsWrittenInBrackets`), which gives the
-     * brackets no items (D82).
+     * (`utils/copy.js`); or a list written directly in a `<math>` (or a
+     * `<boolean>`) between brackets or commas (`listIsWrittenInBrackets`),
+     * which gives the brackets no items (D82).
      */
     listMustHaveAnEntry(comp: any) {
         const listParent = this.dependencyHandler._components[comp.parentIdx];
