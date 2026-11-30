@@ -22,18 +22,21 @@ impl Built {
             };
             if !name.is_empty() {
                 cur = Some(match (cur, iteration.take()) {
-                    (Some(repeat), Some(scope)) => self
-                        .children(repeat)
-                        .filter_map(|ch| match ch {
-                            Child::Component(c)
-                                if self.components.scope[c.index()] == scope
-                                    && self.name(c) == Some(name) =>
-                            {
-                                Some(c)
-                            }
-                            _ => None,
-                        })
-                        .next()?,
+                    // A component of the iteration by its name, or one
+                    // named inside one of them (`r[1].ans` of an answer in
+                    // the iteration's `<p>`).
+                    (Some(repeat), Some(scope)) => {
+                        let comps = self.iteration(repeat, scope);
+                        comps
+                            .iter()
+                            .copied()
+                            .find(|&c| self.name(c) == Some(name))
+                            .or_else(|| {
+                                comps
+                                    .iter()
+                                    .find_map(|&c| self.find_in_scope(Some(c), name))
+                            })?
+                    }
                     (scope, None) => self.find_in_scope(scope, name)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
                 });
