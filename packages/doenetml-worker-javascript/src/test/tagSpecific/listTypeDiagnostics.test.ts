@@ -160,6 +160,22 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
+    it("a slider or choiceInput written in a list is read with its value's kind, with no w0213", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <list name="l1"><slider/> <text>q</text></list>
+    <list name="l2"><choiceInput><choice>red</choice></choiceInput></list>
+    `);
+        expect(await typeOf("l1")).eq("_error");
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0076"]);
+        // named by the tag written
+        expect(diagnostics.errors[0].message).contain(
+            "a `<slider>` and a `<text>`",
+        );
+        expect(await typeOf("l2")).eq("textList");
+        // (the typed list then leaves out the input it can't hold, as before)
+        expect(codes(diagnostics.warnings)).not.contain(UNREAD);
+    });
+
     it("a choiceInput whose choices hold an entry of a list is read once that list is typed", async () => {
         const { textOf, typeOf, diagnostics } = await load(`
     <p name="p"><list name="l">$ci</list></p>
@@ -246,6 +262,21 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
+    it("empty lists of number and math, in either order, make a list of maths", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <numberList name="nl"/>
+    <mathList name="ml"/>
+    <list name="l1">$nl $ml</list>
+    <list name="l2">$ml $nl</list>
+    <list name="l3">$nl <numberList/></list>
+    `);
+        expect(await typeOf("l1")).eq("mathList");
+        expect(await typeOf("l2")).eq("mathList");
+        expect(await typeOf("l3")).eq("numberList");
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
     it("a slider made with extend beside a text is a mix of a number and a text", async () => {
         const { typeOf, diagnostics } = await load(`
     <slider name="s"/>
@@ -313,5 +344,81 @@ describe("list type diagnostics @group3", async () => {
         expect((await textOf("p")).split(", ").sort()).eqls(["3", "4"]);
         expect(diagnostics.errors).eqls([]);
         expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("a sort or shuffle names a reference to a slider, or to a copied input, by its value's type", async () => {
+        const { diagnostics } = await load(`
+    <slider name="s"/>
+    <mathInput name="m" prefill="x"/>
+    <mathInput name="m2" extend="$m"/>
+    <sort><text>z</text>$s</sort>
+    <shuffle><text>z</text>$s</shuffle>
+    <sort><text>z</text>$m2</sort>
+    `);
+        expect(codes(diagnostics.errors)).eqls(Array(3).fill("doenet-e0076"));
+        const messages = diagnostics.errors.map(({ message }) => message);
+        expect(messages[0]).contain("a `<text>` and a `<number>`");
+        expect(messages[1]).contain("a `<text>` and a `<number>`");
+        expect(messages[2]).contain("a `<text>` and a `<math>`");
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("an empty list adds no items to a tally, a shuffle or a repeat's for", async () => {
+        const { component, textOf, typeOf, diagnostics } = await load(`
+    <tally name="t1"><textList/><number>3</number><number>3</number></tally>
+    <tally name="t2"><list/><number>3</number></tally>
+    <textList name="tl"/>
+    <p name="p1"><repeat for="$tl 3" valueName="v"><text>[$v]</text></repeat></p>
+    <p name="p2"><shuffle><atom symbol="C"/><list/><textList/></shuffle></p>
+    <list name="t" type="text"/>
+    <p name="p3"><list name="l3">$t</list></p>
+    <p name="p4"><list name="l4"><atom symbol="C"/> $t <list type="text"/></list></p>
+    `);
+        expect((await component("t1")).stateValues.categories).eqls([3]);
+        expect((await component("t2")).stateValues.categories).eqls([3]);
+        expect(await textOf("p1")).eq("[3]");
+        expect(await textOf("p2")).eq("C");
+        expect(await typeOf("l3")).eq("textList");
+        expect(await textOf("p4")).eq("C");
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("an empty list with no type, standing for a value, says no type", async () => {
+        const { diagnostics } = await load(`
+    <list name="e"/>
+    <boolean><list/></boolean>
+    <boolean>$e</boolean>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("an index that names nothing gives only its own warning", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <math name="x">1</math>
+    <list name="l">$x[3] 2</list>
+    `);
+        expect(await typeOf("l")).eq("mathList");
+        expect(codes(diagnostics.warnings)).eqls(["doenet-w0100"]);
+        expect(diagnostics.errors).eqls([]);
+    });
+
+    it("w0213 sits at the list tag made with extend, and names the items of a collect", async () => {
+        const { diagnostics } = await load(`
+    <repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
+    <list name="w" extend="$r[1].inner[1].a"/>
+    <group name="g"><math>1</math></group>
+    <list name="l">  <collect from="$g"/></list>
+    `);
+        expect(codes(diagnostics.warnings)).eqls([UNREAD, UNREAD]);
+        const [atTag, ofCollect] = diagnostics.warnings;
+        expect(atTag.message).contain("`$r[1].inner[1].a`");
+        expect(atTag.position?.start.line).eq(3);
+        expect(atTag.position?.start.column).eq(5);
+        expect(ofCollect.message).contain("the items of `<collect>`");
+        expect(ofCollect.position?.start.line).eq(5);
+        expect(ofCollect.position?.start.column).eq(22);
+        expect(diagnostics.errors).eqls([]);
     });
 });

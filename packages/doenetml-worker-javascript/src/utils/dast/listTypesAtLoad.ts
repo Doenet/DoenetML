@@ -20,13 +20,15 @@
  *    or two lists reading each other's): a list whose items are only text
  *    and such entries waits for the lists it reads, and takes their type.
  *
- * A `<slider>` or `<choiceInput>` in a list, or named by one, is read with
- * the type of its value, decided here as the pass after the sugar decides
- * it (`propertyTypesAtLoad.ts`, TYPE-1), once the lists it holds are
- * decided. A list the DoenetML proves empty (`<list/>`, `<textList/>`) adds
- * no items, so no type, to a list holding it (COLL-4, `reorderedItemsAtLoad.ts`).
- * A list holding only such lists and text takes the type they say
- * (`<list>$tl</list>`), or, with none said (`<list/>`), is a list of maths.
+ * A reference in a list to a `<slider>` or `<choiceInput>` is read with
+ * the type of its value (`$s` a `<number>`), and one written in a list
+ * with its value's kind (still named by its tag), decided here as the pass
+ * after the sugar decides it (`propertyTypesAtLoad.ts`, TYPE-1), once the
+ * lists it holds are decided. A list the DoenetML proves empty (`<list/>`,
+ * `<textList/>`) adds no items, so no type, to a list holding it (COLL-4,
+ * `reorderedItemsAtLoad.ts`). A list holding only such lists and text takes
+ * the type they say (`<list>$tl</list>`), or, with none or different ones
+ * said (`<list/>`), is a list of maths.
  * (The pass may not yet read an input whose value the sugar decides: a
  * `<choiceInput>` holding a response of an `<answer>` whose input the sugar
  * makes is unread here, with `doenet-w0213`.)

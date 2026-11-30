@@ -30,7 +30,8 @@ loads:
 
 A reference to an input in a list is an item of the type of the input's
 value: `$ci` of a `<choiceInput>{:dn}` of text choices gives a text, and `$s`
-of a `<slider>{:dn}` a number.
+of a `<slider>{:dn}` a number (so beside a `<text>{:dn}` it is a mix of types,
+an error).
 
 When the type of an item can't be read when the document loads, the list is a
 list of maths too, with a warning. The item may be a reference, such as a
@@ -42,17 +43,18 @@ be a component whose items the load can't read, such as a
 of" that component. If the items are values, write `type` to say which. There
 is no such warning for a reference to an entry of the list itself
 (`<list name="l">3 $l[1]</list>{:dn}`), or of another list being typed that
-reads this one: those lists take their types from their other items. Nor for
-a reference that is already an error or a warning of its own, such as a
-property that doesn't exist.
+reads this one: those lists take their types from their other items. Nor
+beside the warning of a reference to a property or an index that names nothing
+(`$x.nothere`), or the error of a name the cases of a
+`<conditionalContent>{:dn}` declare with different tags (`$cc.x`).
 
 A list with nothing written in it, such as `<list/>{:dn}`,
 `<list type="text"/>{:dn}` or `<mathList/>{:dn}`, or one holding only such
 lists, adds no items to a list holding it, so it adds no type: beside
 `<atom>{:dn}`s it is no error. A `<list>{:dn}` holding only such lists takes
-the type they say (`<list>$t</list>{:dn}` of an empty `<list type="text"/>{:dn}`
-is a list of texts); `<list/>{:dn}` says none, and on its own it is a list of
-maths.
+the type they say: `<list>$t</list>{:dn}` of an empty `<list type="text"/>{:dn}`
+is a list of texts. If they say different types, or none (`<list/>{:dn}` says
+none), it is a list of maths, as `<list/>{:dn}` is on its own.
 
 A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
 from: `<list extend="$P.xs"/>{:dn}` is a list of maths and

@@ -245,7 +245,9 @@ export function itemReader({
     /**
      * The tag `found` gives a type by where it has no items: the entry tag
      * its typed empty lists share (`emptyOf`), if they share one type, and
-     * nothing else may be there.
+     * nothing else may be there. Tags of one type that differ (a
+     * `<numberList/>` and a `<mathList/>`) give that type's own tag
+     * (`math`), whichever comes first.
      */
     function emptyTag(found: Items): string | undefined {
         if (found.unknown || found.items.length > 0 || !found.emptyOf?.length) {
@@ -254,9 +256,14 @@ export function itemReader({
         const keys = new Set(
             found.emptyOf.map((tag) => typeOf({ kind: "one", tag })),
         );
-        return keys.size === 1 && !keys.has(undefined)
-            ? found.emptyOf[0]
-            : undefined;
+        if (keys.size !== 1 || keys.has(undefined)) {
+            return undefined;
+        }
+        if (new Set(found.emptyOf).size === 1) {
+            return found.emptyOf[0];
+        }
+        const [key] = [...keys] as string[];
+        return allClasses[key] !== undefined ? key : undefined;
     }
 
     /** The items `children`, written in a collection, are together. */
