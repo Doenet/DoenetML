@@ -550,7 +550,8 @@ describe("A list in brackets @group3", async () => {
         });
         expect(await xs("Q")).eqls([8]);
 
-        // a sequence cannot be moved: the point stays
+        // a sequence cannot be moved: its items stay, and the other
+        // coordinates move as they would anyway
         await movePoint({
             componentIdx: await resolvePathToNodeIdx("R"),
             x: 3,
@@ -558,6 +559,14 @@ describe("A list in brackets @group3", async () => {
             core,
         });
         expect(await xs("R")).eqls([1, 2, 7]);
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("R"),
+            x: 3,
+            y: 4,
+            z: 5,
+            core,
+        });
+        expect(await xs("R")).eqls([1, 2, 5]);
     });
 
     it("in a repeat, a group and a conditionalContent, as anywhere", async () => {
@@ -586,6 +595,25 @@ describe("A list in brackets @group3", async () => {
     </conditionalContent>
     <math name="cA">$c.A</math>
     <math name="cP">$c.P</math>
+    <select name="s">
+      <option>
+        <math name="A">($e, 7)</math>
+        <math name="N">$e + 1</math>
+        <number name="M">$e + 1</number>
+      </option>
+    </select>
+    <repeat name="r2" for="1">
+      <math name="N">$e + 1</math>
+      <number name="M">$e + 1</number>
+    </repeat>
+    <p name="top">
+      <math name="N">$e + 1</math>
+      <number name="M">$e + 1</number>
+    </p>
+    <group name="g2">
+      <math name="X">$e + x</math>
+      <mathInput name="mi" bindValueTo="$X" />
+    </group>
     `;
         const { core, resolvePathToNodeIdx, diagnostics } =
             await load(doenetML);
@@ -603,7 +631,28 @@ describe("A list in brackets @group3", async () => {
         expect((await sv("g.B")).xs.map((x: any) => x.tree)).eqls(["＿"]);
         expect((await sv("cA")).value.tree).eq(7);
         expect((await sv("cP")).value.tree).eq(7);
+        expect((await sv("s.A")).value.tree).eq(7);
+        // outside brackets, the blank an empty list is at top level
+        for (const prefix of ["top.", "r2[1].", "s."]) {
+            expect((await sv(`${prefix}N`)).value.tree, prefix).eqls([
+                "+",
+                "＿",
+                1,
+            ]);
+            expect((await sv(`${prefix}M`)).value, prefix).eqls(NaN);
+        }
         expect(emptyListInfos(diagnostics, doenetML)).eqls(["$e"]);
+
+        // typing over `＿ + x` is refused there too, as at top level
+        await updateMathInputValue({
+            latex: "y",
+            componentIdx: await resolvePathToNodeIdx("g2.mi"),
+            core,
+        });
+        const after = await core.returnAllStateVariables(false, true);
+        expect(
+            after[await resolvePathToNodeIdx("g2.X")].stateValues.value.tree,
+        ).eqls(["+", "＿", "x"]);
     });
 
     it("a copy of a math with a list written in it is what the math is", async () => {

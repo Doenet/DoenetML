@@ -2414,11 +2414,6 @@ export function isMathList(value) {
 }
 
 /**
- * The value of the source of an entry (`entryStructure`), from the entry's
- * dependencies: the piece of text, the child, or the entry of the shadowed
- * array. For an item of a list, the whole list.
- */
-/**
  * Item `source.component` of a source that gives several entries: entry
  * `component` of the list that a coordinate is (`listItems`), whose own value
  * may be a list (`1, 2`) that the math's value merges with the others, or else
@@ -2434,6 +2429,11 @@ function componentOfSource({ source, sourceValue, dependencyValues }) {
         : undefined;
 }
 
+/**
+ * The value of the source of an entry (`entryStructure`), from the entry's
+ * dependencies: the piece of text, the child, or the entry of the shadowed
+ * array. For an item of a list, the whole list.
+ */
 export function entrySourceValue({
     source,
     dependencyValues,
