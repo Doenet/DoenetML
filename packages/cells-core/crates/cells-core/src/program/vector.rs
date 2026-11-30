@@ -33,7 +33,7 @@
 //! | `Reduce{op, n}`          | n inputs → one value: a sum, a        | none: an operator component's result is not set by a request, as in  | none              |
 //! |                          | statistic or a connective             | the current core                                                     |                   |
 //! | `Wrap`                   | (x, lo, hi) → x wrapped into [lo, hi) | projection: the requested value wrapped, written to x                | x                 |
-//! | `Pair{by}`               | (P, Q) → (A, B), by [`PairBy`]        | each coordinate apart: a point and an offset keep the offset unless  | P, Q              |
+//! | `Pair{by, dim}`          | (P, Q) → (A, B), by [`PairBy`]        | each coordinate apart: a point and an offset keep the offset unless  | P, Q              |
 //! |                          |                                       | the far point is asked; a midpoint and an offset move both ends      |                   |
 //! | `Extent`                 | (a, b) → the distance from a to b     | both ends about their midpoint, the order kept, a negative size 0    | a, b              |
 //! | `Span`                   | (lo, hi) → hi − lo                    | both ends about their midpoint; refused for a size not finite and    | lo, hi            |
@@ -150,6 +150,9 @@ pub enum PairBy {
     /// `A = P - Q/2`, `B = P + Q/2`: the midpoint and the offset. A
     /// request on one end keeps the other.
     Center,
+    /// `A = P`, `B = Q`: two given points (a rectangle's opposite
+    /// corners), which a request moves as one point group.
+    Points,
 }
 
 /// Which of the two angles at a vertex a [`VecOp::AngleAt`] gives, as
@@ -297,10 +300,14 @@ pub enum VecOp {
     Wrap,
     /// Inputs (px, py, qx, qy); outputs (ax, ay, bx, by): two points made
     /// from a point and an offset or a midpoint, as `by` says. A ray's or
-    /// a vector's two points, a rectangle's opposite corners.
+    /// a vector's two points, a rectangle's opposite corners. With `dim`
+    /// 1, one coordinate of them: inputs (p, q), outputs (a, b), so that
+    /// a rectangle's height may read its width (`height="$R.width"`).
     Pair {
         /// How the outputs follow from the inputs.
         by: PairBy,
+        /// How many coordinates each point has: 2, or 1 for one axis.
+        dim: u8,
     },
     /// Inputs (a, b); output the distance from `a` to `b`: a rectangle's
     /// width or height. A request moves both ends about their midpoint.
@@ -1910,7 +1917,8 @@ impl VecOp {
             VecOp::SequencePick { n_exclude } => 4 + n_exclude as usize,
             VecOp::Reduce { n, .. } => n as usize,
             VecOp::Wrap => 3,
-            VecOp::Pair { .. } | VecOp::RegularPolygon { .. } => 4,
+            VecOp::Pair { dim, .. } => 2 * dim as usize,
+            VecOp::RegularPolygon { .. } => 4,
             VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
             VecOp::Turn => 5,
@@ -1967,7 +1975,8 @@ impl VecOp {
             VecOp::Choose { n } => first(n as usize + 1) & !1,
             VecOp::Clamp | VecOp::Wrap => 1,
             VecOp::Centroid { n } => first(2 * n as usize),
-            VecOp::Pair { .. } | VecOp::RegularPolygon { .. } => first(4),
+            VecOp::Pair { dim, .. } => first(2 * dim as usize),
+            VecOp::RegularPolygon { .. } => first(4),
             VecOp::Extent | VecOp::Span => first(2),
             VecOp::AngleAt { .. }
             | VecOp::Turn
@@ -2067,7 +2076,7 @@ impl VecOp {
             | VecOp::Span
             | VecOp::AngleAt { .. } => 1,
             VecOp::WeightedMean { .. } | VecOp::Centroid { .. } | VecOp::Turn => 2,
-            VecOp::Pair { .. } => 4,
+            VecOp::Pair { dim, .. } => 2 * dim as usize,
             VecOp::RegularPolygon { n, .. } => 2 * n as usize,
             VecOp::Scan {
                 op: Scan::Differences,
@@ -2227,11 +2236,12 @@ impl VecOp {
             }
             VecOp::Reduce { op, n } => out[0] = op.eval(&inp[..n as usize]),
             VecOp::Wrap => out[0] = wrap_periodic(inp[0], inp[1], inp[2]),
-            VecOp::Pair { by } => {
-                for j in 0..2 {
-                    let (a, b) = pair(by, inp[j], inp[2 + j]);
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                for j in 0..d {
+                    let (a, b) = pair(by, inp[j], inp[d + j]);
                     out[j] = a;
-                    out[2 + j] = b;
+                    out[d + j] = b;
                 }
             }
             VecOp::Extent => out[0] = (inp[1] - inp[0]).abs(),
@@ -2559,7 +2569,7 @@ impl VecOp {
                 }
                 let (e1, e2) = ([want(0), want(1)], [want(2), want(3)]);
                 let m = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
-                write_points(inputs, inp, &[e1[0], e1[1], m[0], m[1]], out)
+                write_points(inputs, inp, &[e1[0], e1[1], m[0], m[1]], false, out)
             }
             VecOp::SegmentMeasures => {
                 let [x1, y1, x2, y2] = [inp[0], inp[1], inp[2], inp[3]];
@@ -2676,22 +2686,41 @@ impl VecOp {
                 );
                 true
             }
-            VecOp::Pair { by } => {
-                let mut next = [inp[0], inp[1], inp[2], inp[3]];
-                for j in 0..2 {
-                    let (asked_a, asked_b) = (desired[j].is_some(), desired[2 + j].is_some());
-                    let (a, b) = (want(j), want(2 + j));
-                    let q = inp[2 + j];
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let mut next = [0.0; 4];
+                next[..2 * d].copy_from_slice(&inp[..2 * d]);
+                for j in 0..d {
+                    let (asked_a, asked_b) = (desired[j].is_some(), desired[d + j].is_some());
+                    let (a, b) = (want(j), want(d + j));
+                    let q = inp[d + j];
                     let (np, nq) = match by {
                         PairBy::Offset => (a, if asked_b { b - a } else { q }),
                         PairBy::Back => (b, if asked_a { b - a } else { q }),
                         PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
                         PairBy::Center => ((a + b) / 2.0, b - a),
+                        PairBy::Points => (a, b),
                     };
                     next[j] = np;
-                    next[2 + j] = nq;
+                    next[d + j] = nq;
                 }
-                write_points(inputs, inp, &next, out)
+                if d == 2 {
+                    // Two points move as one group, so a whole drag
+                    // against a constrained one keeps the other's place
+                    // relative to it, as the current core's movePolygon
+                    // does; a point and an offset move apart.
+                    let together = matches!(by, PairBy::Mirror | PairBy::Points);
+                    return write_points(inputs, inp, &next, together, out);
+                }
+                if next[..2].iter().any(|v| !v.is_finite()) {
+                    return false;
+                }
+                for i in 0..2 {
+                    if next[i] != inp[i] {
+                        out.write(inputs[i], next[i]);
+                    }
+                }
+                true
             }
             VecOp::Extent => {
                 let Some(w) = desired[0].filter(|w| !w.is_nan()) else {
@@ -2757,26 +2786,44 @@ impl VecOp {
                         [v[0], v[1], next[0], next[1]]
                     }
                 };
-                write_points(inputs, inp, &next, out)
+                // Two given points (the center and a vertex, two
+                // vertices) move as one group, as `Pair`'s do.
+                let together = matches!(by, RegularBy::CenterVertex | RegularBy::Adjacent);
+                write_points(inputs, inp, &next, together, out)
             }
         }
     }
 }
 
 /// Writes the two input points (inputs 0, 1 and 2, 3) an inverse moved to
-/// `next`, each as a point group of its own when it changed; false when
-/// one is not finite.
-fn write_points(inputs: &[CellIdx], inp: &[f64], next: &[f64; 4], out: &mut Produced) -> bool {
+/// `next`, those that changed: `together`, as one point group (two points
+/// a whole drag moves, which the engine keeps together against a
+/// constrained one), else each as a group of its own (a point and an
+/// offset). False when one is not finite.
+fn write_points(
+    inputs: &[CellIdx],
+    inp: &[f64],
+    next: &[f64; 4],
+    together: bool,
+    out: &mut Produced,
+) -> bool {
     if next.iter().any(|v| !v.is_finite()) {
         return false;
     }
-    for i in 0..2 {
-        let (x, y) = (next[2 * i], next[2 * i + 1]);
-        if x != inp[2 * i] || y != inp[2 * i + 1] {
-            out.group(vec![PointRequest {
-                cells: [inputs[2 * i], inputs[2 * i + 1]],
-                values: [x, y],
-            }]);
+    let changed: Vec<PointRequest> = (0..2)
+        .filter(|&i| next[2 * i] != inp[2 * i] || next[2 * i + 1] != inp[2 * i + 1])
+        .map(|i| PointRequest {
+            cells: [inputs[2 * i], inputs[2 * i + 1]],
+            values: [next[2 * i], next[2 * i + 1]],
+        })
+        .collect();
+    if together {
+        if !changed.is_empty() {
+            out.group(changed);
+        }
+    } else {
+        for p in changed {
+            out.group(vec![p]);
         }
     }
     true
@@ -2789,6 +2836,7 @@ fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
         PairBy::Back => (p - q, p),
         PairBy::Mirror => (p, 2.0 * q - p),
         PairBy::Center => (p - q / 2.0, p + q / 2.0),
+        PairBy::Points => (p, q),
     }
 }
 
@@ -3619,10 +3667,42 @@ mod writes {
                 n: 4,
             },
             VecOp::Wrap,
-            VecOp::Pair { by: PairBy::Offset },
-            VecOp::Pair { by: PairBy::Back },
-            VecOp::Pair { by: PairBy::Mirror },
-            VecOp::Pair { by: PairBy::Center },
+            VecOp::Pair {
+                by: PairBy::Offset,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Offset,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Back,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Back,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Mirror,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Mirror,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Center,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Center,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Points,
+                dim: 2,
+            },
             VecOp::Extent,
             VecOp::Span,
             VecOp::AngleAt {
@@ -3875,7 +3955,8 @@ mod writes {
             | VecOp::Attract => points(1).collect(),
             VecOp::SegmentPolar | VecOp::SegmentMirror => points(2).collect(),
             VecOp::SegmentMeasures => vec![vec![0], vec![1]],
-            VecOp::LinePointsFromCoeffs | VecOp::Pair { .. } => points(2).collect(),
+            VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),
+            VecOp::Pair { .. } => vec![vec![0], vec![1]],
             VecOp::Centroid { .. } => points(1).collect(),
             VecOp::RegularPolygon { n, .. } => points(n as usize).collect(),
             VecOp::First { .. }

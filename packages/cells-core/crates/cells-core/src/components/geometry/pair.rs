@@ -51,7 +51,11 @@ pub(super) fn plan_pair(
     } = given;
     let pair = |wiring: &mut ElemWiring, p: [Wire; 2], by: PairBy| -> [Wire; 4] {
         let [px, py] = p.map(|w| wiring.hidden_wire(w));
-        ElemWiring::vector([sx, sy, ex, ey], VecOp::Pair { by }, vec![px, py, ox, oy])
+        ElemWiring::vector(
+            [sx, sy, ex, ey],
+            VecOp::Pair { by, dim: 2 },
+            vec![px, py, ox, oy],
+        )
     };
     let (points, [o0, o1]) = match (offset, start, end) {
         (Some(o), Some(s), end) => {
