@@ -935,7 +935,10 @@ mod arity {
                 n: 3,
             }),
             OpSpec::Vec(VecOp::Wrap),
-            OpSpec::Vec(VecOp::Pair { by: PairBy::Offset }),
+            OpSpec::Vec(VecOp::Pair {
+                by: PairBy::Offset,
+                dim: 2,
+            }),
             OpSpec::Vec(VecOp::Extent),
             OpSpec::Vec(VecOp::Span),
             OpSpec::Vec(VecOp::AngleAt {
