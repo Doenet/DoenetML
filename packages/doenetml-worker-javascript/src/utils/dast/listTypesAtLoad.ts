@@ -21,14 +21,16 @@
  *    and such entries waits for the lists it reads, and takes their type.
  *
  * A reference in a list to a `<slider>` or `<choiceInput>` is read with
- * the type of its value (`$s` a `<number>`), and one written in a list
- * with its value's kind (still named by its tag), decided here as the pass
- * after the sugar decides it (`propertyTypesAtLoad.ts`, TYPE-1), once the
- * lists it holds are decided. A list the DoenetML proves empty (`<list/>`,
- * `<textList/>`) adds no items, so no type, to a list holding it (COLL-4,
- * `reorderedItemsAtLoad.ts`). A list holding only such lists and text takes
- * the type they say (`<list>$tl</list>`), or, with none or different ones
- * said (`<list/>`), is a list of maths.
+ * the type of its value (`$s` a `<number>`, REF-1a), decided here as the
+ * pass after the sugar decides it (`propertyTypesAtLoad.ts`, TYPE-1), once
+ * the lists it holds are decided. An input written in a list is not a
+ * value but an error, made so before this pass
+ * (`inputsWrittenInCollectionsAtLoad`, `doenet-e0100`), which gives the
+ * list no type and nothing more to report. Every list has a type, also
+ * when empty (`<list/>` is a list of maths, D46): an empty list adds no
+ * items, but takes part in the type of a list holding it with its type
+ * (`<list>$tl <math>1</math></list>` of an empty `<textList>` is
+ * `doenet-e0076`).
  * (The pass may not yet read an input whose value the sugar decides: a
  * `<choiceInput>` holding a response of an `<answer>` whose input the sugar
  * makes is unread here, with `doenet-w0213`.)
@@ -167,7 +169,8 @@ export function decideListTypesAtLoad({
      * Decide the value type of `component`, a `<slider>` or a
      * `<choiceInput>` (or a tag made with `extend` or `copy` of one), as
      * the pass after the sugar does (`propertyTypesAtLoad.ts`, TYPE-1), so
-     * that a list holding it, or a reference to it, reads its type. Marked
+     * that a reference to it in a list (`$s`) reads its value's type
+     * (REF-1a). (One written in a list is an error, `doenet-e0100`.) Marked
      * on it until the lists are decided. Left unmarked when what is written
      * doesn't decide it (a choice holding a reference whose type isn't
      * known yet).
@@ -464,24 +467,7 @@ export function decideListTypesAtLoad({
         const keys = new Set(
             named.flatMap((component) => {
                 const found = reader.itemsOf(component, seen);
-                // A list the DoenetML proves empty adds no items to a
-                // collection (COLL-4), but the name is still of its type
-                // (`<textList/>`, or a `<list/>` made a `<mathList>`,
-                // D46.8), as `typeChangeAtLoad.ts` compares it.
-                const emptyTags =
-                    found.emptyOf ??
-                    (component.doenetAttributes?.emptyWithNoType === true
-                        ? [
-                              allClasses[component.componentType]
-                                  ?.listEntryComponentType ?? "math",
-                          ]
-                        : []);
-                return [
-                    ...found.items.map((item) => reader.typeOf(item)),
-                    ...emptyTags.map((tag) =>
-                        reader.typeOf({ kind: "one", tag }),
-                    ),
-                ];
+                return found.items.map((item) => reader.typeOf(item));
             }),
         );
         return keys.size > 1;
@@ -509,11 +495,9 @@ export function decideListTypesAtLoad({
         const found = components.map((component) =>
             reader.itemsOf(component, seen),
         );
-        const emptyOf = found.flatMap(({ emptyOf }) => emptyOf ?? []);
         return {
             items: found.flatMap(({ items }) => items),
             unknown: found.some(({ unknown }) => unknown),
-            ...(emptyOf.length > 0 ? { emptyOf } : {}),
         };
     }
 
@@ -791,39 +775,6 @@ export function decideListTypesAtLoad({
     }
 
     /**
-     * Whether `list`, with no `type` and no item of a known type, is proven
-     * empty by the DoenetML: it holds only blank text, and lists so marked
-     * (`doenetAttributes.emptyWithNoType`) or references naming one. Such a
-     * list is a list of maths on its own (D46 part 1 item 8), but adds no
-     * items, so no type, to a list, `<sort>` or `<shuffle>` holding it
-     * (COLL-4, `reorderedItemsAtLoad.ts`).
-     */
-    function isEmptyWithNoType(list: SerializedComponent) {
-        return (list.children ?? []).every((child) => {
-            if (typeof child === "string") {
-                return child.trim() === "";
-            }
-            let target: SerializedComponent | undefined = child;
-            if (child.componentType === "_copy") {
-                const ref: any =
-                    child.extending &&
-                    child.attributes?._createComponentOfType === undefined &&
-                    !(child.children ?? []).some(
-                        (c) => typeof c !== "string" || c.trim() !== "",
-                    )
-                        ? unwrapSource(child.extending as any)
-                        : undefined;
-                target =
-                    ref && ref.nodeIdx >= 0 && !ref.unresolvedPath?.length
-                        ? (componentsByIdx.get(ref.nodeIdx) ??
-                          copiesByCreatedIdx.get(ref.nodeIdx))
-                        : undefined;
-            }
-            return target?.doenetAttributes?.emptyWithNoType === true;
-        });
-    }
-
-    /**
      * The `<list>` being decided, or waiting for one, that `child`, written
      * in a list, is or names (`$l[1]`, `$l`), if any. Its type is decided
      * from its own items, so `child` gives none to read yet, and is no item
@@ -963,7 +914,6 @@ export function decideListTypesAtLoad({
         });
 
         let type: string | undefined;
-        let emptyWithNoType = false;
         if (written !== undefined) {
             // a number is a math (D44 decision 3)
             const writtenKey = written === "number" ? "math" : written;
@@ -1035,42 +985,25 @@ export function decideListTypesAtLoad({
                 ) {
                     return waits;
                 }
-                // Items only of typed lists proven empty (`$tl` of an empty
-                // `<textList>`): the type they say, as the list is when used
-                // alone.
-                const onlyEmpty = reader.emptyTag({
-                    items: [],
-                    // (an item whose type isn't known may be of another)
-                    unknown: childItems.some(
-                        ({ items, unknown, ownError }) =>
-                            (unknown && !ownError) || items.length > 0,
-                    ),
-                    emptyOf: childItems.flatMap(({ emptyOf }) => emptyOf ?? []),
-                });
-                const emptyType =
-                    onlyEmpty === undefined
-                        ? undefined
-                        : listTypeOf(
-                              reader.typeOf({ kind: "one", tag: onlyEmpty })!,
-                              [onlyEmpty],
-                          );
                 // text alone is math, and so is a list whose items the load
                 // can't read, which it warns of. Not of an item that is its
-                // own diagnostic: an `_error`, a reference to a property
+                // own diagnostic: an `_error` (or a wrapper or list holding
+                // one, `error`), a reference to a property
                 // that doesn't exist (`doenet-w0104`), or a name in
                 // branches that declare it with different tags
                 // (`doenet-e0094`, after the sugar). Nor of an item of a
                 // list being decided, its type decided from its own items
                 // (a list reading its own entry, `$l[1]`, or two reading
                 // each other's).
-                type = emptyType ?? "math";
+                type = "math";
                 // (a function call, `$$f(2)`, is an `<evaluate>`, whose
                 // value is a math, so is known)
                 const unread = childItems.find(
-                    ({ child, items, unknown, ownError, waitsFor }) =>
+                    ({ child, items, unknown, ownError, error, waitsFor }) =>
                         child.componentType !== "_error" &&
                         child.componentType !== "evaluate" &&
                         !ownError &&
+                        !error &&
                         waitsFor === undefined &&
                         !namesNoProperty(child) &&
                         (unknown ||
@@ -1082,7 +1015,6 @@ export function decideListTypesAtLoad({
                     itemTypeUnknown(list, unread.child);
                 }
                 hintsForMathText(list);
-                emptyWithNoType = isEmptyWithNoType(list);
             } else {
                 const [key] = [...firstOfType.keys()];
                 type = listTypeOf(
@@ -1135,7 +1067,6 @@ export function decideListTypesAtLoad({
         list.doenetAttributes = {
             ...(list.doenetAttributes ?? {}),
             writtenAs: "list",
-            ...(emptyWithNoType ? { emptyWithNoType } : {}),
         };
     }
 

@@ -271,7 +271,8 @@ describe("list messages and arguments @group3", async () => {
     <point extend="$as"/>
     <math extend="$as"/>
     <math name="m" extend="$as[1]"/>
-    <shuffle name="ss"><slider/><slider/></shuffle>
+    <slider name="s1"/><slider name="s2"/>
+    <shuffle name="ss">$s1 $s2</shuffle>
     <number extend="$ss"/>
     <list name="pd"><p>a</p><div>b</div></list>
     <text extend="$pd"/>
@@ -385,7 +386,8 @@ describe("list messages and arguments @group3", async () => {
             const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
     <list name="bl"><boolean>true</boolean><boolean>false</boolean></list>
-    <list name="bi"><booleanInput/><booleanInput/></list>
+    <booleanInput name="b1"/><booleanInput name="b2"/>
+    <list name="bi">$b1 $b2</list>
     <booleanList name="bb">true false</booleanList>
     <p name="p1">$$f($bl)</p>
     <p name="p2"><evaluate function="$f" input="$bi"/></p>

@@ -1338,6 +1338,16 @@ list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type
 # stay in English.
 list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so its tuples, such as `{ $piece }`, are not drawn. To draw them as points, write `<list type="point">`.
 
+# An input ($input, the tag as written: `mathInput`, `slider`, `choiceInput`,
+# …) written directly as an item of a collection ($collection, as written:
+# `list`, a typed list such as `mathList`, `sort` or `shuffle`), alone or as
+# the one component of a `<group>`, an iteration or a case that is such an
+# item (COLL-3). An input is a thing shown where it is written, not a value;
+# a reference to it (`$x`) is its value (REF-1a, D46). The message suggests
+# writing the input outside the collection with a name and putting the
+# reference in it. The tags and `$x` are DoenetML, which stays in English.
+input-written-in-collection = A `<{ $input }>` is an input, not a value, so it can't be written as an item of a `<{ $collection }>`. Write the `<{ $input }>` outside the `<{ $collection }>` with a name, such as `<{ $input } name="x"/>`, and put `$x`, its value, in the `<{ $collection }>`.
+
 # An info (D82): a list in brackets in a `<math>` is its items written
 # there, and the list ($reference, the reference as written, such as `$l`,
 # given when $hasReference is `yes`) has no items now, so `($l)` or `[$l]`
