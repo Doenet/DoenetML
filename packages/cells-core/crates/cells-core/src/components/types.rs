@@ -601,7 +601,8 @@ impl Conversion {
     /// The prop of an `x` of type `x_type` that is `x` converted, where the
     /// build makes the conversion by reading one (ADR 0076, Migration step
     /// 8): a math as a number its value; a point as a vector or a math its
-    /// coordinates; a vector as a point or a math its displacement. `None`
+    /// coordinates; a vector as a point or a math its displacement; a math
+    /// as a point or a vector its entries, where it holds two. `None`
     /// for one the build cannot make yet (a text parsed as a number, a
     /// number shown as a text), which is refused saying so.
     pub fn built_prop(self, x_type: ComponentType) -> Option<&'static str> {
@@ -613,6 +614,9 @@ impl Conversion {
             (C::Math, C::Number) => return x_type.default_prop(),
             (C::Point, C::Vector | C::Math) => "coords",
             (C::Vector, C::Point | C::Math) => "displacement",
+            // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),
+            // which outlining checks are two.
+            (C::Math, C::Point | C::Vector) => "entries",
             _ => return None,
         };
         x_type.resolve_prop(prop).is_some().then_some(prop)
