@@ -3011,6 +3011,18 @@ and that `<list>` would be content, not a collection.
     child possibly a list, so without this `<list><math>3</math><math>$l[1]+1</math></list>`
     would be a false `e0005`.
 
+16. **Every list has a type, an empty one included** (decided November 2026, on review of #2716,
+    which first let a proven-empty list add no type). The type comes from what is written,
+    never from how many items there are: `type`, else the components, else math (item 2, item 8).
+    So `<list/>` is a list of maths, the same as `<list type="math"/>` (writing the default is the
+    same as leaving it out), and `<list>$e <text>hi</text></list>` with `<list name="e"/>` is
+    `e0076`, as `<list><mathList/><text>hi</text></list>` is. An empty list still contributes no
+    items (D82); it contributes its type. **Why:** a list's type is fixed at load (TYPE-1) and an
+    error is the same whatever the list holds when the document runs (DIAG-7): whether a list is
+    empty can depend on a value (`<sequence length="$n">`), so letting emptiness decide the type
+    would make a type error appear and vanish. Actions that add items (#2690) also need the type
+    of an empty list.
+
 Implementation: stage 1 **done by #2708** (PR 69, with #2697 and #2699 items 3–4; dot plots +1.7–1.9%
 against the count before #2696). Also from its review: `asList` on every list (default by kind),
 an unknown `type` is the error `e0099`, and a `<list>` with no `type` whose item types the load
