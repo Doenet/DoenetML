@@ -438,10 +438,12 @@ reading each other are now `e0005` at load.
   an earlier entry of its own list (`<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>`
   is `3, 4`, as in 0.7). **Done by #2696** (closing #2685). #2704 fixed a `<textList>` entry
   reading its own list beside a `<sequence>` (it stopped the document) and counts a property or
-  an index from a value as one entry. **Left** (#2699): a list with a list among its children
-  reads every child to find a component entry (a real cycle, so `e0005`, except for an entry that
-  is a piece of text after one-entry children), point and vector lists read every entry, and a
-  property reference leading back to the list is found only by the run-time backstop. Per-entry reading costs every list load time (#2697);
+  an index from a value as one entry. #2708 (PR 69) places each entry by the counts of
+  the children before it, also in a list holding lists, and reads point and vector lists one entry
+  at a time; the load check reads the counts the DoenetML decides (a written `<sequence>` length, a
+  list written in a list), and one per-entry variable keeps the cost near what it was (#2697,
+  closed). **Left** (#2699): a property reference leading back to the list is found only by the
+  run-time backstop;
 - a name every branch declares (`branchReads`). A reference inside a branch reads only its own
   branch's names, so two cases reading each other's names stay valid;
 - a tag whose content is its children (`<p>`, `<div>`, `<section>`, `<li>`, `<title>`;

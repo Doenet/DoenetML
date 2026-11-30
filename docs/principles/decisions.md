@@ -3011,7 +3011,11 @@ and that `<list>` would be content, not a collection.
     child possibly a list, so without this `<list><math>3</math><math>$l[1]+1</math></list>`
     would be a false `e0005`.
 
-Implementation: #2678 (PR 69; stage 2 with the converter, #2457), with #2697 and #2699 items 3–4.
+Implementation: stage 1 **done by #2708** (PR 69, with #2697 and #2699 items 3–4; dot plots +1.7–1.9%
+against the count before #2696). Also from its review: `asList` on every list (default by kind),
+an unknown `type` is the error `e0099`, and a `<list>` with no `type` whose item types the load
+can't read is a list of maths with `w0213`. Stage 2 (converter, removing the typed tags) stays on
+#2678; leftovers in #2711 (brackets), #2712 (collections alike), #2713.
 
 ## D47. Decisions from the review of #2571–#2576 (November 2026)
 
@@ -4014,8 +4018,24 @@ two types for one thing, and special cases in every list, operator and answer.
 4. **Answers** compare lists through a list input and a `<list>` in the award (`unordered`,
    partial credit, systems of equations), D55's type following the input.
 5. **Operators** that would make a list into a math (`<math>$l + 1</math>`) are a type mismatch
-   (D47). **Proposed, not yet decided:** a function given a `<list>` (`$$f($l)`) takes its items as
-   its arguments, as `<evaluate input="$l">` does.
+   (D47). A function given a `<list>`, or anything else that is many things (`$$f($l)`,
+   `$$f($P.xs)`), takes its items as its arguments, as `<evaluate input="$l">` does; an entry, a
+   property of one value, a math and a `<group>` are each one argument (decided and done by
+   #2708).
 
-Implementation: #2708 (PR 69) does items 1 and 2 inside lists; follow-ups for the rest, filed when
-it merges.
+Implementation: #2708 (PR 69) did items 1–2 inside lists and item 5's functions. The rest: #2709
+(a comma in any math, `<mathInput list>`, operators; PR 81), #2710 (list awards; PR 82); converter
+rules on #2457.
+
+## D82. Brackets around a list (decided, November 2026, on review of #2708)
+
+`<math>($l)</math>` is a tuple of the list's items, `[$l]` an array, `{$l}` a set; `($l, 7)` and
+`{$l, 7}` append. A list in brackets is its items written there.
+- **An empty list contributes no items:** `($l)` and `[$l]` are `＿` (there is no empty tuple),
+  with an info that the list is empty; `{$l}` is `{}`; `($l, 7)` is `7` (`(7)` only groups one
+  value); `{$l, 7}` is `{7}`.
+- **A list of one:** `($l)` is `5` (no 1-tuple), `{$l}` is `{5}`.
+- **Open:** whether `{$l}` removes duplicates. Recommended: exactly what the set written out does
+  (`<math>{3,1,3}</math>`), a question about math sets.
+
+Implementation: #2711 (PR 83).
