@@ -54,7 +54,15 @@ def main() -> int:
         (B, f"gh api --method PATCH {pr} -F title=@{title_plain} -F body=@{with_footer}", ALLOW),
         (B, f"gh api --method=PATCH {pr} --field title=@{title_plain}", ALLOW),
         (B, f"gh api -XPATCH {pr} -F body=@{with_footer} --jq .html_url", ALLOW),
-        (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@~/desc.md", ALLOW),
+        # single spaces, absolute plain paths, each field once
+        (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@~/desc.md", BLOCK),
+        (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@desc.md", BLOCK),
+        (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@-", BLOCK),
+        (B, f"gh  api -X PATCH {pr} -F body=@{with_footer}", BLOCK),
+        (B, f"gh\tapi -X PATCH {pr} -F body=@{with_footer}", BLOCK),
+        (B, f"gh api -X PATCH {pr} -F\tbody=@{with_footer}", BLOCK),
+        (B, f"gh api -X PATCH {pr} -F body=@{with_footer} -F body=@{without_footer}", BLOCK),
+        (B, f"gh api -X PATCH {pr} -F title=@{title_plain} --field=title=@{title_with_number}", BLOCK),
         # unchanged: reads, POSTs, and text that only mentions a call
         (B, f"gh api {pr}", ALLOW),
         (B, "gh api repos/o/r/pulls --paginate", ALLOW),
@@ -95,6 +103,7 @@ def main() -> int:
         (B, f"/usr/bin/gh api -X PATCH {issue}", BLOCK),
         (B, f"echo `gh api -X PATCH {issue}`", BLOCK),
         (B, f"cat <<EOF; gh api -X PATCH {issue}\nhi\nEOF", BLOCK),
+        (B, "cat <<'EOF' # it's\nbody\nEOF\ngit push upstream main\necho 'x'", BLOCK),
         # other spellings of the method gh accepts, and flags before `api`
         (B, f"gh api -X=PATCH {issue}", BLOCK),
         (B, f"gh api -iX PATCH {issue}", BLOCK),
@@ -104,6 +113,11 @@ def main() -> int:
         (B, "gh api -X=PUT repos/o/r/pulls/5/merge", BLOCK),
         (B, "gh api -X PUT repos/o/r/pulls/5/merge", BLOCK),
         (B, "gh api --method DELETE repos/o/r/git/refs/heads/x", BLOCK),
+        # other gh commands with a word ending in x before such a word
+        (B, "gh run list --workflow ci -x delete", ALLOW),
+        (B, "gh issue list --json number --prefix delete", ALLOW),
+        (B, "gh pr checks 12 --regex delete", ALLOW),
+        (B, "gh pr diff 5 | grep -ix delete", ALLOW),
         # gh-footer-check.sh: a description written with gh api needs the footer
         ("gh-footer-check.sh", f"gh api -X PATCH {pr} -F body=@{with_footer}", ALLOW),
         ("gh-footer-check.sh", f"gh api -X PATCH {pr} -F body=@{without_footer}", BLOCK),
