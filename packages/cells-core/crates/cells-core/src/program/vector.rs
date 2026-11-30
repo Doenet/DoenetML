@@ -34,7 +34,8 @@
 //! |                          | statistic or a connective             | the current core                                                     |                   |
 //! | `Wrap`                   | (x, lo, hi) → x wrapped into [lo, hi) | projection: the requested value wrapped, written to x                | x                 |
 //! | `Pair{by, dim}`          | (P, Q) → (A, B), by [`PairBy`]        | each coordinate apart: a point and an offset keep the offset unless  | P, Q              |
-//! |                          |                                       | the far point is asked; a midpoint and an offset move both ends      |                   |
+//! |                          |                                       | the far point is asked; a midpoint and an offset move both ends; two |                   |
+//! |                          |                                       | points (`Mirror`, `Points`) are written as one point group           |                   |
 //! | `Extent`                 | (a, b) → the distance from a to b     | both ends about their midpoint, the order kept, a negative size 0    | a, b              |
 //! | `Span`                   | (lo, hi) → hi − lo                    | both ends about their midpoint; refused for a size not finite and    | lo, hi            |
 //! |                          |                                       | positive                                                             |                   |
