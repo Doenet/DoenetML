@@ -154,6 +154,59 @@ describe("list of objects or content tests @group3", async () => {
         expect(codes(mixed.errors)).eqls(["doenet-e0076", "doenet-e0080"]);
     });
 
+    it("an iteration of a repeat, or a name in one, is of the type its template holds", async () => {
+        const { component, textOf, diagnostics } = await load(`
+    <repeatForSequence name="r" length="2" valueName="v"><atom name="a" atomicNumber="$v"/><number name="k">$v</number></repeatForSequence>
+    <repeat name="r2" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat>
+    <p name="p"><list name="l">$r[2].a $r[1].a</list> $l.numItems $l[1].name</p>
+    <p name="p2"><list name="l2">$r2[2] $r2[1]</list> $l2[1].name</p>
+    <p name="p3"><list name="l3" extend="$r[2].a"/> $l3[1].name</p>
+    <p name="p4"><list name="l4">$r[1].k $r[2].k</list></p>
+    <repeat name="r3" for="(1,2) (3,4)" valueName="v"><point name="P">$v</point></repeat>
+    <graph><list name="l5">$r3[2].P $r3[1].P</list></graph>
+    `);
+        // objects, not read as maths
+        expect((await component("l")).componentType).eq("list");
+        expect((await component("l2")).componentType).eq("list");
+        expect((await component("l3")).componentType).eq("list");
+        expect(await textOf("p")).eq("He, H 2 Helium");
+        expect(await textOf("p2")).eq("He, H Helium");
+        expect(await textOf("p3")).eq("He Helium");
+        // values of the type the template holds
+        expect((await component("l4")).componentType).eq("numberList");
+        expect(await textOf("p4")).eq("1, 2");
+        expect((await component("l5")).componentType).eq("pointList");
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("an item a select, sort, shuffle or collect picks by an index is of the type of its items", async () => {
+        const { component, textOf, diagnostics } = await load(`
+    <select name="sel" numToSelect="2"><option><atom symbol="H"/></option><option><atom symbol="C"/></option></select>
+    <sort name="so" sortByProp="atomicNumber"><atom symbol="O"/><atom symbol="N"/></sort>
+    <group name="g"><atom symbol="O"/><atom symbol="N"/></group>
+    <collect name="c" componentType="atom" from="$g"/>
+    <shuffle name="sh"><point>(1,2)</point><point>(3,4)</point></shuffle>
+    <select name="mixed" numToSelect="2"><option><atom symbol="H"/></option><option><math>5</math></option></select>
+    <p name="p"><list name="l">$sel[1] $sel[2]</list> $l[1].name</p>
+    <p name="p2"><list name="l2">$so[1]</list> $l2[1].name</p>
+    <p name="p3"><list name="l3">$c[2] $c[1]</list> $l3[1].name</p>
+    <graph><list name="l4">$sh[1] $sh[2]</list></graph>
+    <list name="l5">$mixed[1]</list>
+    `);
+        expect((await component("l")).componentType).eq("list");
+        expect((await component("l2")).componentType).eq("list");
+        expect((await component("l3")).componentType).eq("list");
+        expect(await textOf("p2")).eq("N Nitrogen");
+        expect(await textOf("p3")).eq("N, O Nitrogen");
+        expect((await component("l4")).componentType).eq("pointList");
+        // items of several types: not known at load, so a list of maths,
+        // as before
+        expect((await component("l5")).componentType).eq("mathList");
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
     it("a repeat over it, and an extend or a copy of it", async () => {
         const { textOf, diagnostics } = await load(`
     <list name="l"><atom symbol="H"/><atom symbol="C"/></list>

@@ -68,6 +68,13 @@ import { textToAst } from "../math";
 const ATTRIBUTES_OF_EVERY_TAG = ["name", "extend", "copy", "copyWithState"];
 
 /**
+ * The composites whose items an index picks among (`$so[2]`), each read as
+ * one of them by the type pass. (A `<list>`'s is read by the item reader; a
+ * repeat's iteration is read from its template.)
+ */
+const ITEMS_PICKED_BY_INDEX = new Set(["select", "sort", "shuffle", "collect"]);
+
+/**
  * Decide the type of each `<list>` in `serializedComponents` (see above),
  * making each the typed list of its type, or its error, and return the
  * diagnostics. Runs before the sugar.
@@ -208,6 +215,63 @@ export function decideListTypesAtLoad({
                 ? unwrapSource(child.extending as any)
                 : undefined;
         const path: any[] = ref?.unresolvedPath ?? [];
+        const referent =
+            ref && ref.nodeIdx >= 0
+                ? (componentsByIdx.get(ref.nodeIdx) ??
+                  copiesByCreatedIdx.get(ref.nodeIdx))
+                : undefined;
+        if (
+            referent &&
+            referent.extending === undefined &&
+            (referent.componentType === "repeat" ||
+                referent.componentType === "repeatForSequence") &&
+            path[0]?.name === "" &&
+            path[0].index?.length === 1
+        ) {
+            // An iteration of a repeat (`$r[2]`), or a name in one
+            // (`$r[2].a`): every iteration holds what its template holds,
+            // so it is read from the template.
+            if (path.length === 1) {
+                return reader.itemsOf(referent, seen).items;
+            }
+            if (
+                path.length === 2 &&
+                typeof path[1].name === "string" &&
+                path[1].name !== "" &&
+                !path[1].index?.length
+            ) {
+                const named = namedIn(referent.children ?? [], path[1].name);
+                if (named.length > 0) {
+                    return named.flatMap(
+                        (component) => reader.itemsOf(component, seen).items,
+                    );
+                }
+            }
+        }
+        if (
+            referent &&
+            referent.extending === undefined &&
+            ITEMS_PICKED_BY_INDEX.has(referent.componentType) &&
+            path.length === 1 &&
+            path[0].name === "" &&
+            path[0].index?.length === 1
+        ) {
+            // An item picked by an index (`$sel[1]`, `$so[2]`) is one of
+            // the items, read as the first when they are all of one type
+            // (as for an index into a `<list>`, `reorderedItemsAtLoad.ts`).
+            const found = reader.itemsOf(referent, seen);
+            const keys = new Set(
+                found.items.map((item) => reader.typeOf(item)),
+            );
+            if (
+                !found.unknown &&
+                found.items.length > 0 &&
+                keys.size === 1 &&
+                !keys.has(undefined)
+            ) {
+                return [found.items[0]];
+            }
+        }
         if (
             ref &&
             ref.nodeIdx >= 0 &&
@@ -265,6 +329,33 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * The components named `name` written in `components` or their
+     * descendants, outside the template of a repeat there, whose names are
+     * its own.
+     */
+    function namedIn(
+        components: (SerializedComponent | string)[],
+        name: string,
+    ): SerializedComponent[] {
+        const found: SerializedComponent[] = [];
+        for (const component of components) {
+            if (typeof component !== "object") {
+                continue;
+            }
+            const nameAttribute = component.attributes?.name;
+            if (nameAttribute && literalText(nameAttribute) === name) {
+                found.push(component);
+            } else if (
+                component.componentType !== "repeat" &&
+                component.componentType !== "repeatForSequence"
+            ) {
+                found.push(...namedIn(component.children ?? [], name));
+            }
+        }
+        return found;
+    }
+
+    /**
      * The components named `name` written in the cases or options of
      * `container` (a `<conditionalContent>` or `<select>`), outside the
      * template of a repeat there, whose names are its own; `undefined`
@@ -272,24 +363,6 @@ export function decideListTypesAtLoad({
      * one.
      */
     function namedInEveryBranch(container: SerializedComponent, name: string) {
-        const namedIn = (components: (SerializedComponent | string)[]) => {
-            const found: SerializedComponent[] = [];
-            for (const component of components) {
-                if (typeof component !== "object") {
-                    continue;
-                }
-                const nameAttribute = component.attributes?.name;
-                if (nameAttribute && literalText(nameAttribute) === name) {
-                    found.push(component);
-                } else if (
-                    component.componentType !== "repeat" &&
-                    component.componentType !== "repeatForSequence"
-                ) {
-                    found.push(...namedIn(component.children ?? []));
-                }
-            }
-            return found;
-        };
         const branches = (container.children ?? []).filter(
             (child): child is SerializedComponent => typeof child === "object",
         );
@@ -303,7 +376,7 @@ export function decideListTypesAtLoad({
         }
         const found: SerializedComponent[] = [];
         for (const branch of branches) {
-            const inBranch = namedIn(branch.children ?? []);
+            const inBranch = namedIn(branch.children ?? [], name);
             if (inBranch.length === 0) {
                 return undefined;
             }
