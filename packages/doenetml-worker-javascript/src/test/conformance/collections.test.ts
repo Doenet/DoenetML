@@ -935,7 +935,9 @@ for (const source of SOURCES) {
                 list.push({ code: record.code ?? "", level: record.type });
                 codesByLine.set(line, list);
             }
-        });
+            // one document of about 160 cells: several seconds alone, longer
+            // beside a full suite, past the default hook timeout
+        }, 180000);
 
         it("the definitions give no diagnostics", () => {
             const found: string[] = [];
