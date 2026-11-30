@@ -176,3 +176,22 @@ fn as_list_false_joins_the_entries() {
     assert_eq!(text(&doc, "p"), "123");
     assert_eq!(text(&doc, "q"), "136");
 }
+
+/// `$l[k][j]`: an entry inside the value an entry of a math list holds, a
+/// projection inside its handle (ADR 0041, decisions 2 and 3), as of a
+/// math; and the item of a repeat over the list alike
+/// (`repeatValueLists.test.ts`).
+#[test]
+fn an_entry_inside_an_entry_of_a_math_list_or_a_repeat_s_item() {
+    let doc = load(
+        r#"<mathList name="l">(1,2) 5 (3,4,7) x</mathList>
+           <p name="a">$l[1][1] $l[3][2] $l[2][1]</p>
+           <p name="p"><repeat name="r" for="$l" valueName="v"><math>$v[1]</math></repeat></p>
+           <p name="p2"><repeat name="r2" for="$l" valueName="v" indexName="i"><math>$v[1] + $i</math></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1 4 5");
+    assert_eq!(text(&doc, "p"), "1, 5, 3, x");
+    assert_eq!(text(&doc, "p2"), "1 + 1, 5 + 2, 3 + 3, x + 4");
+    assert_eq!(reference::check(&doc), None);
+}
