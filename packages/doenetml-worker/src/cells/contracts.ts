@@ -449,7 +449,9 @@ export function labelHasLatex(text: string): boolean {
 function nameAsLabel(table: CellsTable, c: number): string {
     let name = "";
     for (let k: number | null = c; k !== null; k = table.referent(k)) {
-        const own = table.name(k);
+        // The core keeps names apart from the literal attributes.
+        const id = table.cols.name[k];
+        const own = id === NONE ? table.attr(k, "name") : table.string(id);
         if (own) {
             name = own.trim();
             break;
@@ -2077,6 +2079,8 @@ export const OMITTED = new Set([
     // `<xLabel>` and `<yLabel>`: the prototype's graph draws no axis
     // labels.
     "xLabel",
+    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
+    "col",
     // What style numbers mean, settled at load (ADR 0084).
     "styleDefinition",
     "styleDefinitions",

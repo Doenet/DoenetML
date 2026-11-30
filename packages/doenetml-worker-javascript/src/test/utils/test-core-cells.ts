@@ -444,6 +444,39 @@ const mathReaders: Record<string, Reader> = {
 /** The text a container shows, through active cases only (ADR 0009). */
 const textOf: Reader = (_g, x) => x.cells.core.component_text(x.idx);
 
+/** A graphical component's `label` as the current core holds it: the
+ * bridge's label (ADR 0024), but with each `<m>` or math child of its
+ * `<label>` as its LaTeX between `\(` and `\)`, as the current core's label
+ * text writes it; its referent's when it has no `<label>` of its own. */
+const latexLabel: Reader = (_g, x) => {
+    const t = x.cells.table;
+    const isMath = (ch: any) =>
+        "component" in ch &&
+        ["m", "math"].includes(t.componentType(ch.component));
+    for (let k: number | null = x.idx; k !== null; k = t.referent(k)) {
+        const labels = t
+            .children(k)
+            .filter(
+                (ch) =>
+                    "component" in ch &&
+                    t.componentType(ch.component) === "label",
+            );
+        if (labels.length === 0) continue;
+        const l = (labels[labels.length - 1] as { component: number })
+            .component;
+        const pieces = t.children(l);
+        if (!pieces.some(isMath)) break;
+        return pieces
+            .map((ch: any) => {
+                if ("text" in ch) return ch.text;
+                const text = x.cells.core.component_text(ch.component);
+                return isMath(ch) ? `\\(${text}\\)` : text;
+            })
+            .join("");
+    }
+    return label(t, x.idx);
+};
+
 /** A choice input's `choiceOrder` (ADR 0053): the position among its
  * choices of the one shown at each place. */
 const choiceOrderOf = (x: Ctx): number[] =>
@@ -499,7 +532,7 @@ const vectorReaders: Record<string, Reader> = {
     value: (g) => vec2(g, "x", "y"),
     numDimensions: () => 2,
     // As the bridge draws it (ADR 0024).
-    label: (_g, x) => label(x.cells.table, x.idx),
+    label: latexLabel,
     // What a drag may move (ADR 0070), 0/1 cells.
     draggable: (g) => g("draggable") !== 0,
     headDraggable: (g) => g("headDraggable") !== 0,
@@ -1109,7 +1142,7 @@ const STATE: Record<string, Record<string, Reader>> = {
         latex: (_g, x) => pointLatex(reads(x), x.idx),
         // The text of its `<label>` child, a component (ADR 0024), else
         // its `label` attribute, as the bridge draws it.
-        label: (_g, x) => label(x.cells.table, x.idx),
+        label: latexLabel,
         // Whether any of its constraints applied (ADR 0080), and whether
         // a drag may move it (ADR 0070): 0/1 cells.
         constraintUsed: (g) => g("constraintUsed") === 1,
@@ -1163,7 +1196,7 @@ const STATE: Record<string, Record<string, Reader>> = {
         variables: () => [me.fromAst("x"), me.fromAst("y")],
         numDimensions: () => 2,
         // As the bridge draws it (ADR 0024).
-        label: (_g, x) => label(x.cells.table, x.idx),
+        label: latexLabel,
     },
     lineSegment: {
         // A coordinate the core cannot compute (an end a midpoint at the

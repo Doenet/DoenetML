@@ -43,8 +43,7 @@ impl Outlining<'_> {
         }) {
             return Ok(());
         }
-        let text_answer =
-            self.rd().reject_answer_attrs(el)? || self.rd().answer_text_child(t, e, el).is_some();
+        let text_answer = self.rd().answer_is_text(t, e, el)?;
         // A boolean answer with no input of its own checks one it makes
         // (ADR 0077).
         if self.rd().answer_is_boolean(t, e, el) {

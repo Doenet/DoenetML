@@ -78,8 +78,45 @@ impl SourceReader<'_> {
         Ok(ty)
     }
 
+    /// What an answer with no `type` compares as its inputs decide (D55):
+    /// the one kind of value every input written in it is. `None` with a
+    /// `type`, with no input written, or with inputs of several kinds.
+    pub(in crate::compile) fn answer_inputs_kind(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+    ) -> Option<ValueKind> {
+        if self.dast.attr_peek(el, "type").is_some() {
+            return None;
+        }
+        let mut kinds = self
+            .elem_children(t, e)
+            .into_iter()
+            .map(|k| &self.outlined(t).elems[k.index()])
+            .filter(|k| k.node != NodeId::NONE && k.component_type.response().is_some())
+            .map(|k| k.component_type.input_value_kind());
+        let first = kinds.next()??;
+        kinds.all(|k| k == Some(first)).then_some(first)
+    }
+
+    /// Whether answer `e` (at `el`) compares a text (ADR 0067): it is
+    /// `type="text"`, its one element child is a `<text>`, or, with no
+    /// `type`, its inputs are texts (D55).
+    pub(in crate::compile) fn answer_is_text(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+    ) -> Result<bool> {
+        Ok(self.reject_answer_attrs(el)?
+            || self.answer_text_child(t, e, el).is_some()
+            || self.answer_inputs_kind(t, e, el) == Some(ValueKind::Text))
+    }
+
     /// Whether answer `e` (at `el`) compares a boolean (ADR 0077): it is
-    /// `type="boolean"`, or, with no `type`, its one element child is a
+    /// `type="boolean"`, or, with no `type`, its inputs are booleans (D55),
+    /// or its one element child is a
     /// `<boolean>` with no other content, or each of its awards holds a
     /// `<boolean>` alone, as the current core infers one.
     pub(in crate::compile) fn answer_is_boolean(
@@ -94,6 +131,10 @@ impl SourceReader<'_> {
                 .unwrap_or_default()
                 .trim()
                 .eq_ignore_ascii_case("boolean");
+        }
+        // Its inputs are booleans (D55).
+        if self.answer_inputs_kind(t, e, el) == Some(ValueKind::Boolean) {
+            return true;
         }
         let kids: Vec<(ElemId, &Elem)> = self
             .elem_children(t, e)

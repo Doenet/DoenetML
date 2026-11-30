@@ -55,6 +55,17 @@ pub const PRESENTATION_ATTRS: &[&str] = &[
 /// on any type with an anchor ([`PropFrom::Anchor`]): where the value sits
 /// against its anchor, and whether a drag moves it.
 pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggable"];
+/// A point the core makes (a point list's, a reference child's of two
+/// cells): its props that no element gives, each a constant: shown, not
+/// constrained, draggable and not held (ADR 0080, ADR 0070, ADR 0087). Not
+/// state, so a made point has no essential key.
+pub const MADE_POINT: [(&str, f64); 5] = [
+    ("hide", 0.0),
+    ("constraintUsed", 0.0),
+    ("draggable", 1.0),
+    ("fixed", 0.0),
+    ("fixLocation", 0.0),
+];
 pub use geometry::{MAX_RIGID_VERTICES, MAX_VERTICES};
 pub use values::MAX_TUPLE;
 

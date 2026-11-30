@@ -1,7 +1,7 @@
 # A type is what an author can name: one typing stage, three relations, and refinements beneath
 
-Status: proposed 2026-11-25. Migration steps 1 to 5 and 7 are done, step
-6 is begun and step 8 is open. Replaces the framing of ADR 0064 (its §3, one conversion
+Status: proposed 2026-11-25. Migration steps 1 to 5 and 7 are done;
+steps 6 and 8 are begun. Replaces the framing of ADR 0064 (its §3, one conversion
 table, and §4, `PortType::Bool`, become instances of the relations here;
 its §1, §2 and §5 stand). Builds on ADR 0027 (the compile runs in
 stages), ADR 0032 (plans are typed ports), ADR 0041 (every list is a
@@ -431,12 +431,15 @@ Each step leaves the tests passing.
    **Begun** (2026-11-25): the typing stage types composites (a group of
    one, a choice's branches joined, an interface name over every
    branch), lists and tuples (`AuthorType`, `fit`); an extend of a group
-   of one is of its component. Open: an extend or a value of a choice
-   whose branches join (`<math extend="$cc"/>` of a number and a math);
-   an answer's type from its input (D55), where a `<textInput>` in an
-   answer that is not `type="text"` is still refused; an answer's
-   responses as a tuple, and §6's literal index into one, since no
-   `submittedResponses` exists yet.
+   of one is of its component. An answer's type follows its input
+   (2026-11-30, D55): with no `type`, an answer whose inputs are all of
+   one kind compares that kind (`answer_inputs_kind`), so a
+   `<textInput>`'s answer is a text answer, where it was refused. Open:
+   an extend of a reactive choice whose branches join (`<math
+   extend="$cc"/>` of a number and a math), which needs an interface
+   entry for a branch's one unnamed component; an answer's responses as
+   a tuple, and §6's literal index into one, since no
+   `submittedResponses` exists yet; a `<when>` in a text answer's award.
 7. The seal's assertion (§9), and D75's errors from refinements.
    **Done** (2026-11-25). The seal's type pass asserts in debug builds
    that each table prop is held as text exactly when its type is a text,
@@ -449,8 +452,23 @@ Each step leaves the tests passing.
    0041's missing value. `tests/sequence.rs` changes to this.
 8. ADR 0064's open steps (a `<math>` is always a math, values with
    entries) on top of it.
-   Open. A `<math>` written as a tuple is still settled as a `<point>`
-   or a tuple (`settled_type`), which the typing stage presents as a
-   math (`TypeDecl::Presents`); making it one in the build is ADR 0064
-   §1 and §2's work (an entry instruction, tuple leaves inside math), and
-   the bridge's.
+   **Begun** (2026-11-30), the type half of ADR 0064 §1: a `<math>`
+   outlining holds as a point or a tuple is a math to an author. An
+   extend judges and names it by its tag, a `<math>` extending one takes
+   it as it is bound (ADR 0023), and it answers a math's `value` and
+   `expr` as its entries (`written_prop`), so `$m.value[2]` is an entry.
+   REF-5's point, vector and math conversions are built by reading one
+   prop (`Conversion::built_prop`: coordinates, displacement), written
+   back where a drag asks; a text of a point is its tuple. Open, the
+   representation half (ADR 0064 §1 and §2): `settled_type` still holds
+   a written pair as a `<point>`, which the SIR fixture's iterates, a
+   point of vector arithmetic and the drag tests rely on, so a math
+   held as one cell needs the entry instruction, tuple leaves inside
+   math and an inverse through a tuple first (about twenty tests fail
+   with `settled_type` returning a math, 2026-11-30). Also open: a text
+   parsed as a number and a number shown as a text over an extend (no
+   value type has a `text` prop to read), and a math of three entries as
+   a point (`doenet-i0053`). Found on the way and fixed (2026-11-30): a
+   `$ref` child of several cells (`<p>$P.coords</p>`) showed only the
+   first; one that is its referent's own value now shows as the referent
+   (ADR 0024), and another pair as a point.

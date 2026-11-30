@@ -566,7 +566,12 @@ impl SourceReader<'_> {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
-        let parts = expr::tuple_entries(&toks).expect("outlining settled a tuple");
+        // A math that extends one settled as a point or a tuple has its
+        // type and none of its text (ADR 0023): its own text, if any, is
+        // one expression.
+        let Some(parts) = expr::tuple_entries(&toks) else {
+            return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+        };
         let entries = parts
             .iter()
             .map(|part| self.parse_tokens(ar, part, mt.src()))

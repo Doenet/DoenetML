@@ -48,10 +48,9 @@ impl<'a> Planning<'a> {
                     .into(),
             ));
         }
-        let typed_text = self.rd.reject_answer_attrs(el)?;
+        let text_answer = self.rd.answer_is_text(t, e, el)?;
         let credited = self.rd.num_awards_credited(el)?;
         let text_child = self.rd.answer_text_child(t, e, el);
-        let text_answer = typed_text || text_child.is_some();
         let boolean_answer = !text_answer && self.rd.answer_is_boolean(t, e, el);
         let mut inputs = Vec::new();
         let mut awards = Vec::new();

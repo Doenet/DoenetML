@@ -256,7 +256,6 @@ fn unsupported_answer_forms_are_refused() {
     // `<choice>`s beside other content; alone they are sugar for a
     // `<choiceInput>` (ADR 0088).
     refused(r#"<answer name="a"><choice>x</choice>y</answer>"#, "choice");
-    refused(r#"<answer name="a"><textInput/>x</answer>"#, "textInput");
     refused(
         r#"<mathInput name="mi"/><answer name="a"><award><when><math>$mi</math> = x</when></award></answer>"#,
         "math",
@@ -483,4 +482,34 @@ fn an_answer_whose_input_is_refused_is_refused() {
         loaded.sort();
         assert_eq!(diagnosed, loaded, "{src}");
     }
+}
+
+// D55, ADR 0076 §4: an answer's type follows its input. With no `type`,
+// an answer whose input is a `<textInput>` is a text answer, and one
+// whose input is a `<booleanInput>` a boolean answer.
+#[test]
+fn an_answers_type_follows_its_input() {
+    let mut doc = load(
+        r#"<answer name="a"><textInput name="ti"/><award><text>hello</text></award></answer>
+           <answer name="b"><booleanInput name="bi"/><award><boolean>true</boolean></award></answer>
+           <answer name="c"><textInput name="tc"/>x</answer>"#,
+    )
+    .unwrap();
+    let ti = doc.resolve_path("ti").unwrap();
+    type_text(&mut doc, ti, "hello");
+    submit(&mut doc, "a");
+    assert_eq!(credit(&doc, "a"), 1.0);
+    type_text(&mut doc, ti, "bye");
+    submit(&mut doc, "a");
+    assert_eq!(credit(&doc, "a"), 0.0);
+    submit(&mut doc, "b");
+    assert_eq!(credit(&doc, "b"), 0.0);
+    set(&mut doc, "bi", "value", 1.0);
+    submit(&mut doc, "b");
+    assert_eq!(credit(&doc, "b"), 1.0);
+    let tc = doc.resolve_path("tc").unwrap();
+    type_text(&mut doc, tc, "x");
+    submit(&mut doc, "c");
+    assert_eq!(credit(&doc, "c"), 1.0);
+    assert_eq!(reference::check(&doc), None);
 }

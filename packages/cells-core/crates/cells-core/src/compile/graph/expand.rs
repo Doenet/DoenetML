@@ -8,6 +8,7 @@
 
 use super::walk::At;
 use super::*;
+use crate::components::MADE_POINT;
 use crate::error::Error;
 
 /// Stamping, after the templates: list copies, `$ref` children, collects and
@@ -83,6 +84,10 @@ impl<'c> Stamp<'c> {
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
         let through_iteration = matches!(at, At::Iter(_));
+        let entries = !self.c.plans.refs[p.index()].entries.is_empty();
+        // A prop that is the referent's own value, several cells (a
+        // point's `coords`), shows as the referent (ADR 0024).
+        let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         match (at, prop) {
             (At::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -90,6 +95,25 @@ impl<'c> Stamp<'c> {
                 let s = self.slot(Comp::Made(m), ty.scalar_prop().expect("a value"));
                 let missing = self.missing();
                 self.set(s, Def::Alias(missing));
+            }
+            // Two cells that are a point (a circle's `center`) show as one.
+            (at, Some(prop)) if !entries && prop.is_pair() => {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
+                let ty = Role::ListPoint.ty();
+                self.place_value(m, ty);
+                let coords = ty.default_sel().expect("a point's coordinates");
+                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
+                    let s = self.slot(Comp::Made(m), usize::from(pi));
+                    let coord = self.or_missing(coord);
+                    self.set(s, Def::Alias(coord));
+                    self.label(s, coord, &label);
+                }
+                for (name, v) in MADE_POINT {
+                    if let Some(i) = ty.prop_index(name) {
+                        let s = self.slot(Comp::Made(m), i);
+                        self.set(s, Def::Const(Some(v)));
+                    }
+                }
             }
             (at, Some(prop)) => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
@@ -327,19 +351,7 @@ impl<'c> Stamp<'c> {
                         self.set(s, Def::Alias(coord));
                         self.label(s, coord, &label);
                     }
-                    // Not state: a made point has no essential key.
-                    if let Some(hide) = ty.prop_index("hide") {
-                        let hide = self.slot(Comp::Made(pt), hide);
-                        self.set(hide, Def::Const(Some(0.0)));
-                    }
-                    // Unconstrained, draggable and not held (ADR 0080, ADR
-                    // 0070, ADR 0087).
-                    for (name, v) in [
-                        ("constraintUsed", 0.0),
-                        ("draggable", 1.0),
-                        ("fixed", 0.0),
-                        ("fixLocation", 0.0),
-                    ] {
+                    for (name, v) in MADE_POINT {
                         if let Some(i) = ty.prop_index(name) {
                             let s = self.slot(Comp::Made(pt), i);
                             self.set(s, Def::Const(Some(v)));
