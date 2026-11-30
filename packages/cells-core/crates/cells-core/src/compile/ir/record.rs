@@ -716,6 +716,15 @@ impl Reader<'_> {
                     }
                     frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
                 }
+                // An element written in the value (`$$f(<math>3</math>)`,
+                // whose arguments are its `<evaluate>`'s `input`) is
+                // refused, as one inside math is, rather than dropped.
+                NodeKind::Element => {
+                    return Err(Error::Unsupported(format!(
+                        "a <{}> inside an attribute's value: name it and write its value as a reference",
+                        d.str(n)
+                    )));
+                }
                 _ => {}
             }
         }
