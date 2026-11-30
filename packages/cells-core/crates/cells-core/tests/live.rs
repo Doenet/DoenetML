@@ -214,8 +214,33 @@ fn census() {
     // `symbolic.doenet`'s one more, live. A value's anchor, where a graph
     // draws it, is an input wherever it is: the choices' interface number
     // and text (`$cc.x`, `$ct.t`) choose their anchors among the cases', 4
-    // instructions of no state (ADR 0047).
-    assert!(golden[0] <= 140 && golden[1] == 184, "{golden:?}");
+    // instructions of no state (ADR 0047). A math's and a math input's
+    // `numDimensions` counts the entries of their value (ADR 0041, inside
+    // the handle): 13 more, all dead. A number's display settings are its
+    // props (ADR 0058), which the choices' interface number chooses among
+    // the cases' too: 6 more, dead. A function's and a derivative's
+    // extrema (ADR 0061) are two searches, six entries, a merge and three
+    // counts: `symbolic.doenet`'s 24 more, all dead. A value's `hide` is
+    // a presentation setting planned as a display setting is (ADR 0071),
+    // which the choices' interface values choose among the cases' too: 2
+    // more, dead.
+    // A segment's midpoint, slope and length are props a request may set
+    // (`SegmentMeasures`): `lines.doenet`'s one segment has two more, dead.
+    // An `<evaluate>` is symbolic or numeric as the function it evaluates
+    // is (ADR 0081), as an operator over math is (ADR 0043): its input is
+    // a math cell, read as a number through an `Evaluate`, and an
+    // evaluate whose kind the type pass decides plans both ways, its
+    // `value` an `Evaluate` of its `expr` when symbolic:
+    // `symbolic.doenet`'s two evaluates, both symbolic, 6 more, 3 of them
+    // live (the substitution and the `Evaluate` the point's `y` reads).
+    // A graph's `xScale` and `yScale` are a `Span` each over its ranges
+    // (ADR 0084): the golden set's 14 graphs have 28 more, all dead. A
+    // section is open while it is not collapsible, else by its own state
+    // (ADR 0084): 7 more, all dead. Every type has the flags that hold it
+    // (ADR 0087), which a choice's interface stand-in chooses among the
+    // cases' as it does every port: `choices.doenet`'s three have 6 more,
+    // all dead.
+    assert!(golden[0] <= 143 && golden[1] == 278, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

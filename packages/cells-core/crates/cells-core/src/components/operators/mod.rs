@@ -32,9 +32,14 @@ pub(crate) mod over_math;
 pub(crate) mod round;
 pub(crate) mod variance;
 
+pub(crate) mod summary_statistics;
+
+pub(crate) mod bin_counts;
 pub(crate) mod index_of;
 pub(crate) mod scan;
 pub(crate) mod sort;
+pub(crate) mod sort_indices;
+pub(crate) mod tally;
 
 use crate::compile::api::{
     ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
@@ -85,7 +90,8 @@ pub(crate) enum PieceKind {
 /// hidden port per entry they contribute ([`PlanCtx::list_entries`]: one
 /// per entry of a list a reference or an element child names, decision
 /// 5), a text piece a number (or a boolean) and a reference an alias of
-/// what it names, in order. A literal is `given` (state a request may
+/// what it names (a math cell's number, [`PlanCtx::entry_number`], unless
+/// booleans are read), in order. A literal is `given` (state a request may
 /// write) when `given`, else a constant. Text that is no literal, and math
 /// with a reference inside its brackets, is, for an operator over math
 /// ([`PieceKind::Math`]), math (`6/2`, `x`): lowered when it is numeric,
@@ -110,6 +116,19 @@ pub(crate) fn operands(
         .into_iter()
         .map(|piece| {
             let wire = match piece {
+                // A boolean is no number (D47, ADR 0076 §4): a type mix,
+                // the missing value in its place.
+                ListEntry::Ref(p)
+                    if !matches!(kind, PieceKind::Boolean)
+                        && ctx.ref_kind(p) == Some(crate::compile::api::ValueKind::Boolean) =>
+                {
+                    let message = ctx.boolean_as_number(p);
+                    ctx.type_mix(Some(p), &message).into()
+                }
+                // A math cell is read as the number it holds.
+                ListEntry::Ref(p) if !matches!(kind, PieceKind::Boolean) => {
+                    ctx.entry_number(wiring, p).into()
+                }
                 ListEntry::Ref(p) => Source::reference(p).into(),
                 ListEntry::Math(id) if matches!(kind, PieceKind::Math) => Source::math(id).into(),
                 ListEntry::Math(_) => {

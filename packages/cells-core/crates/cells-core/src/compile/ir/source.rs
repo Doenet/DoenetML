@@ -93,6 +93,12 @@ pub(crate) enum ScopeConst {
     /// reference names when the cell is first built (a mathInput's
     /// `prefill="$n"`): a seed, not a binding.
     Seed(RefId),
+    /// A box of a matrix input (ADR 0045): a given math value whose initial
+    /// expression is entry (row, column) of the matrix the first reference
+    /// names, the row and the column the positions of the two iterations
+    /// around it, or the second reference's value when the matrix has no
+    /// such entry: a seed, as [`ScopeConst::Seed`] is.
+    SeedEntry(RefId, RefId),
 }
 
 /// A dataflow expression over ports: an alias, an operator, a lowered math
@@ -123,6 +129,15 @@ pub(crate) enum Flow {
     /// 0043): an `Evaluate` of its own port `expr` when that port is math,
     /// else an alias of its own port `numeric`, the operator over numbers.
     ValueOf(Port, Port),
+    /// An entry of a list operator whose kind the type pass decides (ADR
+    /// 0043, ADR 0075): an alias of its own port `expr` when that port is
+    /// math, the expression itself, else of its own port `numeric`.
+    HeldOf(Port, Port),
+    /// A value whose kind another element's type decides (ADR 0081): an
+    /// alias of its own port `math` when its own port `by` is math, else
+    /// of its own port `numeric`. An `<evaluate>` is symbolic as the
+    /// function it evaluates is, `by` aliasing that function's port.
+    HeldBy(Port, Port, Port),
     /// An operator over a collection of components around the element:
     /// credit over the scored items, a section's number among its
     /// siblings, a collect's count of what it gathers.
@@ -243,6 +258,16 @@ impl Source {
     pub(crate) fn value_of(expr: Port, numeric: Port) -> Self {
         Source::Flow(Flow::ValueOf(expr, numeric))
     }
+    /// An entry that is `expr` when the type pass types it math, else
+    /// `numeric` ([`Flow::HeldOf`]).
+    pub(crate) fn held_of(expr: Port, numeric: Port) -> Self {
+        Source::Flow(Flow::HeldOf(expr, numeric))
+    }
+    /// `math` when the type pass types `by` math, else `numeric`
+    /// ([`Flow::HeldBy`]).
+    pub(crate) fn held_by(by: Port, math: Port, numeric: Port) -> Self {
+        Source::Flow(Flow::HeldBy(by, math, numeric))
+    }
     /// A math cell when math text `id` is symbolic, else no value
     /// ([`Flow::MathHandle`]).
     pub(crate) fn math_handle(id: ExprId, post: Post) -> Self {
@@ -258,15 +283,71 @@ impl Source {
     }
 }
 
-/// What holds an element: when its cells refuse requests.
+/// The name a diagnostic gives port `pi` of an element of `component_type`
+/// whose plan's ports are `props`: its table prop's; for a hidden port, the
+/// first table prop whose source reads it (a `<number>`'s `value` for the
+/// reference it evaluates); else `args`.
+pub(crate) fn port_name(
+    component_type: crate::components::ComponentType,
+    props: &[Source],
+    pi: usize,
+) -> &'static str {
+    let defs = component_type.prop_defs();
+    if let Some(d) = defs.get(pi) {
+        return d.name;
+    }
+    let reads = |source: &Source| match source {
+        Source::Flow(Flow::Alias(Arg::Own(p))) | Source::Flow(Flow::VecOut(p, _)) => {
+            p.index() == pi
+        }
+        Source::Flow(Flow::ValueOf(a, b) | Flow::HeldOf(a, b)) => {
+            a.index() == pi || b.index() == pi
+        }
+        Source::Flow(Flow::HeldBy(a, b, c)) => {
+            a.index() == pi || b.index() == pi || c.index() == pi
+        }
+        Source::Flow(Flow::Op(_, args)) => args
+            .iter()
+            .any(|a| matches!(a, Arg::Own(p) if p.index() == pi)),
+        _ => false,
+    };
+    defs.iter()
+        .zip(props)
+        .find(|(_, source)| reads(source))
+        .map_or("args", |(d, _)| d.name)
+}
+
+/// What holds an element: when each of its cells refuses requests
+/// (ADR 0022). Each flag holds every port of the element but those it
+/// spares (ADR 0087); none, it is held by nothing.
 #[derive(Debug, Clone, Default)]
-pub(crate) enum Hold {
-    #[default]
-    Off,
-    /// A literal `fixed`.
+pub(crate) struct Hold(pub(crate) Vec<HoldBy>);
+
+impl Hold {
+    /// Whether nothing holds the element.
+    pub(crate) fn is_off(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// One flag that holds an element, and the table ports it spares.
+#[derive(Debug, Clone)]
+pub(crate) struct HoldBy {
+    pub(crate) flag: HoldFlag,
+    /// The element's table ports this flag does not hold: `fixed` its own
+    /// flag, `fixLocation` the flags and settings beside the location.
+    pub(crate) spares: Vec<u16>,
+}
+
+/// What a hold reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum HoldFlag {
+    /// Set always: a literal `fixed`.
     Always,
-    /// While any of these flags is set.
-    While(Vec<RefId>),
+    /// The value this reference names (a graph's `fixAxes="$b"`).
+    Ref(RefId),
+    /// The element's own port: its `fixed` or `fixLocation` (ADR 0087).
+    Own(Port),
 }
 
 #[cfg(test)]

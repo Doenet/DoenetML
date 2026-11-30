@@ -196,7 +196,7 @@ fn child_types(doc: &cells_core::Document, path: &str) -> Vec<&'static str> {
 fn a_bare_reference_to_an_input_is_its_value() {
     let mut doc = load(
         r#"<mathInput name="mi" prefill="2"/><textInput name="ti" prefill="hi"/>
-           <booleanInput name="bi" value="true"/><numberInput name="ni" value="4"/>
+           <booleanInput name="bi" prefill="true"/><numberInput name="ni" value="4"/>
            <p name="out">$mi $ti $bi $ni</p>
            <repeatForSequence name="r" from="1" to="1"><mathInput name="in" prefill="7"/></repeatForSequence>
            <p name="iter">$r[1]</p>
@@ -238,7 +238,7 @@ fn an_extend_across_related_types_is_the_value_as_that_type() {
         r#"<number name="n">3</number>
            <math name="m" extend="$n"/>
            <math name="sym">x</math><number name="k" extend="$sym"/>
-           <mathInput name="mi" extend="$n"/>
+           <mathInput name="mi" bindValueTo="$n"/>
            <textInput name="ti" prefill="hi"/><text name="t" extend="$ti"/>"#,
     )
     .unwrap();
@@ -487,4 +487,116 @@ fn a_copy_of_what_is_inside_a_later_copy_has_its_clones() {
         let doc = cells_core::testing::test_utils::load(&src).unwrap();
         assert_eq!(doc.value("c.P", "x"), Some(3.0), "{src}");
     }
+}
+
+/// An extend of an extend with attributes of its own reads the value the
+/// chain starts from: each link takes what it does not write from its
+/// referent, which takes it from its own.
+#[test]
+fn an_extend_of_an_extend_reads_the_first_referents_value() {
+    for (tag, value, shown) in [
+        ("math", "6.5", "6.5"),
+        ("math", "x+1", "x + 1"),
+        ("number", "6.5", "6.5"),
+        ("text", "hi", "hi"),
+        ("boolean", "true", "true"),
+    ] {
+        for (b, c) in [
+            (r#" displayDecimals="5""#, r#" label="q""#),
+            (r#" displayDecimals="5""#, ""),
+            ("", r#" label="q""#),
+        ] {
+            let src = format!(
+                r#"<{tag} name="a">{value}</{tag}><{tag} extend="$a" name="b"{b}/><{tag} extend="$b" name="c"{c}/>
+                   <{tag} extend="$c" name="d" displayDigits="2"/><p name="p">$b; $c; $d</p>"#
+            );
+            let doc = load(&src).unwrap();
+            assert!(
+                doc.diagnostics().is_empty(),
+                "{src}: {:?}",
+                doc.diagnostics()
+            );
+            let p = doc.rendered_text(doc.resolve_path("p").unwrap());
+            assert_eq!(p, format!("{shown}; {shown}; {shown}"), "{src}");
+        }
+    }
+}
+
+/// Along a chain of extends, a math with no text reads the nearest text,
+/// with the nearest link's settings: across a repeat, through a bare
+/// link, from a link that writes text, and from a link that extends a
+/// value of another type.
+#[test]
+fn a_math_extend_chain_reads_the_nearest_text() {
+    for (src, shown) in [
+        (
+            r#"<repeatForSequence name="r" from="1" to="2" valueName="v"><math name="m">x+$v</math></repeatForSequence>
+               <math name="b" extend="$r[2].m" displayDecimals="3"/><math name="c" extend="$b" label="q"/>"#,
+            "x + 2; x + 2",
+        ),
+        (
+            r#"<math name="a" simplify>x+x</math><math extend="$a" name="b" displayDecimals="2"/><math extend="$b" name="c" label="q"/>"#,
+            "2 x; 2 x",
+        ),
+        (
+            r#"<math name="a">x+x</math><math extend="$a" name="b"/><math extend="$b" name="c" label="q"/>"#,
+            "x + x; x + x",
+        ),
+        (
+            r#"<math name="a">x</math><math extend="$a" name="b" simplify>y+y</math><math extend="$b" name="c" label="q"/>"#,
+            "2 y; 2 y",
+        ),
+        (
+            r#"<number name="a">3</number><math extend="$a" name="b"/><math extend="$b" name="c" label="q"/>"#,
+            "3; 3",
+        ),
+    ] {
+        let src = format!(r#"{src}<p name="p">$b; $c</p>"#);
+        let doc = load(&src).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let p = doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(p, shown, "{src}");
+    }
+}
+
+// An extend that names nothing (an unknown name, or a prop the referent
+// lacks, with or without an index) is warned where it is written, and the
+// element extends nothing where it is a container or writes attributes or
+// children of its own: a container keeps its own children, and any other
+// element is planned from its own record (ADR 0073). A bare extend of
+// nothing is the missing value (ADR 0046).
+#[test]
+fn an_extend_that_names_nothing_extends_nothing() {
+    let doc = load(
+        r#"<p name="p">Hello</p>
+           <p name="p2" extend="$p.badProp"> there</p>
+           <graph name="g" extend="$invalid"><point name="P" x="3"/></graph>
+           <point name="Pc" extend="$P"/>
+           <point name="Q" extend="$nowhere" x="2" y="5"/>
+           <point name="R"/>
+           <text name="t" extend="$R.notAProp[1]"/>
+           <text name="u" extend="$R.notAProp">u</text>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let warnings = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Warning)
+        .count();
+    assert_eq!(warnings, 5, "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p2").unwrap()), " there");
+    assert_eq!(v(&doc, "Pc", "x"), 3.0);
+    assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (2.0, 5.0));
+    assert_eq!(doc.rendered_text(doc.resolve_path("t").unwrap()), "＿");
+    assert_eq!(doc.rendered_text(doc.resolve_path("u").unwrap()), "u");
 }

@@ -4,7 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::Post;
+use crate::program::{Post, SymKind};
 
 component! {
     /// `<math>`: lowered to a numeric chain in `value` when its expression is
@@ -22,6 +22,18 @@ component! {
         // Both of a math's props are set by the builder from its children.
         expr: children { rendered, expr_of: expr },
         value: children { rendered, expr_of: expr },
+        // How many entries its value holds (ADR 0041, inside the handle).
+        numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
+        // How its value shows (ADR 0058).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        // Shown neither drawn nor in its parent's text; planned as a
+        // display setting is (ADR 0071).
+        hide: display,
         ..anchor
     }
     attributes {
@@ -32,6 +44,11 @@ component! {
         // Read where it is compared (ADR 0041, decision 7): a comparison
         // with this math alone on a side matches entries in any order.
         unordered: On,
+        // How its text is read (ADR 0083), as written: read while
+        // outlining (`Outline::math_read`), refused with a reference.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
@@ -83,8 +100,16 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
 
 /// The type a `<math>` is, from its text alone: a tuple of two, `(a, b)`,
 /// is a point; a tuple of more entries is a tuple, one cell per entry;
-/// anything else is a math cell. Each `$ref` is one token.
+/// anything else is a math cell. Each `$ref` is one token. A tuple with a
+/// free symbol (`(x, 1)`) is a math cell too: a point's coordinates are
+/// numbers, and `x` lowered to one would be a silent NaN.
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
+    let free_symbol = toks.iter().enumerate().any(|(i, tok)| {
+        matches!(tok, Token::Ident(_)) && !matches!(toks.get(i + 1), Some(Token::LParen))
+    });
+    if free_symbol {
+        return ComponentType::Math;
+    }
     match tuple_entries(toks).map(|entries| entries.len()) {
         Some(2) => ComponentType::Point,
         Some(n) if n > 2 => ComponentType::Tuple,

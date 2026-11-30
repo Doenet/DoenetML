@@ -49,7 +49,7 @@ use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
 use crate::sym::Tree;
 use ir::boxes::{Boxes, Visible};
-use ir::expr::{Arena, Expr, ExprId, Parser, Token};
+use ir::expr::{Arena, Expr, ExprId, LeafShape, Parser, Token};
 use ir::names::*;
 use ir::record::{ChildValue, ValueChildren};
 use ir::*;
@@ -68,6 +68,7 @@ pub(crate) mod graph;
 pub(crate) mod ir;
 mod read;
 mod stages;
+pub(crate) mod variants;
 
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
@@ -129,6 +130,10 @@ pub(crate) fn compile(
         let _s = crate::trace::span("lint");
         stages::lint::lint(&dast)
     };
+    // Styles are settled from the source alone, before anything is
+    // planned (ADR 0084).
+    let (styles, style_diagnostics) = crate::style::settle(&dast);
+    list.extend(style_diagnostics);
     let (plans, warnings) = plan_and_check(&dast, &mut list, share, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
@@ -161,6 +166,7 @@ pub(crate) fn compile(
             dast,
             plans,
             diagnostics: Arc::new(list),
+            styles: Arc::new(styles),
         }),
     })
 }
@@ -169,6 +175,7 @@ pub(crate) fn compile(
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     let mut list = stages::lint::lint(dast);
+    list.extend(crate::style::settle(dast).1);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
     if let Ok((_, warnings)) = plan_and_check(dast, &mut list, true, |dast, plans| {
@@ -328,6 +335,9 @@ impl Compiler {
         let (settled, tables, mut ar, mut boxes, mut work) =
             stages::outline::outline(dast, Boxes::new(boxed));
         boxes.restart_if_needed().map_err(one)?;
+        // The document's variants, from outlining's elements and the
+        // source's literal attributes (ADR 0085).
+        let variants = variants::analyze(dast, &settled);
         // From here on, every stage reads what outlining settled and none
         // changes it: the element set is outlining's (ADR 0030, ADR 0031),
         // and planning and linking make none.
@@ -361,7 +371,7 @@ impl Compiler {
         ar.warnings.extend(root_warnings);
         boxes.restart_if_needed().map_err(one)?;
         boxes.enter(Stage::Seal);
-        let (sealed, choice_seals, keys) =
+        let (sealed, choice_seals, keys, leaf_shapes) =
             stages::seal::seal(dast, &settled, &ar, &tables, &planned.given)?;
         let _s = crate::trace::span("finish");
         boxes.drop_reports_of_boxes(&settled.templates, &tables, &mut ar.warnings);
@@ -392,6 +402,7 @@ impl Compiler {
             arena,
             sym_text,
             sym_trees: HashMap::new(),
+            leaf_shapes,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),
@@ -402,6 +413,7 @@ impl Compiler {
             prune: false,
             fold: false,
             expr_class: Vec::new(),
+            variants: Arc::new(variants),
         };
         // Equal computations share one cell (ADR 0033), once every port's
         // type is known.

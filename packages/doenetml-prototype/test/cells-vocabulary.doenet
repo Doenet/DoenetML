@@ -3,6 +3,7 @@
      through the cells bridge and fails on any element no renderer draws, and
      on any component type of the core this document does not use: a type
      added to the core is added here, with its renderer. -->
+<variantControl numVariants="2" />
 <setup>
     <number name="n">3</number>
     <text name="t">dog</text>
@@ -14,6 +15,9 @@
     <line name="l1" through="(0,0) (1,1)" />
     <line name="l2" through="(0,1) (1,0)" />
     <functionIterates name="it" function="$f" initialValue="1" numIterates="3" />
+    <styleDefinitions>
+        <styleDefinition styleNumber="9" lineColor="#000000" />
+    </styleDefinitions>
 </setup>
 
 <section>
@@ -65,14 +69,22 @@
 <exercises />
 <division type="section" />
 <introduction>i</introduction>
+<page><p>On a page.</p></page>
+<image source="https://example.com/i.png" width="120px">
+    <shortDescription>An image</shortDescription>
+</image>
+<p>Inline <image source="doenet:abc" displayMode="inline" decorative /></p>
+<video youtube="dQw4w9WgXcQ"><shortDescription>A video</shortDescription></video>
 <conclusion>c</conclusion>
 <aside><title>A</title><p>z</p></aside>
+<aside collapsible="false"><p>open</p></aside>
 <hint><p>h</p></hint>
 <solution><p>s</p></solution>
 <figure><caption>A figure</caption><p>x</p></figure>
 <table>
     <title>T</title>
     <tabular>
+        <col width="25%" halign="center" />
         <row><cell>1</cell></row>
     </tabular>
 </table>
@@ -127,6 +139,10 @@
         <shuffle>1 2 3</shuffle> <sequence from="1" to="5" />
         <selectRandomNumbers from="3" to="5" /> <sampleRandomNumbers />
         <selectPrimeNumbers /> <samplePrimeNumbers />
+        <sortIndices>30 10 20</sortIndices>
+        <tally categories="1 2 3">1 2 2 3</tally>
+        <binCounts bins="0 1 2">0.5 1.5 1.2</binCounts>
+        <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="4" />
         <selectFromSequence from="1" to="10" />
         <select><option>a</option><option>b</option></select>
     </p>
@@ -136,6 +152,7 @@
         <asList><number>1</number><number>2</number></asList>
         <group><text>g</text></group>
     </p>
+    <summaryStatistics statisticsToDisplay="mean median count">2 4 9</summaryStatistics>
     <conditionalContent>
         <case condition="$n=3"><p>three</p></case>
     </conditionalContent>
@@ -144,6 +161,12 @@
 
 <section>
     <title>Inputs</title>
+    <matrix name="m22"><row>1 2</row><row>3 4</row></matrix>
+    <cascade>
+        <section><p>Step one</p></section>
+        <section><p>Step two</p></section>
+        <cascadeMessage><p>Done.</p></cascadeMessage>
+    </cascade>
     <p>
         <numberInput><label>N</label></numberInput>
         <slider from="0" to="10"><label>S</label></slider>
@@ -151,6 +174,8 @@
         <mathInput><label>M</label></mathInput>
         <textInput><label>T</label></textInput>
         <fractionInput prefillNumerator="1"><label>F</label></fractionInput>
+        <matrixInput prefill="(1,2)" showSizeControls label="Grid" />
+        <matrixInput bindValueTo="$m22" label="Bound" />
         <choiceInput>
             <label>C</label>
             <choice>a</choice>
@@ -165,6 +190,11 @@
         <mathInput name="mi"><label>Answer</label></mathInput>
         <award><when>$mi = x</when></award>
     </answer>
+    <answer>
+        <shortDescription>Pick one</shortDescription>
+        <choice credit="1">yes</choice>
+        <choice>no</choice>
+    </answer>
     <triggerSet>
         <label>Go</label>
         <updateValue target="$n" newValue="4" />
@@ -173,6 +203,7 @@
 
 <section>
     <title>Shapes in text</title>
+    <stylePalette palette="okabeIto" />
     <p>
         $P1 <vector /> <ray /> <rectangle /> <regularPolygon /> <triangle />
         <circle /> <line /> <lineSegment />
@@ -190,6 +221,8 @@
         <interval>(1, 2)</interval>
         <subsetOfReals>(1, 2) union [3, 4]</subsetOfReals>
         <intervalList>(1, 2) [3, 4)</intervalList>
+        <matrix><row>a b</row><row>c d</row></matrix>
+        <matrix><column>1 3</column><column>2 4</column></matrix>
     </p>
 </section>
 
@@ -200,6 +233,10 @@
     <point>(1,2)<constraints><constrainToGrid dx="3" dy="2" /></constraints></point>
     <circle name="c" />
     <point>(1,2)<constraints><constrainTo>$c</constrainTo></constraints></point>
+    <point>(2,1)<constraints><attractTo>$c</attractTo></constraints></point>
+    <point>(3,1)<constraints><attractToGrid dx="2" dy="2" /></constraints></point>
+    <point>(3,2)<constraints><constrainToGraph /></constraints></point>
+    <point>(0,0)<constraints><constrainToInterior>$c</constrainToInterior></constraints></point>
     $P1 $P2 $P3 $l1 $l2
     <lineSegment />
     <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />

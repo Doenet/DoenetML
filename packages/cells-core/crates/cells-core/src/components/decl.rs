@@ -48,6 +48,15 @@ pub struct ComponentDef {
     /// The type an element of the type is when its count follows a value
     /// (ADR 0041, decision 2): a structural sequence.
     pub structural: Option<Structural>,
+    /// The type an element of the type is when its content is one
+    /// reference to a math value, settled once names resolve (ADR 0063):
+    /// a list whose count follows that value.
+    pub over_value: Option<ComponentType>,
+    /// The type an element of the type is when its points attribute
+    /// (`vertices`) names a structural sequence of points, one per
+    /// iteration of a repeat-like element, settled once names resolve
+    /// (ADR 0075): a polyline whose count follows the repeat's.
+    pub over_iterations: Option<ComponentType>,
     /// What a child element of a tag is under an element of the type, in
     /// place of what the tag alone makes it (ADR 0055): a `<matrix>`'s
     /// `<row>` is a `<matrixRow>`.
@@ -85,6 +94,11 @@ pub struct ComponentDef {
     /// children contributes its entries; None for a record it cannot
     /// count.
     pub(crate) static_count: Option<fn(&crate::compile::api::Record) -> Option<usize>>,
+    /// How many entries a static sequence counted from an attribute has
+    /// (a `<tally>`'s, one per category; a `<binCounts>`'s, one per bin;
+    /// ADR 0078): the pieces of its record it counts, each reference to a
+    /// static sequence among them its entries, and its count from theirs.
+    pub(crate) counted_entries: Option<CountedEntries>,
     /// What an answer's response is, for what reads an answer's responses
     /// (not for its submit, which is an action).
     pub submit: Option<Submit>,
@@ -95,6 +109,9 @@ pub struct ComponentDef {
     /// How the type is structure rather than content: looked through, a
     /// gate, or a repeat. `None` for a type whose children are its own.
     pub structure_kind: Option<StructureKind>,
+    /// A gate the type sets on each of its children by its place (ADR
+    /// 0062): a `<cascade>`'s steps.
+    pub gate: Option<StepGate>,
     /// What an answer's response reads of an input of this type, and what
     /// kind of value it is; `Some` marks the type as an answer's input.
     pub response: Option<ResponseKind>,
@@ -107,6 +124,9 @@ pub struct ComponentDef {
     /// What an author must give an element of the type for accessibility,
     /// which the lint asks for.
     pub needs: Option<Needs>,
+    /// The part it plays in where a list item's number lines up (ADR
+    /// 0084).
+    pub list_item: Option<ListItemRole>,
     /// What the type is to scoring: skipped, a scored item, or an
     /// aggregate of the items inside it. `None` for a container scoring
     /// looks through.
@@ -128,6 +148,44 @@ pub struct ComponentDef {
     /// How a member of a sticky group attracts and snaps: its shape, and
     /// where its points are.
     pub sticky: Option<(crate::tick::snap::Shape, StickyPoints)>,
+}
+
+/// What a type is to the document's variants (ADR 0085), as the current
+/// core's `createsVariants` types count their unique variants
+/// (`compile/variants.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VariantDecl {
+    /// The root: its variants are its control's, or its one controlled
+    /// section's.
+    Document,
+    /// A sectioning component: variants of its own with a
+    /// `<variantControl>` child, else those of the components under it.
+    Section,
+    /// `<variantControl>`: the variants of what it sits in, read when
+    /// compiled.
+    Control,
+    /// A load-time choice of options.
+    Select,
+    /// A selection from a sequence.
+    Sequence,
+    /// An order drawn of its children, one component each.
+    Shuffle,
+    /// A choice input, the order of its choices drawn with `shuffleOrder`.
+    ChoiceInput,
+    /// A choice of a choice input: counted by it, no variant component.
+    Choice,
+    /// The variants of the components under it, combined.
+    Product,
+    /// Stamped in scopes of its own (a repeat, a conditional content's
+    /// cases): one variant when nothing under it has more, else not
+    /// counted.
+    Repeat,
+    /// A sampler: one variant, which `variantDeterminesSeed` makes
+    /// uncountable; without it, it draws from the load's own seed.
+    Sampler,
+    /// Draws no variant count names (`<selectRandomNumbers>`,
+    /// `<selectPrimeNumbers>`): the document's variants are not counted.
+    Uncounted,
 }
 
 /// A variant's value, of whatever type its planner chose
@@ -250,14 +308,26 @@ pub enum ChildrenKind {
 /// How a `<constrainTo>` naming a component of a type constrains its point.
 #[derive(Debug, Clone, Copy)]
 pub enum ConstrainTarget {
-    /// The point's coordinates are the projection by `op` of what it was
-    /// asked, given the target's props `props`, in order
-    /// (`constrain_target { ports: [cx, cy, radius], op: ProjectCircle }`).
+    /// The point's coordinates are the point of the target nearest what
+    /// it was asked, the target a `shape` given by its props `props`, in
+    /// order (`constrain_target { ports: [cx, cy, radius], shape: Circle
+    /// }`, ADR 0080).
     Project {
-        /// The target's props the projection reads.
+        /// The target's props the shape reads.
         props: &'static [&'static str],
-        /// The projection.
-        op: crate::program::VecOp,
+        /// The shape they give.
+        shape: crate::program::Target,
+    },
+    /// The point's coordinates are the point of the target's edges
+    /// nearest what it was asked, its vertices the points of its list
+    /// prop `vertices` (`constrain_target { polygon: true }`, ADR 0080):
+    /// a polygon's edges close, a polyline's do not.
+    Polygon {
+        /// Whether its last vertex joins its first.
+        closed: bool,
+        /// How many vertices it has whatever gives them (a triangle's
+        /// three), or None for as many as its `vertices` holds.
+        vertices: Option<usize>,
     },
     /// The point rides a graph: its `x` is what was asked, its `y` the
     /// target's prop `expr` evaluated there (`constrain_target { graph:
@@ -272,7 +342,23 @@ pub enum ConstrainTarget {
         /// the whole line (a `<parabola>`).
         function: bool,
     },
+    /// Decided per element, by what its record says it is (ADR 0087): a
+    /// `<curve>` that is a function's graph is ridden as the function, a
+    /// parametric or Bézier one refused. The function returns the target
+    /// the element is, or why it is none.
+    ByElement(ByElementTarget),
 }
+
+/// What a `<constrainTo>` naming an element of a type whose target is
+/// decided per element makes of it, from the element's record
+/// ([`ConstrainTarget::ByElement`]): never itself `ByElement`.
+#[derive(Debug, Clone, Copy)]
+pub struct ByElementTarget(
+    pub(crate)  fn(
+        &mut crate::compile::api::PlanCtx<'_, '_>,
+        &crate::compile::api::Record,
+    ) -> crate::error::Result<ConstrainTarget>,
+);
 
 /// The props of a function of one variable (ADR 0049) besides its
 /// expression: the math cell holding its variable, and its domain's lower
@@ -299,8 +385,11 @@ pub enum Machinery {
     RepeatFor,
     /// A function's iterates, built as a repeat.
     FunctionIterates,
+    /// A shape whose vertices are the points of a repeat's iterations
+    /// (ADR 0075): its count the repeat's, its item each point.
+    OverIterations,
     /// Copies of the components under what an attribute names, of the type
-    /// outlining recorded (`<collect from>`, `<polyline vertices>`).
+    /// outlining recorded (`<collect from>`).
     Collect,
 }
 
@@ -355,6 +444,13 @@ pub enum Role {
     /// ADR 0049): its value at `x` is its first piece's whose domain holds
     /// `x`.
     PiecewiseFunction,
+    /// The input a text answer makes when it has none (ADR 0067).
+    ImplicitTextInput,
+    /// The input a boolean answer makes when it has none (ADR 0077).
+    ImplicitBooleanInput,
+    /// The input an answer makes of the `<choice>`s written in it, which
+    /// it holds (ADR 0088).
+    ImplicitChoiceInput,
 }
 
 impl Role {
@@ -377,6 +473,9 @@ impl Role {
         Role::Choice,
         Role::Function,
         Role::PiecewiseFunction,
+        Role::ImplicitTextInput,
+        Role::ImplicitBooleanInput,
+        Role::ImplicitChoiceInput,
     ];
 }
 
@@ -410,6 +509,37 @@ pub enum StructureKind {
         /// The structural prop holding how many iterations it has.
         count: usize,
     },
+}
+
+/// A gate a type sets on each of its children by its place (ADR 0062), as
+/// `<cascade>` declares it: `gate: Step(numCompleted, revealAll,
+/// hideFutureSections) { .. }`. Its *steps* are its component children,
+/// looked through the structure (groups, the active cases, a repeat's
+/// iterations), but those of a `skip` type and its `message`s; the k-th
+/// (from 0) is there while k is at most `completed` or `all` is 1. A step
+/// that is not there is not shown, not scored and not in the text, as a
+/// child of an inactive case is not; a `headed` step keeps its heading
+/// while held back unless `future` is 1, and its children are what the
+/// gate holds. Section numbers and the document-wide counters count every
+/// step, so a number stays put as the steps are revealed. Each prop it
+/// names is a position in the type's table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepGate {
+    /// How many leading steps are complete (an aggregate over the steps,
+    /// [`AggOp::Completed`]): the step at that place, and those before
+    /// it, are there.
+    pub completed: usize,
+    /// The 0/1 prop that makes every step there.
+    pub all: usize,
+    /// The 0/1 prop that hides a held-back step's heading too.
+    pub future: usize,
+    /// The child types that are no step (a `<title>`, a `<setup>`).
+    pub skip: &'static [ComponentType],
+    /// The type of the messages the gate shows, one per gap: a child of
+    /// it, or of a held-back `headed` step, is shown only while chosen.
+    pub message: ComponentType,
+    /// The step types that keep their heading while held back.
+    pub headed: &'static [ComponentType],
 }
 
 /// What an answer's response reads of an input, by the kind of value it
@@ -468,6 +598,9 @@ pub enum TextKind {
     /// Two numbers as a pair, `(1, 2)`: a point's coordinates, an entry of
     /// a point list shown by itself (ADR 0041).
     Pair(usize, usize),
+    /// A tuple, `(1, 2, 3)`: as many entries as the first prop holds, from
+    /// the second on, each as its cell holds it.
+    Tuple(usize, usize),
 }
 
 /// What a component changes about where its descendants are (ADR 0038):
@@ -497,6 +630,8 @@ pub enum Encloses {
 pub enum Needs {
     /// A `<shortDescription>` child, or `decorative` (a graph's).
     Description,
+    /// A `<shortDescription>` child (a video's).
+    ShortDescription,
     /// A `<shortDescription>` child, a `<label>` child, a `label`
     /// attribute or `labelIsName` (an input's).
     Label,
@@ -536,9 +671,6 @@ pub(crate) enum Settle {
     /// Its type, from its children's math text, which is kept for the
     /// planner (a `<math>` is a point, a tuple or a math).
     FromMathText(fn(&[crate::compile::ir::expr::Token]) -> ComponentType),
-    /// It collects components of this type, under what the attribute
-    /// (the second) names (a `<polyline>`'s points, from `vertices`).
-    Collects(ComponentType, &'static str),
     /// It collects components of the type its literal attribute (the
     /// first) names, which must be copyable, under what the second names
     /// (a `<collect componentType from>`).
@@ -565,6 +697,15 @@ pub(crate) enum ExtendValue {
     Expr(fn(crate::compile::ir::expr::ExprId) -> Vec<crate::compile::api::Source>),
     /// Its points are the value's list's, made when built (a point list).
     List,
+    /// The value is given as the attribute of this name, and the type's
+    /// planner plans the element as it would one that wrote it (a
+    /// vector's `displacement`, ADR 0073). An attribute the element writes
+    /// itself wins.
+    Attr(&'static str),
+    /// The value is given as the element's one child, a reference, and the
+    /// type's planner plans the element as it would one that wrote it (a
+    /// list's entries, ADR 0073). Children the element writes itself win.
+    Children,
 }
 
 /// One of a type's actions (ADR 0040): a name a renderer, a
@@ -736,6 +877,11 @@ pub enum Numbering {
     /// a place among its parent's list items, none among the divisions,
     /// and bounds both.
     Unnumbered,
+    /// Both sequences pass through it (a `<page>`; ADR 0058): a division
+    /// and a list item inside it are numbered among those around it, and
+    /// its parent's `asList` reaches the sections inside it, as through a
+    /// structure. It is no structure otherwise: its children are its own.
+    PassesBoth,
 }
 
 /// A group of element children of given types (`constraints:
@@ -792,10 +938,18 @@ pub struct ListProp {
     pub interactive: bool,
     /// A renderer reads every point (a polygon's vertices).
     pub rendered: bool,
-    /// A second public sequence over the element's own ports, one cell
-    /// per entry, after the entries, by this name (ADR 0041 decision 1,
-    /// ADR 0053): a `<shuffle>`'s `componentOrder`.
-    pub companion: Option<&'static str>,
+    /// The list's other named sequences over the element's own ports
+    /// (ADR 0041 decision 1, ADR 0053, ADR 0086), each public by its
+    /// name and one cell per entry, after the entries, in this order: a
+    /// `<shuffle>`'s `componentOrder`, a `<tally>`'s `categories`.
+    pub sequences: &'static [&'static str],
+    /// A capped list (ADR 0041, decision 2, a dynamic sequence): the table
+    /// prop holding its live length. Its entries are as many as its cap,
+    /// those past the live length the missing value; an entry's row hides
+    /// as its entry of the list's hide sequence says (one hidden cell per
+    /// entry after the named sequences, 1 past the live length, ADR 0086),
+    /// a path (`$int[3]`) names no entry past it, and its text stops at it.
+    pub live: Option<&'static str>,
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer
@@ -900,8 +1054,9 @@ pub enum PropAt {
     Coord(usize, usize),
     /// The list as a whole (`throughPoints`).
     List,
-    /// The list's companion sequence as a whole ([`ListProp::companion`]).
-    Companion,
+    /// One of the list's named sequences as a whole, by its position
+    /// among them ([`ListProp::sequences`]).
+    Sequence(usize),
 }
 
 /// A prop of a component type, resolved from its name.
@@ -934,6 +1089,37 @@ impl PropSel {
     }
 }
 
+/// The part a type plays in where a list item's number lines up (ADR
+/// 0084, the current core's `listItemChild.ts`): what leads a list item,
+/// what forwards the lead to a child of its own, and what the lead asks
+/// of the number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListItemRole {
+    /// An `<li>`: its first child that renders leads it.
+    Item,
+    /// A section: an untitled, unboxed list item, led by its first child
+    /// that renders, its title aside.
+    Section,
+    /// A wrapper (`<div>`, `<figure>`): forwards a lead to its first child
+    /// that renders, a label or caption aside.
+    Wrapper,
+    /// An `<answer>`: forwards a lead to its first block choice input.
+    Answer,
+    /// A `<sideBySide>`: forwards a lead to every panel, and asks for the
+    /// first line when its leading panel is a paragraph.
+    Panels,
+    /// A lead that asks for its top (`flex-start`): a graph, an image.
+    Top,
+    /// A choice input: a `Top` lead unless written `inline`.
+    Choices,
+    /// A lead that asks for its first line (`baseline`): a paragraph.
+    Baseline,
+    /// What names its container and never leads (a label, a caption).
+    Naming,
+    /// A section's title, which never leads it.
+    Title,
+}
+
 /// What a type is, apart from its props: each false unless its `component!`
 /// block's `flags` names it.
 #[derive(Debug, Clone, Copy)]
@@ -957,6 +1143,20 @@ pub struct Flags {
     /// center and radius, a polygon's vertices. `fixLocation` holds it as
     /// `fixed` does.
     pub located: bool,
+    /// Its `<styleDefinition>`s and `<stylePalette>` make a style table
+    /// over its parent's, read by what is inside it (ADR 0084): the
+    /// document's and a section's.
+    pub style_scope: bool,
+    /// The `<styleDefinition>`s and `<stylePalette>`s among its children
+    /// are its parent scope's (a `<setup>`'s).
+    pub style_holder: bool,
+    /// A `<styleDefinition>`: what one style number means.
+    pub style_definition: bool,
+    /// A `<stylePalette>`: the built-in palette a scope starts from.
+    pub style_palette: bool,
+    /// A division that is collapsible, and starts closed, unless it says
+    /// otherwise (an aside, a proof).
+    pub collapsible: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
@@ -1003,7 +1203,29 @@ pub enum PropFrom {
         /// 0 for x, 1 for y.
         coord: u8,
     },
+    /// A number display setting of the same name (`displayDigits`,
+    /// `displayDecimals`, `displaySmallAsZero`, `padZeros`,
+    /// `avoidScientificNotation`, `displayBlanks`): the element's own
+    /// attribute, a literal or a reference a tick may change, planned by
+    /// the compile for every type that has one, whatever its planner, after
+    /// the planner runs (ADR 0058). Without the attribute, not given (NaN):
+    /// the reader takes it from the nearest referent that gives it. A
+    /// value's `hide` is planned the same way (ADR 0071).
+    Display,
+    /// A flag that holds the element, `fixed` or `fixLocation`
+    /// ([`HOLD_PROPS`]), which every type has, last in its table: planned
+    /// by the compile for every element, whatever its planner, after the
+    /// planner runs (ADR 0087). Its own attribute, else the nearest
+    /// container's, else the referent's of a copy, else a value of its own,
+    /// 0 to start; the element's hold reads it.
+    Hold,
 }
+
+/// The flags every type has, last in its table, in this order
+/// ([`PropFrom::Hold`], ADR 0087): `fixed`, which holds every cell of the
+/// element but itself, and `fixLocation`, which holds a located element's
+/// location.
+pub const HOLD_PROPS: [&str; 2] = ["fixed", "fixLocation"];
 
 /// A set of components around an element, described at compile time and
 /// materialized by the build. Each reaches through containers, repeats and
@@ -1019,8 +1241,7 @@ pub enum Collection {
     /// expands in place (choices, cases, groups, repeats, collects).
     SectionsThrough,
     /// The components of the type the element gathers, under what it gathers
-    /// from, in document order, not entering a match: a collect's, or a
-    /// polyline's points.
+    /// from, in document order, not entering a match: a collect's.
     Gathered,
     /// The points a point list holds: its children, one per item of the
     /// list it extends.
@@ -1028,6 +1249,13 @@ pub enum Collection {
     /// The picks of a load-time select, each an option's template stamped
     /// once; a reference's `Item` into them (`$s[k]`).
     Picks,
+    /// A matrix input's boxes (ADR 0045), by row: the item of each item of
+    /// its iterations, each standing for the expression its type's default
+    /// prop stands for.
+    Boxes,
+    /// The steps of a type with a [`StepGate`], in document order (ADR
+    /// 0062).
+    Steps,
 }
 
 /// An operator over a collection's ports.
@@ -1040,6 +1268,22 @@ pub enum AggOp {
     PercentCredit,
     /// How many items the collection holds.
     Count,
+    /// The matrix of the boxes' expressions (ADR 0045), `rows` by `cols`,
+    /// the element's own ports at those positions
+    /// ([`SymKind::Grid`](crate::program::SymKind::Grid)).
+    Grid {
+        /// The position of the port holding how many rows.
+        rows: u8,
+        /// The position of the port holding how many columns.
+        cols: u8,
+    },
+    /// The weighted mean of the items' progress credit (ADR 0062): their
+    /// credit, but a hand-graded answer's 1 once answered. What a
+    /// `<cascade>` reads of a step to tell whether it is complete.
+    ProgressCredit,
+    /// How many leading steps are complete: whose progress credit is 1,
+    /// or that hold nothing scored (ADR 0062).
+    Completed,
 }
 
 /// A prop wired from a collection: `op` over the ports of `over`.
@@ -1102,6 +1346,8 @@ pub struct PropDef {
     /// The prop holds text, a string id (a `<text>`'s or `<textInput>`'s
     /// `value`), whatever gives it.
     pub text: bool,
+    /// The prop holds a boolean, 1 or 0, which shows as `true` or `false`.
+    pub boolean: bool,
     /// A renderer may request this prop: a student's action writes it, so it is
     /// one of the document's inputs.
     pub interactive: bool,
@@ -1146,4 +1392,14 @@ impl PropDef {
     pub fn attr_name(&self) -> &'static str {
         self.attr.unwrap_or(self.name)
     }
+}
+
+/// How a static sequence counts its entries from what its record names
+/// ([`ComponentDef::counted_entries`], ADR 0078).
+#[derive(Clone, Copy)]
+pub(crate) struct CountedEntries {
+    /// The pieces it counts: an attribute's, as the record parsed them.
+    pub(crate) pieces: fn(&crate::compile::api::Record) -> Vec<crate::compile::api::ListPiece>,
+    /// Its count, from the record and how many entries the pieces make.
+    pub(crate) count: fn(&crate::compile::api::Record, usize) -> usize,
 }

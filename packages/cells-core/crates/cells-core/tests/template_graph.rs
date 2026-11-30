@@ -173,14 +173,14 @@ const RESOLVE_FAILURES: &[Findings] = &[
         "extend-text-as-number",
         r#"<text name="t">a</text><number name="n" extend="$t"/>"#,
         &[
-            "cannot extend a <text> (extend=\"$t\") as a <number>: only related types may differ (a number and a math, an input and its value type)",
+            "cannot extend a <text> (extend=\"$t\") as a <number>: a <text> is not a <number>, and this core cannot make one of it yet",
         ],
     ),
     (
         "extend-text-as-point",
         r#"<text name="t">a</text><point name="p" extend="$t"/>"#,
         &[
-            "cannot extend a <text> (extend=\"$t\") as a <point>: only related types may differ (a number and a math, an input and its value type)",
+            "cannot extend a <text> (extend=\"$t\") as a <point>: a <text> is not a <point>, stands in as none, and converts to none",
         ],
     ),
     (
@@ -188,7 +188,9 @@ const RESOLVE_FAILURES: &[Findings] = &[
         r#"<group name="g"><number>1</number></group>
         <collect name="c" from="$g" componentType="number"/>
         <number name="y">$c[1][1]</number>"#,
-        &["'$c' cannot be indexed; only repeats and collects can"],
+        &[
+            "'$c' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed",
+        ],
     ),
     (
         "collected-point-inside-numeric-math",
@@ -197,11 +199,12 @@ const RESOLVE_FAILURES: &[Findings] = &[
         <number name="y">$c[$k] + 1</number>"#,
         &["cannot parse math 'c': a reference inside math must name one cell"],
     ),
+    // Symbolic math reads the point as a tuple (ADR 0089): no finding.
     (
         "collected-point-inside-symbolic-math",
         r#"<point name="p">(1,2)</point><group name="g">$p</group>
         <collect name="c" from="$g" componentType="point"/><math name="y">$c[1] + x</math>"#,
-        &["cannot parse math 'c': a reference inside math must name one cell"],
+        &[],
     ),
     (
         "collected-point-as-a-number",
@@ -220,7 +223,9 @@ const RESOLVE_FAILURES: &[Findings] = &[
     (
         "point-as-a-flag",
         r#"<point name="p">(1,2)</point><number name="x" fixed="$p">1</number>"#,
-        &["prop '' of <> expects 1 cell(s) but the reference supplies 2"],
+        // The flag is a prop of the number (ADR 0087), which a point
+        // does not fit.
+        &["prop 'fixed' of <number> expects 1 cell(s) but the reference supplies 2"],
     ),
 ];
 

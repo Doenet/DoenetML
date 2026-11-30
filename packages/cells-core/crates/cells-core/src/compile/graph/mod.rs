@@ -184,6 +184,9 @@ pub(crate) struct TemplateOp {
     pub(crate) expr: ExprId,
     pub(crate) post: Post,
     pub(crate) math: Vec<bool>,
+    /// Per reference leaf of the text, in order: `None` when it binds one
+    /// leaf, else its shape and how many leaves it binds (ADR 0089).
+    pub(crate) shaped: Vec<Option<(crate::compile::ir::expr::LeafShape, u32)>>,
     /// A lowered math's expression, made only while its value, the
     /// operator's first input before the leaves, is missing (ADR 0046).
     pub(crate) blank: bool,
@@ -208,11 +211,11 @@ pub(super) fn math_handle(
     match origin {
         MathOrigin::Tree(tree) => engine.import(tree),
         MathOrigin::Constant(expr, post) => {
-            let text = c.plans.sym_text[expr].spell(c.dast);
-            let h = match engine.parse_tree::<RefId>(&text) {
+            let sym = &c.plans.sym_text[expr];
+            let h = match sym.parse_tree::<RefId>(c.dast, engine) {
                 Ok(tree) => engine.import(&tree),
-                Err(_) => engine
-                    .parse_constant(&text)
+                Err(_) => sym
+                    .parse_constant(c.dast, engine)
                     .expect("a constant math text parses"),
             };
             post.apply(engine, h)
@@ -514,6 +517,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         point_lists: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
+        step_gates: FxMap::default(),
         consts: std::collections::HashMap::new(),
         missing: None,
         x: Arena::default(),
@@ -563,6 +567,9 @@ pub(super) struct Stamp<'c> {
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
     pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    /// Each step of a type with a step gate (ADR 0062): the component
+    /// whose step it is, and its gate, as a build has them.
+    pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.
@@ -953,6 +960,13 @@ impl<'c> Stamp<'c> {
             if reactive {
                 let n = Role::Case.ty().prop_defs().len();
                 let case = self.make(Role::Case.ty(), t, n, MadeKind::Case);
+                // The flags that hold it: nothing holds a made case (ADR
+                // 0087).
+                for k in 0..crate::components::HOLD_PROPS.len() {
+                    let at = Role::Case.ty().hold_prop(k).expect("a case has props");
+                    let flag = self.slot(Comp::Made(case), at);
+                    self.set(flag, Def::Const(Some(0.0)));
+                }
                 // `active`: whether the choice is this case's position.
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active = self.slot(Comp::Made(case), active);
@@ -1131,7 +1145,7 @@ impl<'c> Stamp<'c> {
         if self.g.list_copies.contains_key(&(t, e)) {
             return;
         }
-        self.share_math = !c.plans.expr_class.is_empty() && matches!(plan.hold, Hold::Off);
+        self.share_math = !c.plans.expr_class.is_empty() && plan.hold.is_off();
         for (pi, src) in plan.props.iter().enumerate() {
             let from = self.g.port(t, e, pi);
             // What the cell holds is the port's type (ADR 0032).
@@ -1194,6 +1208,14 @@ impl<'c> Stamp<'c> {
                 Leaf::Scope(ScopeConst::Seed(p)) => {
                     let target = self.one_cell(*p, t, e, pi).0;
                     self.g.seeds.push((from, target));
+                    Def::Given(Some(f64::NAN))
+                }
+                // One stamped box stands for every entry: it reads both.
+                Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
+                    let matrix = self.one_cell(*p, t, e, pi).0;
+                    let fallback = self.one_cell(*q, t, e, pi).0;
+                    self.g.seeds.push((from, matrix));
+                    self.g.seeds.push((from, fallback));
                     Def::Given(Some(f64::NAN))
                 }
             },
@@ -1270,6 +1292,22 @@ impl<'c> Stamp<'c> {
                         Def::Alias(self.g.port(t, e, numeric.index()))
                     }
                 }
+                Flow::HeldOf(expr, numeric) => {
+                    let held = if self.port_type(t, e, expr.index()) == PortType::Math {
+                        expr
+                    } else {
+                        numeric
+                    };
+                    Def::Alias(self.g.port(t, e, held.index()))
+                }
+                Flow::HeldBy(by, math, numeric) => {
+                    let held = if self.port_type(t, e, by.index()) == PortType::Math {
+                        math
+                    } else {
+                        numeric
+                    };
+                    Def::Alias(self.g.port(t, e, held.index()))
+                }
                 Flow::Aggregate(_) => unreachable!("an aggregate is wired from the tree"),
             },
         }
@@ -1332,11 +1370,8 @@ impl<'c> Stamp<'c> {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
         if nodes.len() != 1 {
             let component_type = self.c.plans.templates[t.index()].row(e).component_type;
-            let prop = component_type
-                .prop_defs()
-                .get(pi)
-                .map(|d| d.name)
-                .unwrap_or("args");
+            let props = &self.c.plans.templates[t.index()].plan(e).props;
+            let prop = port_name(component_type, props, pi);
             self.fail(Error::ArityMismatch {
                 component_type: component_type.tag().into(),
                 prop: prop.into(),
@@ -1566,8 +1601,10 @@ impl<'c> Stamp<'c> {
                 MadeKind::Alias => alias(self),
                 MadeKind::Case => PortType::Num,
             },
-            // A choose holds what its branches hold (ADR 0041).
+            // A choose holds what its branches hold (ADR 0041); an entry
+            // inside a math handle is math.
             None => match &self.g.defs[n.index()] {
+                Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Entry)), _) => PortType::Math,
                 Def::Op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })), inputs) => {
                     let mut kind = PortType::Num;
                     for &input in &inputs[1..] {
@@ -1642,8 +1679,8 @@ impl<'c> Stamp<'c> {
                 .flat_map(|k| (0..w).map(move |j| (k, j)))
                 .map(|(k, j)| coord(k, j))
                 .collect(),
-            PropAt::Companion => shape
-                .companion_slots(n)
+            PropAt::Sequence(s) => shape
+                .sequence_slots(n, s)
                 .map(|i| Some(self.slot(c, i)))
                 .collect(),
         })

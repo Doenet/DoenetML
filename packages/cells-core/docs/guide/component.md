@@ -156,7 +156,7 @@ methods. Rules for planners:
   (`reads_as: Math` on `<mathInput>`, ADR 0025); the build then makes a
   `<math>` aliasing the input's props for `$mi`, and `<math
   extend="$mi"/>` or `<mathInput extend="$n"/>` is the extend of the
-  referent's default prop ([`ComponentType::extends_as`](crate::components::ComponentType::extends_as)).
+  referent's default prop ([`extend_as`](crate::components::types::extend_as)).
 - A type the core makes or recognizes without a tag says which part it
   plays (`roles: [Root]` on `<document>`, `roles: [ImplicitInput]` on
   `<mathInput>`, ADR 0038): the root, a refused element's box, an
@@ -200,11 +200,15 @@ methods. Rules for planners:
   what an element becomes with an attribute; `settle: FromMathText(f)`,
   `Collects(Point)` or `CollectsByAttr(componentType)` for what outlining
   settles from the source; `extend_value: Scalar(value)`, `Point(f)`,
-  `Expr(f)` or `List` for what `extend="$x.prop"` makes of a value;
+  `Expr(f)`, `List`, `Attr(name)` or `Children` for what
+  `extend="$x.prop"` makes of a value (the last two: the value given as
+  that attribute or as the children, for the planner, ADR 0073);
   `numbered:
   Titled(include, label, f)` for a section's number and title;
   `counted: Figures(number)` for a document-wide counter it takes a
-  number from (ADR 0044); `inner { numerator: FractionInputPart, .. }`
+  number from (ADR 0044); `gate: Step(completed, all, future) { skip,
+  message, headed }` for a gate it sets on each child by its place, a
+  `<cascade>`'s steps (ADR 0062); `inner { numerator: FractionInputPart, .. }`
   for the inputs it owns, which its planner plans (`ctx.inner(k)`,
   `ctx.plan_inner`) and wires (ADR 0045); `item: Number(item)` on a
   repeat-like type for the component it makes per iteration, wired by a
@@ -214,7 +218,14 @@ methods. Rules for planners:
   is: T }` for the type an element is when its count follows a value (a
   structural sequence, ADR 0041); `static_count: f` for how many entries
   a static sequence's record makes, so a reference to it among a list's
-  children contributes them; and the prop option `infinite`. A free owned type is refused with what owns it
+  children contributes them; `list { capped: [x, y], live: numPoints }`
+  for a capped list of points, `live: n` after a value list's `values:`
+  for one of values (ADR 0041, a dynamic sequence: as many entries as
+  its planner's cap, its rows hidden past the live length by its hide
+  sequence, `ElemWiring::hide_past`, ADR 0086); `sequences: [a, b]` after
+  a value list's `values:` for its named sequences, one cell per entry
+  each (`ElemWiring::set_sequence`, ADR 0086); and the prop option
+  `infinite`. A free owned type is refused with what owns it
   ([`ComponentType::free_owned_refusal`](crate::components::ComponentType::free_owned_refusal)).
 - The core names no type: a unit test in `components/mod.rs`
   (`the_core_names_no_type`) refuses any `ComponentType` variant or
@@ -313,9 +324,10 @@ candidate for a hook, or for removal.
 
 **Beyond a typical component** (one type's behavior, or the machinery's):
 `roles`, `machinery`, `owner` and `flags: [owned]`, `not_extendable`,
-`rewrite`, `settle`, `submit`, `numbered`, `counted`,
+`rewrite`, `settle`, `submit`, `numbered`, `counted`, `gate`,
 `inner`, `item`, `structural`, `static_count`, `scored: Item(..)`
-and `Aggregates(..)`, `extend_value: Point(..)`, `Expr(..)` and `List`,
+and `Aggregates(..)`, `extend_value: Point(..)`, `Expr(..)`, `List`,
+`Attr(..)` and `Children`,
 `encloses: Sticky(..)`, the prop option `infinite`, `expr_when`.
 
 The baseline: 5 items for every type, 3 more with a planner, 20

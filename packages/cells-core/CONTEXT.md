@@ -92,6 +92,19 @@ needs no cell of its own, and a point past the end the missing value
 (ADR 0016); or a set number of the table's own props (a line's `points`
 are `x1`, `y1` and `x2`, `y2`).
 
+**Capped list** — A list prop whose count follows a value at tick time
+(ADR 0041, decision 2, a dynamic sequence): as many entries as its cap,
+known from the type (two where a circle meets a line), those past its
+**live length**, a table prop, the missing value, their rows hidden by
+its own **hide sequence**, one cell per entry with no name (ADR 0086). A
+count with no cap stays inside the math handle instead, and `[k]` on it
+is a projection (`$mi[2]`).
+
+**Named sequence** — A second (third, ...) sequence a list declares over
+its element's own ports, one cell per entry, public by its name: a
+shuffle's `componentOrder`, a tally's `categories`, a multivariate
+sample's `means` (ADR 0053, ADR 0086).
+
 **Component** — A DoenetML tag instance (`number`, `numberInput`, `graph`,
 `point`). Components own props and renderer identity but no computation of
 their own.
@@ -102,6 +115,16 @@ One component type may have several tags (`section`, `problem`, `example`
 are all `Section`). Not to be confused with a *value type* (number, math,
 text), which is the kind of value a cell or prop holds.
 _Avoid_: kind (the current core and DoenetML's docs say component type)
+
+**Author type** — What a component, an entry or a reference *is*, in words an
+author would use: a tag (`math`, `point`; all content is one type), a list of
+a type, or a tuple (`AuthorType`, ADR 0076). Decided from the DoenetML alone,
+the same in every variant. Three relations connect types: *is a* (an integer
+is a number, a number is a math), *stands in as* (an input as its value) and
+*converts to* (a text to a number); `fit` judges a value of one where another
+is wanted. Anything finer (how the value is held, how many entries it has,
+whether it is numeric now) is a *refinement*, never a type.
+_Avoid_: value type, for this (a value type is how a cell holds a value)
 
 **Role** — A part the core needs some component type to play: the root, a
 refused element's box, an iteration's index, value and item, a list's point,
@@ -402,7 +425,9 @@ point, then the hidden ports. Every port has a **port type** (`PortType`,
 ADR 0032): a number, text or math, which the compile infers once from the
 port's source and the ports it reads (`compile/stages/seal/types.rs`) and every
 build reads to decide what the port's cell holds, whether a `<math>` is a
-math cell, and which reference leaf inside math is a math leaf. Every port
+math cell, and which reference leaf inside math is a math leaf; a leaf
+that names a value of several cells has a **leaf shape** (`LeafShape`,
+ADR 0089), a tuple or a list of them in the expression. Every port
 also has **port attributes** (`PortAttrs`, ADR 0032 step 8, ADR 0036):
 what the check found of it, which every build reads, a bit each for
 writable, live, a counted value, a document constant and a constant (ADR
@@ -698,4 +723,6 @@ exactly, whatever a student did (`compare_versions`).
 **Document seed** — The one random seed a document is loaded with. Each
 load-time choice draws from its own stream derived from the seed and the
 choice's stable key and scope, so a choice draws the same way wherever it is
-rebuilt and in every version of the document that keeps its key.
+rebuilt and in every version of the document that keeps its key. A copy
+draws what its referent drew, unless it gives a parameter of the draw (ADR
+0059).

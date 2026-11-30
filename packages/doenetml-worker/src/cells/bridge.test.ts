@@ -247,6 +247,18 @@ describe("references and copies", () => {
             "3.142",
         ]);
     });
+
+    // The input an answer makes shows the answer's label; an input the
+    // author wrote keeps its own (ADR 0077).
+    it("labels the input an answer makes with the answer's label", async () => {
+        const bridge = await load(`<answer><label>Enter x:</label>x</answer>
+<answer><label>Enter y:</label><mathInput/>y</answer>`);
+        const root = bridge.flatDast();
+        const labels = byName(root, "mathInput").map(
+            (e) => (e.data as any).props.label,
+        );
+        expect(labels).toEqual(["Enter x:", ""]);
+    });
 });
 
 describe("values and lists", () => {
@@ -504,6 +516,42 @@ describe("renderer actions", () => {
         });
     });
 
+    // An answer's `<choice>`s are the choice input it makes (ADR 0088):
+    // drawn as one, labelled with the answer's label, nothing chosen until
+    // a choice is picked, and none again when the selection is cleared.
+    it("draws an answer's choices as the choice input it makes", async () => {
+        const bridge = await load(
+            `<answer name="a"><label>Pick:</label><choice>a</choice><choice credit="1">b</choice></answer>`,
+        );
+        const root = bridge.flatDast();
+        const [choiceInput] = byName(root, "choiceInput");
+        expect((choiceInput.data as any).props).toMatchObject({
+            label: "Pick:",
+            selectedIndices: [],
+            choiceOrder: [1, 2],
+        });
+        expect(choiceInput.children).toHaveLength(2);
+        const send = (selectedIndices: number[]) =>
+            bridge.dispatch({
+                component: "choiceInput",
+                actionName: "updateSelectedIndices",
+                componentIdx: choiceInput.data.id,
+                args: { selectedIndices },
+            }).payload as Record<number, ElementUpdate>;
+        expect(send([2])[choiceInput.data.id].changedState).toEqual({
+            selectedIndices: [2],
+        });
+        expect(send([])[choiceInput.data.id].changedState).toEqual({
+            selectedIndices: [],
+        });
+        // A short description is the answer's too.
+        const described = await load(
+            `<answer><shortDescription>Which?</shortDescription><choice>a</choice><choice>b</choice></answer>`,
+        );
+        const [input] = byName(described.flatDast(), "choiceInput");
+        expect((input.data as any).props.shortDescription).toBe("Which?");
+    });
+
     it("throws on a renderer action it does not know", async () => {
         const bridge = await load(`<text>a</text>`);
         const [text] = byName(bridge.flatDast(), "text");
@@ -669,20 +717,111 @@ describe("step 3 components", () => {
         });
     });
 
-    it("draws a polyline through the points it gathered, and a legend", async () => {
-        const { all, props } = await open(`<graph>
-<collect name="ps" componentType="point" from="$g2"/>
-<polyline vertices="$ps"/>
+    it("drags a polygon only as far as its draggable flags allow (ADR 0070)", async () => {
+        const { props, send, changed } = await open(`<booleanInput name="d"/>
+<graph>
+<rectangle vertices="(0,0) (2,1)" draggable="$d" verticesDraggable="true"/>
+</graph>`);
+        expect(props("rectangle")).toMatchObject({
+            draggable: false,
+            verticesDraggable: true,
+        });
+        // A whole drag needs `draggable`: refused, nothing changes.
+        let payload = send("rectangle", "movePolygon", {
+            pointCoords: { 0: [1, 1], 1: [3, 1], 2: [3, 2], 3: [1, 2] },
+        });
+        expect(changed(payload, "rectangle")).toBeUndefined();
+        // A vertex's drag needs `verticesDraggable`.
+        payload = send("rectangle", "movePolygon", {
+            pointCoords: { 2: [4, 3] },
+        });
+        expect(changed(payload, "rectangle")).toEqual({
+            numericalVertices: [
+                [0, 0],
+                [4, 0],
+                [4, 3],
+                [0, 3],
+            ],
+        });
+    });
+
+    it("drags a point and a vector only as their draggable flags allow (ADR 0070)", async () => {
+        const { props, send, changed } = await open(`<graph>
+<point draggable="false">(1,2)</point>
+<vector tail="(0,0)" head="(1,2)" draggable="false" headDraggable/>
+</graph>`);
+        expect(props("point")).toMatchObject({ draggable: false });
+        let payload = send("point", "move", { x: 5, y: 5 });
+        expect(changed(payload, "point")).toBeUndefined();
+        // The whole vector stays; its head alone moves.
+        payload = send("vector", "moveVector", {
+            tailcoords: [1, 1],
+            headcoords: [2, 3],
+        });
+        expect(changed(payload, "vector")).toBeUndefined();
+        payload = send("vector", "moveVector", { headcoords: [2, 3] });
+        expect(changed(payload, "vector")).toMatchObject({
+            numericalEndpoints: [
+                [0, 0],
+                [2, 3],
+            ],
+        });
+    });
+
+    it("drags a segment's end alone, holding the other when a slope places it", async () => {
+        const { send, changed, all } = await open(`<graph>
+<lineSegment slope="0" length="2"/>
+<lineSegment endpoints="(0,0) (1,1)" endpointsDraggable="false"/>
+</graph>`);
+        // The first end dragged: the second held, the slope and length follow.
+        let payload = send("lineSegment", "moveLineSegment", {
+            point1coords: [2, 2],
+        });
+        expect(changed(payload, "lineSegment")).toEqual({
+            numericalEndpoints: [
+                [2, 2],
+                [2, 0],
+            ],
+        });
+        // An end of a segment whose ends are not draggable stays put.
+        payload = send(
+            "lineSegment",
+            "moveLineSegment",
+            { point2coords: [3, 3] },
+            1,
+        );
+        expect(changed(payload, "lineSegment", 1)).toBeUndefined();
+        expect(all("lineSegment")).toHaveLength(2);
+    });
+
+    it("draws a polyline through a repeat's points, and a legend (ADR 0075)", async () => {
+        const { all, props, send, changed } = await open(`<graph>
+<repeat name="r" hide for="0 1" valueName="v"><point x="$v" y="0"/></repeat>
+<polyline name="pl" vertices="$r"/>
 <legend><label>Path</label></legend>
 </graph>
-<graph name="g2"><point>(0,0)</point><point>(1,2)</point></graph>`);
+<graph><polyline vertices="(0,0) (3,4)"/></graph>`);
         expect(props("polyline").numericalVertices).toEqual([
             [0, 0],
-            [1, 2],
+            [1, 0],
+        ]);
+        expect(props("polyline", 1).numericalVertices).toEqual([
+            [0, 0],
+            [3, 4],
         ]);
         expect(all("polyline")[0].children).toEqual([]);
+        // The repeat is hidden; its points are drawn only as the vertices.
+        expect(all("point")).toHaveLength(0);
         expect(props("legend").legendElements).toEqual([
             { swatchType: "line", label: { value: "Path", hasLatex: false } },
+        ]);
+        // A vertex's drag writes the point it is.
+        const payload = send("polyline", "movePolyline", {
+            pointCoords: { 1: [1, 5] },
+        });
+        expect(changed(payload, "polyline").numericalVertices).toEqual([
+            [0, 0],
+            [1, 5],
         ]);
     });
 
@@ -792,6 +931,60 @@ describe("step 3 components", () => {
         send("mathInput", "updateValue", { text: "3" }, 1);
         payload = send("answer", "submitAnswer", {});
         expect(changed(payload, "answer")).toMatchObject({ creditAchieved: 1 });
+    });
+
+    // A text answer with no input types into one it makes (ADR 0067),
+    // compared as the current core compares texts.
+    it("draws a text answer's own text input and scores what is typed", async () => {
+        const { all, send, changed } = await open(
+            `<answer type="text">hello there</answer>`,
+        );
+        const [answer] = all("answer");
+        const [input] = all("textInput");
+        expect(answer.type === "element" && answer.children).toContainEqual({
+            id: input.data.id,
+            annotation: "original",
+        });
+        send("textInput", "updateImmediateValue", { text: " hello  there" });
+        send("textInput", "updateValue", {});
+        const payload = send("answer", "submitAnswer", {});
+        expect(changed(payload, "answer")).toMatchObject({ creditAchieved: 1 });
+    });
+
+    // A matrix input (ADR 0045): its label and size, and its rows of math
+    // inputs, typed into as any math input; its size controls rebuild the
+    // grid.
+    it("draws a matrix input as rows of math inputs", async () => {
+        const { bridge, all, props, send, changed } = await open(`
+<matrix name="A"><row>1</row><row>3</row></matrix>
+<answer><matrixInput prefill="(1,2)" showSizeControls label="M"/><award>$A</award></answer>`);
+        expect(props("matrixInput")).toMatchObject({
+            label: "M",
+            numRows: 2,
+            numColumns: 1,
+            showSizeControls: true,
+        });
+        const [input] = all("matrixInput");
+        const rows = all("span");
+        expect(input.type === "element" && input.children).toEqual(
+            rows.map((r) => ({ id: r.data.id, annotation: "original" })),
+        );
+        expect(rows).toHaveLength(2);
+        expect(all("mathInput")).toHaveLength(2);
+        expect(props("mathInput", 0).text).toBe("1");
+        expect(props("mathInput", 1).text).toBe("2");
+        let payload = send("mathInput", "updateValue", { text: "3" }, 1);
+        expect(changed(payload, "mathInput", 1)?.text).toBe("3");
+        payload = send("answer", "submitAnswer", {});
+        expect(changed(payload, "answer")).toMatchObject({ creditAchieved: 1 });
+        // Its size controls: a third row, a rebuild of the grid.
+        bridge.dispatch({
+            component: "matrixInput",
+            actionName: "updateNumRows",
+            componentIdx: input.data.id,
+            args: { numRows: 3 },
+        });
+        expect(byName(bridge.flatDast(), "mathInput")).toHaveLength(3);
     });
 
     it("opens a hint and scores a submitted answer", async () => {
@@ -1008,6 +1201,7 @@ describe("step 3 components", () => {
                 [0, 0],
                 [1, 2],
             ],
+            draggable: true,
             headDraggable: false,
             tailDraggable: true,
         });
@@ -1342,9 +1536,105 @@ describe("the layout containers and the formatted values", () => {
 </sbsGroup>`);
         expect(all("sbsGroup")).toEqual([]);
         expect(all("stack")).toHaveLength(1);
+        const top = ["top", "top"];
         expect(props("sideBySide")).toEqual([
-            { widths: [30, 70] },
-            { widths: [50, 50] },
+            { widths: [30, 70], margins: [0, 0], gapWidth: 0, valigns: top },
+            { widths: [50, 50], margins: [0, 0], gapWidth: 0, valigns: top },
+        ]);
+    });
+
+    it("hands a side-by-side's layout attributes to the renderer, resolved (ADR 0089)", async () => {
+        const { props } = await open(`<sbsGroup margins="5%" valigns="bottom">
+<sideBySide width="20%"><p>a</p><p>b</p></sideBySide>
+<sideBySide widths="30% 40%" margins="2% 3%" valign="Middle"><p>c</p><p>d</p></sideBySide>
+</sbsGroup>
+<sideBySide widths="25% 25%" margins="5% 5%"><p>e</p><p>f</p></sideBySide>`);
+        const [first, second, third] = props("sideBySide") as any[];
+        // Each panel 20%, between the group's margins; what is left of the
+        // row, the gap between the two.
+        expect(first.widths).toEqual([20, 20]);
+        expect(first.margins).toEqual([5, 5]);
+        expect(first.gapWidth).toBeCloseTo(40);
+        expect(first.valigns).toEqual(["bottom", "top"]);
+        expect(second.widths).toEqual([30, 40]);
+        expect(second.margins).toEqual([2, 3]);
+        expect(second.gapWidth).toBeCloseTo(20);
+        expect(second.valigns).toEqual(["middle", "middle"]);
+        // 25 + 25 + 2 × (5 + 5) is 70: what is left goes between them.
+        expect(third.gapWidth).toBeCloseTo(30);
+    });
+
+    it("hands a tabular's alignment and borders to its rows and cells, inherited (ADR 0089)", async () => {
+        const { props } =
+            await open(`<tabular width="80%" halign="end" topBorder="minor" bottomBorder="medium">
+<col width="25%"/><col halign="center" endBorder="major"/>
+<row header valign="top" startBorder="minor">
+  <cell>A</cell><cell>B</cell>
+</row>
+<row halign="start"><cell colSpan="2" bottomBorder="none">C</cell><cell>D</cell></row>
+</tabular>`);
+        expect(props("tabular")).toEqual([
+            {
+                width: { size: 80, isAbsolute: false },
+                height: null,
+                topBorder: "minor",
+                numColumns: 3,
+                columnSpecs: [
+                    {
+                        width: { size: 25, isAbsolute: false },
+                        halign: null,
+                        topBorder: null,
+                        endBorder: null,
+                    },
+                    {
+                        width: null,
+                        halign: "center",
+                        topBorder: null,
+                        endBorder: "major",
+                    },
+                    {
+                        width: null,
+                        halign: null,
+                        topBorder: null,
+                        endBorder: null,
+                    },
+                ],
+            },
+        ]);
+        expect(props("row")).toEqual([
+            { startBorder: "minor", valign: "top" },
+            { startBorder: "none", valign: "center" },
+        ]);
+        expect(props("cell")).toEqual([
+            {
+                bottomBorder: "medium",
+                endBorder: "none",
+                colspan: 1,
+                halign: "end",
+                header: true,
+            },
+            {
+                bottomBorder: "medium",
+                endBorder: "major",
+                colspan: 1,
+                halign: "center",
+                header: true,
+            },
+            // Spanning both columns: the last one's end border.
+            {
+                bottomBorder: "none",
+                endBorder: "major",
+                colspan: 2,
+                halign: "start",
+                header: false,
+            },
+            {
+                bottomBorder: "medium",
+                endBorder: "none",
+                colspan: 1,
+                halign: "start",
+                header: false,
+            },
         ]);
     });
 
@@ -1422,13 +1712,15 @@ describe("random selections, sequences, reordering and list operators", () => {
         });
         expect((all("indexOf")[0].data as any).props.latex).toBe("3");
 
+        // A scan's entries are math values (ADR 0075): numbers here, drawn
+        // as math, as the current core's math renderer draws them.
         const payload = send("numberInput", "updateValue", { value: 10 });
         const [sum] = all("p") as any[];
         expect(
             sum.children
                 .filter((c: any) => typeof c !== "string")
                 .map((c: any) => payload[c.id]?.changedState),
-        ).toEqual([undefined, { text: "11" }, { text: "13" }]);
+        ).toEqual([undefined, { latex: "11" }, { latex: "13" }]);
     });
 
     it("draws the numbers a sampler or a shuffle drew, the same on every load", async () => {
@@ -1445,6 +1737,71 @@ describe("random selections, sequences, reordering and list operators", () => {
         }
         expect(first[3].split(", ").map(Number).sort()).toEqual([1, 2, 3, 4]);
         expect((await open(source)).texts()).toEqual(first);
+    });
+
+    // A multivariate sample stands as its numbers, one per category, which
+    // sum to the draws (ADR 0067).
+    it("draws a multivariate sample's numbers, one per category", async () => {
+        const source = `<p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="4"/></p>
+<p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10"/></p>`;
+        const [some, all] = (await open(source)).texts();
+        const counts = some.split(", ").map(Number);
+        expect(counts).toHaveLength(3);
+        expect(counts.reduce((a, c) => a + c, 0)).toBe(4);
+        expect(all).toBe("5, 3, 2");
+    });
+
+    // The positions a sort puts its operands in, and counts (ADR 0078),
+    // stand as their numbers.
+    it("draws sortIndices, tally and binCounts as their numbers", async () => {
+        const { texts, all } =
+            await open(`<p><sortIndices>30 10 20</sortIndices></p>
+<p><tally categories="4 3 2 1">1 4 1 2 2 2 4</tally></p>
+<p><binCounts bins="0 1 2">0 0.5 1 1.5 2</binCounts></p>`);
+        expect(texts()).toEqual(["2, 3, 1", "2, 0, 3, 2", "2, 3"]);
+        expect(all("text")).toEqual([]);
+    });
+
+    // An image and a video draw their box by the size the core settled
+    // (ADR 0078).
+    it("draws an image and a video by their settled layout", async () => {
+        const { all } =
+            await open(`<image source="a.png" width="30%" horizontalAlign="left" decorative rotate="1" />
+<video youtube="abc" displayMode="inline"><shortDescription>v</shortDescription></video>`);
+        expect((all("image")[0].data as any).props).toMatchObject({
+            width: { size: 255, isAbsolute: true },
+            horizontalAlign: "left",
+            displayMode: "block",
+            decorative: true,
+            rotate: 1,
+            source: "a.png",
+            aspectRatio: null,
+        });
+        expect((all("video")[0].data as any).props).toMatchObject({
+            width: { size: 850, isAbsolute: true },
+            horizontalAlign: "center",
+            displayMode: "inline",
+            youtube: "abc",
+            // Its <shortDescription> child, as the current core reads it.
+            shortDescription: "v",
+        });
+    });
+
+    it("draws a selectFromSequence's picks, and a copy showing them differently draws the same (ADR 0059)", async () => {
+        const source = `<p><selectFromSequence name="s" from="1" to="1000" numToSelect="3"/></p>
+<p><selectFromSequence extend="$s" asList="false"/></p>
+<p><shuffle name="h">1 2 3 4 5 6</shuffle></p>
+<p><shuffle extend="$h" asList="false"/></p>
+<p><selectFromSequence from="5" to="5"/></p>`;
+        const [picks, joined, order, orderJoined, one] = (
+            await open(source)
+        ).texts();
+        const values = picks.split(", ");
+        expect(values).toHaveLength(3);
+        expect(new Set(values).size).toBe(3);
+        expect(joined).toBe(values.join(""));
+        expect(orderJoined).toBe(order.split(", ").join(""));
+        expect(one).toBe("5");
     });
 
     it("draws a sort of texts and of maths as the text of its entries, and a joined text", async () => {
@@ -1506,6 +1863,24 @@ describe("function operators and triangles", () => {
         expect(resampled.numericalVertices[199]).toEqual([2, 1]);
     });
 
+    it("draws a function through points as a curve through its samples, which follow the points", async () => {
+        // A spline (ADR 0061): through P, (8,4) and a maximum at (5,6).
+        const { all, send } = await open(`<graph xmin="0" xmax="8">
+<point name="P">(0,5)</point>
+<function name="f" through="$P (8,4)" maxima="(5,6)"/>
+</graph>`);
+        const [curve] = all("polyline");
+        const samples = (curve.data as any).props.numericalVertices;
+        expect(samples).toHaveLength(200);
+        expect(samples[0][0]).toBe(0);
+        expect(samples[0][1]).toBeCloseTo(5);
+        expect(samples[199][1]).toBeCloseTo(4);
+        // A drag of a point it passes through resamples it.
+        const payload = send("point", "move", { x: 0, y: 3 });
+        const moved = payload[curve.data.id]?.changedState as any;
+        expect(moved.numericalVertices[0][1]).toBeCloseTo(3);
+    });
+
     it("draws a triangle as a polygon and moves its vertices", async () => {
         const { all, send } = await open(`<graph>
 <triangle vertices="(1,1) (3,1)"/>
@@ -1517,6 +1892,8 @@ describe("function operators and triangles", () => {
                 [3, 1],
                 [0, 0],
             ],
+            draggable: true,
+            verticesDraggable: true,
         });
         let payload = send("triangle", "movePolygon", {
             pointCoords: { 2: [2, 4] },
@@ -1619,6 +1996,34 @@ describe("derived geometry", () => {
         // It does not move.
         expect(send(crossing.data.id, "point", "move", { x: 5, y: 5 })).toEqual(
             {},
+        );
+    });
+
+    it("draws an intersection's points up to its live length (ADR 0041)", async () => {
+        const { all, send } = await open(`<graph>
+<point name="P">(3,4)</point>
+<circle name="c" center="$P" radius="1"/>
+<line name="l" through="(4,1) (4,-4)"/>
+<intersection name="int">$l $c</intersection>
+</graph>`);
+        const [graph] = all("graph");
+        // Tangent: one point, the second row hidden and not sent.
+        const [p, first, ...rest] = all("point");
+        expect(rest).toEqual([]);
+        expect(props(first)).toEqual({
+            x: { math_object: "4" },
+            y: { math_object: "4" },
+        });
+        const before = childIds(graph.children);
+        expect(before).toContain(first.data.id);
+        // Moved right: two points.
+        const payload = send(p.data.id, "point", "move", { x: 4, y: 5 });
+        const after = childIds(payload[graph.data.id].newChildren!);
+        expect(after.length).toBe(before.length + 1);
+        // Moved away: none.
+        const none = send(p.data.id, "point", "move", { x: 8, y: 5 });
+        expect(childIds(none[graph.data.id].newChildren!).length).toBe(
+            before.length - 1,
         );
     });
 
@@ -1750,5 +2155,230 @@ describe("a line in text", () => {
         }).payload as Record<number, ElementUpdate>;
         const l = lines[0].data.id;
         expect((updates[l].changedState as any).latex).toBe("0 = -5 x + 3 y");
+    });
+});
+
+describe("a page", () => {
+    it("is a block around its children, and the sections in it are numbered as beside it", async () => {
+        const bridge = await load(
+            `<page><section><title>A</title></section></page><section><title>B</title></section>`,
+        );
+        const root = bridge.flatDast();
+        const [page] = byName(root, "div");
+        const divisions = byName(root, "division");
+        expect(page.children).toContainEqual(
+            expect.objectContaining({ id: divisions[0].data.id }),
+        );
+        expect(divisions.map((d) => (d.data as any).props.codeNumber)).toEqual([
+            "1",
+            "2",
+        ]);
+    });
+});
+
+describe("number display settings", () => {
+    it("follow a setting given by a reference", async () => {
+        const bridge = await load(
+            `<booleanInput name="b" label="b"/><number name="n">2</number>
+<p><math displayDecimals="3" padZeros="$b">1.5</math> <number displayDecimals="$n">1.23456</number></p>`,
+        );
+        const root = bridge.flatDast();
+        const [math] = byName(root, "math");
+        const numbers = byName(root, "number");
+        expect((math.data as any).props.latex).toBe("1.5");
+        expect((numbers[1].data as any).props.text).toBe("1.23");
+        const [b] = byName(root, "booleanInput");
+        const payload = bridge.dispatch({
+            component: "booleanInput",
+            actionName: "updateBoolean",
+            componentIdx: b.data.id,
+            args: { boolean: true },
+        }).payload as Record<number, ElementUpdate>;
+        expect((payload[math.data.id]?.changedState as any).latex).toBe(
+            "1.500",
+        );
+    });
+
+    it("draw a number rounded by them, and leave out a hidden value (ADR 0071)", async () => {
+        const bridge = await load(
+            `<number name="n" displayDigits="5">5.123456</number>
+<p name="p"><number>5.123456</number> $n <number>$n</number> <math hide>x</math><text name="t" hide>s</text><text extend="$t" hide="false"/></p>`,
+        );
+        const root = bridge.flatDast();
+        expect(
+            byName(root, "number").map((e) => (e.data as any).props.text),
+        ).toEqual(["5.1235", "5.12", "5.1235", "5.1235"]);
+        const [p] = byName(root, "p");
+        const shown = (p as any).children
+            .filter((c: any) => typeof c !== "string")
+            .map((c: any) => (root.elements[c.id] as any).name);
+        expect(shown).toEqual(["number", "number", "number", "text"]);
+    });
+});
+
+describe("a cascade (ADR 0062)", () => {
+    it("shows a held-back step's heading alone, and one message for the gap", async () => {
+        const bridge = await load(`<cascade boxAll>
+<section><title>One</title><answer><mathInput name="mi"><label>x</label></mathInput><award><when>$mi = 1</when></award></answer></section>
+<cascadeMessage><p>Finish the first part.</p></cascadeMessage>
+<section boxed="false"><title>Two</title><p>Revealed</p></section>
+</cascade>`);
+        let root = bridge.flatDast();
+        const [cascade, message] = byName(root, "div");
+        expect(message).toBeDefined();
+        const divisions = byName(root, "division");
+        expect(divisions.map((d) => (d.data as any).props.boxed)).toEqual([
+            true,
+            false,
+        ]);
+        // The held-back step keeps its heading and shows nothing it holds.
+        const kids = (e: (typeof divisions)[number]) =>
+            (e.children as any[]).filter(
+                (c) => typeof c !== "string" || c.trim(),
+            );
+        expect(kids(divisions[1])).toEqual([]);
+        expect(
+            (cascade.children as any[]).map((c) => c.id).filter(Boolean),
+        ).toContain(message.data.id);
+        const [mi] = byName(root, "mathInput");
+        const [answer] = byName(root, "answer");
+        bridge.dispatch({
+            component: "mathInput",
+            actionName: "updateValue",
+            componentIdx: mi.data.id,
+            args: { text: "1" },
+        });
+        bridge.dispatch({
+            component: "answer",
+            actionName: "submitAnswer",
+            componentIdx: answer.data.id,
+            args: {},
+        });
+        root = bridge.flatDast();
+        // Revealed: the step draws what it holds, and the message is gone.
+        const ids = (id: number) =>
+            ((root.elements[id] as any).children as any[])
+                .filter((c) => typeof c !== "string")
+                .map((c) => c.id);
+        expect(ids(cascade.data.id)).not.toContain(message.data.id);
+        expect(ids(divisions[1].data.id)).toHaveLength(1);
+    });
+});
+
+describe("a list over a math value (ADR 0063)", () => {
+    it("draws an entry per entry of the value, rebuilt as their count changes", async () => {
+        const bridge = await load(`<mathInput name="mi" prefill="1, x, 3"/>
+<p><mathList>$mi</mathList></p>
+<p><sum>$mi</sum></p>
+<graph><function name="f">x^4-8x^2+8</function><pointList extend="$f.minima"/></graph>`);
+        let root = bridge.flatDast();
+        // Each paragraph's drawn values, in order.
+        const drawn = () => {
+            root = bridge.flatDast();
+            return byName(root, "p").map((p: any) =>
+                (p.children as any[])
+                    .filter((c) => typeof c !== "string")
+                    .map((c) => (root.elements[c.id] as any).data.props.latex),
+            );
+        };
+        expect(drawn()).toEqual([["1", "x", "3"], ["1 + x + 3"]]);
+        expect(byName(root, "point")).toHaveLength(2);
+        const [mi] = byName(root, "mathInput");
+        bridge.dispatch({
+            component: "mathInput",
+            actionName: "updateValue",
+            componentIdx: mi.data.id,
+            args: { text: "a, b" },
+        });
+        expect(drawn()).toEqual([["a", "b"], ["a + b"]]);
+    });
+});
+
+describe("sequences of letters and math, a literal repeat, a point list of an entry (ADR 0074)", () => {
+    /** Each paragraph's drawn children as `<name>value`. */
+    function drawn(root: ReturnType<CellsBridge["flatDast"]>) {
+        return byName(root, "p").map((p: any) =>
+            (p.children as any[])
+                .filter((c) => typeof c !== "string")
+                .map((c) => {
+                    const el = root.elements[c.id] as any;
+                    const props = el.data.props ?? {};
+                    return `<${el.name}>${props.text ?? props.latex ?? props.value ?? ""}`;
+                }),
+        );
+    }
+
+    it("draws letters as texts and math as maths", async () => {
+        const bridge =
+            await load(`<p><sequence type="letters" from="x" to="z"/></p>
+<p><sequence type="math" from="x" step="y" length="2"/></p>
+<p><selectFromSequence type="letters" from="q" to="q"/></p>`);
+        expect(drawn(bridge.flatDast())).toEqual([
+            ["<text>x", "<text>y", "<text>z"],
+            ["<math>x", "<math>x + y"],
+            ["<text>q"],
+        ]);
+    });
+
+    it("draws a repeat over a literal list, an iteration per piece", async () => {
+        const bridge = await load(
+            `<p><repeat for="hello there" type="text" valueName="w"><text>$w</text></repeat></p>`,
+        );
+        expect(drawn(bridge.flatDast())).toEqual([
+            ["<text>hello", "<text>there"],
+        ]);
+    });
+
+    it("draws a point list of the entry an index names, none past the list, rebuilt as it moves", async () => {
+        const bridge = await load(`<mathInput name="n" prefill="2"/>
+<graph><line name="l" through="(2,-3) (3,4)"/><pointList extend="$l.points[$n]"/></graph>`);
+        let root = bridge.flatDast();
+        // The line's two points are its own; the list's is a third.
+        expect(byName(root, "point")).toHaveLength(1);
+        const [n] = byName(root, "mathInput");
+        bridge.dispatch({
+            component: "mathInput",
+            actionName: "updateValue",
+            componentIdx: n.data.id,
+            args: { text: "3" },
+        });
+        root = bridge.flatDast();
+        expect(byName(root, "point")).toHaveLength(0);
+    });
+});
+
+describe("summary statistics", () => {
+    it("sends the statistics it shows, by name, in the core's order", async () => {
+        const bridge = await load(
+            `<summaryStatistics statisticsToDisplay="median mean count">2 4 9</summaryStatistics>`,
+        );
+        const [table] = byName(bridge.flatDast(), "summaryStatistics");
+        const { summaryStatistics } = (table.data as any).props;
+        expect(Object.entries(summaryStatistics)).toEqual([
+            ["mean", "5"],
+            ["count", "3"],
+            ["median", "4"],
+        ]);
+    });
+});
+
+describe("images and videos", () => {
+    it("send their layout and their short description, child or attribute", async () => {
+        const bridge = await load(
+            `<image source="a.png" width="120"><shortDescription>A box</shortDescription></image>
+<video youtube="abc" shortDescription="A clip" />`,
+        );
+        const root = bridge.flatDast();
+        const [image] = byName(root, "image");
+        const [video] = byName(root, "video");
+        expect((image.data as any).props).toMatchObject({
+            source: "a.png",
+            shortDescription: "A box",
+            width: { isAbsolute: true },
+        });
+        expect((video.data as any).props).toMatchObject({
+            youtube: "abc",
+            shortDescription: "A clip",
+        });
     });
 });

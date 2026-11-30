@@ -32,15 +32,31 @@ import { CellsBridge } from "../../../../doenetml-worker/src/cells/bridge";
 import {
     LIST_LIKE,
     Reads,
+    inputShortDescription,
+    label,
     SECTION_KINDS,
+    sectionBoxed,
     TRANSPARENT,
     childrenLatex,
+    displaySettings,
+    hiddenByHide,
     mdLatex,
     pointLatex,
+    vertexCells,
 } from "../../../../doenetml-worker/src/cells/contracts";
 import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
 import { latexToText } from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
+import { CellsDiagnostics } from "./cells-diagnostics";
+import {
+    cellLayout,
+    colLayout,
+    PanelLayout,
+    rowLayout,
+    sbsGroupLayout,
+    sideBySideLayout,
+    tabularLayout,
+} from "../../../../doenetml-worker/src/cells/layout";
 
 /** The types whose children are their entries' rows (ADR 0041, decision
  * 4): each row is addressed as `list:k`. */
@@ -101,6 +117,10 @@ type Cells = {
     /** The cells of a prop by name, as the core resolves it (combined and
      * list props, alternate names); empty for no such prop. */
     propCells: (idx: number, prop: string) => Uint32Array;
+    /** The tag the author wrote for a component (`feedback` for the
+     * conditional content it is), read from the source; null for one the
+     * compile made. */
+    elementName: (idx: number) => string | null;
 };
 type Reader = (get: Get, x: Ctx) => unknown;
 
@@ -151,13 +171,59 @@ const mathValue: Reader = (g, x) => {
         if (x.cells.core.cell_class(e) === "essential")
             return me.fromAst(BLANK);
     }
+    // A value that is missing (ADR 0046) is the blank, as the current
+    // core's math holding nothing to read is.
+    const v = x.cell("value");
+    if (v !== undefined && x.cells.table.isMissing(v)) return me.fromAst(BLANK);
     return M(g("value"));
 };
+
+/** The text of the choice a choice input shows at place `k` (from 1),
+ * through its `choiceOrder` (ADR 0053); null for no such place. A copy's
+ * choices are its referent's. */
+function choiceTextAt(cells: Cells, ci: number, k: number): string | null {
+    const order = Array.from(cells.propCells(ci, "choiceOrder")).map((c) =>
+        cells.value(c),
+    );
+    const choicesOf = (c: number): number[] =>
+        cells.table
+            .children(c)
+            .flatMap((ch) =>
+                "component" in ch &&
+                cells.table.componentType(ch.component) === "choice"
+                    ? [ch.component]
+                    : [],
+            );
+    let choices = choicesOf(ci);
+    for (
+        let r = cells.table.referent(ci);
+        choices.length === 0 && r !== null;
+        r = cells.table.referent(r)
+    ) {
+        choices = choicesOf(r);
+    }
+    if (!Number.isInteger(k) || k < 1 || k > order.length) return null;
+    const choice = choices[order[k - 1] - 1];
+    return choice === undefined
+        ? null
+        : cells.core.component_text(choice).trim();
+}
+
+/** The responses a choice input gives at place `k`: the chosen choice's
+ * text, or none (ADR 0077). */
+function choiceResponses(cells: Cells, ci: number, k: number): string[] {
+    const text = choiceTextAt(cells, ci, k);
+    return text === null ? [] : [text];
+}
 
 /** The live response one input holds: its expression, or a boolean. */
 function responseOf(cells: Cells, input: number): unknown {
     if (cells.table.tag(input) === "booleanInput") {
         return cells.value(cells.propCells(input, "value")[0]) !== 0;
+    }
+    // A text answer's response is the text typed.
+    if (cells.table.tag(input) === "textInput") {
+        return cells.text(cells.propCells(input, "value")[0]);
     }
     return exprOf(cells, cells.propCells(input, "expr")[0]);
 }
@@ -173,9 +239,44 @@ function attrFlag(
     return text.trim().toLowerCase() !== "false";
 }
 
-/** Answers submitted since the last change to one of their inputs
- * (`justSubmitted`): kept here, since the core has no cell for it. */
-const justSubmitted = new Set<number>();
+/** A choice input's literal flag `name`: its own, else, for the input an
+ * answer makes of its `<choice>`s, the answer's (ADR 0088). */
+function choiceInputFlag(x: { cells: Cells; idx: number }, name: string) {
+    const own = attrFlag(x.cells, x.idx, name);
+    if (own !== undefined) return own;
+    const parent = x.cells.table.parent(x.idx);
+    return parent !== null && x.cells.table.tag(parent) === "answer"
+        ? (attrFlag(x.cells, parent, name) ?? false)
+        : false;
+}
+
+/** Answers submitted, each with its responses as they were at the
+ * submission (`justSubmitted`): kept here, since the core has no cell for
+ * it. An answer is just submitted while its responses are unchanged, as
+ * the current core's is while what its credit reads is. */
+const justSubmitted = new Map<number, string>();
+
+/** An answer's current responses: each input's, a choice input's the
+ * chosen choice's text, or none. */
+function currentResponsesOf(cells: Cells, answer: number): unknown[] {
+    return Array.from(cells.core.answer_inputs(answer) as Uint32Array).flatMap(
+        (i) =>
+            cells.table.tag(i) === "choiceInput"
+                ? choiceResponses(
+                      cells,
+                      i,
+                      cells.value(cells.propCells(i, "selectedIndex")[0]),
+                  )
+                : [responseOf(cells, i)],
+    );
+}
+
+/** An answer's current responses, as one key to compare. */
+function responsesKey(cells: Cells, answer: number): string {
+    return JSON.stringify(
+        currentResponsesOf(cells, answer).map((r: any) => r?.tree ?? r),
+    );
+}
 
 const answerReaders: Record<string, Reader> = {
     creditAchieved: (g) => {
@@ -183,7 +284,8 @@ const answerReaders: Record<string, Reader> = {
         return Number.isNaN(c) ? 0 : c;
     },
     numSubmissions: (g) => g("numSubmissions"),
-    justSubmitted: (_g, x) => justSubmitted.has(x.idx),
+    justSubmitted: (_g, x) =>
+        justSubmitted.get(x.idx) === responsesKey(x.cells, x.idx),
     inputChildren: (_g, x) =>
         Array.from(x.cells.core.answer_inputs(x.idx) as Uint32Array)
             .filter((i) => x.cells.table.parent(i) === x.idx)
@@ -191,10 +293,7 @@ const answerReaders: Record<string, Reader> = {
                 componentIdx: i,
                 componentType: x.cells.table.tag(i),
             })),
-    currentResponses: (_g, x) =>
-        Array.from(x.cells.core.answer_inputs(x.idx) as Uint32Array).map((i) =>
-            responseOf(x.cells, i),
-        ),
+    currentResponses: (_g, x) => currentResponsesOf(x.cells, x.idx),
     numResponses: (_g, x) => x.cells.core.answer_inputs(x.idx).length,
     submittedResponses: (g, x) => {
         if (g("numSubmissions") === 0) return [];
@@ -203,10 +302,16 @@ const answerReaders: Record<string, Reader> = {
         );
         return Array.from(
             x.cells.core.answer_submitted(x.idx) as Uint32Array,
-        ).map((cell, k) =>
-            x.cells.table.tag(inputs[k]) === "booleanInput"
-                ? x.cells.value(cell) !== 0
-                : exprOf(x.cells, cell),
+        ).flatMap((cell, k) =>
+            x.cells.table.tag(inputs[k]) === "choiceInput"
+                ? choiceResponses(x.cells, inputs[k], x.cells.value(cell))
+                : [
+                      x.cells.table.tag(inputs[k]) === "booleanInput"
+                          ? x.cells.value(cell) !== 0
+                          : x.cells.table.tag(inputs[k]) === "textInput"
+                            ? x.cells.text(cell)
+                            : exprOf(x.cells, cell),
+                  ],
         );
     },
     // The `showCorrectness` flag is not modelled: the attribute on the
@@ -224,6 +329,9 @@ const answerReaders: Record<string, Reader> = {
         return !(attrFlag(x.cells, x.idx, "handGraded") ?? false);
     },
     handGraded: (_g, x) => attrFlag(x.cells, x.idx, "handGraded") ?? false,
+    // Its `<label>` child's text, which the input it makes shows too
+    // (ADR 0077).
+    label: (_g, x) => label(x.cells.table, x.idx),
 };
 
 const awardReaders: Record<string, Reader> = {
@@ -255,12 +363,81 @@ function hasRows(x: Ctx): boolean {
  * settings, as the bridge sends it. */
 const mathLatex: Reader = (_g, x) => reads(x).mathLatex(x.idx);
 
+/** The display settings of a number or a math (ADR 0058), as the six
+ * numbers the core rounds by: from the nearest of it and its referents
+ * that writes each (`contracts.ts`). */
+const settingsOf = (x: Ctx) => displaySettings(x.cells.table, x.idx);
+
+/** A number's or a math's own display settings as the current core's
+ * state variables (`utils/numberDisplay.js`): digits and decimals, the
+ * one not written off (0, -Infinity), the flags as booleans. */
+const displaySettingReaders: Record<string, Reader> = {
+    displayDigits: (_g, x) => settingsOf(x)[0],
+    displayDecimals: (_g, x) => settingsOf(x)[1],
+    displaySmallAsZero: (_g, x) => settingsOf(x)[2],
+    padZeros: (_g, x) => settingsOf(x)[3] !== 0,
+    avoidScientificNotation: (_g, x) => settingsOf(x)[4] !== 0,
+};
+
+/** A math's `valueForDisplay`: its expression, or the number its lowered
+ * chain computes, rounded by its display settings (ADR 0071). */
+const mathValueForDisplay: Reader = (g, x) => {
+    const e = x.cell("expr");
+    if (e !== undefined && !Number.isNaN(x.cells.value(e))) {
+        return me.fromAst(
+            JSON.parse(x.cells.core.display_ast(e, settingsOf(x))),
+        );
+    }
+    const value = mathValue(g, x) as any;
+    return typeof value?.tree === "number"
+        ? M(x.cells.core.number_display_value(value.tree, settingsOf(x)))
+        : value;
+};
+
+/** A math input's display settings: a number's, but 10 digits and no
+ * small number shown as zero where nothing writes digits or decimals, as
+ * the current core's `<mathInput>` defaults them. */
+function inputSettingsOf(x: Ctx): Float64Array {
+    const s = settingsOf(x);
+    const t = x.cells.table;
+    if (
+        t.attrThrough(x.idx, "displayDigits") === null &&
+        t.attrThrough(x.idx, "displayDecimals") === null
+    ) {
+        s[0] = 10;
+        if (t.attrThrough(x.idx, "displaySmallAsZero") === null) s[2] = 0;
+    }
+    return s;
+}
+
+/** A math input's `valueForDisplay`: its expression, or the number it is
+ * bound to, rounded by its display settings. */
+const inputValueForDisplay: Reader = (g, x) => {
+    const e = x.cell("expr");
+    if (e !== undefined && !Number.isNaN(x.cells.value(e))) {
+        return me.fromAst(
+            JSON.parse(x.cells.core.display_ast(e, inputSettingsOf(x))),
+        );
+    }
+    const value = mathValue(g, x) as any;
+    return typeof value?.tree === "number"
+        ? M(x.cells.core.number_display_value(value.tree, inputSettingsOf(x)))
+        : value;
+};
+
 const mathReaders: Record<string, Reader> = {
     value: mathValue,
     immediateValue: mathValue,
-    valueForDisplay: mathValue,
+    valueForDisplay: mathValueForDisplay,
     text: (_g, x) => x.cells.core.component_text(x.idx),
     latex: mathLatex,
+    // How many entries its value holds (ADR 0041, inside the handle).
+    numDimensions: (g) => g("numDimensions"),
+    ...displaySettingReaders,
+    hidden: (_g, x) => hiddenOf(x.cells, x.idx),
+    // Whether its value is a finite number, as the current core's
+    // `isNumber` reads the value's tree.
+    isNumber: (g, x) => Number.isFinite((mathValue(g, x) as any).tree),
 };
 
 /** The text a container shows, through active cases only (ADR 0009). */
@@ -274,14 +451,32 @@ const choiceOrderOf = (x: Ctx): number[] =>
     );
 const containerReaders: Record<string, Reader> = { text: textOf };
 
-/** A polygon's vertices; a triangle reads as one. */
+/** A shape's vertices' coordinates: its list's (`x1`, `y1`, ...), or,
+ * over a repeat's points, the points of its iterations (ADR 0075). */
+function vertexValues(g: Get, x: Ctx): number[][] {
+    const n = g("numVertices");
+    if (n === 0 || x.cells.propCells(x.idx, "x1").length > 0) {
+        return items("x", "y", n).map(([a, b]) => npt(g, a, b));
+    }
+    return vertexCells(x.cells.table, x.idx).map(([a, b]) => [
+        x.cells.value(a),
+        x.cells.value(b),
+    ]);
+}
+
+/** A polygon's vertices; a triangle and a polyline read as one. A
+ * coordinate with no value is the blank, as the current core shows it. */
 const polygonReaders: Record<string, Reader> = {
     numVertices: (g) => g("numVertices"),
-    vertices: (g) =>
-        items("x", "y", g("numVertices")).map(([x, y]) => pt(g, x, y)),
-    numericalVertices: (g) =>
-        items("x", "y", g("numVertices")).map(([x, y]) => npt(g, x, y)),
+    vertices: (g, x) =>
+        vertexValues(g, x).map((v) =>
+            v.map((c) => (Number.isNaN(c) ? me.fromAst(BLANK) : M(c))),
+        ),
+    numericalVertices: (g, x) => vertexValues(g, x),
     center: (g) => pt(g, "cx", "cy"),
+    // What a drag may move (ADR 0070), 0/1 cells.
+    draggable: (g) => g("draggable") !== 0,
+    verticesDraggable: (g) => g("verticesDraggable") !== 0,
 };
 
 /** A tuple of two numbers, as the current core's `coords` of a vector. */
@@ -302,6 +497,12 @@ const vectorReaders: Record<string, Reader> = {
     displacementCoords: (g) => vec2(g, "x", "y"),
     value: (g) => vec2(g, "x", "y"),
     numDimensions: () => 2,
+    // As the bridge draws it (ADR 0024).
+    label: (_g, x) => label(x.cells.table, x.idx),
+    // What a drag may move (ADR 0070), 0/1 cells.
+    draggable: (g) => g("draggable") !== 0,
+    headDraggable: (g) => g("headDraggable") !== 0,
+    tailDraggable: (g) => g("tailDraggable") !== 0,
 };
 
 const rayReaders: Record<string, Reader> = {
@@ -320,17 +521,45 @@ function exprOr(exprProp: string, prop: string): Reader {
     return (g, x) => {
         const e = x.cell(exprProp);
         if (e !== undefined && !Number.isNaN(x.cells.value(e))) {
-            return me.fromText(x.cells.core.expr_text(e));
+            // Its tree, not its text: text the current core's parser
+            // reads again splits a function it does not apply (`min`).
+            return heldExpr(x.cells, e);
         }
         return M(g(prop));
     };
 }
 
+/** `exprOr`, a measure with no expression and no number the blank, as
+ * the current core shows an angle it cannot define (between parallel
+ * lines). */
+function measure(exprProp: string, prop: string): Reader {
+    return (g, x) => {
+        const e = x.cell(exprProp);
+        const symbolic = e !== undefined && !Number.isNaN(x.cells.value(e));
+        return !symbolic && Number.isNaN(g(prop))
+            ? me.fromAst(BLANK)
+            : exprOr(exprProp, prop)(g, x);
+    };
+}
+
 const angleReaders: Record<string, Reader> = {
-    radians: exprOr("radiansExpr", "radians"),
-    value: exprOr("radiansExpr", "radians"),
-    angle: exprOr("radiansExpr", "radians"),
-    degrees: exprOr("degreesExpr", "degrees"),
+    radians: measure("radiansExpr", "radians"),
+    value: measure("radiansExpr", "radians"),
+    angle: measure("radiansExpr", "radians"),
+    degrees: measure("degreesExpr", "degrees"),
+    // Its first point, its vertex and its third point; a coordinate the
+    // core cannot compute is the blank, as the current core shows it.
+    points: (g) =>
+        ["1", "2", "3"].map((k) =>
+            [`x${k}`, `y${k}`].map((p) =>
+                Number.isNaN(g(p)) ? me.fromAst(BLANK) : M(g(p)),
+            ),
+        ),
+    numericalPoints: (g) => [
+        npt(g, "x1", "y1"),
+        npt(g, "x2", "y2"),
+        npt(g, "x3", "y3"),
+    ],
 };
 
 /** A rectangle's and a regular polygon's sizes are numbers in the current
@@ -385,7 +614,14 @@ const booleanOperatorReaders: Record<string, Reader> = {
 const listNumbers: Reader = (_g, x) => {
     const cells = x.cells.propCells(x.idx, "numbers");
     if (cells.length > 0) {
-        return Array.from(cells).map((c) => x.cells.value(c));
+        // A sequence of letters or math lists strings or expressions
+        // (ADR 0074): each entry as its cell holds it.
+        return Array.from(cells).map((c) => {
+            const holds = x.cells.core.cell_holds(c);
+            if (holds === "text") return x.cells.text(c);
+            if (holds === "math") return heldMath(x.cells, c);
+            return x.cells.value(c);
+        });
     }
     return presentedChildren(x.cells, x.idx).flatMap((child) => {
         if (typeof child === "string") return [];
@@ -413,6 +649,21 @@ function heldMath(cells: Cells, cell: number): unknown {
         ? exprOf(cells, cell)
         : M(cells.value(cell));
 }
+/** The order a select's literal `sort` asks for, as its planner reads it. */
+const sortAttr: Reader = (_g, x) => {
+    const text = x.cells.table.attr(x.idx, "sort");
+    if (text === null) return "unsorted";
+    const t = text.trim().toLowerCase();
+    if (t === "" || t === "true") return "increasing";
+    return t === "false" ? "unsorted" : t;
+};
+/** A random-number sampler's distribution's moments, which the core
+ * computes from its parameters. */
+const momentReaders: Record<string, Reader> = {
+    mean: (g) => g("mean"),
+    variance: (g) => g("variance"),
+    standardDeviation: (g) => g("standardDeviation"),
+};
 /** A part of a subset of the reals (`points`, `intervals`, ..): a math
  * cell holding a list of its entries, one entry alone, none empty. */
 function subsetPart(prop: string): Reader {
@@ -623,14 +874,37 @@ function counterNameReaders(
 }
 
 /** A function's domain (ADR 0049) as the current core's `domain`: one
- * interval, its endpoints and whether each is closed. */
-const functionDomain: Reader = (g) => [
-    me.fromAst([
-        "interval",
-        ["tuple", g("domainMin"), g("domainMax")],
-        ["tuple", g("domainMinClosed") === 1, g("domainMaxClosed") === 1],
-    ]),
-];
+ * interval, its endpoints and whether each is closed; a function of
+ * several variables' one per variable, from the four numbers per variable
+ * its `domainsExpr` holds (ADR 0081). */
+const functionDomain: Reader = (g, x) => {
+    const interval = (lo: number, hi: number, loc: number, hic: number) =>
+        me.fromAst([
+            "interval",
+            ["tuple", lo, hi],
+            ["tuple", loc === 1, hic === 1],
+        ]);
+    const n = x.cell("numInputs") !== undefined ? g("numInputs") : 1;
+    const cell = x.cell("domainsExpr");
+    if (n > 1 && cell !== undefined && !Number.isNaN(x.cells.value(cell))) {
+        const tree = JSON.parse(x.cells.core.expr_ast(cell));
+        const v: number[] =
+            Array.isArray(tree) && tree[0] === "tuple"
+                ? tree.slice(1).map(treeNumber)
+                : [];
+        return Array.from({ length: n }, (_, i) =>
+            interval(v[4 * i], v[4 * i + 1], v[4 * i + 2], v[4 * i + 3]),
+        );
+    }
+    return [
+        interval(
+            g("domainMin"),
+            g("domainMax"),
+            g("domainMinClosed"),
+            g("domainMaxClosed"),
+        ),
+    ];
+};
 
 /** A function of one variable at `x`, as the cells core's own engine
  * evaluates it (`function_value`); a gap for one it does not evaluate. */
@@ -646,12 +920,145 @@ function numericalFunction(x: Ctx): (v: number) => number {
     };
 }
 
+/** The trees of a function's outputs from the JSON tree its evaluation
+ * gives (ADR 0081): the entries of a vector for a function of several
+ * outputs, else the one; the blank for an output it does not give. */
+function outputTrees(json: string, m: number): unknown[] {
+    const tree = JSON.parse(json);
+    if (m === 1) return [tree];
+    const entries =
+        Array.isArray(tree) && (tree[0] === "vector" || tree[0] === "tuple")
+            ? tree.slice(1)
+            : [];
+    return Array.from({ length: m }, (_, i) => entries[i] ?? BLANK);
+}
+
+/** A function's outputs at expressions, as the cells core's engine
+ * substitutes them when an `<evaluate>` of it is symbolic (ADR 0081,
+ * `function_symbolic`); a gap for one it does not substitute into. */
+function symbolicFunctions(g: Get, x: Ctx): ((...v: any[]) => any)[] {
+    const m = g("numOutputs");
+    return Array.from({ length: m }, (_, i) => (...vs: any[]) => {
+        const texts = vs.map((v) =>
+            me.fromAst(v?.tree !== undefined ? v.tree : v).toString(),
+        );
+        const out = x.cells.core.function_symbolic(x.idx, texts);
+        if (out === undefined) {
+            throw new CellsCoreGap(
+                `${x.cells.table.tag(x.idx)}.symbolicfs: not a function with a formula`,
+            );
+        }
+        return me.fromAst(outputTrees(out, m)[i] as any);
+    });
+}
+
+/** A function's outputs at numbers, as the cells core evaluates them
+ * (ADR 0081): one of one variable and one output through
+ * `function_value`, which reads a piecewise or interpolated function's
+ * pieces; else `function_numeric`. */
+function numericalFunctions(g: Get, x: Ctx): ((...v: number[]) => number)[] {
+    const n = g("numInputs");
+    const m = g("numOutputs");
+    if (!(n > 1) && !(m > 1)) return [numericalFunction(x)];
+    return Array.from({ length: m }, (_, i) => (...vs: number[]) => {
+        const out = x.cells.core.function_numeric(x.idx, Float64Array.from(vs));
+        if (out === undefined) {
+            throw new CellsCoreGap(
+                `${x.cells.table.tag(x.idx)}.numericalfs: not a function with a formula`,
+            );
+        }
+        return treeNumber(outputTrees(out, m)[i]);
+    });
+}
+
+/** A function's variables (ADR 0081): the entries of the tuple its
+ * `variablesExpr` holds for several, else its one. */
+const functionVariables: Reader = (_g, x) => {
+    const tree = JSON.parse(x.cells.core.expr_ast(x.cell("variablesExpr")!));
+    return Array.isArray(tree) && (tree[0] === "tuple" || tree[0] === "vector")
+        ? tree.slice(1).map((v: unknown) => me.fromAst(v as any))
+        : [me.fromAst(tree)];
+};
+
+/** A number inside a held expression: a number as it is, else what the
+ * expression evaluates to (`Infinity` among them). */
+function treeNumber(t: unknown): number {
+    if (typeof t === "number") return t;
+    const v = me.fromAst(t as any).evaluate_to_constant();
+    return typeof v === "number" ? v : NaN;
+}
+
+/** A function's local extrema (ADR 0061): its math cell holds a list of
+ * points `(x, f(x))`, read as the current core's arrays of numbers. */
+function extremaPoints(prop: string): Reader {
+    return (_g, x) => {
+        const tree = JSON.parse(x.cells.core.expr_ast(x.cell(prop)!));
+        const points =
+            Array.isArray(tree) && tree[0] === "list" ? tree.slice(1) : [];
+        return points.map((p: unknown) =>
+            Array.isArray(p) ? p.slice(1).map(treeNumber) : [],
+        );
+    };
+}
+
+/** A function's global extremum (ADR 0061): a point `(x, f(x))`, or the
+ * empty list for none, read as the current core's `[x, y]` or `[]`. */
+function extremumPoint(prop: string): Reader {
+    return (_g, x) => {
+        const tree = JSON.parse(x.cells.core.expr_ast(x.cell(prop)!));
+        return Array.isArray(tree) && tree[0] === "tuple"
+            ? tree.slice(1).map(treeNumber)
+            : [];
+    };
+}
+
+/** What a function and a piecewise function hold of their extrema. */
+const extremaReaders: Record<string, Reader> = {
+    minima: extremaPoints("minima"),
+    maxima: extremaPoints("maxima"),
+    extrema: extremaPoints("extrema"),
+    numMinima: (g) => g("numMinima"),
+    numMaxima: (g) => g("numMaxima"),
+    numExtrema: (g) => g("numExtrema"),
+    globalMinimum: extremumPoint("globalMinimum"),
+    globalInfimum: extremumPoint("globalInfimum"),
+    globalMaximum: extremumPoint("globalMaximum"),
+    globalSupremum: extremumPoint("globalSupremum"),
+    xscale: (g) => g("xscale"),
+};
+
 const functionReaders: Record<string, Reader> = {
+    ...extremaReaders,
+    yscale: (g) => g("yscale"),
     domain: functionDomain,
-    numericalfs: (_g, x) => [numericalFunction(x)],
-    numericalf: (_g, x) => numericalFunction(x),
+    numericalfs: (g, x) => numericalFunctions(g, x),
+    numericalf: (g, x) => numericalFunctions(g, x)[0],
     formula: (_g, x) => exprOf(x.cells, x.cell("expr")!),
-    variables: (_g, x) => [exprOf(x.cells, x.cell("variable")!)],
+    variables: functionVariables,
+    // How it evaluates (ADR 0081).
+    symbolic: (g) => g("symbolic") === 1,
+    numInputs: (g) => g("numInputs"),
+    numOutputs: (g) => g("numOutputs"),
+    symbolicfs: (g, x) => symbolicFunctions(g, x),
+    symbolicf: (g, x) => symbolicFunctions(g, x)[0],
+    // Its outputs as the current core's `fs`: symbolic when it is, else
+    // its numbers as math.
+    fs: (g, x) =>
+        g("symbolic") === 1
+            ? symbolicFunctions(g, x)
+            : numericalFunctions(g, x).map(
+                  (f) =>
+                      (...vs: any[]) =>
+                          me.fromAst(
+                              f(
+                                  ...vs.map((v) =>
+                                      treeNumber(
+                                          v?.tree !== undefined ? v.tree : v,
+                                      ),
+                                  ),
+                              ),
+                          ),
+              ),
 };
 
 /** A curve's type, as the current core names it (ADR 0049). */
@@ -699,6 +1106,13 @@ const STATE: Record<string, Record<string, Reader>> = {
         hidden: (g) => g("hide") !== 0,
         hide: (g) => g("hide") !== 0,
         latex: (_g, x) => pointLatex(reads(x), x.idx),
+        // The text of its `<label>` child, a component (ADR 0024), else
+        // its `label` attribute, as the bridge draws it.
+        label: (_g, x) => label(x.cells.table, x.idx),
+        // Whether any of its constraints applied (ADR 0080), and whether
+        // a drag may move it (ADR 0070): 0/1 cells.
+        constraintUsed: (g) => g("constraintUsed") === 1,
+        draggable: (g) => g("draggable") !== 0,
     },
     circle: {
         center: (g) => pt(g, "cx", "cy"),
@@ -747,29 +1161,53 @@ const STATE: Record<string, Record<string, Reader>> = {
             ]),
         variables: () => [me.fromAst("x"), me.fromAst("y")],
         numDimensions: () => 2,
+        // As the bridge draws it (ADR 0024).
+        label: (_g, x) => label(x.cells.table, x.idx),
     },
     lineSegment: {
-        endpoints: (g) => [pt(g, "x1", "y1"), pt(g, "x2", "y2")],
+        // A coordinate the core cannot compute (an end a midpoint at the
+        // first end leaves undefined) is the blank, as the current core
+        // shows it.
+        endpoints: (g) =>
+            ["1", "2"].map((k) =>
+                [`x${k}`, `y${k}`].map((p) =>
+                    Number.isNaN(g(p)) ? me.fromAst(BLANK) : M(g(p)),
+                ),
+            ),
         numericalEndpoints: (g) => [npt(g, "x1", "y1"), npt(g, "x2", "y2")],
+        // A number in the current core; the length and midpoint are maths.
+        slope: (g) => g("slope"),
+        length: (g) => M(g("length")),
+        midpoint: (g) => pt(g, "mx", "my"),
+        // What a drag may move (ADR 0070), 0/1 cells.
+        draggable: (g) => g("draggable") !== 0,
+        endpointsDraggable: (g) => g("endpointsDraggable") !== 0,
+        numDimensions: () => 2,
     },
     polygon: polygonReaders,
+    // A polygon that is not closed, with its length (ADR 0075).
+    polyline: { ...polygonReaders, length: (g) => g("length") },
     triangle: polygonReaders,
     rectangle: rectangleReaders,
     regularPolygon: regularPolygonReaders,
     vector: vectorReaders,
     ray: rayReaders,
     angle: angleReaders,
-    mathInput: mathReaders,
+    mathInput: { ...mathReaders, valueForDisplay: inputValueForDisplay },
     math: mathReaders,
     // The current core's number values are plain numbers.
     number: {
         value: (g) => g("value"),
-        valueForDisplay: (g) => g("value"),
+        valueForDisplay: (g, x) =>
+            x.cells.core.number_display_value(g("value"), settingsOf(x)),
         text: textOf,
+        ...displaySettingReaders,
+        hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     text: {
         value: (_g, x) => x.cells.text(x.cell("value")!).trim(),
         text: (_g, x) => x.cells.text(x.cell("value")!).trim(),
+        hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     // `immediateValue` is the same cell as `value` in the cells core: a
     // typed-but-uncommitted text is kept here (`rawValues`) until
@@ -781,7 +1219,19 @@ const STATE: Record<string, Record<string, Reader>> = {
     },
     p: containerReaders,
     group: containerReaders,
-    document: containerReaders,
+    document: {
+        ...containerReaders,
+        // The variant it was loaded as and what its variant components
+        // picked (ADR 0085).
+        generatedVariantInfo: (_g, x) => {
+            const v = JSON.parse(x.cells.core.generated_variant_json());
+            if (v === null)
+                throw new CellsCoreGap(
+                    "`document.generatedVariantInfo` of these variant components",
+                );
+            return v;
+        },
+    },
     conditionalContent: containerReaders,
     select: containerReaders,
     numberInput: valueReaders,
@@ -846,10 +1296,23 @@ const STATE: Record<string, Record<string, Reader>> = {
     },
     latex: { value: textOf, text: textOf },
     sequence: numberListReaders("sequenceValues"),
-    sampleRandomNumbers: numberListReaders("sampledValues"),
-    selectRandomNumbers: numberListReaders("selectedValues"),
+    sampleRandomNumbers: {
+        ...numberListReaders("sampledValues"),
+        ...momentReaders,
+    },
+    selectRandomNumbers: {
+        ...numberListReaders("selectedValues"),
+        ...momentReaders,
+    },
     samplePrimeNumbers: numberListReaders("sampledValues"),
-    selectPrimeNumbers: numberListReaders("selectedValues"),
+    selectPrimeNumbers: {
+        ...numberListReaders("selectedValues"),
+        sort: sortAttr,
+    },
+    selectFromSequence: {
+        ...numberListReaders("selectedValues"),
+        sort: sortAttr,
+    },
     ...Object.fromEntries(
         [
             "cumulativeSum",
@@ -977,10 +1440,25 @@ const STATE: Record<string, Record<string, Reader>> = {
         value: (_g, x) => heldMath(x.cells, x.cell("value")!),
         text: textOf,
     },
+    // A label (ADR 0075): its children's text joined, and its text.
+    label: {
+        value: (_g, x) => x.cells.text(x.cell("value")!),
+        text: textOf,
+    },
+    // An evaluation, written or a function macro `$$f(x)` (ADR 0075): its
+    // value as its cell holds it, and its text.
+    evaluate: {
+        // Its expression when symbolic, else its number (ADR 0081).
+        value: mathValue,
+        text: textOf,
+        // A number, or an expression when symbolic (ADR 0081).
+        latex: mathLatex,
+    },
     // Function machinery (ADR 0049).
     function: functionReaders,
     derivative: functionReaders,
     piecewiseFunction: {
+        ...extremaReaders,
         domain: functionDomain,
         numericalfs: (_g, x) => [numericalFunction(x)],
     },
@@ -1046,12 +1524,25 @@ const STATE: Record<string, Record<string, Reader>> = {
             return Number.isInteger(k) && k >= 1 ? [k] : [];
         },
         choiceOrder: (_g, x) => choiceOrderOf(x),
-        // Literal flags, as the document gives them.
+        // The chosen choice's text (ADR 0077): the one value, or none.
+        selectedValues: (g, x) =>
+            g("selectedChoice") >= 1
+                ? [x.cells.text(x.cell("selectedValue")!)]
+                : [],
+        selectedValue: (g, x) =>
+            g("selectedChoice") >= 1
+                ? x.cells.text(x.cell("selectedValue")!)
+                : undefined,
+        // As the bridge draws it: the input an answer makes shows the
+        // answer's (ADR 0077, ADR 0088).
+        label: (_g, x) => label(x.cells.table, x.idx),
+        shortDescription: (_g, x) =>
+            inputShortDescription(x.cells.table, x.idx),
+        // Literal flags, as the document gives them; the input an answer
+        // makes of its choices takes the answer's (ADR 0088).
         inline: (_g, x) => attrFlag(x.cells, x.idx, "inline") ?? false,
-        shuffleOrder: (_g, x) =>
-            attrFlag(x.cells, x.idx, "shuffleOrder") ?? false,
-        preserveLastChoice: (_g, x) =>
-            attrFlag(x.cells, x.idx, "preserveLastChoice") ?? false,
+        shuffleOrder: (_g, x) => choiceInputFlag(x, "shuffleOrder"),
+        preserveLastChoice: (_g, x) => choiceInputFlag(x, "preserveLastChoice"),
         // The text of each choice, as the core makes it, in the order
         // shown.
         choiceTexts: (_g, x) => {
@@ -1076,6 +1567,13 @@ const STATE: Record<string, Record<string, Reader>> = {
             return choiceOrderOf(x).map((k) =>
                 x.cells.core.component_text(choices[k - 1]).trim(),
             );
+        },
+        // The text of the choice selected, by its place as shown.
+        selectedValues: (g, x) => {
+            const k = g("selectedIndex");
+            if (!(Number.isInteger(k) && k >= 1)) return [];
+            const texts = STATE.choiceInput.choiceTexts(g, x) as string[];
+            return k <= texts.length ? [texts[k - 1]] : [];
         },
     },
     intervalList: valueListReaders("intervals", (x, c) => heldMath(x.cells, c)),
@@ -1107,7 +1605,627 @@ const STATE: Record<string, Record<string, Reader>> = {
                 );
         },
     },
+    // A matrix input (ADR 0045): the matrix its boxes make, its size its
+    // own cells. The core has no uncommitted value, so `immediateValue` is
+    // `value`.
+    matrixInput: {
+        value: (_g, x) => exprOf(x.cells, x.cell("expr")!),
+        immediateValue: (_g, x) => exprOf(x.cells, x.cell("expr")!),
+        numRows: (g) => g("numRows"),
+        numColumns: (g) => g("numColumns"),
+        matrixSize: (g) => [g("numRows"), g("numColumns")],
+        text: textOf,
+    },
+    // A matrix input's box: what its math cell holds.
+    _matrixComponentInput: {
+        value: (_g, x) => exprOf(x.cells, x.cell("expr")!),
+        immediateValue: (_g, x) => exprOf(x.cells, x.cell("expr")!),
+    },
+    // A page (ADR 0058): no item of a list itself, and its parent's
+    // `asList`, which it passes through, read off the core's cells.
+    page: {
+        isListItem: () => false,
+        asList: (_g, x) => passedAsList(x.cells, x.idx),
+    },
+    // A graph's bounds, numbers in both cores.
+    graph: {
+        xMin: (g) => g("xmin"),
+        xMax: (g) => g("xmax"),
+        yMin: (g) => g("ymin"),
+        yMax: (g) => g("ymax"),
+        // Their scales and the aspect ratio (ADR 0084), numbers in both
+        // cores.
+        xScale: (g) => g("xScale"),
+        yScale: (g) => g("yScale"),
+        aspectRatio: (g) => g("aspectRatio"),
+    },
+    // A parabola's coefficients, numbers in both cores, and its vertex.
+    parabola: {
+        a: (g) => g("a"),
+        b: (g) => g("b"),
+        c: (g) => g("c"),
+        vertex: (g) => pt(g, "vertexX", "vertexY"),
+    },
+    // A choice (ADR 0077): its credit, its children's text, and whether
+    // its input has it chosen, cells of the core.
+    choice: {
+        credit: (g) => g("credit"),
+        text: (_g, x) => x.cells.text(x.cell("text")!),
+        selected: (g) => g("selected") === 1,
+    },
 };
+
+/** Whether `c` is hidden, as the current core's `hidden`: its own `hide`,
+ * or a component above it hidden, an inactive case above it, or a cascade
+ * that does not show it or holds back the step it is in (ADR 0062), read
+ * off the core's `revealed`. */
+function hiddenOf(cells: Cells, c: number): boolean {
+    const on = (x: number, prop: string) => {
+        const cell = cells.propCells(x, prop);
+        if (cell.length === 0) return false;
+        const v = cells.value(cell[0]);
+        return v !== 0 && !Number.isNaN(v);
+    };
+    for (let x: number | null = c; x !== null; x = cells.table.parent(x)) {
+        const type = cells.table.componentType(x);
+        if (hiddenByHide(cells.table, x)) return true;
+        if (type === "case" && !on(x, "active")) return true;
+        if (cells.core.revealed(x) === 2) return true;
+        const p = cells.table.parent(x);
+        if (
+            p !== null &&
+            cells.core.revealed(p) === 1 &&
+            !["title", "setup", "cascadeMessage"].includes(type)
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** What a step of a cascade reads of it (ADR 0062): whether it is
+ * hidden, and whether it keeps its heading and hides what it holds. */
+const cascadeStepReaders: Record<string, Reader> = {
+    hidden: (_g, x) => hiddenOf(x.cells, x.idx),
+    hideChildren: (_g, x) => x.cells.core.revealed(x.idx) === 1,
+};
+
+for (const type of [
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        ...cascadeStepReaders,
+        creditAchievedForProgress: (g) => g("creditAchievedForProgress"),
+    };
+}
+for (const type of ["aside", "proof"]) {
+    STATE[type] = { ...STATE[type], ...collapsibleReaders() };
+}
+// Where a list item's number lines up (ADR 0084): the core's reading of
+// the lead each list item, section, wrapper, answer and panel row picks
+// and forwards, and the alignment the lead asks for.
+const listItemComponent = (cells: Cells, k: number) => ({
+    componentIdx: k,
+    componentType: cells.table.componentType(k),
+});
+const listItemReaders: Record<string, Reader> = {
+    childrenToRenderInlineForListItem: (_g, x) =>
+        Array.from(x.cells.core.list_item_targets(x.idx) as Uint32Array).map(
+            (k) => listItemComponent(x.cells, k),
+        ),
+    renderInlineForListItem: (_g, x) =>
+        x.cells.core.renders_inline_for_list_item(x.idx),
+    listItemInlineAlignment: (_g, x) =>
+        x.cells.core.list_item_inline_alignment(x.idx),
+    firstChildListItemAlignment: (_g, x) =>
+        x.cells.core.first_child_list_item_alignment(x.idx),
+    firstVisibleChild: (_g, x) => {
+        const k = Number(x.cells.core.first_visible_child(x.idx));
+        if (k === -1) return null;
+        if (k === -2) {
+            const text = x.cells.table
+                .children(x.idx)
+                .find((c) => !("component" in c) && c.text.trim() !== "");
+            return text && !("component" in text) ? text.text : null;
+        }
+        return listItemComponent(x.cells, k);
+    },
+};
+// A list's marker, presentation the renderer reads from the attribute: an
+// `<ol>`'s as written, a `<ul>`'s one of its three (any case), else none.
+STATE.ol = {
+    ...STATE.ol,
+    numbered: () => true,
+    marker: (_g, x) => x.cells.table.attr(x.idx, "marker"),
+};
+STATE.ul = {
+    ...STATE.ul,
+    numbered: () => false,
+    marker: (_g, x) => {
+        const m = x.cells.table.attr(x.idx, "marker")?.trim().toLowerCase();
+        return m && ["disc", "circle", "square"].includes(m) ? m : null;
+    },
+};
+for (const type of [
+    "li",
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+    "aside",
+    "div",
+    "blockQuote",
+    "pre",
+    "figure",
+    "answer",
+    "sideBySide",
+    "p",
+    "graph",
+    "image",
+    "tabular",
+    "spreadsheet",
+    "video",
+    "choiceInput",
+]) {
+    STATE[type] = { ...STATE[type], ...listItemReaders };
+}
+for (const type of ["aside", "proof", "p", "div", "number"]) {
+    STATE[type] = { ...STATE[type], ...cascadeStepReaders };
+}
+STATE.document = {
+    ...STATE.document,
+    creditAchieved: (g) => g("creditAchieved"),
+};
+// A cascade (ADR 0062): no section, so no title or number; its count of
+// the leading steps complete, its settings, and the `asList` it passes
+// through.
+STATE.cascade = {
+    ...cascadeStepReaders,
+    numCompleted: (g) => g("numCompleted"),
+    revealAll: (g) => g("revealAll") !== 0,
+    hideFutureSections: (g) => g("hideFutureSections") !== 0,
+    creditAchievedForProgress: (g) => g("creditAchievedForProgress"),
+    isListItem: () => false,
+    asList: (_g, x) => passedAsList(x.cells, x.idx),
+    text: textOf,
+};
+STATE.cascadeMessage = {
+    hidden: (_g, x) => hiddenOf(x.cells, x.idx),
+    text: textOf,
+};
+// A `<feedback>` (a conditional content, ADR 0077) is hidden while none
+// of its cases is active, as the current core's is while its condition
+// does not hold; a conditional content otherwise as any component.
+STATE.conditionalContent = {
+    ...STATE.conditionalContent,
+    hidden: (g, x) => {
+        if (hiddenOf(x.cells, x.idx)) return true;
+        if (x.cells.elementName(x.idx) !== "feedback") return false;
+        const k = g("choice");
+        return !(k >= 1);
+    },
+};
+
+/** The nearest ancestor of `c` that stands as more than its children. */
+function ownerOf(cells: Cells, c: number): number | null {
+    let p = cells.table.parent(c);
+    while (p !== null && TRANSPARENT.has(cells.table.componentType(p))) {
+        p = cells.table.parent(p);
+    }
+    return p;
+}
+
+/** The component children of `c`, looked through what stands as its
+ * children, as the current core's composites expand in place. */
+function childComponents(cells: Cells, c: number): number[] {
+    return cells.table.children(c).flatMap((child) => {
+        if (!("component" in child)) return [];
+        const k = child.component;
+        return TRANSPARENT.has(cells.table.componentType(k))
+            ? childComponents(cells, k)
+            : [k];
+    });
+}
+
+/** The children a held-back step leaves alone: its title and what
+ * configures it. */
+const LEFT_ALONE = ["title", "setup"];
+
+/** A section's heading-bar color in light mode, as the current core's
+ * `titleColor` resolves it (`sectionTitleColors.js`): the color of its
+ * completion state (its `creditAchievedForProgress`, or its
+ * `creditAchieved` under `completedColorRequiresCredit`), its own literal
+ * attribute, else the nearest section or cascade above it that writes one,
+ * else the default. */
+function titleColorOf(g: Get, x: Ctx): string {
+    return titleColorAndState(g, x)[0];
+}
+
+/** `titleColorOf`'s color, and the index of the completion state it is
+ * the color of (completed, in progress, not started). */
+function titleColorAndState(g: Get, x: Ctx): [string, number] {
+    const nearest = (name: string): string | null => {
+        for (
+            let p: number | null = x.idx;
+            p !== null;
+            p = ownerOf(x.cells, p)
+        ) {
+            const type = x.cells.table.componentType(p);
+            if (
+                p !== x.idx &&
+                !["section", "aside", "proof", "cascade"].includes(type)
+            ) {
+                return null;
+            }
+            const text = x.cells.table.attr(p, name);
+            if (text !== null) return text.trim();
+        }
+        return null;
+    };
+    const requiresCredit = nearest("completedColorRequiresCredit");
+    const credit =
+        requiresCredit !== null && requiresCredit.toLowerCase() !== "false"
+            ? g("creditAchieved")
+            : g("creditAchievedForProgress");
+    const [state, fallback, k] =
+        credit === 1
+            ? ["completedColor", "var(--lightGreen)", 0]
+            : credit > 0
+              ? ["inProgressColor", "var(--mainGray)", 1]
+              : ["notStartedColor", "var(--mainGray)", 2];
+    return [nearest(state) ?? fallback, k];
+}
+
+/** A section's heading-bar color in dark mode: the core's color of its
+ * completion state (ADR 0084), its own attribute, else derived from its
+ * own light color, else its parent section's, else the default; the state
+ * as `titleColorOf` finds it. */
+function titleColorDarkModeOf(g: Get, x: Ctx): string {
+    const colors = JSON.parse(x.cells.core.heading_colors(x.idx) || "null");
+    if (!colors) throw new CellsCoreGap("`titleColorDarkMode` of no section");
+    return colors.dark[titleColorAndState(g, x)[1]];
+}
+
+/** Whether a division may collapse, and whether it is open (ADR 0084). */
+function collapsibleReaders(): Record<string, Reader> {
+    return {
+        collapsible: (g) => g("collapsible") === 1,
+        open: (g) => g("open") === 1,
+    };
+}
+
+/** The step of cascade `c` chosen to show its own message for the gap
+ * (ADR 0062): the held-back step one of whose messages is shown. */
+function chosenStep(cells: Cells, c: number): number | null {
+    for (const k of childComponents(cells, c)) {
+        if (cells.core.revealed(k) !== 1) continue;
+        const shows = childComponents(cells, k).some(
+            (m) =>
+                cells.table.componentType(m) === "cascadeMessage" &&
+                cells.core.revealed(m) === 0,
+        );
+        if (shows) return k;
+    }
+    return null;
+}
+
+for (const type of [
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        ...collapsibleReaders(),
+        titleColor: titleColorOf,
+        titleColorDarkMode: titleColorDarkModeOf,
+        boxed: (_g, x) =>
+            sectionBoxed(x.cells.table, x.idx, sectioningTag(x.cells, x.idx)),
+        // What a held-back step hides: all it holds but its title, its
+        // configuration and a message it shows; a message it does not.
+        childrenToHide: (_g, x) => {
+            const held = x.cells.core.revealed(x.idx) === 1;
+            return childComponents(x.cells, x.idx).filter((k) => {
+                const type = x.cells.table.componentType(k);
+                if (type === "cascadeMessage") {
+                    return x.cells.core.revealed(k) !== 0;
+                }
+                return held && !LEFT_ALONE.includes(type);
+            });
+        },
+    };
+}
+STATE.cascade = {
+    ...STATE.cascade,
+    // The steps and messages it does not show.
+    childrenToHide: (_g, x) =>
+        childComponents(x.cells, x.idx).filter(
+            (k) => x.cells.core.revealed(k) === 2,
+        ),
+    sectionToShowCascadeMessage: (_g, x) => chosenStep(x.cells, x.idx),
+};
+
+/** A `<summaryStatistics>`' statistics, in the order both cores list
+ * them: bit `k` of its `statisticsShown` is the `k`th. */
+const SUMMARY_STATISTICS = [
+    "mean",
+    "stdev",
+    "variance",
+    "stderr",
+    "count",
+    "minimum",
+    "quartile1",
+    "median",
+    "quartile3",
+    "maximum",
+    "range",
+    "sum",
+];
+/** Its statistics shown, by `statisticsShown`. */
+const statisticsShown = (g: Get) =>
+    SUMMARY_STATISTICS.filter((_s, k) => (g("statisticsShown") >> k) & 1);
+STATE.summaryStatistics = {
+    // A statistic of no values has none: the current core's null.
+    ...Object.fromEntries(
+        SUMMARY_STATISTICS.map((s) => [
+            s,
+            (g: Get) => (Number.isNaN(g(s)) ? null : g(s)),
+        ]),
+    ),
+    statisticsToDisplay: (g) => statisticsShown(g),
+    // Each statistic shown as its table writes it: rounded by the display
+    // settings, the count as the number it is.
+    summaryStatistics: (g, x) =>
+        Object.fromEntries(
+            statisticsShown(g).map((s) => {
+                const v = g(s);
+                if (Number.isNaN(v)) return [s, null];
+                if (s === "count") return [s, v];
+                const display = displaySettings(x.cells.table, x.idx);
+                return [s, x.cells.core.number_display_latex(v, display)];
+            }),
+        ),
+};
+// A multivariate sample (ADR 0067): one number per category, and the
+// population's counts.
+STATE.sampleMultivariateRandomNumber = {
+    ...numberListReaders("sampledValues"),
+    numCategories: (g) => g("numCategories"),
+    numTotal: (g) => g("numTotal"),
+    numDraws: (g) => g("numDraws"),
+    // Each category's mean and variance, its named sequences (ADR 0086).
+    means: (_g, x) =>
+        Array.from(x.cells.propCells(x.idx, "means")).map((c) =>
+            x.cells.value(c),
+        ),
+    variances: (_g, x) =>
+        Array.from(x.cells.propCells(x.idx, "variances")).map((c) =>
+            x.cells.value(c),
+        ),
+};
+// The positions of a sort's operands, and the counting operators (ADR
+// 0078): lists of numbers; a tally's categories its second sequence,
+// each a text or a number as its cell holds it.
+// An image and a video (ADR 0078): their layout, texts the core settled,
+// and the width in pixels of their size.
+const mediaReaders: Record<string, Reader> = {
+    size: (_g, x) => x.cells.text(x.cell("size")!),
+    width: (g) => ({ size: g("width"), isAbsolute: true }),
+    horizontalAlign: (_g, x) => x.cells.text(x.cell("horizontalAlign")!),
+    displayMode: (_g, x) => x.cells.text(x.cell("displayMode")!),
+};
+STATE.image = {
+    ...mediaReaders,
+    decorative: (g) => g("decorative") !== 0,
+    rotate: (g) => g("rotate"),
+    source: (_g, x) => x.cells.text(x.cell("source")!),
+};
+STATE.video = mediaReaders;
+STATE.sortIndices = numberListReaders("sortedIndices");
+STATE.binCounts = numberListReaders("countingResults");
+// A tally is a capped list (ADR 0086): its counts and categories stop at
+// its live length, `numComponents` (with no declared categories, the
+// number of distinct values; the entries past it the missing value).
+const liveCells = (x: Ctx, prop: string): number[] =>
+    Array.from(x.cells.propCells(x.idx, prop)).slice(
+        0,
+        x.cells.value(x.cell("numComponents")!),
+    );
+const tallyCounts: Reader = (_g, x) =>
+    liveCells(x, "numbers").map((c) => x.cells.value(c));
+STATE.tally = {
+    ...numberListReaders("countingResults"),
+    numbers: tallyCounts,
+    countingResults: tallyCounts,
+    categories: (_g, x) =>
+        liveCells(x, "categories").map((c) =>
+            x.cells.core.cell_holds(c) === "text"
+                ? x.cells.text(c)
+                : x.cells.value(c),
+        ),
+};
+// The parameters a random-number sampler reports beside its moments, of
+// the distribution that has them (ADR 0079).
+const randomParamReaders: Record<string, Reader> = Object.fromEntries(
+    [
+        "logMean",
+        "logStandardDeviation",
+        "logVariance",
+        "numTotal",
+        "numSuccesses",
+        "numDraws",
+        "numTrials",
+        "probability",
+    ].map((p): [string, Reader] => [p, (g) => g(p)]),
+);
+STATE.sampleRandomNumbers = {
+    ...STATE.sampleRandomNumbers,
+    ...randomParamReaders,
+};
+STATE.selectRandomNumbers = {
+    ...STATE.selectRandomNumbers,
+    ...randomParamReaders,
+};
+// The layout of a side-by-side, an sbsGroup and a tabular is presentation
+// (ADR 0089): resolved from the attributes as written, as the bridge hands
+// it to the renderer, where the current core keeps it as state. Absolute
+// sizes are read as relative, as the current core reads them.
+const panelReaders = (
+    layout: (table: CellsTable, c: number) => PanelLayout,
+    specified: [string, string],
+): Record<string, Reader> => ({
+    numPanels: (_g, x) => layout(x.cells.table, x.idx).numPanels,
+    widths: (_g, x) => layout(x.cells.table, x.idx).widths,
+    margins: (_g, x) => layout(x.cells.table, x.idx).margins,
+    gapWidth: (_g, x) => layout(x.cells.table, x.idx).gapWidth,
+    valigns: (_g, x) => layout(x.cells.table, x.idx).valigns,
+    [specified[0]]: (_g, x) => layout(x.cells.table, x.idx).specifiedWidths,
+    [specified[1]]: (_g, x) => layout(x.cells.table, x.idx).specifiedMargins,
+    absoluteMeasurements: () => false,
+    widthsAbsolute: () => false,
+    marginsAbsolute: () => false,
+});
+STATE.sideBySide = {
+    ...STATE.sideBySide,
+    ...panelReaders(sideBySideLayout, [
+        "allWidthsSpecified",
+        "allMarginsSpecified",
+    ]),
+};
+STATE.sbsGroup = {
+    ...STATE.sbsGroup,
+    ...panelReaders(sbsGroupLayout, ["specifiedWidths", "specifiedMargins"]),
+    maxNPanelsPerRow: (_g, x) => sbsGroupLayout(x.cells.table, x.idx).numPanels,
+};
+const layoutReaders = <T extends Record<string, unknown>>(
+    layout: (table: CellsTable, c: number) => T,
+    names: (keyof T & string)[],
+): Record<string, Reader> =>
+    Object.fromEntries(
+        names.map((name): [string, Reader] => [
+            name,
+            (_g, x) => layout(x.cells.table, x.idx)[name],
+        ]),
+    );
+STATE.tabular = {
+    ...STATE.tabular,
+    ...layoutReaders(tabularLayout, [
+        "width",
+        "height",
+        "halign",
+        "valign",
+        "topBorder",
+        "startBorder",
+        "bottomBorder",
+        "endBorder",
+        "numColumns",
+        "columnSpecs",
+    ]),
+};
+STATE.row = {
+    ...STATE.row,
+    ...layoutReaders(rowLayout, [
+        "halign",
+        "valign",
+        "startBorder",
+        "bottomBorder",
+        "header",
+    ]),
+};
+STATE.cell = {
+    ...STATE.cell,
+    ...layoutReaders(cellLayout, [
+        "columnIndex",
+        "colSpan",
+        "halign",
+        "bottomBorder",
+        "endBorder",
+        "inHeader",
+    ]),
+};
+STATE.col = layoutReaders(colLayout, [
+    "width",
+    "halign",
+    "topBorder",
+    "endBorder",
+]);
+
+/** State variables a type does not have, as the current core's does not:
+ * a test asking whether one is there finds it is not. */
+const ABSENT: Record<string, string[]> = {
+    cascade: ["title", "sectionNumber"],
+};
+
+/** The types the list items' sequence passes through on its way to a
+ * section inside them (ADR 0054, ADR 0058): a page, a cascade and the
+ * structure. */
+const PASSES_LIST_ITEMS = new Set([
+    "cascade",
+    "page",
+    "group",
+    "conditionalContent",
+    "case",
+    "select",
+    "option",
+    "repeat",
+    "repeatForSequence",
+]);
+
+/** The `asList` a type that passes the list items through takes from its
+ * parent: the cell of the nearest ancestor that is no such type, false
+ * when that one has none. */
+function passedAsList(cells: Cells, c: number): boolean {
+    for (let p = cells.table.parent(c); p !== null; p = cells.table.parent(p)) {
+        if (PASSES_LIST_ITEMS.has(cells.table.componentType(p))) continue;
+        const asList = cells.propCells(p, "asList");
+        return asList.length > 0 && cells.value(asList[0]) !== 0;
+    }
+    return false;
+}
 
 /** What `idx` holds among its children as the current core's
  * `activeChildren` lists them (ADR 0041, decision 4): its text children
@@ -1145,6 +2263,20 @@ function presentedChildren(
     return out;
 }
 
+/** State variables every type has, read through the core (ADR 0084): its
+ * style number, the nearest of it and its referents that writes one, else
+ * its parent's, else 1; and its style, what that number means in its
+ * scope's table with its own override attributes over it. */
+const ANY_STATE: Record<string, Reader> = {
+    styleNumber: (_g, x) => x.cells.core.style_number(x.idx),
+    selectedStyle: (_g, x) => JSON.parse(x.cells.core.selected_style(x.idx)),
+    // The flags that hold an element, a 0/1 prop of every type (ADR 0087).
+    // A flag the core has no value for (a component it made, not one
+    // written) is not set.
+    fixed: (g) => g("fixed") === 1,
+    fixLocation: (g) => g("fixLocation") === 1,
+};
+
 /** The component fields the harness answers for every type: what a
  * component holds among its children (`presentedChildren`), and for one
  * that stands as its children, what it stands for among its parent's,
@@ -1171,9 +2303,13 @@ const ANY_FIELDS: Record<string, (cells: Cells, idx: number) => unknown> = {
  * tell a list component from a component (`test/utils/list-entries.ts`):
  * the cells core has no list component, a list's entries being rows of
  * the component table (ADR 0041, decision 4), so none has a
- * `listEntryComponentType`. Its type is the table's; anything else is a
- * gap. */
-function componentObjects(cells: Cells) {
+ * `listEntryComponentType`. Its type is the table's; its state values and
+ * the children it holds are what `entry` (a component of
+ * `returnAllStateVariables`) answers; anything else is a gap. */
+function componentObjects(
+    cells: Cells,
+    entry: (idx: number, componentType: string) => any,
+) {
     return new Proxy(
         {},
         {
@@ -1191,7 +2327,21 @@ function componentObjects(cells: Cells) {
                                 return undefined;
                             if (field === "componentIdx") return idx;
                             if (field === "componentType") return componentType;
+                            // The type it is drawn as: its own, a math
+                            // value's a math (`presentedChildren`).
+                            if (field === "presentedComponentType")
+                                return componentType === "mathValue"
+                                    ? "math"
+                                    : componentType;
                             if (field === "constructor") return {};
+                            if (
+                                [
+                                    "stateValues",
+                                    "activeChildren",
+                                    "replacements",
+                                ].includes(field)
+                            )
+                                return entry(idx, cells.table.tag(idx))[field];
                             throw new CellsCoreGap(
                                 `JavaScript core internals \`core.core._components[].${field}\``,
                             );
@@ -1215,6 +2365,25 @@ const FIELDS: Record<
     string,
     Record<string, (cells: Cells, idx: number) => unknown>
 > = {
+    // A matrix input's boxes (ADR 0045), by row, as the current core's
+    // `activeChildren` list them for its actions.
+    matrixInput: {
+        activeChildren: (cells, idx) =>
+            cells.table.children(idx).flatMap((row) =>
+                "component" in row
+                    ? cells.table.children(row.component).flatMap((b) =>
+                          "component" in b
+                              ? [
+                                    {
+                                        componentIdx: b.component,
+                                        componentType: "_matrixComponentInput",
+                                    },
+                                ]
+                              : [],
+                      )
+                    : [],
+            ),
+    },
     fractionInput: {
         activeChildren: (cells, idx) =>
             cells.table.children(idx).flatMap((c) =>
@@ -1229,6 +2398,31 @@ const FIELDS: Record<
                     : [],
             ),
     },
+    // The variant the document was loaded as (ADR 0085), as the current
+    // core's shared parameters name it.
+    document: {
+        sharedParameters: (cells) => {
+            const v = JSON.parse(cells.core.variant_json());
+            if (v === null)
+                throw new CellsCoreGap("a document loaded with no variant");
+            return {
+                variantIndex: v.index,
+                variantName: v.name,
+                variantSeed: v.seed,
+                allPossibleVariants: v.allPossibleVariants,
+                allVariantNames: v.allVariantNames,
+                uniqueIndex: v.uniqueIndex ?? undefined,
+            };
+        },
+    },
+};
+
+/** What names a component's structure, by type: its boxes and its size,
+ * which only a rebuild changes, so a snapshot names them until one (a
+ * test finds a matrix input's boxes from a snapshot it took before
+ * typing into them, ADR 0045). */
+const STRUCTURE: Record<string, string[]> = {
+    matrixInput: ["activeChildren", "numRows", "numColumns"],
 };
 
 /** The current core's name of each button's press, carried out as the
@@ -1249,6 +2443,37 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     solution: ["revealSolution", "closeSolution"],
     curve: ["moveThroughPoint"],
     equilibriumCurve: ["moveThroughPoint", "switchCurve"],
+    matrixInput: ["updateNumRows", "updateNumColumns"],
+    // Drags the bridge gates by what they may move (ADR 0070), and a
+    // segment's end that holds the other when a slope or midpoint places it.
+    polygon: ["movePolygon"],
+    polyline: ["movePolyline"],
+    triangle: ["movePolygon"],
+    lineSegment: ["moveLineSegment"],
+    // A division a reader opens and closes (ADR 0084).
+    ...Object.fromEntries(
+        [
+            "section",
+            "subsection",
+            "subsubsection",
+            "problem",
+            "exercise",
+            "example",
+            "question",
+            "activity",
+            "definition",
+            "note",
+            "theorem",
+            "paragraphs",
+            "objectives",
+            "part",
+            "task",
+            "problems",
+            "exercises",
+            "aside",
+            "proof",
+        ].map((tag) => [tag, ["revealSection", "closeSection"]]),
+    ),
 };
 
 function stripPositions(o: any): any {
@@ -1299,7 +2524,6 @@ export async function createTestCoreCells({
             throw new CellsCoreGap(`createTestCore option \`${option}\``);
         }
     }
-    // The variant index is the document seed (ADR 0009).
     if (Object.keys(initializeCounters).length > 0)
         throw new CellsCoreGap("`initializeCounters`");
     if (Object.keys(externalDoenetMLs).length > 0)
@@ -1315,9 +2539,8 @@ export async function createTestCoreCells({
         fs.readFileSync(path.join(wasmDir, "cells_wasm_bg.wasm")),
     );
 
-    const dast = stripPositions(
-        normalizeDocumentDast(lezerToDast(doenetML), true),
-    );
+    const normalized = normalizeDocumentDast(lezerToDast(doenetML), true);
+    const dast = stripPositions(normalized);
     let core: any;
     try {
         const bytes = new TextEncoder().encode(JSON.stringify(dast));
@@ -1325,11 +2548,44 @@ export async function createTestCoreCells({
         // what a renderer reads. `CELLS_PRUNE=1` loads as a browser does,
         // for timing (`packages/benchmark/scripts/perf-diff.sh`).
         const prune = process.env.CELLS_PRUNE === "1";
-        core = new mod.Core(bytes, requestedVariantIndex, prune, initialState);
+        // The document loads as the variant asked for (ADR 0085), whose
+        // seed is the document's.
+        core = new mod.Core(
+            bytes,
+            0,
+            prune,
+            initialState,
+            requestedVariantIndex,
+        );
     } catch (e) {
         throw new CellsCoreGap(`load: ${String(e)}`);
     }
     const table = new CellsTable(core, wasm.memory);
+    // A new document has no answer just submitted: what an earlier test's
+    // core left here names components of another document.
+    justSubmitted.clear();
+    // What the core reports, and the gap behind a component it built as
+    // an error (`cells-diagnostics.ts`).
+    const diagnostics = new CellsDiagnostics(
+        core,
+        normalized,
+        doenetML,
+        (m) => new CellsCoreGap(m),
+        (name) => {
+            const c = core.resolve_path(name);
+            return c !== NONE && table.componentType(c) === "_error"
+                ? table.node(c)
+                : null;
+        },
+    );
+    /** The gap behind `_error` component `c`, for a read of anything of
+     * it: the error the core built it as. */
+    function errorGap(c: number): Error {
+        return (
+            diagnostics.errorGap(table.node(c)) ??
+            new CellsCoreGap("an `_error` with no error diagnostic")
+        );
+    }
     const cells: Cells = {
         core,
         table,
@@ -1341,12 +2597,18 @@ export async function createTestCoreCells({
                 : table.string(id);
         },
         propCells: (idx, prop) => core.prop_cells(idx, prop) as Uint32Array,
+        elementName: (idx) => diagnostics._node(table.node(idx))?.name ?? null,
     };
 
     let actionCount = 0;
+    /** The action that last rebuilt the document. */
+    let rebuiltAt = 0;
     const rawValues = new Map<number, string>();
 
-    function assertCurrent(takenAt: number, what: string) {
+    function assertCurrent(takenAt: number, what: string, structural = false) {
+        // What names a component's structure (STRUCTURE) is as the snapshot
+        // had it until a rebuild changes the structure.
+        if (structural && rebuiltAt <= takenAt) return;
         if (takenAt !== actionCount) {
             throw new StaleSnapshotRead(
                 `${what}, from a snapshot taken before the last ${actionCount - takenAt} action(s)`,
@@ -1365,12 +2627,47 @@ export async function createTestCoreCells({
         };
     }
 
+    /** An `_error` among what `c` shows: one of its descendants, or what a
+     * reference among them names (a reference to an `_error` is built as
+     * an undefined value, not as an `_error`); null if there is none. */
+    function errorShownBy(c: number, seen = new Set<number>()): number | null {
+        if (seen.has(c)) return null;
+        seen.add(c);
+        // What a reference names is shown only when it is an `_error`
+        // itself: a prop of a container shows none of its contents.
+        const named = diagnostics
+            .referenceNames(table.node(c))
+            .map((name) => core.resolve_path(name))
+            .find((k) => k !== NONE && table.componentType(k) === "_error");
+        if (named !== undefined) return named;
+        const r = table.referent(c);
+        const next = [
+            ...table
+                .children(c)
+                .flatMap((ch) => ("component" in ch ? [ch.component] : [])),
+            ...(r === null ? [] : [r]),
+        ];
+        for (const k of next) {
+            if (table.componentType(k) === "_error") return k;
+            const e = errorShownBy(k, seen);
+            if (e !== null) return e;
+        }
+        return null;
+    }
+
     function stateValue(
         idx: number,
         componentType: string,
         name: string,
     ): unknown {
-        const reader = STATE[componentType]?.[name];
+        if (componentType === "_error") throw errorGap(idx);
+        // The text of what holds an element the core built as an error
+        // leaves that element out: the gap is the error's.
+        if (name === "text") {
+            const e = errorShownBy(idx);
+            if (e !== null) throw errorGap(e);
+        }
+        const reader = STATE[componentType]?.[name] ?? ANY_STATE[name];
         if (!reader)
             throw new CellsCoreGap(
                 `state variable \`${componentType}.${name}\``,
@@ -1405,13 +2702,19 @@ export async function createTestCoreCells({
                     // function.
                     if (typeof name !== "string" || name === "then")
                         return undefined;
-                    assertCurrent(takenAt, `\`${componentType}.${name}\``);
+                    if (ABSENT[componentType]?.includes(name)) return undefined;
+                    assertCurrent(
+                        takenAt,
+                        `\`${componentType}.${name}\``,
+                        STRUCTURE[componentType]?.includes(name),
+                    );
                     return stateValue(componentIdx, componentType, name);
                 },
                 has(_target, name) {
                     return (
                         typeof name === "string" &&
-                        STATE[componentType]?.[name] !== undefined
+                        (STATE[componentType]?.[name] ?? ANY_STATE[name]) !==
+                            undefined
                     );
                 },
                 ownKeys() {
@@ -1422,6 +2725,12 @@ export async function createTestCoreCells({
             },
         );
         const unsupported = (field: string) => () => {
+            assertCurrent(
+                takenAt,
+                `\`${componentType}.${field}\``,
+                STRUCTURE[componentType]?.includes(field),
+            );
+            if (componentType === "_error") throw errorGap(componentIdx);
             const answer = FIELDS[componentType]?.[field] ?? ANY_FIELDS[field];
             if (answer) return answer(cells, componentIdx);
             throw new CellsCoreGap(`\`${field}\` of \`${componentType}\``);
@@ -1448,11 +2757,9 @@ export async function createTestCoreCells({
         const vals = new Float64Array(reqs.map((r) => r[1]));
         if (points && reqs.length % 2 === 0) core.request_points(idx, vals);
         else core.request(idx, vals);
+        if (core.last_rebuilt()) rebuiltAt = actionCount;
         // A tick may move the cells (a rebuild makes every array anew).
         table.reload();
-        // Any change ends an answer's `justSubmitted`, as an input's
-        // value change does in the current core.
-        justSubmitted.clear();
         if (process.env.CELLS_TRACE) {
             const after = reqs.map(([c]) => `${c}=${cells.value(c)}`).join(" ");
             console.log(
@@ -1493,12 +2800,17 @@ export async function createTestCoreCells({
                 get(_target, key) {
                     if (typeof key !== "string" || !/^-?\d+$/.test(key))
                         return undefined;
-                    assertCurrent(takenAt, `component ${key}`);
                     const componentIdx = Number(key);
                     const componentType =
                         componentIdx >= 0 && componentIdx < table.length
                             ? table.tag(componentIdx)
                             : undefined;
+                    assertCurrent(
+                        takenAt,
+                        `component ${key}`,
+                        componentType !== undefined &&
+                            STRUCTURE[componentType] !== undefined,
+                    );
                     return componentType === undefined
                         ? undefined
                         : componentEntry(componentIdx, componentType, takenAt);
@@ -1527,6 +2839,7 @@ export async function createTestCoreCells({
                 componentIdx < table.length
                     ? table.tag(componentIdx)
                     : "(none)";
+            if (componentType === "_error") throw errorGap(componentIdx);
             actionCount++;
             if (process.env.CELLS_TRACE) {
                 console.log(
@@ -1563,6 +2876,15 @@ export async function createTestCoreCells({
             }
             switch (actionName) {
                 case "movePoint":
+                    // A point its `draggable` forbids to drag stays, as the
+                    // bridge's resolver keeps it (ADR 0070).
+                    if (
+                        table.cell(componentIdx, "draggable") !== undefined &&
+                        table.value(table.cell(componentIdx, "draggable")!) ===
+                            0
+                    ) {
+                        return;
+                    }
                     request(
                         pointRequests(componentIdx, componentType, "x", "y", [
                             args.x,
@@ -1724,9 +3046,13 @@ export async function createTestCoreCells({
                         expr !== undefined &&
                         core.cell_holds(expr) === "math" &&
                         core.cell_class(expr) !== "constant";
+                    // A matrix input's box always writes the expression
+                    // typed, as the bridge's math input does (`e` is the
+                    // symbol it reads as, not a number).
                     const numeric =
-                        !Number.isNaN(latexToNumber(latex)) ||
-                        latex.trim() === "";
+                        componentType !== "_matrixComponentInput" &&
+                        (!Number.isNaN(latexToNumber(latex)) ||
+                            latex.trim() === "");
                     if (
                         holdsMath &&
                         !(
@@ -1780,7 +3106,10 @@ export async function createTestCoreCells({
                         );
                     core.submit(componentIdx);
                     table.reload();
-                    justSubmitted.add(componentIdx);
+                    justSubmitted.set(
+                        componentIdx,
+                        responsesKey(cells, componentIdx),
+                    );
                     return;
                 default:
                     throw new CellsCoreGap(
@@ -1792,7 +3121,15 @@ export async function createTestCoreCells({
 
     async function resolvePathToNodeIdx(name: string, _origin = 0) {
         const idx = core.resolve_path(name);
-        return idx === NONE ? -1 : idx;
+        if (idx !== NONE) return idx;
+        // A name inside an element the core built as an error resolves to
+        // nothing: the gap is that error.
+        const errors: number[] = [];
+        for (let c = 0; c < table.length; c++)
+            if (table.componentType(c) === "_error") errors.push(table.node(c));
+        const gap = diagnostics.unresolvedNameGap(name, errors);
+        if (gap) throw gap;
+        return -1;
     }
 
     /** What the renderers are sent, as the current core's
@@ -1833,6 +3170,10 @@ export async function createTestCoreCells({
                     return undefined;
                 assertCurrent(takenAt, `renderer state of ${key}`);
                 const c = Number(key);
+                // The renderer of a component the core built as an error
+                // is the error's box: the gap is the error.
+                if (c < table.length && table.componentType(c) === "_error")
+                    throw errorGap(c);
                 const id = bridge._idByComponent.get(c);
                 const element =
                     id === undefined ? undefined : root.elements[id];
@@ -1866,11 +3207,70 @@ export async function createTestCoreCells({
 
     return {
         core: withJavascriptOnlyGaps(adapter, {
-            _components: componentObjects(cells),
+            _components: componentObjects(cells, (idx, type) =>
+                componentEntry(idx, type, actionCount),
+            ),
+            // What the current core holds as `rendererInstructionBuilder`'s.
+            get rendererState() {
+                return rendererState();
+            },
+            // A component's state variable read as the current core's
+            // `components[i].state.name.value`: the state value the
+            // table answers (`stateValue`), from the cells the core
+            // computes; any other field a gap.
+            components: new Proxy(
+                {},
+                {
+                    get(_target, key) {
+                        if (typeof key !== "string" || !/^\d+$/.test(key))
+                            return undefined;
+                        const c = Number(key);
+                        if (c >= table.length) return undefined;
+                        const type = table.componentType(c);
+                        const state = new Proxy(
+                            {},
+                            {
+                                get(_s, sv) {
+                                    if (typeof sv !== "string" || sv === "then")
+                                        return undefined;
+                                    return {
+                                        get value() {
+                                            return stateValue(c, type, sv);
+                                        },
+                                    };
+                                },
+                            },
+                        );
+                        return new Proxy(
+                            {},
+                            {
+                                get(_t, field) {
+                                    if (
+                                        typeof field !== "string" ||
+                                        field === "then"
+                                    )
+                                        return undefined;
+                                    if (field === "componentIdx") return c;
+                                    if (field === "componentType") return type;
+                                    if (field === "state") return state;
+                                    throw new CellsCoreGap(
+                                        `JavaScript core internals \`core.core.components[].${field}\``,
+                                    );
+                                },
+                            },
+                        );
+                    },
+                },
+            ),
             rendererInstructionBuilder: {
                 get rendererState() {
                     return rendererState();
                 },
+            },
+            // The cells core's diagnostics, with the positions of the
+            // nodes they name (`cells-diagnostics.ts`).
+            get diagnostics() {
+                return diagnostics.records();
             },
         }),
         cells: core,

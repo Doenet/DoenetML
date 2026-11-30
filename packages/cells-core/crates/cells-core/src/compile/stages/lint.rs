@@ -2,8 +2,9 @@
 //! one walk over its elements before anything is compiled. Today the
 //! accessibility rules, by what each type needs ([`Needs`]): a `<graph>`
 //! needs a `<shortDescription>` child or `decorative`; an input needs one,
-//! or a `<label>` child, a `label` attribute or `labelIsName`. Lint reads attributes with
-//! [`Dast::attr_peek`], which records no read.
+//! or a `<label>` child, a `label` attribute or `labelIsName`; and a
+//! side-by-side's sizes in absolute units, read as relative (ADR 0089).
+//! Lint reads attributes with [`Dast::attr_peek`], which records no read.
 
 use std::collections::BTreeMap;
 
@@ -16,7 +17,11 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element)
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
-        .filter_map(|(n, t)| accessibility(dast, n, t))
+        .flat_map(|(n, t)| {
+            accessibility(dast, n, t).into_iter().chain(
+                crate::components::containers::layout::absolute_sizes(dast, n, t),
+            )
+        })
         .collect()
 }
 
@@ -31,6 +36,10 @@ fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<
         Some(Needs::Description) if !described && d.attr_peek(el, "decorative").is_none() => (
             "doenet-a0001",
             "For accessibility, `<{tag}>` must either have a short description or be specified as decorative.",
+        ),
+        Some(Needs::ShortDescription) if !described => (
+            "doenet-a0002",
+            "For accessibility, `<{tag}>` must have a short description.",
         ),
         Some(Needs::Label)
             if !described

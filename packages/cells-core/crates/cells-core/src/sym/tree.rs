@@ -146,6 +146,36 @@ impl<L: Copy> Tree<L> {
         })
     }
 
+    /// The same tree with each leaf replaced by the tree `f` makes of it,
+    /// given whether it is a math leaf: a reference that names several
+    /// cells is a tuple or a list of them (ADR 0089).
+    pub fn try_expand_leaves<M, E>(
+        &self,
+        f: &mut impl FnMut(L, bool) -> Result<Tree<M>, E>,
+    ) -> Result<Tree<M>, E> {
+        let one = |t: &Tree<L>, f: &mut _| t.try_expand_leaves(f).map(Box::new);
+        let all = |ts: &[Tree<L>], f: &mut _| {
+            ts.iter()
+                .map(|t| t.try_expand_leaves(f))
+                .collect::<Result<Vec<_>, _>>()
+        };
+        Ok(match self {
+            Tree::Num(v) => Tree::Num(*v),
+            Tree::Sym(s) => Tree::Sym(s.clone()),
+            Tree::Written(s) => Tree::Written(s.clone()),
+            Tree::Cell { cell, math } => f(*cell, *math)?,
+            Tree::Add(ts) => Tree::Add(all(ts, f)?),
+            Tree::Mul(ts) => Tree::Mul(all(ts, f)?),
+            Tree::Sub(a, b) => Tree::Sub(one(a, f)?, one(b, f)?),
+            Tree::Div(a, b) => Tree::Div(one(a, f)?, one(b, f)?),
+            Tree::Pow(a, b) => Tree::Pow(one(a, f)?, one(b, f)?),
+            Tree::Neg(a) => Tree::Neg(one(a, f)?),
+            Tree::Apply(name, a) => Tree::Apply(name.clone(), one(a, f)?),
+            Tree::Call(name, ts) => Tree::Call(name.clone(), all(ts, f)?),
+            Tree::Shape(head, ts) => Tree::Shape(*head, all(ts, f)?),
+        })
+    }
+
     /// The tree with each tuple and array of two made an interval, open
     /// or closed (`createIntervals`), as the engine's `to_intervals` makes
     /// them; a list's entries likewise.

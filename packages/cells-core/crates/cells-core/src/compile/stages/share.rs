@@ -74,13 +74,18 @@ struct Candidate {
     hold: HoldKey,
 }
 
-/// An element's hold, comparable: off, always, or while the flags of
-/// these reference classes are set.
+/// An element's hold, comparable: per flag, set always, a reference
+/// class's, or the element's own port (ADR 0087), and the ports it
+/// spares; none, off.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum HoldKey {
-    Off,
+struct HoldKey(Vec<(HoldFlagKey, Vec<u16>)>);
+
+/// One flag of a [`HoldKey`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum HoldFlagKey {
     Always,
-    While(Vec<u32>),
+    Class(u32),
+    Own(ElemId, u8),
 }
 
 /// What a class of cells carries that a merge must not change, as bits:
@@ -280,15 +285,17 @@ impl Share<'_> {
     }
 
     fn hold(&mut self, t: TemplateId, e: ElemId) -> HoldKey {
-        match &self.c.templates[t.index()].tables.plans[e.index()].hold {
-            Hold::Off => HoldKey::Off,
-            Hold::Always => HoldKey::Always,
-            Hold::While(rs) => HoldKey::While(
-                rs.iter()
-                    .map(|&r| self.refs.class(&self.c.refs, r))
-                    .collect(),
-            ),
+        let hold = &self.c.templates[t.index()].tables.plans[e.index()].hold;
+        let mut key = Vec::with_capacity(hold.0.len());
+        for by in &hold.0 {
+            let flag = match by.flag {
+                HoldFlag::Always => HoldFlagKey::Always,
+                HoldFlag::Ref(r) => HoldFlagKey::Class(self.refs.class(&self.c.refs, r)),
+                HoldFlag::Own(p) => HoldFlagKey::Own(e, p.index() as u8),
+            };
+            key.push((flag, by.spares.clone()));
         }
+        HoldKey(key)
     }
 
     /// The node an argument of element `e` of template `t` names.
@@ -357,8 +364,11 @@ impl Share<'_> {
             None => String::new(),
             Some(SymText::Leaf(p)) => format!("\u{1}{}", self.refs.class(&self.c.refs, *p)),
             Some(SymText::Spelled(s)) => format!("\u{2}{s}"),
-            Some(SymText::Nodes { nodes, plans }) => {
-                let mut text = String::new();
+            Some(SymText::Nodes { nodes, plans, opts }) => {
+                // Text read with options is not the same text read without.
+                let mut text = opts
+                    .as_ref()
+                    .map_or(String::new(), |o| format!("\u{3}{o:?}"));
                 let mut plans = plans.iter();
                 for &n in nodes.iter() {
                     match self.dast.kind(n) {
@@ -471,7 +481,7 @@ impl Share<'_> {
             }
             let hold = self.hold(p.rt, p.re);
             // A hold by flags names them from the referent's template.
-            if matches!(hold, HoldKey::While(_)) {
+            if hold.0.iter().any(|(f, _)| *f != HoldFlagKey::Always) {
                 continue;
             }
             let rc = self.refs.class(&self.c.refs, p.path);
@@ -704,7 +714,7 @@ fn expr_classes<'c>(
                 .map(|xs| K::Call(*f as u8, xs)),
             // Its text says what it is: its own class.
             // A shape's head is in its text, not here: its own class.
-            Expr::Operator(_) | Expr::Shape(_) => None,
+            Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => None,
         };
         let class = match key {
             Some(k) => *seen.entry(k).or_insert(id),

@@ -54,6 +54,17 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// Whether a boolean may be read inside the math being planned: in a
+    /// condition, where it is one, and in a `<number convertBoolean>`,
+    /// where the author asked for 1 or 0 (D47). Elsewhere it is a type mix
+    /// (ADR 0064, decision 4).
+    pub(in crate::compile) booleans_in_math: bool,
+    /// The names the math text being planned binds (ADR 0088): a
+    /// `<function>`'s formula binds its variables, which a free symbol of
+    /// a formula an evaluation inlines there must not be. `None` where the
+    /// text binds nothing, `Some(None)` where it binds names the compile
+    /// does not know (variables given by reference).
+    pub(in crate::compile) formula_binds: Option<Option<Vec<String>>>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,
@@ -149,6 +160,28 @@ impl Arenas {
         RefId::from_index(self.refs.len() - 1)
     }
 
+    /// A type mix at `node` (D47, D68; ADR 0064, decision 4): warned where
+    /// it is written, and planned as the missing value in its place.
+    pub(in crate::compile) fn type_mix(&mut self, node: NodeId, message: &str) -> Source {
+        self.warn(node, "cells-type-mix", message);
+        Source::constant(crate::program::MISSING)
+    }
+
+    /// Reference `p`, replaced by one that names nothing: a type mix in
+    /// math text, read as the missing value wherever it stands.
+    pub(in crate::compile) fn mix_ref(&mut self, p: RefId, message: &str) -> RefId {
+        let node = self.refs[p.index()].node;
+        self.warn(node, "cells-type-mix", message);
+        self.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Nothing],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Written,
+            node,
+        })
+    }
+
     /// Plan `p`, to change: a prop named on it after it was planned.
     pub(in crate::compile) fn ref_mut(&mut self, p: RefId) -> &mut RefPlan {
         &mut self.refs[p.index()]
@@ -215,7 +248,13 @@ impl Arenas {
     ) -> Warned {
         // A node planned twice (an extend's attribute, read again by its
         // planner) warns once.
-        let d = Diagnostic::warning(code, Some(node), message.into());
+        // A code of the current core's infos (`doenet-i…`) is reported as
+        // one (an angle between three lines, ADR 0080).
+        let d = if code.starts_with("doenet-i") {
+            Diagnostic::info(code, Some(node), message.into())
+        } else {
+            Diagnostic::warning(code, Some(node), message.into())
+        };
         if !self
             .warnings
             .iter()

@@ -18,9 +18,12 @@ use crate::tick::eval::{DirtyClosure, Recompute};
 use crate::tick::{Request, TickOutcome};
 
 mod act;
+mod cascade;
 mod counters;
+mod display;
 mod functions;
 mod interactive;
+mod list_items;
 mod load;
 mod outputs;
 mod paths;
@@ -28,9 +31,13 @@ mod request;
 mod sections;
 mod state;
 mod sticky;
+mod styles;
 pub(crate) mod table;
+mod variants;
 
 pub use act::ActionView;
+pub use cascade::Revealed;
+pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
 pub use table::{Child, ComponentTable};
@@ -136,6 +143,10 @@ pub struct Loaded {
     pub(crate) version: u64,
     /// The compile's diagnostics.
     pub(crate) diagnostics: Arc<Vec<crate::diagnostics::Diagnostic>>,
+    /// The document's variant components and variants (ADR 0085).
+    pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The style table of each scope (ADR 0084).
+    pub(crate) styles: Arc<crate::style::StyleTables>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -235,6 +246,8 @@ impl Loaded {
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
             diagnostics: compiled.diagnostics.clone(),
+            variants: compiled.plans.variants.clone(),
+            styles: compiled.styles.clone(),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
     }
@@ -321,6 +334,36 @@ impl Document {
             self.math
                 .engine
                 .display_latex(Handle::from_value(h), display)
+        }
+    }
+
+    /// Text of the expression a math cell holds, rounded and written as
+    /// `display` asks, as the current core writes a math's `text`; the
+    /// blank for a missing value, empty for a NaN handle.
+    pub fn display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if crate::program::is_missing(h) {
+            crate::document::table::BLANK.into()
+        } else if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_text(Handle::from_value(h), display)
+        }
+    }
+
+    /// The expression a math cell holds, rounded as `display` asks, as the
+    /// JavaScript math tree in JSON: a math's `valueForDisplay`. Empty for
+    /// a NaN handle.
+    pub fn display_ast(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_ast_json(Handle::from_value(h), display)
         }
     }
 

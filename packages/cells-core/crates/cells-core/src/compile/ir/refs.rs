@@ -55,7 +55,7 @@ pub(crate) enum Step {
     /// iteration the index names.
     Iter(IndexPlan),
     /// `[k]` on a collection of the element just selected: a gathered
-    /// item (a collect's, a polyline's), a point of a point list, or a
+    /// item (a collect's), a point of a point list, or a
     /// pick of a select, which enters the option's template.
     Item(Collection, IndexPlan),
     /// An interface name of a choice, by its name-table id: `$cc.x`, or
@@ -121,10 +121,25 @@ impl IndexPlan {
 /// or a point of a list (`$l.points[$k]`, width 2). An index that is not
 /// an integer from 1 to the count names the missing value. A literal in
 /// range is no entry step: planning binds it as the port's own entry.
+/// Of width [`EntryIndex::IN_HANDLE`], it is entry `k` of the value the
+/// one cell holds (`$mi[2]`), a projection inside its math handle when it
+/// stands for an expression, else the cell itself as a sequence of one.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct EntryIndex {
     pub(crate) index: IndexPlan,
     pub(crate) width: u8,
+}
+
+impl EntryIndex {
+    /// The width of an entry inside the value one cell holds (ADR 0041,
+    /// decision 2: a dynamic sequence with no cap stays inside the math
+    /// handle, `Item(k)` a symbolic projection).
+    pub(crate) const IN_HANDLE: u8 = 0;
+
+    /// Whether it is an entry inside the value one cell holds.
+    pub(crate) fn in_handle(&self) -> bool {
+        self.width == Self::IN_HANDLE
+    }
 }
 
 /// A reference planned: the template levels up to where its first name is, the
@@ -147,6 +162,14 @@ pub(crate) struct RefPlan {
     /// The macro node the plan came from, or NONE for a plan the build
     /// made itself; what an error in resolving it is reported on.
     pub(crate) node: NodeId,
+}
+
+impl RefPlan {
+    /// Whether the plan names nothing (an unknown name or prop, ADR
+    /// 0046): an `extend` of it extends nothing (ADR 0073).
+    pub(crate) fn names_nothing(&self) -> bool {
+        matches!(self.steps[..], [Step::Nothing])
+    }
 }
 
 /// The port a reference plan names, resolved on the type the path
@@ -184,6 +207,20 @@ impl RefProp {
         } else {
             ty.resolve_prop(&self.name())
         }
+    }
+
+    /// Whether it is several cells that are its type's own value (a
+    /// point's `coords`, a math held as a point's `value`): a reference
+    /// to it presents as the referent (ADR 0024).
+    pub(crate) fn is_own_parts(&self) -> bool {
+        matches!(self.sel, crate::components::PropSel::Parts { .. })
+            && self.of.default_sel() == Some(self.sel)
+    }
+
+    /// Whether it is two cells that are a point (a circle's `center`, a
+    /// segment's `midpoint`).
+    pub(crate) fn is_pair(&self) -> bool {
+        matches!(self.sel, crate::components::PropSel::Parts { .. }) && self.sel.parts().len() == 2
     }
 
     /// Whether this is the table prop `name` (`value`, `expr`): for the

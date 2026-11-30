@@ -13,6 +13,8 @@ pub struct Compiled {
     /// The source's diagnostics, in node order: a fact about the source
     /// (ADR 0014), which the document shares ([`Loaded::diagnostics`](crate::document::Loaded::diagnostics)).
     pub(crate) diagnostics: Arc<Vec<crate::diagnostics::Diagnostic>>,
+    /// The style table of each scope, settled from the source (ADR 0084).
+    pub(crate) styles: Arc<crate::style::StyleTables>,
 }
 
 /// What a build reads: a source and the plans made from it, borrowed.
@@ -37,6 +39,10 @@ pub(crate) struct Plans {
     /// In a document with repeats, each symbolic math text's parse, made
     /// once. Empty in a document without repeats.
     pub(crate) sym_trees: HashMap<ExprId, OnceLock<std::result::Result<Tree<RefId>, String>>>,
+    /// How each reference inside symbolic math that names several cells
+    /// sits in its expression (ADR 0089), as the type pass settled it. A
+    /// reference not here names one cell.
+    pub(crate) leaf_shapes: HashMap<RefId, LeafShape>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,
@@ -56,6 +62,8 @@ pub(crate) struct Plans {
     /// For each node of `arena`, the first node structurally equal to it.
     /// Empty when the load does not share.
     pub(crate) expr_class: Vec<ExprId>,
+    /// The document's variant components and variants (ADR 0085).
+    pub(crate) variants: Arc<crate::compile::variants::Variants>,
 }
 
 impl Compiled {

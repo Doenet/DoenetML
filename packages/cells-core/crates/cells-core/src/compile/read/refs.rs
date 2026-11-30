@@ -86,6 +86,25 @@ impl<'a> SourceReader<'a> {
         last.map(|e| (self.template_up(t, plan.hops), e))
     }
 
+    /// The last `<label>` child of element `e` of template `t`, as written,
+    /// when its type has no prop named `label` (ADR 0075).
+    fn label_child(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let el = &self.outlined(t).elems[e.index()];
+        if el.component_type.prop_index("label").is_some() {
+            return None;
+        }
+        el.children.iter().rev().find_map(|ch| match *ch {
+            Child::Elem(k) => {
+                let node = self.outlined(t).elems[k.index()].node;
+                (node != NodeId::NONE
+                    && self.dast.kind(node) == NodeKind::Element
+                    && self.dast.str(node) == "label")
+                    .then_some(k)
+            }
+            _ => None,
+        })
+    }
+
     /// The element a plan names, if it is in template `t` itself (a path of
     /// names without indices, no prop).
     pub(in crate::compile) fn plan_elem_target(
@@ -426,6 +445,17 @@ impl<'a> SourceReader<'a> {
                         steps.push(Step::Elem(child));
                         at = At::Elem(child);
                     }
+                    // `$P.label` of a type with no `label` prop: its
+                    // `<label>` child, the last, a component of it (ADR
+                    // 0024, ADR 0075), read as any reference to one is.
+                    At::Elem(e)
+                        if let Some(label) = (!after_iface && name == "label")
+                            .then(|| self.label_child(cur_t, e))
+                            .flatten() =>
+                    {
+                        steps.push(Step::Elem(label));
+                        at = At::Elem(label);
+                    }
                     At::Elem(e) => {
                         let component_type = self.outlined(cur_t).elems[e.index()].component_type;
                         let component_type = match self.outlined(cur_t).elems[e.index()].body {
@@ -447,12 +477,22 @@ impl<'a> SourceReader<'a> {
                         // `$l.points[1]`, `$l.points[$k][2]`, `$l.points[2].y`:
                         // points of a list, by any index (ADR 0041). The prop is
                         // found once per type and spelling (`prop_sel`).
-                        let sel = ar.prop_sel(self.dast, component_type, names[i]);
+                        let written = self.outlined(cur_t).elems[e.index()].planned_as;
+                        let sel = ar
+                            .prop_sel(self.dast, component_type, names[i])
+                            .or_else(|| {
+                                component_type
+                                    .written_prop(written, self.dast.strings.get(names[i]).trim())
+                            });
                         let prop_of = |sel| RefProp::of(component_type, sel);
                         // `$l.numbers[k]`: an entry of a value list, its
-                        // count known only to the build (ADR 0041).
-                        if sel == Some(PropSel::At(PropAt::List))
-                            && component_type.list_width() == 1
+                        // count known only to the build (ADR 0041); or of
+                        // one of its named sequences, `$s.means[2]` (ADR
+                        // 0086).
+                        let named = matches!(sel, Some(PropSel::At(PropAt::Sequence(_))));
+                        if named
+                            || sel == Some(PropSel::At(PropAt::List))
+                                && component_type.list_width() == 1
                         {
                             let mut indices = d.part_indices(part);
                             if let Some(first) = indices.next() {
@@ -612,7 +652,35 @@ impl<'a> SourceReader<'a> {
                             };
                             break;
                         }
+                        // `$f.maxima[1][2]`, `$S.points[2]`: entries inside
+                        // the value a one-cell prop holds, entry then entry
+                        // (ADR 0041, decision 2: a sequence with no cap stays
+                        // inside the handle; a number is a sequence of one).
+                        if let Some(one @ PropSel::At(PropAt::Position(_))) = sel
+                            && d.part_indices(part).next().is_some()
+                        {
+                            if i + 1 != parts.len() {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            for expr in d.part_indices(part) {
+                                let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                                entries.push(EntryIndex {
+                                    index,
+                                    width: EntryIndex::IN_HANDLE,
+                                });
+                            }
+                            prop = Some(prop_of(one));
+                            break;
+                        }
                         if d.part_indices(part).next().is_some() {
+                            // An index on a prop the type lacks names
+                            // nothing, as the prop alone does (ADR 0046).
+                            if sel.is_none() {
+                                return Err(Error::UnknownProp {
+                                    name: self.elem_label(cur_t, e),
+                                    prop: component_type.canonical_prop(name).into(),
+                                });
+                            }
                             return Err(Error::PathTooDeep(display.to_string()));
                         }
                         // A prop name, or a coordinate of a point-valued prop
@@ -631,6 +699,20 @@ impl<'a> SourceReader<'a> {
                                 return Err(Error::PathTooDeep(display.to_string()));
                             }
                             prop = part_sel(j).map(prop_of);
+                            break;
+                        }
+                        // `$m.x2`, `$m.y`: an entry of the value a math
+                        // or a math input holds, by the current core's
+                        // names (ADR 0041).
+                        if sel.is_none()
+                            && let Some(hsel) = component_type.handle_sel()
+                            && let Some(k) = named_entry(name)
+                        {
+                            entries.push(EntryIndex {
+                                index: IndexPlan::constant(k),
+                                width: EntryIndex::IN_HANDLE,
+                            });
+                            prop = Some(prop_of(hsel));
                             break;
                         }
                         let Some(sel) = sel else {
@@ -655,6 +737,29 @@ impl<'a> SourceReader<'a> {
                 };
                 // `$p[2]`: a coordinate of a point (a `<math>` may be one).
                 let ek = self.outlined_elem(cur_t, e)?.component_type;
+                // `$m[2]`, `$m[1][2]`: an entry of the value a math or a
+                // math input holds, entry then entry, a projection inside
+                // its handle (ADR 0041, decisions 2 and 3).
+                if let Some(hsel) = ek.handle_sel()
+                    && (prop.is_none() || entries.last().is_some_and(EntryIndex::in_handle))
+                {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    // An index past what its written text has (D75).
+                    if prop.is_none()
+                        && let Some(n) = self.written_entries(cur_t, e)
+                    {
+                        self.entry_proven(&index, n, cur_t, e, display)?;
+                    }
+                    entries.push(EntryIndex {
+                        index,
+                        width: EntryIndex::IN_HANDLE,
+                    });
+                    prop = Some(RefProp::of(ek, hsel));
+                    continue;
+                }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
@@ -674,12 +779,17 @@ impl<'a> SourceReader<'a> {
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
                     let parts_of = dsel.parts();
+                    // As many entries as its text has (a math held as a
+                    // tuple), else its parts (a point's two): a literal
+                    // past them can never give anything (D75).
+                    let n = self.written_entries(cur_t, e).unwrap_or(parts_of.len());
+                    self.entry_proven(&index, n, cur_t, e, display)?;
                     // A literal in range is that coordinate; any other
                     // index is an entry of them, the missing value when it
                     // names none (ADR 0041).
                     prop = Some(RefProp::of(
                         ek,
-                        match index.entry_in(parts_of.len()) {
+                        match index.entry_in(n) {
                             Some(k) => PropSel::At(PropAt::Position(parts_of[k - 1] as usize)),
                             None => {
                                 entries.push(EntryIndex { index, width: 1 });
@@ -1018,6 +1128,62 @@ impl<'a> SourceReader<'a> {
     /// of the first branch that has it, which stands for every branch while
     /// the rest of the path is planned (the interface check makes their
     /// types equal).
+    /// How many entries the value of element `e` of template `t` has, when
+    /// its written text proves it (ADR 0076 §9, a refinement): a `<math>`
+    /// written as a parenthesized tuple has its entries, one written with
+    /// no brackets or top-level commas none. `None` where the text does
+    /// not tell: a reference in it, a bracketed value, any other type.
+    pub(in crate::compile) fn written_entries(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let el = self.elem(t, e);
+        if el.node == NodeId::NONE
+            || !matches!(el.planned_as.def().settle, Some(Settle::FromMathText(_)))
+        {
+            return None;
+        }
+        let mt = self.math_text(self.dast.children(el.node)).ok()?;
+        if !mt.macros.is_empty() {
+            return None;
+        }
+        let toks = mt.tokens();
+        if let Some(entries) = expr::tuple_entries(toks) {
+            return Some(entries.len());
+        }
+        let bracketed = toks
+            .iter()
+            .any(|t| t.opens() || t.closes() || *t == Token::Comma);
+        (!bracketed).then_some(0)
+    }
+
+    /// An error when `index` is a literal past the `n` entries the
+    /// DoenetML proves element `e` has: the reference can never give
+    /// anything (D75). A computed index may name one when it runs.
+    fn entry_proven(
+        &self,
+        index: &IndexPlan,
+        n: usize,
+        t: TemplateId,
+        e: ElemId,
+        display: impl std::fmt::Display,
+    ) -> Result<()> {
+        let Some(entry) = index.constant_value() else {
+            return Ok(());
+        };
+        if index.entry_in(n).is_some() {
+            return Ok(());
+        }
+        let has = match n {
+            0 => "has no entries".to_string(),
+            1 => "has 1 entry".to_string(),
+            n => format!("has {n} entries"),
+        };
+        Err(Error::NoEntry {
+            display: display.to_string(),
+            entry,
+            referent: format!("${}", self.elem_label(t, e)),
+            has,
+        })
+    }
+
     pub(in crate::compile) fn iface_step(
         &self,
         cid: ChoiceId,
@@ -1056,6 +1222,21 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::NotIndexable(_)
             | Error::PathTooDeep(_)
     )
+}
+
+/// The entry the current core's name for one names (`x`, `y`, `z`; `x1`,
+/// `x2`, ...): its number, 1-based.
+fn named_entry(name: &str) -> Option<i64> {
+    match name {
+        "x" => Some(1),
+        "y" => Some(2),
+        "z" => Some(3),
+        _ => name
+            .strip_prefix('x')?
+            .parse::<i64>()
+            .ok()
+            .filter(|&k| k >= 1),
+    }
 }
 
 #[cfg(test)]

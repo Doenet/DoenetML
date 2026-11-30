@@ -353,6 +353,51 @@ impl Record {
         self
     }
 
+    /// The record with attribute `i` (its position among the type's
+    /// declarations) given `value` where the element wrote none: an extend
+    /// of a prop read as that attribute (ADR 0073).
+    pub(crate) fn given_attr(mut self, i: usize, value: AttrValue) -> Record {
+        if self.values.len() <= i {
+            self.values.resize(i + 1, AttrValue::Absent);
+            self.own.resize(i + 1, false);
+        }
+        if matches!(self.values[i], AttrValue::Absent) {
+            self.values[i] = value;
+        }
+        self
+    }
+
+    /// The record with reference `p` as its one child where the element
+    /// wrote no content, read as a type that reads its children as a list
+    /// (`List`) or as a value (`Value`) reads one: an extend of a prop
+    /// read as the children (ADR 0073). None for a type that reads them
+    /// otherwise.
+    pub(crate) fn given_child_reference(mut self, p: RefId, kind: ChildrenKind) -> Option<Record> {
+        if !matches!(self.children.content, Content::Absent) {
+            return Some(self);
+        }
+        self.children.content = match kind {
+            ChildrenKind::List => Content::List(vec![ListPiece::Reference(p)]),
+            ChildrenKind::Value => Content::Value(ValueChildren {
+                nodes: Box::new([]),
+                value: ChildValue::Reference(p),
+                element: None,
+                references: 1,
+            }),
+            _ => return None,
+        };
+        Some(self)
+    }
+
+    /// The record with `pieces` as its children, read as a list's, where
+    /// the element wrote no content (ADR 0073).
+    pub(crate) fn given_children(mut self, pieces: Vec<ListPiece>) -> Record {
+        if matches!(self.children.content, Content::Absent) {
+            self.children.content = Content::List(pieces);
+        }
+        self
+    }
+
     /// Every reference and math text the record holds rewritten, for a
     /// record read from another template.
     pub(in crate::compile) fn rebase(&mut self, rw: &mut Rebaser<'_, '_>) {
@@ -416,6 +461,10 @@ fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
             Flow::Math(id) | Flow::MathHandle(id, _) | Flow::MathValue(id) | Flow::SymExpr(id, _),
         ) => rw.expr(id),
         Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))) => rw.reference(p),
+        Source::Leaf(Leaf::Scope(ScopeConst::SeedEntry(p, q))) => {
+            rw.reference(p);
+            rw.reference(q);
+        }
         _ => {}
     }
 }
@@ -450,6 +499,12 @@ impl Reader<'_> {
             name_scope: scope,
             ..
         } = self.outlined(t).elems[e.index()];
+        // The `<choiceInput>` an answer's `<choice>`s are sugar for reads
+        // the answer's attributes and children as its own (ADR 0088).
+        if node == NodeId::NONE && planned_as.plays(Role::ImplicitChoiceInput) {
+            let answer = self.outlined(t).elems[scope.index()].node;
+            return self.parse_node_record(ar, t, scope, answer, planned_as);
+        }
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
             return Ok(Record {
@@ -862,6 +917,35 @@ impl Reader<'_> {
         })
     }
 
+    /// `source`, a reference given to attribute `decl`, where its type fits
+    /// what the attribute wants; else the missing value, with a type-mix
+    /// warning where it is written (D47, ADR 0076 §4): `hide="$n"` of a
+    /// number.
+    fn fitted(&self, ar: &mut Arenas, t: TemplateId, decl: &AttrDecl, source: Source) -> Source {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
+        let Typed::Is(have) = self.ref_type(ar, t, p) else {
+            return source;
+        };
+        if decl.kind.wants_alone().fit(have) != Some(crate::components::Fit::Mismatch) {
+            return source;
+        }
+        let node = ar.refs[p.index()].node;
+        let shown = self.dast.macro_display(node);
+        let test = if have.allows(ValueKind::Text) {
+            format!("${shown} = true")
+        } else {
+            format!("${shown} != 0")
+        };
+        let message = format!(
+            "`${shown}` is {}, not true or false, and '{}' wants true or false. To test it, write a comparison such as `{test}`",
+            have.described(),
+            decl.name
+        );
+        ar.type_mix(node, &message)
+    }
+
     /// Attribute `decl` of `node`, planned from `scope`.
     fn parse_attr(
         &self,
@@ -928,8 +1012,11 @@ impl Reader<'_> {
                 AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)
             }
             AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
-                // A reference is bound.
-                Some(_) => self.plan_scalar(ar, t, scope, d.attr_children(a))?,
+                // A reference is bound, where it fits (ADR 0076 §4).
+                Some(_) => {
+                    let source = self.plan_scalar(ar, t, scope, d.attr_children(a))?;
+                    self.fitted(ar, t, decl, source)
+                }
                 // A literal: a bare attribute is true.
                 None => Source::given(if self.attr_flag(node, decl.name) {
                     1.0

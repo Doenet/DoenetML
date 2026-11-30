@@ -52,6 +52,13 @@ spec! {
         expect { "a.number" = 1, "b.number" = 2, "c.number" = 3 }
     }
 
+    case "a tabular's columns are presentation around its cells" {
+        doenet r#"<tabular><col width="40%" halign="end"/><col/>
+                    <row><cell><number name="n">2</number></cell><cell><number name="m">$n+1</number></cell></row>
+                  </tabular>"#;
+        expect { "n.value" = 2, "m.value" = 3 }
+    }
+
     case "a graph's axis labels load" {
         doenet r#"<graph name="g" xmin="-3"><xLabel>x</xLabel><yLabel><m>y</m></yLabel>
                     <point name="P">(1,2)</point></graph>"#;

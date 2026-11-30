@@ -41,7 +41,7 @@ pub(crate) enum Body {
     Repeat {
         template: TemplateId,
     },
-    /// A `<collect>` or `<polyline>`, of the type it collects.
+    /// A `<collect>`, of the type it collects.
     Collect {
         component_type: ComponentType,
     },
@@ -188,7 +188,7 @@ impl ElemPlan {
     pub(crate) const NONE: ElemPlan = ElemPlan {
         props: Vec::new(),
         list: ListLen::None,
-        hold: Hold::Off,
+        hold: Hold(Vec::new()),
         from: None,
         extend: None,
         links: Vec::new(),

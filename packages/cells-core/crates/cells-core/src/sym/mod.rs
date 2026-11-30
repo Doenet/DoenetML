@@ -4,9 +4,14 @@
 //! [`Tree`] enters the engine through [`Engine::import`]. A compiled curve
 //! tape samples a constant-shape expression without the engine.
 
+pub(crate) mod brent;
 pub(crate) mod compare;
 pub(crate) mod display;
 pub(crate) mod engine;
+pub(crate) mod extrema;
+pub(crate) mod interpolate;
+pub(crate) mod linear;
+pub(crate) mod parse_opts;
 pub(crate) mod subset;
 pub(crate) mod tape;
 pub(crate) mod tree;
@@ -14,6 +19,7 @@ pub(crate) mod tree;
 pub use compare::CompareOpts;
 pub use display::Display;
 pub use engine::Engine;
+pub use parse_opts::ParseOpts;
 pub use subset::SubsetPart;
 pub use tree::{Leaf, Shape, Tree};
 

@@ -4,6 +4,8 @@
 use crate::sym::{Engine, Handle};
 
 use crate::index::CellIdx;
+pub mod constrain;
+pub(crate) mod dists;
 mod instr;
 mod ops;
 mod range;
@@ -12,17 +14,22 @@ mod scalar;
 pub mod texts;
 mod vector;
 
+pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, Instr, InstrIdx, MemoIdx, OperandIdx, Operands, PIECE_CELLS,
-    Post, SAMPLES, SymEntry, SymIdx, SymKind, TapeIdx, VecIdx, in_domain,
+    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
+    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, SymEntry, SymIdx, SymKind, TapeIdx, VecIdx,
+    in_domain, substitute_post,
 };
 pub use range::Range;
+pub(crate) use scalar::math_pow;
 pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
 pub use texts::Texts;
+pub use vector::Statistic;
+pub(crate) use vector::forced_draw;
 pub use vector::{
-    Dist, MAX_PRIME, MAX_PRIME_SPAN, MAX_VEC_IN, Order, PairBy, Pivot, Produced, Reduction, Reflex,
-    RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between, sequence_count,
-    sequence_index,
+    Avoid, Dist, Figure, MAX_PRIME, MAX_PRIME_SPAN, MAX_VEC_IN, Order, PairBy, Pivot, Produced,
+    Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,
+    sequence_count, sequence_index,
 };
 pub use vector::{MAX_SEQUENCE, sequence_parameters, sequence_values};
 
@@ -358,8 +365,18 @@ impl Program {
             let SymEntry { kind, memo } = self.syms[s.index()];
             self.step_sym(kind, start, n as usize, memo, sym, ins.out, cells, changed);
         } else if let Op::Vec(..) = ins.op {
-            let mut buf = [0.0f64; 16];
+            let mut small = [0.0f64; 16];
             let n = ins.op.n_out();
+            // A capped list of many points (an intersection's), a draw of
+            // many values and a shuffle of many operands write more; they
+            // take the heap.
+            let mut large = Vec::new();
+            let buf: &mut [f64] = if n <= small.len() {
+                &mut small
+            } else {
+                large.resize(n, 0.0);
+                &mut large
+            };
             ins.op
                 .eval_vec(cells, &self.operands, &self.vecs, &mut buf[..n]);
             match changed {
@@ -583,6 +600,59 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => 0.0,
             }
         }
+        SymKind::Entry => {
+            out[0] = handle(v(0))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::Count => out[0] = handle(v(0)).map_or(1.0, |h| engine.count(h) as f64),
+        SymKind::ListItem => {
+            out[0] = handle(v(0))
+                .and_then(|h| engine.list_item(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
+        // The missing value has no entries; a NaN that is no handle is
+        // one, as a number is (ADR 0063).
+        SymKind::ListCount => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.list_count(h) as f64,
+                None if is_missing(v(0)) => 0.0,
+                None => 1.0,
+            }
+        }
+        SymKind::Extrema { max, of } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
+            out[0] = engine.extrema_value(&found).to_value();
+        }
+        SymKind::Interpolate { n } => {
+            use crate::sym::interpolate::{Given, given_by};
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let given: Vec<Given> = vals[3..]
+                .chunks_exact(INTERPOLATE_POINT_CELLS)
+                .take(n as usize)
+                .map(|p| {
+                    let (kind, has_x, has_y, has_slope) = given_by(p[0]);
+                    let at = |v: f64, has: bool| has.then_some(v);
+                    Given {
+                        kind,
+                        x: at(p[1], has_x),
+                        y: at(p[2], has_y),
+                        slope: at(p[3], has_slope),
+                    }
+                })
+                .collect();
+            match handle(vals[2]).and_then(|v| engine.symbol(v)) {
+                Some(var) => engine.interpolate(&given, vals[0], vals[1], &var, out),
+                None => out.fill(f64::NAN),
+            }
+        }
+        SymKind::MergeExtrema => {
+            out[0] = match (handle(v(0)), handle(v(1))) {
+                (Some(a), Some(b)) => engine.merge_extrema(a, b).to_value(),
+                _ => f64::NAN,
+            }
+        }
         SymKind::Compare { opts } => {
             out[0] = match (handle(v(0)), handle(v(1))) {
                 (Some(a), Some(b)) => engine.compare(a, b, opts),
@@ -602,8 +672,33 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => f64::NAN,
             }
         }
+        SymKind::Grid => {
+            let size = |x: f64| {
+                if x.is_finite() && x >= 0.0 {
+                    x as u32
+                } else {
+                    0
+                }
+            };
+            let entries: Vec<f64> = inputs[2..].iter().map(|c| cells[c.index()]).collect();
+            out[0] = engine.grid(size(v(0)), size(v(1)), &entries).to_value();
+        }
+        SymKind::MatrixSize { cols } => {
+            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
+            out[0] = f64::from(if cols { c } else { r });
+        }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
-        SymKind::Join { .. } | SymKind::Order { .. } => unreachable!("text runs in step_sym"),
+        SymKind::Join { .. }
+        | SymKind::JoinWith { .. }
+        | SymKind::Order { .. }
+        | SymKind::Tally { .. }
+        | SymKind::TallyDistinct { .. }
+        | SymKind::TextEquals { .. }
+        | SymKind::TextNumber
+        | SymKind::Letters
+        | SymKind::LetterNumber => {
+            unreachable!("text runs in step_sym")
+        }
         SymKind::SampleQuadratic => {
             let (a, b, c, lo, hi) = (v(0), v(1), v(2), v(3), v(4));
             if lo.is_finite() && hi.is_finite() {
@@ -634,6 +729,30 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::SampleBezier { coord, uniform } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             sample_bezier(&vals, coord as usize, uniform, out);
+        }
+        SymKind::SubstituteFunction { .. } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = eval_function_at(
+                engine,
+                vals[0] == 1.0,
+                substitute_post(vals[1]),
+                &vals[2..6],
+                [vals[6], vals[7], vals[8]],
+                &vals[9..],
+            )
+            .to_value();
+        }
+        SymKind::LineCoeffs => {
+            let var = |k| handle(v(k)).and_then(|h| engine.symbol(h));
+            let coeffs = match (handle(v(0)), var(1), var(2)) {
+                (Some(h), Some(vx), Some(vy)) => engine.line_coeffs(h, &vx, &vy),
+                _ => None,
+            };
+            out[..3].copy_from_slice(&coeffs.unwrap_or([f64::NAN; 3]));
+        }
+        SymKind::Pack { .. } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = engine.pack(&vals).to_value();
         }
         SymKind::DerivativeBy => {
             out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
@@ -670,7 +789,12 @@ fn run_text(
     use texts::{KIND_MATH, KIND_TEXT, kind_at};
     let v = |k: usize| cells[inputs[k].index()];
     match kind {
-        SymKind::Join { n, kinds, booleans } => {
+        SymKind::Join { .. } | SymKind::JoinWith { .. } => {
+            let (n, kinds, booleans, sep) = match kind {
+                SymKind::Join { n, kinds, booleans } => (n, kinds, booleans, ", "),
+                SymKind::JoinWith { n, kinds, sep } => (n, kinds, false, sep.as_str()),
+                _ => unreachable!(),
+            };
             if n == 0 {
                 out[0] = MISSING;
                 return;
@@ -678,7 +802,7 @@ fn run_text(
             let mut joined = String::new();
             for i in 0..n as usize {
                 if i > 0 {
-                    joined.push_str(", ");
+                    joined.push_str(sep);
                 }
                 let x = v(i);
                 if is_missing(x) {
@@ -738,6 +862,58 @@ fn run_text(
                 *o = (k + 1) as f64;
             }
         }
+        SymKind::Tally { n, k, kinds } => {
+            let (n, k) = (n as usize, k as usize);
+            let t = texts.as_deref();
+            let keys: Vec<Option<texts::TallyKey>> = (0..n + k)
+                .map(|i| texts::tally_key(&mut *engine, t, kind_at(kinds, i), v(i)))
+                .collect();
+            let (values, categories) = keys.split_at(n);
+            for (o, c) in out.iter_mut().zip(categories) {
+                *o = match c {
+                    None => 0.0,
+                    Some(c) => values.iter().flatten().filter(|x| x.equals(c)).count() as f64,
+                };
+            }
+        }
+        SymKind::TallyDistinct { n, kinds } => {
+            let n = n as usize;
+            let t = texts.as_deref();
+            let keys: Vec<Option<texts::TallyKey>> = (0..n)
+                .map(|i| texts::tally_key(&mut *engine, t, kind_at(kinds, i), v(i)))
+                .collect();
+            texts::tally_distinct(&keys, out);
+        }
+        SymKind::TextEquals { case_insensitive } => {
+            let t = texts.as_deref();
+            let [a, b] = [0, 1].map(|i| {
+                let x = v(i);
+                let text = if is_missing(x) {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                };
+                texts::answer_text(text, case_insensitive)
+            });
+            out[0] = if a == b { 1.0 } else { 0.0 };
+        }
+        SymKind::TextNumber => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            out[0] = text.trim().parse::<f64>().unwrap_or(f64::NAN);
+        }
+        SymKind::Letters => {
+            let (n, lowercase) = (v(0), v(1) == 1.0);
+            out[0] = match texts {
+                Some(t) if n >= 1.0 && n.fract() == 0.0 && n < 1e15 => {
+                    t.intern(&texts::letters(n as u64, lowercase))
+                }
+                _ => MISSING,
+            };
+        }
+        SymKind::LetterNumber => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            out[0] = texts::letters_number(text).unwrap_or(f64::NAN);
+        }
         _ => unreachable!("not a text operation"),
     }
 }
@@ -769,7 +945,13 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
         };
         let at: Vec<f64> = taken.iter().map(|&i| xs[i]).collect();
         let mut ys = vec![f64::NAN; at.len()];
-        if at.len() == 1 {
+        if let Some(spline) = spline_pieces(engine, h, piece[1]) {
+            // An interpolated function's pieces as one value (ADR 0061):
+            // its pieces, each in the piece's variable.
+            let mut g = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+            g.extend(spline);
+            eval_function(engine, &g, &at, &mut ys);
+        } else if at.len() == 1 {
             ys[0] = engine.evaluate(h, Some((&var, at[0])));
         } else if !at.is_empty() {
             engine.evaluate_many(h, &var, &at, &mut ys);
@@ -777,6 +959,109 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
         for (&i, y) in taken.iter().zip(ys) {
             out[i] = y;
         }
+    }
+}
+
+/// The pieces an interpolated function's `pieces` value `h` holds (ADR
+/// 0061: a list of tuples, each a piece's expression and its domain's
+/// endpoints and closedness), as [`eval_function`] reads pieces, each in
+/// the variable the math cell `var` holds; `None` when `h` is no such
+/// list.
+pub(crate) fn spline_pieces(engine: &mut Engine, h: Handle, var: f64) -> Option<Vec<f64>> {
+    use math_expressions::{Expr, MathConst, expr::SeqKind};
+    let Expr::Seq(SeqKind::List, list) = engine.expr(h) else {
+        return None;
+    };
+    let list = list.clone();
+    let number = |e: &Expr| match e {
+        Expr::Num(n) => n.to_f64(),
+        Expr::Const(MathConst::Inf) => f64::INFINITY,
+        Expr::Const(MathConst::NegInf) => f64::NEG_INFINITY,
+        _ => f64::NAN,
+    };
+    let mut f = Vec::with_capacity(list.len() * PIECE_CELLS);
+    for piece in &list {
+        let Expr::Seq(SeqKind::Tuple, parts) = piece else {
+            return None;
+        };
+        let [e, rest @ ..] = &parts[..] else {
+            return None;
+        };
+        if rest.len() != PIECE_CELLS - 2 {
+            return None;
+        }
+        f.push(engine.store(e.clone()).to_value());
+        f.push(var);
+        f.extend(rest.iter().map(number));
+    }
+    Some(f)
+}
+
+/// The function whose domains, expression and variables are the math
+/// cells `f` at the math cells `inputs` (ADR 0081), as
+/// [`SymKind::SubstituteFunction`] computes it: symbolically, `post`
+/// applied, or numerically; `domain` the one variable's where `f` holds
+/// none.
+pub fn eval_function_at(
+    engine: &mut Engine,
+    symbolic: bool,
+    post: Post,
+    domain: &[f64],
+    [domains, expr, vars]: [f64; 3],
+    inputs: &[f64],
+) -> Handle {
+    let blank = engine.blank();
+    // No formula (a derivative of an interpolated function): no number,
+    // as the current core's numeric counterpart gives.
+    let Some(e) = handle(expr) else {
+        return engine.num(f64::NAN);
+    };
+    let Some(names) = handle(vars).and_then(|v| engine.symbols(v)) else {
+        return blank;
+    };
+    let Some(mut xs) = inputs
+        .iter()
+        .map(|&x| handle(x))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return blank;
+    };
+    // One input with entries is spread over the variables, as the current
+    // core spreads a vector: for a function of one variable, too many.
+    if let [x] = xs[..]
+        && let Some(entries) = engine.entries(x)
+    {
+        xs = entries;
+    }
+    if xs.len() != names.len() || xs.iter().any(|&x| engine.is_blank(x)) {
+        return blank;
+    }
+    let values: Vec<f64> = xs.iter().map(|&x| engine.evaluate(x, None)).collect();
+    // Outside a domain where every input is a number, as the current
+    // core checks one.
+    let domains = match handle(domains) {
+        Some(d) => engine.numbers(d),
+        None => Some(domain.to_vec()),
+    }
+    .filter(|d| d.len() == DOMAIN_CELLS * values.len());
+    if let Some(domains) = domains
+        && values.iter().all(|v| !v.is_nan())
+        && values
+            .iter()
+            .zip(domains.chunks_exact(DOMAIN_CELLS))
+            .any(|(&v, d)| !in_domain(v, d, false))
+    {
+        return if symbolic {
+            blank
+        } else {
+            engine.num(f64::NAN)
+        };
+    }
+    if symbolic {
+        let h = engine.substitute_all(e, &names, &xs);
+        post.apply(engine, h)
+    } else {
+        engine.evaluate_all(e, &names, &values)
     }
 }
 

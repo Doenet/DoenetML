@@ -3,6 +3,7 @@
 
 use super::Outlining;
 use crate::compile::*;
+use crate::components::types::ExtendAs;
 
 /// Outlining, extends and container copies: every `extend`'s reference, and
 /// container copies' clones, made once every name is in the table. Plans
@@ -86,6 +87,11 @@ impl Outlining<'_> {
         // `<graph extend="$x.prop"/>` is no container copy: planning refuses
         // it as an extend of a prop.
         if self.ar.refs[p.index()].prop.is_some() {
+            return Ok(());
+        }
+        // An extend that names nothing (warned where it is written) has
+        // nothing to clone: the copy is its own children (ADR 0073).
+        if self.ar.refs[p.index()].names_nothing() {
             return Ok(());
         }
         let r = self
@@ -195,26 +201,92 @@ impl Outlining<'_> {
             text: self.rd().attr_text(a).unwrap_or_default(),
         })?;
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m)?;
-        // `<math extend="$n"/>`, `<mathInput extend="$m"/>`: an extend
-        // across related types is the referent's value as the element's
-        // type (REF-5, ADR 0025), so it is the extend of its default prop,
-        // decided here from the types outlining settled. An unrelated pair
-        // is left to the build, which refuses it once both types are
-        // known. A container copy names its referent itself.
+        // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
+        // extend is a place that wants its own type (ADR 0076 §4), and what
+        // the referent is there is the typing stage's fit, decided here
+        // from the types outlining settled: the extend of the prop it
+        // reads, an error where no chain connects them, or a pair left to
+        // the build (a copy). A container copy names its referent itself.
         let component_type = self.outlined(t).elems[e.index()].component_type;
+        // A group of one stands in as its one component (§5): the extend
+        // is of it.
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
-            && let Ok(Some(rt)) = self.rd().ref_target_type(&self.ar, t, p)
-            && rt != component_type
+            && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
+            && let Some(one) = self.rd().stands_in_element(rt_t, re)
+            && let Some(Step::Elem(last)) = self.ar.ref_mut(p).steps.last_mut()
+            && *last == re
         {
-            // `<boolean extend="$bi"/>` reads `bi`'s `value`, and `<math
-            // extend="$n"/>` `n`'s default prop: here, not in a planner.
-            if let Some(dp) = ComponentType::extend_reads(rt, component_type) {
-                let named = self.rd().prop_named(&self.ar, t, p, dp)?;
-                let r = self.ar.ref_mut(p);
-                r.prop = named;
-                let base = std::mem::replace(&mut r.display, RefDisplay::Written);
-                r.display = RefDisplay::Prop(Box::new(base), dp);
+            *last = one;
+        }
+        if !component_type.container()
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
+        {
+            let referent = self.rd().dast.macro_display(m);
+            // To an author a `<math>` outlining settled as a point or a
+            // tuple is a math (ADR 0064 §1): judged, and named, as one.
+            let settles =
+                |ty: ComponentType| matches!(ty.def().settle, Some(Settle::FromMathText(_)));
+            let written = match at {
+                Some((rt_t, re)) if settles(self.outlined(rt_t).elems[re.index()].planned_as) => {
+                    self.outlined(rt_t).elems[re.index()].planned_as
+                }
+                _ => rt,
+            };
+            let planned_as = self.outlined(t).elems[e.index()].planned_as;
+            // A math of that math takes it as it is bound (ADR 0023): its
+            // point's or tuple's cells.
+            if rt != component_type && written == planned_as && settles(planned_as) {
+                self.outlined_mut(t).elems[e.index()].component_type = rt;
+                self.outlined_mut(t).elems[e.index()].extend = Some(p);
+                return Ok(Some(p));
+            }
+            // The same representation is a copy, whatever it is to an
+            // author.
+            let from = if rt == component_type { rt } else { written };
+            let mut decided = crate::components::types::extend_as(from, component_type, &referent);
+            // A conversion of the math the build cannot make may be one of
+            // the point it holds (`<vector extend="$m"/>`).
+            if decided == ExtendAs::NotBuilt && from != rt {
+                let held = crate::components::types::extend_as(rt, component_type, &referent);
+                if matches!(held, ExtendAs::Prop(_) | ExtendAs::Copy) {
+                    decided = held;
+                }
+            }
+            let rt = written;
+            match decided {
+                ExtendAs::Copy => {}
+                ExtendAs::Prop(dp) => {
+                    let named = self.rd().prop_named(&self.ar, t, p, dp)?;
+                    let r = self.ar.ref_mut(p);
+                    r.prop = named;
+                    let base = std::mem::replace(&mut r.display, RefDisplay::Written);
+                    r.display = RefDisplay::Prop(Box::new(base), dp);
+                }
+                ExtendAs::NotBuilt => {
+                    return Err(Error::ExtendTypeMismatch {
+                        referent,
+                        referent_type: rt.tag().into(),
+                        component_type: component_type.tag().into(),
+                    });
+                }
+                // An input is not the value it would hold (REF-5, D26).
+                ExtendAs::InputFromValue => {
+                    return Err(Error::InputFromValue {
+                        referent,
+                        referent_type: rt.tag().into(),
+                        component_type: component_type.tag().into(),
+                    });
+                }
+                ExtendAs::NotA(hint) => {
+                    return Err(Error::ExtendNotA {
+                        referent,
+                        referent_type: rt.tag().into(),
+                        component_type: component_type.tag().into(),
+                        hint: hint.map(|h| format!(". {h}")).unwrap_or_default(),
+                    });
+                }
             }
         }
         self.outlined_mut(t).elems[e.index()].extend = Some(p);

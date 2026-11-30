@@ -31,11 +31,18 @@ macro_rules! containers {
     )*};
 }
 
+pub(crate) mod image;
 pub(crate) mod layout;
 pub(crate) mod markup;
+pub(crate) mod media;
 pub mod section;
+pub(crate) mod video;
 
 pub(crate) mod blocks;
+pub(crate) mod cascade;
+pub mod graph;
+pub(crate) mod label;
+pub(crate) mod style;
 
 pub use section::SECTION_TAGS;
 
@@ -47,6 +54,7 @@ pub mod document {
         /// The root. `creditAchieved` and `percentCreditAchieved` are
         /// aggregates over the scored items.
         tags: ["document"],
+        flags: [style_scope],
         roles: [Root],
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
@@ -61,39 +69,15 @@ pub mod document {
     pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
-/// `<graph>`: the container shapes are drawn in, and its visible ranges.
-pub mod graph {
-    use super::*;
-
-    component! {
-        /// `<graph>`: its x and y range.
-        tags: ["graph"],
-        flags: [container],
-        encloses: Graph(xmin, xmax, ymin, ymax),
-        needs: Description,
-        props {
-            // Pan and zoom request all four.
-            xmin: attr(-10.0) { interactive, rendered },
-            xmax: attr(10.0) { interactive, rendered },
-            ymin: attr(-10.0) { interactive, rendered },
-            ymax: attr(10.0) { interactive, rendered },
-        }
-        planner: Props,
-    }
-
-    /// The position of `xmin`: the left edge of the visible x-range.
-    pub const XMIN: usize = Props::AT.xmin;
-    /// The position of `xmax`: the right edge of the visible x-range.
-    pub const XMAX: usize = Props::AT.xmax;
-    /// The position of `ymin`: the bottom of the visible y-range.
-    pub const YMIN: usize = Props::AT.ymin;
-    /// The position of `ymax`: the top of the visible y-range.
-    pub const YMAX: usize = Props::AT.ymax;
-}
-
 containers! {
-    /// `<p>`: a rendered container with no props of its own.
-    p: ["p"];
+    /// `<p>`: a rendered container; `hide` is its only prop, planned as a
+    /// display setting is (ADR 0071).
+    p: ["p"] {
+        list_item: Baseline,
+        props {
+            hide: display,
+        }
+    };
 
     /// `<shortDescription>`: the accessible description of its parent (a
     /// graph, an input); text, not rendered in place.
@@ -110,7 +94,7 @@ pub(crate) mod error {
         /// document: no props; its DAST node names its diagnostic. Made by
         /// the build, never by a tag.
         tags: ["_error"],
-        flags: [internal, owned],
+        flags: [internal, owned, bare],
         roles: [Refused],
     }
 }
@@ -125,14 +109,14 @@ containers! {
     };
 
     /// `<setup>`: an unrendered container.
-    setup: ["setup"] {
+    setup: ["setup"] with [style_holder] {
         renders: Never,
         scored: Skip,
     };
 
     /// `<group>`: a rendered container with no props of its own. The
-    /// prototype renders `<label>` the same way.
-    group: ["group", "label"] {
+    /// prototype renders `<label>` (`label.rs`) the same way.
+    group: ["group"] {
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.
         rewrite { rendered: ConditionalContent }
@@ -172,7 +156,9 @@ pub mod sticky_group {
 
 containers! {
     /// `<title>`: the heading of the document or of the section it sits in.
-    title: ["title"];
+    title: ["title"] {
+        list_item: Title,
+    };
 
     /// `<ref to="...">`: a link around its content. The renderer reads
     /// `to`.
@@ -181,15 +167,22 @@ containers! {
     };
 
     /// `<ul>`.
-    list: ["ul"];
+    list: ["ul"] {
+        // The marker the renderer draws (`<ol>` shares the definition).
+        presentation { marker }
+    };
 
     /// `<li>`.
-    list_item: ["li"];
+    list_item: ["li"] {
+        list_item: Item,
+    };
 
     /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
     /// shows the referent's value.
     inline_math: ["m"] {
         props {
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
             ..anchor
         }
     };
@@ -197,6 +190,8 @@ containers! {
     /// `<md>` and `<me>`: displayed math notation, one line per `<mrow>`.
     display_math: ["md", "me"] {
         props {
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
             ..anchor
         }
     };
@@ -208,28 +203,44 @@ containers! {
 pub(crate) mod aside;
 
 containers! {
-    /// `<sideBySide>`: its children in columns, `widths` wide.
+    /// `<sideBySide>`: its children in columns, `widths` wide, between
+    /// `margins`, aligned by `valigns`: presentation the renderer resolves
+    /// from the attributes as written (ADR 0089), with an `<sbsGroup>`'s.
     side_by_side: ["sideBySide"] {
-        presentation { widths }
+        list_item: Panels,
+        presentation { width, widths, margins, valign, valigns }
     };
 
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
 
-    /// `<tabular>`: a table of `<row>`s.
-    tabular: ["tabular"];
+    /// `<tabular>`: a table of `<row>`s, after its `<col>`s. Its size,
+    /// alignment and borders are presentation, as written (ADR 0089); a
+    /// cell's alignment and borders fall back on its row's, its column's
+    /// and the tabular's.
+    tabular: ["tabular"] {
+        list_item: Top,
+        presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
+    };
 
     /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
     /// values and does not edit them.
     spreadsheet: ["spreadsheet"] {
+        list_item: Top,
         presentation { height }
     };
 
-    /// `<row>` of a tabular or spreadsheet.
-    row: ["row"];
+    /// `<row>` of a tabular or spreadsheet: its alignment and borders, and
+    /// whether it is a header, are presentation, as written (ADR 0089).
+    row: ["row"] {
+        presentation { header, halign, valign, startBorder, bottomBorder }
+    };
 
-    /// `<cell>` of a row.
-    cell: ["cell"];
+    /// `<cell>` of a row: its alignment, borders and span are
+    /// presentation, as written (ADR 0089).
+    cell: ["cell"] {
+        presentation { halign, bottomBorder, endBorder, colSpan }
+    };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.

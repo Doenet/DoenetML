@@ -41,9 +41,9 @@ impl<'c> Builder<'c> {
         }
         let parsed;
         let tree = if let Some(cached) = compiled.plans.sym_trees.get(&expr) {
-            cached.get_or_init(|| self.engine.parse_tree(&text()))
+            cached.get_or_init(|| sym.parse_tree(compiled.dast, self.engine))
         } else {
-            parsed = self.engine.parse_tree(&text());
+            parsed = sym.parse_tree(compiled.dast, self.engine);
             &parsed
         };
         let tree = match tree {
@@ -51,7 +51,7 @@ impl<'c> Builder<'c> {
             // A relation, tuple or multi-argument function with no cell
             // leaves is a constant expression all the same (a `<boolean>`
             // comparing `(a, b)` with `(a, b)`).
-            Err(reason) => match self.engine.parse_constant(&text()) {
+            Err(reason) => match sym.parse_constant(compiled.dast, self.engine) {
                 Ok(h) => return Ok(self.math_constant(constant, h)),
                 Err(_) => {
                     return Err(Error::BadMath {
@@ -125,12 +125,11 @@ impl<'c> Builder<'c> {
         if compiled.plans.arena.calls_outside_engine(expr) {
             return Ok(BuiltSource::Const(f64::NAN));
         }
-        let text = || sym.spell(compiled.dast);
         let parsed;
         let tree = if let Some(cached) = compiled.plans.sym_trees.get(&expr) {
-            cached.get_or_init(|| self.engine.parse_tree(&text()))
+            cached.get_or_init(|| sym.parse_tree(compiled.dast, self.engine))
         } else {
-            parsed = self.engine.parse_tree(&text());
+            parsed = sym.parse_tree(compiled.dast, self.engine);
             &parsed
         };
         let Ok(tree) = tree else {
@@ -162,21 +161,63 @@ impl<'c> Builder<'c> {
     }
 
     /// Rebind a parsed template's `cellN<plan>` leaves to slots: a math leaf
-    /// where the reference names an expression, else a numeric leaf.
-    /// Distinct leaf slots are appended to `leaves`.
+    /// where the reference names an expression, else a numeric leaf; a
+    /// tuple or a list of them where it names a value of several cells, as
+    /// the type pass settled it (ADR 0089). Distinct leaf slots are
+    /// appended to `leaves`.
     fn bind_leaves(
         &mut self,
         t: &Tree<RefId>,
         scope: ScopeId,
         leaves: &mut Vec<SlotId>,
     ) -> Result<Tree<SlotId>> {
-        t.try_map_leaves(&mut |plan, _| {
-            let (slot, math) = self.leaf_slot(plan, scope)?;
+        let mut bound = |slot: SlotId, math: bool| {
             if !leaves.contains(&slot) {
                 leaves.push(slot);
             }
-            Ok((slot, math))
+            Tree::Cell { cell: slot, math }
+        };
+        t.try_expand_leaves(&mut |plan, _| {
+            let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
+                let (slot, math) = self.leaf_slot(plan, scope)?;
+                return Ok(bound(slot, math));
+            };
+            let mut slots = self.math_refs(plan, scope)?;
+            slots.truncate(shape.cells_read(slots.len()));
+            // A reference that names nothing, or a list of none, is the
+            // missing value: the blank.
+            if slots.iter().all(|&s| Some(s) == self.missing) {
+                let missing = self.missing_slot();
+                return Ok(bound(missing, false));
+            }
+            let cells = slots
+                .into_iter()
+                .map(|s| match self.math_target(s) {
+                    Some(m) => bound(m, true),
+                    None => bound(s, false),
+                })
+                .collect();
+            Ok(match shape.tree(cells) {
+                Some(tree) => tree,
+                None => {
+                    let missing = self.missing_slot();
+                    bound(missing, false)
+                }
+            })
         })
+    }
+
+    /// The slots a `$ref` inside symbolic math names when it names a value
+    /// of several (ADR 0089), none a string id.
+    fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {
+        let slots = self.resolve_ref(plan, scope, None)?;
+        if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {
+            let display = self.compiled.ref_display(plan);
+            return Err(Error::Unsupported(format!(
+                "a text value (${display}) inside math"
+            )));
+        }
+        Ok(slots)
     }
 
     /// The slot a `$ref` inside math names, and whether it holds an
@@ -213,7 +254,7 @@ impl<'c> Builder<'c> {
     /// slot it names holds math. An answer's response is one only when
     /// what it submits is (not for a choice or a text answer); a response's
     /// `submitted` unless its input is a boolean input (`add_response`).
-    fn math_target(&mut self, slot: SlotId) -> Option<SlotId> {
+    pub(in crate::build) fn math_target(&mut self, slot: SlotId) -> Option<SlotId> {
         self.expr_target(slot)
             // A math cell that stands for no prop's expression (an entry
             // of a math list, ADR 0041) is its own.
@@ -251,6 +292,12 @@ impl<'c> Builder<'c> {
         }
         if let BuiltSource::Alias(t) = self.sources[slot.index()] {
             return self.value_type_within(t, depth - 1);
+        }
+        // An entry inside a math handle is math (ADR 0041).
+        if let BuiltSource::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Entry)), ..) =
+            &self.sources[slot.index()]
+        {
+            return ValueType::Math;
         }
         // A choose holds what its branches hold: text or math when one
         // does (`$tl[$k]`, `$r[$k].t`; ADR 0041).
@@ -325,6 +372,8 @@ impl<'c> Builder<'c> {
         let e = self.compiled.plans.arena.get(id).clone();
         let out = match e {
             Expr::Num(v) => Expr::Num(v),
+            // `e` and infinity where math is numeric (ADR 0083).
+            Expr::Sym(s) if let Some(v) = expr::named_constant(&s) => Expr::Num(v),
             Expr::Sym(s) => Expr::Sym(s),
             Expr::Cell(plan) => Expr::Cell(self.math_ref(plan, scope)?),
             Expr::Add(a, b)
@@ -352,6 +401,11 @@ impl<'c> Builder<'c> {
                     .map(|a| self.instantiate_expr(a, scope))
                     .collect::<Result<_>>()?,
             ),
+            Expr::Written(xs) => Expr::Written(
+                xs.into_iter()
+                    .map(|a| self.instantiate_expr(a, scope))
+                    .collect::<Result<_>>()?,
+            ),
         };
         let done = self.arena.push(out);
         if let Some(key) = class {
@@ -374,7 +428,7 @@ impl<'c> Builder<'c> {
         match e {
             Expr::Num(v) => self.const_slot(v),
             Expr::Cell(slot) => slot,
-            Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) => {
+            Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
                 unreachable!("lowering a symbolic expression")
             }
             Expr::Neg(a) => {
@@ -432,6 +486,21 @@ impl<'c> Builder<'c> {
                         xs.into_iter()
                             .fold(first, |acc, x| self.math_op(spec, &[acc, x], scope))
                     }
+                    _ => match f.lowered().expect("a function of one argument") {
+                        Lowered::Op(spec) => self.math_op(spec, &xs, scope),
+                        // `1 / f(x)`: a reversed division, so a request
+                        // reaches `f(x)` (and is dropped there).
+                        Lowered::Recip(spec) => {
+                            let fx = self.math_op(spec, &xs, scope);
+                            let one = self.const_slot(1.0);
+                            self.math_op(OpSpec::RDiv, &[fx, one], scope)
+                        }
+                        Lowered::OfRecip(spec) => {
+                            let one = self.const_slot(1.0);
+                            let r = self.math_op(OpSpec::RDiv, &[xs[0], one], scope);
+                            self.math_op(spec, &[r], scope)
+                        }
+                    },
                 }
             }
         }

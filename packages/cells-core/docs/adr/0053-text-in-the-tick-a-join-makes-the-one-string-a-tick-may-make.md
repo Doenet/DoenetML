@@ -115,6 +115,10 @@ concatenation in view.
    `sortByComponent`, `sortVectorsBy` and `sortByProp` as far as they fit,
    and booleans by the same mechanism.
 
+*2026-11-25* (ADR 0075): a `<label>`'s `value` is its children's text
+joined (`JoinWith` with no separator), the join a text answer's content
+makes: a text piece as written, a reference's or a child's value.
+
 ## Considered options
 
 - **A text whose value is a sequence of strings, shown joined** (ADR 0041
@@ -151,6 +155,13 @@ concatenation in view.
 - *Done:* reading and making strings in the tick, joins, `<sort>` and
   `<shuffle>` of numbers, texts and maths, and the companion sequence with
   `componentOrder`.
+- *Done 2026-11-24:* a join with a separator, `SymKind::JoinWith`, the
+  next text-valued operator: a section's full number ("2.1") and title
+  ("Section 2.1") as text a reference reads (ADR 0058).
+- *Done 2026-11-24 (ADR 0067):* a concatenation, `JoinWith` with
+  `Sep::Empty`, a text answer's content of text and references; and two
+  operators that read strings and make none: `TextEquals`, comparing an
+  answer's texts, and `TextNumber`, a text read as a number.
 - *Done 2026-11-23:* a per-element entry width (decision 8). An element
   of a type whose entries are its operands' (`EntryKind::Any`) may decide
   its entries' kind: its plan's list is `ListLen::Entries(n, kind)`
@@ -215,4 +226,12 @@ concatenation in view.
   (a bare copy aliases it): whether a copy shares its referent's draw is a
   copy rule for every load-time choice, not decided here. `selectedValue`,
   a choice's `selected` and `selectMultiple` are not modelled.
-
+- *2026-11-24 (ADR 0074):* the per-element entry kind is not only for a
+  type whose entries are its operands': a type whose entries follow its
+  `type` (`ComponentType::entries_by_type`: `<sequence>`,
+  `<selectFromSequence>`) declares entries of a number, and an element of
+  letters or math decides strings or expressions. A sequence of letters'
+  entry is `SymKind::Letters`, the letters of a number, which looks its
+  string up by text: the planner interns every string it can be, so it
+  makes none (decision 3's one maker stays the join). `SymKind::
+  LetterNumber` reads a text as its letters' number.

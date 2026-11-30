@@ -129,7 +129,7 @@ fn a_repeat_body_at_count_zero_is_still_diagnosed() {
 /// same one.
 #[test]
 fn an_attribute_nothing_reads_is_refused_on_its_element() {
-    let src = r#"<point name="p" x="1" draggable="false"/><number name="n">3</number>"#;
+    let src = r#"<point name="p" x="1" hideOffGraphIndicator="false"/><number name="n">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("n", "value"), Some(3.0));
     let p = doc.resolve_path("p").unwrap();
@@ -142,7 +142,7 @@ fn an_attribute_nothing_reads_is_refused_on_its_element() {
     assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(errs[0].code, "cells-unsupported-attribute");
     assert!(
-        errs[0].message.contains("'draggable'") && errs[0].message.contains("<point>"),
+        errs[0].message.contains("'hideOffGraphIndicator'") && errs[0].message.contains("<point>"),
         "{}",
         errs[0].message
     );
@@ -177,8 +177,8 @@ fn a_document_with_an_attribute_nothing_reads_warns_and_loads() {
 /// the attributes its planner never ran to read.
 #[test]
 fn every_unread_attribute_is_reported_at_once_and_boxed_content_is_not() {
-    let src = r#"<number name="a" hide>1</number>
-        <p name="p" disabled><number name="b" hide>2</number></p>
+    let src = r#"<number name="a" simplify>1</number>
+        <p name="p" disabled><number name="b" simplify>2</number></p>
         <number name="c">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("c", "value"), Some(3.0));
@@ -187,7 +187,7 @@ fn every_unread_attribute_is_reported_at_once_and_boxed_content_is_not() {
     messages.sort();
     assert_eq!(errs.len(), 2, "{messages:?}");
     assert!(messages[0].contains("'disabled'") && messages[0].contains("<p>"));
-    assert!(messages[1].contains("'hide'") && messages[1].contains("<number>"));
+    assert!(messages[1].contains("'simplify'") && messages[1].contains("<number>"));
 }
 
 /// An attribute a renderer reads is not refused: one every type may carry
@@ -510,10 +510,12 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
             1,
             "1+",
         ),
-        // Fails while outlining, as a container copy; the unread attribute
-        // is boxed in place, and takes no plan of its own (ADR 0030).
+        // Fails while outlining, as a container copy of a repeat (an
+        // extend that names nothing no longer fails, ADR 0073); the unread
+        // attribute is boxed in place, and takes no plan of its own (ADR
+        // 0030).
         (
-            r#"<point name="p"/><graph name="C" extend="$X"/><graph name="A" extend="$p"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><number name="k">2+</number>"#,
+            r#"<graph name="R"><repeatForSequence length="2"><point/></repeatForSequence></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><number name="k">2+</number>"#,
             1,
             "cannot copy",
         ),
@@ -702,4 +704,30 @@ fn several_type_failures_compile_twice() {
     assert_eq!(doc.value("k", "value"), Some(5.0));
     assert!(doc.value("m", "value").unwrap().is_nan());
     assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
+}
+
+/// A line's equation inlines a `<math>` it names, so the reference is in
+/// no source of its plan: the read is recorded, and a math that is a box
+/// boxes the line with the math as its cause (ADR 0050, decision 2),
+/// whichever is written first, directly or through a math between them.
+#[test]
+fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
+    let line = r#"<graph><line name="l">y = $b</line></graph>"#;
+    for maths in [
+        r#"<math name="b" bogus="1">2x + 1</math>"#,
+        r#"<math name="a" bogus="1">x</math><math name="b">2$a + x - x + 1</math>"#,
+    ] {
+        for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
+            let (codes, plans) = error_codes_and_plans(&src);
+            assert_eq!(
+                codes,
+                ["cells-boxed-referent", "cells-unsupported-attribute"],
+                "{src}"
+            );
+            assert_eq!(plans, 1, "{src}");
+            let doc = load(&src).unwrap();
+            assert_eq!(doc.value("l", "slope"), None, "{src}");
+            assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
+        }
+    }
 }

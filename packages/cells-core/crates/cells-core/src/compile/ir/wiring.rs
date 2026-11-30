@@ -56,6 +56,9 @@ pub(crate) enum GivenId {
     /// The `k`-th leaf of what the children give (a point's `(a, b)`).
     Children(u32),
     Param(Param),
+    /// A load-time draw ([`ElemWiring::draw`]): not a given value, but
+    /// shared by a copy as one is (ADR 0059).
+    Draw,
 }
 
 impl GivenId {
@@ -69,8 +72,21 @@ impl GivenId {
             GivenId::Children(0) => "_children".to_string(),
             GivenId::Children(k) => format!("_children{k}"),
             GivenId::Param(p) => format!("_{}", p.name()),
+            GivenId::Draw => "_draw".to_string(),
         }
     }
+}
+
+/// What a load-time draw depends on, as its planner declares it
+/// ([`ElemWiring::draw`]): the attributes whose values decide what is
+/// drawn from it (a sequence's bounds, how many are drawn), and whether
+/// the children do (the operands a shuffle orders). A copy that gives
+/// none of them shares its referent's draw, and one that gives any draws
+/// its own (ADR 0059).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DrawOn {
+    pub(crate) attrs: &'static [Attr],
+    pub(crate) children: bool,
 }
 
 /// A point a planner uses when the author gives none: the parameters its
@@ -222,6 +238,27 @@ pub(crate) struct ElemWiring {
     own_entry: Option<EntryKind>,
     /// Which port holds each given leaf, by what gave it.
     given: HashMap<GivenId, Port>,
+    /// What the element's draw depends on, when it draws one.
+    draw_on: Option<DrawOn>,
+}
+
+/// A plan's value that can be absent: what a table's flags that hold the
+/// element are until the compile plans them (ADR 0087).
+pub(crate) trait Absent {
+    /// Nothing planned.
+    fn absent() -> Self;
+}
+
+impl Absent for Source {
+    fn absent() -> Self {
+        Source::absent()
+    }
+}
+
+impl Absent for Wire {
+    fn absent() -> Self {
+        Wire::absent()
+    }
 }
 
 /// The props of an element planned from its type's table, one per table
@@ -273,13 +310,20 @@ impl ElemWiring {
     /// Wiring for an element of `component_type`, one public port per prop
     /// in its table, each set by its name (`Props::PORTS`).
     pub(crate) fn of(component_type: ComponentType) -> Self {
-        let n_table = component_type.prop_defs().len();
+        // The flags that hold the element are the compile's to plan, after
+        // the planner (ADR 0087): absent until then.
+        let props = component_type
+            .prop_defs()
+            .iter()
+            .map(|d| (d.from == PropFrom::Hold).then(Source::absent))
+            .collect();
         ElemWiring {
             component_type,
-            props: vec![None; n_table],
+            props,
             n_points: 0,
             own_entry: None,
             given: HashMap::new(),
+            draw_on: None,
         }
     }
 
@@ -359,15 +403,57 @@ impl ElemWiring {
         }
     }
 
-    /// The list's companion sequence (ADR 0053), one wire per entry,
-    /// which fill the public ports after the entries.
-    pub(crate) fn set_companion(&mut self, wires: Vec<Wire>) {
-        assert_eq!(wires.len(), self.n_points, "one per entry");
-        let start = self.component_type.prop_defs().len() + self.shape().width() * self.n_points;
-        for (k, w) in wires.into_iter().enumerate() {
-            self.props[start + k] = Some(w.source);
+    /// The list's named sequence `name` (ADR 0053, ADR 0086), one wire
+    /// per entry, which fill its public ports after the entries.
+    pub(crate) fn set_sequence(&mut self, name: &str, wires: Vec<Wire>) {
+        let shape = self.shape();
+        let i = shape
+            .sequences()
+            .iter()
+            .position(|&s| s == name)
+            .unwrap_or_else(|| panic!("no sequence `{name}` on <{}>", self.component_type.tag()));
+        let slots = shape.sequence_slots(self.n_public(), i);
+        self.fill(slots, wires);
+    }
+
+    /// A capped list's hide sequence (ADR 0086), one wire per entry: the
+    /// `hide` a made row of that entry aliases.
+    pub(crate) fn set_hides(&mut self, wires: Vec<Wire>) {
+        let slots = self.shape().hide_slots(self.n_public());
+        assert!(
+            self.n_points == 0 || !slots.is_empty(),
+            "a hide sequence on a list that is not capped"
+        );
+        self.fill(slots, wires);
+    }
+
+    /// A capped list's hide sequence, each entry 1 past the live length
+    /// `live` and else `also` (the list's own `hide`), as an entry is
+    /// hidden by its list (ADR 0041 decision 2).
+    pub(crate) fn hide_past(&mut self, live: Port, also: Option<Port>) {
+        let hides = (1..=self.n_points)
+            .map(|k| {
+                let k = self.hidden(Source::constant(k as f64));
+                let past = Source::computed(OpSpec::Lt, vec![live, k]);
+                match also {
+                    Some(also) => {
+                        let past = self.hidden(past);
+                        Wire::computed(OpSpec::Max, vec![also, past])
+                    }
+                    None => past.into(),
+                }
+            })
+            .collect();
+        self.set_hides(hides);
+    }
+
+    /// Fills public ports `slots` with `wires`, one each.
+    fn fill(&mut self, slots: std::ops::Range<usize>, wires: Vec<Wire>) {
+        assert_eq!(wires.len(), slots.len(), "one per entry");
+        for (i, w) in slots.zip(wires) {
+            self.props[i] = Some(w.source);
             if let Some(id) = w.given {
-                self.given.insert(id, Port::table(start + k));
+                self.given.insert(id, Port::table(i));
             }
         }
     }
@@ -387,6 +473,24 @@ impl ElemWiring {
     /// The ports of every list point, in order (`item`).
     pub(crate) fn items(&self) -> impl Iterator<Item = [Port; 2]> + '_ {
         (0..self.n_points).map(|k| self.item(k))
+    }
+
+    /// The element's load-time draw (ADR 0037): a hidden port holding a
+    /// number in `[0, 1)` from the seed and the element's key, a scope
+    /// constant, which `on` says what decides. A copy shares it with its
+    /// referent unless the copy gives something it depends on (ADR 0059).
+    /// One a type.
+    pub(crate) fn draw(&mut self, on: DrawOn) -> Port {
+        assert!(self.draw_on.is_none(), "one draw an element");
+        let port = self.hidden(Source::Leaf(Leaf::Scope(ScopeConst::Draw)));
+        self.given.insert(GivenId::Draw, port);
+        self.draw_on = Some(on);
+        port
+    }
+
+    /// What the element's draw depends on, when it draws one.
+    pub(in crate::compile) fn draw_on(&self) -> Option<DrawOn> {
+        self.draw_on
     }
 
     /// A hidden port planned as `source`.
@@ -416,6 +520,16 @@ impl ElemWiring {
     /// rectangle's two opposite corners).
     pub(crate) fn hidden_vector(&mut self, op: VecOp, args: Vec<Port>) -> Vec<Port> {
         let head = self.hidden(Source::vector(op, args));
+        let mut ports = vec![head];
+        for k in 1..op.n_out() {
+            ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
+        }
+        ports
+    }
+    /// `hidden_vector` over arguments that may be literals (`Arg::Const`)
+    /// as well as own ports: a point's constraint program (ADR 0080).
+    pub(crate) fn hidden_vector_args(&mut self, op: VecOp, args: Vec<Arg>) -> Vec<Port> {
+        let head = self.hidden(Source::op(OpSpec::Vec(op), args));
         let mut ports = vec![head];
         for k in 1..op.n_out() {
             ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
@@ -459,7 +573,9 @@ impl ElemWiring {
                 PropFrom::Computed { .. } | PropFrom::Aggregate(_) => {
                     Some(Wire::from_table(ty, Port::table(i)).source)
                 }
-                PropFrom::Anchor { .. } => Some(Source::absent()),
+                PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold => {
+                    Some(Source::absent())
+                }
                 PropFrom::ListLen => Some(Source::constant(self.n_points as f64)),
                 _ => None,
             };

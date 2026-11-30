@@ -49,17 +49,14 @@ mod caption_spec;
 mod footnote_spec;
 
 #[cfg(all(test, feature = "testing"))]
+#[path = "page.spec.rs"]
+mod page_spec;
+
+#[cfg(all(test, feature = "testing"))]
 #[path = "postpone_render_container.spec.rs"]
 mod postpone_render_container_spec;
 
 containers! {
-    /// `<proof>`: a division with a heading, collapsed until opened
-    /// (`startOpen`), that takes no number: the sections inside it are
-    /// numbered among themselves. It takes a place among its parent's
-    /// list items, as every sectioning component does (ADR 0054).
-    proof: ["proof"] with [unnumbered_division] {
-        presentation { startOpen, boxed, postponeRendering }
-    };
 
     /// `<solution>`: a block the reader reveals; `open` is its own state
     /// (0 or 1). The sections inside it are numbered among themselves.
@@ -82,10 +79,17 @@ containers! {
     /// numbered through as an `<introduction>` is.
     statement: ["statement"] with [passes_divisions];
 
+    /// `<page>`: the content of one printed page, on screen a block
+    /// around its children. Both sequences pass through it (ADR 0058): a
+    /// section inside it is numbered as if written beside it, and the
+    /// problems each on a page in a `<problems>` are its items.
+    page: ["page"] with [passes_both];
+
     /// `<figure>`: its content, then its `<caption>` under its name,
     /// "Figure 2", its number shared with the tables (ADR 0044) unless
     /// `number="false"`.
     figure: ["figure"] {
+        list_item: Wrapper,
         counted: Figures(number),
         props {
             number: attr(1.0) { rendered },
@@ -94,7 +98,9 @@ containers! {
     };
 
     /// `<caption>`: the caption of the figure it sits in.
-    caption: ["caption"];
+    caption: ["caption"] {
+        list_item: Naming,
+    };
 
     /// `_postponeRenderContainer`: what the parser wraps a solution's
     /// content in (a proof's or an aside's with `postponeRendering`), so
@@ -111,4 +117,45 @@ containers! {
     footnote: ["footnote"] {
         counted: Footnotes,
     };
+}
+
+/// `<proof>`: its definition and its planner.
+pub(crate) mod proof {
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
+    use crate::components::define::*;
+    use crate::error::Result;
+
+    component! {
+        /// `<proof>`: a division with a heading, collapsed until opened
+        /// (`startOpen`), that takes no number: the sections inside it are
+        /// numbered among themselves. It takes a place among its parent's
+        /// list items, as every sectioning component does (ADR 0054).
+        tags: ["proof"],
+        flags: [container, unnumbered_division, style_scope, collapsible],
+        props {
+            // Collapsible and closed unless it says otherwise (ADR 0084).
+            collapsible: by_planner { rendered },
+            openState: by_planner { interactive, rendered },
+            notCollapsible: computed(OpSpec::Not, [collapsible]),
+            open: computed(OpSpec::Max, [notCollapsible, openState]),
+        }
+        presentation { boxed, postponeRendering }
+        attributes {
+            collapsible: Flag(true),
+            startOpen: Flag(false),
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its `collapsible` and its open state, from `startOpen`.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let attrs = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::Proof);
+        wiring.set_planned(Planned {
+            collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
+            openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
+        });
+        Ok(wiring)
+    }
 }
