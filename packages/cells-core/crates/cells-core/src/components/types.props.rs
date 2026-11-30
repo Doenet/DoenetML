@@ -561,6 +561,20 @@ impl ComponentType {
             ],
             PointListEntry => &[],
             ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => &[],
+            // A field's function and lattice (ADR 0092).
+            SlopeField | VectorField => &[
+                ("haveFunction", Is(Boolean)),
+                ("variablesExpr", Code),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xoffset", Is(Number)),
+                ("yoffset", Is(Number)),
+                ("markLength", Is(Number)),
+                ("maxMarks", Is(Integer)),
+                ("normalize", Is(Boolean)),
+            ],
             Function | Derivative => &[
                 // An interpolated function's pieces as one value, for a
                 // reader.

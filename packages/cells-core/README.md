@@ -97,7 +97,10 @@ follow-up tick (ADR 0042). The input `fractionInput` (its numerator and denomina
 prefill each; no bound value). A function's `domain` (one interval) and
 `variables` (one), `piecewiseFunction` (of `function` children), `curve`
 (a function's graph, a parametric curve, or a spline through points with
-`bezierControls` and `controlVectors`) and `equilibriumCurve` (ADR 0049).
+`bezierControls` and `controlVectors`; a literal `flipFunction` draws a
+function's graph `x = f(y)`, ADR 0092) and `equilibriumCurve` (ADR 0049).
+`slopeField` and `vectorField` (a function by reference or an expression in
+`variables`, `x y` by default; the lattice; ADR 0092).
 Styles, settled at load into a table per scope (the document, each
 section; ADR 0084): `styleDefinition` (literal values, in a scope, its
 `setup` or a `styleDefinitions` inside it) and `stylePalette` (a built-in
