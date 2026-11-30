@@ -7,7 +7,8 @@ defeated by leading global flags (`git -C <path> push upstream`), reordered
 flags (`git push origin main --force`), command chaining (`foo && gh pr merge`),
 and the API equivalents of blocked CLI commands (`gh api --method PUT .../merge`).
 This hook parses the whole command instead, so it enforces the same intent
-regardless of surface form.
+regardless of surface form. The one `gh api` PATCH it allows is editing a pull
+request's title or description (`_gh_api_patch_reason`).
 
 Contract (identical to the other PreToolUse hooks in this dir): read the hook
 JSON on stdin, inspect `.tool_input.command`; on a match, print an explanation
@@ -82,8 +83,8 @@ RULES = [
         "Managing repository/CI secrets is out of bounds for agents.",
     ),
     (
-        rf"\bgh\b{GAP}\bapi\b{GAP}(?:-X|--method[= ])\s*(?:PUT|PATCH|DELETE)\b",
-        "A mutating `gh api` call (PUT/PATCH/DELETE) is the API equivalent of "
+        rf"\bgh\b{GAP}\bapi\b{GAP}(?:-X|--method[= ])\s*(?:PUT|DELETE)\b",
+        "A mutating `gh api` call (PUT/DELETE) is the API equivalent of "
         "merging a PR or deleting/editing a repo/secret/release. Use a read-only "
         "(GET) or comment-posting (POST) call instead.",
     ),
@@ -346,6 +347,111 @@ def _gh_api_reason(command: str):
     return None
 
 
+# The one PATCH agents may send: editing a pull request's title or description,
+# `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`.
+_PR_EDIT_ENDPOINT = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls/\d+$")
+_PR_EDIT_FIELDS = {"title", "body"}
+# Flags that take a value and only shape the request or its output.
+_HARMLESS_VALUE_FLAGS = {"-H", "--header", "-q", "--jq", "-t", "--template"}
+_HARMLESS_FLAGS = {"--silent", "-i", "--include", "--verbose"}
+
+
+def _gh_api_patch_reason(command: str):
+    """Return a reason if the command sends a `gh api` PATCH other than an
+    edit of a pull request's title or description, else None.
+
+    The RULES regex blocks PUT and DELETE; PATCH is handled here, because one
+    PATCH is part of the workflow: updating a PR description after review.
+    It is allowed only when the endpoint is exactly
+    `repos/<owner>/<repo>/pulls/<number>` and every field is `title` or `body`
+    given with `-f`/`-F`/`--field`/`--raw-field`. Anything else is blocked: a
+    field such as `state=closed` (closing the PR) or `base=...` (retargeting
+    it), `--input` (a JSON file whose keys can't be checked here), another
+    endpoint (an issue, a repository, a release, `.../pulls/<n>/merge`), or a
+    flag not known to be harmless. Like `_gh_api_reason`, it tokenizes each
+    command segment with shlex, so a quoted message that merely mentions such a
+    call is not read as running it."""
+    for segment in re.split(r"[;&|\n]+", command):
+        if "gh" not in segment or "api" not in segment:
+            continue
+        try:
+            toks = shlex.split(segment)
+        except ValueError:
+            toks = segment.split()
+        if "gh" not in toks or "api" not in toks:
+            continue
+        toks = toks[toks.index("api") + 1 :]
+        method = None
+        endpoints = []
+        fields = []
+        other_problem = None
+        i = 0
+        while i < len(toks):
+            t = toks[i]
+            if t in ("-X", "--method"):
+                method = toks[i + 1].upper() if i + 1 < len(toks) else None
+                i += 2
+                continue
+            if t.startswith("-X") and len(t) > 2:
+                method = t[2:].upper()
+            elif t.startswith("--method="):
+                method = t.split("=", 1)[1].upper()
+            elif t in ("-f", "-F", "--field", "--raw-field"):
+                fields.append(toks[i + 1] if i + 1 < len(toks) else "")
+                i += 2
+                continue
+            elif t.startswith(("--field=", "--raw-field=")):
+                fields.append(t.split("=", 1)[1])
+            elif t.startswith(("-f", "-F")) and len(t) > 2:
+                fields.append(t[2:])
+            elif t == "--input" or t.startswith("--input="):
+                other_problem = "`--input`"
+                i += 2 if t == "--input" else 1
+                continue
+            elif t in _HARMLESS_VALUE_FLAGS:
+                i += 2
+                continue
+            elif t.startswith(tuple(f + "=" for f in _HARMLESS_VALUE_FLAGS)):
+                pass
+            elif t in _HARMLESS_FLAGS:
+                pass
+            elif t.startswith("-"):
+                other_problem = f"the flag `{t}`"
+            else:
+                endpoints.append(t)
+            i += 1
+        if method != "PATCH":
+            continue
+        keys = [f.split("=", 1)[0] for f in fields]
+        bad_keys = [k for k in keys if k not in _PR_EDIT_FIELDS]
+        if (
+            len(endpoints) == 1
+            and _PR_EDIT_ENDPOINT.match(endpoints[0])
+            and keys
+            and not bad_keys
+            and other_problem is None
+        ):
+            continue
+        if bad_keys:
+            why = "the field(s) " + ", ".join(f"`{k}`" for k in bad_keys)
+        elif other_problem:
+            why = other_problem
+        elif len(endpoints) != 1 or not _PR_EDIT_ENDPOINT.match(endpoints[0]):
+            why = "the endpoint " + (
+                ", ".join(f"`{e}`" for e in endpoints) or "(none)"
+            )
+        else:
+            why = "no `title`/`body` field"
+        return (
+            "A `gh api` PATCH is allowed only to edit a pull request's title or "
+            "description: `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> "
+            "-F body=@<file>` (and/or `-f title=...`). This command has "
+            f"{why}. Other PATCH calls (closing or retargeting a PR, editing an "
+            "issue, a repository or a release) are blocked."
+        )
+    return None
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -367,7 +473,7 @@ def main() -> int:
         _block(rm_reason)
         return 2
 
-    gh_api_reason = _gh_api_reason(command)
+    gh_api_reason = _gh_api_reason(command) or _gh_api_patch_reason(command)
     if gh_api_reason:
         _block(gh_api_reason)
         return 2
