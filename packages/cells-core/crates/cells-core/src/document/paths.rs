@@ -130,7 +130,8 @@ impl Built {
         match matches.as_slice() {
             [c] => Some(*c),
             [] => (CompIdx::below(self.components.len()))
-                .find(|&c| self.name(c) == Some(name) && self.is_descendant(scope, c)),
+                .find(|&c| self.name(c) == Some(name) && self.is_descendant(scope, c))
+                .or_else(|| self.collected_named(scope?, name)),
             many => {
                 // Children of a container copy are reached through the copy's
                 // name; among bare matches only originals count.
@@ -146,6 +147,28 @@ impl Built {
                 }
             }
         }
+    }
+
+    /// A collect's copy of the component named `name` (`c.A` of a
+    /// collect that gathered `A`), as the current core names its
+    /// replacements.
+    fn collected_named(&self, collect: CompIdx, name: &str) -> Option<CompIdx> {
+        if self.component_type(collect).def().machinery
+            != Some(crate::components::Machinery::Collect)
+        {
+            return None;
+        }
+        self.children(collect).find_map(|ch| match ch {
+            Child::Component(c)
+                if self
+                    .components
+                    .referent(c)
+                    .is_some_and(|r| self.name(r) == Some(name)) =>
+            {
+                Some(c)
+            }
+            _ => None,
+        })
     }
 
     /// Whether `c` is below `scope` with no repeat strictly between them.

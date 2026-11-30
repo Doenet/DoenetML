@@ -477,6 +477,21 @@ fn a_repeats_text_is_one_item_per_iteration() {
     assert_eq!(text("u"), "(1, 1), (1, 2), (2, 2), (1, 3), (2, 3), (3, 3)");
 }
 
+/// A path names a collect's copy by its original's name, as the current
+/// core names a collect's replacements: `c.A`.
+#[test]
+fn a_path_names_a_collected_copy_by_its_originals_name() {
+    let doc = load(
+        r#"<graph name="g1"><point name="A" x="1" y="2"/><point name="B" x="3" y="4"/></graph>
+           <graph name="g2"><collect componentType="point" from="$g1" name="c"/></graph>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("c.A").expect("c.A");
+    assert_eq!(doc.resolve_path("c[1]"), Some(a));
+    assert_eq!(val(&doc, &["c", "B"], "x"), 3.0);
+    assert_eq!(doc.resolve_path("c.nope"), None);
+}
+
 /// A path names a component inside an iteration's component, as the
 /// current core's tests do: `r[2].sq` of an iteration that is a group
 /// holding `sq`.
