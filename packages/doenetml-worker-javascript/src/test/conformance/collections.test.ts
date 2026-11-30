@@ -810,19 +810,6 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
         ) {
             return "D82: an empty composite in brackets is a blank";
         }
-        // An empty list keeps its type and takes part in every type check
-        // with it (user decision on #2713 item 5): `<list>$e <text>hi</text>
-        // </list>` is `e0076`. Today an empty typed list or `<list>` adds no
-        // type, or (`<pointList>`, `<vectorList>`) a type the kind check
-        // skips, so the text is `w0107`. PR B is being changed to this.
-        if (
-            row === "beside another type in a <list> (e0076)" &&
-            column.n === 0 &&
-            source.label !== "<sequence>" &&
-            source.label !== `<list extend="$cc.r"/>`
-        ) {
-            return "empty list keeps its type (PR B change pending)";
-        }
         // D46 part 1: a `<list>` reads its items' types at load. A `<sort>`
         // or `<shuffle>` isn't typed by `listTypesAtLoad`, so a text beside
         // one is taken with no `e0076`. One load-time description (#2712
@@ -832,17 +819,6 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
             ["<sort>", "<shuffle>"].includes(source.label)
         ) {
             return "D46: a sort or shuffle is not typed at load";
-        }
-        // D46 part 2: a `<sort>` of objects other than points and vectors
-        // needs `sortByProp` (`e0080`), decided at load from the type. An
-        // empty list keeps its type (user decision on #2713 item 5), but the
-        // sort reads types from items, so it finds none.
-        if (
-            row === "<sort>" &&
-            column.n === 0 &&
-            source.label === "<intervalList>"
-        ) {
-            return "empty list keeps its type (PR B change pending)";
         }
         // COLL-2, D46.3: a list-valued property is a list: `numItems` is its
         // own, and a property after it names nothing with `w0200`. Today both
@@ -1045,7 +1021,7 @@ for (const source of SOURCES) {
                 list.push({ code: record.code ?? "", level: record.type });
                 codesByLine.set(line, list);
             }
-            // one document of about 160 cells: several seconds alone, longer
+            // one document of about 170 cells: several seconds alone, longer
             // beside a full suite, past the default hook timeout
         }, 180000);
 
