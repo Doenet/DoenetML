@@ -352,11 +352,18 @@ type Holding = {
      * up to").
      */
     fewer?: boolean;
+    /**
+     * Whether one of the items it holds is a `<group>` of several
+     * components (COLL-3), which an index picks whole: `$l[1]` of a
+     * `<list>` holding one is not one component.
+     */
+    groupItem?: boolean;
 };
 
 /**
  * Tags that hold a fixed number of items, any of which an index picks
- * (COLL-1): `$l[1]` is one of them.
+ * (COLL-1): `$l[1]` is one of them, one component unless that item is a
+ * `<group>` of several (`groupItem`).
  */
 const INDEX_PICKS_ITEM = new Set(["list", "sort", "shuffle"]);
 
@@ -847,7 +854,18 @@ export function checkTypeChangesAtLoad({
             types,
             unknown,
             ...(fewer && { fewer: true }),
+            ...(holdings.some(isGroupOfSeveral) && { groupItem: true }),
         };
+    }
+
+    /** Whether `h` is, or holds as an item, a `<group>` of several. */
+    function isGroupOfSeveral(h: Holding) {
+        return (
+            Boolean(h.groupItem) ||
+            (h.notOneTag === "group" &&
+                h.notOne?.reason === "count" &&
+                h.notOne.count > 1)
+        );
     }
 
     /**
@@ -1642,11 +1660,11 @@ export function checkTypeChangesAtLoad({
         }
 
         if (HOLD_CHILDREN.has(componentType)) {
-            return asPartOf(
-                childrenHolding(children, "other", seen),
-                componentType,
-                "other",
-            );
+            const held = childrenHolding(children, "other", seen);
+            return {
+                ...asPartOf(held, componentType, "other"),
+                ...(isGroupOfSeveral(held) && { groupItem: true }),
+            };
         }
 
         // Any other composite, or a list the document makes, can hold any
@@ -2136,7 +2154,8 @@ export function checkTypeChangesAtLoad({
                     // an index reaches into (`$cc[1]`, D72); and of a
                     // `<list>`, `<sort>` or `<shuffle>` of components
                     // (`<atom>`s), whose index picks an item as a list of
-                    // values' does (COLL-1)
+                    // values' does (COLL-1), unless an item is a `<group>`
+                    // of several, which the index picks whole (COLL-3)
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
@@ -2144,7 +2163,8 @@ export function checkTypeChangesAtLoad({
                                 (notOne.reason === "anyNumber" &&
                                     HOLD_ANY_NUMBER.has(tag)) ||
                                 (notOne.reason === "count" &&
-                                    INDEX_PICKS_ITEM.has(tag)))) ||
+                                    INDEX_PICKS_ITEM.has(tag) &&
+                                    !held.groupItem))) ||
                         (notOne.reason === "count" &&
                             notOne.part === "entries" &&
                             (!direct ||

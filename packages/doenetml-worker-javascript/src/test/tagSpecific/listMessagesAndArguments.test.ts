@@ -238,6 +238,28 @@ describe("list messages and arguments @group3", async () => {
                 "give it a name and refer to it by that name",
             );
         });
+
+        it("a list whose item is a `<group>` of several suggests a name, as its index picks the group", async () => {
+            const { diagnostics } = await load(`
+    <list name="l"><group><atom symbol="H"/><atom symbol="C"/></group></list>
+    <atom extend="$l"/>
+    <shuffle name="s"><group><p>a</p><p>b</p></group><group><p>c</p><p>d</p></group></shuffle>
+    <p extend="$s"/>
+    <list name="one"><group><atom symbol="H"/></group><atom symbol="C"/></list>
+    <atom extend="$one"/>
+    `);
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0064",
+                "doenet-e0064",
+                "doenet-e0064",
+            ]);
+            expect(
+                diagnostics.errors.map((error) => error.args?.indexSelectsOne),
+            ).eqls(["false", "false", "true"]);
+            expect(diagnostics.errors[0].message).contains(
+                "give it a name and refer to it by that name",
+            );
+        });
     });
 
     describe("a list given to a function (item 11)", () => {
