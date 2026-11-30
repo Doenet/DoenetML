@@ -39,6 +39,7 @@ import {
     TRANSPARENT,
     childrenLatex,
     displaySettings,
+    fieldDefinitions,
     hiddenByHide,
     mdLatex,
     pointLatex,
@@ -2258,6 +2259,24 @@ for (const type of ["curve", "equilibriumCurve"]) {
             });
         },
         label: (_g, x) => label(x.cells.table, x.idx),
+    };
+}
+// A slope field's and a vector field's function, as the bridge hands it
+// to the renderer, and their lattice (ADR 0092).
+for (const type of ["slopeField", "vectorField"]) {
+    STATE[type] = {
+        ...STATE[type],
+        haveFunction: (g) => g("haveFunction") === 1,
+        fDefinitions: (_g, x) => fieldDefinitions(reads(x), x.idx),
+        dx: (g) => g("dx"),
+        dy: (g) => g("dy"),
+        xoffset: (g) => g("xoffset"),
+        yoffset: (g) => g("yoffset"),
+        markLength: (g) => g("markLength"),
+        maxMarks: (g) => g("maxMarks"),
+        normalize: (g) => g("normalize") === 1,
+        // A field takes no label (the current core's `includeLabels`).
+        label: () => undefined,
     };
 }
 // Whether a click on it presses something, as the core says (ADR 0092).
