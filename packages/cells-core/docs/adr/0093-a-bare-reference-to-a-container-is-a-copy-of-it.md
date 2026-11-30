@@ -52,7 +52,10 @@ inside an iteration that is a group holding it.
    written as an extend, a copy a bare reference makes, or a clone of
    either. A clone of an original that is no copy is where its original
    is, and so is a child written inside a copy. After `r[k]`, a name is
-   one of the iteration's components or the one inside them.
+   one of the iteration's components or the one inside them; under a
+   collect, a name no component holds is the collect's copy of the
+   component so named (`c.A`), as the current core names a collect's
+   replacements.
 
 ## Considered options
 
