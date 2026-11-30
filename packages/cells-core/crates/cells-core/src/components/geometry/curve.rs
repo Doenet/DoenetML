@@ -10,7 +10,7 @@ use crate::components::values::curve::{
 };
 use crate::components::{ComponentType, ConstrainTarget};
 use crate::error::{Error, Result};
-use crate::program::{BEZIER_POINT_CELLS, SymKind, bezier_controls};
+use crate::program::{BEZIER_POINT_CELLS, SymKind, VecOp, bezier_controls};
 
 component! {
     /// `<curve>(5t^3, 3t^5)</curve>`, `<curve><function>x^2</function></curve>`
@@ -37,14 +37,30 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         samplesX: by_planner { rendered, sampled: parametric },
         // A function's graph's function (ADR 0087), as a function's own
-        // (ADR 0049): its expression, its variable and its domain; no
-        // value for a parametric curve or a spline.
+        // (ADR 0049): its expression, its variable and its domain; a
+        // parametric curve's first coordinate's (ADR 0092); no value for a
+        // spline.
         functionExpr: by_planner,
         variable: by_planner,
         domainMin: by_planner,
         domainMax: by_planner,
         domainMinClosed: by_planner,
         domainMaxClosed: by_planner,
+        // 1 when its function's graph is drawn flipped, `x = f(y)` (ADR
+        // 0092): a literal, as written.
+        flipFunction: by_planner,
+        // The variable it gives its children's functions: `x`, unless
+        // `variable` names another (ADR 0092).
+        variableForChild: by_planner,
+        // A parametric curve's second coordinate's function, as the props
+        // above hold its first's (ADR 0092); no value for a function's
+        // graph or a spline.
+        functionExpr2: by_planner,
+        variable2: by_planner,
+        domainMin2: by_planner,
+        domainMax2: by_planner,
+        domainMinClosed2: by_planner,
+        domainMaxClosed2: by_planner,
     }
     list {
         names: [throughPoints, through],
@@ -69,6 +85,7 @@ component! {
         variable: Math,
         splineTension: Number(0.8),
         splineForm: Text,
+        flipFunction: LiteralFlag,
     }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
@@ -116,14 +133,10 @@ pub(crate) mod control_vectors_tag {
 /// expressions and parts.
 type Coordinate = (Source, FunctionParts);
 
-/// The coordinates the children give: a function's, or each entry of a
-/// tuple written as math in `variable`.
-fn coordinates(
-    ctx: &mut PlanCtx<'_, '_>,
-    wiring: &mut ElemWiring,
-    attrs: &Attrs,
-) -> Result<Vec<Coordinate>> {
-    let variable: Source = match attrs.variable.as_deref() {
+/// The variable a curve gives its children (`variableForChild`): `x`,
+/// unless `variable` names a symbol or a math.
+fn curve_variable(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Source> {
+    Ok(match attrs.variable.as_deref() {
         None => ctx.symbol("x"),
         Some(nodes) => {
             let (toks, _) = ctx.math_tokens(nodes)?;
@@ -137,7 +150,18 @@ fn coordinates(
                 }
             }
         }
-    };
+    })
+}
+
+/// The coordinates the children give: a function's, or each entry of a
+/// tuple written as math in `variable`.
+fn coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+    variable: &Source,
+) -> Result<Vec<Coordinate>> {
+    let variable = variable.clone();
     let in_variable = |variable: &Source| FunctionParts {
         variable: variable.clone().into(),
         domain: whole_line(),
@@ -391,6 +415,8 @@ pub(crate) fn constrain_target(
         1 => Ok(ConstrainTarget::Graph {
             expr: "functionExpr",
             function: true,
+            // Drawn `x = f(y)`, it is ridden so (ADR 0092).
+            flipped: attrs.flipFunction == Some(Some(true)),
         }),
         2 => Err(Error::Unsupported(
             "constrainTo a parametric <curve>: only a function's graph".into(),
@@ -403,7 +429,7 @@ pub(crate) fn constrain_target(
 
 /// The wires of a curve's table, in order, and its through points.
 pub(crate) struct CurveWires {
-    props: [Wire; 15],
+    props: [Wire; 23],
     points: Vec<[Wire; 2]>,
 }
 
@@ -413,10 +439,34 @@ fn no_function() -> [Wire; 6] {
     std::array::from_fn(|_| Wire::absent())
 }
 
-/// A curve's table: its first nine props, then its function's.
-fn table(first: [Wire; 9], function: [Wire; 6]) -> [Wire; 15] {
-    let mut all = first.into_iter().chain(function);
-    std::array::from_fn(|_| all.next().expect("fifteen props"))
+/// A curve's table: its first nine props, then its function's (a
+/// parametric curve's first coordinate's), then whether it is flipped,
+/// its children's variable, and a parametric curve's second coordinate's
+/// function.
+fn table(
+    first: [Wire; 9],
+    function: [Wire; 6],
+    [flip, variable]: [Wire; 2],
+    second: [Wire; 6],
+) -> [Wire; 23] {
+    let mut all = first
+        .into_iter()
+        .chain(function)
+        .chain([flip, variable])
+        .chain(second);
+    std::array::from_fn(|_| all.next().expect("twenty-three props"))
+}
+
+/// The graph's y-range, as [`function::graph_range`] its x-range: what a
+/// flipped function's graph is sampled over.
+fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
+    match (
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymin),
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymax),
+    ) {
+        (Some(ymin), Some(ymax)) => [ymin.into(), ymax.into()],
+        _ => [Wire::constant(-10.0), Wire::constant(10.0)],
+    }
 }
 
 /// Plans a curve of type `component_type`, whose table starts as a
@@ -430,6 +480,23 @@ pub(crate) fn plan_curve(
     let n = attrs.through.len();
     let mut wiring = ElemWiring::with_list(component_type, n);
     let constant = Wire::constant;
+    let flip = match attrs.flipFunction {
+        None => false,
+        Some(Some(on)) => on,
+        Some(None) => {
+            return Err(Error::Unsupported(
+                "'flipFunction' on a <curve> must be a literal: it decides how the curve is drawn"
+                    .into(),
+            ));
+        }
+    };
+    let variable = curve_variable(ctx, &attrs)?;
+    let extra = |wiring: &mut ElemWiring| {
+        [
+            constant(f64::from(flip)),
+            Wire::own(wiring.hidden(variable.clone())),
+        ]
+    };
     if n > 0 {
         // A Bézier spline through the points.
         if 1 + n * BEZIER_POINT_CELLS > crate::limits::MAX_VEC_IN * 4 {
@@ -476,10 +543,17 @@ pub(crate) fn plan_curve(
                 sample(0),
             ],
             no_function(),
+            extra(&mut wiring),
+            no_function(),
         );
         return Ok((wiring, CurveWires { props, points }));
     }
-    let coords = coordinates(ctx, &mut wiring, &attrs)?;
+    let coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
+    if flip && coords.len() != 1 {
+        return Err(Error::Unsupported(
+            "'flipFunction' on a <curve> that is not one function's graph".into(),
+        ));
+    }
     match coords.len() {
         // A function's graph.
         1 => {
@@ -487,16 +561,50 @@ pub(crate) fn plan_curve(
             let expr = wiring.hidden(expr);
             let variable = wiring.hidden_wire(parts.variable);
             let domain = parts.domain.map(|w| wiring.hidden_wire(w));
-            let [xmin, xmax, samples] = function_curve(
-                ctx,
-                &mut wiring,
-                false,
-                [expr, variable],
-                domain,
-                [at.xmin, at.xmax],
-            );
             let [lo, hi, lo_closed, hi_closed] = domain;
-            let props = table(
+            let function = [
+                Wire::own(expr),
+                Wire::own(variable),
+                Wire::own(lo),
+                Wire::own(hi),
+                Wire::own(lo_closed),
+                Wire::own(hi_closed),
+            ];
+            let first = if flip {
+                // Drawn as `x = f(y)` (ADR 0092): sampled as the parametric
+                // curve `(f(t), t)` over the graph's y-range cut to the
+                // domain.
+                let [gymin, gymax] = graph_y_range(ctx);
+                let gymin = wiring.hidden_wire(gymin);
+                let gymax = wiring.hidden_wire(gymax);
+                let range = wiring
+                    .hidden_vector(VecOp::DomainRange, vec![gymin, gymax, domain[0], domain[1]]);
+                let mut sample = |piece: Port| {
+                    let mut inputs = vec![at.xmin, at.xmax];
+                    inputs.extend(function::one_piece(&mut wiring, piece, variable, domain));
+                    Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
+                };
+                let (xs, ys) = (sample(expr), sample(variable));
+                [
+                    constant(0.0),
+                    Wire::own(at.xmin),
+                    Wire::own(at.xmax),
+                    Wire::own(range[0]),
+                    Wire::own(range[1]),
+                    constant(1.0),
+                    constant(1.0),
+                    ys,
+                    xs,
+                ]
+            } else {
+                let [xmin, xmax, samples] = function_curve(
+                    ctx,
+                    &mut wiring,
+                    false,
+                    [expr, variable],
+                    domain,
+                    [at.xmin, at.xmax],
+                );
                 [
                     constant(0.0),
                     Wire::own(at.xmin),
@@ -507,16 +615,9 @@ pub(crate) fn plan_curve(
                     constant(0.0),
                     samples,
                     Wire::absent(),
-                ],
-                [
-                    Wire::own(expr),
-                    Wire::own(variable),
-                    Wire::own(lo),
-                    Wire::own(hi),
-                    Wire::own(lo_closed),
-                    Wire::own(hi_closed),
-                ],
-            );
+                ]
+            };
+            let props = table(first, function, extra(&mut wiring), no_function());
             Ok((
                 wiring,
                 CurveWires {
@@ -530,6 +631,8 @@ pub(crate) fn plan_curve(
             let range = |source: Option<Source>, a: Attr, default: f64| {
                 Wire::attr(a, source).unwrap_or_else(|| constant(default))
             };
+            // Each coordinate's samples, and its function as its props hold
+            // it (ADR 0092).
             let mut sample = |(expr, parts): Coordinate| {
                 let expr = wiring.hidden(expr);
                 let variable = wiring.hidden_wire(parts.variable);
@@ -540,10 +643,17 @@ pub(crate) fn plan_curve(
                 }
                 inputs.extend([expr, variable]);
                 inputs.extend(domain);
-                Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
+                let function: [Wire; 6] =
+                    [expr, variable, domain[0], domain[1], domain[2], domain[3]].map(Wire::own);
+                (
+                    Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
+                    function,
+                )
             };
             let mut coords = coords.into_iter();
             let (x, y) = (coords.next().unwrap(), coords.next().unwrap());
+            let ((xs, fx), (ys, fy)) = (sample(x), sample(y));
+            let extra = extra(&mut wiring);
             let props = table(
                 [
                     constant(1.0),
@@ -553,10 +663,12 @@ pub(crate) fn plan_curve(
                     Wire::absent(),
                     constant(1.0),
                     constant(1.0),
-                    sample(y),
-                    sample(x),
+                    ys,
+                    xs,
                 ],
-                no_function(),
+                fx,
+                extra,
+                fy,
             );
             Ok((
                 wiring,

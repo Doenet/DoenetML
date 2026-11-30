@@ -439,6 +439,7 @@ pub(crate) fn referenced_function(
     let Some(ConstrainTarget::Graph {
         expr,
         function: true,
+        flipped: false,
     }) = ty.def().constrain_target
     else {
         return Ok(None);

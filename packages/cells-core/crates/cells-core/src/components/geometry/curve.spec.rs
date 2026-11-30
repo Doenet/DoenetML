@@ -18,6 +18,26 @@ spec! {
         }
     }
 
+    case "a function's graph flipped is sampled over the graph's y-range (ADR 0092)" {
+        doenet r#"<graph ymin="-2" ymax="3">
+                    <curve name="c" flipFunction><function>x^2</function></curve>
+                  </graph>"#;
+        expect {
+            "c.curveType" = 0, "c.flipFunction" = 1, "c.parametric" = 1,
+            "c.parMin" = -2, "c.parMax" = 3, "c.samplesX" = 4, "c.samples" = -2,
+        }
+    }
+
+    case "a point rides a flipped graph by its y (ADR 0092)" {
+        doenet r#"<graph>
+                    <curve name="c" flipFunction><function variables="u">u^2 - 1</function></curve>
+                    <point name="P" x="5" y="3"><constrainTo>$c</constrainTo></point>
+                  </graph>"#;
+        expect { "P.x" = 8, "P.y" = 3 }
+        request { "P.y" = 2 }
+        expect { "P.x" = 3, "P.y" = 2 }
+    }
+
     case "a parametric curve written as a tuple in its variable" {
         doenet r#"<graph>
                     <curve name="c" variable="t" parMin="-1" parMax="0.5">(5t^3, 3t^5)</curve>

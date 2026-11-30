@@ -307,6 +307,11 @@ pub mod number {
             // or 0, the one place one is (D47).
             convertBoolean: On,
         }
+        // A click or a focus: what waits on it acts (ADR 0092).
+        actions {
+            numberClicked: crate::components::geometry::point::nothing [Click],
+            numberFocused: crate::components::geometry::point::nothing [Focus],
+        }
         children: Value,
         planner: Props,
     }
@@ -452,6 +457,7 @@ pub(crate) mod evaluate {
                 Some(ConstrainTarget::Graph {
                     expr,
                     function: true,
+                    flipped: false,
                 }),
             ) => {
                 let mut fp = Vec::new();

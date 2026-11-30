@@ -292,6 +292,26 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
         .extend(tick.changed.into_iter().filter(|c| !seen.contains(c)));
 }
 
+/// Click targets (ADR 0092): what a renderer shows as clickable.
+impl Document {
+    /// Whether a click on `comp` presses something: a component the
+    /// document presses (ADR 0042) waits on a click of it, through an
+    /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
+    /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
+    /// core's `clickTarget` says.
+    pub fn click_target(&self, comp: CompIdx) -> bool {
+        let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+        self.components.links.iter().any(|&(c, attr, named)| {
+            named == comp
+                && pressed.contains(&c)
+                && matches!(
+                    self.component_type(c).def().attributes[attr as usize].kind,
+                    AttrKind::After(Event::Click)
+                )
+        })
+    }
+}
+
 impl Built {
     /// The components something other than a student presses (ADR 0042),
     /// in document order: those of a type with `triggers`, but not one
