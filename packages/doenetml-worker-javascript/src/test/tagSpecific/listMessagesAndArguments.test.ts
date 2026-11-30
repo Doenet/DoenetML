@@ -260,6 +260,31 @@ describe("list messages and arguments @group3", async () => {
                 "give it a name and refer to it by that name",
             );
         });
+
+        it("suggests an index only when one item makes the tag", async () => {
+            // `$l[1]` of a `<p>` is no `<text>`, of an `<atom>` no
+            // `<point>`: an index would be an error too
+            const { textOf, diagnostics } = await load(`
+    <list name="ps"><p>a</p><p>b</p></list>
+    <text extend="$ps"/>
+    <list name="as"><atom symbol="H"/><atom symbol="C"/></list>
+    <point extend="$as"/>
+    <math extend="$as"/>
+    <math name="m" extend="$as[1]"/>
+    <shuffle name="ss"><slider/><slider/></shuffle>
+    <number extend="$ss"/>
+    `);
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0064",
+                "doenet-e0064",
+                "doenet-e0064",
+                "doenet-e0064",
+            ]);
+            expect(
+                diagnostics.errors.map((error) => error.args?.indexSelectsOne),
+            ).eqls(["false", "false", "true", "true"]);
+            expect(await textOf("m")).eq("H");
+        });
     });
 
     describe("a list given to a function (item 11)", () => {
@@ -308,10 +333,10 @@ describe("list messages and arguments @group3", async () => {
                 "circle",
                 "circle",
                 "content",
-                "content",
+                "several",
                 "polygon",
                 "content",
-                "content",
+                "several",
             ]);
             expect(diagnostics.warnings[0].message).eq(
                 "`$cl` holds `<circle>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$cl[1].` followed by the property's name.",
@@ -319,6 +344,33 @@ describe("list messages and arguments @group3", async () => {
             expect(diagnostics.warnings[3].message).eq(
                 "`$pp` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$pp[1].` followed by the property's name.",
             );
+            expect(diagnostics.warnings[4].message).eq(
+                "`$gg` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name=\"P\"`, and write `$gg[1].P`.",
+            );
+        });
+
+        it("suggests what works: an item's property, or a name in an item of several", async () => {
+            // what each `w0203` suggests, written: no property passes into
+            // an item of several components, so a name does
+            const { textOf, diagnostics } = await load(`
+    <function name="h">x+1</function>
+    <list name="cl"><circle radius="2"/><circle radius="3"/></list>
+    <list name="pp"><p>3</p><p>4</p></list>
+    <list name="gg"><group><math name="P">1</math><math>2</math></group></list>
+    <repeat name="r" for="1 2" valueName="v"><math name="P">$v</math><math>2$v</math></repeat>
+    <p name="c">$$h($cl[1].radius)</p>
+    <p name="t">$$h($pp[1].text)</p>
+    <p name="g">$$h($gg[1].P)</p>
+    <p name="i">$$h($r[1].P)</p>
+    <p name="w">$$h($r)</p>
+    `);
+            expect(await textOf("c")).eq("3");
+            expect(await textOf("t")).eq("4");
+            expect(await textOf("g")).eq("2");
+            expect(await textOf("i")).eq("2");
+            expect(await textOf("w")).eq("＿ + 1");
+            expect(codes(diagnostics.warnings)).eqls(["doenet-w0203"]);
+            expect(diagnostics.warnings[0].args?.itemType).eq("several");
         });
 
         it("of booleans keeps saying they are true or false, not numbers", async () => {

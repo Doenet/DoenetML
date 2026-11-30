@@ -300,12 +300,17 @@ export function spreadListArgumentsAtLoad({
                 ref?.originalPath,
                 sources,
             );
+            // an item of several components (a `<group>` of several, an
+            // iteration of a `<repeat>` holding several) is its own case:
+            // `$l[1]` is the whole item, which passes no property or index
+            // on (COLL-3), so the message can't suggest one
             const itemType =
-                notTaken.kind === "several" ||
-                kindOfComponentType(notTaken.tag, componentInfoObjects)
-                    ?.kind === "content"
-                    ? "content"
-                    : notTaken.tag;
+                notTaken.kind === "several"
+                    ? "several"
+                    : kindOfComponentType(notTaken.tag, componentInfoObjects)
+                            ?.kind === "content"
+                      ? "content"
+                      : notTaken.tag;
             diagnostics.push(
                 codedDiagnostic({
                     type: "warning",

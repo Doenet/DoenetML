@@ -1192,8 +1192,10 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
 #   components that are not values a function takes, neither as themselves
 #   nor through what they stand in as ($itemType, their tag, such as
-#   `circle`, or `content` for content such as `<p>`s or a `<group>` of
-#   several). The argument is a blank.
+#   `circle`, `content` for content such as `<p>`s, or `several` for an
+#   item of several components, as a `<group>` of several or an iteration of
+#   a `<repeat>` holding several, which no property or index after `$l[1]`
+#   reaches into). The argument is a blank.
 # The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
 # DoenetML, so they stay in English.
 boolean-number-mix = { $reason ->
@@ -1247,9 +1249,10 @@ boolean-number-mix = { $reason ->
             }
         }
         [functionGivenNotValues] { $itemType ->
-            [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here.
-           *[other] `{ $source }` holds `<{ $itemType }>`s, which aren't values, so a function can't take them as arguments, and it is a blank here.
-        } To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+            [several] `{ $source }` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name="P"`, and write `{ $source }[1].P`.
+            [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+           *[other] `{ $source }` holds `<{ $itemType }>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+        }
        *[numberAsBoolean] { $form ->
             [tag] This `{ $source }` is a number, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.
             [list] `{ $source }` holds numbers, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] != 0`.

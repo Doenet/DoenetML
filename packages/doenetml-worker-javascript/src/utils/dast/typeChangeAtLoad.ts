@@ -2155,7 +2155,9 @@ export function checkTypeChangesAtLoad({
                     // `<list>`, `<sort>` or `<shuffle>` of components
                     // (`<atom>`s), whose index picks an item as a list of
                     // values' does (COLL-1), unless an item is a `<group>`
-                    // of several, which the index picks whole (COLL-3)
+                    // of several, which the index picks whole (COLL-3), or
+                    // one item is not what a `writtenType` is made from (a
+                    // `<text>` from a `<p>`), so `$l[1]` is an error too
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
@@ -2164,7 +2166,11 @@ export function checkTypeChangesAtLoad({
                                     HOLD_ANY_NUMBER.has(tag)) ||
                                 (notOne.reason === "count" &&
                                     INDEX_PICKS_ITEM.has(tag) &&
-                                    !held.groupItem))) ||
+                                    !held.groupItem &&
+                                    fixedTypeError(
+                                        { ...held, notOne: undefined },
+                                        writtenType,
+                                    ) === undefined))) ||
                         (notOne.reason === "count" &&
                             notOne.part === "entries" &&
                             (!direct ||
