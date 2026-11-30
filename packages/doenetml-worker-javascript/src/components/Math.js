@@ -30,6 +30,7 @@ import {
     unicodeToSuperSubscripts,
     plainComplex,
     preprocessMathInverseDefinition,
+    withEmptyListsRestored,
 } from "../utils/math";
 import {
     invertMathValue,
@@ -1471,6 +1472,32 @@ async function invertMath({
                 childrenToSkip.push(...mathChildrenByVectorComponent[ind]);
             }
         }
+    }
+
+    // A list with no entries is taken out of the brackets around it
+    // (`withoutEmptyLists`), so the value shown can have another shape than
+    // `expressionWithCodes`: `($l, x)` of an empty `l` is `x`. Put a blank
+    // back where each one stood, so the value shown can be typed over, as
+    // before (INT-1). The empty lists take nothing; the indices of the
+    // vector components not affected are of the shape shown, so are not used.
+    const emptyListInds = mathChildren.flatMap((child, ind) =>
+        child.emptyList ? [ind] : [],
+    );
+    if (
+        emptyListInds.length > 0 &&
+        dependencyValues.expressionWithCodes !== null
+    ) {
+        const codePre = dependencyValues.codePre;
+        const restored = withEmptyListsRestored(
+            dependencyValues.expressionWithCodes.tree,
+            new Set(emptyListInds.map((ind) => codePre + ind)),
+            desiredExpression.tree,
+        );
+        if (restored === null) {
+            return { success: false };
+        }
+        desiredExpression = me.fromAst(restored);
+        childrenToSkip = emptyListInds;
     }
 
     let analysis = {};

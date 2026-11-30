@@ -822,6 +822,106 @@ export function withoutEmptyLists(tree: any): any {
 }
 
 /**
+ * The inverse of `withoutEmptyLists` for a value written into a `<math>`:
+ * `desired` has the shape the math shows, with its empty lists taken out,
+ * and the result has the shape of `template` (the math's
+ * `expressionWithCodes`), with a blank where each empty list stood (at the
+ * codes in `emptyCodes`). So an input bound to `<math>($l, x)</math>` of an
+ * empty `l`, which shows `x`, can be typed to `y`: it asks for `(＿, y)`,
+ * which the math's template `($l, x)` takes, as before `($l, x)` was `x`
+ * (INT-1). `null` when brackets an empty list was taken out of are given
+ * another number of items than they show (`(c, d, e)` for `($l, $m)` that
+ * shows `(a, b)`): the write is refused, and the input snaps back.
+ */
+export function withEmptyListsRestored(
+    template: any,
+    emptyCodes: Set<string>,
+    desired: any,
+): any {
+    function isRemoved(tree: any): boolean {
+        return (
+            (typeof tree === "string" && emptyCodes.has(tree)) ||
+            (Array.isArray(tree) &&
+                tree[0] === "list" &&
+                tree.slice(1).every(isRemoved))
+        );
+    }
+    function hasEmptyCode(tree: any): boolean {
+        return Array.isArray(tree)
+            ? tree.slice(1).some(hasEmptyCode)
+            : typeof tree === "string" && emptyCodes.has(tree);
+    }
+    /** `desired` with the shape of `template` kept operand by operand. */
+    function sameShape(template: any[], desired: any): any {
+        if (
+            !Array.isArray(desired) ||
+            desired[0] !== template[0] ||
+            desired.length !== template.length
+        ) {
+            return desired;
+        }
+        return [
+            desired[0],
+            ...template
+                .slice(1)
+                .map((operand, ind) => restore(operand, desired[ind + 1])),
+        ];
+    }
+    function restore(template: any, desired: any): any {
+        if (!Array.isArray(template) || !hasEmptyCode(template)) {
+            return desired;
+        }
+        const [operator, ...operands] = template;
+        if (!LIST_ITEM_CONTAINERS.includes(operator)) {
+            // an interval, a sum, a function: the empty list was a blank
+            // in its place, so the shape is the template's
+            return sameShape(template, desired);
+        }
+        const keptInds = operands
+            .map((operand, ind) => (isRemoved(operand) ? null : ind))
+            .filter((ind): ind is number => ind !== null);
+        if (keptInds.length === operands.length) {
+            return sameShape(template, desired);
+        }
+        const withBlanks = (keptValues: any[]) => [
+            operator,
+            ...operands.map((operand, ind) => {
+                const keptInd = keptInds.indexOf(ind);
+                return keptInd === -1
+                    ? BLANK
+                    : restore(operand, keptValues[keptInd]);
+            }),
+        ];
+        if (operator !== "set" && keptInds.length === 1) {
+            // shown as the one item left: `($l, x)` is `x`
+            return withBlanks([desired]);
+        }
+        if (keptInds.length === 0) {
+            // shown as a blank (or `{}`): only blanks can be written back
+            return withBlanks([]);
+        }
+        if (
+            !Array.isArray(desired) ||
+            desired[0] !== operator ||
+            desired.length !== keptInds.length + 1
+        ) {
+            throw NOT_SHOWN_SHAPE;
+        }
+        return withBlanks(desired.slice(1));
+    }
+    try {
+        return restore(template, desired);
+    } catch (e) {
+        if (e === NOT_SHOWN_SHAPE) {
+            return null;
+        }
+        throw e;
+    }
+}
+
+const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
+
+/**
  * Whether `child`, a list written directly among the children of `parent`
  * (`<math>{<sequence length="$n"/>}</math>`, not a reference), stands
  * between brackets or commas: the text just before it ends with `(`, `[`,

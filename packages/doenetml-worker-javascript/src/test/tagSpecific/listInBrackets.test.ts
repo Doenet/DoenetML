@@ -341,6 +341,50 @@ describe("A list in brackets @group3", async () => {
         ).eqls(["＿", 7]);
     });
 
+    it("an input bound to the math types over the value it shows (INT-1)", async () => {
+        // The math shows its value with the empty list taken out; typing
+        // over it writes back as typing over `(＿, x)` did before.
+        const { core, resolvePathToNodeIdx } = await load(`
+    <mathList name="l" />
+    <mathList name="m">a b</mathList>
+    <math name="b">($l, x)</math>
+    <mathInput name="bi" bindValueTo="$b" />
+    <math name="c">($l, $m)</math>
+    <mathInput name="ci" bindValueTo="$c" />
+    <math name="mm">$m</math>
+    `);
+        async function tree(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                .value.tree;
+        }
+        async function type(name: string, latex: string) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        expect(await tree("b")).eqls("x");
+        expect(await tree("c")).eqls(["tuple", "a", "b"]);
+
+        await type("bi", "y");
+        expect(await tree("b")).eqls("y");
+        expect(await tree("bi")).eqls("y");
+
+        await type("ci", "(c, d)");
+        expect(await tree("c")).eqls(["tuple", "c", "d"]);
+        expect(await tree("mm")).eqls(["list", "c", "d"]);
+
+        // three items for the two shown: refused, the input snaps back
+        await type("ci", "(e, f, g)");
+        expect(await tree("c")).eqls(["tuple", "c", "d"]);
+        expect(await tree("ci")).eqls(["tuple", "c", "d"]);
+    });
+
     /** The bracket maths of a list counted by a `<mathInput>`. */
     const LIVE_SOURCES = [
         {
