@@ -36,10 +36,11 @@ Separate the entries written as text by **commas** or by **spaces**, as for any
 [list](../concepts/essentialConcepts#lists): if the text has a comma outside
 brackets, commas separate the entries, and otherwise spaces do.
 
-A list, a `<sequence>{:dn}` or a reference to a list inside a list gives its
-entries one by one: `<list>1 <list>2, 3</list> 4</list>{:dn}` has four. Any
-other component in a list is one entry. A math is one value, so a
-`<math>{:dn}` in a list written with a comma outside brackets
+A list, a `<sequence>{:dn}`, a `<repeat>{:dn}`, a `<collect>{:dn}` or a
+`<select>{:dn}` of several, or a reference to a list, inside a list gives its
+entries one by one: `<list>1 <list>2, 3</list> 4</list>{:dn}` has four. A
+`<math>{:dn}`, or any other single component, in a list is one entry. A math
+is one value, so a `<math>{:dn}` in a list written with a comma outside brackets
 (`<list><math>1, 2</math></list>{:dn}`) is an error: write several items in
 the list itself, as `<list>1, 2</list>{:dn}`. Commas inside brackets are part
 of one value, so a tuple (`<math>(1, 2)</math>{:dn}`), an interval or a set is
@@ -64,8 +65,8 @@ every component has, and `asList`.
 A list shows its items with commas between them, except content, which it
 shows one item after another. Every list takes `asList`, to choose otherwise:
 `asList="false"` shows the items one after another with no separator, as a
-`<group>{:dn}` does, and `asList` on a list of content puts commas between its
-items.
+`<group>{:dn}` does, and `asList` on a list of inline content, such as
+`<group>{:dn}`s, puts commas between its items.
 
 A list given to a function, as in `$$f($l)`, gives its items as the
 function's arguments, as `<evaluate function="$f" input="$l"/>{:dn}` does: for

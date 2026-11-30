@@ -220,6 +220,23 @@ export function decideListTypesAtLoad({
                 componentsByIdx.get(ref.nodeIdx) ??
                 copiesByCreatedIdx.get(ref.nodeIdx);
             if (
+                owner &&
+                (componentType === "conditionalContent" ||
+                    componentType === "select") &&
+                !path[0].index?.length
+            ) {
+                // What a branch shows (`$cc.r`, D74's amendment): the
+                // components of that name in its cases or options, of
+                // which the one shown is read. Only when every branch holds
+                // one, so that the name always names something.
+                const named = namedInEveryBranch(owner, path[0].name);
+                if (named) {
+                    return named.flatMap(
+                        (component) => reader.itemsOf(component, seen).items,
+                    );
+                }
+            }
+            if (
                 componentType !== undefined &&
                 !componentInfoObjects.isCompositeComponent({
                     componentType,
@@ -244,6 +261,57 @@ export function decideListTypesAtLoad({
             }
         }
         return reader.itemsOf(child, seen).items;
+    }
+
+    /**
+     * The components named `name` written in the cases or options of
+     * `container` (a `<conditionalContent>` or `<select>`), outside the
+     * template of a repeat there, whose names are its own; `undefined`
+     * unless each option, or each case and an `<else>`, holds one.
+     */
+    function namedInEveryBranch(container: SerializedComponent, name: string) {
+        const namedIn = (components: (SerializedComponent | string)[]) => {
+            const found: SerializedComponent[] = [];
+            for (const component of components) {
+                if (typeof component !== "object") {
+                    continue;
+                }
+                const nameAttribute = component.attributes?.name;
+                if (nameAttribute && literalText(nameAttribute) === name) {
+                    found.push(component);
+                } else if (
+                    component.componentType !== "repeat" &&
+                    component.componentType !== "repeatForSequence"
+                ) {
+                    found.push(...namedIn(component.children ?? []));
+                }
+            }
+            return found;
+        };
+        const branches = (container.children ?? []).filter(
+            (child): child is SerializedComponent => typeof child === "object",
+        );
+        const branchType =
+            container.componentType === "select" ? "option" : "case";
+        if (
+            branches.length === 0 ||
+            branches.some((branch) => branch.componentType !== branchType) ||
+            (branchType === "case" &&
+                !branches.some(
+                    (branch) => attributeOf(branch, "condition") === undefined,
+                ))
+        ) {
+            return undefined;
+        }
+        const found: SerializedComponent[] = [];
+        for (const branch of branches) {
+            const inBranch = namedIn(branch.children ?? []);
+            if (inBranch.length === 0) {
+                return undefined;
+            }
+            found.push(...inBranch);
+        }
+        return found;
     }
 
     /** Whether `component` is in a `<graph>`. */

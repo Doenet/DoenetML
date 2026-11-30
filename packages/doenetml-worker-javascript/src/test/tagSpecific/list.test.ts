@@ -159,9 +159,16 @@ describe("list tag tests @group3", async () => {
     <p name="p1"><list name="l1"><list type="text">a b</list> c</list></p>
     <list name="t" type="text">x y</list>
     <p name="p2"><list name="l2">$t[2] z</list></p>
+    <p name="p3"><list name="l3">1 <list>2, 3</list> 4</list></p>
+    <p name="p4"><list name="l4"><select numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select> <collect from="$l3" componentType="math"/> 5</list></p>
+    <p name="n4">$l4.numItems</p>
     `);
         expect(await textOf("p1")).eq("a, b, c");
         expect(await textOf("p2")).eq("y, z");
+        expect(await textOf("p3")).eq("1, 2, 3, 4");
+        // a select of several and a collect give their entries one by one
+        expect(await textOf("p4")).eq("1, 1, 1, 2, 3, 4, 5");
+        expect(await textOf("n4")).eq("7");
     });
 
     it("unordered and maxNumber", async () => {
@@ -388,6 +395,52 @@ describe("list tag tests @group3", async () => {
         expect((await textOf("p")).split(", ").sort()).eqls(["3", "4"]);
     });
 
+    it("a list made from what a branch shows takes the type of what the branches hold", async () => {
+        const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
+            await load(`
+    <booleanInput name="b">true</booleanInput>
+    <graph>
+      <conditionalContent name="cc">
+        <case condition="$b"><repeat name="x" for="1 2" valueName="v"><point>($v, 1)</point></repeat></case>
+        <else><select name="x"><option><point>(7, 7)</point></option></select></else>
+      </conditionalContent>
+      <list name="pts" extend="$cc.x"/>
+    </graph>
+    <p name="p">$pts</p>
+    <conditionalContent name="cc2">
+      <case condition="$b"><repeat name="y" for="1 2" valueName="v"><p>para $v</p></repeat></case>
+      <else><repeat name="y" for="3" valueName="v"><p>para $v</p></repeat></else>
+    </conditionalContent>
+    <list name="paras" extend="$cc2.y"/>
+    <p name="p2">$paras[2].text, $paras.numItems</p>
+    <conditionalContent name="cc3">
+      <case condition="$b"><select name="z" numToSelect="2"><option><atom symbol="H"/></option><option><atom symbol="C"/></option></select></case>
+      <else><group name="z"><atom symbol="O"/></group></else>
+    </conditionalContent>
+    <list name="atoms" extend="$cc3.z"/>
+    <p name="p3">$atoms.numItems: $atoms[1].symbol</p>
+    <p name="p4">$atoms[2].symbol</p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        expect((await component("pts")).componentType).eq("pointList");
+        expect(await textOf("p")).eq("(1, 1), (2, 1)");
+        expect((await component("paras")).componentType).eq("list");
+        expect(await textOf("p2")).eq("para 2, 2");
+        expect((await component("atoms")).componentType).eq("list");
+        expect(
+            [(await textOf("p3")).slice(-1), await textOf("p4")].sort(),
+        ).eqls(["C", "H"]);
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await textOf("p")).eq("(7, 7)");
+        expect((await textOf("p2")).endsWith(", 1")).eq(true);
+        expect(await textOf("p3")).eq("1: O");
+    });
+
     it("an orbitalDiagram's text is a math list", async () => {
         const { component } = await load(`
     <orbitalDiagram name="o">(u d) (u) ()</orbitalDiagram>
@@ -424,9 +477,12 @@ describe("list tag tests @group3", async () => {
     <p name="n">$l.numItems</p>
     <p name="t"><list name="tl"><math>(1, 2)</math><math>[0, 1)</math><math>f(x, y)</math><math>{1, 2}</math></list></p>
     <p name="tn">$tl.numItems</p>
+    <p name="ps"><list name="ls"><sequence length="2"/><math>3</math><math simplify>$ls[3]+1</math></list></p>
     `);
         expect(diagnostics.errors).eqls([]);
         expect(await textOf("p")).eq("3, 4");
+        // placed after the sequence's two entries (the changeset's example)
+        expect(await textOf("ps")).eq("1, 2, 3, 4");
         expect(await textOf("n")).eq("2");
         expect((await component("l")).componentType).eq("mathList");
         // commas inside brackets are one value each
@@ -515,6 +571,8 @@ describe("list tag tests @group3", async () => {
     <p name="p5"><mathList name="l5" asList="false">x y</mathList></p>
     <p name="p6"><list name="l6">1 2 3</list></p>
     <p name="p7"><list name="l7" asList><p>one</p><p>two</p></list></p>
+    <p name="p8"><list name="l8"><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></list></p>
+    <p name="p9"><list name="l9" asList><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></list></p>
     `);
         expect(diagnostics.errors).eqls([]);
         expect(await textOf("p1")).eq("123");
@@ -527,6 +585,9 @@ describe("list tag tests @group3", async () => {
         expect((await component("l6")).stateValues.asList).eq(true);
         // content written with `asList` keeps what is written
         expect((await component("l7")).stateValues.asList).eq(true);
+        // groups of several are content: commas only when asked
+        expect(await textOf("p8")).eq("1234");
+        expect(await textOf("p9")).eq("12, 34");
     });
 
     // D81: `$$f($l)` of a real list (a `<list>` or a typed list) gives its
