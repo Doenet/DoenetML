@@ -300,7 +300,14 @@ of a repeat holding the group and the list.
   component stands for it.
 - Items of more than one type (a number and a text; a math and a group of several) are an error
   at load. Integer, number and math count as one type (D44).
-- **What a type is** (D46): a **value** (`<math>`, `<number>`, `<text>`, `<boolean>`, an input)
+- **Every list has a type, also when empty** (D46 part 1 item 16); a `<list>` with no `type` and
+  no items is a list of maths. An empty list adds no items (D82) but takes part in every type
+  check with its type: `<list>$e <text>hi</text></list>` of an empty `<list name="e"/>` is
+  `e0076`, as is an empty `<textList>` beside an empty `<numberList>`. A reference that names
+  nothing (`$nothing`) is not a list: it is a blank of no type.
+- **An input written as an item is an error** (`doenet-e0100`, D46 part 2 item 1, amended): an
+  input is shown where it is written; a reference to it (`$mi`) is its value and may be an item.
+- **What a type is** (D46): a **value** (`<math>`, `<number>`, `<text>`, `<boolean>`, a reference to an input)
   has its value's type; an **object** (`<point>`, `<line>`, `<atom>`, `<answer>`, …) has its tag,
   with the tags built on it; **content** (`<p>`, sections, `<feedback>`, `<graph>`, `<image>`,
   `<table>`, `<m>`, `<label>`, and a wrapper of several) is one type. A `<sort>` of objects or

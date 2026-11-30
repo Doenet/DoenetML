@@ -2866,9 +2866,19 @@ author. So an `<atom>` counts as the same type as a `<p>` and an `<ion>`, while 
 
 **Decided: three kinds.**
 1. **A value** stands for a value: `<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and
-   the inputs, which stand for what they hold (`<mathInput>`, `<textInput>`, `<booleanInput>`,
-   `<choiceInput>`, `<slider>`, …). Its type is the value's, with integer, number and math one
-   type (D44 decision 3).
+   a *reference* to an input (`$mi`, `$s`, `$ci`, also of an input made with `extend`), which
+   stands for what the input holds (REF-1a). Its type is the value's, with integer, number and
+   math one type (D44 decision 3). **An input written as a tag is an input, not a value**
+   (amended November 2026, decided on review of #2716): it is shown where it is written, so it
+   is not an item. An input (`<mathInput>`, `<textInput>`, `<booleanInput>`, `<choiceInput>`,
+   `<slider>`, `<matrixInput>`, …, or one made with `extend`) written as an item of a `<list>`
+   (with or without `type`), a typed list, a `<sort>` or a `<shuffle>`, or as the one component
+   of a wrapper that is such an item (COLL-3), is an error at load, `doenet-e0100`, at the input.
+   It names the tag as written and suggests writing the input outside with a name and putting
+   `$name` in the collection. The input contributes no type and no other diagnostic. A repeat's
+   `for` is an attribute, where a tag is text, so no input can be written there. The list
+   operators (`<sortIndices>`, `<tally>`, `<argMin>`, …) compute from their children and are not
+   collections; they still read a written input as its value.
 2. **An object** is one thing with an identity of its own: `<point>`, `<vector>`, `<line>`,
    `<circle>`, `<function>`, `<interval>`, `<matrix>`, `<angle>`, `<atom>`, `<ion>`, and
    **`<answer>`**. An answer renders its inputs, but to an author it is one thing, not the
@@ -4052,3 +4062,38 @@ rules on #2457.
   question about math sets, not about lists.
 
 Implementation: #2711 (PR 83).
+
+## D83. `type` on a `<list>` takes any tag name (proposed, November 2026)
+
+**Why.** D46 part 1 item 16 types every list, an empty one included. A list meant to hold
+objects or content, empty until an action fills it (`addItem`, #2690), needs a way to say so, but
+`type` takes only `math`, `number`, `text`, `boolean`, `point`, `vector`, `interval` (item 11).
+
+**Proposed:** `type` takes any tag name, as D63.4 says a type named in an attribute is (matched
+exactly, `w0197` for another letter case): `<list type="atom"/>` is a list of atoms (an object
+type, with the tags built on it, D46 part 2); a content tag (`type="p"`) means content, which is
+one type. A tag that is neither (`type="group"`, an input, a composite) is `e0099`. Issue: #2720.
+
+## D84. An answer's responses are a record, reached by name (proposed, November 2026)
+
+**Why.** `currentResponses` and `submittedResponses` are a positionally typed array today: each
+response has its own type (TYPE-2), with positional properties (`submittedResponse2`), so
+`$a.currentResponses[$i]` has no one type and `e0091` covers responses whose types the load
+can't fix. A collection with items of different types is not a list (COLL-4, D46 part 1 item
+16); reached by name, it is a group of several (D46 part 2).
+
+**Proposed:**
+1. `currentResponses` and `submittedResponses` are a record of the responses: a field is reached
+   by the name of the component the response comes from (`$a.submittedResponses.mi`; `$mi` is
+   the live value, this the snapshot at submit). No positional names.
+2. No index: `$a.currentResponses[2]` is the error for an index into a group of several (D75).
+3. One response stands for itself (COLL-3): `$a.submittedResponses` of a one-input answer is
+   that value, so the singular `submittedResponse` and the positional `submittedResponse2` are
+   retired.
+4. A list when the responses share a type: `<list extend="$a.submittedResponses"/>` (D26: a list
+   from a group whose components match).
+5. An unnamed response among several is reached by naming its input; the converter (#2457)
+   names it and rewrites `$a.submittedResponses[2]`.
+6. Positional typing (TYPE-2's per-index types) and most of `e0091`'s cases go away.
+
+Issue: #2721.
