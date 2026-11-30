@@ -434,6 +434,27 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
+    it("a repeat over a reference naming nothing is of no type, whatever type says", async () => {
+        const { diagnostics } = await load(`
+    <list name="e"/>
+    <textList name="tl"/>
+    <group name="g">$nothing</group>
+    <repeat for="$nothing" type="text" valueName="v"><point extend="$v"/></repeat>
+    <repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat>
+    <repeat for="$tl $nothing" valueName="u"><point extend="$u"/></repeat>
+    <repeat for="$g" type="text" valueName="x"><point extend="$x"/></repeat>
+    `);
+        // the repeat iterates over the blank `$nothing` gives, which is no
+        // text, so only the reference's own warning
+        expect(codes(diagnostics.errors)).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls([
+            "doenet-w0104",
+            "doenet-w0104",
+            "doenet-w0104",
+            "doenet-w0104",
+        ]);
+    });
+
     it("an empty list with no type, standing for a value, says no type", async () => {
         const { diagnostics } = await load(`
     <list name="e"/>

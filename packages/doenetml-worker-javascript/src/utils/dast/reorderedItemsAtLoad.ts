@@ -115,12 +115,15 @@ type Item =
  * entry tags of the typed lists among them the DoenetML proves empty
  * (`<textList/>`), which add no items, so no type beside others (COLL-4),
  * but give the type where nothing else does (`<repeat for="$tl">`).
+ * `blank`: a reference among them names nothing (`$nothing`), which adds no
+ * item of a type but is a blank a repeat iterates over.
  */
 type Items = {
     items: Item[];
     unknown: boolean;
     placesKnown?: number;
     emptyOf?: string[];
+    blank?: boolean;
 };
 
 const NONE: Items = { items: [], unknown: false };
@@ -239,6 +242,9 @@ export function itemReader({
         into.unknown ||= more.unknown;
         if (more.emptyOf?.length) {
             into.emptyOf = [...(into.emptyOf ?? []), ...more.emptyOf];
+        }
+        if (more.blank) {
+            into.blank = true;
         }
     }
 
@@ -626,7 +632,7 @@ export function itemReader({
         if (ref.nodeIdx < 0) {
             // names nothing: a blank, of no type, which a repeat iterates
             // over
-            return NONE;
+            return { items: [], unknown: false, blank: true };
         }
         const path = ref.unresolvedPath ?? [];
         if (
@@ -980,8 +986,13 @@ export function itemReader({
         // so that `type="math"` over an empty `<textList>` is of maths and
         // `type="text"` over an empty `<list>` of texts; if none is
         // written, the type of the typed ones (`emptyTag`), as a list of
-        // them alone is
+        // them alone is. Not with a reference that names nothing
+        // (`$nothing`): the repeat iterates over it as a blank, of no type,
+        // whatever `type` says.
         if (!found.unknown && found.items.length === 0) {
+            if (found.blank) {
+                return undefined;
+            }
             const written = typeWrittenOn(repeat);
             return written === undefined
                 ? emptyTag(found)
