@@ -4062,7 +4062,7 @@ rules on #2457.
   question about math sets, not about lists.
 
 Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. Leftovers in
-#2722 (a written `{}`, `\\left\\{ \\right\\}`, a 3-endpoint interval).
+#2722 (a written `{}`, `\left\{ \right\}`, a 3-endpoint interval).
 
 ## D83. `type` on a `<list>` takes any tag name (proposed, November 2026)
 
