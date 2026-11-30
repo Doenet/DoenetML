@@ -334,6 +334,35 @@ describe("list type diagnostics @group3", async () => {
         }
     });
 
+    it("a name the branches declare as an empty list and a list of another type gives only e0094", async () => {
+        // an empty list adds no items (COLL-4), but the name is still of
+        // its type, so the list tag gets the bare form's error (D74 item 4)
+        for (const [x1, x2] of [
+            [`<textList name="x"/>`, `<mathList name="x">1</mathList>`],
+            [`<textList name="x"/>`, `<mathList name="x"/>`],
+            [
+                `<textList name="x"/>`,
+                `<repeat name="x" for="1 2" valueName="v">$v</repeat>`,
+            ],
+            [`<list name="x"/>`, `<textList name="x">a</textList>`],
+        ]) {
+            for (const list of [
+                `<list>$cc.x</list>`,
+                `<list extend="$cc.x"/>`,
+            ]) {
+                const { diagnostics } = await load(`
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b">${x1}</case><else>${x2}</else></conditionalContent>
+    <p name="p">${list}</p>
+    `);
+                expect(codes(diagnostics.errors), x1 + x2 + list).eqls([
+                    "doenet-e0094",
+                ]);
+                expect(diagnostics.warnings, x1 + x2 + list).eqls([]);
+            }
+        }
+    });
+
     it("collections of one type in the branches still make a list of that type", async () => {
         const { textOf, typeOf, diagnostics } = await load(`
     <booleanInput name="b"/>
@@ -381,6 +410,20 @@ describe("list type diagnostics @group3", async () => {
         expect(await typeOf("l3")).eq("textList");
         expect(await textOf("p4")).eq("C");
         expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("a repeat over empty lists with type written is of that type", async () => {
+        const { diagnostics } = await load(`
+    <textList name="tl"/>
+    <mathList name="ml"/>
+    <repeat for="$tl" type="math" valueName="v"><point extend="$v"/></repeat>
+    <repeat for="$ml" type="text" valueName="w"><point extend="$w"/></repeat>
+    `);
+        // `type` types every item (D44 decision 4): `$v` is a math, which
+        // a point may be made from, and `$w` a text, which it may not
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0065"]);
+        expect(diagnostics.errors[0].message).contain("`$w`");
         expect(diagnostics.warnings).eqls([]);
     });
 
