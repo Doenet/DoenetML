@@ -4061,7 +4061,8 @@ rules on #2457.
   `<math>{3,1,3}</math>` is, duplicates and all. Whether a written math set removes duplicates is a
   question about math sets, not about lists.
 
-Implementation: #2711 (PR 83).
+Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. Leftovers in
+#2722 (a written `{}`, `\\left\\{ \\right\\}`, a 3-endpoint interval).
 
 ## D83. `type` on a `<list>` takes any tag name (proposed, November 2026)
 
