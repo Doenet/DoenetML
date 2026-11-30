@@ -371,6 +371,8 @@ describe("A list in brackets @group3", async () => {
     <math name="mm">$m</math>
     <math name="e">{$l}</math>
     <mathInput name="ei" bindValueTo="$e" />
+    <math name="w">(<sequence length="0" />, $l, x)</math>
+    <mathInput name="wi" bindValueTo="$w" />
     `);
         async function tree(name: string) {
             const stateVariables = await core.returnAllStateVariables(
@@ -407,6 +409,12 @@ describe("A list in brackets @group3", async () => {
         await type("ei", "\\{5\\}");
         expect(await tree("e")).eqls(["set"]);
         expect(await tree("ei")).eqls(["set"]);
+
+        // an empty list written in the math beside a referenced one
+        expect(await tree("w")).eqls("x");
+        await type("wi", "y");
+        expect(await tree("w")).eqls("y");
+        expect(await tree("wi")).eqls("y");
     });
 
     it("other maths built from children take the value without the empty list", async () => {
