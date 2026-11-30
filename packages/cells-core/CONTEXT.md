@@ -507,7 +507,7 @@ build stamps, and depends on the source alone, not the seed (ADR 0014).
 earlier ones made (ADR 0027, ADR 0029). *Outline*: every element,
 template and name, what a reference reads of each that its own source
 settles (a `<math>`'s type, what a `<collect>` collects), and container
-copies' clones. *Parse*: every `<math>`'s text parsed once. *Plan*: every
+copies' clones, a bare `$p` of a container being one (ADR 0093). *Parse*: every `<math>`'s text parsed once. *Plan*: every
 element's plan, from the source and what outlining and parsing made,
 never from another element's plan. *Link*: what ties plans together once
 all are made (shared state; boxing what read a boxed referent). *Seal*:

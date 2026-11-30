@@ -1058,6 +1058,10 @@ impl<'a> SourceReader<'a> {
                         terms.push(IndexTerm::Cell(p));
                     }
                 }
+                // An element in the brackets (`$l[<number>2</number>]`) is
+                // refused, as an entry index refuses it, rather than read
+                // as no index at all.
+                NodeKind::Element => return Err(Error::BadIndex(display.to_string())),
                 _ => {}
             }
         }
