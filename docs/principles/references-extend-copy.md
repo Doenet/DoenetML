@@ -664,6 +664,20 @@ Evidence: `T/copying/extend_references.test.ts:6040` "implicitProp from an input
 The input case is a long-standing author idiom. The answer, award and choice cases are less
 obvious, and none is documented as a rule (D21).
 
+**A written input is never its value** (decided November 2026, on review of #2716; D46 part 2
+item 1 as amended). An input written as a tag is an input: it is shown where it is written. So
+it may be a child only of a tag that shows its children: a container (`<p>`, a section,
+`<graph>`, `<answer>`, a `<label>`, …) or a composite that shows what it holds (a `<group>`, a
+case, an option, a repeat's template). A tag that does not show its children but reads them
+(a value tag such as `<math>` or `<boolean>`, an operator such as `<sum>`, a `<when>`, a list, a
+`<sort>`, `<shuffle>` or `<collect>`, a list operator such as `<sortIndices>`, `<tally>` or
+`<argMin>`, a graphical object such as `<point>`) may not hold one: it is an error at load,
+`doenet-e0100`, at the input, suggesting the input written outside with a name and `$name`
+where its value is wanted. This holds also when the input is the one component of a wrapper
+there (COLL-3). **Known violation:** before #2716 a written input was read as its value in
+lists, sorts and the list operators; #2716 makes the lists, sorts and shuffles `e0100` and is
+extending it to every such tag.
+
 Tier 3: that both forms are built as a `_ref` value reference is an implementation choice
 (the `_ref` assertions in `extend_parity.test.ts` and `extend_references.test.ts`).
 

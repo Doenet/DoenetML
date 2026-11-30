@@ -307,6 +307,8 @@ of a repeat holding the group and the list.
   nothing (`$nothing`) is not a list: it is a blank of no type.
 - **An input written as an item is an error** (`doenet-e0100`, D46 part 2 item 1, amended): an
   input is shown where it is written; a reference to it (`$mi`) is its value and may be an item.
+  The same holds for every tag that reads its children rather than showing them (REF-1a): a
+  written input is never read as its value.
 - **What a type is** (D46): a **value** (`<math>`, `<number>`, `<text>`, `<boolean>`, a reference to an input)
   has its value's type; an **object** (`<point>`, `<line>`, `<atom>`, `<answer>`, …) has its tag,
   with the tags built on it; **content** (`<p>`, sections, `<feedback>`, `<graph>`, `<image>`,

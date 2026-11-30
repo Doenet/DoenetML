@@ -2876,9 +2876,13 @@ author. So an `<atom>` counts as the same type as a `<p>` and an `<ion>`, while 
    of a wrapper that is such an item (COLL-3), is an error at load, `doenet-e0100`, at the input.
    It names the tag as written and suggests writing the input outside with a name and putting
    `$name` in the collection. The input contributes no type and no other diagnostic. A repeat's
-   `for` is an attribute, where a tag is text, so no input can be written there. The list
-   operators (`<sortIndices>`, `<tally>`, `<argMin>`, …) compute from their children and are not
-   collections; they still read a written input as its value.
+   `for` is an attribute, where a tag is text, so no input can be written there. **In no case is
+   a written input read as its value** (revised on review of #2716, which first let the list
+   operators read one): any tag that does not show its children may not hold an input, and
+   `e0100` applies there too: value tags, operators, `<when>`, the list operators
+   (`<sortIndices>`, `<tally>`, `<argMin>`, …), graphical objects. Only a tag that shows its
+   children (a container, `<answer>`, a composite showing what it holds) may hold one
+   (REF-1a).
 2. **An object** is one thing with an identity of its own: `<point>`, `<vector>`, `<line>`,
    `<circle>`, `<function>`, `<interval>`, `<matrix>`, `<angle>`, `<atom>`, `<ion>`, and
    **`<answer>`**. An answer renders its inputs, but to an author it is one thing, not the
