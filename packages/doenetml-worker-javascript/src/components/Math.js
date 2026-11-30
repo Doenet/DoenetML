@@ -447,6 +447,93 @@ export default class MathComponent extends InlineComponent {
             },
         };
 
+        // Whether the math is one list and nothing else (`$l`,
+        // `<sequence/>`), and if so how many items it has, read from the
+        // children as the child dependency presents them (one child per
+        // entry of the list, or one blank child marked `emptyList` for a
+        // list with none), not from their values (D79). A list of
+        // coordinates (`coordinateChildren` in `AuthoredValueList`) takes
+        // the items of such a coordinate as coordinates (D82): `($l, 7)` is
+        // the point `(1, 2, 7)` for `l` of `1 2`. `null` for any other math.
+        // (Only for a class with the children it reads: not, for instance,
+        // a `<matrix>`.)
+        const childGroupNames = this.returnChildGroups().map(
+            (childGroup) => childGroup.group,
+        );
+        if (
+            childGroupNames.includes("strings") &&
+            childGroupNames.includes("maths")
+        ) {
+            stateVariableDefinitions.listContent = {
+                returnDependencies() {
+                    // Only a math written as one component (white space
+                    // aside) can be one list: its children are read only
+                    // then, as reading them expands every reference among
+                    // them, which a point's coordinates must not do for
+                    // `($n, $n $Q.x)` where `Q` reads this point.
+                    const definingChildren =
+                        this.svComponent?.definingChildren ?? [];
+                    const written = definingChildren.filter(
+                        (child) =>
+                            typeof child !== "string" || child.trim() !== "",
+                    );
+                    if (
+                        written.length !== 1 ||
+                        typeof written[0] === "string"
+                    ) {
+                        return {};
+                    }
+                    return {
+                        stringMathChildren: {
+                            dependencyType: "child",
+                            childGroups: ["strings", "maths"],
+                        },
+                    };
+                },
+                definition({ dependencyValues }) {
+                    if (!dependencyValues.stringMathChildren) {
+                        return { setValue: { listContent: null } };
+                    }
+                    let listIdx;
+                    let numItems = 0;
+                    const emptyLists = [];
+                    for (const child of dependencyValues.stringMathChildren) {
+                        if (typeof child === "string") {
+                            if (child.trim() === "") {
+                                continue;
+                            }
+                            listIdx = null;
+                            break;
+                        }
+                        if (
+                            (child.listEntryIndex === undefined &&
+                                !child.emptyList) ||
+                            child.componentIdx === undefined ||
+                            (listIdx !== undefined &&
+                                listIdx !== child.componentIdx)
+                        ) {
+                            listIdx = null;
+                            break;
+                        }
+                        listIdx = child.componentIdx;
+                        if (child.emptyList) {
+                            emptyLists.push(child.emptyList);
+                        } else {
+                            numItems++;
+                        }
+                    }
+                    return {
+                        setValue: {
+                            listContent:
+                                listIdx === undefined || listIdx === null
+                                    ? null
+                                    : { numItems, emptyLists },
+                        },
+                    };
+                },
+            };
+        }
+
         stateVariableDefinitions.mathChildrenFunctionSymbols = {
             returnDependencies: () => ({
                 referencesAreFunctionSymbols: {

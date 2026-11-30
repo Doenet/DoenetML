@@ -932,6 +932,10 @@ const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
  * it stands in as one empty list there, as a referenced list does. Anywhere
  * else, beside another child with no comma between
  * (`(<math>5</math><sequence/><math>1</math>, 4)`), it gives nothing.
+ * The content of a math made of a coordinate that a point or vector has
+ * written in brackets (`writtenInBrackets`: `<point>(<sequence/>, 7)</point>`)
+ * stands between those brackets or commas, so the start and end of its
+ * children count as them.
  * Only for a parent whose composites stand in as maths
  * (`compositesDefaultReplacementType` `"math"`): a `<math>`, which reads
  * such a child as no items, and a `<boolean>`, where it is a blank.
@@ -952,20 +956,21 @@ export function listIsWrittenInBrackets(parent: any, child: any): boolean {
     if (ind === -1) {
         return false;
     }
+    const edgeIsBracket = Boolean(parent.doenetAttributes?.writtenInBrackets);
     const before = textBeside(children.slice(0, ind).reverse(), "end");
     const after = textBeside(children.slice(ind + 1), "start");
     return (
         before !== null &&
-        "([{,".includes(before) &&
+        (before === "" ? edgeIsBracket : "([{,".includes(before)) &&
         after !== null &&
-        ")]},".includes(after)
+        (after === "" ? edgeIsBracket : ")]},".includes(after))
     );
 }
 
 /**
  * The first character of the text in `children` from their `side` toward
- * the list, white space and `\left`/`\right` dropped, or `null` if a
- * component comes first or there is no text.
+ * the list, white space and `\left`/`\right` dropped; `null` if a
+ * component comes first, `""` if there is no more text.
  */
 function textBeside(children: any[], side: "start" | "end"): string | null {
     for (const other of children) {
@@ -980,7 +985,7 @@ function textBeside(children: any[], side: "start" | "end"): string | null {
             return side === "end" ? text[text.length - 1] : text[0];
         }
     }
-    return null;
+    return "";
 }
 
 /** `tree` with `f` applied to each operand, the same `tree` if none changed. */
