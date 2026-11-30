@@ -1,5 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
+import { useClickTarget } from "./_click-target";
 import "./media.css";
 
 /** What an image and a video are laid out by in the flow (ADR 0078). */
@@ -21,6 +22,8 @@ type ImageData = {
         source: string;
         decorative: boolean;
         aspectRatio: number | null;
+        /** Whether a click on it is waited on (ADR 0092). */
+        clickTarget?: boolean;
     };
 };
 
@@ -63,6 +66,7 @@ function MediaBox({
  */
 export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
     const props = node.data.props;
+    const click = useClickTarget("image", node.data.id, props.clickTarget);
     if (props.hidden) return null;
     const url = /^\s*doenet:/i.test(props.source ?? "") ? "" : props.source;
     const style: React.CSSProperties = {
@@ -76,7 +80,7 @@ export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
     return (
         <MediaBox layout={props}>
             {url ? (
-                <img id={htmlId} src={url} style={style} alt={alt} />
+                <img id={htmlId} src={url} style={style} alt={alt} {...click} />
             ) : (
                 <span
                     id={htmlId}
@@ -84,6 +88,7 @@ export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
                     style={style}
                     role={alt ? "img" : undefined}
                     aria-label={alt || undefined}
+                    {...click}
                 />
             )}
         </MediaBox>

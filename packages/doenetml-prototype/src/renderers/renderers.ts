@@ -1,3 +1,4 @@
+import { FieldInGraph } from "./doenet/graph-field";
 import React from "react";
 import { BasicComponent, BasicComponentWithPassthroughChildren } from "./types";
 import {
@@ -221,6 +222,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     choiceInput: { component: ChoiceInput },
     circle: GraphOnly,
     curve: GraphOnly,
+    slopeField: GraphOnly,
+    vectorField: GraphOnly,
     clampFunction: { component: M },
     clampNumber: { component: M },
     convertSetToList: { component: M },
@@ -457,6 +460,8 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     triangle: { component: PolygonInGraph },
     vector: { component: VectorInGraph },
     angle: { component: AngleInGraph },
+    slopeField: { component: FieldInGraph },
+    vectorField: { component: FieldInGraph },
     // A value placed in a graph is a label at its anchor. One whose core
     // sends no anchor is not drawn (`ValueInGraph`).
     ...Object.fromEntries(
