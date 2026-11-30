@@ -41,6 +41,12 @@ def main() -> int:
         f.write("Fix lists (#12)")
     with open(title_plain, "w") as f:
         f.write("Fix lists")
+    spaced_footer = os.path.join(tmp, "with footer.md")
+    spaced_title = os.path.join(tmp, "title number.txt")
+    with open(spaced_footer, "w") as f:
+        f.write(f"Description.\n\n{FOOTER}\n")
+    with open(spaced_title, "w") as f:
+        f.write("Fix lists (#12)")
 
     pr = "repos/Doenet/DoenetML/pulls/2714"
     ALLOW, BLOCK = 0, 2
@@ -71,6 +77,29 @@ def main() -> int:
         ("block-dangerous-commands.py", "gh api -X PATCH repos/o/r/releases/1 -f body=x", BLOCK),
         ("block-dangerous-commands.py", "gh api -X PATCH repos/o/r/pulls/5 repos/o/r/pulls/6 -f body=x", BLOCK),
         ("block-dangerous-commands.py", "echo hi && gh api -X PATCH repos/o/r/pulls/5 -f state=closed", BLOCK),
+        # a separator inside a quoted field value doesn't hide what follows
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -f body='A & B' -f state=closed", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -f body='a; b' -f base=main", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -f body='a | b' -f state=closed", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -f body=\"line1\nline2\" -f state=closed", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -f body='unbalanced -f state=closed", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -f body='A & B | c; d' -f title=T", ALLOW),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -f body=\"line1\nline2\"", ALLOW),
+        # other spellings of the method gh accepts
+        ("block-dangerous-commands.py", f"gh api -X=PATCH {pr} -f state=closed", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -iX PATCH {pr} -f state=closed", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -iXPATCH {pr} -f state=closed", BLOCK),
+        ("block-dangerous-commands.py", f"gh api -iX PATCH {pr} -f title=T", ALLOW),
+        ("block-dangerous-commands.py", "gh api -X=PUT repos/o/r/pulls/5/merge", BLOCK),
+        ("block-dangerous-commands.py", "gh api -iXDELETE repos/o/r/git/refs/heads/x", BLOCK),
+        # a description from stdin, a heredoc, a continuation, a redirect
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -F body=@- <<'EOF'\nText.\nEOF", ALLOW),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} \\\n  -F body=@{with_footer}", ALLOW),
+        ("block-dangerous-commands.py", f"gh api -X PATCH {pr} -F body=@{with_footer} 2>/dev/null", ALLOW),
+        ("block-dangerous-commands.py", "gh api repos/o/r/pulls --paginate", ALLOW),
+        # a commit message that mentions a blocked call doesn't run it
+        ("block-dangerous-commands.py", "git commit -F - <<'EOF'\nSubject\n\ngh api -X PATCH repos/o/r/pulls/5 -f state=closed\nEOF", ALLOW),
+        ("block-dangerous-commands.py", "git commit -m \"$(cat <<'EOF'\nSubject\n\ngh api -X PATCH repos/o/r/pulls/5 -f state=closed\nEOF\n)\"", ALLOW),
         # PUT and DELETE stay blocked
         ("block-dangerous-commands.py", "gh api -X PUT repos/o/r/pulls/5/merge", BLOCK),
         ("block-dangerous-commands.py", "gh api --method DELETE repos/o/r/git/refs/heads/x", BLOCK),
@@ -82,6 +111,13 @@ def main() -> int:
         ("gh-footer-check.sh", f"gh api -X POST repos/o/r/pulls -f head=x -f base=y -f title=T -F body=@{with_footer}", ALLOW),
         ("gh-footer-check.sh", f"gh api -X PATCH {pr} -f title=New", ALLOW),
         ("gh-footer-check.sh", f"gh api {pr}", ALLOW),
+        ("gh-footer-check.sh", f"gh api -X PATCH {pr} -F 'body=@{without_footer}'", BLOCK),
+        ("gh-footer-check.sh", f"gh api -X PATCH {pr} -Fbody=@{without_footer}", BLOCK),
+        ("gh-footer-check.sh", f"gh api -X PATCH {pr} --field=body=@{without_footer}", BLOCK),
+        ("gh-footer-check.sh", f"gh api -X PATCH {pr} -F 'body=@{spaced_footer}'", ALLOW),
+        ("gh-footer-check.sh", f"gh api -X PATCH {pr} -F body=@- <<'EOF'\nText.\nEOF", BLOCK),
+        ("gh-footer-check.sh", "gh api repos/o/r/pulls?state=open", ALLOW),
+        ("gh-footer-check.sh", f"gh api -X POST repos/o/r/pulls/5/comments -F body=@{with_footer}", ALLOW),
         # gh-pr-title-check.sh: no issue number in a title written with gh api
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -f title='Fix lists (#12)'", BLOCK),
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -f title=Fix", ALLOW),
@@ -89,6 +125,9 @@ def main() -> int:
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F title=@{title_plain}", ALLOW),
         ("gh-pr-title-check.sh", f"gh api -X POST repos/o/r/pulls -F title=@{title_with_number} -F body=@{with_footer}", BLOCK),
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F body=@{with_footer}", ALLOW),
+        ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -f 'title=Fix lists (#12)'", BLOCK),
+        ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -ftitle='Fix lists (#12)'", BLOCK),
+        ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F 'title=@{spaced_title}'", BLOCK),
         ("gh-pr-title-check.sh", 'gh pr create --title "Fix #3"', BLOCK),
         ("gh-pr-title-check.sh", 'gh pr create --title "Fix lists"', ALLOW),
     ]

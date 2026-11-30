@@ -194,7 +194,7 @@ When an agent posts a PR comment, opens an issue, or comments on an issue, end t
 
 Match the footer to the agent that authored the content (and update the link/label accordingly for any other agent system).
 
-This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget.
+This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget. A PR description written with `gh api` (creating a PR, or editing one with `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`, the one PATCH the safety hook allows) needs the footer too.
 
 ## Releasing
 

@@ -83,7 +83,7 @@ RULES = [
         "Managing repository/CI secrets is out of bounds for agents.",
     ),
     (
-        rf"\bgh\b{GAP}\bapi\b{GAP}(?:-X|--method[= ])\s*(?:PUT|DELETE)\b",
+        rf"\bgh\b{GAP}\bapi\b{GAP}(?:-[A-Za-z]*X=?|--method[= ])\s*(?:PUT|DELETE)\b",
         "A mutating `gh api` call (PUT/DELETE) is the API equivalent of "
         "merging a PR or deleting/editing a repo/secret/release. Use a read-only "
         "(GET) or comment-posting (POST) call instead.",
@@ -351,92 +351,195 @@ def _gh_api_reason(command: str):
 # `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`.
 _PR_EDIT_ENDPOINT = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls/\d+$")
 _PR_EDIT_FIELDS = {"title", "body"}
-# Flags that take a value and only shape the request or its output.
-_HARMLESS_VALUE_FLAGS = {"-H", "--header", "-q", "--jq", "-t", "--template"}
+# `gh api` flags that take a value and only shape the request or its output.
+_HARMLESS_VALUE_FLAGS = {
+    "-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview",
+    "--cache",
+}
 _HARMLESS_FLAGS = {"--silent", "-i", "--include", "--verbose"}
+_FIELD_FLAGS = {"-f", "-F", "--field", "--raw-field"}
+# Short flags, for a cluster such as `-iX PATCH` (pflag reads it as `-i -X
+# PATCH`): `i` takes no value; the others take the rest of the token or the
+# next token.
+_SHORT_BOOL = {"i"}
+_SHORT_VALUE = {"X", "f", "F", "H", "q", "t", "p"}
+# Shell operators that end a simple command, and redirections, whose target
+# (the next token) is not an argument.
+_COMMAND_ENDS = {";", "&", "&&", "|", "||", "|&", "\n", "(", ")"}
+_REDIRECTS = {"<", "<<", "<<<", ">", ">>", ">&", "<&", ">|", "&>"}
+
+
+class _Unparseable(Exception):
+    pass
+
+
+def _simple_commands(command: str):
+    """Split a shell command into simple commands, each a list of words.
+
+    Quotes are honoured (a `;`, `&`, `|` or newline inside a quoted field value
+    does not end the command), line continuations are folded, heredoc bodies
+    are dropped (they are data: a commit message that mentions a command does
+    not run it), and redirections are left out. Raises `_Unparseable` when the
+    quotes don't balance."""
+    s = re.sub(r"\\\n", " ", command)
+    s = re.sub(r"(&&|\|\||\|)[ \t]*\n", r"\1 ", s)
+    s = _HEREDOC.sub(" <<HEREDOC ", s)
+    lexer = shlex.shlex(s, posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError as err:
+        raise _Unparseable() from err
+    commands, words = [], []
+    i = 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t in _COMMAND_ENDS or set(t) <= set(";&|\n") and t:
+            if words:
+                commands.append(words)
+            words = []
+        elif t in _REDIRECTS or (t and set(t) <= set("<>&|")):
+            # the redirection's target, and an fd number just before it
+            if words and words[-1].isdigit():
+                words.pop()
+            i += 1
+        else:
+            words.append(t)
+        i += 1
+    if words:
+        commands.append(words)
+    return commands
+
+
+def _parse_gh_api(args):
+    """Read `gh api`'s arguments (the words after `api`) as gh's flag parser
+    (pflag) does. Returns (method, endpoints, fields, problem): each field is
+    `(key=value, raw)`, raw for `-f`/`--raw-field` (whose `@` is not a file);
+    problem names a flag not known to be harmless, or `--input`."""
+    method = None
+    endpoints, fields = [], []
+    problem = None
+
+    def value_at(i):
+        return args[i] if i < len(args) else ""
+
+    i = 0
+    while i < len(args):
+        t = args[i]
+        if t == "--":
+            endpoints.extend(args[i + 1 :])
+            break
+        if t.startswith("--"):
+            name, eq, val = t.partition("=")
+            if name == "--method":
+                method = val if eq else value_at(i + 1)
+                i += 1 if eq else 2
+                continue
+            if name in ("--field", "--raw-field"):
+                fields.append(
+                    (val if eq else value_at(i + 1), name == "--raw-field")
+                )
+                i += 1 if eq else 2
+                continue
+            if name == "--input":
+                problem = "`--input`"
+                i += 1 if eq else 2
+                continue
+            if name in _HARMLESS_VALUE_FLAGS:
+                i += 1 if eq else 2
+                continue
+            if name not in _HARMLESS_FLAGS:
+                problem = f"the flag `{name}`"
+            i += 1
+            continue
+        if t.startswith("-") and len(t) > 1:
+            # a cluster of short flags: `-X PATCH`, `-XPATCH`, `-X=PATCH`,
+            # `-iX PATCH`, `-fbody=x`
+            j = 1
+            consumed_next = False
+            while j < len(t):
+                c = t[j]
+                if c in _SHORT_BOOL:
+                    j += 1
+                    continue
+                if c in _SHORT_VALUE:
+                    rest = t[j + 1 :]
+                    if rest:
+                        val = rest[1:] if rest.startswith("=") else rest
+                    else:
+                        val = value_at(i + 1)
+                        consumed_next = True
+                    if c == "X":
+                        method = val
+                    elif c in "fF":
+                        fields.append((val, c == "f"))
+                    break
+                problem = f"the flag `-{c}`"
+                break
+            i += 2 if consumed_next else 1
+            continue
+        endpoints.append(t)
+        i += 1
+    return (method or "").upper() or None, endpoints, fields, problem
 
 
 def _gh_api_patch_reason(command: str):
     """Return a reason if the command sends a `gh api` PATCH other than an
-    edit of a pull request's title or description, else None.
+    edit of a pull request's title or description, or a PUT or DELETE, else
+    None.
 
-    The RULES regex blocks PUT and DELETE; PATCH is handled here, because one
-    PATCH is part of the workflow: updating a PR description after review.
+    The RULES regex also blocks PUT and DELETE; PATCH is handled here, because
+    one PATCH is part of the workflow: updating a PR description after review.
     It is allowed only when the endpoint is exactly
     `repos/<owner>/<repo>/pulls/<number>` and every field is `title` or `body`
     given with `-f`/`-F`/`--field`/`--raw-field`. Anything else is blocked: a
     field such as `state=closed` (closing the PR) or `base=...` (retargeting
     it), `--input` (a JSON file whose keys can't be checked here), another
     endpoint (an issue, a repository, a release, `.../pulls/<n>/merge`), or a
-    flag not known to be harmless. Like `_gh_api_reason`, it tokenizes each
-    command segment with shlex, so a quoted message that merely mentions such a
-    call is not read as running it."""
-    for segment in re.split(r"[;&|\n]+", command):
-        if "gh" not in segment or "api" not in segment:
-            continue
+    flag not known to be harmless. A command whose quotes don't balance is
+    blocked if it might send a PATCH."""
+    if not re.search(r"\bapi\b", command) or "gh" not in command:
+        return None
+    try:
+        commands = _simple_commands(command)
+    except _Unparseable:
+        if re.search(r"patch", command, re.IGNORECASE):
+            return (
+                "This `gh api` command's quotes don't balance, so the hook "
+                "can't check whether its PATCH only edits a pull request's "
+                "title or description. Write the description to a file and "
+                "pass it with `-F body=@<file>`."
+            )
+        return None
+    for words in commands:
         try:
-            toks = shlex.split(segment)
+            at = words.index("gh")
         except ValueError:
-            toks = segment.split()
-        if "gh" not in toks or "api" not in toks:
             continue
-        toks = toks[toks.index("api") + 1 :]
-        method = None
-        endpoints = []
-        fields = []
-        other_problem = None
-        i = 0
-        while i < len(toks):
-            t = toks[i]
-            if t in ("-X", "--method"):
-                method = toks[i + 1].upper() if i + 1 < len(toks) else None
-                i += 2
-                continue
-            if t.startswith("-X") and len(t) > 2:
-                method = t[2:].upper()
-            elif t.startswith("--method="):
-                method = t.split("=", 1)[1].upper()
-            elif t in ("-f", "-F", "--field", "--raw-field"):
-                fields.append(toks[i + 1] if i + 1 < len(toks) else "")
-                i += 2
-                continue
-            elif t.startswith(("--field=", "--raw-field=")):
-                fields.append(t.split("=", 1)[1])
-            elif t.startswith(("-f", "-F")) and len(t) > 2:
-                fields.append(t[2:])
-            elif t == "--input" or t.startswith("--input="):
-                other_problem = "`--input`"
-                i += 2 if t == "--input" else 1
-                continue
-            elif t in _HARMLESS_VALUE_FLAGS:
-                i += 2
-                continue
-            elif t.startswith(tuple(f + "=" for f in _HARMLESS_VALUE_FLAGS)):
-                pass
-            elif t in _HARMLESS_FLAGS:
-                pass
-            elif t.startswith("-"):
-                other_problem = f"the flag `{t}`"
-            else:
-                endpoints.append(t)
-            i += 1
+        if words[at + 1 : at + 2] != ["api"]:
+            continue
+        method, endpoints, fields, problem = _parse_gh_api(words[at + 2 :])
+        if method in ("PUT", "DELETE"):
+            return (
+                f"A mutating `gh api` call ({method}) is the API equivalent "
+                "of merging a PR or deleting a repo/branch/release. Use a "
+                "read-only (GET) or comment-posting (POST) call instead."
+            )
         if method != "PATCH":
             continue
-        keys = [f.split("=", 1)[0] for f in fields]
+        keys = [f.split("=", 1)[0] for f, _ in fields]
         bad_keys = [k for k in keys if k not in _PR_EDIT_FIELDS]
-        if (
-            len(endpoints) == 1
-            and _PR_EDIT_ENDPOINT.match(endpoints[0])
-            and keys
-            and not bad_keys
-            and other_problem is None
-        ):
+        endpoint_ok = len(endpoints) == 1 and _PR_EDIT_ENDPOINT.match(
+            endpoints[0]
+        )
+        if endpoint_ok and keys and not bad_keys and problem is None:
             continue
         if bad_keys:
             why = "the field(s) " + ", ".join(f"`{k}`" for k in bad_keys)
-        elif other_problem:
-            why = other_problem
-        elif len(endpoints) != 1 or not _PR_EDIT_ENDPOINT.match(endpoints[0]):
+        elif problem:
+            why = problem
+        elif not endpoint_ok:
             why = "the endpoint " + (
                 ", ".join(f"`{e}`" for e in endpoints) or "(none)"
             )
@@ -444,13 +547,13 @@ def _gh_api_patch_reason(command: str):
             why = "no `title`/`body` field"
         return (
             "A `gh api` PATCH is allowed only to edit a pull request's title or "
-            "description: `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> "
-            "-F body=@<file>` (and/or `-f title=...`). This command has "
-            f"{why}. Other PATCH calls (closing or retargeting a PR, editing an "
-            "issue, a repository or a release) are blocked."
+            "description, written on one command: `gh api -X PATCH "
+            "repos/<owner>/<repo>/pulls/<number> -F body=@<file>` (and/or "
+            f"`-f title=...`). This command has {why}. Other PATCH calls "
+            "(closing or retargeting a PR, editing an issue, a repository or a "
+            "release) are blocked."
         )
     return None
-
 
 def main() -> int:
     try:

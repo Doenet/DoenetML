@@ -34,12 +34,47 @@ if printf '%s' "$cmd" | grep -q 'gh api' &&
 fi
 
 # gh api write of a pull request's description: creating a PR
-# (POST repos/<o>/<r>/pulls) or editing one (PATCH repos/<o>/<r>/pulls/<n>)
-# with a `body` field.
-if printf '%s' "$cmd" | grep -q 'gh api' &&
-    printf '%s' "$cmd" | grep -qE '/pulls(/[0-9]+)?([?[:space:]"'\'']|$)' &&
-    printf '%s' "$cmd" | grep -qE '[[:space:]](-f|-F|--field|--raw-field)[ =]body='; then
-    is_posting=1
+# (repos/<o>/<r>/pulls) or editing one (repos/<o>/<r>/pulls/<n>) with a `body`
+# field. gh_api_pr_fields.py reads the call as gh does (quoted or clustered
+# flags, paths with spaces) and lists its body fields; each must carry the
+# footer, inline or in the file `-F body=@<file>` reads.
+hook_dir=$(dirname "$0")
+if [ "$is_posting" -eq 0 ] &&
+    printf '%s' "$cmd" | grep -q 'pulls' &&
+    command -v python3 >/dev/null 2>&1 &&
+    [ -f "$hook_dir/gh_api_pr_fields.py" ]; then
+    fields=$(printf '%s' "$cmd" | python3 "$hook_dir/gh_api_pr_fields.py") || fields=""
+    bodies=$(printf '%s\n' "$fields" | jq -c 'select(.key == "body")' 2>/dev/null)
+    if [ -n "$bodies" ]; then
+        missing=$(printf '%s\n' "$bodies" | while IFS= read -r b; do
+            f=$(printf '%s' "$b" | jq -r '.file // empty')
+            if [ -z "$f" ]; then
+                v=$(printf '%s' "$b" | jq -r '.value')
+                case "$v" in
+                *"$FOOTER_URL"*) ;;
+                *) echo "the inline body" ;;
+                esac
+            elif [ "$f" = "-" ]; then
+                echo "a body read from stdin (it can't be checked; use a file)"
+            elif ! grep -qF "$FOOTER_URL" "$f" 2>/dev/null; then
+                echo "the file $f"
+            fi
+        done)
+        [ -z "$missing" ] && exit 0
+        cat >&2 <<EOF
+Blocked: Claude Code footer missing from this pull request description
+(missing from: $missing).
+
+AGENTS.md ("Agent-Authored GitHub Activity") requires that a PR description
+written with gh api ends with:
+
+🤖 Generated with [Claude Code]($FOOTER_URL)
+
+Write the description to a file that ends with that line and pass it with
+-F body=@<file>.
+EOF
+        exit 2
+    fi
 fi
 
 [ "$is_posting" -eq 1 ] || exit 0
