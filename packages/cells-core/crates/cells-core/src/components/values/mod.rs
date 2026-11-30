@@ -79,6 +79,9 @@ macro_rules! value_list {
                 props {
                     numComponents: list_len { rendered },
                     text: by_planner { text },
+                    // Shown neither drawn nor in its parent's text; planned
+                    // as a display setting is (ADR 0071).
+                    hide: display,
                 }
                 list {
                     names: [$names, values],

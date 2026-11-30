@@ -369,7 +369,7 @@ impl Document {
             let end = n_table + shape.width() * shape.list_len(cells.len());
             let entries = &cells[n_table.min(cells.len())..end.min(cells.len())];
             // Commas between the entries, unless the list says not.
-            let separator = match self.attr_text(c, "asList") {
+            let separator = match self.attr_through(c, "asList") {
                 Some(t) if t.trim().eq_ignore_ascii_case("false") => "",
                 _ => ", ",
             };
@@ -378,17 +378,28 @@ impl Document {
                 .live_len()
                 .and_then(value)
                 .map_or(usize::MAX, |l| if l > 0.0 { l as usize } else { 0 });
+            // Each entry shows rounded by its display settings: its row's,
+            // the list's filling in the rest (ADR 0071).
+            let rows: Vec<CompIdx> = self
+                .children(c)
+                .filter_map(|ch| match ch {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .collect();
             for (k, entry) in entries.chunks(shape.width().max(1)).take(live).enumerate() {
                 if k > 0 {
                     out.push_str(separator);
                 }
                 let cell = entry[0];
                 let v = self.cells[cell.index()];
+                let display = || self.display_settings(rows.get(k).copied().unwrap_or(c)).0;
                 match kind {
-                    EntryKind::Number => out.push_str(&format_number(v)),
+                    EntryKind::Number | EntryKind::Math | EntryKind::Any => {
+                        out.push_str(&self.held_display_text(cell, &display()))
+                    }
                     EntryKind::Text => out.push_str(&self.text_value(cell)),
                     EntryKind::Boolean => out.push_str(boolean_text(v)),
-                    EntryKind::Math | EntryKind::Any => out.push_str(&self.held_text(cell)),
                     // A sort's point, each coordinate as its cell holds it.
                     EntryKind::Point if shape.own.is_some() && entry.len() == 2 => {
                         out.push_str(&format!(
@@ -449,9 +460,12 @@ impl Document {
                 out.push_str(&group_digits(&format_number(value(pi).unwrap_or(f64::NAN))))
             }
             Some(TextKind::Boolean(pi)) => out.push_str(boolean_text(value(pi).unwrap_or(0.0))),
+            // A math value shows rounded by its settings as the bridge
+            // draws it: an entry of a list by the list's, else by the
+            // defaults (ADR 0071).
             Some(TextKind::Held(pi)) => {
                 if let Some(&cell) = cells.get(pi) {
-                    out.push_str(&self.held_text(cell));
+                    out.push_str(&self.held_display_text(cell, &self.display_settings(c).0));
                 }
             }
             Some(TextKind::Math(expr, pi)) => match cells.get(expr) {
@@ -505,7 +519,29 @@ impl Document {
                     .prop_index("hide")
                     .and_then(value)
                     .is_some_and(|h| h != 0.0 && !h.is_nan()) => {}
+            // `<group asList>`: its children are a list (COMP-2), as the
+            // bridge draws it.
+            None if matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
+                && self
+                    .attr_through(c, "asList")
+                    .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false")) =>
+            {
+                self.push_group_list_text(c, out)
+            }
             None => self.push_children_text(c, out),
+        }
+    }
+
+    /// The text of what `cell` holds, as [`Self::held_text`], a number or
+    /// an expression rounded and written by `display`.
+    fn held_display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let v = self.cells[cell.index()];
+        match self.value_types[cell.index()] {
+            crate::program::ValueType::Math if v.is_nan() => BLANK.into(),
+            crate::program::ValueType::Math => self.display_text(cell, display),
+            crate::program::ValueType::Number if crate::program::is_missing(v) => BLANK.into(),
+            crate::program::ValueType::Number if v.is_finite() => display.number_text(v),
+            _ => self.held_text(cell),
         }
     }
 
@@ -570,7 +606,7 @@ impl Document {
                 last_scope = scope;
             }
         }
-        let separator = match self.attr_text(c, "asList") {
+        let separator = match self.attr_through(c, "asList") {
             Some(t) if t.trim().eq_ignore_ascii_case("false") => "",
             _ if block => "",
             _ => ", ",
@@ -582,6 +618,85 @@ impl Document {
             }
             out.push_str(item);
             first = false;
+        }
+    }
+
+    /// The text of a container that lists its children (`<group asList>`),
+    /// as the current core joins a composite's replacements: each text
+    /// child and each component one part, a blank one (whitespace, or a
+    /// component that shows nothing) no item; with more than one item and
+    /// no block among them, a comma between each two items, in place of
+    /// the blanks between them, and an item a comma follows loses its
+    /// trailing whitespace. The whitespace before the first item and after
+    /// the last stays.
+    fn push_group_list_text(&self, c: CompIdx, out: &mut String) {
+        let mut parts: Vec<(String, bool)> = Vec::new();
+        let mut block = false;
+        for ch in self.children(c) {
+            let text = match ch {
+                Child::Text(t) => {
+                    parts.push((t.to_string(), false));
+                    continue;
+                }
+                Child::Component(k)
+                    if self.never_rendered(k)
+                        || self.hidden_value(k)
+                        || self.revealed(k) != crate::document::Revealed::Shown =>
+                {
+                    String::new()
+                }
+                Child::Component(k) => {
+                    let kt = self.component_type(k);
+                    let text = self.rendered_text(k);
+                    block |=
+                        kt.container() && kt.structure_kind().is_none() && !text.trim().is_empty();
+                    text
+                }
+            };
+            parts.push((text, true));
+        }
+        let blank = |p: &(String, bool)| p.0.trim().is_empty();
+        let n_items = parts.iter().filter(|p| !blank(p)).count();
+        if block || n_items < 2 {
+            for (text, _) in parts {
+                out.push_str(&text);
+            }
+            return;
+        }
+        // Between the first item and the last, a blank text child goes (a
+        // comma takes its place); a blank component stays, empty.
+        let first = parts.iter().position(|p| !blank(p)).unwrap_or(0);
+        let last = parts.iter().rposition(|p| !blank(p)).unwrap_or(0);
+        let parts: Vec<String> = parts
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, (text, component))| {
+                let is_blank = text.trim().is_empty();
+                match () {
+                    _ if i <= first || i >= last => Some(text),
+                    _ if !is_blank => Some(text),
+                    _ if component => Some(String::new()),
+                    _ => None,
+                }
+            })
+            .collect();
+        let blanks: Vec<bool> = parts.iter().map(|p| p.trim().is_empty()).collect();
+        // A comma in front of every item with an item before it.
+        let mut comma_before = vec![false; parts.len()];
+        let mut item_at_or_after = false;
+        for i in (0..parts.len()).rev() {
+            item_at_or_after |= !blanks[i];
+            comma_before[i] = i > 0 && !blanks[i - 1] && item_at_or_after;
+        }
+        for (i, part) in parts.iter().enumerate() {
+            if comma_before[i] {
+                out.push_str(", ");
+            }
+            if comma_before.get(i + 1).copied().unwrap_or(false) {
+                out.push_str(part.trim_end());
+            } else {
+                out.push_str(part);
+            }
         }
     }
 
@@ -713,3 +828,7 @@ pub(crate) fn format_number(v: f64) -> String {
     );
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
+
+#[cfg(test)]
+#[path = "table.test.rs"]
+mod tests;

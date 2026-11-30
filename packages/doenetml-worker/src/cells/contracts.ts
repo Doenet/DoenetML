@@ -304,8 +304,26 @@ function ownSetting(
     return Number.isNaN(v) ? null : v;
 }
 
-/** Display setting `name` of `c` or the nearest of its referents writing
- * it ([`ownSetting`]); `fallback` when none does. */
+/** Where `c`'s display settings are looked for, nearest first: `c` and
+ * its referents, then, for an entry of a list (a row, ADR 0041), the list
+ * and its referents, so the list's settings fill in what the entry does
+ * not write (ADR 0071), as the core's text reads them. */
+function settingsChain(table: CellsTable, c: number): number[] {
+    const chain: number[] = [];
+    for (let k: number | null = c; k !== null; k = table.referent(k)) {
+        chain.push(k);
+    }
+    const list = table.core.entry_list(c);
+    if (list !== undefined && list !== null) {
+        for (let k: number | null = list; k !== null; k = table.referent(k)) {
+            chain.push(k);
+        }
+    }
+    return chain;
+}
+
+/** Display setting `name` of the nearest of `c`'s settings chain writing
+ * it ([`ownSetting`], [`settingsChain`]); `fallback` when none does. */
 function settingThrough(
     table: CellsTable,
     c: number,
@@ -314,7 +332,7 @@ function settingThrough(
     read: ReadCell,
     ifTrue = 1,
 ): number {
-    for (let k: number | null = c; k !== null; k = table.referent(k)) {
+    for (const k of settingsChain(table, c)) {
         const v = ownSetting(table, k, name, read, ifTrue);
         if (v !== null) return v;
     }
@@ -326,7 +344,7 @@ function settingThrough(
  * `displaySmallAsZero`, `padZeros`, `avoidScientificNotation` and
  * `displayBlanks`, resolved as the current core resolves them
  * (`utils/numberDisplay.js`). Digits and decimals come from the nearest of
- * `c` and its referents that gives either: there, the one it does not give
+ * `c`'s settings chain (`settingsChain`) that gives either: there, the one it does not give
  * is off (digits 0, decimals none), so `<math extend="$m"
  * displayDigits="5"/>` rounds by digits alone; with neither anywhere, 3
  * digits and at least 2 decimals. A setting given by a reference
@@ -339,7 +357,7 @@ export function displaySettings(
 ): Float64Array {
     let digits = 3;
     let decimals = 2;
-    for (let k: number | null = c; k !== null; k = table.referent(k)) {
+    for (const k of settingsChain(table, c)) {
         const ownDigits = ownSetting(table, k, "displayDigits", read);
         const ownDecimals = ownSetting(table, k, "displayDecimals", read);
         if (ownDigits !== null || ownDecimals !== null) {

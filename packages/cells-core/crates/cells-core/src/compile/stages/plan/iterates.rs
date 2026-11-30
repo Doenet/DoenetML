@@ -406,6 +406,18 @@ impl<'a> Planning<'a> {
             if base.prop.is_some() || !base.entries.is_empty() {
                 return None;
             }
+            // A repeat with a body of its own (a `<repeatForSequence>`
+            // holding a template) is the iterations of that body to the
+            // current core, not the numbers it counts: a repeat over a
+            // repeat, which is not done.
+            if matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+                && self
+                    .rd
+                    .body_rows(rt, re)
+                    .is_some_and(|(_, rows)| rows.iter().any(|x| x.node != NodeId::NONE))
+            {
+                return None;
+            }
             let mut counted = base.clone();
             counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
             let count = Source::reference(self.ar.push_ref(counted));

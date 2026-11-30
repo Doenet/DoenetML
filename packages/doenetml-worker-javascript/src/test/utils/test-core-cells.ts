@@ -724,6 +724,52 @@ function valueListReaders(
         text: textOf,
     };
 }
+/** The one component each iteration of repeat `x.idx` holds, when each
+ * holds one of type `type`; a gap otherwise, as the current core's repeat
+ * is then no list of values. */
+function iterationValues(x: Ctx, type: string): number[] {
+    const byScope = new Map<number, number[]>();
+    for (const child of x.cells.table.children(x.idx)) {
+        if (!("component" in child)) {
+            if (child.text.trim() !== "")
+                throw new CellsCoreGap(
+                    "the values of a repeat whose template holds text",
+                );
+            continue;
+        }
+        const k = child.component;
+        const scope = x.cells.table.scope(k);
+        byScope.set(scope, [...(byScope.get(scope) ?? []), k]);
+    }
+    return [...byScope.values()].map((ks) => {
+        if (ks.length !== 1 || x.cells.table.componentType(ks[0]) !== type)
+            throw new CellsCoreGap(
+                `the values of a repeat whose template is not one ${type}`,
+            );
+        return ks[0];
+    });
+}
+/** The context of a reader of component `k`, beside `x`'s. */
+function ctxOf(x: Ctx, k: number): [Get, Ctx] {
+    const cell = (prop: string) => {
+        const c = x.cells.propCells(k, prop);
+        return c.length === 0 ? undefined : c[0];
+    };
+    const g: Get = (prop) => {
+        const c = cell(prop);
+        if (c === undefined) throw new CellsCoreGap(`prop \`${prop}\``);
+        return x.cells.value(c);
+    };
+    return [g, { idx: k, cells: x.cells, cell }];
+}
+const repeatValueReaders: Record<string, Reader> = {
+    maths: (_g, x) =>
+        iterationValues(x, "math").map((k) => mathValue(...ctxOf(x, k))),
+    numbers: (_g, x) =>
+        iterationValues(x, "number").map((k) => ctxOf(x, k)[0]("value")),
+    text: textOf,
+};
+
 /** A list operator's results are maths in the current core. */
 const mathListOperatorReaders: Record<string, Reader> = {
     maths: (g, x) => (listNumbers(g, x) as number[]).map(M),
@@ -1686,6 +1732,11 @@ const STATE: Record<string, Record<string, Reader>> = {
         text: (_g, x) => x.cells.text(x.cell("text")!),
         selected: (g) => g("selected") === 1,
     },
+    // A repeat whose template is one math or one number is a list of its
+    // values in the current core (`_repeatValueList`): each iteration's
+    // value, read off the cells of the one component it holds.
+    repeat: repeatValueReaders,
+    repeatForSequence: repeatValueReaders,
 };
 
 /** Whether `c` is hidden, as the current core's `hidden`: its own `hide`,

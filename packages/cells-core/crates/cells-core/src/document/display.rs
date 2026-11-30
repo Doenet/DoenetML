@@ -36,8 +36,8 @@ impl Document {
     pub fn display_settings(&self, c: CompIdx) -> (Display, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut d = Display::default();
-        let mut k = Some(c);
-        while let Some(at) = k {
+        let chain = self.settings_chain(c);
+        for &at in &chain {
             let digits = self.own_setting(at, SETTINGS[0], 1.0, &mut reads);
             let decimals = self.own_setting(at, SETTINGS[1], 1.0, &mut reads);
             if digits.is_some() || decimals.is_some() {
@@ -45,17 +45,11 @@ impl Document {
                 d.decimals = decimals.unwrap_or(f64::NEG_INFINITY);
                 break;
             }
-            k = self.components.referent(at);
         }
         let through = |name: &str, if_true: f64, reads: &mut Vec<CellIdx>| {
-            let mut k = Some(c);
-            while let Some(at) = k {
-                if let Some(v) = self.own_setting(at, name, if_true, reads) {
-                    return Some(v);
-                }
-                k = self.components.referent(at);
-            }
-            None
+            chain
+                .iter()
+                .find_map(|&at| self.own_setting(at, name, if_true, reads))
         };
         if let Some(v) = through(SETTINGS[2], d.small_as_zero, &mut reads) {
             d.small_as_zero = v;
@@ -70,6 +64,35 @@ impl Document {
             d.show_blanks = v != 0.0;
         }
         (d, reads)
+    }
+
+    /// Where `c`'s display settings are looked for, nearest first: `c`
+    /// and its referents, then, for an entry of a list (a row, ADR 0041
+    /// decision 4), the list and its referents, so a list's settings fill
+    /// in what its entry does not write (as the current core's list
+    /// passes its settings to its entries).
+    fn settings_chain(&self, c: CompIdx) -> Vec<CompIdx> {
+        let mut chain = Vec::new();
+        let mut k = Some(c);
+        while let Some(at) = k {
+            chain.push(at);
+            k = self.components.referent(at);
+        }
+        if let Some(list) = self.entry_list(c) {
+            let mut k = Some(list);
+            while let Some(at) = k {
+                chain.push(at);
+                k = self.components.referent(at);
+            }
+        }
+        chain
+    }
+
+    /// The list `c` is an entry of: its parent, when that is a list whose
+    /// entries are rows (ADR 0041, decision 4).
+    pub fn entry_list(&self, c: CompIdx) -> Option<CompIdx> {
+        let p = self.parent(c)?;
+        self.components.shape(p).entry_row().map(|_| p)
     }
 
     /// Whether value `c` is hidden by a `hide` planned as a display setting
