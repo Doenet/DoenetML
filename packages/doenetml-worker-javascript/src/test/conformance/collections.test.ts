@@ -28,6 +28,11 @@ vi.mock("hyperformula");
  *   with the gap it shows (`gapOf`). A gap that PR F of #2509 closes (a
  *   list in a math outside brackets or function arguments, #2709) or that one
  *   load-time description (#2712 item 2) closes says so.
+ * - When a fix closes a gap, its `it.fails` tests pass, which Vitest reports
+ *   as failures, so the fix is noticed. Remove (or narrow) the gap's rule in
+ *   `gapOf` so its cells become `it`. For a reference proved to name nothing
+ *   (#2674), also change the cell's expected `w` code to the new error code,
+ *   and drop its companion "is an error at load" test (`provenNothing`).
  */
 
 type ItemType =
@@ -998,11 +1003,6 @@ for (const source of SOURCES) {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML,
             });
-            // An error after load (DIAG-7) is a finding of its cell, not a
-            // failure of whichever test runs first.
-            for (const error of takeErrorsReportedAfterLoad(core)) {
-                afterLoadLines.add(error.position?.start?.line ?? -1);
-            }
             // Only the `text` of each named component is read (reading every
             // state variable doubled the run time, with the same results).
             const components = core.core!.components as Record<number, any>;
@@ -1032,6 +1032,12 @@ for (const source of SOURCES) {
                     const shown = (await textOf(`shown${n}`)) ?? "";
                     itemsByCount.set(n, shown === "" ? [] : shown.split(", "));
                 }
+            }
+            // An error after load (DIAG-7) is a finding of its cell, not a
+            // failure of whichever test runs first. Taken after the reads
+            // above, since reading a state variable can report one.
+            for (const error of takeErrorsReportedAfterLoad(core)) {
+                afterLoadLines.add(error.position?.start?.line ?? -1);
             }
             for (const record of core.core!.diagnostics) {
                 const line = record.position?.start?.line ?? -1;
