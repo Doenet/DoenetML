@@ -9,7 +9,7 @@ vi.mock("hyperformula");
 /**
  * The collection conformance matrix (#2712 item 1): every source of several
  * things × every behavior, each cell a small piece of DoenetML and what the
- * principles (COLL-1..5, D46, D64, D77, D79, D81, D82) say it gives.
+ * principles (COLL-1..5, REF-5, D46, D64, D75, D77, D81, D82) say it gives.
  *
  * How to read it:
  * - A **source** (a column) is a collection: a `<list>` of values or of
@@ -56,6 +56,16 @@ type Source = {
     isProperty?: boolean;
     /** An item is a wrapper (an iteration or a pick), not a component. */
     itemIsWrapper?: boolean;
+    /** A scalar tag of it with one item or none, where REF-5 (D36) decides
+     * it: `e0064` for a `<repeat>`, `<collect>` or `<sequence>` at any
+     * count ("a composite the DoenetML does not guarantee stands for one
+     * component"), and the item for a `<sort>` or `<shuffle>` holding one
+     * ("holds at most one component"). Left out where the principles don't
+     * decide it (a list of one or none, and a sort or shuffle of none). */
+    scalarOfFew?: "e0064" | "item";
+    /** Its count may not be proved at load (D75 item 3), so a literal index
+     * past the end isn't checked as an error. */
+    countNotProved?: boolean;
 };
 
 const MATHS = ["3", "1", "2"];
@@ -112,6 +122,7 @@ const SOURCES: Source[] = [
     })),
     {
         label: "<sequence>",
+        scalarOfFew: "e0064",
         define: (n) =>
             `<sequence name="s${n}" from="3" step="-1" length="${n}"/>`,
         ref: (n) => `$s${n}`,
@@ -123,6 +134,7 @@ const SOURCES: Source[] = [
     },
     {
         label: "<collect>",
+        scalarOfFew: "e0064",
         define: (n) =>
             `<group name="g${n}" hide>${MATHS.slice(0, n)
                 .map((m) => `<math>${m}</math>`)
@@ -138,6 +150,7 @@ const SOURCES: Source[] = [
     },
     {
         label: "<sort>",
+        scalarOfFew: "item",
         define: (n) =>
             `<sort name="s${n}">${MATHS.slice(0, n).join(" ")}</sort>`,
         ref: (n) => `$s${n}`,
@@ -149,6 +162,7 @@ const SOURCES: Source[] = [
     },
     {
         label: "<shuffle>",
+        scalarOfFew: "item",
         define: (n) =>
             `<shuffle name="s${n}">${MATHS.slice(0, n).join(" ")}</shuffle>`,
         ref: (n) => `$s${n}`,
@@ -160,6 +174,7 @@ const SOURCES: Source[] = [
     },
     {
         label: "<repeat>",
+        scalarOfFew: "e0064",
         define: (n) =>
             `${emptyFor(n)}<repeat name="s${n}" for="${forOf(n)}" valueName="v"><math name="m">$v</math></repeat>`,
         ref: (n) => `$s${n}`,
@@ -210,6 +225,9 @@ const SOURCES: Source[] = [
     },
     {
         label: `<list extend="$cc.r"/>`,
+        // its count comes through a `<conditionalContent>`, which D75 item 2
+        // leaves missing unless the load checks prove the case shown
+        countNotProved: true,
         define: (n) =>
             `${emptyFor(n)}<conditionalContent name="cc${n}"><case condition="true"><repeat name="r" for="${forOf(n)}" valueName="v"><math>$v</math></repeat></case></conditionalContent>\n<list name="s${n}" extend="$cc${n}.r"/>`,
         ref: (n) => `$s${n}`,
@@ -294,6 +312,12 @@ type Cell = {
     codes: string[] | null;
     /** A code that must be among the line's diagnostics (others allowed). */
     someCode?: string;
+    /** The text must not be blank or empty (it has no other to equal). */
+    notBlank?: boolean;
+    /** A reference the DoenetML proves names nothing: besides `codes`
+     * (today's warning), a second test checks that it is an error at load
+     * (D75 item 1, #2674). */
+    provenNothing?: boolean;
 };
 
 /** The rows for a collection referred to as `ref`, with `n` items. `id`
@@ -336,15 +360,17 @@ function collectionCells({
         text: () => BLANK,
         codes: null,
     });
-    // The count is fixed by the DoenetML for every source here, so it is an
-    // error at load (D75 item 1, "a literal index past an end fixed by the
-    // DoenetML").
-    cells.push({
-        row: "index past the end is an error at load",
-        doenetML: `<p>${ref}[${n + 1}]</p>`,
-        codes: null,
-        someCode: "error",
-    });
+    // The count is fixed by the DoenetML for every source here but one
+    // (`countNotProved`), so it is an error at load (D75 item 1, "a literal
+    // index past an end fixed by the DoenetML").
+    if (!source.countNotProved) {
+        cells.push({
+            row: "index past the end is an error at load",
+            doenetML: `<p>${ref}[${n + 1}]</p>`,
+            codes: null,
+            someCode: "error",
+        });
+    }
 
     // numItems (COLL-2): the collection's own, for every count
     cells.push({
@@ -365,8 +391,9 @@ function collectionCells({
     });
 
     // spreading into a function (D81 item 5): its items are the arguments,
-    // as written out; `<evaluate input>` agrees. Texts and booleans aren't
-    // values a function takes (D47, `w0203`, #2713 item 11).
+    // as written out; `<evaluate input>` agrees. A boolean isn't a value a
+    // function takes (D47 decision 3, `w0203`); a text is read as a math
+    // (REF-5, `isMathLike`).
     if (n >= 2) {
         const f = `$f${n}`;
         const written = Array.from(
@@ -426,13 +453,15 @@ function collectionCells({
     }
 
     // a property after it is its own (COLL-2, D59): an item's names nothing,
-    // with `w0200` suggesting an index, for every count (COLL-1)
+    // with `w0200` suggesting an index, for every count (COLL-1). The
+    // DoenetML proves it, so it is to be an error at load (D75 item 1).
     cells.push({
         row: "an item's property after it",
         doenetML: `<p name="prop_${id}">${ref}.${source.property}</p>`,
         name: `prop_${id}`,
         text: () => BLANK,
         codes: ["doenet-w0200"],
+        provenNothing: true,
     });
     if (n >= 1) {
         cells.push({
@@ -464,6 +493,7 @@ function collectionCells({
             name: `name_${id}`,
             text: () => BLANK,
             codes: ["doenet-w0200"],
+            provenNothing: true,
         });
         cells.push({
             row: "a name after an index",
@@ -557,16 +587,45 @@ function collectionCells({
         codes: ["doenet-w0203"],
     });
 
-    // the load-time count (D79): a scalar tag of several is `e0064`. With one
-    // item or none the principles don't say: COLL-1 makes it many things,
-    // but REF-5 (D36) lets a tag be made from a `<sort>` or `<shuffle>` that
-    // holds at most one component, so those counts aren't checked.
-    if (n >= 2)
+    // the load-time count (REF-5, D36): a scalar tag of several is
+    // `e0064`. With one item or none, REF-5 decides it by the tag
+    // (`scalarOfFew`); for a list of one or none the principles don't say.
+    if (n >= 2 || source.scalarOfFew === "e0064") {
         cells.push({
             row: "a scalar tag of it (e0064)",
             doenetML: `<p name="scalar_${id}"><${scalarTag(type)} extend="${ref}"/></p>`,
             codes: ["doenet-e0064"],
         });
+    } else if (n === 1 && source.scalarOfFew === "item") {
+        // a `<sort>` or `<shuffle>` holding one component stands for it
+        cells.push({
+            row: "a scalar tag of it (one item)",
+            doenetML: `<${scalarTag(type)} name="scalar_${id}" extend="${ref}"/>`,
+            name: `scalar_${id}`,
+            text: (items) => items[0],
+            codes: [],
+        });
+    }
+
+    // its type takes part in a `<list>`'s type check (D46, COLL-4), also
+    // when it is empty: every list has a type, an empty `<list>` with no
+    // `type` a list of maths (user decision on #2713 item 5). An empty
+    // composite that isn't a list (`<collect>`, `<sort>`, `<shuffle>`,
+    // `<repeat>`) isn't decided, so it isn't checked.
+    if (
+        n >= 1 ||
+        source.tag === "list" ||
+        source.tag.endsWith("List") ||
+        source.tag === "sequence"
+    ) {
+        const other =
+            type === "text" ? "<boolean>true</boolean>" : "<text>hi</text>";
+        cells.push({
+            row: "beside another type in a <list> (e0076)",
+            doenetML: `<p><list>${ref} ${other}</list></p>`,
+            codes: ["doenet-e0076"],
+        });
+    }
 
     // a group made from it is `e0065` (D64, D77 item 2)
     cells.push({
@@ -599,7 +658,10 @@ function itemCells({
     const isTuple = type === "point" || type === "vector";
 
     // an index after it reaches an entry of its value; a scalar has none
-    // (D-index table: `w0100`, "this value has no entries")
+    // (D-index table, D80 item 2: `w0100`, "this value has no entries"),
+    // which the DoenetML proves, so it is to be an error (D75 item 1).
+    // Whether an interval's value has entries isn't decided (D27 names
+    // tuples, vectors, matrices and lists), so it isn't checked.
     if (type !== "interval") {
         cells.push({
             row: "an index",
@@ -608,6 +670,7 @@ function itemCells({
             text: (items) =>
                 isTuple ? item(items).slice(1).split(",")[0] : BLANK,
             codes: isTuple ? [] : ["doenet-w0100"],
+            provenNothing: !isTuple,
         });
     }
     // numItems is not its own: it is one thing (COLL-1)
@@ -617,6 +680,7 @@ function itemCells({
         name: `inumItems_${id}`,
         text: () => BLANK,
         codes: ["doenet-w0104"],
+        provenNothing: true,
     });
     // one entry in a `<list>` (D46.9)
     cells.push({
@@ -626,16 +690,31 @@ function itemCells({
         text: (items) => `${item(items)}, ${item(items)}2`,
         codes: [],
     });
-    // one argument (D81 item 5)
+    // one argument (D81 item 5: "an entry ... a math ... are each one
+    // argument"), so `f1` of one variable gives a value
     if (isMathLike(type)) {
-        cells.push({
-            row: "spread into $$f(...)",
-            doenetML: `<p name="ispread_${id}">$$f1(${ref})</p><p name="ispreadW_${id}"><evaluate function="$f1" input="${ref}"/></p>`,
-            name: `ispread_${id}`,
-            sameAs: `ispreadW_${id}`,
-            text: () => null,
-            codes: [],
-        });
+        if (isTuple) {
+            // `<evaluate input>` of one tuple is left out: it has long read a
+            // tuple as the variables of a function of several, and D81 doesn't
+            // say whether that stays
+            cells.push({
+                row: "spread into $$f(...)",
+                doenetML: `<p name="ispread_${id}">$$f1(${ref})</p>`,
+                name: `ispread_${id}`,
+                text: () => null,
+                notBlank: true,
+                codes: [],
+            });
+        } else {
+            cells.push({
+                row: "spread into $$f(...)",
+                doenetML: `<p name="ispread_${id}">$$f1(${ref})</p><p name="ispreadW_${id}"><evaluate function="$f1" input="${ref}"/></p>`,
+                name: `ispread_${id}`,
+                sameAs: `ispreadW_${id}`,
+                text: () => null,
+                codes: [],
+            });
+        }
         // one value in brackets (D82: brackets around one value group it)
         cells.push({
             row: "brackets",
@@ -644,7 +723,9 @@ function itemCells({
             text: (items) => item(items),
             codes: [],
         });
-        // an entry is one thing, so an operator on it is fine (D81 item 5)
+        // an entry is one thing, so an operator on it is fine (D81 item 5).
+        // An interval is an object (D46), and what `+ 1` does to one isn't
+        // decided, so it isn't checked.
         if (type !== "interval") {
             cells.push({
                 row: "in a math outside brackets",
@@ -724,16 +805,39 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
         ) {
             return "D82: an empty composite in brackets is a blank";
         }
+        // An empty list keeps its type and takes part in every type check
+        // with it (user decision on #2713 item 5): `<list>$e <text>hi</text>
+        // </list>` is `e0076`. Today an empty typed list or `<list>` adds no
+        // type, or (`<pointList>`, `<vectorList>`) a type the kind check
+        // skips, so the text is `w0107`. PR B is being changed to this.
+        if (
+            row === "beside another type in a <list> (e0076)" &&
+            column.n === 0 &&
+            source.label !== "<sequence>" &&
+            source.label !== `<list extend="$cc.r"/>`
+        ) {
+            return "empty list keeps its type (PR B change pending)";
+        }
+        // D46 part 1: a `<list>` reads its items' types at load. A `<sort>`
+        // or `<shuffle>` isn't typed by `listTypesAtLoad`, so a text beside
+        // one is taken with no `e0076`. One load-time description (#2712
+        // item 2, PR E) would type it.
+        if (
+            row === "beside another type in a <list> (e0076)" &&
+            ["<sort>", "<shuffle>"].includes(source.label)
+        ) {
+            return "D46: a sort or shuffle is not typed at load";
+        }
         // D46 part 2: a `<sort>` of objects other than points and vectors
         // needs `sortByProp` (`e0080`), decided at load from the type. An
-        // empty `<intervalList>` has its type from its tag, but the sort
-        // reads types from items, so it finds none.
+        // empty list keeps its type (user decision on #2713 item 5), but the
+        // sort reads types from items, so it finds none.
         if (
             row === "<sort>" &&
             column.n === 0 &&
             source.label === "<intervalList>"
         ) {
-            return "D46: an empty list's type is not read from its tag";
+            return "empty list keeps its type (PR B change pending)";
         }
         // COLL-2, D46.3: a list-valued property is a list: `numItems` is its
         // own, and a property after it names nothing with `w0200`. Today both
@@ -760,16 +864,17 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
             return "COLL-1: a scalar tag of a list-valued property";
         }
     } else {
-        // D81 item 5: an entry is one argument. A point or vector entry given
-        // to a function of one variable is split into its coordinates
+        // D81 item 5: an entry, and a math, is one argument. A tuple given
+        // as a function's only argument is split into its coordinates
         // instead, so `$$f1($pl[2])` is a blank and `$$f2($pl[2])` is
-        // `f2(1, 2)`; so are `$$f1($P)` and `$$f1((1,2))`, so this is about
-        // tuples given to a function, not about collections.
+        // `f2(1, 2)`; so are `$$f1($P)` and `$$f1((1,2))`, while
+        // `$$f2($pl[1], $pl[2])` takes each point whole. This is about one
+        // tuple given to a function, not about collections.
         if (
             row === "spread into $$f(...)" &&
             (source.type === "point" || source.type === "vector")
         ) {
-            return "D81: a point given to a function is its coordinates";
+            return "D81: one tuple given to a function is its coordinates";
         }
         // An index into a list-valued property is one math or point: a
         // property it lacks names nothing with `w0104`. Today `i0018`.
@@ -898,14 +1003,13 @@ for (const source of SOURCES) {
             for (const error of takeErrorsReportedAfterLoad(core)) {
                 afterLoadLines.add(error.position?.start?.line ?? -1);
             }
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            // Only the `text` of each named component is read (reading every
+            // state variable doubled the run time, with the same results).
+            const components = core.core!.components as Record<number, any>;
             const textOf = async (name: string) => {
                 try {
                     const idx = await resolvePathToNodeIdx(name);
-                    return stateVariables[idx]?.stateValues.text;
+                    return await components[idx]?.state.text?.value;
                 } catch {
                     return undefined;
                 }
@@ -1001,6 +1105,14 @@ for (const source of SOURCES) {
                                 .eq(expected);
                         }
                     }
+                    if (cell.notBlank) {
+                        expect
+                            .soft(texts[cell.name!], cell.doenetML)
+                            .not.eq("");
+                        expect
+                            .soft(texts[cell.name!], cell.doenetML)
+                            .not.toContain(BLANK);
+                    }
                     if (cell.sameAs) {
                         expect
                             .soft(texts[cell.name!], cell.doenetML)
@@ -1013,6 +1125,26 @@ for (const source of SOURCES) {
                             .eq(texts[cell.sameAs]);
                     }
                 });
+                if (cell.provenNothing) {
+                    // D75 item 1: a reference the DoenetML proves names
+                    // nothing is an error at load, with an error code of its
+                    // own (#2674). Today it is the warning above.
+                    it.fails(
+                        `${title} is an error at load [gap: D75: a reference proved to name nothing is not an error of its own code]`,
+                        () => {
+                            const records =
+                                codesByLine.get(cellLines.get(cell)!) ?? [];
+                            // an error code, not a `w` code at error level
+                            expect(
+                                records.some(
+                                    (r) =>
+                                        r.level === "error" &&
+                                        !r.code.startsWith("doenet-w"),
+                                ),
+                            ).toBe(true);
+                        },
+                    );
+                }
             }
         }
     });
