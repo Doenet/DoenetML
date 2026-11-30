@@ -1703,6 +1703,17 @@ children-invalid = Invalid children for `<{ $componentType }>`: Found invalid ch
 # tags stay in English.
 list-item-in-list = An `<li>` isn't an item of a `<list>`, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
 
+# A `<list>` with no `type` decides its type from its items when the document
+# loads (D46 part 1 item 2), but the type of one of them can't be read then,
+# so the list is read as a list of maths (the fallback). $kind is
+# `reference` when $item is a reference as written (`$r[1].inner[1].a`), or
+# `component` when $item is a tag name (`collect`). `type`, `<list>` and
+# `<list type="text">` stay in English.
+list-item-type-unknown = The type of { $kind ->
+        [component] the items of `<{ $item }>`
+       *[reference] `{ $item }`
+    } can't be read when the document loads, so this `<list>`, which has no `type`, is read as a list of maths. If its items are values, write `type` to say which, such as `<list type="text">`.
+
 ## Falling back to a default
 
 # The attribute had a default to fall back to, and the message names it: the

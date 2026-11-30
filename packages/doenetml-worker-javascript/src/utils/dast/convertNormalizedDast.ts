@@ -955,6 +955,7 @@ export async function normalizedDastToSerializedComponents(
         ...decideListTypesAtLoad({
             serializedComponents: expandedRoot,
             componentInfoObjects,
+            sources: normalized_root.sources,
         }),
     );
 

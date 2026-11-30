@@ -201,8 +201,59 @@ describe("list of objects or content tests @group3", async () => {
         expect(await textOf("p3")).eq("N, O Nitrogen");
         expect((await component("l4")).componentType).eq("pointList");
         // items of several types: not known at load, so a list of maths,
-        // as before
+        // as before, with a warning naming the reference
         expect((await component("l5")).componentType).eq("mathList");
+        expect(diagnostics.errors).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls(["doenet-w0213"]);
+        expect(diagnostics.warnings[0].message).contains("`$mixed[1]`");
+    });
+
+    it("an item whose type the load can't read makes a list of maths, with a warning naming it", async () => {
+        const { component, diagnostics } = await load(`
+    <repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
+    <list name="l">1, $r[1].inner[1].a</list>
+    `);
+        // the fallback is unchanged: a list of maths
+        expect((await component("l")).componentType).eq("mathList");
+        expect(diagnostics.errors).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls(["doenet-w0213"]);
+        const [warning] = diagnostics.warnings;
+        expect(warning.message).eq(
+            'The type of `$r[1].inner[1].a` can\'t be read when the document loads, so this `<list>`, which has no `type`, is read as a list of maths. If its items are values, write `type` to say which, such as `<list type="text">`.',
+        );
+        // at the reference, not at the `<list>`
+        expect(warning.position?.start.line).eq(3);
+        expect(warning.position?.start.column).eq(23);
+    });
+
+    it("no warning when the type of every item is read at load", async () => {
+        const { component, diagnostics } = await load(`
+    <list name="a"><atom symbol="H"/><atom symbol="C"/></list>
+    <repeatForSequence name="r" length="2" valueName="v"><atom name="a" atomicNumber="$v"/></repeatForSequence>
+    <point name="P">(1,2)</point>
+    <polygon name="poly" vertices="(0,0) (1,0) (0,1)"/>
+    <sort name="so" sortByProp="atomicNumber"><atom symbol="O"/><atom symbol="N"/></sort>
+    <list name="l1">$a[2]</list>
+    <list name="l2">$r[2].a</list>
+    <list name="l3">$P.xs</list>
+    <graph><list name="l4">$poly.vertices</list></graph>
+    <list name="l5">1, 2, x</list>
+    <list name="l6">$so[1]</list>
+    <list name="l7"><math>x</math><number>2</number></list>
+    <list name="l8"/>
+    <function name="f">x^2</function>
+    <list name="l9">$$f(2) 3</list>
+    `);
+        expect((await component("l1")).componentType).eq("list");
+        expect((await component("l2")).componentType).eq("list");
+        expect((await component("l3")).componentType).eq("mathList");
+        expect((await component("l4")).componentType).eq("pointList");
+        expect((await component("l5")).componentType).eq("mathList");
+        expect((await component("l6")).componentType).eq("list");
+        expect((await component("l7")).componentType).eq("mathList");
+        expect((await component("l8")).componentType).eq("mathList");
+        // a function call is an `<evaluate>`, whose value is a math
+        expect((await component("l9")).componentType).eq("mathList");
         expect(diagnostics.errors).eqls([]);
         expect(diagnostics.warnings).eqls([]);
     });

@@ -537,6 +537,7 @@ export type MessageKey =
     | "children-invalid-attribute-format"
     | "children-invalid"
     | "list-item-in-list"
+    | "list-item-type-unknown"
     | "attribute-value-invalid-using-default"
     | "attribute-value-invalid-ignoring"
     | "doenetml-version-not-found"
@@ -1277,6 +1278,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "children-invalid-attribute-format",
     "children-invalid",
     "list-item-in-list",
+    "list-item-type-unknown",
     "attribute-value-invalid-using-default",
     "attribute-value-invalid-ignoring",
     "doenetml-version-not-found",

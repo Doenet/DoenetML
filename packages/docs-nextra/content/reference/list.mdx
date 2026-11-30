@@ -28,6 +28,11 @@ loads:
 - otherwise, for text alone, math: `<list>1, 2, 3</list>{:dn}` is a list of
   maths.
 
+When an item is a reference whose type can't be read when the document loads,
+such as a name in a `<repeat>{:dn}` inside another (`$r[1].inner[1].a`), the
+list is a list of maths too, with a warning naming the reference. If the items
+are values, write `type` to say which.
+
 A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
 from: `<list extend="$P.xs"/>{:dn}` is a list of maths and
 `<list extend="$poly.vertices"/>{:dn}` a list of points.

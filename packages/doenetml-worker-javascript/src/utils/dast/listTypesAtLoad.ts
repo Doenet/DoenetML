@@ -10,7 +10,10 @@
  *    `<shuffle>` reads them, `reorderedItemsAtLoad.ts`), with text beside
  *    them read as their type: maths, or maths beside numbers, are a math
  *    list, and numbers alone a number list;
- * 3. else math, for text alone (`<list>1, 2, 3</list>`, D46 item 8).
+ * 3. else math, for text alone (`<list>1, 2, 3</list>`, D46 item 8), and
+ *    for items whose type can't be read here (a name in a repeat inside a
+ *    repeat, `$r[1].inner[1].a`), with a warning naming the first such item
+ *    and suggesting `type` (`doenet-w0213`).
  *
  * A `<list>` made with `extend` or `copy` (`<list extend="$P.xs"/>`) holds
  * what it is made from as a child (`convertRefsToCopies`), so takes its
@@ -63,6 +66,7 @@ import { LIST_TYPES } from "../listTypes";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { splitListEntries } from "../../components/commonsugar/lists";
 import { textToAst } from "../math";
+import { doenetMLReferenceAsWritten } from "../sourceLocation";
 
 /** The attributes of every tag, which no class lists. */
 const ATTRIBUTES_OF_EVERY_TAG = ["name", "extend", "copy", "copyWithState"];
@@ -82,9 +86,12 @@ const ITEMS_PICKED_BY_INDEX = new Set(["select", "sort", "shuffle", "collect"]);
 export function decideListTypesAtLoad({
     serializedComponents,
     componentInfoObjects,
+    sources,
 }: {
     serializedComponents: (SerializedComponent | string)[];
     componentInfoObjects: ComponentInfoObjects;
+    /** the DoenetML of each source, to name a reference as written */
+    sources?: readonly string[];
 }) {
     const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
 
@@ -205,9 +212,13 @@ export function decideListTypesAtLoad({
      * The items `child`, written in a list, gives: for a reference to a
      * property (`$P.xs`, `$poly.vertices`, `$s.items`), the type the
      * property is decided to have (`propertyTypesAtLoad.ts`), with the
-     * entries of a list-valued one; else as a `<shuffle>` reads it.
+     * entries of a list-valued one; else as a `<shuffle>` reads it. With
+     * `unknown` when it may give items whose type the load can't read.
      */
-    function itemsOfChild(child: SerializedComponent, seen: Set<number>) {
+    function itemsOfChild(
+        child: SerializedComponent,
+        seen: Set<number>,
+    ): ReturnType<typeof reader.itemsOf> {
         const ref: any =
             child.componentType === "_copy" &&
             child.extending &&
@@ -232,7 +243,7 @@ export function decideListTypesAtLoad({
             // (`$r[2].a`): every iteration holds what its template holds,
             // so it is read from the template.
             if (path.length === 1) {
-                return reader.itemsOf(referent, seen).items;
+                return reader.itemsOf(referent, seen);
             }
             if (
                 path.length === 2 &&
@@ -242,9 +253,7 @@ export function decideListTypesAtLoad({
             ) {
                 const named = namedIn(referent.children ?? [], path[1].name);
                 if (named.length > 0) {
-                    return named.flatMap(
-                        (component) => reader.itemsOf(component, seen).items,
-                    );
+                    return itemsOfAll(named, seen);
                 }
             }
         }
@@ -269,7 +278,7 @@ export function decideListTypesAtLoad({
                 keys.size === 1 &&
                 !keys.has(undefined)
             ) {
-                return [found.items[0]];
+                return { items: [found.items[0]], unknown: false };
             }
         }
         if (
@@ -296,9 +305,7 @@ export function decideListTypesAtLoad({
                 // then empty).
                 const named = namedInEveryBranch(owner, path[0].name);
                 if (named) {
-                    return named.flatMap(
-                        (component) => reader.itemsOf(component, seen).items,
-                    );
+                    return itemsOfAll(named, seen);
                 }
             }
             if (
@@ -321,11 +328,62 @@ export function decideListTypesAtLoad({
                     const tag =
                         allClasses[property.type]?.listEntryComponentType ??
                         property.type;
-                    return [{ kind: "one" as const, tag }];
+                    return { items: [{ kind: "one", tag }], unknown: false };
                 }
             }
         }
-        return reader.itemsOf(child, seen).items;
+        return reader.itemsOf(child, seen);
+    }
+
+    /** The items `components` give together, as a `<shuffle>` reads them. */
+    function itemsOfAll(components: SerializedComponent[], seen: Set<number>) {
+        const found = components.map((component) =>
+            reader.itemsOf(component, seen),
+        );
+        return {
+            items: found.flatMap(({ items }) => items),
+            unknown: found.some(({ unknown }) => unknown),
+        };
+    }
+
+    /**
+     * A warning that `child`, in the `<list>` `list` with no `type`, gives
+     * items whose type the load can't read (`doenet-w0213`), so that the
+     * list is read as a list of maths: named as written when it is a
+     * reference (`$r[1].inner[1].a`), else by its tag, and placed at it
+     * when its place is known.
+     */
+    function itemTypeUnknown(
+        list: SerializedComponent,
+        child: SerializedComponent,
+    ) {
+        const ref: any =
+            child.componentType === "_copy" && child.extending
+                ? unwrapSource(child.extending as any)
+                : undefined;
+        const written =
+            ref?.originalPath === undefined
+                ? ""
+                : doenetMLReferenceAsWritten(ref.originalPath, sources);
+        const createdType = child.attributes?._createComponentOfType;
+        const tag =
+            child.componentType !== "_copy"
+                ? child.componentType
+                : createdType === undefined
+                  ? undefined
+                  : literalText(createdType);
+        diagnostics.push(
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0213",
+                args:
+                    written !== ""
+                        ? { kind: "reference", item: written }
+                        : { kind: "component", item: tag ?? "_copy" },
+                position: child.position ?? list.position,
+                sourceDoc: child.sourceDoc ?? list.sourceDoc,
+            }),
+        );
     }
 
     /**
@@ -616,11 +674,17 @@ export function decideListTypesAtLoad({
             }
         }
 
-        const items = (list.children ?? []).flatMap((child) =>
+        const childItems = (list.children ?? []).flatMap((child) =>
             typeof child === "object"
-                ? itemsOfChild(child, new Set([list.componentIdx]))
+                ? [
+                      {
+                          child,
+                          ...itemsOfChild(child, new Set([list.componentIdx])),
+                      },
+                  ]
                 : [],
         );
+        const items = childItems.flatMap(({ items }) => items);
         const typed = items.flatMap((item) => {
             const key = reader.typeOf(item);
             return key === undefined ? [] : [{ item, key }];
@@ -678,8 +742,24 @@ export function decideListTypesAtLoad({
                 return;
             }
             if (firstOfType.size === 0) {
-                // text alone is math
+                // text alone is math, and so is a list whose items the load
+                // can't read, which it warns of (an `_error` is reported
+                // already)
                 type = "math";
+                // (a function call, `$$f(2)`, is an `<evaluate>`, whose
+                // value is a math, so is known)
+                const unread = childItems.find(
+                    ({ child, items, unknown }) =>
+                        child.componentType !== "_error" &&
+                        child.componentType !== "evaluate" &&
+                        (unknown ||
+                            items.some(
+                                (item) => reader.typeOf(item) === undefined,
+                            )),
+                );
+                if (unread) {
+                    itemTypeUnknown(list, unread.child);
+                }
                 hintsForMathText(list);
             } else {
                 const [key] = [...firstOfType.keys()];
