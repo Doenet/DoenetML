@@ -244,6 +244,26 @@ describe("list messages and arguments @group3", async () => {
             );
         });
 
+        it("of booleans keeps saying they are true or false, not numbers", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <list name="bl"><boolean>true</boolean><boolean>false</boolean></list>
+    <list name="bi"><booleanInput/><booleanInput/></list>
+    <p name="p1">$$f($bl)</p>
+    <p name="p2"><evaluate function="$f" input="$bi"/></p>
+    `);
+            expect(await textOf("p1")).eq("＿");
+            expect(await textOf("p2")).eq("＿");
+            expect(codes(diagnostics.warnings)).eqls([
+                "doenet-w0203",
+                "doenet-w0203",
+            ]);
+            expect(diagnostics.warnings.map((w) => w.args?.reason)).eqls([
+                "booleanAsNumber",
+                "booleanAsNumber",
+            ]);
+        });
+
         it("of objects that stand in as maths gives their maths, as one does (D69)", async () => {
             const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>

@@ -31,7 +31,9 @@
  * blank, with `doenet-w0203`, given as a function call's argument
  * (`$$f($cl)`) or in an `<evaluate>`'s `input` (`input="$cl"`). A list of
  * objects that stand in as a math (`<atom>`s, `<point>`s, `<line>`s) gives
- * their maths, as one of them does (`$$f($a)`).
+ * their maths, as one of them does (`$$f($a)`). A list of booleans is left to
+ * `booleanNumberMixAtLoad.ts` (`booleanAsNumber`): they are values, not
+ * numbers.
  *
  * Runs after `decideListTypesAtLoad`, before the sugar.
  */
@@ -236,13 +238,19 @@ export function spreadListArgumentsAtLoad({
      * groups match it (`ChildMatcher`).
      */
     function takes(componentType: string) {
-        const takesAs = (type: string) =>
-            (mathListClass.childGroups ?? []).some((group: any) =>
-                group.componentTypes.some((base: string) =>
-                    inherits(type, base),
-                ),
-            );
-        if (takesAs(componentType)) {
+        return (mathListClass.childGroups ?? []).some((group: any) =>
+            group.componentTypes.some((base: string) =>
+                standsInAs(componentType, base),
+            ),
+        );
+    }
+
+    /**
+     * Whether a component of `componentType` is a `base`, as itself or
+     * through an adapter (a `<booleanInput>` is a boolean).
+     */
+    function standsInAs(componentType: string, base: string) {
+        if (inherits(componentType, base)) {
             return true;
         }
         const childClass = allClasses[componentType];
@@ -251,7 +259,7 @@ export function spreadListArgumentsAtLoad({
                 n,
                 componentInfoObjects.publicStateVariableInfo,
             );
-            if (adapterType && takesAs(adapterType)) {
+            if (adapterType && inherits(adapterType, base)) {
                 return true;
             }
         }
@@ -277,7 +285,12 @@ export function spreadListArgumentsAtLoad({
             const notTaken = items.find((item) =>
                 item.kind === "several"
                     ? true
-                    : allClasses[item.tag] !== undefined && !takes(item.tag),
+                    : allClasses[item.tag] !== undefined &&
+                      !takes(item.tag) &&
+                      // values that are true or false are values: a list of
+                      // them is `booleanNumberMixAtLoad.ts`'s
+                      // `booleanAsNumber`, which says how to count one
+                      !standsInAs(item.tag, "boolean"),
             );
             if (notTaken === undefined) {
                 continue;
