@@ -645,3 +645,16 @@ fn adr_0064_a_text_of_a_point_is_its_tuple() {
     move_point(&mut doc, "P", 5.0, 6.0);
     assert_eq!(text(&doc, "t"), "(5, 6)");
 }
+
+/// ADR 0064 §1: a `<math>` held as a point or a tuple has a math's
+/// `value` and `expr`, its entries (D27).
+#[test]
+fn adr_0064_a_math_held_as_a_tuple_has_a_maths_value() {
+    let doc = load(
+        r#"<math name="m">(1,2,3)</math><p name="a">$m.value[2]</p>
+           <math name="m2">(4,5)</math><p name="b">$m2.expr[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "2");
+    assert_eq!(text(&doc, "b"), "5");
+}
