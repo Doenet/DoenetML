@@ -1108,7 +1108,9 @@ export default class ValueListComponent extends BaseComponent {
             // that is an info at the list (`doenet-i0065`), one for each
             // such entry, decided whenever the entries change: it goes away
             // once no entry holds a comma. A list shown without commas
-            // (`asList` false) has none.
+            // (`asList` false) has none, nor does one in a `<setup>`, which
+            // is never shown (a reference to it, which shows it, has its
+            // own); an entry's property (`$l[1].text`) reads these texts.
             stateVariableDefinitions.entryTexts = {
                 forRenderer: true,
                 returnDependencies: () => ({
@@ -1124,6 +1126,10 @@ export default class ValueListComponent extends BaseComponent {
                         dependencyType: "doenetAttribute",
                         attributeName: "writtenAs",
                     },
+                    setupAncestor: {
+                        dependencyType: "ancestor",
+                        componentType: "setup",
+                    },
                 }),
                 definition: ({ dependencyValues }) => {
                     const entryTexts = [...dependencyValues.values];
@@ -1135,17 +1141,19 @@ export default class ValueListComponent extends BaseComponent {
                         (listComponentType.startsWith("_")
                             ? listComponentType.slice(1, -"List".length)
                             : listComponentType);
-                    const withComma = dependencyValues.asList
-                        ? [
-                              ...new Set(
-                                  entryTexts.filter(
-                                      (text) =>
-                                          typeof text === "string" &&
-                                          text.includes(","),
+                    const withComma =
+                        dependencyValues.asList &&
+                        dependencyValues.setupAncestor === null
+                            ? [
+                                  ...new Set(
+                                      entryTexts.filter(
+                                          (text) =>
+                                              typeof text === "string" &&
+                                              text.includes(","),
+                                      ),
                                   ),
-                              ),
-                          ]
-                        : [];
+                              ]
+                            : [];
                     return {
                         setValue: { entryTexts },
                         conditionDiagnostics: withComma.map((entry) =>

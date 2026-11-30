@@ -706,12 +706,15 @@ describe("AutoCompleter", () => {
             doenetSchema.elements,
         ).getSchemaViolations();
         expect(diagnostic.data).toEqual({ args: { type: "banana", allowed } });
-        // a name matched exactly: spaces around it name no type
-        expect(
-            (await violations(`<list type=" math ">1</list>`)).map(
-                ([code]) => code,
-            ),
-        ).toEqual(["doenet-e0099"]);
+        // a name matched exactly: spaces around it, or an empty value, name
+        // no type, as in the core
+        for (const value of [" math ", "math ", " ", ""]) {
+            expect(
+                (await violations(`<list type="${value}">1</list>`)).map(
+                    ([code]) => code,
+                ),
+            ).toEqual(["doenet-e0099"]);
+        }
         // each type a list may be, with none
         for (const type of [
             "math",
@@ -730,6 +733,7 @@ describe("AutoCompleter", () => {
         // another case (`doenet-w0197`), a reference (`doenet-e0090`), no
         // value (`doenet-e0072`)
         expect(await violations(`<list type="Math">1</list>`)).toEqual([]);
+        expect(await violations(`<list type="MATH">1</list>`)).toEqual([]);
         expect(await violations(`<list type="$t">1</list>`)).toEqual([]);
         expect(await violations(`<list type>1</list>`)).toEqual([]);
         // another tag's enumerated attribute is still `doenet-w0116`

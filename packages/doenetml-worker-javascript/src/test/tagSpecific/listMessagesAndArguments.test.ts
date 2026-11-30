@@ -114,6 +114,35 @@ describe("list messages and arguments @group3", async () => {
             expect(entriesWithComma(diagnostics.infos)).eqls(["c, d", "e,f"]);
             expect(diagnostics.warnings).eqls([]);
         });
+        it("is none for a list in a `<setup>`, which isn't shown, and is at a reference that shows it", async () => {
+            const { textOf, diagnostics } = await load(`
+    <setup>
+      <list name="l" type="text"><text>a, b</text> c</list>
+      <module name="m"><p name="mp"><list type="text"><text>d, e</text></list></p></module>
+    </setup>
+    <p name="p1">$l[1].text</p>
+    <p name="p2">$l</p>
+    <module name="m2" copy="$m"/>
+    <repeat name="r" for="1" valueName="v"><p><list type="text"><text>f, g</text></list></p></repeat>
+    `);
+            expect(await textOf("p1")).eq("a, b");
+            expect(await textOf("p2")).eq("a, b, c");
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+            // not at the list in the `<setup>` (line 3), whose reference
+            // (line 7) shows it; the module's copy shows its list, written
+            // on line 4; and the repeat's list (line 9)
+            expect(
+                diagnostics.infos.map((info) => [
+                    info.args?.entry,
+                    info.position?.start.line,
+                ]),
+            ).eqls([
+                ["a, b", 7],
+                ["d, e", 4],
+                ["f, g", 9],
+            ]);
+        });
     });
 
     describe("messages name a `<list>` as written (item 8)", () => {
@@ -303,6 +332,72 @@ describe("list messages and arguments @group3", async () => {
             expect(await all()).eqls(["＿", "＿", "6", "6", "12"]);
             expect(diagnostics.errors).eqls([]);
             expect(diagnostics.warnings).eqls([]);
+        });
+
+        it("stands for what it shows when nested, or a case holds a math and a list, through a reload", async () => {
+            const doenetML = `
+    <function name="f2" variables="x y">x+y</function>
+    <function name="f3" variables="x y z">x+y+z</function>
+    <booleanInput name="b"/><booleanInput name="c"/>
+    <conditionalContent name="cc">
+      <case condition="$b">
+        <conditionalContent>
+          <case condition="$c"><list>1 2</list></case>
+          <else><math>10</math></else>
+        </conditionalContent>
+      </case>
+      <else><mathList>3 4</mathList></else>
+    </conditionalContent>
+    <conditionalContent name="mix">
+      <case condition="$c"><math>1</math><list>2 3</list></case>
+      <else><math>5</math> <math>6</math> <math>7</math></else>
+    </conditionalContent>
+    <p name="n1">$$f2($cc)</p>
+    <p name="ne"><evaluate function="$f2" input="$cc"/></p>
+    <p name="m1">$$f3($mix)</p>
+    <p name="me"><evaluate function="$f3" input="$mix"/></p>
+    `;
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({ doenetML });
+            async function all() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const names = ["n1", "ne", "m1", "me"];
+                const texts: string[] = [];
+                for (const name of names) {
+                    texts.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.text,
+                    );
+                }
+                return texts;
+            }
+            async function set(name: string, boolean: boolean) {
+                await updateBooleanInputValue({
+                    boolean,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            expect(await all()).eqls(["7", "7", "18", "18"]);
+            // the inner one shows one value
+            await set("b", true);
+            expect(await all()).eqls(["＿", "＿", "18", "18"]);
+            // the inner one shows a list; a math and a list give three
+            await set("c", true);
+            expect(await all()).eqls(["3", "3", "6", "6"]);
+
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await all()).eqls(["3", "3", "6", "6"]);
+            await set("b", false);
+            expect(await all()).eqls(["7", "7", "6", "6"]);
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
         });
 
         it("with no case shown gives none, and a one-pick select stands for its pick", async () => {
