@@ -10,6 +10,7 @@ import { gatherDescendants } from "../../utils/descendants";
 import { LIST_ENTRY_ARRAY_PREFIX } from "../../utils/listEntryReference";
 import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
 import { isWrapperOfSeveral } from "../../utils/wrappers";
+import { listIsWrittenInBrackets } from "../../utils/math";
 
 export class ChildDependency extends Dependency {
     static dependencyType = "child";
@@ -988,13 +989,15 @@ export class ChildDependency extends Dependency {
      * Whether a list with no entries is seen as one blank child: a reference
      * to the list (the replacement of a `_copy`) where composites must have a
      * replacement, as a copy of an empty composite gets one there
-     * (`utils/copy.js`).
+     * (`utils/copy.js`); or a list written directly in a `<math>` between
+     * brackets or commas (`listIsWrittenInBrackets`), which gives the
+     * brackets no items (D82).
      */
     listMustHaveAnEntry(comp: any) {
-        if (comp.replacementOf?.componentType !== "_copy") {
-            return false;
-        }
         const listParent = this.dependencyHandler._components[comp.parentIdx];
+        if (comp.replacementOf?.componentType !== "_copy") {
+            return listIsWrittenInBrackets(listParent, comp);
+        }
         return Boolean(
             listParent?.sharedParameters?.compositesMustHaveAReplacement,
         );
@@ -1025,12 +1028,13 @@ export class ChildDependency extends Dependency {
         // parent that writes its children out, a `<math>`, reads as no items
         // (D82): `{$l}` of an empty list is `{}`, not `{＿}`. Where the list
         // was referenced (`$l`), for what the parent says about it.
+        // (A list written in the math, not referenced, is marked where it
+        // is written.)
         const reference = comp.replacementOf;
-        const position = reference?.position;
+        const position = reference?.position ?? comp.position;
+        const sourceDoc = reference ? reference.sourceDoc : comp.sourceDoc;
         const source =
-            this.dependencyHandler.core.allDoenetMLs?.[
-                reference?.sourceDoc ?? 0
-            ];
+            this.dependencyHandler.core.allDoenetMLs?.[sourceDoc ?? 0];
         const written =
             position?.start?.offset !== undefined &&
             position?.end?.offset !== undefined
@@ -1040,7 +1044,7 @@ export class ChildDependency extends Dependency {
             componentType,
             emptyList: {
                 position,
-                sourceDoc: reference?.sourceDoc,
+                sourceDoc,
                 // the reference as written, when it is one (`$l`)
                 reference: written?.startsWith("$") ? written : undefined,
             },

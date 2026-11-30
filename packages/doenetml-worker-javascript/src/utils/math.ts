@@ -821,6 +821,66 @@ export function withoutEmptyLists(tree: any): any {
     return remove(tree, false);
 }
 
+/**
+ * Whether `child`, a list written directly among the children of `parent`
+ * (`<math>{<sequence length="$n"/>}</math>`, not a reference), stands
+ * between brackets or commas: the text just before it ends with `(`, `[`,
+ * `{` or `,`, and the text just after it starts with `)`, `]`, `}` or `,`
+ * (LaTeX's `\left`, `\right`, `\{` and `\}` read as the brackets).
+ * A list in brackets is its items written there (D82), so when it has none
+ * it stands in as one empty list there, as a referenced list does. Anywhere
+ * else, beside another child with no comma between
+ * (`(<math>5</math><sequence/><math>1</math>, 4)`), it gives nothing.
+ * Only for a parent that reads such a child as no items, a `<math>`
+ * (`compositesDefaultReplacementType`).
+ */
+export function listIsWrittenInBrackets(parent: any, child: any): boolean {
+    if (
+        !parent?.sharedParameters?.compositesMustHaveAReplacement ||
+        parent.sharedParameters.compositesDefaultReplacementType !== "math"
+    ) {
+        return false;
+    }
+    const children: any[] = parent.activeChildren ?? [];
+    const ind = children.findIndex(
+        (other) =>
+            typeof other === "object" &&
+            other?.componentIdx === child.componentIdx,
+    );
+    if (ind === -1) {
+        return false;
+    }
+    const before = textBeside(children.slice(0, ind).reverse(), "end");
+    const after = textBeside(children.slice(ind + 1), "start");
+    return (
+        before !== null &&
+        "([{,".includes(before) &&
+        after !== null &&
+        ")]},".includes(after)
+    );
+}
+
+/**
+ * The first character of the text in `children` from their `side` toward
+ * the list, white space and `\left`/`\right` dropped, or `null` if a
+ * component comes first or there is no text.
+ */
+function textBeside(children: any[], side: "start" | "end"): string | null {
+    for (const other of children) {
+        if (typeof other !== "string") {
+            return null;
+        }
+        const text = other
+            .replace(/\\(left|right)/g, "")
+            .replace(/\\([{}])/g, "$1")
+            .trim();
+        if (text !== "") {
+            return side === "end" ? text[text.length - 1] : text[0];
+        }
+    }
+    return null;
+}
+
 /** `tree` with `f` applied to each operand, the same `tree` if none changed. */
 function mapOperands(tree: any[], f: (operand: any) => any) {
     const operands = tree.slice(1).map(f);

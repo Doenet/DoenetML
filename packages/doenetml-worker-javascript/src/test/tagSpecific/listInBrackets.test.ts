@@ -215,13 +215,26 @@ describe("A list in brackets @group3", async () => {
         expect(emptyListInfos(diagnostics, doenetML)).eqls([]);
     });
 
-    it("a list written in the math gives its items; empty, it is not yet D82", async () => {
+    it("a list written in the math, in brackets, is its items too", async () => {
         const doenetML = `
     <mathInput name="n" prefill="2" />
     ${bracketMaths(`<sequence length="$n" />`)}
+    <math name="emptyList">{<list />}</math>
+    <math name="between">(1, <list />, 2)</math>
+    <math name="latexSet" format="latex">\\left\\{<sequence length="$n" />\\right\\}</math>
     `;
-        const { core, resolvePathToNodeIdx, trees, diagnostics } =
-            await load(doenetML);
+        const { core, resolvePathToNodeIdx, trees } = await load(doenetML);
+        async function tree(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                .value.tree;
+        }
+        function infos() {
+            return emptyListInfos(getDiagnosticsByType(core), doenetML);
+        }
         expect(await trees()).eqls({
             tuple: ["tuple", 1, 2],
             array: ["array", 1, 2],
@@ -229,23 +242,53 @@ describe("A list in brackets @group3", async () => {
             tupleWith7: ["tuple", 1, 2, 7],
             setWith7: ["set", 1, 2, 7],
         });
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        // A list written in a math (not referenced) gives no child when
-        // empty, so the brackets are parsed around nothing, as written:
-        // `{}` is `{＿}` and `(, 7)` is `(＿, 7)`. Left for later (see the
-        // PR); only a reference to a list follows D82 here.
-        expect(await trees()).eqls({
-            tuple: "＿",
-            array: "＿",
-            set: ["set", "＿"],
-            tupleWith7: ["tuple", "＿", 7],
-            setWith7: ["set", "＿", 7],
-        });
-        expect(emptyListInfos(diagnostics, doenetML)).eqls([]);
+        expect(await tree("emptyList")).eqls(["set"]);
+        expect(await tree("between")).eqls(["tuple", 1, 2]);
+        expect(infos()).eqls([]);
+
+        for (const n of ["0", "1", "0"]) {
+            await updateMathInputValue({
+                latex: n,
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            if (n === "0") {
+                expect(await trees()).eqls(EMPTY);
+                expect(await tree("latexSet")).eqls(["set"]);
+                // one info for each of `(…)` and `[…]`, at the sequence
+                expect(infos()).eqls([
+                    `<sequence length="$n" />`,
+                    `<sequence length="$n" />`,
+                ]);
+            } else {
+                expect(await trees()).eqls({
+                    tuple: 1,
+                    array: 1,
+                    set: ["set", 1],
+                    tupleWith7: ["tuple", 1, 7],
+                    setWith7: ["set", 1, 7],
+                });
+                expect(await tree("latexSet")).eqls(["set", 1]);
+                expect(infos()).eqls([]);
+            }
+        }
+    });
+
+    it("a list written in the math with no comma beside it gives nothing when empty", async () => {
+        // Not in brackets of its own: `5`, the empty sequence and `1` are
+        // the one coordinate, as `point.test.ts` "sugar coords with
+        // defining gap" has it for a point.
+        const { core, resolvePathToNodeIdx, diagnostics } = await load(`
+    <math name="m">(<math>5</math><sequence length="0" /><math>1</math>, 4)</math>
+    `);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
+                .tree,
+        ).eqls(["tuple", ["*", 5, 1], 4]);
+        expect(
+            diagnostics.infos.filter((info) => info.code === "doenet-i0064"),
+        ).eqls([]);
     });
 
     it("an empty list beside others and inside other operations", async () => {
