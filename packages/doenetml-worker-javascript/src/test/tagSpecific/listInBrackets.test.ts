@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
-import { updateMathInputValue } from "../utils/actions";
+import { movePoint, updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -345,17 +345,390 @@ describe("A list in brackets @group3", async () => {
         expect(emptyListInfos(diagnostics, doenetML)).eqls(["$l", "$l", "$l"]);
     });
 
-    it("an empty list in a point's coordinates is a blank", async () => {
+    /**
+     * A point's or vector's coordinates written in brackets take a list's
+     * items as coordinates, as `<math>` does (D82): `<point>($l, 7)</point>`
+     * is the point `(1, 2, 7)` for `l` of `1 2`, and `<point>(7)</point>`
+     * for `l` empty. Brackets holding only empty lists are a blank point,
+     * with the info at each list.
+     */
+    async function pointsAround(
+        list: string,
+        doenetML = `${list}
+    <mathList name="e" />
+    <point name="P">($l, 7)</point>
+    <vector name="V">($l, 7)</vector>
+    <point name="Q">($l)</point>
+    <point name="R">($l, $e)</point>
+    <point name="S">(1, $l, $e, 2)</point>
+    <math name="Pm">$P</math>
+    <math name="Px">$P.x</math>
+    <math name="Pxs">$P.xs</math>
+    <number name="Pn">$P.numDimensions</number>
+    `,
+        initialState?: any,
+    ) {
+        const loaded = await load(doenetML, initialState);
+        async function points() {
+            const stateVariables = await loaded.core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await loaded.resolvePathToNodeIdx(name)]
+                    .stateValues;
+            const trees = (values: any[]) => values.map((x: any) => x.tree);
+            return {
+                P: trees((await sv("P")).xs),
+                PnumDimensions: (await sv("P")).numDimensions,
+                V: trees((await sv("V")).displacement),
+                Q: trees((await sv("Q")).xs),
+                R: trees((await sv("R")).xs),
+                S: trees((await sv("S")).xs),
+                Pm: (await sv("Pm")).value.tree,
+                Px: (await sv("Px")).value.tree,
+                Pxs: (await sv("Pxs")).value.tree,
+                Pn: (await sv("Pn")).value,
+            };
+        }
+        function infos() {
+            return emptyListInfos(getDiagnosticsByType(loaded.core), doenetML);
+        }
+        return { ...loaded, doenetML, points, infos };
+    }
+
+    /** What `pointsAround` gives for the items of `l`. */
+    function expectedPoints(items: number[]) {
+        const P = [...items, 7];
+        return {
+            P,
+            PnumDimensions: P.length,
+            V: P,
+            Q: items.length === 0 ? ["＿"] : items,
+            R: items.length === 0 ? ["＿"] : items,
+            S: [1, ...items, 2],
+            Pm: P.length === 1 ? 7 : ["vector", ...P],
+            Px: P[0],
+            Pxs: P.length === 1 ? 7 : ["list", ...P],
+            Pn: P.length,
+        };
+    }
+
+    for (const [description, items] of Object.entries({
+        "no items": [],
+        "one item": [1],
+        "two items": [1, 2],
+    })) {
+        for (const tag of ["list", "mathList"]) {
+            it(`a <${tag}> of ${description} among a point's or vector's coordinates is its items`, async () => {
+                const { points, infos } = await pointsAround(
+                    `<${tag} name="l">${items.join(" ")}</${tag}>`,
+                );
+                expect(await points()).eqls(expectedPoints(items));
+                // brackets holding only empty lists: the info at each
+                expect(infos()).eqls(
+                    items.length === 0 ? ["$l", "$l", "$e"] : [],
+                );
+            });
+        }
+    }
+
+    it("an empty list among a point's coordinates is what the point without it is", async () => {
         const { core, resolvePathToNodeIdx } = await load(`
     <list name="l" />
     <point name="P">($l, 7)</point>
+    <point name="P7">(7)</point>
+    <math name="Pm">$P</math>
+    <math name="P7m">$P7</math>
     `);
         const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        expect((await sv("P")).xs.map((x: any) => x.tree)).eqls(
+            (await sv("P7")).xs.map((x: any) => x.tree),
+        );
+        expect((await sv("P")).numDimensions).eq(
+            (await sv("P7")).numDimensions,
+        );
+        expect((await sv("Pm")).value.tree).eqls((await sv("P7m")).value.tree);
+    });
+
+    for (const [name, list, ref] of [
+        ["referenced", `<sequence name="l" length="$n" />`, "$l"],
+        ["written in the point", "", `<sequence length="$n" />`],
+    ]) {
+        it(`a list ${name} among a point's coordinates as its count changes, and after a reload`, async () => {
+            const doenetML = `
+    <mathInput name="n" prefill="2" />
+    ${list}
+    <mathList name="e" />
+    <point name="P">(${ref}, 7)</point>
+    <vector name="V">(${ref}, 7)</vector>
+    <point name="Q">(${ref})</point>
+    <point name="R">(${ref}, $e)</point>
+    <point name="S">(1, ${ref}, $e, 2)</point>
+    <math name="Pm">$P</math>
+    <math name="Px">$P.x</math>
+    <math name="Pxs">$P.xs</math>
+    <number name="Pn">$P.numDimensions</number>
+    `;
+            let loaded = await pointsAround("", doenetML);
+            async function setCount(n: number) {
+                await updateMathInputValue({
+                    latex: String(n),
+                    componentIdx: await loaded.resolvePathToNodeIdx("n"),
+                    core: loaded.core,
+                });
+            }
+            async function check(n: number) {
+                const items = Array.from({ length: n }, (_, i) => i + 1);
+                expect(await loaded.points()).eqls(expectedPoints(items));
+                expect(loaded.infos()).eqls(n === 0 ? [ref, ref, "$e"] : []);
+            }
+
+            await check(2);
+            for (const n of [0, 1, 0, 2]) {
+                await setCount(n);
+                await check(n);
+            }
+
+            // reloaded with no items, then given one
+            await setCount(0);
+            await loaded.core.saveImmediately();
+            loaded = await pointsAround("", doenetML, loaded.scoreState.state);
+            await check(0);
+            await setCount(1);
+            await check(1);
+        });
+    }
+
+    it("moving a point whose coordinates come from a list", async () => {
+        const { core, resolvePathToNodeIdx } = await load(`
+    <mathList name="l">1 2</mathList>
+    <mathList name="e" />
+    <sequence name="s" length="2" />
+    <graph>
+      <point name="P">($l, 7)</point>
+      <point name="Q">($e, 7)</point>
+      <point name="R">($s, 7)</point>
+    </graph>
+    <math name="lm">$l</math>
+    `);
+        async function xs(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[
+                await resolvePathToNodeIdx(name)
+            ].stateValues.xs.map((x: any) => x.tree);
+        }
+        async function lm() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx("lm")].stateValues
+                .value.tree;
+        }
+
+        // the list's items are moved, the rest of the point as before
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("P"),
+            x: 3,
+            y: 4,
+            core,
+        });
+        expect(await xs("P")).eqls([3, 4, 7]);
+        expect(await lm()).eqls(["list", 3, 4]);
+
+        // the empty list takes nothing: the point is `(7)`
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("Q"),
+            x: 8,
+            core,
+        });
+        expect(await xs("Q")).eqls([8]);
+
+        // a sequence cannot be moved: its items stay, and the other
+        // coordinates move as they would anyway
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("R"),
+            x: 3,
+            y: 4,
+            core,
+        });
+        expect(await xs("R")).eqls([1, 2, 7]);
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("R"),
+            x: 3,
+            y: 4,
+            z: 5,
+            core,
+        });
+        expect(await xs("R")).eqls([1, 2, 5]);
+    });
+
+    it("in a repeat, a group and a conditionalContent, as anywhere", async () => {
+        // Their content is made as shadows, which inherit no
+        // `compositesMustHaveAReplacement`; a math there still reads an
+        // empty list as no items.
+        const doenetML = `
+    <list name="e" />
+    <mathList name="l">1 2</mathList>
+    <boolean name="b">true</boolean>
+    <repeat name="r" for="3 4" valueName="v">
+      <math name="A">($e, $v)</math>
+      <math name="S">{$e}</math>
+      <math name="W">(<sequence length="0" />, $v)</math>
+      <point name="P">($e, $v)</point>
+      <point name="Q">($l, $v)</point>
+    </repeat>
+    <group name="g">
+      <math name="A">($e, 7)</math>
+      <point name="P">($e, 7)</point>
+      <point name="B">($e)</point>
+    </group>
+    <conditionalContent name="c" condition="$b">
+      <math name="A">($e, 7)</math>
+      <point name="P">($e, 7)</point>
+    </conditionalContent>
+    <math name="cA">$c.A</math>
+    <math name="cP">$c.P</math>
+    <select name="s">
+      <option>
+        <math name="A">($e, 7)</math>
+        <math name="N">$e + 1</math>
+        <number name="M">$e + 1</number>
+      </option>
+    </select>
+    <repeat name="r2" for="1">
+      <math name="N">$e + 1</math>
+      <number name="M">$e + 1</number>
+    </repeat>
+    <p name="top">
+      <math name="N">$e + 1</math>
+      <number name="M">$e + 1</number>
+    </p>
+    <group name="g2">
+      <math name="X">$e + x</math>
+      <mathInput name="mi" bindValueTo="$X" />
+    </group>
+    `;
+        const { core, resolvePathToNodeIdx, diagnostics } =
+            await load(doenetML);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        expect((await sv("r[1].A")).value.tree).eq(3);
+        expect((await sv("r[2].A")).value.tree).eq(4);
+        expect((await sv("r[1].S")).value.tree).eqls(["set"]);
+        expect((await sv("r[1].W")).value.tree).eq(3);
+        expect((await sv("r[2].P")).xs.map((x: any) => x.tree)).eqls([4]);
+        expect((await sv("r[1].Q")).xs.map((x: any) => x.tree)).eqls([1, 2, 3]);
+        expect((await sv("g.A")).value.tree).eq(7);
+        expect((await sv("g.P")).xs.map((x: any) => x.tree)).eqls([7]);
+        expect((await sv("g.B")).xs.map((x: any) => x.tree)).eqls(["＿"]);
+        expect((await sv("cA")).value.tree).eq(7);
+        expect((await sv("cP")).value.tree).eq(7);
+        expect((await sv("s.A")).value.tree).eq(7);
+        // outside brackets, the blank an empty list is at top level
+        for (const prefix of ["top.", "r2[1].", "s."]) {
+            expect((await sv(`${prefix}N`)).value.tree, prefix).eqls([
+                "+",
+                "＿",
+                1,
+            ]);
+            expect((await sv(`${prefix}M`)).value, prefix).eqls(NaN);
+        }
+        expect(emptyListInfos(diagnostics, doenetML)).eqls(["$e"]);
+
+        // typing over `＿ + x` is refused there too, as at top level
+        await updateMathInputValue({
+            latex: "y",
+            componentIdx: await resolvePathToNodeIdx("g2.mi"),
+            core,
+        });
+        const after = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls(["＿", 7]);
+            after[await resolvePathToNodeIdx("g2.X")].stateValues.value.tree,
+        ).eqls(["+", "＿", "x"]);
+    });
+
+    it("a copy of a math with a list written in it is what the math is", async () => {
+        // In a copy (`$p`, `<math extend>` in a repeat), the written list is
+        // the replacement of the `_copy` that copies the `<p>`, not a
+        // reference: it is read as where it is written, beside other
+        // children or in brackets, and its info is at the list.
+        const doenetML = `
+    <mathList name="e" />
+    <p name="p">
+      <math name="A"><sequence length="0" /> + 1</math>
+      <math name="B">x <sequence length="0" /> y</math>
+      <math name="C"><sequence length="0" />, <sequence length="2" /></math>
+      <math name="D">(<sequence length="0" />, 7)</math>
+      <math name="E">$e + 1</math>
+      <math name="F">[<sequence length="0" />]</math>
+    </p>
+    <p name="p2" extend="$p" />
+    <repeat name="r" for="1"><math name="A" extend="$p.A" /></repeat>
+    `;
+        const { core, resolvePathToNodeIdx, diagnostics } =
+            await load(doenetML);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const text = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.text;
+        const expected = {
+            A: "+1",
+            B: "x y",
+            C: "＿, 1, 2",
+            D: "7",
+            E: "＿ + 1",
+            F: "＿",
+        };
+        for (const [name, value] of Object.entries(expected)) {
+            expect(await text(`p.${name}`), name).eq(value);
+            expect(await text(`p2.${name}`), `p2.${name}`).eq(value);
+        }
+        expect(await text("r[1].A")).eq("+1");
+        expect(emptyListInfos(diagnostics, doenetML)).eqls([
+            `<sequence length="0" />`,
+        ]);
+    });
+
+    it("a list's entry whose value is a list is one coordinate", async () => {
+        // `$k` is one entry of `l` (D81), so `($l)` has two coordinates, as
+        // `($k, 3)` written out does; the math's own value merges them.
+        const { core, resolvePathToNodeIdx } = await load(`
+    <math name="k">1, 2</math>
+    <list name="l">$k <math>3</math></list>
+    <graph>
+      <point name="P">($l)</point>
+      <point name="Q">($l, 7)</point>
+    </graph>
+    <point name="W">($k, 3)</point>
+    `);
+        async function xs(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[
+                await resolvePathToNodeIdx(name)
+            ].stateValues.xs.map((x: any) => x.tree);
+        }
+        expect(await xs("P")).eqls(await xs("W"));
+        expect(await xs("P")).eqls([["list", 1, 2], 3]);
+        expect(await xs("Q")).eqls([["list", 1, 2], 3, 7]);
+
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("P"),
+            x: 8,
+            y: 9,
+            core,
+        });
+        expect(await xs("P")).eqls([8, 9]);
+        expect(await xs("Q")).eqls([8, 9, 7]);
     });
 
     it("an input bound to the math types over the value it shows (INT-1)", async () => {

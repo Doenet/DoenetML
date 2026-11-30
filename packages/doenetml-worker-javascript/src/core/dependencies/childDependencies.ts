@@ -10,7 +10,11 @@ import { gatherDescendants } from "../../utils/descendants";
 import { LIST_ENTRY_ARRAY_PREFIX } from "../../utils/listEntryReference";
 import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
 import { isWrapperOfSeveral } from "../../utils/wrappers";
-import { listIsWrittenInBrackets } from "../../utils/math";
+import {
+    compositesParametersOf,
+    listIsReferenced,
+    listIsWrittenInBrackets,
+} from "../../utils/math";
 
 export class ChildDependency extends Dependency {
     static dependencyType = "child";
@@ -987,7 +991,7 @@ export class ChildDependency extends Dependency {
 
     /**
      * Whether a list with no entries is seen as one blank child: a reference
-     * to the list (the replacement of a `_copy`) where composites must have a
+     * to the list (`listIsReferenced`) where composites must have a
      * replacement, as a copy of an empty composite gets one there
      * (`utils/copy.js`); or a list written directly in a `<math>` (or a
      * `<boolean>`) between brackets or commas (`listIsWrittenInBrackets`),
@@ -995,12 +999,10 @@ export class ChildDependency extends Dependency {
      */
     listMustHaveAnEntry(comp: any) {
         const listParent = this.dependencyHandler._components[comp.parentIdx];
-        if (comp.replacementOf?.componentType !== "_copy") {
+        if (!listIsReferenced(comp)) {
             return listIsWrittenInBrackets(listParent, comp);
         }
-        return Boolean(
-            listParent?.sharedParameters?.compositesMustHaveAReplacement,
-        );
+        return compositesParametersOf(listParent).mustHaveAReplacement;
     }
 
     /**
@@ -1021,7 +1023,7 @@ export class ChildDependency extends Dependency {
     }) {
         const listParent = this.dependencyHandler._components[comp.parentIdx];
         const componentType =
-            listParent?.sharedParameters?.compositesDefaultReplacementType ??
+            compositesParametersOf(listParent).defaultReplacementType ??
             presented.componentType;
         const blank = comp.constructor.listBlankEntryStateValues(componentType);
         // `emptyList`: the blank stands for a list with no entries, which a
@@ -1030,7 +1032,9 @@ export class ChildDependency extends Dependency {
         // was referenced (`$l`), for what the parent says about it.
         // (A list written in the math, not referenced, is marked where it
         // is written.)
-        const reference = comp.replacementOf;
+        const reference = listIsReferenced(comp)
+            ? comp.replacementOf
+            : undefined;
         const position = reference?.position ?? comp.position;
         const sourceDoc = reference ? reference.sourceDoc : comp.sourceDoc;
         const source =
