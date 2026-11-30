@@ -31,7 +31,12 @@ loads:
 A reference to an input in a list is an item of the type of the input's
 value: `$ci` of a `<choiceInput>{:dn}` of text choices gives a text, and `$s`
 of a `<slider>{:dn}` a number (so beside a `<text>{:dn}` it is a mix of types,
-an error).
+an error). An input written in a list, such as
+`<list><slider/> 3</list>{:dn}`, is an error: an input is shown where it is
+written, and is not a value. Write it outside the list with a name, and put a
+reference to it in the list: `<slider name="s"/>{:dn}` and
+`<list>$s 3</list>{:dn}`. The same holds for a typed list, a `<sort>{:dn}` and
+a `<shuffle>{:dn}`.
 
 When the type of an item can't be read when the document loads, the list is a
 list of maths too, with a warning. The item may be a reference, such as a
@@ -48,13 +53,12 @@ beside the warning of a reference to a property or an index that names nothing
 (`$x.nothere`), or the error of a name the cases of a
 `<conditionalContent>{:dn}` declare with different tags (`$cc.x`).
 
-A list with nothing written in it, such as `<list/>{:dn}`,
-`<list type="text"/>{:dn}` or `<mathList/>{:dn}`, or one holding only such
-lists, adds no items to a list holding it, so it adds no type: beside
-`<atom>{:dn}`s it is no error. A `<list>{:dn}` holding only such lists takes
-the type they say: `<list>$t</list>{:dn}` of an empty `<list type="text"/>{:dn}`
-is a list of texts. If they say different types, or none (`<list/>{:dn}` says
-none), it is a list of maths, as `<list/>{:dn}` is on its own.
+Every list has a type, also when it is empty: `<list/>{:dn}`, with no `type`
+and no items, is a list of maths. An empty list adds no items to a list
+holding it, but its type counts as any item's does: `<list>$e <text>hi</text></list>{:dn}`
+of an empty `<list name="e"/>{:dn}` is a mix of types, an error, and
+`<list>$t</list>{:dn}` of an empty `<list name="t" type="text"/>{:dn}` is a
+list of texts.
 
 A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
 from: `<list extend="$P.xs"/>{:dn}` is a list of maths and

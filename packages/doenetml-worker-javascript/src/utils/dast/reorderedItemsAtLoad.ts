@@ -16,8 +16,7 @@
  *   compared by.
  *
  * What an item is follows COLL-4: a child that is a list or a collection is
- * flattened into its items (a list the DoenetML proves empty, `<list/>`,
- * into none, so it adds no type); a wrapper (a `<group>`, an iteration, a pick, a
+ * flattened into its items; a wrapper (a `<group>`, an iteration, a pick, a
  * case) is not, and with one component it stands for that component.
  *
  * What a type is follows D46 (`utils/componentKinds.ts`): a value (a
@@ -37,10 +36,13 @@
  * not say (a reference to a property of a composite, the `valueName` of a
  * `<repeat>` whose `for` does not decide it) is left out of the decision,
  * so the error is reported only for the types that are known; and a
- * reference that names nothing is a blank, of no type. A `<slider>` or a
- * `<choiceInput>` is of the type of its value, decided from what is written
- * (`propertyTypesAtLoad.ts`, TYPE, D45), and left out when what is written
- * doesn't decide it. A `<sort>` or
+ * reference that names nothing is a blank, of no type. A reference to a
+ * `<slider>` or a `<choiceInput>` is of the type of its value, decided from
+ * what is written (`propertyTypesAtLoad.ts`, TYPE, D45), and left out when
+ * what is written doesn't decide it. An input written as an item is an
+ * error, made so before any of this is read
+ * (`inputsWrittenInCollectionsAtLoad`, `doenet-e0100`), and an error adds
+ * no type and nothing more. A `<sort>` or
  * `<shuffle>` that is an error is marked
  * (`doenetAttributes.reorderErrorAtLoad`), is not made a list
  * (`listForms.ts`), and shows the same error in place of its items, kept
@@ -111,28 +113,27 @@ type Item =
 /**
  * The items found, and whether there may be others not known. For the items
  * of a repeat's `for` (`forItemsOf`), `placesKnown`: how many of the first
- * items are known to be in their place as the document runs. `emptyOf`: the
- * entry tags of the typed lists among them the DoenetML proves empty
- * (`<textList/>`), which add no items, so no type beside others (COLL-4),
- * but give the type where nothing else does (`<repeat for="$tl">`).
- * `blank`: a reference among them names nothing (`$nothing`), which adds no
- * item of a type but is a blank a repeat iterates over.
+ * items are known to be in their place as the document runs. `error`: what is not
+ * known is an error reported already (an `_error`, or a wrapper holding one,
+ * as an input written in a list is, `doenet-e0100`), so nothing more is said
+ * of it.
  */
 type Items = {
     items: Item[];
     unknown: boolean;
     placesKnown?: number;
-    emptyOf?: string[];
-    blank?: boolean;
+    error?: boolean;
 };
 
 const NONE: Items = { items: [], unknown: false };
 const UNKNOWN: Items = { items: [], unknown: true };
+/** An error reported already, of no type known (`Items.error`). */
+const ERROR: Items = { items: [], unknown: true, error: true };
 
 /**
- * The lists an author fills with what is written in them, so that one with
- * nothing written is empty (others, a `<sequence>`, a `<sampleRandomNumbers>`,
- * make their entries from their attributes).
+ * The lists an author fills with what is written in them (others, a
+ * `<sequence>`, a `<sampleRandomNumbers>`, make their entries from their
+ * attributes).
  */
 const AUTHORED_LISTS = new Set([
     "mathList",
@@ -162,6 +163,224 @@ const ORDERS = new Set(["sort", "sortIndices", "shuffle"]);
 
 /** The components that compare their items, and so take no item of several. */
 const SORTS = new Set(["sort", "sortIndices"]);
+
+/**
+ * The children of a case or an option, through the `<group>` with no
+ * attributes that its sugar wraps them in.
+ */
+function withoutSugarGroup(children: (SerializedComponent | string)[]) {
+    const shown = children.filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+    const [only] = shown;
+    if (
+        shown.length === 1 &&
+        typeof only === "object" &&
+        only.componentType === "group" &&
+        Object.keys(only.attributes ?? {}).length === 0
+    ) {
+        return only.children;
+    }
+    return children;
+}
+
+/**
+ * The tags of the inputs that are not built on `_input`: an input is a thing
+ * an author interacts with, shown where it is written (D46, amended).
+ */
+const INPUTS_NOT_ON_INPUT = new Set([
+    "slider",
+    "codeEditor",
+    "subsetOfRealsInput",
+    "orbitalDiagramInput",
+]);
+
+/** The blank text, comments and setups a wrapper's one component ignores. */
+function heldByWrapper(children: (SerializedComponent | string)[]) {
+    return children.filter((child) =>
+        typeof child === "string"
+            ? child.trim() !== ""
+            : child.componentType !== "setup" &&
+              child.componentType !== "_repeatSetup",
+    );
+}
+
+/**
+ * What the `for` of the `<repeat>` `repeat` holds, as written (before the
+ * sugar) or as the sugar made it.
+ */
+function forChildren(
+    repeat: SerializedComponent,
+): (SerializedComponent | string)[] | undefined {
+    const forAttribute: any = attributeOf(repeat, "for");
+    const children =
+        forAttribute?.type === "component"
+            ? forAttribute.component?.children
+            : forAttribute?.type === "unresolved"
+              ? forAttribute.children
+              : undefined;
+    return Array.isArray(children) ? children : undefined;
+}
+
+/**
+ * The inputs written as items of a collection holding `children` (a
+ * `<list>`, a typed list, a `<sort>` or a `<shuffle>`):
+ * each written there (`<slider/>`, or `<slider extend="$s"/>`, which is an
+ * input too), or as the one component of a wrapper that is an item there (a
+ * `<group>`, an iteration, a pick or a case, which stands for it, COLL-3).
+ * A reference to an input (`$s`) is its value (REF-1a), not one of these. A
+ * list, `<sort>` or `<shuffle>` inside is a collection of its own, whose
+ * inputs are its own. This is the item reader's reading of an item
+ * (`itemReader`), so every collection reading items agrees.
+ */
+export function inputsWrittenAsItems(
+    children: (SerializedComponent | string)[],
+    componentInfoObjects: ComponentInfoObjects,
+): { input: SerializedComponent; tag: string }[] {
+    function inputTag(component: SerializedComponent) {
+        let tag: string | undefined = component.componentType;
+        if (tag === "_copy") {
+            const created = component.attributes?._createComponentOfType;
+            tag =
+                created === undefined
+                    ? undefined
+                    : componentInfoObjects.componentTypeAsWritten(
+                          literalText(created) ?? "",
+                      );
+        }
+        return tag !== undefined &&
+            (INPUTS_NOT_ON_INPUT.has(tag) ||
+                (tag in componentInfoObjects.allComponentClasses &&
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: tag,
+                        baseComponentType: "_input",
+                    })))
+            ? tag
+            : undefined;
+    }
+    function oneHeld(
+        held: (SerializedComponent | string)[],
+    ): { input: SerializedComponent; tag: string }[] {
+        const shown = heldByWrapper(held);
+        const [only] = shown;
+        return shown.length === 1 && typeof only === "object"
+            ? asItem(only)
+            : [];
+    }
+    function asItem(
+        component: SerializedComponent,
+    ): { input: SerializedComponent; tag: string }[] {
+        const tag = inputTag(component);
+        if (tag !== undefined) {
+            return [{ input: component, tag }];
+        }
+        if (component.extending !== undefined) {
+            return [];
+        }
+        const type = component.componentType;
+        if (
+            type === "group" ||
+            type === "repeat" ||
+            type === "repeatForSequence"
+        ) {
+            return oneHeld(component.children ?? []);
+        }
+        if (type === "select" || type === "conditionalContent") {
+            return (component.children ?? []).flatMap((part) =>
+                typeof part === "object" &&
+                (part.componentType === "option" ||
+                    part.componentType === "case")
+                    ? oneHeld(withoutSugarGroup(part.children ?? []))
+                    : [],
+            );
+        }
+        return [];
+    }
+    return children.flatMap((child) =>
+        typeof child === "object" ? asItem(child) : [],
+    );
+}
+
+/**
+ * An input written as an item of a collection is an error at load
+ * (`doenet-e0100`, D46 amended): an input is shown where it is written, not
+ * a value; a reference to it (`$s`) is its value (REF-1a). The collections
+ * are a `<list>` (with or without `type`), a typed list (`<mathList>`, …),
+ * a `<sort>` and a `<shuffle>`, which hold their items (not
+ * the operators on a list, `<sortIndices>`, `<tally>`, `<argMin>`, …, which
+ * compute from what they hold, and read an input as its value). (A
+ * repeat's `for` is an attribute, where a tag is text, `<mathInput/>`, so
+ * no input can be written there.) what is an item is read as
+ * the item reader reads it (`inputsWrittenAsItems`). The error is at the
+ * input, which becomes it (an `_error`), so every pass after it, and the
+ * run time, read nothing else there: no type, and no other diagnostic (a
+ * list holding it is that error as the document runs, `itemsOf`). Runs
+ * first among the passes reading items (before `decideListTypesAtLoad`).
+ */
+export function inputsWrittenInCollectionsAtLoad({
+    serializedComponents,
+    componentInfoObjects,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+    componentInfoObjects: ComponentInfoObjects;
+}) {
+    const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
+    const visited = new Set<SerializedComponent>();
+    function report(
+        children: (SerializedComponent | string)[],
+        collection: string,
+    ) {
+        for (const { input, tag } of inputsWrittenAsItems(
+            children,
+            componentInfoObjects,
+        )) {
+            const diagnostic = codedDiagnostic({
+                type: "error",
+                code: "doenet-e0100",
+                args: { input: tag, collection },
+                position: input.position,
+                sourceDoc: input.sourceDoc,
+            });
+            diagnostics.push(diagnostic);
+            const error = input as any;
+            error.componentType = "_error";
+            error.state = errorComponentState(diagnostic.message, diagnostic);
+            error.attributes = {};
+            error.children = [];
+            error.doenetAttributes = {};
+            delete error.extending;
+            delete error.variants;
+        }
+    }
+    function visit(components: (SerializedComponent | string)[]) {
+        for (const component of components) {
+            if (typeof component !== "object" || visited.has(component)) {
+                continue;
+            }
+            visited.add(component);
+            const type = component.componentType;
+            if (
+                type === "list" ||
+                REORDERED.has(type) ||
+                AUTHORED_LISTS.has(type) ||
+                type === "tupleList"
+            ) {
+                report(component.children ?? [], type);
+            }
+            for (const attribute of Object.values(component.attributes ?? {})) {
+                const attr: any = attribute;
+                if (attr?.type === "component" && attr.component) {
+                    visit([attr.component]);
+                } else if (Array.isArray(attr?.children)) {
+                    visit(attr.children);
+                }
+            }
+            visit(component.children ?? []);
+        }
+    }
+    visit(serializedComponents);
+    return diagnostics;
+}
 
 /**
  * What the items of a collection are, read from the DoenetML (COLL-4,
@@ -240,36 +459,9 @@ export function itemReader({
     function merge(into: Items, more: Items) {
         into.items.push(...more.items);
         into.unknown ||= more.unknown;
-        if (more.emptyOf?.length) {
-            into.emptyOf = [...(into.emptyOf ?? []), ...more.emptyOf];
+        if (more.error) {
+            into.error = true;
         }
-        if (more.blank) {
-            into.blank = true;
-        }
-    }
-
-    /**
-     * The tag `found` gives a type by where it has no items: the entry tag
-     * its typed empty lists share (`emptyOf`), if they share one type, and
-     * nothing else may be there. Tags of one type that differ (a
-     * `<numberList/>` and a `<mathList/>`) give that type's own tag
-     * (`math`), whichever comes first.
-     */
-    function emptyTag(found: Items): string | undefined {
-        if (found.unknown || found.items.length > 0 || !found.emptyOf?.length) {
-            return undefined;
-        }
-        const keys = new Set(
-            found.emptyOf.map((tag) => typeOf({ kind: "one", tag })),
-        );
-        if (keys.size !== 1 || keys.has(undefined)) {
-            return undefined;
-        }
-        if (new Set(found.emptyOf).size === 1) {
-            return found.emptyOf[0];
-        }
-        const [key] = [...keys] as string[];
-        return allClasses[key] !== undefined ? key : undefined;
     }
 
     /** The items `children`, written in a collection, are together. */
@@ -289,26 +481,6 @@ export function itemReader({
     }
 
     /**
-     * The children of a case or an option, through the `<group>` with no
-     * attributes that its sugar wraps them in.
-     */
-    function withoutSugarGroup(children: (SerializedComponent | string)[]) {
-        const shown = children.filter(
-            (child) => typeof child !== "string" || child.trim() !== "",
-        );
-        const [only] = shown;
-        if (
-            shown.length === 1 &&
-            typeof only === "object" &&
-            only.componentType === "group" &&
-            Object.keys(only.attributes ?? {}).length === 0
-        ) {
-            return only.children;
-        }
-        return children;
-    }
-
-    /**
      * The items a wrapper holding `children` is: none, what its one
      * component is (it stands for it), or one item holding several.
      */
@@ -318,12 +490,7 @@ export function itemReader({
         tag: string,
         seen: Set<number>,
     ): Items {
-        const held = children.filter((child) =>
-            typeof child === "string"
-                ? child.trim() !== ""
-                : child.componentType !== "setup" &&
-                  child.componentType !== "_repeatSetup",
-        );
+        const held = heldByWrapper(children);
         if (
             held.some(
                 (child) =>
@@ -331,7 +498,7 @@ export function itemReader({
                     child.componentType === "_error",
             )
         ) {
-            return UNKNOWN;
+            return ERROR;
         }
         if (held.length === 0) {
             return NONE;
@@ -380,61 +547,6 @@ export function itemReader({
             : itemsOf(only, seen);
     }
 
-    /**
-     * Whether `component` is a `<list>` with no `type` that the DoenetML
-     * proves empty (`<list/>`, or one holding only such lists), as
-     * `listTypesAtLoad.ts` marks it (`doenetAttributes.emptyWithNoType`): it
-     * holds no items and says no type, so it adds no type (COLL-4).
-     */
-    function isEmptyWithNoType(component: SerializedComponent): boolean {
-        return component.doenetAttributes?.emptyWithNoType === true;
-    }
-
-    /**
-     * Whether `component` is a list the DoenetML proves empty: one with no
-     * `type` so marked (`isEmptyWithNoType`), or a list an author fills
-     * (`AUTHORED_LISTS`, `<list type="text">` once typed) holding only
-     * blank text and such lists, or references naming one. A list holding
-     * a `<sequence>`, a `<repeat>` or a reference to anything else (one
-     * that names nothing is a blank entry), of any length, is not.
-     */
-    function isProvenEmptyList(
-        component: SerializedComponent,
-        seen: Set<number>,
-    ): boolean {
-        if (isEmptyWithNoType(component)) {
-            return true;
-        }
-        if (
-            !AUTHORED_LISTS.has(component.componentType) ||
-            component.extending !== undefined ||
-            seen.has(component.componentIdx)
-        ) {
-            return false;
-        }
-        seen = new Set(seen).add(component.componentIdx);
-        return (component.children ?? []).every((child) => {
-            if (typeof child === "string") {
-                return child.trim() === "";
-            }
-            let target: SerializedComponent | undefined = child;
-            if (child.componentType === "_copy") {
-                const ref: any =
-                    child.extending &&
-                    child.attributes?._createComponentOfType === undefined &&
-                    !hasOwnChildren(child)
-                        ? unwrapSource(child.extending as any)
-                        : undefined;
-                target =
-                    ref && ref.nodeIdx >= 0 && !ref.unresolvedPath?.length
-                        ? (componentsByIdx.get(ref.nodeIdx) ??
-                          copiesByCreatedIdx.get(ref.nodeIdx))
-                        : undefined;
-            }
-            return target !== undefined && isProvenEmptyList(target, seen);
-        });
-    }
-
     /** The items `component`, written in a collection, is. */
     function itemsOf(component: SerializedComponent, seen: Set<number>): Items {
         const idx = component.componentIdx;
@@ -444,7 +556,7 @@ export function itemReader({
         seen = new Set(seen).add(idx);
         const type = component.componentType;
         if (type === "_error") {
-            return UNKNOWN;
+            return ERROR;
         }
         if (type === "_copy") {
             return itemsOfCopy(component, seen);
@@ -458,6 +570,20 @@ export function itemReader({
         }
         if (component.extending !== undefined) {
             return UNKNOWN;
+        }
+        if (
+            (REORDERED.has(type) ||
+                type === "list" ||
+                allClasses[type]?.listEntryComponentType !== undefined) &&
+            (component.children ?? []).some(
+                (child) =>
+                    typeof child === "object" &&
+                    child.componentType === "_error",
+            )
+        ) {
+            // holding an error reported already (an input written in it,
+            // `doenet-e0100`), it is that error as the document runs
+            return ERROR;
         }
         if (REORDERED.has(type)) {
             // flattened into its items, unless it is an error itself
@@ -555,17 +681,9 @@ export function itemReader({
             return { items: [{ kind: "one", tag: written }], unknown: false };
         }
         if (allClasses[type]?.listEntryComponentType !== undefined) {
-            // a list, flattened into its entries; one the DoenetML proves
-            // empty adds none, so adds no type beside others (COLL-4), and
-            // gives the type it says only where nothing else does
-            // (`emptyOf`)
-            if (isEmptyWithNoType(component)) {
-                return NONE;
-            }
+            // a list, flattened into its entries; of its type also when it
+            // is empty (every list has a type, D46)
             const tag = entryTag(component);
-            if (tag !== undefined && isProvenEmptyList(component, new Set())) {
-                return { items: [], unknown: false, emptyOf: [tag] };
-            }
             return tag === undefined
                 ? UNKNOWN
                 : { items: [{ kind: "one", tag }], unknown: false };
@@ -632,7 +750,7 @@ export function itemReader({
         if (ref.nodeIdx < 0) {
             // names nothing: a blank, of no type, which a repeat iterates
             // over
-            return { items: [], unknown: false, blank: true };
+            return NONE;
         }
         const path = ref.unresolvedPath ?? [];
         if (
@@ -808,14 +926,8 @@ export function itemReader({
      * it has no `for` written as a component.
      */
     function forItemsOf(repeat: SerializedComponent): Items | undefined {
-        const forAttribute: any = attributeOf(repeat, "for");
-        const children: (SerializedComponent | string)[] | undefined =
-            forAttribute?.type === "component"
-                ? forAttribute.component?.children
-                : forAttribute?.type === "unresolved"
-                  ? forAttribute.children
-                  : undefined;
-        if (!Array.isArray(children)) {
+        const children = forChildren(repeat);
+        if (children === undefined) {
             return undefined;
         }
         const result: Items = { items: [], unknown: false };
@@ -978,27 +1090,8 @@ export function itemReader({
      */
     function repeatValueType(repeat: SerializedComponent): string | undefined {
         const found = forItemsOf(repeat);
-        if (!found) {
-            return undefined;
-        }
-        // only lists proven empty (`<textList/>`, `<list/>`): the `type`
-        // written on the repeat, which types every item (D44 decision 4),
-        // so that `type="math"` over an empty `<textList>` is of maths and
-        // `type="text"` over an empty `<list>` of texts; if none is
-        // written, the type of the typed ones (`emptyTag`), as a list of
-        // them alone is. Not with a reference that names nothing
-        // (`$nothing`): the repeat iterates over it as a blank, of no type,
-        // whatever `type` says.
-        if (!found.unknown && found.items.length === 0) {
-            if (found.blank) {
-                return undefined;
-            }
-            const written = typeWrittenOn(repeat);
-            return written === undefined
-                ? emptyTag(found)
-                : (written ?? undefined);
-        }
         if (
+            !found ||
             found.unknown ||
             found.items.length === 0 ||
             repeatForError(repeat) !== undefined
@@ -1033,11 +1126,7 @@ export function itemReader({
      * `<tally>` or `<markers>` reads each component a wrapper holds.
      */
     function eachComponent(items: Items, seen: Set<number>): Items {
-        const result: Items = {
-            items: [],
-            unknown: items.unknown,
-            ...(items.emptyOf ? { emptyOf: items.emptyOf } : {}),
-        };
+        const result: Items = { items: [], unknown: items.unknown };
         for (const item of items.items) {
             if (item.kind === "one") {
                 result.items.push(item);
@@ -1055,7 +1144,6 @@ export function itemReader({
         itemsOf,
         itemsOfChildren,
         eachComponent,
-        emptyTag,
         typeOf,
         isOf,
         inherits,

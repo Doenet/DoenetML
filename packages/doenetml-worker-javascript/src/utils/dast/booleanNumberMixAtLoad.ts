@@ -347,7 +347,7 @@ export function checkBooleanNumberMixAtLoad({
 
     /** What `component` is, read by `itemReader`. */
     function itemsSummary(component: SerializedComponent): Summary {
-        const { items, unknown, emptyOf } = reader.itemsOfChildren(
+        const { items, unknown } = reader.itemsOfChildren(
             [component],
             new Set(),
         );
@@ -355,13 +355,7 @@ export function checkBooleanNumberMixAtLoad({
             return undefined;
         }
         let summary: Summary = "none";
-        for (const item of [
-            ...items,
-            // a typed list the DoenetML proves empty (`<booleanList/>`)
-            // adds no items to a collection, but where it stands for a
-            // value, as here, it is of its type
-            ...(emptyOf ?? []).map((tag) => ({ kind: "one" as const, tag })),
-        ]) {
+        for (const item of items) {
             if (item.kind !== "one") {
                 return undefined;
             }

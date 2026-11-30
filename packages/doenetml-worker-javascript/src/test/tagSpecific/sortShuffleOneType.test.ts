@@ -550,9 +550,9 @@ describe("sort and shuffle take one type @group4", () => {
                 error: "doenet-e0076: `<sort>` takes items of one type, but it has a `<interval>` and a `<math>`. Give each type a `<sort>` of its own.",
             },
             {
-                // an input is the type of what it holds
-                doenetML: `<sort name="s"><mathInput prefill="2"/><text>a</text></sort>`,
-                error: "doenet-e0076: `<sort>` takes items of one type, but it has a `<mathInput>` and a `<text>`. Give each type a `<sort>` of its own.",
+                // a reference to an input is its value (REF-1a)
+                doenetML: `<mathInput name="mi" prefill="2"/><sort name="s">$mi<text>a</text></sort>`,
+                error: "doenet-e0076: `<sort>` takes items of one type, but it has a `<math>` and a `<text>`. Give each type a `<sort>` of its own.",
             },
         ];
         for (const { doenetML, error } of cases) {
@@ -702,25 +702,31 @@ describe("sort and shuffle take one type @group4", () => {
         expect(getDiagnosticsByType(core).infos).eqls([]);
     });
 
-    it("an input is sorted by what it holds", async () => {
-        // It had no value to compare, so a sort of inputs showed nothing
+    it("an input referenced in a sort is sorted by its value", async () => {
+        // A reference to an input is its value (REF-1a); an input written
+        // in a sort is not a value, and is an error (`doenet-e0100`)
         const result = await bothBuilds({
-            doenetML: `<p name="p1"><sort><mathInput name="a" prefill="3"/><mathInput prefill="1"/></sort></p>
-            <p name="p2"><sort><mathInput prefill="3"/><math>1</math> 2</sort></p>
-            <p name="p3"><sort><textInput prefill="b"/><text>a</text> c</sort></p>
-            <p name="p4"><sort><booleanInput prefill="true"/> false</sort></p>
-            <div><sort name="s5"><slider from="1" to="5" initialValue="4"/><number>2</number></sort></div>
-            <p name="p5">$s5[1].value $s5[2].value</p>`,
+            doenetML: `<mathInput name="a" prefill="3"/><mathInput name="b" prefill="1"/>
+            <textInput name="t" prefill="b"/><booleanInput name="bi" prefill="true"/>
+            <slider name="sl" from="1" to="5" initialValue="4"/>
+            <p name="p1"><sort>$a $b</sort></p>
+            <p name="p2"><sort>$a<math>1</math> 2</sort></p>
+            <p name="p3"><sort>$t<text>a</text> c</sort></p>
+            <p name="p4"><sort>$bi<boolean>false</boolean></sort></p>
+            <p name="p5"><sort>$sl<number>2</number></sort></p>
+            <p name="p6"><sort><mathInput prefill="3"/> 1</sort></p>`,
             names: ["p1", "p2", "p3", "p4", "p5"],
         });
-        expect(result.errors).eqls([]);
+        expect(result.errors).eqls([
+            'doenet-e0100: A `<mathInput>` is an input, not a value, so it can\'t be written as an item of a `<sort>`. Write the `<mathInput>` outside the `<sort>` with a name, such as `<mathInput name="x"/>`, and put `$x`, its value, in the `<sort>`.',
+        ]);
+        expect(result.warnings).eqls([]);
         expect(result.texts).eqls({
             p1: "1, 3",
             p2: "1, 2, 3",
             p3: "a, b, c",
             p4: "false, true",
-            // a slider's type is decided as it runs, and compared by it
-            p5: "2 4",
+            p5: "2, 4",
         });
     });
 
