@@ -655,19 +655,19 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
     let kind = from.typing().map(|t| t.kind);
     if is_a(to, C::Boolean) {
         if is_a(from, C::Math) {
-            return Some(format!("to test it, write <boolean>${x} != 0</boolean>"));
+            return Some(format!("To test it, write <boolean>${x} != 0</boolean>"));
         }
         if is_a(from, C::Text) {
-            return Some(format!("to test it, write <boolean>${x} = true</boolean>"));
+            return Some(format!("To test it, write <boolean>${x} = true</boolean>"));
         }
     }
     if is_a(from, C::Boolean) && (is_a(to, C::Number) || is_a(to, C::Math)) {
         return Some(format!(
-            "to count it as 1 or 0, write <number convertBoolean>${x}</number>"
+            "To count it as 1 or 0, write <number convertBoolean>${x}</number>"
         ));
     }
     if kind == Some(TypeKind::Content) && is_a(to, C::Text) {
-        return Some(format!("for its text, write <text extend=\"${x}.text\"/>"));
+        return Some(format!("For its text, write <text extend=\"${x}.text\"/>"));
     }
     None
 }

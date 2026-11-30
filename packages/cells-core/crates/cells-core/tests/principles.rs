@@ -594,3 +594,20 @@ fn adr_0076_a_group_of_one_stands_in_as_its_component() {
     assert_eq!(v(&doc, "m", "value"), 3.0);
     assert_eq!(text(&doc, "t"), "hi");
 }
+
+/// ADR 0064 §1, ADR 0076 step 8 in part: a `<math>` written as a tuple is
+/// a math to an author, however the core holds it. A math extending it is
+/// the math again, and a diagnostic names the `<math>` written.
+#[test]
+fn adr_0064_a_math_written_as_a_tuple_is_a_math() {
+    let doc = load(
+        r#"<math name="m">(1,2)</math><math name="e" extend="$m"/>
+           <math name="m3">(1,2,3)</math><math name="e3" extend="$m3"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "e"), "(1, 2)");
+    assert_eq!(text(&doc, "e3"), "(1, 2, 3)");
+    let (code, message) = load_error(r#"<math name="m">(1,2)</math><text name="t" extend="$m"/>"#);
+    assert_eq!(code, "cells-extend-type-mismatch");
+    assert!(message.contains("cannot extend a <math>"), "{message}");
+}
