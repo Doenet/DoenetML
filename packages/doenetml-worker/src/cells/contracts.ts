@@ -418,7 +418,9 @@ export function label(table: CellsTable, c: number): string {
 function nameAsLabel(table: CellsTable, c: number): string {
     let name = "";
     for (let k: number | null = c; k !== null; k = table.referent(k)) {
-        const own = table.attr(k, "name");
+        // The core keeps names apart from the literal attributes.
+        const id = table.cols.name[k];
+        const own = id === NONE ? table.attr(k, "name") : table.string(id);
         if (own) {
             name = own.trim();
             break;
