@@ -53,6 +53,9 @@ import {
 import { markCompositesMakingNoSectioning } from "./sectionNumberingAtLoad";
 import { markCopiedAwards, removeCopiedAwardMarks } from "./copiedAwards";
 import { decideAnswerTypesAtLoad } from "./answerTypesAtLoad";
+import { decideListTypesAtLoad } from "./listTypesAtLoad";
+import { mathCommasInListAtLoad } from "./mathCommasInListAtLoad";
+import { spreadListArgumentsAtLoad } from "./listArgumentsAtLoad";
 import { decideUpdateValueTypesAtLoad } from "./updateValueTypesAtLoad";
 import { markChoiceReferencesInChoiceInputs } from "./choiceReferencesAtLoad";
 import { checkExtendErrorsAtLoad } from "./extendErrorsAtLoad";
@@ -943,6 +946,38 @@ export async function normalizedDastToSerializedComponents(
     //     JSON.parse(JSON.stringify(expandedRoot)),
     //     nComponents,
     // );
+
+    // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
+    // it is made the typed list of that type, before anything reads it: the
+    // sugar, which splits its text by its type, and the checks after it,
+    // which see the typed list. First, so an answer's type reads it typed.
+    diagnostics.push(
+        ...decideListTypesAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+            sources: normalized_root.sources,
+        }),
+    );
+
+    // A math is one value, and each `<math>` in a list of maths or numbers
+    // is one entry, so one written there with a comma outside brackets
+    // (`<list><math>1, 2</math></list>`) is an error, suggesting the items
+    // be written in the list itself. After the `<list>`s are typed.
+    diagnostics.push(
+        ...mathCommasInListAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+            sources: normalized_root.sources,
+        }),
+    );
+
+    // A property holding a list given to a function call (`$$f($P.xs)`)
+    // gives its items as the arguments (D81). After the `<list>`s are
+    // typed, which the types of properties read.
+    spreadListArgumentsAtLoad({
+        serializedComponents: expandedRoot,
+        componentInfoObjects,
+    });
 
     // An `<answer>`'s sugar decides from its awards' children whether it
     // needs an input, so an `<award copy>` is first given the children it

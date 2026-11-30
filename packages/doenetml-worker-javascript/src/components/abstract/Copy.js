@@ -5912,7 +5912,10 @@ export async function replacementFromProp({
                                 stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
                                 children,
                                 attributes,
-                                doenetAttributes: {},
+                                // a list wrapping them is a list of
+                                // coordinates (`coordinateChildren` in
+                                // `AuthoredValueList`)
+                                doenetAttributes: { coordinateChildren: true },
                                 state: {},
                                 skipSugar: true,
                             },
@@ -7663,10 +7666,16 @@ async function typeChangeAtLoadError({
     // The list the copy fills is its parent; `forList` is the index of the
     // list as written, which in an iteration of a repeat is in the template,
     // not made.
-    const writtenValue =
+    // a typed list made from a `<list>` is written `<list>`
+    const listWritten =
         forList !== undefined
             ? (components[forList] ?? components[component.parentIdx])
-                  ?.componentType
+            : undefined;
+    const writtenValue =
+        forList !== undefined
+            ? listWritten &&
+              (listWritten.doenetAttributes?.writtenAs ??
+                  listWritten.componentType)
             : component.attributes._createComponentOfType?.primitive?.value;
     const writtenType =
         writtenValue &&
@@ -8368,7 +8377,15 @@ async function blankInPlaceOfNothing({
         }
     }
     const shown = isComponent.slice(0, isComponent.length - withhold);
-    const oneThing = await isBareReferenceToOneThing(component, components);
+    // Judged as `calculateReplacementChangesOfCopy` judged it: what it names
+    // withheld, as in a case not shown (`$cc.x`), is one thing, a blank, even
+    // when it is a collection. Judged otherwise here, the blank made there
+    // was deleted here, made again on the next update, and so on, without
+    // end, for a copy updated more than once while its target is withheld
+    // (`<list extend="$cc.x"/>` of a collection `x` in a case hidden).
+    const oneThing = await isBareReferenceToOneThing(component, components, {
+        withheld: Boolean(await component.stateValues.targetInactive),
+    });
     const changesTopLevel = (result.replacementChanges ?? []).some(
         (change) =>
             change.changeTopLevelReplacements &&
@@ -8404,9 +8421,6 @@ async function blankInPlaceOfNothing({
         workspace.numNonStringReplacementsBySource = [];
         return;
     }
-    if (shown.some(Boolean) || !oneThing) {
-        return;
-    }
     /** What the workspace records for a copy showing only the blank. */
     function setBlankWorkspace() {
         workspace.numReplacementsBySource = [1];
@@ -8414,6 +8428,23 @@ async function blankInPlaceOfNothing({
         workspace.sourceIndices = [];
         workspace.propVariablesCopiedBySource = [];
         workspace.sourceContainsCopyBySource = [];
+    }
+    // A copy that keeps the one blank it shows, with no source (its target
+    // made nothing, as a name in a case not shown yet), records the blank,
+    // so that what it makes once there is something replaces the blank
+    // rather than being put beside it (`H, C, ＿` for a list of two shown
+    // later).
+    if (
+        !changesTopLevel &&
+        withhold === 0 &&
+        component.replacements.length === 1 &&
+        component.replacements[0].componentType === "_missing" &&
+        (workspace.sourceIndices ?? []).length === 0
+    ) {
+        setBlankWorkspace();
+    }
+    if (shown.some(Boolean) || !oneThing) {
+        return;
     }
     if (
         (component.replacementsToWithhold ?? 0) === 0 &&
@@ -9293,8 +9324,13 @@ async function typeChangeStatus({
                     ...args,
                     ...(args.sourceType && {
                         sourceType:
-                            TAGS_OF_LIST_FORMS[args.sourceType] ??
-                            args.sourceType,
+                            // a typed list made from a `<list>` is written
+                            // `<list>`
+                            (args.sourceType ===
+                                sourceComponent.componentType &&
+                                sourceComponent.doenetAttributes?.writtenAs) ||
+                            (TAGS_OF_LIST_FORMS[args.sourceType] ??
+                                args.sourceType),
                     }),
                 },
             }),

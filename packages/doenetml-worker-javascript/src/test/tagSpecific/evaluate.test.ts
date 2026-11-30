@@ -2498,7 +2498,7 @@ describe("Evaluate tag tests @group2", async () => {
   <p>Variables: <mathInput name="variablesOrig" prefill="x,y" /></p>
   <p>Function: <mathInput name="formula" prefill="sin(x+y)"/></p>
   <p>Input: <mathInput name="input" prefill="(0,0)" /></p>
-  <mathList mergeMathLists name="variables" hide>$variablesOrig</mathList>
+  <mathList name="variables" hide>$variablesOrig.list</mathList>
 
   <function name="f" variables="$variables" symbolic simplify>$formula</function>
 
@@ -2670,7 +2670,7 @@ describe("Evaluate tag tests @group2", async () => {
   <function name="f" variables="x y" symbolic simplify>x^2/y^3</function>
   <p>Input as vector: <mathInput name="input1" prefill="(2,3)" /></p>
   <p>Input as list: <mathInput name="input2Orig" prefill="2,3" /></p>
-  <mathList mergeMathLists name="input2" hide>$input2Orig</mathList>
+  <mathList name="input2" hide>$input2Orig.list</mathList>
  
   <graph>
     <point name="A" x="2" y="5" />
@@ -2691,6 +2691,8 @@ describe("Evaluate tag tests @group2", async () => {
   <p>Evaluate 2a: 
     <evaluate name="result2a" function="$f" input="$input2" />
   </p>
+  <!-- a list given as the one argument gives its items as the
+  arguments, as <evaluate input> reads it (D81) -->
   <p>Evaluate 2b:  <m name="result2b">$$f($input2)</m></p>
 
   <p>Evaluate 3a: 
@@ -3248,7 +3250,7 @@ describe("Evaluate tag tests @group2", async () => {
   <p>Variables: <mathInput name="variablesOrig" prefill="x,y" /></p>
   <p>Function: <mathInput name="formula" prefill="(x+y, x-y)"/></p>
   <p>Input: <mathInput name="input" prefill="(0,0)" /></p>
-  <mathList mergeMathLists name="variables" hide>$variablesOrig</mathList>
+  <mathList name="variables" hide>$variablesOrig.list</mathList>
 
   <function name="f" variables="$variables" symbolic simplify displaySmallAsZero>$formula</function>
 

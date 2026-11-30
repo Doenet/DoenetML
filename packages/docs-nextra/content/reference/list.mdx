@@ -1,0 +1,288 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<list>{:dn}`
+
+<ComponentDisplay name='list'/>
+
+`<list>{:dn}` defines a list of maths, numbers, texts, booleans, points,
+vectors or intervals, or of other components, such as
+[`<atom>{:dn}`](atom.mdx)s, [`<line>{:dn}`](line.mdx)s or
+[`<p>{:dn}`](p.mdx)s. It is the one tag for a list: a `<list>{:dn}` of maths
+behaves as a [`<mathList>{:dn}`](mathList.mdx), one of points as a
+[`<pointList>{:dn}`](pointList.mdx), and so on.
+
+The type of the entries is decided from what is written, when the document
+loads:
+
+- from the `type` attribute, when it is written: `type="math"`, `"number"`,
+  `"text"`, `"boolean"`, `"point"`, `"vector"` or `"interval"`. A `type` that
+  names none of these is an error, and is ignored: the type is decided as
+  though it weren't written;
+- otherwise from the components in the list, such as
+  `<list><point>(1,2)</point><point>(3,4)</point></list>{:dn}` or
+  `<list>$P $Q</list>{:dn}` for points `P` and `Q`, with text beside them read
+  as their type;
+- otherwise, for text alone, math: `<list>1, 2, 3</list>{:dn}` is a list of
+  maths.
+
+When an item is a reference whose type can't be read when the document loads,
+such as a name in a `<repeat>{:dn}` inside another (`$r[1].inner[1].a`), the
+list is a list of maths too, with a warning naming the reference. If the items
+are values, write `type` to say which.
+
+A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
+from: `<list extend="$P.xs"/>{:dn}` is a list of maths and
+`<list extend="$poly.vertices"/>{:dn}` a list of points.
+
+Separate the entries written as text by **commas** or by **spaces**, as for any
+[list](../concepts/essentialConcepts#lists): if the text has a comma outside
+brackets, commas separate the entries, and otherwise spaces do.
+
+A list, a `<sequence>{:dn}`, a `<repeat>{:dn}`, a `<collect>{:dn}` or a
+`<select>{:dn}` of several, or a reference to a list, inside a list gives its
+entries one by one: `<list>1 <list>2, 3</list> 4</list>{:dn}` has four. A
+`<math>{:dn}`, or any other single component, in a list is one entry. A math
+is one value, so a `<math>{:dn}` in a list written with a comma outside brackets
+(`<list><math>1, 2</math></list>{:dn}`) is an error: write several items in
+the list itself, as `<list>1, 2</list>{:dn}`. Commas inside brackets are part
+of one value, so a tuple (`<math>(1, 2)</math>{:dn}`), an interval or a set is
+one entry.
+
+The items of a list are all of one type: a `<list>{:dn}` holding a
+`<point>{:dn}` and a `<text>{:dn}` is an error, as is one holding an
+`<atom>{:dn}` and a `<math>{:dn}`, or a `<p>{:dn}` and a `<math>{:dn}`. All
+content (paragraphs, sections, a `<group>{:dn}` of several components) is one
+type. An attribute that a list of its type doesn't take, such as
+`displayDigits` on a list of texts, is an error too. A `<list>{:dn}` counts its
+entries with `numItems`.
+
+A list of other components (objects, such as atoms or lines, or content, such
+as paragraphs) is a collection of those components, each kept whole: an index
+picks one (`$l[2]`), `numItems` counts them, a list in it is flattened into its
+items, and a [`<sort>{:dn}`](sort.mdx) or [`<shuffle>{:dn}`](shuffle.mdx) of
+it sorts or shuffles its items. Commas or spaces may separate the items as
+written; any other text beside them is an error. It takes only the attributes
+every component has, and `asList`.
+
+A list shows its items with commas between them, except content, which it
+shows one item after another. Every list takes `asList`, to choose otherwise:
+`asList="false"` shows the items one after another with no separator, as a
+`<group>{:dn}` does, and `asList` on a list of inline content, such as
+`<group>{:dn}`s, puts commas between its items.
+
+A list given to a function, as in `$$f($l)`, gives its items as the
+function's arguments, as `<evaluate function="$f" input="$l"/>{:dn}` does: for
+`<list name="l">2 5</list>{:dn}`, `$$f($l)` is `$$f(2, 5)`. So does a
+property holding several values: `$$f($P.xs)` is `$$f(2, 5)` for a point
+`(2, 5)`. An entry (`$$f($l[1])`) is one argument, and a math is one value, so
+a `<math>{:dn}` holding a list is one argument too.
+
+When a list with no `type` is read as maths, two hints may be given: a list
+whose entries are words, such as `<list>red, green, blue</list>{:dn}`, which
+math reads as products of letters, suggests `type="text"`, and a list of
+tuples in a [`<graph>{:dn}`](graph.mdx), which draws nothing, suggests
+`type="point"`. Where a list is written never changes its type.
+
+For a bulleted or numbered list of content, use [`<ul>{:dn}`](ul.mdx) or
+[`<ol>{:dn}`](ol.mdx) with [`<li>{:dn}`](li.mdx) items instead.
+
+<AttrPropDisplay name='list'/>
+
+## Examples
+
+### Example: A list of maths written as text
+
+
+```doenet-editor-horiz
+<p><list name="l">x, y+1, 2z</list></p>
+
+<p>The second entry is $l[2], and the list has $l.numItems entries.</p>
+```
+
+
+
+Text alone is read as maths. An entry is read with an index, as `$l[2]`.
+
+
+
+---
+
+### Example: The type written with `type`
+
+
+```doenet-editor-horiz
+<p><list name="colors" type="text">red, green, blue</list></p>
+<p><list name="nums" type="number" displayDigits="3">1/3, 2/3, 1</list></p>
+<p><list name="answers" type="boolean">true false true</list></p>
+```
+
+
+
+With `type="text"`, `red` is a word, not the product of `r`, `e` and `d`.
+With `type="number"`, each entry is a number, shown with the number display
+attributes such as `displayDigits`.
+
+
+
+---
+
+### Example: A list of points
+
+
+```doenet-editor-horiz
+<graph>
+  <point name="P">(1,2)</point>
+  <list name="pts">$P (3,4) <point>(-2,1)</point></list>
+</graph>
+
+<p>The points: $pts</p>
+```
+
+
+
+The components in the list are points, so the list is a list of points, and
+the text `(3,4)` beside them is read as a point. Each point can be dragged in
+the graph.
+
+
+
+---
+
+### Example: A list of atoms
+
+
+```doenet-editor-horiz
+<p><list name="atoms"><atom symbol="H"/>, <atom symbol="He"/>, <atom symbol="Li"/></list></p>
+
+<p>The second is $atoms[2].name, and there are $atoms.numItems.</p>
+<p>By atomic mass:
+  <sort sortByProp="atomicMass" name="sorted">$atoms</sort>
+</p>
+```
+
+
+
+Atoms have no typed list, so this list is a collection of the atoms
+themselves. An index picks one, and a `<sort>{:dn}` sorts its items.
+
+
+
+---
+
+### Example: A list of paragraphs
+
+
+```doenet-editor-horiz
+<list name="steps">
+  <p>Mix the flour and the water.</p>
+  <p>Knead the dough.</p>
+  <p>Let it rise.</p>
+</list>
+
+<p>The list has $steps.numItems paragraphs. The last one:</p>
+$steps[3]
+```
+
+
+
+Paragraphs are content, so the list shows them one after another, with no
+commas.
+
+
+
+---
+
+### Example: A list made from a property
+
+
+```doenet-editor-horiz
+<point name="P">(3,4)</point>
+<polygon name="poly" vertices="(0,0) (2,0) (1,2)" hide/>
+
+<p>Coordinates of P: <list name="xs" extend="$P.xs"/></p>
+<p>Vertices: <list name="vs" extend="$poly.vertices"/></p>
+<p>The second vertex: $vs[2]</p>
+```
+
+
+
+A `<list>{:dn}` made with `extend` from a property of several values holds
+those values, of the property's type.
+
+
+
+## Attribute Examples
+
+### Attribute Example: unordered
+
+
+```doenet-example
+<p>Check if <m>(x, y, z)</m> and <m>(z, x, y)</m> are equal as unordered lists:
+  <boolean>
+    <list unordered>x y z</list> = <list>z x y</list>
+  </boolean></p>
+```
+
+
+
+A list with `unordered` is compared without regard to the order of its entries.
+
+
+
+---
+
+### Attribute Example: asList
+
+
+```doenet-example
+<p><list>1 2 3</list></p>
+<p><list asList="false">1 2 3</list></p>
+<p><list asList="false"><text>un</text><text>do</text></list></p>
+```
+
+
+
+A list shows its entries with commas between them. With `asList="false"`, it
+shows them one after another, with no separator.
+
+
+
+---
+
+### Attribute Example: maxNumber
+
+
+```doenet-example
+<p><list maxNumber="2">a b c d</list></p>
+```
+
+
+
+The `maxNumber` attribute limits the number of entries kept in the list.
+
+
+
+## Property Examples
+
+### Property Example: numItems
+
+
+```doenet-editor-horiz
+<list name="l">
+  <math>(a, b)</math>
+  c, d, e
+  <math>f</math>
+</list>
+
+<p>$l</p>
+<p><c>numItems</c> = $l.numItems</p>
+```
+
+
+
+The `numItems` property is the number of entries in the list. A tuple is one
+entry, each math is one entry, and the text `c, d, e` is split at its commas
+into three, so this list has five.

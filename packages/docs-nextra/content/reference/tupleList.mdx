@@ -9,8 +9,9 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 `<tupleList>{:dn}` is a math-list component that stores a list of math
 **tuples** — parenthesized, comma-separated groups such as `(1, 2)` or
-`(a, b, c)`. It is a specialized form of [`<mathList>{:dn}`](mathList) in
-which each list item must be written as a parenthesized group.
+`(a, b, c)`. It is a math list: `<tupleList>(1, 2) (3, 4)</tupleList>{:dn}`
+is the same list as `<list>(1, 2) (3, 4)</list>{:dn}` (see
+[`<list>{:dn}`](list.mdx)), and brackets that don't balance are reported.
 
 When creating a `<tupleList>{:dn}`, separate items by **commas** or by
 **spaces**, as for any [list](../concepts/essentialConcepts#lists): `(1, 2) (3, 4)` and `(1, 2), (3, 4)` are the
@@ -20,7 +21,7 @@ The component will default to displaying the list with commas.
 
 Because `<tupleList>{:dn}` extends [`<mathList>{:dn}`](mathList), all of the
 attributes and properties of `<mathList>{:dn}` are also available here
-(`unordered`, `maxNumber`, `asList`, `mergeMathLists`, `numComponents`,
+(`unordered`, `maxNumber`, `asList`, `numComponents`,
 `latex`, `text`, etc.).
 
 <AttrPropDisplay name='tupleList'/>

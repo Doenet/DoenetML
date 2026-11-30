@@ -433,7 +433,7 @@ describe("FunctionIterates tag tests @group2", async () => {
 
   <p>Iterates: <mathList extend="$fis.iterates" name="iterates" /></p>
 
-  <p hide><mathList mergeMathLists name="varList">$vars</mathList><function name="f" variables="$varList" symbolic simplify expand>$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
+  <p hide><mathList name="varList">$vars.list</mathList><function name="f" variables="$varList" symbolic simplify expand>$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
   `,
         });
 
@@ -529,7 +529,7 @@ describe("FunctionIterates tag tests @group2", async () => {
 
   <p>Iterates: <mathList extend="$fis.iterates" name="iterates" /></p>
 
-  <p hide><mathList mergeMathLists name="varList">$vars</mathList><function name="f" variables="$varList" symbolic="false">$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
+  <p hide><mathList name="varList">$vars.list</mathList><function name="f" variables="$varList" symbolic="false">$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
 
   `,
         });

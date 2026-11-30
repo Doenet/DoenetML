@@ -285,6 +285,7 @@ const LISTS = [
     "functionIterates",
     "indexOf",
     "intervalList",
+    "list",
     "mathList",
     "numberList",
     "pointList",

@@ -895,20 +895,48 @@ export default class ValueListComponent extends BaseComponent {
         // gathered: one write can set several coordinates of an entry, each
         // through an array of its own (`entryCoordinateProperty`,
         // `entryValueEntryProperty`), and the entry takes them together.
+        // An array of an entry per entry, each reading that entry's value
+        // alone, so that a property of one entry (`$l[1].x`) reads only that
+        // entry (D79).
         if (kind === "math") {
+            const entryPrefix = this.listValuesEntryPrefix;
             stateVariableDefinitions.entryCoordinateWrites = {
-                returnDependencies: () => ({
-                    values: {
+                isArray: true,
+                entryPrefixes: ["entryCoordinateWrite"],
+                returnArraySizeDependencies: () => ({
+                    numEntries: {
                         dependencyType: "stateVariable",
-                        variableName: arrayName,
+                        variableName: this.listEntryCountVariable,
                     },
                 }),
-                definition: () => ({
-                    setValue: { entryCoordinateWrites: null },
+                returnArraySize({ dependencyValues }) {
+                    return [dependencyValues.numEntries];
+                },
+                returnArrayDependenciesByKey: ({ arrayKeys }) => ({
+                    dependenciesByKey: Object.fromEntries(
+                        arrayKeys.map((arrayKey) => [
+                            arrayKey,
+                            {
+                                value: {
+                                    dependencyType: "stateVariable",
+                                    variableName: `${entryPrefix}${Number(arrayKey) + 1}`,
+                                    variablesOptional: true,
+                                },
+                            },
+                        ]),
+                    ),
                 }),
-                inverseDefinition({
+                arrayDefinitionByKey: ({ arrayKeys }) => ({
+                    setValue: {
+                        entryCoordinateWrites: Object.fromEntries(
+                            arrayKeys.map((arrayKey) => [arrayKey, null]),
+                        ),
+                    },
+                }),
+                inverseArrayDefinitionByKey({
                     desiredStateVariableValues,
-                    dependencyValues,
+                    dependencyValuesByKey,
+                    dependencyNamesByKey,
                     workspace,
                 }) {
                     if (!workspace.entryValues) {
@@ -940,7 +968,7 @@ export default class ValueListComponent extends BaseComponent {
                         // point).
                         let entryValue =
                             workspace.entryValues[entryKey] ??
-                            dependencyValues.values[entryKey];
+                            dependencyValuesByKey[entryKey]?.value;
                         if (Object.keys(coordinates).length > 0) {
                             entryValue = withCoordinates(
                                 entryValue,
@@ -971,15 +999,16 @@ export default class ValueListComponent extends BaseComponent {
                         workspace.entryValues[entryKey] = entryValue;
                         desiredValue[entryKey] = entryValue;
                     }
-                    if (Object.keys(desiredValue).length === 0) {
+                    const instructions = Object.entries(desiredValue)
+                        .filter(([entryKey]) => dependencyNamesByKey[entryKey])
+                        .map(([entryKey, desired]) => ({
+                            setDependency: dependencyNamesByKey[entryKey].value,
+                            desiredValue: desired,
+                        }));
+                    if (instructions.length === 0) {
                         return { success: false };
                     }
-                    return {
-                        success: true,
-                        instructions: [
-                            { setDependency: "values", desiredValue },
-                        ],
-                    };
+                    return { success: true, instructions };
                 },
             };
         }

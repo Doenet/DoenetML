@@ -5,6 +5,7 @@ import {
     updateMathInputValue,
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -536,99 +537,52 @@ describe("NumberList tag tests @group4", async () => {
         await check_items(maxNum);
     });
 
-    it("always merge math lists when have one math child", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
+    // A math is one value; several values are a list (option D): a `<math>`
+    // written with a comma outside brackets in a list is an error at load,
+    // suggesting the items be written in the list.
+    it("a math written with commas as the only child is an error", async () => {
+        let { core } = await createTestCore({
             doenetML: `
     <p name="p1"><numberList name="nl1">
       <math>1,2,3,4,5</math>
     </numberList></p>
-
-    <p name="p2">Third number: $nl1[3]</p>
-    <p name="p3">Fifth number: $nl1[5]</p>
-
-    <p>Change values:
-      <mathInput name="mi1">$nl1[1]</mathInput>
-      <mathInput name="mi2">$nl1[2]</mathInput>
-      <mathInput name="mi3">$nl1[3]</mathInput>
-      <mathInput name="mi4">$nl1[4]</mathInput>
-      <mathInput name="mi5">$nl1[5]</mathInput>
-    </p>
     `,
         });
-
-        async function check_items(vals: number[]) {
-            await test_numberList({
-                core,
-                resolvePathToNodeIdx,
-                name: "nl1",
-                numbers: vals,
-                pName: "p1",
-                text: vals.join(", "),
-            });
-
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
-                    .text,
-            ).eq(`Third number: ${vals[2]}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
-                    .text,
-            ).eq(`Fifth number: ${vals[4]}`);
-        }
-
-        let vals = [1, 2, 3, 4, 5];
-
-        await check_items(vals);
-
-        vals = [6, 7, 8, 9, 10];
-        for (let [i, v] of vals.entries()) {
-            await updateMathInputValue({
-                latex: v.toString(),
-                componentIdx: await resolvePathToNodeIdx(`mi${i + 1}`),
-                core,
-            });
-        }
-        await check_items(vals);
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map((e: any) => e.code)).eqls(["doenet-e0098"]);
+        expect(errors[0].message).toContain(
+            "`<numberList>1,2,3,4,5</numberList>`",
+        );
     });
 
-    it("maxNumber with when have one math child", async () => {
+    // A math whose value is a list (from outside the list) is one entry,
+    // which is not a number (option D).
+    it("maxNumber, with a math whose value is a list as one entry", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
+    <math name="m">1,2,3,4,5</math>
     <p name="p1"><numberList maxNumber="3" name="nl">
-      <math name="m">1,2,3,4,5</math>
+      $m 6 7 8
     </numberList></p>
 
     <p name="p2">Copied math: $m</p>
 
-    <p name="p3">Copied numberList: $nl</p>
+    <p name="p3">$nl.numComponents</p>
 
     `,
         });
 
-        let vals = [1, 2, 3, 4, 5];
-
-        await test_numberList({
-            core,
-            resolvePathToNodeIdx,
-            name: "nl",
-            numbers: vals.slice(0, 3),
-            pName: "p1",
-            text: vals.slice(0, 3).join(", "),
-        });
-
         let stateVariables = await core.returnAllStateVariables(false, true);
-
+        expect(
+            stateVariables[await resolvePathToNodeIdx("nl")].stateValues
+                .numbers,
+        ).eqls([NaN, 6, 7]);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`Copied math: ${vals.join(", ")}`);
+        ).eq(`Copied math: 1, 2, 3, 4, 5`);
         expect(
             stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq(`Copied numberList: ${vals.slice(0, 3).join(", ")}`);
+        ).eq("3");
     });
 
     it("maxNumber with mathList or numberList child", async () => {

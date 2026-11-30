@@ -12,11 +12,12 @@ export default class OrbitalDiagram extends BlockComponent {
     static componentType = "orbitalDiagram";
 
     /**
-     * Its value is its one `<orbitalDiagram>` child, or else its first
-     * `<tupleList>`, so of one written on its copy and the source's, the last
-     * written wins (REF-4a, `addChildrenFromComposite`, #2486).
+     * Its value is its one `<orbitalDiagram>` child, or else its first math
+     * list (the math `<list>` its sugar wraps its text in, or a
+     * `<tupleList>`), so of one written on its copy and the source's, the
+     * last written wins (REF-4a, `addChildrenFromComposite`, #2486).
      */
-    static childGroupsReadOnce = ["orbitalDiagrams", "tupleLists"];
+    static childGroupsReadOnce = ["orbitalDiagrams", "mathLists"];
 
     static componentDocs = {
         summary:
@@ -55,19 +56,21 @@ export default class OrbitalDiagram extends BlockComponent {
                         return { success: false };
                     }
 
+                    // a math `<list>` (D46 part 1 item 11), as the load
+                    // makes one (`listTypesAtLoad.ts`), which has run
                     return {
                         success: true,
                         newChildren: [
                             {
                                 type: "serialized",
-                                componentType: "tupleList",
+                                componentType: "mathList",
                                 componentIdx: nComponents++,
                                 stateId: stateIdInfo
                                     ? `${stateIdInfo.prefix}${stateIdInfo.num++}`
                                     : undefined,
                                 children: matchedChildren,
                                 attributes: {},
-                                doenetAttributes: {},
+                                doenetAttributes: { writtenAs: "list" },
                                 state: {},
                             },
                         ],
@@ -83,8 +86,8 @@ export default class OrbitalDiagram extends BlockComponent {
     static returnChildGroups() {
         return [
             {
-                group: "tupleLists",
-                componentTypes: ["tupleList"],
+                group: "mathLists",
+                componentTypes: ["mathList"],
             },
             {
                 group: "orbitalDiagrams",
@@ -111,9 +114,9 @@ export default class OrbitalDiagram extends BlockComponent {
                     childGroups: ["orbitalDiagrams"],
                     variableNames: ["value"],
                 },
-                tupleListChildren: {
+                mathListChildren: {
                     dependencyType: "child",
-                    childGroups: ["tupleLists"],
+                    childGroups: ["mathLists"],
                     variableNames: ["maths"],
                 },
                 labels: {
@@ -156,11 +159,11 @@ export default class OrbitalDiagram extends BlockComponent {
 
                     let rows = [];
                     if (
-                        dependencyValues.tupleListChildren[0]?.stateValues.maths
+                        dependencyValues.mathListChildren[0]?.stateValues.maths
                             .length > 0
                     ) {
                         let valuesList =
-                            dependencyValues.tupleListChildren[0].stateValues
+                            dependencyValues.mathListChildren[0].stateValues
                                 .maths;
                         for (let [rowInd, row] of valuesList.entries()) {
                             let orbitalText = "";

@@ -1,3 +1,4 @@
+import { writtenComponentType } from "../listTypes";
 import { deepClone, DiagnosticRecord } from "@doenet/utils";
 import { ComponentInfoObjects } from "../componentInfoObjects";
 import {
@@ -141,6 +142,9 @@ export function applySugar({
                         writtenAttributeNames: Object.keys(
                             component.attributes ?? {},
                         ),
+                        // the tag the author wrote, for a message: `list`
+                        // for a typed list made from a `<list>`
+                        writtenComponentType: writtenComponentType(component),
                         componentInfoObjects,
                         isAttributeComponent,
                         nComponents,

@@ -242,7 +242,9 @@ export function checkBooleanNumberMixAtLoad({
             type === "repeat" ||
             type === "repeatForSequence" ||
             type === "sort" ||
-            type === "shuffle"
+            type === "shuffle" ||
+            // a `<list>` of objects or content
+            type === "list"
         ) {
             if (component.doenetAttributes?.reorderErrorAtLoad) {
                 return undefined;
@@ -2003,6 +2005,7 @@ const READ_HERE = new Set([
     "repeatForSequence",
     "sort",
     "shuffle",
+    "list",
 ]);
 
 /** What stands in as a value only through its adapters (D69). */

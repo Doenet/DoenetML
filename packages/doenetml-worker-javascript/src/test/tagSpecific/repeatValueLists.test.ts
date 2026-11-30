@@ -1315,7 +1315,9 @@ describe("Repeats whose template is one value @group4", () => {
             });
             expect(texts).toEqual({
                 p: "NaN, NaN",
-                p2: "10 + 1, 10 + 2",
+                // a math holding a list is one value, one argument, at which a
+                // function of two variables has none (option D)
+                p2: "＿ + 1, ＿ + 2",
                 p3: "|＿| + ＿ + 1, |＿| + ＿ + 2",
             });
         });

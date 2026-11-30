@@ -262,10 +262,13 @@ export function convertRefsToCopies({
                 continue;
             }
             if (
-                newComponent.componentType.endsWith("List") &&
-                !["asList", "convertSetToList"].includes(
-                    newComponent.componentType,
-                )
+                // a `<list>`, whose entry type is decided later
+                // (`listTypesAtLoad.ts`), is kept as one too
+                newComponent.componentType === "list" ||
+                (newComponent.componentType.endsWith("List") &&
+                    !["asList", "convertSetToList"].includes(
+                        newComponent.componentType,
+                    ))
             ) {
                 wrappingComponent = newComponent;
                 wrappingComponent.attributes = outerAttributes;
@@ -702,6 +705,11 @@ function convertEvaluate({
     // The child of the evaluate is a list of the form `<ol><li></li><li></li></ol>""
     // The grandchildren become children of the input attribute,
     // after converting to math components.
+    //
+    // An argument that is only a reference (`$$f($l)`, `$$f($P.xs)`) is
+    // marked `functionCallArgument`: when what it names is a list, its items
+    // are the arguments (D81), which is decided once the types are known
+    // (`listArgumentsAtLoad.ts`).
     let listChildren: UnflattenedComponent[] = [];
 
     if (evaluateComponent.children.length > 0) {
@@ -710,6 +718,12 @@ function convertEvaluate({
         }.children.map((child) => {
             const mathChild = child as UnflattenedComponent;
             mathChild.componentType = "math";
+            if (isLoneReference(mathChild)) {
+                mathChild.doenetAttributes = {
+                    ...mathChild.doenetAttributes,
+                    functionCallArgument: true,
+                };
+            }
             return mathChild;
         });
     }
@@ -720,4 +734,21 @@ function convertEvaluate({
     evaluateComponent.children = [];
 
     return { newComponent: evaluateComponent, nComponents };
+}
+
+/**
+ * Whether `argument` (an `<li>` of a function call, `$$f(…)`) holds only a
+ * reference, blanks aside.
+ */
+function isLoneReference(argument: UnflattenedComponent): boolean {
+    const content = argument.children.filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+    return (
+        content.length === 1 &&
+        typeof content[0] !== "string" &&
+        content[0].componentType === "_copy" &&
+        content[0].extending !== undefined &&
+        "Ref" in content[0].extending
+    );
 }

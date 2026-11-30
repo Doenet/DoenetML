@@ -440,6 +440,8 @@ export function propertyTypeReader({
                     // which reorder their children, but make no others
                     "sort",
                     "shuffle",
+                    // a `<list>` of objects or content
+                    "list",
                 ].includes(child.componentType)
             ) {
                 choicesIn(

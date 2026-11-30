@@ -1,4 +1,4 @@
-import AuthoredValueList from "./AuthoredValueList";
+import AuthoredValueList, { entryChildIndices } from "./AuthoredValueList";
 import me from "math-expressions";
 import {
     convertValueToMathExpression,
@@ -506,7 +506,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                                 childGroups: componentGroups,
                                 variableNames: [`x${dim + 1}`],
                                 variablesOptional: true,
-                                childIndices: [source.componentInd],
+                                ...entryChildIndices(source),
                             },
                         };
                     } else {

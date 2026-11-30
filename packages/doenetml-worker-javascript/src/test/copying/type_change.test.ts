@@ -427,7 +427,7 @@ describe("A reference written as a different tag is allowed only between related
                 type: "error",
                 line: 9,
                 message:
-                    "A `<collect>` makes its content itself, so it can be made only from a reference that always names the same `<collect>`, and `$G.cc` names what the case shown holds, which would change with what is shown. To show it as it is, write `$G.cc`.",
+                    'A `<collect>` makes its content itself, so it can be made only from a reference that always names the same `<collect>`, and `$G.cc` names what the case shown holds, which would change with what is shown. To keep what is shown as a list, write `<list extend="$G.cc"/>`.',
             },
         ]);
         // No longer the warning that blamed a missing source.

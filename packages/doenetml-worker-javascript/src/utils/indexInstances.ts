@@ -44,6 +44,8 @@ const INSTANCE_KINDS = new Map<string, InstanceKind>([
     ["select", "pick"],
     ["selectFromSequence", "pick"],
     ["shuffle", "item"],
+    // a `<list>` of objects or content
+    ["list", "item"],
     ["sort", "item"],
     ["collect", "item"],
 ]);

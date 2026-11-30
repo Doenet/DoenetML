@@ -754,14 +754,19 @@ reference-property-after-several =
 # point a `<collect>` collects, or one a `<repeat>` or a `<select>` of several
 # in a `<sort>`, a `<shuffle>` or a list makes each time), `name` when it is the name of a component written in the
 # collection's items (anywhere in the document, for a `<collect>`), else
-# `property`. $suggestion is the reference with an index put after the
-# collection (`$pl[1].x`), or, for `item`, an index in place of the name
-# (`$c.A` → `$c[1]`).
+# `property`; or `count` when $name is a count property of the typed lists
+# (`numComponents`, `numValues`, `numPoints`, …) after a `<list>`, which counts
+# its items only with `numItems`. $suggestion is the reference with an index
+# put after the collection (`$pl[1].x`), or, for `item`, an index in place of
+# the name (`$c.A` → `$c[1]`), or, for `count`, `numItems` in place of the
+# name (`$l.numItems`).
 reference-name-after-collection = `{ $reference }` names nothing: { $kind ->
+        [count] a `<{ $component }>` counts its items with `numItems`, not `{ $name }`.
         [item] `{ $name }` is an item of the `<{ $component }>`, and a name after it does not reach into its items.
         [name] a name after a `<{ $component }>` does not reach into its items.
        *[property] a `<{ $component }>` has no property `{ $name }` of its own, and a property after it does not reach into its items.
     } { $kind ->
+        [count] Write `{ $suggestion }`.
         [item] To read an item, give its index, such as `{ $suggestion }`.
        *[other] To read it from one item, give its index, such as `{ $suggestion }`.
     }
@@ -1285,6 +1290,41 @@ text-ordered-against-number = { $isSectionNumber ->
 # stays in English.
 list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.
 
+# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`,
+# written as text alone, is a list of maths, and its pieces here are all runs
+# of letters, at least one of several letters ($piece, such as `red`), which
+# math reads as a product of one-letter variables (r·e·d). Text was probably
+# meant. Where the list sits never changes its type. `type="text"` and the
+# tag stay in English.
+list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $piece }` is read as a product of variables, one per letter. For a list of words, write `<list type="text">`.
+
+# A `<math>` written with a comma outside brackets (`1, 2`) as a child of a
+# list of maths or numbers ($component, the list's tag as written: `list`,
+# `mathList`, `numberList`, …). A math is one value, and each `<math>` in a
+# list is one entry, so several values belong in the list itself, whose text
+# is split at its commas. Commas inside brackets (a tuple, an interval) are
+# fine. $items is the `<math>`'s content as written (`1, 2`, `$a, 2`), given
+# when $hasItems is `yes`. The tags and $items are DoenetML, which stays in
+# English.
+list-math-child-with-commas = A `<math>` is one value, and each `<math>` in a `<{ $component }>` is one entry, so it can't hold several values separated by commas. Write the items in the `<{ $component }>` itself{ $hasItems ->
+        [yes] , as `<{ $component }>{ $items }</{ $component }>`
+       *[other] {""}
+    }.
+
+# A `<list>`'s `type` names no type of list (D76: an invalid attribute value is
+# an error). The `type` is ignored and the list's type is decided from what it
+# holds, as if no `type` were written. $type is what the author wrote, and
+# $allowed the types a list may be, each already in double quotes and joined.
+# Both are DoenetML, which stays in English.
+list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }. It is ignored, and the list's type is decided from what it holds.
+
+# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
+# as text alone, is a list of maths, and its pieces here are all tuples
+# ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.
+# Where the list sits never changes its type. `type="point"` and the tags
+# stay in English.
+list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so its tuples, such as `{ $piece }`, are not drawn. To draw them as points, write `<list type="point">`.
+
 # An editor hint, not a run-time diagnostic: in a list separated by spaces
 # (`<mathList>`, `<textList>` and the other list tags), a reference written
 # with no space beside other text or another reference is part of the one
@@ -1561,22 +1601,23 @@ type-change-composite-not-one =
 # one or through the picks of a `<select>` (`$cc`, `$cc.r`, `$s[2].r`), so
 # that it can name a different written tag, or none, as what is shown
 # changes (D78.1);
-# $branch is then `case` or `option`. The tags and `$source` are DoenetML and
-# stay in English.
+# $branch is then `case` or `option`, and the message suggests a `<list>` made
+# from `$source`, which reads what is shown (D74's amendment). The tags and
+# `$source` are DoenetML and stay in English.
 type-change-own-type-only = { $makes ->
         [content] { $sourceIs ->
             [other] A `<{ $componentType }>` makes its content itself, so it can be made only from another `<{ $componentType }>`, and `{ $source }` isn't one. To show it as it is, write `{ $source }`.
             [branch] A `<{ $componentType }>` makes its content itself, so it can be made only from a reference that always names the same `<{ $componentType }>`, and `{ $source }` names what the { $branch ->
                 [option] option picked
                *[case] case shown
-            } holds, which would change with what is shown. To show it as it is, write `{ $source }`.
+            } holds, which would change with what is shown. To keep what is shown as a list, write `<list extend="{ $source }"/>`.
            *[value] A `<{ $componentType }>` makes its content itself, so it can be made only from another `<{ $componentType }>`, and `{ $source }` is a value. To show it as it is, write `{ $source }`.
         }
        *[values] { $sourceIs ->
             [branch] A `<{ $componentType }>` makes its values from its own attributes, so it can be made only from a reference that always names the same `<{ $componentType }>`, and `{ $source }` names what the { $branch ->
                 [option] option picked
                *[case] case shown
-            } holds, which would change with what is shown. To show it as it is, write `{ $source }`.
+            } holds, which would change with what is shown. To keep what is shown as a list, write `<list extend="{ $source }"/>`.
            *[other] A `<{ $componentType }>` makes its values from its own attributes, so it can be made only from another `<{ $componentType }>`, and `{ $source }` isn't always one. To show it as it is, write `{ $source }`.
         }
     }
@@ -1655,6 +1696,23 @@ children-invalid-attribute-format = Invalid format for attribute { $attribute } 
 
 # $children is the list of child types that did not match, already joined.
 children-invalid = Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
+
+# An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
+# holds values, objects or content; the items of a bulleted or numbered list
+# are written in a `<ul>` or `<ol>`. The `<li>` is left out. The
+# tags stay in English.
+list-item-in-list = An `<li>` isn't an item of a `<list>`, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
+
+# A `<list>` with no `type` decides its type from its items when the document
+# loads (D46 part 1 item 2), but the type of one of them can't be read then,
+# so the list is read as a list of maths (the fallback). $kind is
+# `reference` when $item is a reference as written (`$r[1].inner[1].a`), or
+# `component` when $item is a tag name (`collect`). `type`, `<list>` and
+# `<list type="text">` stay in English.
+list-item-type-unknown = The type of { $kind ->
+        [component] the items of `<{ $item }>`
+       *[reference] `{ $item }`
+    } can't be read when the document loads, so this `<list>`, which has no `type`, is read as a list of maths. If its items are values, write `type` to say which, such as `<list type="text">`.
 
 ## Falling back to a default
 
@@ -2518,13 +2576,14 @@ copy-with-state-of-uri = `copyWithState` of `{ $uri }` carries nothing more than
 # The choices copied with the state are kept, so it changes nothing there.
 copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again.
 
-# A `<sort>` or `<shuffle>` ($component) whose items are of more than one
-# type (COLL-4, D41). $first and $second are two of the items found, each
+# A `<sort>`, `<shuffle>` or `<list>` ($component) whose items are of more
+# than one type (COLL-4, D41, D46). $first and $second are two of the items found, each
 # described by a kind: "one", a component of the tag $first; "piece", the
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
 # collection $first (`repeat`, `select`, `conditionalContent`), each holding
-# $firstCount components. Likewise for $second. $suggestType is `yes` when
+# $firstCount components; or, for a `<list>` only, "type", the list's `type`
+# attribute, written as $first. Likewise for $second (never "type"). $suggestType is `yes` when
 # one of them is text the author wrote and the other a number, math or text,
 # so that `type` (how to read the text) can make them one type; it can't
 # beside a `<p>`, a point, a boolean or a group. $wrap says how to make them
@@ -2533,6 +2592,7 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
 # reads as text; `no` otherwise. $mTag is `m` when $wrap isn't `m`.
 reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
+        [type] `type="{ $first }"`
         [group] a `<group>` of { $firstCount } components
         [item] the items of a `<{ $first }>` (each of { $firstCount } components)
         [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
