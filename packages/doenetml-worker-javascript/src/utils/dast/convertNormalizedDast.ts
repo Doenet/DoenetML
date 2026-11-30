@@ -63,7 +63,10 @@ import { checkChoiceErrorsAtLoad } from "./choiceErrorsAtLoad";
 import { checkRepeatNamesAtLoad } from "./repeatNamesAtLoad";
 import { checkChoiceParametersAtLoad } from "./choiceParametersAtLoad";
 import { checkChoiceFeasibilityAtLoad } from "./choiceFeasibilityAtLoad";
-import { checkReorderedItemsAtLoad } from "./reorderedItemsAtLoad";
+import {
+    checkReorderedItemsAtLoad,
+    inputsWrittenInCollectionsAtLoad,
+} from "./reorderedItemsAtLoad";
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
 import {
@@ -946,6 +949,17 @@ export async function normalizedDastToSerializedComponents(
     //     JSON.parse(JSON.stringify(expandedRoot)),
     //     nComponents,
     // );
+
+    // An input is shown where it is written, not a value, so one written as
+    // an item of a list, a `<sort>` or a `<shuffle>` is an error at load, in its place (`doenet-e0100`); a reference to it is its
+    // value (REF-1a). First, so that every pass reading items reads the
+    // error there, and nothing else.
+    diagnostics.push(
+        ...inputsWrittenInCollectionsAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+        }),
+    );
 
     // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
     // it is made the typed list of that type, before anything reads it: the

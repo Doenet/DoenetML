@@ -316,11 +316,14 @@ describe("Every property's type is decided at load (D45) @group4", () => {
         ).eqls({ categories: "number" });
     });
 
-    it("a slider and a choiceInput are values of their type in a sort, a shuffle and a repeat's for", async () => {
+    it("a reference to a slider or a choiceInput is a value of its type in a sort, a shuffle and a repeat's for", async () => {
         const d = await load(`
-<sort name="s1"><choiceInput preselectChoice="1"><choice>10</choice></choiceInput><number>9</number></sort>
-<sort name="s2"><slider initialValue="3"/><number>2</number></sort>
-<shuffle name="s3"><slider type="text"><text>x</text></slider><text>y</text></shuffle>
+<choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput>
+<slider name="sl" initialValue="3"/>
+<slider name="st" type="text"><text>x</text></slider>
+<sort name="s1">$c1<number>9</number></sort>
+<sort name="s2">$sl<number>2</number></sort>
+<shuffle name="s3">$st<text>y</text></shuffle>
 <choiceInput name="ci"><choice>x</choice></choiceInput>
 <number name="n">1</number>
 <repeat for="$ci $n" valueName="v"><p>$v</p></repeat>
