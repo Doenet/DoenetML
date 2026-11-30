@@ -3,8 +3,9 @@
 Status: proposed 2026-11-30.
 
 Builds on ADR 0023 (an extend takes what it inherits as the referent binds
-it), ADR 0017 (saved state), ADR 0012 (the prefill rule) and ADR 0042 (a
-button pressed by the document is a follow-up tick). Implements the
+it), ADR 0059 (a copy shares its referent's draw), ADR 0017 (saved state),
+ADR 0012 (the prefill rule) and ADR 0042 (a button pressed by the document
+is a follow-up tick). Implements the
 principles' `copy` and `copyWithState` (`docs/principles/references-extend-copy.md`
 §3, CPY-1 to CPY-8, and `decisions.md` D1, D2, D33, on Doenet/DoenetML
 `claude/wizardly-cray-9tas6j` at `09aef56`).
@@ -48,8 +49,10 @@ Today the cells core refuses `copy`, `copyWithState` and `copySource`
   (`Emit::seed_cells`).
 - **Essential keys** carry essential values across rebuilds, so an iteration
   that goes and comes back keeps its values.
-- **Load-time choices** draw from streams keyed by stable key and scope, so
-  an element at a new position draws anew.
+- **Load-time draws** come from streams keyed by stable key and scope, so
+  an element at a new position draws anew. An extend shares its referent's
+  draw by the same `Share` step, unless it writes what the draw depends on
+  (`GivenId::Draw`, ADR 0059).
 
 The JavaScript core finds a `copyWithState`'s moment of making
 naturally: it makes the copy when its `<conditionalContent>` case is first
@@ -67,8 +70,8 @@ when it is made".
 
 `copy="$x"` is planned as `extend="$x"` with changes of its own always, never
 the bare-copy alias, and with no `Share` pushed. Its given leaves start at
-their given values. Its random choices are keyed by its own stable key and so
-draw their own. Nothing new is needed at build or tick time.
+their given values. With no `Share`, its draws (ADR 0059) are its own, keyed
+by its own stable key (D33). Nothing new is needed at build or tick time.
 
 ### 2. A container copy's clones are planned from their records
 
@@ -91,13 +94,16 @@ port from the referent's: the clone's essential cell starts at x's and goes
 its own way. Derived state needs nothing: it recomputes from the seeded
 cells and the live outside references, which is CPY-3 and CPY-6.
 
-Every load-time choice in the copied part aliases its source's draw (CPY-8).
-A draw is a constant, so the alias binds nothing that can change. A child
-added inside the copy is not in the copied part and draws its own.
+A draw is not seeded: its `Share` stays a `Share`, so every draw in the
+copied part is its source's (CPY-8). A draw is a constant, so the alias
+binds nothing that can change. A child added inside the copy is not in the
+copied part and draws its own.
 
-Written on a `copyWithState`, an attribute that decides a choice
-(`attributesDeterminingChoices`), or an added option, is an error (D33,
-`doenet-e0068`, `doenet-e0069`). A `copyWithState` of a URI behaves as `copy`
+Where ADR 0059 gives an extend that writes what its draw depends on
+(`DrawOn`) a draw of its own, a `copyWithState` is refused instead: an
+attribute that decides a draw, or an added option, is an error (D33,
+`doenet-e0068`, `doenet-e0069`). `DrawOn` is the list the check reads, in
+place of the current core's `attributesDeterminingChoices`. A `copyWithState` of a URI behaves as `copy`
 with `doenet-w0185`.
 
 ### 4. A seed may name a computed cell
