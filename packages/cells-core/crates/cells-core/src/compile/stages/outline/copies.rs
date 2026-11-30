@@ -287,7 +287,9 @@ impl Outlining<'_> {
             let mut decided = crate::components::types::extend_as(from, component_type, &referent);
             // A conversion of the math the build cannot make may be one of
             // the point it holds (`<vector extend="$m"/>`).
-            if decided == ExtendAs::NotBuilt && from != rt {
+            let held = at.and_then(|(rt_t, re)| self.rd().held_entries(&self.ar, rt_t, re));
+            let no_entries = decided == ExtendAs::Prop("entries") && held != Some(2);
+            if (decided == ExtendAs::NotBuilt || no_entries) && from != rt {
                 let held = crate::components::types::extend_as(rt, component_type, &referent);
                 if matches!(held, ExtendAs::Prop(_) | ExtendAs::Copy) {
                     decided = held;
@@ -296,6 +298,26 @@ impl Outlining<'_> {
             let rt = written;
             match decided {
                 ExtendAs::Copy => {}
+                // A math as a point or a vector reads its entries, where it
+                // holds a pair (ADR 0064 §1); any other gives none
+                // (`doenet-i0053`), and the element extends nothing.
+                ExtendAs::Prop("entries") if held != Some(2) => {
+                    let message = match held {
+                        Some(n) => format!(
+                            "`${referent}` holds {n} entries, not a pair: a <{}> of it has no coordinates",
+                            component_type.tag()
+                        ),
+                        None => format!(
+                            "`${referent}` is not written as a pair: a <{}> of it has no coordinates",
+                            component_type.tag()
+                        ),
+                    };
+                    let node = self.ar.refs[p.index()].node;
+                    self.ar.warn(node, "doenet-i0053", &message);
+                    let r = self.ar.ref_mut(p);
+                    r.steps = vec![Step::Nothing];
+                    r.hops = 0;
+                }
                 ExtendAs::Prop(dp) => {
                     let named = self.rd().prop_named(&self.ar, t, p, dp)?;
                     let r = self.ar.ref_mut(p);

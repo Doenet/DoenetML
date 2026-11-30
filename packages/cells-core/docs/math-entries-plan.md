@@ -1,7 +1,7 @@
 # Plan: a `<math>` written as a tuple holds its entries (ADR 0076 step 8, the storage half)
 
-Status: accepted 2026-11-30, its four decisions as written. Step 1 is
-done.
+Status: accepted 2026-11-30, its four decisions as written. Steps 1 and
+2 are done.
 
 ADR 0076's step 8 is ADR 0064's open work. Its *type* half is done: a
 `<math>` that outlining settles as a point or a tuple is a math to an
@@ -141,6 +141,35 @@ representation.
    math → vector to `Conversion::built_prop` (read `entries`). Still
    behind the switch; the coverage tests (`template_graph`, `live`) prove
    the build and the graph agree.
+   **Done** (2026-11-30). `$m[k]` and `$m.x`, `.y`, `.z`, `.xk` of a math
+   holding its entries are an entry step on `entries` (as `$s.means[2]`),
+   so a literal binds the entry's cell and a request writes it
+   (`held_entries`, `held_entry` in `compile/read/refs.rs`; a literal
+   past them is `cells-no-entry`). A container copy's math holds its
+   original's. A reference read at coordinates (`Sel::Coord`: a point's
+   `coords`, `<point>$m</point>`, a vertex, an iterate's initial value)
+   is made, once every element is planned, a reference to `entries` where
+   the math holds as many as are read, else the missing value with
+   `doenet-i0053` (`compile/stages/plan/entries.rs`), so the type pass,
+   the build and the template graph needed no change. REF-5's math to
+   point and vector over an extend read `entries` (`Conversion::built_prop`),
+   `doenet-i0053` and nothing extended where the math holds no pair, and a
+   math still settled as a point falls back to the point it is. A
+   type holds entries only if it declares `entries` (not an `<interval>`
+   written `(1, 2)`). A math among a list's children is one entry, the
+   whole tuple, as a `<mathInput>` holding one is: no list reads a
+   math's entries, so the static count the first draft named is not
+   needed.
+   Measured with the switch on for every document: 8 of the 22 failures
+   remain. The SIR fixture loads, and every property test that loads it
+   passes. Left: vector arithmetic in a point's text and vertices (step
+   4), the drag of a math as a point (decision 2, step 4), and tests
+   that read a point's or a tuple's props (`$tu.n`, `x3`, `g2.m.y`
+   through the document API, the settled type in a diagnostic, the
+   reference child of `$m.value`). Found: `$s.value` of a symbolic math
+   shows `NaN` where its `expr` shows the expression, today as well;
+   a tuple math is the same, which step 4 decides with the reference
+   child's test.
 3. **A tuple of three or more entries is a math.** `settled_type` stops
    returning `Tuple`. The internal `<tuple>` stays for `<functionIterates>`'s
    own iterates. `plan_initial_value` (`iterates.rs:162`) reads the
