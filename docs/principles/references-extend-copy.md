@@ -673,7 +673,11 @@ option, a repeat's template). **Not in a `<label>`, `<title>` or `<shortDescript
 meaning, so it is `e0100` too. **Not in a `<choice>`** (decided): a choice is clicked as a whole,
 and an inline `<choiceInput>` couldn't show an input in it. **Allowed in a `<caption>` or a
 `<description>`:** they can hold long rendered content, paragraphs included, where an author may
-want an input; there is no reason to refuse it unless it causes a problem. A tag that does not show its children but reads them
+want an input; there is no reason to refuse it unless it causes a problem. **Allowed in a `<setup>`**
+(decided): a `<setup>` neither shows nor reads its children; it defines components to be
+referenced elsewhere. An input there is not shown itself: `$mi` is its value, and
+`<mathInput extend="$mi"/>` shows it, in as many places as the author wants, all tied to the one
+input. A tag that does not show its children but reads them
 (a value tag such as `<math>` or `<boolean>`, an operator such as `<sum>`, a `<when>`, a list, a
 `<sort>`, `<shuffle>` or `<collect>`, a list operator such as `<sortIndices>`, `<tally>` or
 `<argMin>`, a graphical object such as `<point>`) may not hold one: it is an error at load,
