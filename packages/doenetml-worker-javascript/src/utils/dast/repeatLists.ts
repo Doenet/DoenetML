@@ -1246,10 +1246,23 @@ export function convertRepeatsToLists({
             : entryType !== undefined;
     }
 
-    /** The class of the list under `nodeIdx`, if it is one. */
+    /**
+     * The class of the list under `nodeIdx`, if it is one. Not of a list
+     * holding an `_error` (an input written in it, `doenet-e0100`, or a
+     * `<math>` with commas, `doenet-e0098`): a list can't show an error
+     * among its children, so it is built as that error, which has no
+     * entries to read.
+     */
     function entryListClass(nodeIdx: number) {
         const type = referentType(nodeIdx);
-        if (type === undefined) {
+        if (
+            type === undefined ||
+            (componentsByIdx.get(nodeIdx)?.children ?? []).some(
+                (child) =>
+                    typeof child === "object" &&
+                    child.componentType === "_error",
+            )
+        ) {
             return undefined;
         }
         const listClass = referentClass(nodeIdx, type) as any;

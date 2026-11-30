@@ -213,6 +213,29 @@ describe("list type diagnostics @group3", async () => {
         expect(await textOf("p11")).eq("＿");
     });
 
+    it("a repeat over a list holding an error shows the error, and the document still runs", async () => {
+        const { textOf, diagnostics } = await load(`
+    <list name="l1"><mathInput/> 3</list>
+    <mathList name="l2"><mathInput/> 3</mathList>
+    <list name="l3"><math>1, 2</math> 3</list>
+    <p name="p1"><repeat for="$l1" valueName="v"><math>$v</math></repeat></p>
+    <p name="p2"><repeat for="$l2" valueName="v"><math>$v</math></repeat></p>
+    <p name="p3"><repeat for="$l3" valueName="v"><math>$v</math></repeat></p>
+    <p name="p4"><repeatForSequence from="1" to="2" valueName="i"><math>$l1[$i]</math></repeatForSequence></p>
+    `);
+        // each list is its error, read as a blank, as `$l1` is
+        expect(await textOf("p1")).eq("＿");
+        expect(await textOf("p2")).eq("＿");
+        expect(await textOf("p3")).eq("＿");
+        expect(await textOf("p4")).eq("＿, ＿");
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0100",
+            "doenet-e0100",
+            "doenet-e0098",
+        ]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
     it("an input as the one component of a group or an iteration in a list is the same error", async () => {
         const { textOf, diagnostics } = await load(`
     <p name="p1"><list name="l1"><group><mathInput/></group> 3</list></p>
@@ -274,19 +297,27 @@ describe("list type diagnostics @group3", async () => {
     <p name="p6"><sort name="so" sortByProp="atomicNumber"><atom symbol="O"/><list/><atom symbol="C"/></sort></p>
     <p name="p7"><list name="l7">$e 1</list></p>
     <p name="p8">$e.numItems $l7.numItems</p>
+    <p name="p9"><list name="l9"><atom symbol="N"/> <mathList/></list></p>
+    <p name="p10"><sort name="so2" sortByProp="atomicNumber"><atom symbol="O"/><textList/><atom symbol="C"/></sort></p>
     `);
         expect(await typeOf("e")).eq("mathList");
         expect(await typeOf("l7")).eq("mathList");
         expect(await textOf("p7")).eq("1");
         expect(await textOf("p8")).eq("0 1");
-        expect(codes(diagnostics.errors)).eqls(Array(5).fill("doenet-e0076"));
+        expect(codes(diagnostics.errors)).eqls(Array(7).fill("doenet-e0076"));
         expect(diagnostics.errors[0].message).contain(
             "a `<atom>` and a `<math>`",
         );
         expect(diagnostics.errors[1].message).contain(
             "a `<text>` and a `<math>`",
         );
-        for (const name of ["l2", "l3", "l4", "l5"]) {
+        expect(diagnostics.errors[5].message).contain(
+            "a `<atom>` and a `<math>`",
+        );
+        expect(diagnostics.errors[6].message).contain(
+            "a `<atom>` and a `<text>`",
+        );
+        for (const name of ["l2", "l3", "l4", "l5", "l9"]) {
             expect(await typeOf(name), name).eq("_error");
         }
         expect(diagnostics.warnings).eqls([]);
