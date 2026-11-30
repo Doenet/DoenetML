@@ -202,7 +202,7 @@ impl Outlining<'_> {
             None => ty.handle_sel().is_some(),
             Some(rp) if rp.of != ty => false,
             Some(rp) => match rp.sel {
-                PropSel::At(PropAt::Position(i)) => ty.list().is_none() && ty.expr_of(i).is_some(),
+                PropSel::At(PropAt::Position(i)) => !ty.lists_entries() && ty.expr_of(i).is_some(),
                 _ => false,
             },
         }

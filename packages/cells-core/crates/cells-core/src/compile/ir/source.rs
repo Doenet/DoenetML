@@ -122,6 +122,10 @@ pub(crate) enum Flow {
     /// A `<math>`'s `expr` prop: NaN when the math is numeric (it lowers),
     /// else as `SymExpr`.
     MathHandle(ExprId, Post),
+    /// An entry of a `<math>` written as a tuple (ADR 0064 §1): lowered to
+    /// operators where the expression is numeric, else the handle, as the
+    /// type pass types it (ADR 0043). One cell either way.
+    MathEntry(ExprId),
     /// A `<math>`'s `value` prop: the literal if the expression is a
     /// number, the lowered operators if numeric, else an `Evaluate` of its
     /// `expr`.
@@ -173,7 +177,11 @@ impl Flow {
     pub(crate) fn is_document_constant(&self) -> bool {
         matches!(
             self,
-            Flow::Math(_) | Flow::MathHandle(..) | Flow::MathValue(_) | Flow::SymExpr(..)
+            Flow::Math(_)
+                | Flow::MathHandle(..)
+                | Flow::MathValue(_)
+                | Flow::SymExpr(..)
+                | Flow::MathEntry(_)
         )
     }
 }
@@ -393,6 +401,7 @@ mod tests {
             (Flow::MathHandle(expr, Post::None), true),
             (Flow::MathValue(expr), true),
             (Flow::SymExpr(expr, Post::None), true),
+            (Flow::MathEntry(expr), true),
         ];
         for (flow, document) in flows {
             assert_eq!(

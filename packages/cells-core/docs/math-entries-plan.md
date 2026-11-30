@@ -1,6 +1,7 @@
 # Plan: a `<math>` written as a tuple holds its entries (ADR 0076 step 8, the storage half)
 
-Status: proposed 2026-11-30, for review. Nothing in it is implemented.
+Status: accepted 2026-11-30, its four decisions as written. Step 1 is
+done.
 
 ADR 0076's step 8 is ADR 0064's open work. Its *type* half is done: a
 `<math>` that outlining settles as a point or a tuple is a math to an
@@ -111,6 +112,28 @@ representation.
    matrix's. Unit and property tests on a math made this way, through a
    test-only switch in `settled_type`. The perf census stays unchanged:
    nothing settles this way yet.
+   **Done** (2026-11-30). `<math>` declares a named sequence `entries`,
+   empty for any other math. A math written as a tuple plans each entry
+   as itself where it is a literal or a reference (a given number a
+   request writes, an alias), else as `Flow::MathEntry`, which the type
+   pass types like a math's `expr` (a math cell where symbolic, else a
+   number) and the build and the template graph lower or hold as a
+   handle. Its `expr` is `SymKind::Tuple` over the entries' ports
+   (`ElemWiring::sequence_ports`), which builds the tuple from numbers and
+   handles alike, told which is which when it is bound (`kinds`, as a
+   join is). Its inverse writes each entry that a desired tuple of as
+   many entries changes, a number to a numeric entry and a handle to a
+   symbolic one; a symbolic entry of constant text is no state, as a
+   `<math>x</math>` is not. `value` stays `Evaluate(expr)`, which is NaN
+   for a tuple, as it is for a symbolic math today. The switch is
+   `cells_core::testing::math_with_entries`, and `$m[k]` still reads the
+   entry in the handle. `lists_entries` tells a list of entries from a
+   type with only a named sequence (in `handle_sel`, a list over a
+   math's value and variant counting). Tests: `tests/math_entries.rs`,
+   each document checked against the reference oracle, the template
+   graph and a round trip of every request. Left for step 2: the static
+   count a reference among a list's children reads (`written_entries`
+   stays in `compile/read/refs.rs`).
 2. **Entries are read as entries.** Bind `$m[k]` and `$m.x`/`.y`/`.z`/`.xk`
    of a math with entries to the entry cell. Resolve `Source::coord` on
    one (section 3) in the type pass, the build and the graph together, with

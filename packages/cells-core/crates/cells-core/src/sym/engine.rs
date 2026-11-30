@@ -709,6 +709,16 @@ impl Engine {
         self.push(e)
     }
 
+    /// The tuple of the expressions `hs`, in order: a `<math>` written as
+    /// a tuple, of its entries (ADR 0064 §1).
+    pub fn tuple(&mut self, hs: &[Handle]) -> Handle {
+        let e = Expr::Seq(
+            me::expr::SeqKind::Tuple,
+            hs.iter().map(|h| self.exprs[h.index()].clone()).collect(),
+        );
+        self.push(e)
+    }
+
     /// The numbers the tuple `h` holds ([`Engine::pack`]): an entry that
     /// is no number NaN; none for no tuple.
     pub fn numbers(&self, h: Handle) -> Option<Vec<f64>> {

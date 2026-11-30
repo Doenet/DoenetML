@@ -561,8 +561,11 @@ impl SourceReader<'_> {
         mt: &MathText,
     ) -> Result<ParsedMath> {
         // The type that settles from its math text, not what it settled
-        // as (a point, a tuple), is one expression.
-        if matches!(component_type.def().settle, Some(Settle::FromMathText(_))) {
+        // as (a point, a tuple), is one expression; written as a tuple, its
+        // entries, where a math holds them (ADR 0076 step 8).
+        let entries = crate::components::values::math::with_entries()
+            && expr::tuple_entries(mt.tokens()).is_some();
+        if matches!(component_type.def().settle, Some(Settle::FromMathText(_))) && !entries {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
@@ -572,10 +575,17 @@ impl SourceReader<'_> {
         let Some(parts) = expr::tuple_entries(&toks) else {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         };
-        let entries = parts
-            .iter()
-            .map(|part| self.parse_tokens(ar, part, mt.src()))
-            .collect::<Result<_>>()?;
+        let held = matches!(component_type.def().settle, Some(Settle::FromMathText(_)));
+        let mut entries = Vec::with_capacity(parts.len());
+        for part in &parts {
+            let id = self.parse_tokens(ar, part, mt.src())?;
+            // A math holding its entries reads a symbolic one by its text
+            // (ADR 0064 §1), spelled as the compile reads it.
+            if held {
+                ar.sym_text.insert(id, SymText::Spelled(spelled(part)));
+            }
+            entries.push(id);
+        }
         Ok(ParsedMath::Entries(entries))
     }
 

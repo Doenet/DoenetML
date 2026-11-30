@@ -410,6 +410,52 @@ impl RequestEngine<'_> {
                         _ => false,
                     }
                 }
+                // A `<math>` written as a tuple, of its entries' cells (ADR
+                // 0064 §1): a desired tuple of as many entries writes each
+                // that changes, an expression to a math cell, its value to
+                // a number; the rest stay. Any other value is dropped.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::Tuple { .. }) =>
+                {
+                    let SymKind::Tuple { n, kinds } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, n as usize);
+                    let d = desired[0].unwrap();
+                    let engine = &mut *self.sym.engine;
+                    let want: Option<Vec<Handle>> = (!d.is_nan())
+                        .then(|| {
+                            let d = Handle::from_value(d);
+                            (1..=n as usize)
+                                .map(|k| engine.entry(d, k as f64))
+                                .collect::<Option<Vec<_>>>()
+                                .filter(|_| engine.entry(d, n as f64 + 1.0).is_none())
+                        })
+                        .flatten();
+                    match want {
+                        Some(want) => {
+                            for (i, (&w, &input)) in want.iter().zip(inputs).enumerate() {
+                                let have = self.cells[input.index()];
+                                if crate::program::texts::kind_at(kinds, i)
+                                    == crate::program::texts::KIND_MATH
+                                {
+                                    let same = !have.is_nan()
+                                        && engine.equals_syntax(Handle::from_value(have), w);
+                                    if !same {
+                                        produced.write(input, w.to_value());
+                                    }
+                                } else {
+                                    let v = engine.evaluate(w, None);
+                                    if v.is_finite() && v != have {
+                                        produced.write(input, v);
+                                    }
+                                }
+                            }
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // A matrix input's size, read from a value it is bound to
                 // (ADR 0045, ADR 0060): the value resized, written to what
                 // it reads; dropped for a size that is no whole number.

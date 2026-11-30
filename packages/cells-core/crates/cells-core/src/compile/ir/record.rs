@@ -458,7 +458,11 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>
             }
         }
         Source::Flow(
-            Flow::Math(id) | Flow::MathHandle(id, _) | Flow::MathValue(id) | Flow::SymExpr(id, _),
+            Flow::Math(id)
+            | Flow::MathHandle(id, _)
+            | Flow::MathValue(id)
+            | Flow::SymExpr(id, _)
+            | Flow::MathEntry(id),
         ) => rw.expr(id),
         Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))) => rw.reference(p),
         Source::Leaf(Leaf::Scope(ScopeConst::SeedEntry(p, q))) => {

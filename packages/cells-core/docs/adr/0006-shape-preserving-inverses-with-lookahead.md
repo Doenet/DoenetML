@@ -64,3 +64,20 @@ What a lookahead adds to the engine that the tick after it does not
 computed does.
 - When two requests in one group or tick reach one essential cell, the later
   one wins, as everywhere in this core; the current core keeps the first.
+
+## Amendment: which points an inverse moves as one group (2026-11-30)
+
+An inverse that writes back two *given points* writes them as one group,
+so a whole drag against a constrained one moves the other by the same
+shift, as the current core's `movePolygon` corrects a rectangle by two
+vertices or a vertex and its center, a vector by its tail and head: a
+rectangle's two opposite corners (`Pair` by `Points`, an identity) and its
+vertex and center (`Pair` by `Mirror`), a regular polygon's center and
+vertex or two adjacent vertices. A point and an offset or a size (a ray's
+endpoint and direction, a rectangle's corner and width) are written apart:
+the offset is not a point, and shifting it would turn or resize the shape.
+A rectangle given by a point and a size pairs each axis apart (`Pair` of
+`dim` 1), so that one size may read the other (`height="$R.width"`)
+without a loop; there the two writes are scalars, and a corner drag that
+writes the height back through the width does so about the center the
+rectangle had before the drag (the later write wins, as above).

@@ -864,7 +864,7 @@ impl<'a> Analysis<'a> {
                 let one = |c: &Child| match c {
                     Child::Elem(k) => {
                         let ty = self.elem(t, *k).component_type;
-                        ty.list().is_none() && ty.structure_kind().is_none()
+                        !ty.lists_entries() && ty.structure_kind().is_none()
                     }
                     Child::Text(s) => d.strings.get(*s).trim().is_empty(),
                     Child::Macro(_) => false,

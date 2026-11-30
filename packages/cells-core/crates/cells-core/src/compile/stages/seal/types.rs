@@ -338,7 +338,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                     PortType::Num
                 }
-                Flow::MathHandle(id, _) => {
+                Flow::MathHandle(id, _) | Flow::MathEntry(id) => {
                     let symbolic = self.symbolic(t, *id)?;
                     if check {
                         self.check_leaves(t, e, *id, symbolic)?;

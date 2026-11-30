@@ -1295,6 +1295,19 @@ impl<'c> Stamp<'c> {
                     }
                 }
                 Flow::SymExpr(id, post) => self.sym_source(*id, *post, t),
+                // A tuple's entry: as the build places it.
+                Flow::MathEntry(id) => {
+                    if self.port_type(t, e, pi) == PortType::Math {
+                        self.sym_source(*id, Post::None, t)
+                    } else {
+                        let id = self.instantiate(*id, t);
+                        if self.x.is_numeric(id) {
+                            Def::Alias(self.lower(id, t))
+                        } else {
+                            Def::Const(Some(f64::NAN))
+                        }
+                    }
+                }
                 Flow::ValueOf(expr, numeric) => {
                     if self.port_type(t, e, expr.index()) == PortType::Math {
                         let expr = self.g.port(t, e, expr.index());

@@ -416,6 +416,22 @@ impl ElemWiring {
         self.fill(slots, wires);
     }
 
+    /// The ports of the named sequence `name` (ADR 0086), one per entry,
+    /// in order: what an instruction over them reads (a math's `entries`,
+    /// whose tuple its `expr` is).
+    pub(crate) fn sequence_ports(&self, name: &str) -> Vec<Port> {
+        let shape = self.shape();
+        let i = shape
+            .sequences()
+            .iter()
+            .position(|&s| s == name)
+            .unwrap_or_else(|| panic!("no sequence `{name}` on <{}>", self.component_type.tag()));
+        shape
+            .sequence_slots(self.n_public(), i)
+            .map(Port::table)
+            .collect()
+    }
+
     /// A capped list's hide sequence (ADR 0086), one wire per entry: the
     /// `hide` a made row of that entry aliases.
     pub(crate) fn set_hides(&mut self, wires: Vec<Wire>) {
