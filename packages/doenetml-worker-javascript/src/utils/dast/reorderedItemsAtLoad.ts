@@ -310,7 +310,7 @@ export function inputsWrittenAsItems(
  * the operators on a list, `<sortIndices>`, `<tally>`, `<argMin>`, …, which
  * compute from what they hold, and read an input as its value). (A
  * repeat's `for` is an attribute, where a tag is text, `<mathInput/>`, so
- * no input can be written there.) what is an item is read as
+ * no input can be written there.) What is an item is read as
  * the item reader reads it (`inputsWrittenAsItems`). The error is at the
  * input, which becomes it (an `_error`), so every pass after it, and the
  * run time, read nothing else there: no type, and no other diagnostic (a
