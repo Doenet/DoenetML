@@ -136,6 +136,8 @@ describe("list type diagnostics @group3", async () => {
     <p name="p5"><list name="l5">$ce</list></p>
     <p name="p6"><list name="l6">$st</list></p>
     <p name="p7"><list name="l7">$ci <math>2</math></list></p>
+    <slider name="s2" extend="$s"/>
+    <p name="p8"><list name="l8">$s2 3</list></p>
     `);
         // a slider's value is a number, so with text beside it, numbers
         expect(await typeOf("l1")).eq("numberList");
@@ -150,6 +152,9 @@ describe("list type diagnostics @group3", async () => {
         expect(await typeOf("l5")).eq("textList");
         expect(await typeOf("l6")).eq("textList");
         expect(await textOf("p6")).eq("a");
+        // a slider made with `extend` is read as the slider it copies
+        expect(await typeOf("l8")).eq("numberList");
+        expect(await textOf("p8")).eq("0, 3");
         // a text choice input beside a math is a mix of types
         expect(codes(diagnostics.errors)).eqls(["doenet-e0076"]);
         expect(diagnostics.warnings).eqls([]);
@@ -239,6 +244,33 @@ describe("list type diagnostics @group3", async () => {
         expect(await textOf("p7")).eq("N");
         expect(diagnostics.errors).eqls([]);
         expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("a slider made with extend beside a text is a mix of a number and a text", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <slider name="s"/>
+    <slider name="s2" extend="$s"/>
+    <list name="l">$s2 <text>q</text></list>
+    `);
+        expect(await typeOf("l")).eq("_error");
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0076"]);
+        expect(diagnostics.errors[0].message).contain(
+            "a `<number>` and a `<text>`",
+        );
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("an empty list that says its type, standing for a value, is still of its type", async () => {
+        const { textOf, diagnostics } = await load(`
+    <booleanList name="bl"/>
+    <numberList name="nl"/>
+    <p name="p1"><math name="m">$bl + 1</math></p>
+    <boolean name="b">$nl</boolean>
+    <boolean name="b2"><numberList/></boolean>
+    `);
+        expect(await textOf("p1")).eq("＿ + 1");
+        expect(codes(diagnostics.warnings)).eqls(Array(3).fill("doenet-w0203"));
+        expect(diagnostics.errors).eqls([]);
     });
 
     it("a name the branches declare with different tags gives only e0094", async () => {
