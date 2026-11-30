@@ -273,8 +273,16 @@ describe("list messages and arguments @group3", async () => {
     <math name="m" extend="$as[1]"/>
     <shuffle name="ss"><slider/><slider/></shuffle>
     <number extend="$ss"/>
+    <list name="pd"><p>a</p><div>b</div></list>
+    <text extend="$pd"/>
+    <shuffle name="sd"><p>a</p><div>b</div></shuffle>
+    <p extend="$sd"/>
     `);
+            // of a `<p>` and a `<div>`, `$l[1]` is no `<text>`, and of a
+            // `<shuffle>` may be a `<div>`, no `<p>`
             expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0064",
+                "doenet-e0064",
                 "doenet-e0064",
                 "doenet-e0064",
                 "doenet-e0064",
@@ -282,7 +290,7 @@ describe("list messages and arguments @group3", async () => {
             ]);
             expect(
                 diagnostics.errors.map((error) => error.args?.indexSelectsOne),
-            ).eqls(["false", "false", "true", "true"]);
+            ).eqls(["false", "false", "true", "true", "false", "false"]);
             expect(await textOf("m")).eq("H");
         });
     });

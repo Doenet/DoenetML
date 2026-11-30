@@ -2156,8 +2156,11 @@ export function checkTypeChangesAtLoad({
                     // (`<atom>`s), whose index picks an item as a list of
                     // values' does (COLL-1), unless an item is a `<group>`
                     // of several, which the index picks whole (COLL-3), or
-                    // one item is not what a `writtenType` is made from (a
-                    // `<text>` from a `<p>`), so `$l[1]` is an error too
+                    // an item may not be what a `writtenType` is made from
+                    // (a `<text>` from a `<p>`), so `$l[1]` may be an error
+                    // too: each type held is checked, as which comes first
+                    // is not known here (a `<shuffle>` of a `<p>` and a
+                    // `<div>`)
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
@@ -2167,10 +2170,17 @@ export function checkTypeChangesAtLoad({
                                 (notOne.reason === "count" &&
                                     INDEX_PICKS_ITEM.has(tag) &&
                                     !held.groupItem &&
-                                    fixedTypeError(
-                                        { ...held, notOne: undefined },
-                                        writtenType,
-                                    ) === undefined))) ||
+                                    [...held.types].every(
+                                        (type) =>
+                                            fixedTypeError(
+                                                {
+                                                    ...held,
+                                                    types: new Set([type]),
+                                                    notOne: undefined,
+                                                },
+                                                writtenType,
+                                            ) === undefined,
+                                    )))) ||
                         (notOne.reason === "count" &&
                             notOne.part === "entries" &&
                             (!direct ||
