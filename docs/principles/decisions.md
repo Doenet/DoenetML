@@ -4035,7 +4035,8 @@ rules on #2457.
   with an info that the list is empty; `{$l}` is `{}`; `($l, 7)` is `7` (`(7)` only groups one
   value); `{$l, 7}` is `{7}`.
 - **A list of one:** `($l)` is `5` (no 1-tuple), `{$l}` is `{5}`.
-- **Open:** whether `{$l}` removes duplicates. Recommended: exactly what the set written out does
-  (`<math>{3,1,3}</math>`), a question about math sets.
+- **`{$l}` does exactly what the set written out does** (decided): `{$l}` of `3 1 3` is what
+  `<math>{3,1,3}</math>` is, duplicates and all. Whether a written math set removes duplicates is a
+  question about math sets, not about lists.
 
 Implementation: #2711 (PR 83).
