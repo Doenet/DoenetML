@@ -341,6 +341,10 @@ pub enum ConstrainTarget {
         /// expression evaluated in the variable. Without, it is in `x` on
         /// the whole line (a `<parabola>`).
         function: bool,
+        /// Whether the graph is drawn flipped, `x = f(y)` (a `<curve
+        /// flipFunction>`'s, ADR 0092): the point's `y` is what was asked
+        /// and its `x` the function there. Only a function's may be.
+        flipped: bool,
     },
     /// Decided per element, by what its record says it is (ADR 0087): a
     /// `<curve>` that is a function's graph is ridden as the function, a

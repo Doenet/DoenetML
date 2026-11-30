@@ -407,7 +407,8 @@ function labelChildren(table: CellsTable, c: number): number[] {
 export function label(table: CellsTable, c: number): string {
     const children = labelChildren(table, c);
     if (children.length) {
-        return table.core.component_text(children[children.length - 1]);
+        const last = children[children.length - 1];
+        return hiddenByHide(table, last) ? "" : labelValue(table, last);
     }
     const attr = table.attr(c, "label");
     if (attr !== null) return attr;
@@ -428,6 +429,36 @@ export function label(table: CellsTable, c: number): string {
         return label(table, parent);
     }
     return "";
+}
+
+/** The text of a `<label>` component, as the current core's label's
+ * `value` joins its children: text as written, a math or math notation
+ * (`<m>`, `<me>`, `<md>`) as its LaTeX between `\\(` and `\\)`, a label
+ * inside as its own, anything else as its text; a hidden one as nothing. */
+export function labelValue(table: CellsTable, c: number): string {
+    const r = new Reads(table, (k) => k, null);
+    return table
+        .children(c)
+        .map((child) => {
+            if ("text" in child) return child.text;
+            const k = child.component;
+            if (hiddenByHide(table, k)) return "";
+            const type = table.componentType(k);
+            if (type === "label") return labelValue(table, k);
+            if (type === "m" || type === "me" || type === "md") {
+                return `\\(${mdLatex(r, k)}\\)`;
+            }
+            if (type === "math") return `\\(${r.mathLatex(k)}\\)`;
+            return table.core.component_text(k);
+        })
+        .join("")
+        .trim();
+}
+
+/** Whether a label's text holds LaTeX, between `\\(` and `\\)`, as the
+ * current core's label's `hasLatex` reads its value. */
+export function labelHasLatex(text: string): boolean {
+    return /\\\(.*\\\)/.test(text);
 }
 
 /** A label made from a name (`labelIsName`), as the current core makes
@@ -459,9 +490,10 @@ function nameAsLabel(table: CellsTable, c: number): string {
  * document text, not state. */
 function inputPresentation(table: CellsTable, c: number) {
     const position = table.attr(c, "labelPosition")?.toLowerCase();
+    const text = label(table, c);
     return {
-        label: label(table, c),
-        labelHasLatex: false,
+        label: text,
+        labelHasLatex: labelHasLatex(text),
         labelPosition: position === "start" ? "start" : "end",
         shortDescription: inputShortDescription(table, c),
     };
@@ -1788,6 +1820,86 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
     },
 };
+
+// Whether a click on a text, a number or an image presses something, as
+// the core says (ADR 0092): the renderer then shows it as clickable and
+// sends its click. Fixed by the build, so it reads no cell.
+for (const type of ["text", "number", "image"]) {
+    const contract = CONTRACTS[type];
+    const props = contract.props;
+    CONTRACTS[type] = {
+        ...contract,
+        props: (r, c, inGraph) => ({
+            ...(props ? props(r, c, inGraph) : {}),
+            clickTarget: r.table.core.click_target(c) as boolean,
+        }),
+    };
+}
+
+/** A field's function (ADR 0092), as the current core's `fDefinitions`
+ * hand it to the renderer: per output, its formula in its variables, the
+ * output it picks of a vector-valued one, and the domain of a function of
+ * one input; none while it has no function. */
+export function fieldDefinitions(r: Reads, c: number): unknown[] {
+    if (!r.bool(c, "haveFunction")) return [];
+    const tree = (name: string) => {
+        const cell = r.table.cell(c, name);
+        if (cell === undefined || Number.isNaN(r.cell(cell))) return null;
+        return JSON.parse(r.table.core.expr_ast(cell));
+    };
+    const formula = tree("expr");
+    const vars = tree("variablesExpr");
+    if (formula === null || vars === null) return [];
+    const variables =
+        Array.isArray(vars) && (vars[0] === "tuple" || vars[0] === "vector")
+            ? vars.slice(1)
+            : [vars];
+    const numInputs = r.num(c, "numInputs");
+    const numOutputs = r.num(c, "numOutputs");
+    const [lo, hi] = [r.num(c, "domainMin"), r.num(c, "domainMax")];
+    const domain =
+        numInputs === 1 && (Number.isFinite(lo) || Number.isFinite(hi))
+            ? [
+                  [
+                      "interval",
+                      ["tuple", lo, hi],
+                      [
+                          "tuple",
+                          r.bool(c, "domainMinClosed"),
+                          r.bool(c, "domainMaxClosed"),
+                      ],
+                  ],
+              ]
+            : null;
+    return Array.from({ length: numOutputs }, (_, component) => ({
+        functionType: "formula",
+        formula,
+        variables,
+        numInputs,
+        numOutputs,
+        domain,
+        component,
+    }));
+}
+
+/** A slope field and a vector field (ADR 0092): their function and their
+ * lattice, drawn only in a graph. */
+const FIELD: Contract = inGraphOnly({
+    props: (r, c) => ({
+        haveFunction: r.bool(c, "haveFunction"),
+        fDefinitions: fieldDefinitions(r, c),
+        dx: r.num(c, "dx"),
+        dy: r.num(c, "dy"),
+        xoffset: r.num(c, "xoffset"),
+        yoffset: r.num(c, "yoffset"),
+        markLength: r.num(c, "markLength"),
+        maxMarks: r.num(c, "maxMarks"),
+        normalize: r.bool(c, "normalize"),
+    }),
+    noChildren: true,
+});
+CONTRACTS.slopeField = FIELD;
+CONTRACTS.vectorField = FIELD;
 
 /** What an image and a video draw their box by (ADR 0078). */
 function mediaLayout(r: Reads, c: number) {

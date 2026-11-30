@@ -565,6 +565,23 @@ impl Core {
         self.doc.function_value(CompIdx::new(idx), x)
     }
 
+    /// The `k`th function a `<curve>` is drawn by, at `x` (ADR 0092): a
+    /// function's graph's, or a parametric curve's coordinate `k`'s;
+    /// `None` when it has none.
+    pub fn curve_function_value(&mut self, idx: u32, k: u32, x: f64) -> Option<f64> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .curve_function_value(CompIdx::new(idx), k as usize, x)
+    }
+
+    /// Whether a click on component `idx` presses something (ADR 0092):
+    /// the current core's `clickTarget`, which a renderer shows.
+    pub fn click_target(&self, idx: u32) -> bool {
+        (idx as usize) < self.doc.n_components() && self.doc.click_target(CompIdx::new(idx))
+    }
+
     /// The function component `idx` is at the expressions the math texts
     /// `xs` write, symbolically (ADR 0081), as the JavaScript math tree in
     /// JSON; `None` when it is no function with a formula.

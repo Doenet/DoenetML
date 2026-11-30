@@ -83,6 +83,8 @@ pub mod boolean_input {
         reads_as: Boolean,
         roles: [ImplicitBooleanInput],
         response: Boolean(value),
+        // In text, its value (`true` or `false`), not its label.
+        text: Boolean(value),
         needs: Label,
         extend_value: Scalar(value),
         default_prop: value,

@@ -404,6 +404,15 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             kind: "request",
             pairs: [[cellOf(t, c, "open"), open ? 1 : 0]],
         }),
+        // The current core's renderer's names for opening and closing it.
+        revealHint: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 1]],
+        }),
+        closeHint: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 0]],
+        }),
     },
     answer: {
         submitAnswer: (_t, c) => ({ kind: "submit", answer: c }),
@@ -467,7 +476,27 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         updateValue: (t, c, args) =>
             RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
     },
+    // A click on or a focus of a text, a number, a label or an image: the
+    // core's action of that name, which a button may wait on (ADR 0092).
+    text: coreActs(["textClicked", "textFocused"]),
+    number: coreActs(["numberClicked", "numberFocused"]),
+    label: coreActs(["labelClicked", "labelFocused"]),
+    image: coreActs(["imageClicked", "imageFocused"]),
 };
+
+/** Renderer actions that are the core's actions of the same names. */
+function coreActs(names: string[]): Record<string, Resolver> {
+    return Object.fromEntries(
+        names.map((action) => [
+            action,
+            (_t: CellsTable, c: number): Effect => ({
+                kind: "act",
+                component: c,
+                action,
+            }),
+        ]),
+    );
+}
 
 /** A value's drag in a graph, as the current core's `moveText`, `moveMath`
  * and `moveNumber`: its anchor, a point (`anchorX`, `anchorY`), for every

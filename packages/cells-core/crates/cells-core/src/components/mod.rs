@@ -376,6 +376,11 @@ component_types! {
     StyleDefinitions => containers::style::style_definitions::DEFINITION,
     /// `<col>`: a tabular's column, presentation only (ADR 0089).
     Col => containers::layout::COL,
+    /// `<slopeField>`: marks of a function's slope over a graph (ADR 0092).
+    SlopeField => geometry::field::DEFINITION,
+    /// `<vectorField>`: arrows of a function's two outputs over a graph
+    /// (ADR 0092).
+    VectorField => geometry::field::VECTOR_FIELD,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

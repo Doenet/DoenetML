@@ -83,6 +83,37 @@ describe("flat DAST", () => {
         ]);
     });
 
+    it("draws a slope field and a vector field from their function's formula (ADR 0092)", async () => {
+        const bridge = await load(`<graph>
+<slopeField name="sf" dx="0.5">y - x</slopeField>
+<vectorField name="vf" normalize>(y, -x)</vectorField>
+</graph>`);
+        const root = bridge.flatDast();
+        const [sf] = byName(root, "slopeField").map((e: any) => e.data.props);
+        expect(sf).toMatchObject({
+            haveFunction: true,
+            dx: 0.5,
+            dy: 1,
+            markLength: 20,
+            normalize: false,
+        });
+        expect(sf.fDefinitions).toEqual([
+            {
+                functionType: "formula",
+                formula: ["+", "y", ["-", "x"]],
+                variables: ["x", "y"],
+                numInputs: 2,
+                numOutputs: 1,
+                domain: null,
+                component: 0,
+            },
+        ]);
+        const [vf] = byName(root, "vectorField").map((e: any) => e.data.props);
+        expect(vf.normalize).toBe(true);
+        expect(vf.markLength).toBe(24);
+        expect(vf.fDefinitions.map((d: any) => d.component)).toEqual([0, 1]);
+    });
+
     it("draws a point list's entries as points, in a graph one by one (ADR 0041)", async () => {
         const bridge = await load(`<point name="P">(9,10)</point>
 <graph><pointList name="pl"><point name="A">(1,2)</point> (3,4) $P</pointList></graph>
@@ -163,8 +194,8 @@ describe("flat DAST", () => {
 
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        expect(props("text")).toEqual([{ value: "hello" }]);
-        expect(props("number")).toEqual([{ text: "3.25" }]);
+        expect(props("text")).toEqual([{ value: "hello", clickTarget: false }]);
+        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
         expect(props("math")).toEqual([
             { latex: "x + 1", renderMode: "inline" },
         ]);

@@ -547,11 +547,36 @@ impl ComponentType {
                 ("parametric", Is(Boolean)),
                 // A function's graph's expression (ADR 0087).
                 ("functionExpr", Is(Math)),
+                // Whether its graph is flipped, the variable its children
+                // take, a parametric curve's second coordinate's function
+                // (ADR 0092).
+                ("flipFunction", Is(Boolean)),
+                ("variableForChild", Is(Math)),
+                ("functionExpr2", Is(Math)),
+                ("variable2", Is(Math)),
+                ("domainMin2", Is(Number)),
+                ("domainMax2", Is(Number)),
+                ("domainMinClosed2", Is(Boolean)),
+                ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
             ],
             PointListEntry => &[],
             ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => &[],
+            // A field's function and lattice (ADR 0092).
+            SlopeField | VectorField => &[
+                ("haveFunction", Is(Boolean)),
+                ("variablesExpr", Code),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xoffset", Is(Number)),
+                ("yoffset", Is(Number)),
+                ("markLength", Is(Number)),
+                ("maxMarks", Is(Integer)),
+                ("normalize", Is(Boolean)),
+            ],
             Function | Derivative => &[
                 // An interpolated function's pieces as one value, for a
                 // reader.
