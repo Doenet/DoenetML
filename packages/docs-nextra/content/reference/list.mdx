@@ -46,11 +46,13 @@ reads this one: those lists take their types from their other items. Nor for
 a reference that is already an error or a warning of its own, such as a
 property that doesn't exist.
 
-A list with no items and no `type` written, such as `<list/>{:dn}`, or one
-holding only such lists, adds no items to a list holding it, so it adds no
-type: beside `<atom>{:dn}`s it is no error. On its own it is a list of maths.
-A list whose `type` is written, such as `<list type="math"/>{:dn}`, is of that
-type even when empty.
+A list with nothing written in it, such as `<list/>{:dn}`,
+`<list type="text"/>{:dn}` or `<mathList/>{:dn}`, or one holding only such
+lists, adds no items to a list holding it, so it adds no type: beside
+`<atom>{:dn}`s it is no error. A `<list>{:dn}` holding only such lists takes
+the type they say (`<list>$t</list>{:dn}` of an empty `<list type="text"/>{:dn}`
+is a list of texts); `<list/>{:dn}` says none, and on its own it is a list of
+maths.
 
 A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
 from: `<list extend="$P.xs"/>{:dn}` is a list of maths and
