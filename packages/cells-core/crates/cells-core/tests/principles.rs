@@ -611,3 +611,26 @@ fn adr_0064_a_math_written_as_a_tuple_is_a_math() {
     assert_eq!(code, "cells-extend-type-mismatch");
     assert!(message.contains("cannot extend a <math>"), "{message}");
 }
+
+/// REF-5, ADR 0076 step 8 in part: a point, a vector and a math convert
+/// among each other, entries to entries, and back: a drag of a point
+/// made of a vector moves the vector.
+#[test]
+fn ref_5_points_vectors_and_maths_convert_entries_to_entries() {
+    let mut doc = load(
+        r#"<graph>
+             <point name="P">(1,2)</point><vector name="vP" extend="$P"/>
+             <vector name="v" tail="(1,1)" displacement="(3,4)"/><point name="Pv" extend="$v"/>
+             <math name="m2">(7,8)</math><vector name="vm" extend="$m2"/>
+           </graph>
+           <math name="mP" extend="$P"/><math name="mv" extend="$v"/>"#,
+    )
+    .unwrap();
+    assert_eq!((v(&doc, "vP", "x"), v(&doc, "vP", "y")), (1.0, 2.0));
+    assert_eq!((v(&doc, "Pv", "x"), v(&doc, "Pv", "y")), (3.0, 4.0));
+    assert_eq!((v(&doc, "vm", "x"), v(&doc, "vm", "y")), (7.0, 8.0));
+    assert_eq!(text(&doc, "mP"), "(1, 2)");
+    assert_eq!(text(&doc, "mv"), "(3, 4)");
+    move_point(&mut doc, "Pv", 9.0, 9.0);
+    assert_eq!((v(&doc, "v", "x"), v(&doc, "v", "y")), (9.0, 9.0));
+}

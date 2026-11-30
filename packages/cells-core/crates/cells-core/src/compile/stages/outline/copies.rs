@@ -245,8 +245,17 @@ impl Outlining<'_> {
             // The same representation is a copy, whatever it is to an
             // author.
             let from = if rt == component_type { rt } else { written };
+            let mut decided = crate::components::types::extend_as(from, component_type, &referent);
+            // A conversion of the math the build cannot make may be one of
+            // the point it holds (`<vector extend="$m"/>`).
+            if decided == ExtendAs::NotBuilt && from != rt {
+                let held = crate::components::types::extend_as(rt, component_type, &referent);
+                if matches!(held, ExtendAs::Prop(_) | ExtendAs::Copy) {
+                    decided = held;
+                }
+            }
             let rt = written;
-            match crate::components::types::extend_as(from, component_type, &referent) {
+            match decided {
                 ExtendAs::Copy => {}
                 ExtendAs::Prop(dp) => {
                     let named = self.rd().prop_named(&self.ar, t, p, dp)?;
