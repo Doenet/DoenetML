@@ -369,7 +369,7 @@ impl Document {
             let end = n_table + shape.width() * shape.list_len(cells.len());
             let entries = &cells[n_table.min(cells.len())..end.min(cells.len())];
             // Commas between the entries, unless the list says not.
-            let separator = match self.attr_text(c, "asList") {
+            let separator = match self.attr_through(c, "asList") {
                 Some(t) if t.trim().eq_ignore_ascii_case("false") => "",
                 _ => ", ",
             };
@@ -523,7 +523,7 @@ impl Document {
             // bridge draws it.
             None if matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
                 && self
-                    .attr_text(c, "asList")
+                    .attr_through(c, "asList")
                     .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false")) =>
             {
                 self.push_group_list_text(c, out)
@@ -606,7 +606,7 @@ impl Document {
                 last_scope = scope;
             }
         }
-        let separator = match self.attr_text(c, "asList") {
+        let separator = match self.attr_through(c, "asList") {
             Some(t) if t.trim().eq_ignore_ascii_case("false") => "",
             _ if block => "",
             _ => ", ",

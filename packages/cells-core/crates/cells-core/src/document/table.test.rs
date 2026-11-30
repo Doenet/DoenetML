@@ -86,6 +86,16 @@ fn a_list_s_entries_show_rounded_by_its_settings_and_their_own() {
     assert_eq!(text(src, "cum"), "1.23, 3.58");
 }
 
+/// `listcomponents.test.ts`: a reference to a list shows it as its
+/// referent's `asList` says.
+#[test]
+fn a_reference_to_a_list_takes_its_as_list() {
+    let src = r#"<cumulativeSum name="c" asList="false">1 2 3</cumulativeSum>
+<numberList name="l" asList="false">4 5</numberList>
+<p name="p">$c $l</p>"#;
+    assert_eq!(text(src, "p"), "136 45");
+}
+
 /// `compositeCommas.test.tsx`: a hidden value list is not in its parent's
 /// text (ADR 0071).
 #[test]

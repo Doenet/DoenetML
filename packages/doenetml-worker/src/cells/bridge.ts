@@ -544,7 +544,7 @@ export class CellsBridge {
      * only with `asList`, and never inside a graph. */
     _isList(k: number, type: string, owner: number): boolean {
         if (CONTRACTS[this.table.componentType(owner)]?.graph) return false;
-        const asList = this.table.attr(k, "asList");
+        const asList = this.table.attrThrough(k, "asList");
         if (asList !== null) return asList.trim().toLowerCase() !== "false";
         return LIST_LIKE.has(type);
     }
