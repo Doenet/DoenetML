@@ -668,11 +668,12 @@ obvious, and none is documented as a rule (D21).
 item 1 as amended). An input written as a tag is an input: it is shown where it is written. So
 it may be a child only of a tag that shows its children: a container (`<p>`, a section,
 `<graph>`, `<answer>`, …) or a composite that shows what it holds (a `<group>`, a case, an
-option, a repeat's template). **Not in a `<label>`** (decided): a label names or describes
-something, often an input, and an input inside one has no meaning, so it is `e0100` too.
-**Proposed, the same for the other tags that name or describe something:** `<title>`,
-`<caption>`, `<shortDescription>`, `<description>`, and a `<choice>` (clicked as a whole, so an
-input inside it would be an interaction inside an interaction). A tag that does not show its children but reads them
+option, a repeat's template). **Not in a `<label>`, `<title>` or `<shortDescription>`**
+(decided): these name something, often an input, in a few words, and an input inside one has no
+meaning, so it is `e0100` too. **Not in a `<choice>`** (decided): a choice is clicked as a whole,
+and an inline `<choiceInput>` couldn't show an input in it. **Allowed in a `<caption>` or a
+`<description>`:** they can hold long rendered content, paragraphs included, where an author may
+want an input; there is no reason to refuse it unless it causes a problem. A tag that does not show its children but reads them
 (a value tag such as `<math>` or `<boolean>`, an operator such as `<sum>`, a `<when>`, a list, a
 `<sort>`, `<shuffle>` or `<collect>`, a list operator such as `<sortIndices>`, `<tally>` or
 `<argMin>`, a graphical object such as `<point>`) may not hold one: it is an error at load,
