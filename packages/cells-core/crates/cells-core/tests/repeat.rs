@@ -476,3 +476,20 @@ fn a_repeats_text_is_one_item_per_iteration() {
     );
     assert_eq!(text("u"), "(1, 1), (1, 2), (2, 2), (1, 3), (2, 3), (3, 3)");
 }
+
+/// A path names a component inside an iteration's component, as the
+/// current core's tests do: `r[2].sq` of an iteration that is a group
+/// holding `sq`.
+#[test]
+fn a_path_names_a_component_inside_an_iteration() {
+    let doc = load(
+        r#"<repeatForSequence from="1" to="4" valueName="i" name="r">
+             <group><number name="sq">$i^2</number></group>
+           </repeatForSequence>"#,
+    )
+    .unwrap();
+    for i in 1..=4 {
+        let k = i.to_string();
+        assert_eq!(val(&doc, &["r", &k, "sq"], "value"), (i * i) as f64);
+    }
+}

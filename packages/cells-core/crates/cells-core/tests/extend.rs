@@ -366,6 +366,85 @@ fn a_copy_of_a_later_container_copy_has_its_clones() {
     }
 }
 
+/// A bare reference to a container element is a copy of it, as an
+/// `extend` of it is: its children are clones of the referent's, which
+/// follow it, and no name reaches them, so the originals' names stay
+/// unambiguous. A reference to a composite stays refused.
+#[test]
+fn a_bare_reference_to_a_container_is_a_copy_of_it() {
+    let doc = load(
+        r#"<p name="p1">values: <number name="n1">1</number> <number name="n2">2</number></p>
+           <section name="s"><p extend="$p1" name="p2"/></section>
+           $p2
+           <p name="q">($p1)</p>
+           $s
+           <mathInput name="mi" prefill="5"/>
+           <number name="m">$n1 + 1</number>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let root = doc.resolve_path("p1").and_then(|c| doc.parent(c)).unwrap();
+    let copies: Vec<_> = doc
+        .children(root)
+        .filter_map(|ch| match ch {
+            cells_core::Child::Component(c) => Some(c),
+            _ => None,
+        })
+        .filter(|&c| doc.name(c).is_none())
+        .collect();
+    let tags: Vec<_> = copies
+        .iter()
+        .map(|&c| doc.component_type(c).tag())
+        .collect();
+    assert_eq!(tags, ["p", "section"]);
+    assert_eq!(doc.rendered_text(copies[0]), "values: 1 2");
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("q").unwrap()),
+        "(values: 1 2)"
+    );
+    assert_eq!(v(&doc, "n1", "value"), 1.0);
+    assert_eq!(v(&doc, "m", "value"), 2.0);
+
+    let err = load(r#"<group name="g"><number>1</number></group> $g"#).unwrap();
+    assert!(
+        err.diagnostics()
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error),
+        "a bare reference to a group stays refused"
+    );
+}
+
+/// A copy of a container holding a container copy keeps that copy's
+/// clones behind its clone's name, as the original copy does: `grp2.P` is
+/// the clone of `g`'s point, not ambiguous with `grp2.g2.P`, while a child
+/// written inside the copy is reached from the outer copy.
+#[test]
+fn a_copy_of_a_container_copy_keeps_its_clones_behind_its_name() {
+    let doc = load(
+        r#"<group name="grp1">
+             <graph name="g"><point name="P" x="1" y="2"/></graph>
+             <graph name="g2" extend="$g"><point name="v" x="4" y="5"/></graph>
+           </group>
+           <group extend="$grp1" name="grp2"/>
+           <point extend="$grp2.P" name="Q"/>"#,
+    )
+    .unwrap();
+    for path in ["P", "g2.P", "grp2.P", "grp2.g2.P", "grp2.g.P", "Q"] {
+        assert_eq!(v(&doc, path, "x"), 1.0, "{path}");
+    }
+    assert_ne!(doc.resolve_path("grp2.P"), doc.resolve_path("grp2.g2.P"));
+    assert_eq!(doc.resolve_path("grp2.P"), doc.resolve_path("grp2.g.P"));
+    for path in ["v", "g2.v", "grp2.v", "grp2.g2.v"] {
+        assert_eq!(v(&doc, path, "x"), 4.0, "{path}");
+    }
+}
+
 /// A cycle of extends with attributes of their own is no cycle of plans:
 /// the state they share is a cycle of values, which the build reports. A
 /// cycle of container copies is an error on a copy in it.

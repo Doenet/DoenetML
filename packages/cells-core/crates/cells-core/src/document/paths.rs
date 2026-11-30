@@ -22,18 +22,17 @@ impl Built {
             };
             if !name.is_empty() {
                 cur = Some(match (cur, iteration.take()) {
-                    (Some(repeat), Some(scope)) => self
-                        .children(repeat)
-                        .filter_map(|ch| match ch {
-                            Child::Component(c)
-                                if self.components.scope[c.index()] == scope
-                                    && self.name(c) == Some(name) =>
-                            {
-                                Some(c)
-                            }
-                            _ => None,
-                        })
-                        .next()?,
+                    // A name of the iteration's, or the one inside it: `r[2].sq`
+                    // of an iteration that is a group holding `sq`.
+                    (Some(repeat), Some(scope)) => {
+                        let iteration = self.iteration(repeat, scope);
+                        match iteration.iter().find(|&&c| self.name(c) == Some(name)) {
+                            Some(&c) => c,
+                            None => iteration
+                                .iter()
+                                .find_map(|&c| self.find_in_scope(Some(c), name))?,
+                        }
+                    }
                     (scope, None) => self.find_in_scope(scope, name)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
                 });
@@ -170,21 +169,54 @@ impl Built {
         scope.is_none()
     }
 
-    /// Whether a synthesized (copied) component lies between `scope` and `c`.
+    /// Whether `c` is inside a copy below `scope`: a component made from
+    /// none written, or a clone in a container copy, which is a copy
+    /// written with `extend` or a clone of one. A clone of an original
+    /// that is no copy is where its original is, and so is a child written
+    /// inside a copy: in a copy of a container holding a container copy,
+    /// the clone of that copy's referent and of its own children are
+    /// reached bare, the clones of its clones through its name.
     fn inside_copy(&self, scope: Option<CompIdx>, c: CompIdx) -> bool {
+        let made = |x: CompIdx| {
+            self.components.dast_node[x.index()] == NodeId::NONE
+                && !self.component_type(x).plays(Role::Root)
+        };
+        let mut below: Option<CompIdx> = None;
         let mut cur = Some(c);
         while let Some(x) = cur {
             if Some(x) == scope {
                 return false;
             }
-            if self.components.dast_node[x.index()] == NodeId::NONE
-                && !self.component_type(x).plays(Role::Root)
-            {
+            if made(x) && self.components.referent(x).is_none() {
                 return true;
             }
+            if below.is_some_and(made) && self.is_copy(x) {
+                return true;
+            }
+            below = Some(x);
             cur = self.parent(x);
         }
         false
+    }
+
+    /// Whether `x` is a copy whose children are its referent's clones: an
+    /// element written as an extend, a copy a bare reference makes, or a
+    /// clone of either. A clone of an original that is no copy, which
+    /// stands inside a copy, is none.
+    fn is_copy(&self, x: CompIdx) -> bool {
+        self.copy_flags(x).0
+    }
+
+    /// Whether `y` is a copy, and whether it is a copy or a clone inside
+    /// one: each read once per ancestor.
+    fn copy_flags(&self, y: CompIdx) -> (bool, bool) {
+        let Some(r) = self.components.referent(y) else {
+            return (false, false);
+        };
+        let written = self.components.dast_node[y.index()] != NodeId::NONE;
+        let parent_in_copy = self.parent(y).is_some_and(|p| self.copy_flags(p).1);
+        let copy = written || !parent_in_copy || self.is_copy(r);
+        (copy, copy || (!written && parent_in_copy))
     }
 
     fn is_descendant(&self, scope: Option<CompIdx>, c: CompIdx) -> bool {
