@@ -23,6 +23,11 @@ component! {
         value: by_planner { text },
     }
     presentation { asList }
+    // A click or a focus: what waits on it acts (ADR 0092).
+    actions {
+        labelClicked: crate::components::geometry::point::nothing [Click],
+        labelFocused: crate::components::geometry::point::nothing [Focus],
+    }
     planner: Plan(plan),
 }
 

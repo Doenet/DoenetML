@@ -232,6 +232,20 @@ impl Document {
         Some(attrs.text(&self.strings, value).to_string())
     }
 
+    /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
+    /// that writes it: a reference is shown as its referent is, unless it
+    /// says otherwise (ADR 0024), as the bridge's `attrThrough`.
+    pub fn attr_through(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
+        let mut k = Some(comp);
+        while let Some(at) = k {
+            if let Some(text) = self.attr_text(at, name) {
+                return Some(text);
+            }
+            k = self.components.referent(at);
+        }
+        None
+    }
+
     /// Every literal attribute of every element (`name` aside), keyed by
     /// DAST node.
     pub fn literal_attrs(&self) -> Vec<(crate::dast::NodeId, Vec<(&str, String)>)> {

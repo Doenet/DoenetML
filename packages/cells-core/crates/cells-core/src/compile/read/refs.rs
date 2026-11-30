@@ -741,6 +741,31 @@ impl<'a> SourceReader<'a> {
                 }
             }
             for expr in d.part_indices(part) {
+                // `$r[2][1]`: the component of an iteration at a literal
+                // place among its components, as the current core indexes
+                // an iteration's replacements.
+                if matches!(at, At::Iteration) {
+                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    let k = index
+                        .constant_value()
+                        .ok_or_else(|| Error::NotIndexable(display.to_string()))?;
+                    let place = usize::try_from(k)
+                        .ok()
+                        .and_then(|k| k.checked_sub(1))
+                        .and_then(|k| {
+                            self.outlined(cur_t)
+                                .children
+                                .iter()
+                                .filter(|c| !matches!(c, Child::Text(_)))
+                                .nth(k)
+                        });
+                    let Some(&Child::Elem(x)) = place else {
+                        return Err(Error::NotIndexable(display.to_string()));
+                    };
+                    steps.push(Step::Elem(x));
+                    at = At::Elem(x);
+                    continue;
+                }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(
@@ -766,7 +791,14 @@ impl<'a> SourceReader<'a> {
                 // `$m[2]`, `$m[1][2]`: an entry of the value a math or a
                 // math input holds, entry then entry, a projection inside
                 // its handle (ADR 0041, decisions 2 and 3).
-                if let Some(hsel) = ek.handle_sel()
+                // A math value (a repeat's item over a math list, ADR
+                // 0041) holds one alike.
+                let hsel = ek.handle_sel().or_else(|| {
+                    ek.plays(Role::MathValue)
+                        .then(|| ek.default_sel())
+                        .flatten()
+                });
+                if let Some(hsel) = hsel
                     && (prop.is_none() || entries.last().is_some_and(EntryIndex::in_handle))
                 {
                     if i + 1 != parts.len() {
@@ -784,6 +816,28 @@ impl<'a> SourceReader<'a> {
                         width: EntryIndex::IN_HANDLE,
                     });
                     prop = Some(RefProp::of(ek, hsel));
+                    continue;
+                }
+                // `$l[k][j]`: an entry inside the value an entry of a value
+                // list holds, a projection inside its handle (ADR 0041,
+                // decisions 2 and 3), as of a math.
+                if let Some(RefProp {
+                    sel: PropSel::At(PropAt::List),
+                    ..
+                }) = prop
+                    && ek.list_width() == 1
+                    && entries
+                        .last()
+                        .is_some_and(|x| x.width == 1 || x.in_handle())
+                {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    entries.push(EntryIndex {
+                        index,
+                        width: EntryIndex::IN_HANDLE,
+                    });
                     continue;
                 }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose

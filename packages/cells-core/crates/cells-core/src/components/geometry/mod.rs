@@ -33,6 +33,8 @@ pub(crate) mod equilibrium_point;
 pub(crate) mod intersection;
 pub(crate) mod over_iterations;
 pub(crate) mod parabola;
+// A slope field and a vector field (ADR 0092).
+pub(crate) mod field;
 
 /// The most vertices of a polygon, and of a rigid one.
 pub use crate::limits::{MAX_RIGID_VERTICES, MAX_VERTICES};

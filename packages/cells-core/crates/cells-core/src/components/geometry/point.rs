@@ -66,8 +66,13 @@ component! {
     planner: Plan(plan),
 }
 
-/// `pointClicked` and `pointFocused`: no request; what waits on it acts.
-fn nothing(_view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
+/// `pointClicked` and `pointFocused`, and any other click or focus (a
+/// text's, a number's, a label's, an image's): no request; what waits on
+/// it acts.
+pub(crate) fn nothing(
+    _view: &crate::document::ActionView<'_>,
+    _args: &[f64],
+) -> Vec<crate::tick::Request> {
     Vec::new()
 }
 
@@ -419,8 +424,8 @@ fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Re
 /// A point riding the graph of what its one `<constrainTo>` names, when
 /// that is a function or a curve given by one (`constrain_target { graph:
 /// expr }`): `x` is what was asked and `y` the expression there (a
-/// function's, held in its domain, ADR 0049). None for any other
-/// constraint.
+/// function's, held in its domain, ADR 0049; the other way round for a
+/// flipped curve's, ADR 0092). None for any other constraint.
 fn ride_graph(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -445,7 +450,12 @@ fn ride_graph(
         }
         _ => return Ok(None),
     };
-    let ConstrainTarget::Graph { expr, function } = ctx.constrain_target(p)? else {
+    let ConstrainTarget::Graph {
+        expr,
+        function,
+        flipped,
+    } = ctx.constrain_target(p)?
+    else {
         return Ok(None);
     };
     if attract {
@@ -475,15 +485,24 @@ fn ride_graph(
     props.extend(crate::components::FUNCTION_PROPS);
     let f = refs(wiring, &props)?;
     let domain = [f[2], f[3], f[4], f[5]];
-    let mut held = vec![raw_x];
+    // Flipped (ADR 0092), the function is of `y`: `y` is what was asked,
+    // held in the domain, and `x` the function there.
+    let (raw, input) = if flipped {
+        (raw_y, at.y)
+    } else {
+        (raw_x, at.x)
+    };
+    let mut held = vec![raw];
     held.extend(domain);
-    let mut eval = vec![at.x];
+    let mut eval = vec![input];
     eval.extend(crate::components::values::curve::one_piece(
         wiring, f[0], f[1], domain,
     ));
-    Ok(Some([
-        Source::vector(VecOp::IntoDomain, held).into(),
-        Wire::computed(OpSpec::Sym(SymKind::EvalFunction), eval),
-        used,
-    ]))
+    let along = Source::vector(VecOp::IntoDomain, held).into();
+    let across = Wire::computed(OpSpec::Sym(SymKind::EvalFunction), eval);
+    Ok(Some(if flipped {
+        [across, along, used]
+    } else {
+        [along, across, used]
+    }))
 }

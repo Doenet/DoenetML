@@ -100,3 +100,15 @@ against the missing value; `<text hide>` likewise.
 - *Done 2026-11-24:* decisions 1 to 3; ADR 0058's open item on a setting
   taken from a sole child (its first part: a reference child; a setting
   of a point or an operator is still open).
+- *Sweep 5, 2026-11-30 (repeats and lists triage):* a list's entries in
+  the core's text round by their display settings, resolved through the
+  entry's row and its referents and then the list it is an entry of, so
+  a list's settings fill in what an authored entry does not write
+  (`Document::entry_list`, the bridge's `settingsChain`); a math value
+  (a row, `$P.x`) shows rounded as the bridge draws it. The value lists
+  declare `hide` as a display setting (decision 3). Left: a reference
+  among a list's children (`<numberList>$s[1]</numberList>`) and a
+  sorted entry do not take their source's settings, since a made row
+  keeps no record of its source; an authored `<math>` in a
+  `<mathList>` is no row (its type is not the row's), so its own
+  settings are not read.

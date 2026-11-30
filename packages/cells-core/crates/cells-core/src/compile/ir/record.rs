@@ -666,6 +666,16 @@ impl Reader<'_> {
                 Error::Unsupported(format!("<{tag}> among the {}", names.join(" or ")))
             })?;
         let record = self.parse_node_record(ar, t, scope, n, component_type)?;
+        // A member is no component, so no reference reaches it by name: the
+        // name the normalizer gives an unnamed element for compatibility
+        // (`_function1`) is accepted, an author's is not (ADR 0092).
+        if let Some(a) = self.dast.attr_peek(n, "name")
+            && let [text] = self.dast.attr_children(a)
+            && self.dast.kind(*text) == NodeKind::Text
+            && self.dast.str(*text).starts_with('_')
+        {
+            self.dast.attr(n, "name");
+        }
         Ok(Member {
             component_type,
             record,

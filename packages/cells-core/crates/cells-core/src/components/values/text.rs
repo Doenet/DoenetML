@@ -20,6 +20,11 @@ component! {
         hide: display,
         ..anchor
     }
+    // A click or a focus: what waits on it acts (ADR 0092).
+    actions {
+        textClicked: crate::components::geometry::point::nothing [Click],
+        textFocused: crate::components::geometry::point::nothing [Focus],
+    }
     children: Value,
     planner: Plan(plan),
 }
