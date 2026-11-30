@@ -194,20 +194,51 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
-    it("a list that may have items, or says its type, adds its type, so a mix of kinds is still e0076", async () => {
+    it("a list that may have items adds its type, so a mix of kinds is still e0076", async () => {
         const { diagnostics } = await load(`
     <number name="n">0</number>
     <list name="e"><sequence length="$n"/></list>
     <list name="m"><math>1</math></list>
-    <list name="t" type="math"/>
-    <mathList name="ml"/>
+    <mathList name="ml">$nothing</mathList>
     <list name="l1"><atom symbol="C"/> $e</list>
     <list name="l2"><atom symbol="C"/> $m</list>
     <list name="l3"><atom symbol="C"/> <math>1</math></list>
-    <list name="l4"><atom symbol="C"/> $t</list>
-    <list name="l5"><atom symbol="C"/> $ml</list>
+    <list name="l4"><atom symbol="C"/> $ml</list>
     `);
-        expect(codes(diagnostics.errors)).eqls(Array(5).fill("doenet-e0076"));
+        expect(codes(diagnostics.errors)).eqls(Array(4).fill("doenet-e0076"));
+        // a reference that names nothing is a blank entry, not nothing
+        expect(codes(diagnostics.warnings)).eqls(["doenet-w0104"]);
+    });
+
+    it("an empty list that says its type adds no items, and gives its type only where nothing else does", async () => {
+        const { textOf, typeOf, diagnostics } = await load(`
+    <textList name="tl"/>
+    <list name="t" type="math"/>
+    <mathList name="ml"/>
+    <p name="p1"><list name="l1"><atom symbol="C"/> $t</list></p>
+    <p name="p2"><list name="l2"><atom symbol="C"/> $ml <numberList/></list></p>
+    <p name="p3"><sort name="so" sortByProp="atomicNumber"><atom symbol="O"/><textList/><atom symbol="C"/></sort></p>
+    <p name="p4"><list name="l4" type="math">$tl 1</list></p>
+    <p name="p5"><list name="l5">$tl</list></p>
+    <p name="p6"><list name="l6">a b $tl</list></p>
+    <p name="p7"><list name="l7"><list name="inner">$tl</list> <atom symbol="N"/></list></p>
+    <repeat name="r" for="$tl" valueName="v"><text>$v</text></repeat>
+    `);
+        expect(await typeOf("l1")).eq("list");
+        expect(await textOf("p1")).eq("C");
+        expect(await typeOf("l2")).eq("list");
+        expect(await textOf("p3")).eq("C, O");
+        expect(await typeOf("l4")).eq("mathList");
+        expect(await textOf("p4")).eq("1");
+        // alone, or beside text, a list of the type it says
+        expect(await typeOf("l5")).eq("textList");
+        expect(await typeOf("l6")).eq("textList");
+        expect(await textOf("p6")).eq("a, b");
+        expect(await typeOf("inner")).eq("textList");
+        expect(await typeOf("l7")).eq("list");
+        expect(await textOf("p7")).eq("N");
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
     });
 
     it("a name the branches declare with different tags gives only e0094", async () => {
@@ -215,6 +246,7 @@ describe("list type diagnostics @group3", async () => {
     <booleanInput name="b"/>
     <conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent>
     <select name="s"><option><math name="y">1</math></option><option><text name="y">a</text></option></select>
+    <conditionalContent name="c3"><case condition="$b"><repeat name="w" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="w" numToSelect="2"><option><text>c</text></option><option><text>d</text></option></select></else></conditionalContent>
     `;
         for (const list of [
             `<list>$cc.x</list>`,
@@ -223,6 +255,13 @@ describe("list type diagnostics @group3", async () => {
             `<list type="text">$cc.x</list>`,
             `<list><list>$cc.x</list> 2</list>`,
             `<list>$s.y</list>`,
+            // the tag, as the bare form (D74 item 4)
+            `<list extend="$cc.x"/>`,
+            `<list copy="$cc.x"/>`,
+            `<list extend="$s.y"/>`,
+            // collections of different tags whose items differ too
+            `<list>$c3.w</list>`,
+            `<list extend="$c3.w"/>`,
         ]) {
             const { diagnostics } = await load(
                 `${branches}<p name="p">${list}</p>`,

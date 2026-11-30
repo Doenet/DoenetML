@@ -23,9 +23,13 @@
  * A `<slider>` or `<choiceInput>` in a list, or named by one, is read with
  * the type of its value, decided here as the pass after the sugar decides
  * it (`propertyTypesAtLoad.ts`, TYPE-1), once the lists it holds are
- * decided. A list the DoenetML proves empty (`<list/>`) adds no items, so no
- * type, to a list holding it (COLL-4, `reorderedItemsAtLoad.ts`); on its own
- * it is a list of maths.
+ * decided. A list the DoenetML proves empty (`<list/>`, `<textList/>`) adds
+ * no items, so no type, to a list holding it (COLL-4, `reorderedItemsAtLoad.ts`).
+ * A list holding only such lists and text takes the type they say
+ * (`<list>$tl</list>`), or, with none said (`<list/>`), is a list of maths.
+ * (The pass may not yet read an input whose value the sugar decides: a
+ * `<choiceInput>` holding a response of an `<answer>` whose input the sugar
+ * makes is unread here, with `doenet-w0213`.)
  *
  * A `<list>` made with `extend` or `copy` (`<list extend="$P.xs"/>`) holds
  * what it is made from as a child (`convertRefsToCopies`), so takes its
@@ -384,7 +388,15 @@ export function decideListTypesAtLoad({
                 const named = namedInEveryBranch(owner, path[0].name);
                 if (named && declaredWithDifferentTags(named, seen)) {
                     // its own error, `doenet-e0094`, after the sugar: it
-                    // gives no items here (one cause, one diagnostic)
+                    // gives no items here (one cause, one diagnostic). On
+                    // a tag filling the list (`<list extend="$cc.x"/>`),
+                    // marked for `typeChangeAtLoad.ts` to give it there.
+                    if (child.doenetAttributes?.forList !== undefined) {
+                        child.doenetAttributes = {
+                            ...child.doenetAttributes,
+                            branchTypesDiffer: true,
+                        };
+                    }
                     return { items: [], unknown: true, ownError: true };
                 }
                 if (named) {
@@ -479,9 +491,11 @@ export function decideListTypesAtLoad({
         const found = components.map((component) =>
             reader.itemsOf(component, seen),
         );
+        const emptyOf = found.flatMap(({ emptyOf }) => emptyOf ?? []);
         return {
             items: found.flatMap(({ items }) => items),
             unknown: found.some(({ unknown }) => unknown),
+            ...(emptyOf.length > 0 ? { emptyOf } : {}),
         };
     }
 
@@ -1003,6 +1017,25 @@ export function decideListTypesAtLoad({
                 ) {
                     return waits;
                 }
+                // Items only of typed lists proven empty (`$tl` of an empty
+                // `<textList>`): the type they say, as the list is when used
+                // alone.
+                const onlyEmpty = reader.emptyTag({
+                    items: [],
+                    // (an item whose type isn't known may be of another)
+                    unknown: childItems.some(
+                        ({ items, unknown, ownError }) =>
+                            (unknown && !ownError) || items.length > 0,
+                    ),
+                    emptyOf: childItems.flatMap(({ emptyOf }) => emptyOf ?? []),
+                });
+                const emptyType =
+                    onlyEmpty === undefined
+                        ? undefined
+                        : listTypeOf(
+                              reader.typeOf({ kind: "one", tag: onlyEmpty })!,
+                              [onlyEmpty],
+                          );
                 // text alone is math, and so is a list whose items the load
                 // can't read, which it warns of. Not of an item that is its
                 // own diagnostic: an `_error`, a reference to a property
@@ -1012,7 +1045,7 @@ export function decideListTypesAtLoad({
                 // list being decided, its type decided from its own items
                 // (a list reading its own entry, `$l[1]`, or two reading
                 // each other's).
-                type = "math";
+                type = emptyType ?? "math";
                 // (a function call, `$$f(2)`, is an `<evaluate>`, whose
                 // value is a math, so is known)
                 const unread = childItems.find(

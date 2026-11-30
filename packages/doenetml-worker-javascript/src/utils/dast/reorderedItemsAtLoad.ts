@@ -111,12 +111,35 @@ type Item =
 /**
  * The items found, and whether there may be others not known. For the items
  * of a repeat's `for` (`forItemsOf`), `placesKnown`: how many of the first
- * items are known to be in their place as the document runs.
+ * items are known to be in their place as the document runs. `emptyOf`: the
+ * entry tags of the typed lists among them the DoenetML proves empty
+ * (`<textList/>`), which add no items, so no type beside others (COLL-4),
+ * but give the type where nothing else does (`<repeat for="$tl">`).
  */
-type Items = { items: Item[]; unknown: boolean; placesKnown?: number };
+type Items = {
+    items: Item[];
+    unknown: boolean;
+    placesKnown?: number;
+    emptyOf?: string[];
+};
 
 const NONE: Items = { items: [], unknown: false };
 const UNKNOWN: Items = { items: [], unknown: true };
+
+/**
+ * The lists an author fills with what is written in them, so that one with
+ * nothing written is empty (others, a `<sequence>`, a `<sampleRandomNumbers>`,
+ * make their entries from their attributes).
+ */
+const AUTHORED_LISTS = new Set([
+    "mathList",
+    "numberList",
+    "textList",
+    "booleanList",
+    "intervalList",
+    "pointList",
+    "vectorList",
+]);
 
 /** The composites that reorder their items, which are flattened. */
 const REORDERED = new Set(["sort", "shuffle"]);
@@ -214,6 +237,26 @@ export function itemReader({
     function merge(into: Items, more: Items) {
         into.items.push(...more.items);
         into.unknown ||= more.unknown;
+        if (more.emptyOf?.length) {
+            into.emptyOf = [...(into.emptyOf ?? []), ...more.emptyOf];
+        }
+    }
+
+    /**
+     * The tag `found` gives a type by where it has no items: the entry tag
+     * its typed empty lists share (`emptyOf`), if they share one type, and
+     * nothing else may be there.
+     */
+    function emptyTag(found: Items): string | undefined {
+        if (found.unknown || found.items.length > 0 || !found.emptyOf?.length) {
+            return undefined;
+        }
+        const keys = new Set(
+            found.emptyOf.map((tag) => typeOf({ kind: "one", tag })),
+        );
+        return keys.size === 1 && !keys.has(undefined)
+            ? found.emptyOf[0]
+            : undefined;
     }
 
     /** The items `children`, written in a collection, are together. */
@@ -328,12 +371,55 @@ export function itemReader({
      * Whether `component` is a `<list>` with no `type` that the DoenetML
      * proves empty (`<list/>`, or one holding only such lists), as
      * `listTypesAtLoad.ts` marks it (`doenetAttributes.emptyWithNoType`): it
-     * holds no items and says no type, so it adds no type (COLL-4). A list
-     * holding a `<sequence>`, a reference or a `<repeat>`, of any length, is
-     * not; nor is a typed list, whose tag or `type` says its type.
+     * holds no items and says no type, so it adds no type (COLL-4).
      */
-    function isProvenEmptyList(component: SerializedComponent): boolean {
+    function isEmptyWithNoType(component: SerializedComponent): boolean {
         return component.doenetAttributes?.emptyWithNoType === true;
+    }
+
+    /**
+     * Whether `component` is a list the DoenetML proves empty: one with no
+     * `type` so marked (`isEmptyWithNoType`), or a list an author fills
+     * (`AUTHORED_LISTS`, `<list type="text">` once typed) holding only
+     * blank text and such lists, or references naming one. A list holding
+     * a `<sequence>`, a `<repeat>` or a reference to anything else (one
+     * that names nothing is a blank entry), of any length, is not.
+     */
+    function isProvenEmptyList(
+        component: SerializedComponent,
+        seen: Set<number>,
+    ): boolean {
+        if (isEmptyWithNoType(component)) {
+            return true;
+        }
+        if (
+            !AUTHORED_LISTS.has(component.componentType) ||
+            component.extending !== undefined ||
+            seen.has(component.componentIdx)
+        ) {
+            return false;
+        }
+        seen = new Set(seen).add(component.componentIdx);
+        return (component.children ?? []).every((child) => {
+            if (typeof child === "string") {
+                return child.trim() === "";
+            }
+            let target: SerializedComponent | undefined = child;
+            if (child.componentType === "_copy") {
+                const ref: any =
+                    child.extending &&
+                    child.attributes?._createComponentOfType === undefined &&
+                    !hasOwnChildren(child)
+                        ? unwrapSource(child.extending as any)
+                        : undefined;
+                target =
+                    ref && ref.nodeIdx >= 0 && !ref.unresolvedPath?.length
+                        ? (componentsByIdx.get(ref.nodeIdx) ??
+                          copiesByCreatedIdx.get(ref.nodeIdx))
+                        : undefined;
+            }
+            return target !== undefined && isProvenEmptyList(target, seen);
+        });
     }
 
     /** The items `component`, written in a collection, is. */
@@ -457,11 +543,16 @@ export function itemReader({
         }
         if (allClasses[type]?.listEntryComponentType !== undefined) {
             // a list, flattened into its entries; one the DoenetML proves
-            // empty adds none, so adds no type (COLL-4)
-            if (isProvenEmptyList(component)) {
+            // empty adds none, so adds no type beside others (COLL-4), and
+            // gives the type it says only where nothing else does
+            // (`emptyOf`)
+            if (isEmptyWithNoType(component)) {
                 return NONE;
             }
             const tag = entryTag(component);
+            if (tag !== undefined && isProvenEmptyList(component, new Set())) {
+                return { items: [], unknown: false, emptyOf: [tag] };
+            }
             return tag === undefined
                 ? UNKNOWN
                 : { items: [{ kind: "one", tag }], unknown: false };
@@ -871,8 +962,15 @@ export function itemReader({
      */
     function repeatValueType(repeat: SerializedComponent): string | undefined {
         const found = forItemsOf(repeat);
+        if (!found) {
+            return undefined;
+        }
+        // only typed lists proven empty (`<textList/>`): their type
+        const onlyEmpty = emptyTag(found);
+        if (onlyEmpty !== undefined) {
+            return onlyEmpty;
+        }
         if (
-            !found ||
             found.unknown ||
             found.items.length === 0 ||
             repeatForError(repeat) !== undefined
@@ -907,7 +1005,11 @@ export function itemReader({
      * `<tally>` or `<markers>` reads each component a wrapper holds.
      */
     function eachComponent(items: Items, seen: Set<number>): Items {
-        const result: Items = { items: [], unknown: items.unknown };
+        const result: Items = {
+            items: [],
+            unknown: items.unknown,
+            ...(items.emptyOf ? { emptyOf: items.emptyOf } : {}),
+        };
         for (const item of items.items) {
             if (item.kind === "one") {
                 result.items.push(item);
@@ -925,6 +1027,7 @@ export function itemReader({
         itemsOf,
         itemsOfChildren,
         eachComponent,
+        emptyTag,
         typeOf,
         isOf,
         inherits,
