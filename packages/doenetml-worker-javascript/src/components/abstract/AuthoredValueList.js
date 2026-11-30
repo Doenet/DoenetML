@@ -839,10 +839,18 @@ export default class AuthoredValueList extends ValueListComponent {
                 // the items of that list as the coordinates: the brackets
                 // make a tuple of them, as `(7, 8)` is. Only then is the
                 // child's value read, as there is no other entry to place.
-                // Each of several coordinates is one, whatever its value.
+                // Each of several coordinates is one, whatever its value,
+                // except a coordinate that is one list and nothing else
+                // (`$l`, `<sequence/>`; `listContent` of the `<math>`),
+                // which is its items, counted without their values (D79):
+                // `<point>($l, 7)</point>` is `(1, 2, 7)` for `l` of `1 2`
+                // and `(7)` for `l` empty (D82).
                 const component = this.svComponent;
+                const coordinateChildren = Boolean(
+                    component?.doenetAttributes?.coordinateChildren,
+                );
                 const spreadsOnlyChild =
-                    Boolean(component?.doenetAttributes?.coordinateChildren) &&
+                    coordinateChildren &&
                     (component.definingChildren ?? []).filter(
                         (child) =>
                             typeof child !== "string" || child.trim() !== "",
@@ -855,9 +863,11 @@ export default class AuthoredValueList extends ValueListComponent {
                     children: {
                         dependencyType: "child",
                         childGroups,
-                        variableNames: spreadsOnlyChild
-                            ? ["referentInfo", "value"]
-                            : ["referentInfo"],
+                        variableNames: [
+                            "referentInfo",
+                            ...(coordinateChildren ? ["listContent"] : []),
+                            ...(spreadsOnlyChild ? ["value"] : []),
+                        ],
                         variablesOptional: true,
                         skipComponentIndices: true,
                     },
@@ -911,6 +921,8 @@ export default class AuthoredValueList extends ValueListComponent {
 
                 let pieceInd = 0;
                 let componentInd = 0;
+                // the lists with no items among coordinates (`listContent`)
+                const emptyLists = [];
                 const splittingOf = stringSplittings(
                     dependencyValues,
                     children,
@@ -962,13 +974,18 @@ export default class AuthoredValueList extends ValueListComponent {
                         entryStructure.push({ ...source, missing: true });
                     } else {
                         const value = child.stateValues?.value;
-                        const nComponents =
-                            dependencyValues.spreadsOnlyChild &&
-                            children.length === 1 &&
-                            child.listEntryIndex === undefined &&
-                            isMathList(value)
-                                ? value.tree.length - 1
-                                : 1;
+                        const listContent = child.stateValues?.listContent;
+                        if (listContent) {
+                            emptyLists.push(...listContent.emptyLists);
+                        }
+                        const nComponents = listContent
+                            ? listContent.numItems
+                            : dependencyValues.spreadsOnlyChild &&
+                                children.length === 1 &&
+                                child.listEntryIndex === undefined &&
+                                isMathList(value)
+                              ? value.tree.length - 1
+                              : 1;
                         if (nComponents !== 1) {
                             for (let i = 0; i < nComponents; i++) {
                                 entryStructure.push({
@@ -982,6 +999,32 @@ export default class AuthoredValueList extends ValueListComponent {
                         }
                     }
                     componentInd++;
+                }
+
+                // decided again each time, so withdrawn once a list has items
+                const conditionDiagnostics = [];
+                if (emptyLists.length > 0 && entryStructure.length === 0) {
+                    // Coordinates in brackets that are all lists with no
+                    // items: the brackets hold nothing, which is a blank,
+                    // as `<math>($l)</math>` is (D82). One blank coordinate,
+                    // and an info at each list.
+                    entryStructure.push({ componentInd: 0, missing: true });
+                    for (const {
+                        position,
+                        sourceDoc,
+                        reference,
+                    } of emptyLists) {
+                        conditionDiagnostics.push(
+                            codedDiagnostic({
+                                type: "info",
+                                code: "doenet-i0064",
+                                args: reference
+                                    ? { hasReference: "yes", reference }
+                                    : { hasReference: "no" },
+                                ...(position ? { position, sourceDoc } : {}),
+                            }),
+                        );
+                    }
                 }
 
                 if (children.length === 0 && dependencyValues.shadow !== null) {
@@ -1026,6 +1069,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     setValue: { entryStructure },
                     checkForActualChange: { entryStructure: true },
                     sendDiagnostics,
+                    conditionDiagnostics,
                 };
             },
         };
@@ -1106,6 +1150,14 @@ export default class AuthoredValueList extends ValueListComponent {
                                 dependencyType: "child",
                                 childGroups: componentGroups,
                                 variableNames: ["value"],
+                                // an item of a coordinate that is one list
+                                // (`listContent`) is that list's entry
+                                ...(source.component === undefined
+                                    ? {}
+                                    : {
+                                          variableNames: ["value", "listItems"],
+                                          variablesOptional: true,
+                                      }),
                                 ...entryChildIndices(source),
                             },
                         };
@@ -1135,9 +1187,12 @@ export default class AuthoredValueList extends ValueListComponent {
                         ? undefined
                         : source?.component === undefined
                           ? sourceValue
-                          : isMathList(sourceValue)
-                            ? sourceValue.get_component(source.component)
-                            : undefined;
+                          : componentOfSource({
+                                source,
+                                sourceValue,
+                                dependencyValues:
+                                    dependencyValuesByKey[arrayKey],
+                            });
                     entries[arrayKey] =
                         entries[arrayKey] === undefined
                             ? blankValue(kind)
@@ -1198,10 +1253,15 @@ export default class AuthoredValueList extends ValueListComponent {
                                     globalDependencyValues.compositeTextPieceWrites,
                                 entryType,
                             });
+                            const listItems =
+                                dependencyValuesByKey[arrayKey]?.child?.[0]
+                                    ?.stateValues.listItems;
                             items = workspace.itemsOfSources[sourceKey] =
-                                current.tree
-                                    .slice(1)
-                                    .map((tree) => me.fromAst(tree));
+                                listItems?.length === source.nComponents
+                                    ? [...listItems]
+                                    : current.tree
+                                          .slice(1)
+                                          .map((tree) => me.fromAst(tree));
                         }
                         items[source.component] =
                             convertValueToMathExpression(value);
@@ -2351,6 +2411,22 @@ export function isMathList(value) {
         Array.isArray(value.tree) &&
         value.tree[0] === "list"
     );
+}
+
+/**
+ * Item `source.component` of a source that gives several entries: entry
+ * `component` of the list that a coordinate is (`listItems`), whose own value
+ * may be a list (`1, 2`) that the math's value merges with the others, or else
+ * item `component` of the source's value, a list.
+ */
+function componentOfSource({ source, sourceValue, dependencyValues }) {
+    const listItems = dependencyValues?.child?.[0]?.stateValues.listItems;
+    if (listItems?.length === source.nComponents) {
+        return listItems[source.component];
+    }
+    return isMathList(sourceValue)
+        ? sourceValue.get_component(source.component)
+        : undefined;
 }
 
 /**

@@ -416,7 +416,12 @@ export default class Point extends GraphicalComponent {
                                         : undefined,
                                     children: x,
                                     attributes: {},
-                                    doenetAttributes: {},
+                                    // its content is written between the
+                                    // brackets and commas
+                                    // (`listIsWrittenInBrackets`)
+                                    doenetAttributes: {
+                                        writtenInBrackets: true,
+                                    },
                                     state: {},
                                 })),
                                 skipSugar: true,

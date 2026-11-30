@@ -31,6 +31,7 @@ import {
     roundForDisplay,
     mergeListsIfNeeded,
     superSubscriptsToUnicode,
+    withoutEmptyLists,
 } from "../math";
 import { buildNumberDisplayParameters } from "../numberDisplay";
 import { createInputStringFromChildren } from "../parseMath";
@@ -164,6 +165,17 @@ export function mathValueFromCodes({
             subsMapping[codePre + ind] = codeValue;
         }
         value = value.substitute(subsMapping);
+    }
+
+    // A child that is a list with no entries has the value `["list"]` and
+    // gives no items to the brackets around it (D82). Taken out before the
+    // lists are merged into the containers around them, which would leave
+    // `($l, 7)` of an empty `l` a tuple of one.
+    // (`tree` is read once: it can be a new object at each read)
+    const original = value.tree;
+    const tree = withoutEmptyLists(original);
+    if (tree !== original) {
+        value = me.fromAst(tree);
     }
 
     return mergeListsIfNeeded(value);
