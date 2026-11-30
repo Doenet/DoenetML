@@ -115,13 +115,20 @@ A list in brackets in a `<math>{:dn}` is its items written there:
 `<math>($l)</math>{:dn}` is a tuple of the items, `[$l]` an array and `{$l}`
 a set, and `($l, 7)` and `{$l, 7}` add `7` after them. For
 `<list name="l">3 1 3</list>{:dn}`, `{$l}` is what `<math>{3, 1, 3}</math>{:dn}`
-is. A list of one item gives that item, as brackets around one value only
-group it: `($l)` is `5` for `<list name="l">5</list>{:dn}`. A list with no
+is. Brackets around one value only group it, so a list of one item gives
+that item: `($l)` and `[$l]` are `5` for `<list name="l">5</list>{:dn}`, as
+`(5)` is, and so is `($l, $e)` for an empty `e`. A list with no
 items gives none: `{$l}` is the empty set `{}`, `($l, 7)` is `7` and
 `{$l, 7}` is `{7}`. There is no empty tuple or array, so `($l)` and `[$l]` of
 an empty list are a blank, with an info saying the list is empty. The same
 holds for a list written in the brackets rather than referenced:
 `<math>{<sequence length="$n"/>}</math>{:dn}` is `{}` when `n` is `0`.
+
+A point's or vector's coordinates written in brackets take a list's items as
+coordinates the same way: `<point>($l, 7)</point>{:dn}` is the point
+`(1, 2, 7)` for `<list name="l">1 2</list>{:dn}`, and `(7)` when `l` is empty.
+Brackets holding only empty lists, as `<point>($l)</point>{:dn}`, give a blank
+point, with the same info.
 
 When a list with no `type` is read as maths, two hints may be given: a list
 whose entries are words, such as `<list>red, green, blue</list>{:dn}`, which

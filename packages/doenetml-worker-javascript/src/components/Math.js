@@ -447,6 +447,88 @@ export default class MathComponent extends InlineComponent {
             },
         };
 
+        // Whether the math is one list and nothing else (`$l`,
+        // `<sequence/>`), and if so how many items it has, read from the
+        // children as the child dependency presents them (one child per
+        // entry of the list, or one blank child marked `emptyList` for a
+        // list with none), not from their values (D79). A list of
+        // coordinates (`coordinateChildren` in `AuthoredValueList`) takes
+        // the items of such a coordinate as coordinates (D82): `($l, 7)` is
+        // the point `(1, 2, 7)` for `l` of `1 2`. `null` for any other math.
+        // (Only for a class with the children it reads: not, for instance,
+        // a `<matrix>`.)
+        const childGroupNames = this.returnChildGroups().map(
+            (childGroup) => childGroup.group,
+        );
+        if (
+            childGroupNames.includes("strings") &&
+            childGroupNames.includes("maths")
+        ) {
+            // Only a math written as one component (white space aside) can
+            // be one list: its children are read only then, as reading them
+            // expands every reference among them, which a point's
+            // coordinates must not do for `($n, $n $Q.x)` where `Q` reads
+            // this point.
+            const childrenIfOneComponent = (variableNames) =>
+                function returnDependencies() {
+                    const definingChildren =
+                        this.svComponent?.definingChildren ?? [];
+                    const written = definingChildren.filter(
+                        (child) =>
+                            typeof child !== "string" || child.trim() !== "",
+                    );
+                    if (
+                        written.length !== 1 ||
+                        typeof written[0] === "string"
+                    ) {
+                        return {};
+                    }
+                    return {
+                        stringMathChildren: {
+                            dependencyType: "child",
+                            childGroups: ["strings", "maths"],
+                            ...(variableNames ? { variableNames } : {}),
+                        },
+                    };
+                };
+            stateVariableDefinitions.listContent = {
+                returnDependencies: childrenIfOneComponent(),
+                definition({ dependencyValues }) {
+                    const entries = entriesOfOneList(
+                        dependencyValues.stringMathChildren,
+                    );
+                    return {
+                        setValue: {
+                            listContent: entries && {
+                                numItems: entries.items.length,
+                                emptyLists: entries.emptyLists,
+                            },
+                        },
+                    };
+                },
+            };
+            // The value of each item `listContent` counts, read only for an
+            // item placed by it (a coordinate), as a math's own value merges
+            // an item whose value is itself a list (`1, 2`) into the others.
+            stateVariableDefinitions.listItems = {
+                returnDependencies: childrenIfOneComponent(["value"]),
+                definition({ dependencyValues }) {
+                    const entries = entriesOfOneList(
+                        dependencyValues.stringMathChildren,
+                    );
+                    return {
+                        setValue: {
+                            listItems: entries
+                                ? entries.items.map(
+                                      (child) => child.stateValues.value,
+                                  )
+                                : null,
+                        },
+                    };
+                },
+            };
+        }
+
         stateVariableDefinitions.mathChildrenFunctionSymbols = {
             returnDependencies: () => ({
                 referencesAreFunctionSymbols: {
@@ -1561,4 +1643,41 @@ async function invertMath({
         success: true,
         instructions,
     };
+}
+
+/**
+ * The entries of one list that are all of `children` (white space aside),
+ * as the child dependency presents them (one child per entry of the list, or
+ * one blank child marked `emptyList` for a list with none): the entries
+ * (`items`) and the empty lists' marks; `null` for any other children.
+ */
+function entriesOfOneList(children) {
+    if (!children) {
+        return null;
+    }
+    let listIdx;
+    const items = [];
+    const emptyLists = [];
+    for (const child of children) {
+        if (typeof child === "string") {
+            if (child.trim() === "") {
+                continue;
+            }
+            return null;
+        }
+        if (
+            (child.listEntryIndex === undefined && !child.emptyList) ||
+            child.componentIdx === undefined ||
+            (listIdx !== undefined && listIdx !== child.componentIdx)
+        ) {
+            return null;
+        }
+        listIdx = child.componentIdx;
+        if (child.emptyList) {
+            emptyLists.push(child.emptyList);
+        } else {
+            items.push(child);
+        }
+    }
+    return listIdx === undefined ? null : { items, emptyLists };
 }
