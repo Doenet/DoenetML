@@ -2141,6 +2141,15 @@ impl VecOp {
     /// `n_out()` values; every output is missing when an input is and the
     /// operator is strict in it ([`VecOp::strict_in_missing`]).
     pub fn eval(&self, inp: &[f64], out: &mut [f64]) {
+        // At distance zero a slope's two points coincide whatever the
+        // slope, a missing one too (two points dragged onto each other).
+        if *self == VecOp::PolarSlope
+            && inp[3] == 0.0
+            && !inp[..2].iter().any(|&x| crate::program::is_missing(x))
+        {
+            out[..2].copy_from_slice(&inp[..2]);
+            return;
+        }
         if self.strict_in_missing() && inp.iter().any(|&x| crate::program::is_missing(x)) {
             out.fill(crate::program::MISSING);
             return;

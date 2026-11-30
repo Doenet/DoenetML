@@ -86,3 +86,20 @@ fn a_whole_drag_keeps_two_vertices_together_against_a_constraint() {
     assert_close!(got[1].0, 0.);
     assert_close!(got[1].1, 1.);
 }
+
+/// A line through a point with a slope, its second point dragged onto the
+/// first: the slope is undefined and the points coincide, as the current
+/// core has them, not missing.
+#[test]
+fn a_slope_line_dragged_to_one_point_keeps_its_points() {
+    let mut doc = load(
+        r#"<graph><line name="l" through="$p" slope="$m"/></graph>
+           <point name="p">(1,7)</point><mathInput name="m" prefill="1"/>"#,
+    )
+    .unwrap();
+    move_points(&mut doc, "l", &[("x2", "y2")], &[(1., 12.)]);
+    assert_eq!(v(&doc, "l", "slope"), f64::INFINITY);
+    move_points(&mut doc, "l", &[("x2", "y2")], &[(1., 7.)]);
+    assert_eq!((v(&doc, "l", "x2"), v(&doc, "l", "y2")), (1., 7.));
+    assert!(v(&doc, "l", "slope").is_nan());
+}
