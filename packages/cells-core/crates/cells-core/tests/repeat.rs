@@ -476,3 +476,39 @@ fn a_repeats_text_is_one_item_per_iteration() {
     );
     assert_eq!(text("u"), "(1, 1), (1, 2), (2, 2), (1, 3), (2, 3), (3, 3)");
 }
+
+/// A repeat built as an error has no iterations: a path into one names
+/// nothing, not a component of its first (`repeat.test.ts`, "isResponse").
+#[test]
+fn a_path_into_a_repeat_built_as_an_error_names_nothing() {
+    let doc = load(
+        r#"<sequence name="s" length="2"/>
+        <repeat unknownAttribute valueName="v" for="$s" name="r"><p name="p">hi $v</p></repeat>
+        <repeat valueName="v" for="$s" name="r2"><p name="p">hi $v</p></repeat>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.resolve_path("r[1].p"), None);
+    assert_eq!(doc.resolve_path("r[2].p"), None);
+    let p = doc.resolve_path("r2[2].p").unwrap();
+    assert_eq!(doc.rendered_text(p), "hi 2");
+}
+
+/// `<repeat for>` over a `<repeatForSequence>` with a body of its own is a
+/// repeat over its iterations to the current core (`repeat.test.ts`), not
+/// over the numbers it counts: refused, as a repeat over a repeat is. Over
+/// a structural `<sequence>` it reads the numbers.
+#[test]
+fn a_repeat_over_a_repeat_with_a_body_is_refused() {
+    let (code, m) = load_error(
+        r#"<mathList name="m">11 22 33 44</mathList>
+        <repeatForSequence from="2" to="3" valueName="i" name="rounded"><round>$m[$i]</round></repeatForSequence>
+        <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>"#,
+    );
+    assert_eq!(code, "cells-unsupported", "{m}");
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><sequence name="s" from="2" to="$n"/>
+        <p name="p"><repeat for="$s" valueName="i">$i</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2, 3");
+}

@@ -81,6 +81,9 @@ impl Built {
                     {
                         return None;
                     }
+                    // An element built as an error (a boxed repeat) has no
+                    // iterations or entries to index.
+                    ct if ct.plays(Role::Refused) => return None,
                     _ => {
                         cur = self
                             .children(c)
