@@ -1965,6 +1965,8 @@ export const OMITTED = new Set([
     // `<xLabel>` and `<yLabel>`: the prototype's graph draws no axis
     // labels.
     "xLabel",
+    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
+    "col",
     // What style numbers mean, settled at load (ADR 0084).
     "styleDefinition",
     "styleDefinitions",
