@@ -101,17 +101,26 @@ fn a_request_through_a_function_is_dropped() {
     assert_eq!(v(&doc, "t", "value"), 1.0);
 }
 
+/// A call over numbers is a number, as `$n + 1` is (ADR 0043, ADR
+/// 0089): lowered, and it follows its argument. A constant call is no
+/// number as written, kept as written; a call over a symbol is symbolic.
 #[test]
-fn a_math_keeps_a_call_as_written_and_evaluates_it() {
-    let doc = load(
-        r#"<number name="t">1</number>
+fn a_math_lowers_a_call_over_numbers_and_keeps_a_constant_one_as_written() {
+    let mut doc = load(
+        r#"<numberInput name="t" value="1"><label>t</label></numberInput>
            <math name="m">sin($t)</math>
-           <math name="c">sqrt(2)</math>"#,
+           <math name="m2">2cos($t) + 1</math>
+           <math name="c">sqrt(2)</math>
+           <math name="x">sin($t x)</math>"#,
     )
     .unwrap();
-    assert_eq!(doc.math_text(doc.cell("m", "expr").unwrap()), "sin(1)");
+    assert!(doc.value("m", "expr").unwrap().is_nan(), "no expression");
     assert!(close(v(&doc, "m", "value"), 1f64.sin()));
+    assert!(close(v(&doc, "m2", "value"), 2.0 * 1f64.cos() + 1.0));
     assert_eq!(doc.math_text(doc.cell("c", "expr").unwrap()), "sqrt(2)");
+    assert_eq!(doc.math_text(doc.cell("x", "expr").unwrap()), "sin(1 x)");
+    set(&mut doc, "t", "value", 0.5);
+    assert!(close(v(&doc, "m", "value"), 0.5f64.sin()));
 }
 
 /// A condition reads a call to one of the engine's functions as the

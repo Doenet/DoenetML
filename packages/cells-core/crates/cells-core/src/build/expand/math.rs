@@ -161,21 +161,63 @@ impl<'c> Builder<'c> {
     }
 
     /// Rebind a parsed template's `cellN<plan>` leaves to slots: a math leaf
-    /// where the reference names an expression, else a numeric leaf.
-    /// Distinct leaf slots are appended to `leaves`.
+    /// where the reference names an expression, else a numeric leaf; a
+    /// tuple or a list of them where it names a value of several cells, as
+    /// the type pass settled it (ADR 0089). Distinct leaf slots are
+    /// appended to `leaves`.
     fn bind_leaves(
         &mut self,
         t: &Tree<RefId>,
         scope: ScopeId,
         leaves: &mut Vec<SlotId>,
     ) -> Result<Tree<SlotId>> {
-        t.try_map_leaves(&mut |plan, _| {
-            let (slot, math) = self.leaf_slot(plan, scope)?;
+        let mut bound = |slot: SlotId, math: bool| {
             if !leaves.contains(&slot) {
                 leaves.push(slot);
             }
-            Ok((slot, math))
+            Tree::Cell { cell: slot, math }
+        };
+        t.try_expand_leaves(&mut |plan, _| {
+            let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
+                let (slot, math) = self.leaf_slot(plan, scope)?;
+                return Ok(bound(slot, math));
+            };
+            let mut slots = self.math_refs(plan, scope)?;
+            slots.truncate(shape.cells_read(slots.len()));
+            // A reference that names nothing, or a list of none, is the
+            // missing value: the blank.
+            if slots.iter().all(|&s| Some(s) == self.missing) {
+                let missing = self.missing_slot();
+                return Ok(bound(missing, false));
+            }
+            let cells = slots
+                .into_iter()
+                .map(|s| match self.math_target(s) {
+                    Some(m) => bound(m, true),
+                    None => bound(s, false),
+                })
+                .collect();
+            Ok(match shape.tree(cells) {
+                Some(tree) => tree,
+                None => {
+                    let missing = self.missing_slot();
+                    bound(missing, false)
+                }
+            })
         })
+    }
+
+    /// The slots a `$ref` inside symbolic math names when it names a value
+    /// of several (ADR 0089), none a string id.
+    fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {
+        let slots = self.resolve_ref(plan, scope, None)?;
+        if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {
+            let display = self.compiled.ref_display(plan);
+            return Err(Error::Unsupported(format!(
+                "a text value (${display}) inside math"
+            )));
+        }
+        Ok(slots)
     }
 
     /// The slot a `$ref` inside math names, and whether it holds an

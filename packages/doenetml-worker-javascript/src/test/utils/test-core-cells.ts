@@ -48,6 +48,15 @@ import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
 import { latexToText } from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
+import {
+    cellLayout,
+    colLayout,
+    PanelLayout,
+    rowLayout,
+    sbsGroupLayout,
+    sideBySideLayout,
+    tabularLayout,
+} from "../../../../doenetml-worker/src/cells/layout";
 
 /** The types whose children are their entries' rows (ADR 0041, decision
  * 4): each row is addressed as `list:k`. */
@@ -2101,6 +2110,89 @@ STATE.selectRandomNumbers = {
     ...STATE.selectRandomNumbers,
     ...randomParamReaders,
 };
+// The layout of a side-by-side, an sbsGroup and a tabular is presentation
+// (ADR 0089): resolved from the attributes as written, as the bridge hands
+// it to the renderer, where the current core keeps it as state. Absolute
+// sizes are read as relative, as the current core reads them.
+const panelReaders = (
+    layout: (table: CellsTable, c: number) => PanelLayout,
+    specified: [string, string],
+): Record<string, Reader> => ({
+    numPanels: (_g, x) => layout(x.cells.table, x.idx).numPanels,
+    widths: (_g, x) => layout(x.cells.table, x.idx).widths,
+    margins: (_g, x) => layout(x.cells.table, x.idx).margins,
+    gapWidth: (_g, x) => layout(x.cells.table, x.idx).gapWidth,
+    valigns: (_g, x) => layout(x.cells.table, x.idx).valigns,
+    [specified[0]]: (_g, x) => layout(x.cells.table, x.idx).specifiedWidths,
+    [specified[1]]: (_g, x) => layout(x.cells.table, x.idx).specifiedMargins,
+    absoluteMeasurements: () => false,
+    widthsAbsolute: () => false,
+    marginsAbsolute: () => false,
+});
+STATE.sideBySide = {
+    ...STATE.sideBySide,
+    ...panelReaders(sideBySideLayout, [
+        "allWidthsSpecified",
+        "allMarginsSpecified",
+    ]),
+};
+STATE.sbsGroup = {
+    ...STATE.sbsGroup,
+    ...panelReaders(sbsGroupLayout, ["specifiedWidths", "specifiedMargins"]),
+    maxNPanelsPerRow: (_g, x) => sbsGroupLayout(x.cells.table, x.idx).numPanels,
+};
+const layoutReaders = <T extends Record<string, unknown>>(
+    layout: (table: CellsTable, c: number) => T,
+    names: (keyof T & string)[],
+): Record<string, Reader> =>
+    Object.fromEntries(
+        names.map((name): [string, Reader] => [
+            name,
+            (_g, x) => layout(x.cells.table, x.idx)[name],
+        ]),
+    );
+STATE.tabular = {
+    ...STATE.tabular,
+    ...layoutReaders(tabularLayout, [
+        "width",
+        "height",
+        "halign",
+        "valign",
+        "topBorder",
+        "startBorder",
+        "bottomBorder",
+        "endBorder",
+        "numColumns",
+        "columnSpecs",
+    ]),
+};
+STATE.row = {
+    ...STATE.row,
+    ...layoutReaders(rowLayout, [
+        "halign",
+        "valign",
+        "startBorder",
+        "bottomBorder",
+        "header",
+    ]),
+};
+STATE.cell = {
+    ...STATE.cell,
+    ...layoutReaders(cellLayout, [
+        "columnIndex",
+        "colSpan",
+        "halign",
+        "bottomBorder",
+        "endBorder",
+        "inHeader",
+    ]),
+};
+STATE.col = layoutReaders(colLayout, [
+    "width",
+    "halign",
+    "topBorder",
+    "endBorder",
+]);
 
 /** State variables a type does not have, as the current core's does not:
  * a test asking whether one is there finds it is not. */

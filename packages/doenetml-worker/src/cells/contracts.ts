@@ -9,6 +9,12 @@
  * checks it is an output (ADR 0019).
  */
 import { CellsTable, NONE } from "./table";
+import {
+    cellLayout,
+    rowLayout,
+    sideBySideLayout,
+    tabularLayout,
+} from "./layout";
 
 /** The blank expression the other cores show for an empty math. */
 const BLANK = "＿";
@@ -717,24 +723,6 @@ function pairs(r: Reads, cells: number[]): [number, number][] {
     return out;
 }
 
-/** Sizes given as `widths="40% 30%"`. */
-function sizes(table: CellsTable, c: number, name: string): string[] {
-    return (table.attr(c, name) ?? "").trim().split(/\s+/).filter(Boolean);
-}
-
-/** A side-by-side's widths: its own, else those of the `<sbsGroup>` it
- * sits in, through components that stand as their children. */
-function sideBySideWidths(table: CellsTable, c: number): string[] {
-    const own = sizes(table, c, "widths");
-    if (own.length) return own;
-    for (let p = table.parent(c); p !== null; p = table.parent(p)) {
-        const type = table.componentType(p);
-        if (type === "sbsGroup") return sizes(table, p, "widths");
-        if (!TRANSPARENT.has(type)) break;
-    }
-    return [];
-}
-
 /** A formatted number with its integer digits in groups of three,
  * separated by commas, as an `<intComma>` shows it (the core's
  * `TextKind::Grouped`): `25236501.35` is `25,236,501.35`. */
@@ -1255,30 +1243,52 @@ export const CONTRACTS: Record<string, Contract> = {
             return { url: to && /^https?:/.test(to) ? to : null };
         },
     },
-    // Widths in percent of the row; a width given otherwise shares what is
-    // left.
+    // Its panels' widths, margins, gap and alignments, in percent of the
+    // row, resolved from the attributes as written, its own or its
+    // `<sbsGroup>`'s (ADR 0089).
     sideBySide: {
-        props: (r, c) => ({
-            widths: sideBySideWidths(r.table, c).map((w) =>
-                w.endsWith("%") ? Number(w.slice(0, -1)) : NaN,
-            ),
-        }),
+        props: (r, c) => {
+            const { widths, margins, gapWidth, valigns } = sideBySideLayout(
+                r.table,
+                c,
+            );
+            return { widths, margins, gapWidth, valigns };
+        },
     },
     stack: {},
-    tabular: {},
+    // Its size, top border and columns; what its cells inherit of its
+    // alignment and borders reaches them (ADR 0089).
+    tabular: {
+        props: (r, c) => {
+            const { width, height, topBorder, numColumns, columnSpecs } =
+                tabularLayout(r.table, c);
+            return { width, height, topBorder, numColumns, columnSpecs };
+        },
+    },
     // A spreadsheet shows as a table.
     spreadsheet: { name: () => "tabular" },
     row: {
-        props: () => ({ startBorder: "none", valign: "top" }),
+        props: (r, c) => {
+            const { startBorder, valign } = rowLayout(r.table, c);
+            // The renderer's name for the middle.
+            return {
+                startBorder,
+                valign: valign === "middle" ? "center" : valign,
+            };
+        },
     },
     cell: {
-        props: () => ({
-            bottomBorder: "none",
-            endBorder: "none",
-            colspan: 1,
-            halign: "start",
-            header: false,
-        }),
+        props: (r, c) => {
+            const { bottomBorder, endBorder, colSpan, halign, inHeader } =
+                cellLayout(r.table, c);
+            return {
+                bottomBorder,
+                endBorder,
+                colspan: colSpan,
+                halign,
+                header: inHeader,
+            };
+        },
     },
     ul: {
         props: (r, c) => ({ listDepth: listDepth(r.table, c, "Ul") }),

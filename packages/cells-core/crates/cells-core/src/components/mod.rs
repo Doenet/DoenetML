@@ -363,6 +363,8 @@ component_types! {
     StylePalette => containers::style::style_palette::DEFINITION,
     /// `<styleDefinitions>`: a setup's wrapper of style definitions (ADR 0084).
     StyleDefinitions => containers::style::style_definitions::DEFINITION,
+    /// `<col>`: a tabular's column, presentation only (ADR 0089).
+    Col => containers::layout::COL,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

@@ -219,15 +219,7 @@ impl<'c> Stamp<'c> {
         }
         let mut leaves = Vec::with_capacity(plans.len());
         let mut math = Vec::with_capacity(plans.len());
-        for &p in &plans {
-            let (target, label) = self.math_ref(p, t);
-            let (target, is_math) = match self.math_target(target) {
-                Some(m) => (m, true),
-                None => (target, false),
-            };
-            math.push(is_math);
-            leaves.push(self.leaf(target, t, &label));
-        }
+        let shaped = self.bind_leaves(&plans, t, &mut leaves, &mut math);
         if let (Expr::Cell(_), Post::None, [true]) = (self.c.plans.arena.get(id), post, &math[..]) {
             return Def::Alias(leaves[0]);
         }
@@ -242,9 +234,70 @@ impl<'c> Stamp<'c> {
             expr: id,
             post,
             math,
+            shaped,
             blank: false,
         });
         Def::Op(GraphOp::Template(template), leaves)
+    }
+
+    /// The leaf nodes of reference leaves `plans`, in order, appended to
+    /// `leaves` with whether each is a math leaf: one per occurrence, or,
+    /// where a reference names a value of several cells (ADR 0089), one
+    /// per cell, as a build binds them. Each occurrence's shape and count
+    /// of leaves, `None` for one.
+    fn bind_leaves(
+        &mut self,
+        plans: &[RefId],
+        t: TemplateId,
+        leaves: &mut Vec<GraphNode>,
+        math: &mut Vec<bool>,
+    ) -> Vec<Option<(LeafShape, u32)>> {
+        let mut shaped = Vec::with_capacity(plans.len());
+        for &p in plans {
+            let targets = match self.c.plans.leaf_shapes.get(&p) {
+                None => {
+                    shaped.push(None);
+                    let (target, label) = self.math_ref(p, t);
+                    vec![(target, label)]
+                }
+                Some(&shape) => {
+                    let (mut nodes, label) = self.resolve_ref(p, t, None);
+                    nodes.truncate(shape.cells_read(nodes.len()));
+                    let missing = self.missing;
+                    // Nothing named, or a list of none: the missing value.
+                    if nodes.iter().all(|n| n.is_none() || *n == missing) {
+                        shaped.push(None);
+                        let target = self.or_missing(None);
+                        vec![(target, label)]
+                    } else {
+                        shaped.push(Some((shape, nodes.len() as u32)));
+                        let targets: Vec<(GraphNode, Label)> = nodes
+                            .into_iter()
+                            .map(|n| (self.or_missing(n), label.clone()))
+                            .collect();
+                        if targets
+                            .iter()
+                            .any(|&(n, _)| self.value_type(n) == PortType::Text)
+                        {
+                            self.fail(Error::Unsupported(format!(
+                                "a text value (${}) inside math",
+                                self.c.ref_display(p)
+                            )));
+                        }
+                        targets
+                    }
+                }
+            };
+            for (target, label) in targets {
+                let (target, is_math) = match self.math_target(target) {
+                    Some(m) => (m, true),
+                    None => (target, false),
+                };
+                math.push(is_math);
+                leaves.push(self.leaf(target, t, &label));
+            }
+        }
+        shaped
     }
 
     /// The value prop of element `e` that stands for its expression prop
@@ -285,20 +338,13 @@ impl<'c> Stamp<'c> {
         }
         let mut leaves = vec![value];
         let mut math = Vec::with_capacity(plans.len());
-        for &p in &plans {
-            let (target, label) = self.math_ref(p, t);
-            let (target, is_math) = match self.math_target(target) {
-                Some(m) => (m, true),
-                None => (target, false),
-            };
-            math.push(is_math);
-            leaves.push(self.leaf(target, t, &label));
-        }
+        let shaped = self.bind_leaves(&plans, t, &mut leaves, &mut math);
         let template = self.g.templates.len() as u32;
         self.g.templates.push(TemplateOp {
             expr: id,
             post,
             math,
+            shaped,
             blank: true,
         });
         Def::Op(GraphOp::Template(template), leaves)

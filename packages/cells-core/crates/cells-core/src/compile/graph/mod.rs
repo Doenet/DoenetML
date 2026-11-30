@@ -184,6 +184,9 @@ pub(crate) struct TemplateOp {
     pub(crate) expr: ExprId,
     pub(crate) post: Post,
     pub(crate) math: Vec<bool>,
+    /// Per reference leaf of the text, in order: `None` when it binds one
+    /// leaf, else its shape and how many leaves it binds (ADR 0089).
+    pub(crate) shaped: Vec<Option<(crate::compile::ir::expr::LeafShape, u32)>>,
     /// A lowered math's expression, made only while its value, the
     /// operator's first input before the leaves, is missing (ADR 0046).
     pub(crate) blank: bool,

@@ -425,7 +425,9 @@ point, then the hidden ports. Every port has a **port type** (`PortType`,
 ADR 0032): a number, text or math, which the compile infers once from the
 port's source and the ports it reads (`compile/stages/seal/types.rs`) and every
 build reads to decide what the port's cell holds, whether a `<math>` is a
-math cell, and which reference leaf inside math is a math leaf. Every port
+math cell, and which reference leaf inside math is a math leaf; a leaf
+that names a value of several cells has a **leaf shape** (`LeafShape`,
+ADR 0089), a tuple or a list of them in the expression. Every port
 also has **port attributes** (`PortAttrs`, ADR 0032 step 8, ADR 0036):
 what the check found of it, which every build reads, a bit each for
 writable, live, a counted value, a document constant and a constant (ADR

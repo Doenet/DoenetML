@@ -143,3 +143,16 @@ decide instead.
 - Left: `<extractMath>` and `<convertSetToList>` (the math tokenizer has no
   sets, and extracting needs the engine's tree), and the current core's
   `simplify` levels (ADR 0011).
+
+## Migration
+
+- 2026-11-26 (ADR 0089, the user's decision of sweep 4): the rule that
+  makes `<math>$n + 1</math>` over numbers a number extends to calls of
+  the functions numeric lowering knows (ADR 0083's `Func`):
+  `<math>sin($n)</math>` is a number, lowered as `<number>sin($n)</number>`
+  is, where ADR 0083 kept it symbolic, showing `sin(1)`. A call is no
+  longer a reason a math is symbolic (`calls_written` is gone); constant
+  text with a call (`sin(1)`, `sqrt(2)`) still is, as text that is no
+  number as written, and so is a call over a symbol (`sin(x)`). A request
+  through such a math reaches the call and is dropped there (no inverse),
+  as through a `<number>`'s.

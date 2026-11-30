@@ -4,6 +4,7 @@
 //! coefficients. It is not used at tick time.
 
 use super::RefId;
+use crate::sym::{Shape, Tree};
 
 crate::index::index_type! {
     /// An expression: a position in an [`Arena`].
@@ -46,6 +47,73 @@ pub(crate) enum Expr<L> {
     /// a relation `4 < x <= 5`), over these reference leaves. Always
     /// symbolic; the engine reads the text.
     Written(Vec<ExprId>),
+}
+
+/// How the cells a reference inside math names sit in the expression,
+/// when it names a value of several (ADR 0089): a point's or a vector's
+/// coordinates are a tuple, a list's entries a list (`a, b, c`), each
+/// entry `width` cells (a point list's, a tuple of two). The type pass
+/// settles it from what the reference names; the build and the template
+/// graph read it ([`Plans::leaf_shapes`](super::Plans)) where they bind
+/// the leaf.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LeafShape {
+    /// A tuple of the first `len` cells: `(x, y)`. A tuple's cells past
+    /// its entries are none of its value.
+    Tuple {
+        /// How many entries it has.
+        len: u8,
+    },
+    /// A list of entries, `width` cells each.
+    List {
+        /// Cells per entry: a tuple of them when more than one.
+        width: u8,
+    },
+}
+
+impl LeafShape {
+    /// The expression the cells `cells` make, in order. A list of one
+    /// entry is that entry, as the current core reads a list of one as
+    /// its value; a list of none is `None`, which the caller reads as the
+    /// missing value (the blank), as the current core shows it, and so is
+    /// a tuple of none.
+    pub(crate) fn tree<L>(self, mut cells: Vec<Tree<L>>) -> Option<Tree<L>> {
+        if cells.is_empty() {
+            return None;
+        }
+        let width = match self {
+            LeafShape::Tuple { len } => {
+                cells.truncate(usize::from(len));
+                return Some(Tree::Shape(Shape::Tuple, cells));
+            }
+            LeafShape::List { width } => usize::from(width.max(1)),
+        };
+        let entry = |cells: Vec<Tree<L>>| match <[Tree<L>; 1]>::try_from(cells) {
+            Ok([one]) => one,
+            Err(cells) => Tree::Shape(Shape::Tuple, cells),
+        };
+        let n = cells.len() / width;
+        cells.truncate(n * width);
+        let mut entries = Vec::with_capacity(n);
+        let mut rest = cells.into_iter();
+        for _ in 0..n {
+            entries.push(entry(rest.by_ref().take(width).collect()));
+        }
+        match <[Tree<L>; 1]>::try_from(entries) {
+            Ok([one]) => Some(one),
+            Err(entries) if entries.is_empty() => None,
+            Err(entries) => Some(Tree::Shape(Shape::List, entries)),
+        }
+    }
+
+    /// How many of the cells a reference names the expression reads: a
+    /// tuple's entries, every cell of a list.
+    pub(crate) fn cells_read(self, named: usize) -> usize {
+        match self {
+            LeafShape::Tuple { len } => named.min(usize::from(len)),
+            LeafShape::List { .. } => named,
+        }
+    }
 }
 
 /// The functions numeric math text can call, each lowered to its operator
@@ -153,7 +221,9 @@ impl Func {
     /// Whether only numeric math may call it: DoenetML's own `round`,
     /// `floor`, `min`, `max` and `clamp`, which a symbolic math refuses.
     /// The others are the engine's functions too (ADR 0083), which a
-    /// `<math>` keeps as written (`sin(1)`), as the current core does.
+    /// symbolic `<math>` keeps as written (`sin(x)`, and the constant
+    /// `sin(1)`, ADR 0043); over numbers they lower, as `$n + 1` does
+    /// (`sin($n)`, ADR 0089).
     pub(crate) fn numeric_only(self) -> bool {
         matches!(
             self,
@@ -417,13 +487,6 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
     /// ([`Func::numeric_only`]) anywhere.
     pub(crate) fn has_call(&self, id: ExprId) -> bool {
         self.calls(id, &|f| f.numeric_only())
-    }
-
-    /// Whether the expression calls one of the engine's functions
-    /// (`sin`, `sqrt`; not [`Func::numeric_only`]) anywhere: a `<math>`
-    /// keeps such a call as written (ADR 0083).
-    pub(crate) fn calls_written(&self, id: ExprId) -> bool {
-        self.calls(id, &|f| !f.numeric_only())
     }
 
     /// Whether the expression calls a function the symbolic engine does

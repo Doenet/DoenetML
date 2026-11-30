@@ -19,9 +19,19 @@ pub(in crate::compile) fn seal<'a>(
     ar: &'a Arenas,
     tables: &'a [Tables],
     given: &'a HashMap<(TemplateId, ElemId), HashMap<GivenId, Port>>,
-) -> std::result::Result<(Vec<SealedTemplate>, Vec<ChoiceSeal>, keys::Keys), Vec<Failure>> {
+) -> std::result::Result<Sealing, Vec<Failure>> {
     crate::trace::span("seal").run(|| Seal::new(dast, settled, ar, tables, given).run())
 }
+
+/// Sealing's tables: a [`SealedTemplate`] per template, a [`ChoiceSeal`]
+/// per choice, the keys, and how each reference inside math that names
+/// several cells sits in its expression (ADR 0089).
+pub(in crate::compile) type Sealing = (
+    Vec<SealedTemplate>,
+    Vec<ChoiceSeal>,
+    keys::Keys,
+    HashMap<RefId, LeafShape>,
+);
 
 /// Sealing's state: every earlier stage's tables, read-only, and what it
 /// finds of each choice and the keys, its own.
@@ -74,9 +84,7 @@ impl<'a> Seal<'a> {
 
     /// Sealing's tables: a [`SealedTemplate`] per template, a
     /// [`ChoiceSeal`] per choice, and the keys.
-    fn run(
-        mut self,
-    ) -> std::result::Result<(Vec<SealedTemplate>, Vec<ChoiceSeal>, keys::Keys), Vec<Failure>> {
+    fn run(mut self) -> std::result::Result<Sealing, Vec<Failure>> {
         self.choice_seals = vec![ChoiceSeal::default(); self.choices.len()];
         crate::trace::span("used names").run(|| self.gather_used_names());
         crate::trace::span("choices")
@@ -89,7 +97,8 @@ impl<'a> Seal<'a> {
         let offsets = crate::trace::span("slot offsets").run(|| self.slot_offsets());
         // Every port's type, once every element is planned and linked and
         // every choice's interface is known (ADR 0032).
-        let types = crate::trace::span("types").run(|| self.infer_types(&offsets))?;
+        let (types, leaf_shapes) =
+            crate::trace::span("types").run(|| self.infer_types(&offsets))?;
         // Sealing's table, made once (ADR 0031).
         let sealed = (keys.into_iter().zip(offsets).zip(types))
             .map(|((keys, (offs, n_slots)), types)| SealedTemplate {
@@ -100,7 +109,7 @@ impl<'a> Seal<'a> {
                 types,
             })
             .collect();
-        Ok((sealed, self.choice_seals, self.keys))
+        Ok((sealed, self.choice_seals, self.keys, leaf_shapes))
     }
 
     /// Template `t`'s outlined part and its tables, read together.

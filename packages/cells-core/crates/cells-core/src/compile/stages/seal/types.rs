@@ -12,6 +12,10 @@ use crate::compile::boxes::subtree;
 use crate::compile::*;
 use crate::components::{PropAt, PropSel};
 
+/// What the type pass finds: every port's type, by template and template
+/// slot, and the shapes of references inside math that name several cells.
+type Typed = (Vec<Vec<PortType>>, HashMap<RefId, LeafShape>);
+
 /// Where a reference path stands while it is walked.
 #[derive(Clone, Debug)]
 enum Walk {
@@ -46,11 +50,12 @@ impl Seal<'_> {
     /// run once every type is settled, so one element's failure changes
     /// no other's: every element that fails a check is reported, and the
     /// compile boxes them together and runs again once (ADR 0050,
-    /// decision 4).
+    /// decision 4). With the types, how each reference inside symbolic
+    /// math that names several cells sits in its expression (ADR 0089).
     pub(super) fn infer_types(
         &self,
         offs: &[(Vec<TemplateSlot>, u32)],
-    ) -> std::result::Result<Vec<Vec<PortType>>, Vec<Failure>> {
+    ) -> std::result::Result<Typed, Vec<Failure>> {
         let mut types: Vec<Vec<PortType>> = offs
             .iter()
             .map(|(_, n)| vec![PortType::Num; *n as usize])
@@ -63,6 +68,7 @@ impl Seal<'_> {
             collects: Default::default(),
             has_symbol: Default::default(),
             reads: Default::default(),
+            leaf_shapes: Default::default(),
         };
         // Which element and port each template slot is, and who reads it.
         let mut owner: Vec<Vec<(ElemId, usize)>> = offs
@@ -131,6 +137,7 @@ impl Seal<'_> {
             return Err(self.outermost(failed));
         }
         pass.check_interfaces().map_err(|f| vec![f])?;
+        let leaf_shapes = std::mem::take(&mut pass.leaf_shapes);
         // A refinement never contradicts a type (ADR 0076 §9): a table prop
         // is held as text exactly when its type is a text. One that is not
         // is a bug in the core, which every document a test loads checks,
@@ -171,7 +178,7 @@ impl Seal<'_> {
                 }
             }
         }
-        Ok(types)
+        Ok((types, leaf_shapes))
     }
 
     /// The failures of `failed` to box together: one per node, and none
@@ -209,6 +216,9 @@ struct Types<'s, 'a> {
     /// The ports read while typing one port, as (template, template
     /// slot): its dependencies, which the worklist follows.
     reads: Vec<(TemplateId, TemplateSlot)>,
+    /// How each reference inside symbolic math that names several cells
+    /// sits in its expression (ADR 0089), found by the checks.
+    leaf_shapes: HashMap<RefId, LeafShape>,
 }
 
 impl<'s, 'a> Types<'s, 'a> {
@@ -310,17 +320,28 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                 }
                 // Lowered to operators, or NaN: a number either way.
-                Flow::Math(id) | Flow::MathValue(id) => {
+                Flow::Math(id) => {
                     if check {
-                        self.check_leaves(t, e, *id)?;
+                        self.check_leaves(t, e, *id, false)?;
+                    }
+                    PortType::Num
+                }
+                // A math's value, which evaluates its expression when that
+                // is symbolic: a leaf naming several cells is the
+                // expression's then (ADR 0089).
+                Flow::MathValue(id) => {
+                    if check {
+                        let symbolic = self.symbolic(t, *id)?;
+                        self.check_leaves(t, e, *id, symbolic)?;
                     }
                     PortType::Num
                 }
                 Flow::MathHandle(id, _) => {
+                    let symbolic = self.symbolic(t, *id)?;
                     if check {
-                        self.check_leaves(t, e, *id)?;
+                        self.check_leaves(t, e, *id, symbolic)?;
                     }
-                    if self.symbolic(t, *id)? {
+                    if symbolic {
                         PortType::Math
                     } else {
                         PortType::Num
@@ -328,7 +349,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 Flow::SymExpr(id, _) => {
                     if check {
-                        self.check_leaves(t, e, *id)?;
+                        self.check_leaves(t, e, *id, true)?;
                     }
                     PortType::Math
                 }
@@ -460,28 +481,39 @@ impl<'s, 'a> Types<'s, 'a> {
     }
 
     /// Whether the handle of a `<math>` of template `t` with expression
-    /// `id` is a math cell: its text has a free symbol, calls one of the
-    /// engine's functions (`sin($x)`, ADR 0083), is constant text that is
-    /// no number as written (`pi/2`, `6/2`; ADR 0043), holds a
-    /// value with entries (ADR 0041, decision 8), or has a leaf that stands
-    /// for an expression (`stands_for_expression`).
+    /// `id` is a math cell: its text has a free symbol, is constant text
+    /// that is no number as written (`pi/2`, `6/2`, `sin(1)`; ADR 0043),
+    /// holds a value with entries (ADR 0041, decision 8), or has a leaf
+    /// that stands for an expression (`math_leaf`) or names a value of
+    /// several cells (`shaped_leaf`, ADR 0089). A call of one of the
+    /// engine's functions over numbers is a number, as `$n + 1` is
+    /// (`sin($n)`, ADR 0043 and ADR 0089).
     fn symbolic(&mut self, t: TemplateId, id: ExprId) -> std::result::Result<bool, Failure> {
         let (ar, dast) = (self.seal.ar, self.seal.dast);
         let arena = &ar.arena;
         let has_symbol = *self.has_symbol.entry(id).or_insert_with(|| {
             let mut syms = Vec::new();
             arena.symbols(id, &mut syms);
-            !syms.is_empty()
-                || arena.calls_written(id)
-                || written_math(ar, dast, id)
-                || arena.has_shape(id)
+            !syms.is_empty() || written_math(ar, dast, id) || arena.has_shape(id)
         });
         if has_symbol {
             return Ok(true);
         }
         let mut leaves = Vec::new();
         arena.cell_leaves(id, &mut leaves);
-        Ok(leaves.into_iter().any(|p| self.math_leaf(t, p)))
+        Ok(leaves
+            .into_iter()
+            .any(|p| self.math_leaf(t, p) || self.shaped_leaf(t, p).is_some()))
+    }
+
+    /// How the cells reference `p` names inside math sit in the expression
+    /// when they are a value of several (ADR 0089): a point's coordinates
+    /// a tuple, a list's entries a list. `None` when it names one cell, or
+    /// when what it names says no shape (a box, a table list).
+    fn shaped_leaf(&mut self, t: TemplateId, p: RefId) -> Option<LeafShape> {
+        let cells = self.ref_cells(t, ElemId::NONE, p, false).ok()?;
+        let shape = cells.shape?;
+        (!cells.known || cells.types.len() != 1).then_some(shape)
     }
 
     /// Whether the one cell reference `p` names inside math stands for an
@@ -509,12 +541,15 @@ impl<'s, 'a> Types<'s, 'a> {
     }
 
     /// The leaves of math text `id` of element `e`, checked as the build
-    /// binds them: each names one cell, and none is text.
+    /// binds them: each names one cell, or, in symbolic math (`shaped`),
+    /// a value of several, whose shape is recorded (ADR 0089); and none is
+    /// text.
     fn check_leaves(
         &mut self,
         t: TemplateId,
         e: ElemId,
         id: ExprId,
+        shaped: bool,
     ) -> std::result::Result<(), Failure> {
         let mut leaves = Vec::new();
         self.seal.ar.arena.cell_leaves(id, &mut leaves);
@@ -529,8 +564,27 @@ impl<'s, 'a> Types<'s, 'a> {
             }
         }
         for p in leaves {
-            let ty = self.one_cell(t, e, p, ArityOf::MathLeaf)?;
-            if ty == PortType::Text {
+            let shape = if shaped { self.shaped_leaf(t, p) } else { None };
+            let text = match shape {
+                Some(shape) => {
+                    let cells = self.ref_cells(t, e, p, true)?;
+                    if cells.mixed {
+                        return Err(self.fail(
+                            t,
+                            e,
+                            Error::BadMath {
+                                text: self.seal.ar.ref_display(self.seal.dast, p),
+                                reason: "a reference inside math names values of different shapes"
+                                    .into(),
+                            },
+                        ));
+                    }
+                    self.leaf_shapes.insert(p, shape);
+                    cells.types.contains(&PortType::Text)
+                }
+                None => self.one_cell(t, e, p, ArityOf::MathLeaf)? == PortType::Text,
+            };
+            if text {
                 return Err(self.fail(
                     t,
                     e,
@@ -613,6 +667,12 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<Cells, Failure> {
         let mut cells = self.port_cells(t, e, p, check)?;
         let entries = &self.seal.ar.refs[p.index()].entries;
+        // An entry is one value: a tuple when it is several cells.
+        if let Some(last) = entries.last() {
+            cells.shape = (!last.in_handle() && last.width > 1)
+                .then_some(LeafShape::Tuple { len: last.width });
+            cells.mixed = false;
+        }
         if entries.is_empty() || cells.types.is_empty() {
             return Ok(cells);
         }
@@ -666,6 +726,8 @@ impl<'s, 'a> Types<'s, 'a> {
             at: Vec::new(),
             lands,
             known: true,
+            shape: None,
+            mixed: false,
         };
         let cands: Vec<(TemplateId, ElemId)> = match at {
             Walk::Elems(cands) => cands,
@@ -690,12 +752,13 @@ impl<'s, 'a> Types<'s, 'a> {
             }
             Walk::Points => {
                 // A synthesized point: numbers, as many as the prop has.
-                let n = match plan.prop {
+                let sel = match plan.prop {
                     Some(rp) => rp.sel_on(Role::ListPoint.ty()),
                     None => Role::ListPoint.ty().default_sel(),
-                }
-                .map_or(0, |sel| sel_len(sel, 2, Some(0)).unwrap_or(0));
+                };
+                let n = sel.map_or(0, |sel| sel_len(sel, 2, Some(0)).unwrap_or(0));
                 cells.types = vec![PortType::Num; n];
+                cells.shape = sel.and_then(|sel| sel_shape(sel, 2));
                 return Ok(cells);
             }
             Walk::Missing => {
@@ -703,7 +766,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 return Ok(cells);
             }
         };
-        for (ct, ce) in cands {
+        for (k, (ct, ce)) in cands.into_iter().enumerate() {
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
@@ -713,10 +776,24 @@ impl<'s, 'a> Types<'s, 'a> {
                 // No such prop, or a table list as a whole: the build
                 // refuses it by name; nothing here to type.
                 cells.known = false;
+                cells.join_shape(None, k == 0);
                 continue;
             };
             let n_public = self.seal.view(ct).plan(ce).n_public(ty);
             let shape = self.seal.view(ct).plan(ce).shape(ty);
+            // A tuple's entries are as many as its constant count says.
+            let leaf_shape = match (sel, ty.text_kind()) {
+                (PropSel::Parts { .. }, Some(crate::components::TextKind::Tuple(n, _))) => {
+                    match self.seal.view(ct).plan(ce).props.get(n) {
+                        Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
+                            len: byte(*len as usize),
+                        }),
+                        _ => sel_shape(sel, shape.width()),
+                    }
+                }
+                _ => sel_shape(sel, shape.width()),
+            };
+            cells.join_shape(leaf_shape, k == 0);
             let n_points = n_public.map(|n| shape.list_len(n));
             let Some(len) = sel_len(sel, shape.width(), n_points) else {
                 // As many as the referent has: known only when built.
@@ -1133,6 +1210,38 @@ struct Cells {
     lands: bool,
     /// Whether every candidate's cell count is known to the compile.
     known: bool,
+    /// How the cells sit in an expression, as one value of several (ADR
+    /// 0089): a tuple, or a list of entries; `None` for one cell.
+    shape: Option<LeafShape>,
+    /// Whether the candidates say different shapes.
+    mixed: bool,
+}
+
+impl Cells {
+    /// One more candidate's shape.
+    fn join_shape(&mut self, shape: Option<LeafShape>, first: bool) {
+        if first {
+            self.shape = shape;
+        } else if self.shape != shape {
+            self.mixed = true;
+        }
+    }
+}
+
+/// How the cells `sel` names sit in an expression (ADR 0089): a point's
+/// coordinates (`Parts`) and an entry of more than one cell a tuple, a
+/// list's points or values a list of entries `width` cells each; one cell
+/// none.
+fn sel_shape(sel: PropSel, width: usize) -> Option<LeafShape> {
+    match sel {
+        PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) | PropSel::TableList => None,
+        PropSel::At(PropAt::Item(_)) => {
+            (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
+        }
+        PropSel::At(PropAt::List) => Some(LeafShape::List { width: byte(width) }),
+        PropSel::At(PropAt::Sequence(_)) => Some(LeafShape::List { width: 1 }),
+        PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
+    }
 }
 
 /// How many cells `sel` is, given how many points the element's list holds
