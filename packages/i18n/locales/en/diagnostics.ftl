@@ -1325,6 +1325,21 @@ list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type
 # stay in English.
 list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so its tuples, such as `{ $piece }`, are not drawn. To draw them as points, write `<list type="point">`.
 
+# An info (D82): a list in brackets in a `<math>` is its items written
+# there, and the list ($reference, the reference as written, such as `$l`,
+# given when $hasReference is `yes`) has no items now, so `($l)` or `[$l]`
+# holds nothing. There is no empty tuple or array, so that is the blank `＿`.
+# Braces give the empty set instead. The list's count can change, so it is
+# an info, gone once the list has items. $reference and the braces are
+# DoenetML, which stays in English.
+list-in-brackets-empty = { $hasReference ->
+        [yes] `{ $reference }`
+       *[other] This list
+    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple. Braces around a list give the empty set when it has no items{ $hasReference ->
+        [yes] , as `{"{"}{ $reference }{"}"}`
+       *[other] {""}
+    }.
+
 # An editor hint, not a run-time diagnostic: in a list separated by spaces
 # (`<mathList>`, `<textList>` and the other list tags), a reference written
 # with no space beside other text or another reference is part of the one

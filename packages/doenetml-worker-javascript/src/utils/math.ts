@@ -745,6 +745,90 @@ export function mergeListsIfNeeded(value: any): any {
     return merged === tree ? value : me.fromAst(merged);
 }
 
+/**
+ * Containers that a list written in them gives its items to (D82):
+ * `($l)`, `[$l]`, `{$l}`, and a list inside a list.
+ */
+const LIST_ITEM_CONTAINERS = [
+    "tuple",
+    "vector",
+    "altvector",
+    "array",
+    "set",
+    "list",
+];
+
+function isEmptyList(tree: unknown) {
+    return Array.isArray(tree) && tree.length === 1 && tree[0] === "list";
+}
+
+/**
+ * Take out the empty lists (`["list"]`) left in a tree where a list with no
+ * entries was referenced, as `<math>` gives one (D82, #2711). A list in
+ * brackets is its items written there, so an empty one gives none: `{$l}` is
+ * `{}`, `($l, 7)` is `7` (brackets around one value only group it), `{$l, 7}`
+ * is `{7}`. There is no empty tuple or array, so `($l)` and `[$l]` are a
+ * blank, `＿`, as is an empty list anywhere else (`$l + 1`, `f($l)`). An
+ * interval keeps its two endpoints.
+ *
+ * Returns the same `tree` when there is no empty list in it.
+ */
+export function withoutEmptyLists(tree: any): any {
+    const REMOVED = Symbol("removed");
+
+    function remove(tree: any, inContainer: boolean): any {
+        if (isEmptyList(tree)) {
+            return inContainer ? REMOVED : BLANK;
+        }
+        if (!Array.isArray(tree)) {
+            return tree;
+        }
+        const [operator, ...operands] = tree;
+        if (operator === "interval") {
+            // `($l, 7]`: an endpoint that is an empty list is a blank
+            return mapOperands(tree, (operand) =>
+                Array.isArray(operand) && operand[0] === "tuple"
+                    ? mapOperands(operand, (x) => remove(x, false))
+                    : remove(operand, false),
+            );
+        }
+        if (!LIST_ITEM_CONTAINERS.includes(operator)) {
+            return mapOperands(tree, (operand) => remove(operand, false));
+        }
+        const kept = operands
+            .map((operand) => remove(operand, true))
+            .filter((operand) => operand !== REMOVED);
+        if (kept.length === operands.length) {
+            return kept.every((operand, ind) =>
+                Object.is(operand, operands[ind]),
+            )
+                ? tree
+                : [operator, ...kept];
+        }
+        if (operator === "set") {
+            return [operator, ...kept];
+        }
+        if (kept.length === 1) {
+            return kept[0];
+        }
+        if (kept.length === 0) {
+            // a list of empty lists is empty too
+            return operator === "list" ? remove(["list"], inContainer) : BLANK;
+        }
+        return [operator, ...kept];
+    }
+
+    return remove(tree, false);
+}
+
+/** `tree` with `f` applied to each operand, the same `tree` if none changed. */
+function mapOperands(tree: any[], f: (operand: any) => any) {
+    const operands = tree.slice(1).map(f);
+    return operands.every((operand, ind) => Object.is(operand, tree[ind + 1]))
+        ? tree
+        : [tree[0], ...operands];
+}
+
 function wrapWordWithVar(string: string, parseScientificNotation: boolean) {
     // wrap words that aren't already in a \operatorname with a \operatorname
 

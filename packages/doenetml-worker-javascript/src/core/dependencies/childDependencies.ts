@@ -1021,7 +1021,30 @@ export class ChildDependency extends Dependency {
             listParent?.sharedParameters?.compositesDefaultReplacementType ??
             presented.componentType;
         const blank = comp.constructor.listBlankEntryStateValues(componentType);
-        const entry: any = { componentType };
+        // `emptyList`: the blank stands for a list with no entries, which a
+        // parent that writes its children out, a `<math>`, reads as no items
+        // (D82): `{$l}` of an empty list is `{}`, not `{＿}`. Where the list
+        // was referenced (`$l`), for what the parent says about it.
+        const reference = comp.replacementOf;
+        const position = reference?.position;
+        const source =
+            this.dependencyHandler.core.allDoenetMLs?.[
+                reference?.sourceDoc ?? 0
+            ];
+        const written =
+            position?.start?.offset !== undefined &&
+            position?.end?.offset !== undefined
+                ? source?.slice(position.start.offset, position.end.offset)
+                : undefined;
+        const entry: any = {
+            componentType,
+            emptyList: {
+                position,
+                sourceDoc: reference?.sourceDoc,
+                // the reference as written, when it is one (`$l`)
+                reference: written?.startsWith("$") ? written : undefined,
+            },
+        };
         if (item.componentIdx !== undefined) {
             entry.componentIdx = item.componentIdx;
         }

@@ -4,6 +4,7 @@ import {
     holdsNaN,
 } from "../utils/missing";
 import InlineComponent from "./abstract/InlineComponent";
+import { codedDiagnostic } from "../utils/diagnostics";
 import me from "math-expressions";
 import {
     normalizeMathExpression,
@@ -635,29 +636,41 @@ export default class MathComponent extends InlineComponent {
             // `<math><math extend="$n"/></math>` of a missing `n` are `＿`,
             // not the `NaN` the missing number holds. One holding a value
             // keeps it: an input bound to nothing holds what was typed.
+            //
+            // A list with no entries, which stands here as one blank child
+            // (`emptyList`), gives no items (D82): its value is the empty
+            // list, which `mathValueFromCodes` takes out of the brackets
+            // around it, so `{$l}` is `{}` and `($l, 7)` is `7`.
             definition(args) {
                 const mathChildren = args.dependencyValues.mathChildren;
                 const blankInstead = (child) =>
                     child.stateValues.valueMissing &&
                     holdsNaN(child.stateValues.value);
-                if (!mathChildren.some(blankInstead)) {
+                const valueInstead = (child) =>
+                    child.emptyList
+                        ? me.fromAst(["list"])
+                        : blankInstead(child)
+                          ? me.fromAst("\uff3f")
+                          : null;
+                if (!mathChildren.some(valueInstead)) {
                     return calculateMathValue(args);
                 }
                 return calculateMathValue({
                     ...args,
                     dependencyValues: {
                         ...args.dependencyValues,
-                        mathChildren: mathChildren.map((child) =>
-                            blankInstead(child)
+                        mathChildren: mathChildren.map((child) => {
+                            const value = valueInstead(child);
+                            return value
                                 ? {
                                       ...child,
                                       stateValues: {
                                           ...child.stateValues,
-                                          value: me.fromAst("\uff3f"),
+                                          value,
                                       },
                                   }
-                                : child,
-                        ),
+                                : child;
+                        }),
                     },
                 });
             },
@@ -1284,7 +1297,12 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
         // and format didn't change
         // then expressionWithCodes remains unchanged.
         // (We assume that the value of string children cannot change on their own.)
-        return { useEssentialOrDefaultValue: { expressionWithCodes: true } };
+        return {
+            useEssentialOrDefaultValue: { expressionWithCodes: true },
+            conditionDiagnostics: emptyListsInBracketsDiagnostics(
+                dependencyValues.stringMathChildren,
+            ),
+        };
     }
 
     // `null` if there are no string or math children,
@@ -1303,7 +1321,77 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
     return {
         setValue: { expressionWithCodes },
         setEssentialValue: { expressionWithCodes },
+        conditionDiagnostics: emptyListsInBracketsDiagnostics(
+            dependencyValues.stringMathChildren,
+        ),
     };
+}
+
+/**
+ * An info at each list with no items that is all a pair of round or square
+ * brackets holds, alone or with other empty lists: `($l)`, `[$l]`, `($l, $m)`.
+ * A list in brackets is its items written there, and there is no empty tuple
+ * or array, so they are a blank (D82, #2711). Decided again whenever the
+ * children change (a child for a list that has items now is no longer
+ * marked `emptyList`), so it goes away once the list has items.
+ *
+ * Read from the children as written, since the parser takes away brackets
+ * around one value: `($l)` and `$l` parse alike.
+ */
+function emptyListsInBracketsDiagnostics(content) {
+    if (!content.some((child) => child?.emptyList)) {
+        return [];
+    }
+    // One entry per character of the strings, with the `\left` and
+    // `\right` of LaTeX taken off and the white space dropped, and one per
+    // child: the child itself if it is an empty list, `null` otherwise.
+    const pieces = [];
+    for (const child of content) {
+        if (typeof child === "string") {
+            for (const char of child.replace(/\\(left|right)/g, "")) {
+                if (char.trim() !== "") {
+                    pieces.push(char);
+                }
+            }
+        } else {
+            pieces.push(child?.emptyList ? child : null);
+        }
+    }
+    const diagnostics = [];
+    let open = null;
+    let emptyLists = [];
+    for (const [ind, piece] of pieces.entries()) {
+        if (piece === "(" || piece === "[") {
+            open = ind;
+            emptyLists = [];
+        } else if (open !== null && typeof piece === "object" && piece) {
+            emptyLists.push(piece);
+        } else if (open !== null && piece === ",") {
+            continue;
+        } else if (
+            open !== null &&
+            (piece === ")" || piece === "]") &&
+            emptyLists.length > 0
+        ) {
+            for (const child of emptyLists) {
+                const { position, sourceDoc, reference } = child.emptyList;
+                diagnostics.push(
+                    codedDiagnostic({
+                        type: "info",
+                        code: "doenet-i0064",
+                        args: reference
+                            ? { hasReference: "yes", reference }
+                            : { hasReference: "no" },
+                        ...(position ? { position, sourceDoc } : {}),
+                    }),
+                );
+            }
+            open = null;
+        } else {
+            open = null;
+        }
+    }
+    return diagnostics;
 }
 
 function calculateMathValue({ dependencyValues } = {}) {

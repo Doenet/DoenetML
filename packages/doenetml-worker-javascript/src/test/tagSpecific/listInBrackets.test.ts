@@ -1,0 +1,387 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+import { updateMathInputValue } from "../utils/actions";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * Brackets around a list (D82, #2711): `<math>($l)</math>` is a tuple of the
+ * list's items, `[$l]` an array, `{$l}` a set, and `($l, 7)` and `{$l, 7}`
+ * append. A list in brackets is its items written there, so each is compared
+ * with the math written out with the items. An empty list gives no items:
+ * `($l)` and `[$l]` are a blank (there is no empty tuple), with info
+ * `doenet-i0064` at the reference, `{$l}` is `{}`, `($l, 7)` is `7` and
+ * `{$l, 7}` is `{7}`.
+ */
+describe("A list in brackets @group3", async () => {
+    /** The maths that put `ref` in brackets, named by what they write. */
+    const FORMS = {
+        tuple: (ref: string) => `(${ref})`,
+        array: (ref: string) => `[${ref}]`,
+        set: (ref: string) => `{${ref}}`,
+        tupleWith7: (ref: string) => `(${ref}, 7)`,
+        setWith7: (ref: string) => `{${ref}, 7}`,
+    };
+    type Form = keyof typeof FORMS;
+    const FORM_NAMES = Object.keys(FORMS) as Form[];
+
+    /** The bracket maths of `ref`, each named `<prefix><form>`. */
+    function bracketMaths(ref: string, prefix = "") {
+        return FORM_NAMES.map(
+            (form) =>
+                `<math name="${prefix}${form}">${FORMS[form](ref)}</math>`,
+        ).join("\n");
+    }
+
+    /** The same maths with the items written out, named `w<form>`. */
+    function writtenMaths(items: string[]) {
+        return bracketMaths(items.join(", "), "w");
+    }
+
+    /** What an empty list gives each form (D82). */
+    const EMPTY: Record<Form, any> = {
+        tuple: "＿",
+        array: "＿",
+        set: ["set"],
+        tupleWith7: 7,
+        setWith7: ["set", 7],
+    };
+
+    async function load(doenetML: string, initialState?: any) {
+        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
+            { doenetML, initialState },
+        );
+        async function trees(prefix = "") {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, any> = {};
+            for (const form of FORM_NAMES) {
+                result[form] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(prefix + form)
+                    ].stateValues.value.tree;
+            }
+            return result;
+        }
+        async function texts() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, string> = {};
+            for (const form of FORM_NAMES) {
+                result[form] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(form)
+                    ].stateValues.text;
+            }
+            return result;
+        }
+        const diagnostics = getDiagnosticsByType(core);
+        return {
+            core,
+            resolvePathToNodeIdx,
+            scoreState,
+            trees,
+            texts,
+            diagnostics,
+        };
+    }
+
+    /** The `doenet-i0064` infos, by the source they mark. */
+    function emptyListInfos(diagnostics: { infos: any[] }, doenetML: string) {
+        return diagnostics.infos
+            .filter((info) => info.code === "doenet-i0064")
+            .map((info) =>
+                doenetML.slice(
+                    info.position.start.offset,
+                    info.position.end.offset,
+                ),
+            );
+    }
+
+    /** Each source of a list, with `l` (or `ref`) holding `items`. */
+    const SOURCES: {
+        name: string;
+        ref?: string;
+        list: (items: string[]) => string;
+    }[] = [
+        {
+            name: "<list>",
+            list: (items) => `<list name="l">${items.join(" ")}</list>`,
+        },
+        {
+            name: "<mathList>",
+            list: (items) => `<mathList name="l">${items.join(" ")}</mathList>`,
+        },
+        {
+            name: "<numberList>",
+            list: (items) =>
+                `<numberList name="l">${items.join(" ")}</numberList>`,
+        },
+        {
+            name: "<sequence>",
+            // a sequence of the items `1`, `2`, … only
+            list: (items) => `<sequence name="l" length="${items.length}" />`,
+        },
+        {
+            name: "<collect>",
+            list: (items) =>
+                `<group name="g" hide>${items.map((item) => `<math>${item}</math>`).join("")}</group>
+    <collect name="l" from="$g" componentType="math" />`,
+        },
+    ];
+
+    const ITEM_SETS = {
+        "three items": ["3", "1", "3"],
+        "one item": ["5"],
+    };
+
+    for (const source of SOURCES) {
+        for (const [description, givenItems] of Object.entries(ITEM_SETS)) {
+            it(`${source.name} of ${description} is its items written in the brackets`, async () => {
+                const items =
+                    source.name === "<sequence>"
+                        ? givenItems.map((_, ind) => String(ind + 1))
+                        : givenItems;
+                const doenetML = `${source.list(items)}
+    ${bracketMaths("$l")}
+    ${writtenMaths(items)}
+    `;
+                const { trees, diagnostics } = await load(doenetML);
+                expect(await trees()).eqls(await trees("w"));
+                expect(emptyListInfos(diagnostics, doenetML)).eqls([]);
+            });
+        }
+
+        it(`${source.name} of no items gives the brackets none`, async () => {
+            const doenetML = `${source.list([])}
+    ${bracketMaths("$l")}
+    `;
+            const { trees, texts, diagnostics } = await load(doenetML);
+            expect(await trees()).eqls(EMPTY);
+            expect(await texts()).eqls({
+                tuple: "＿",
+                array: "＿",
+                set: "{}",
+                tupleWith7: "7",
+                setWith7: "{7}",
+            });
+            // one info for each of `($l)` and `[$l]`, at the reference
+            expect(emptyListInfos(diagnostics, doenetML)).eqls(["$l", "$l"]);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        });
+    }
+
+    it("a list of one is the one item, not a tuple of one", async () => {
+        const { trees } = await load(`
+    <list name="l">5</list>
+    ${bracketMaths("$l")}
+    `);
+        expect(await trees()).eqls({
+            tuple: 5,
+            array: 5,
+            set: ["set", 5],
+            tupleWith7: ["tuple", 5, 7],
+            setWith7: ["set", 5, 7],
+        });
+    });
+
+    it("{$l} is what the set written out is, duplicates and all", async () => {
+        const { trees } = await load(`
+    <list name="l">3 1 3</list>
+    ${bracketMaths("$l")}
+    ${writtenMaths(["3", "1", "3"])}
+    `);
+        const set = (await trees()).set;
+        expect(set).eqls((await trees("w")).set);
+        expect(set).eqls(["set", 3, 1, 3]);
+    });
+
+    it("$P.xs is the point's coordinates", async () => {
+        const doenetML = `
+    <point name="P">(3, 1, 3)</point>
+    ${bracketMaths("$P.xs")}
+    ${writtenMaths(["3", "1", "3"])}
+    `;
+        const { trees, diagnostics } = await load(doenetML);
+        expect(await trees()).eqls(await trees("w"));
+        expect(emptyListInfos(diagnostics, doenetML)).eqls([]);
+    });
+
+    it("a list written in the math gives its items; empty, it is not yet D82", async () => {
+        const doenetML = `
+    <mathInput name="n" prefill="2" />
+    ${bracketMaths(`<sequence length="$n" />`)}
+    `;
+        const { core, resolvePathToNodeIdx, trees, diagnostics } =
+            await load(doenetML);
+        expect(await trees()).eqls({
+            tuple: ["tuple", 1, 2],
+            array: ["array", 1, 2],
+            set: ["set", 1, 2],
+            tupleWith7: ["tuple", 1, 2, 7],
+            setWith7: ["set", 1, 2, 7],
+        });
+        await updateMathInputValue({
+            latex: "0",
+            componentIdx: await resolvePathToNodeIdx("n"),
+            core,
+        });
+        // A list written in a math (not referenced) gives no child when
+        // empty, so the brackets are parsed around nothing, as written:
+        // `{}` is `{＿}` and `(, 7)` is `(＿, 7)`. Left for later (see the
+        // PR); only a reference to a list follows D82 here.
+        expect(await trees()).eqls({
+            tuple: "＿",
+            array: "＿",
+            set: ["set", "＿"],
+            tupleWith7: ["tuple", "＿", 7],
+            setWith7: ["set", "＿", 7],
+        });
+        expect(emptyListInfos(diagnostics, doenetML)).eqls([]);
+    });
+
+    it("an empty list beside others and inside other operations", async () => {
+        const doenetML = `
+    <list name="l" />
+    <list name="m">a b</list>
+    <math name="two">($l, $l)</math>
+    <math name="withItems">($l, $m)</math>
+    <math name="first">(1, $l)</math>
+    <math name="sum">$l + 1</math>
+    <math name="bare">$l</math>
+    <math name="interval">($l, 7]</math>
+    <math name="latex" format="latex">\\left($l\\right)</math>
+    <math name="latexSet" format="latex">\\{$l, 7\\}</math>
+    `;
+        const { core, resolvePathToNodeIdx, diagnostics } =
+            await load(doenetML);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        async function tree(name: string) {
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                .value.tree;
+        }
+        expect(await tree("two")).eq("＿");
+        expect(await tree("withItems")).eqls(["tuple", "a", "b"]);
+        expect(await tree("first")).eq(1);
+        expect(await tree("sum")).eqls(["+", "＿", 1]);
+        expect(await tree("bare")).eq("＿");
+        expect(await tree("interval")).eqls([
+            "interval",
+            ["tuple", "＿", 7],
+            ["tuple", false, true],
+        ]);
+        expect(await tree("latex")).eq("＿");
+        expect(await tree("latexSet")).eqls(["set", 7]);
+        // brackets holding only empty lists, one info at each; none where
+        // the list stands without brackets around it alone
+        expect(emptyListInfos(diagnostics, doenetML)).eqls(["$l", "$l", "$l"]);
+    });
+
+    it("an empty list in a point's coordinates is a blank", async () => {
+        const { core, resolvePathToNodeIdx } = await load(`
+    <list name="l" />
+    <point name="P">($l, 7)</point>
+    `);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
+                (x: any) => x.tree,
+            ),
+        ).eqls(["＿", 7]);
+    });
+
+    /** The bracket maths of a list counted by a `<mathInput>`. */
+    const LIVE_SOURCES = [
+        {
+            name: "a <sequence>",
+            list: `<sequence name="l" length="$n" />`,
+            items: (n: number) => Array.from({ length: n }, (_, i) => i + 1),
+        },
+        {
+            name: "a <collect> from a <repeat>",
+            list: `<group name="g" hide><repeat for="$s" valueName="v"><math simplify>2$v</math></repeat></group>
+    <sequence name="s" length="$n" hide />
+    <collect name="l" from="$g" componentType="math" />`,
+            items: (n: number) =>
+                Array.from({ length: n }, (_, i) => 2 * (i + 1)),
+        },
+    ];
+
+    function expected(items: number[]) {
+        if (items.length === 0) {
+            return EMPTY;
+        }
+        if (items.length === 1) {
+            return {
+                tuple: items[0],
+                array: items[0],
+                set: ["set", items[0]],
+                tupleWith7: ["tuple", items[0], 7],
+                setWith7: ["set", items[0], 7],
+            };
+        }
+        return {
+            tuple: ["tuple", ...items],
+            array: ["array", ...items],
+            set: ["set", ...items],
+            tupleWith7: ["tuple", ...items, 7],
+            setWith7: ["set", ...items, 7],
+        };
+    }
+
+    for (const source of LIVE_SOURCES) {
+        it(`${source.name} as its count changes, and after a reload`, async () => {
+            const doenetML = `
+    <mathInput name="n" prefill="3" />
+    ${source.list}
+    ${bracketMaths("$l")}
+    `;
+            let { core, resolvePathToNodeIdx, scoreState, trees, diagnostics } =
+                await load(doenetML);
+
+            async function setCount(n: number) {
+                await updateMathInputValue({
+                    latex: String(n),
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+            }
+            async function check(n: number) {
+                expect(await trees()).eqls(expected(source.items(n)));
+                expect(emptyListInfos(diagnostics, doenetML)).eqls(
+                    n === 0 ? ["$l", "$l"] : [],
+                );
+            }
+
+            await check(3);
+            for (const n of [0, 1, 0, 2, 1, 0]) {
+                await setCount(n);
+                await check(n);
+            }
+
+            // reloaded with no items, then given one
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx, scoreState, trees, diagnostics } =
+                await load(doenetML, scoreState.state));
+            await check(0);
+            await setCount(1);
+            await check(1);
+
+            // reloaded with one item, then given none
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx, scoreState, trees, diagnostics } =
+                await load(doenetML, scoreState.state));
+            await check(1);
+            await setCount(0);
+            await check(0);
+        });
+    }
+});
