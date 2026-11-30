@@ -975,10 +975,14 @@ export function itemReader({
         if (!found) {
             return undefined;
         }
-        // only typed lists proven empty (`<textList/>`): their type
+        // only typed lists proven empty (`<textList/>`): their type, or
+        // the `type` written on the repeat, which types every item (D44
+        // decision 4), so that `type="math"` over an empty `<textList>`
+        // is of maths
         const onlyEmpty = emptyTag(found);
         if (onlyEmpty !== undefined) {
-            return onlyEmpty;
+            const written = typeWrittenOn(repeat);
+            return written === undefined ? onlyEmpty : (written ?? undefined);
         }
         if (
             found.unknown ||

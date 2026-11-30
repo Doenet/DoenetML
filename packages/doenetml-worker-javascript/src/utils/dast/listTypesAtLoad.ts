@@ -462,11 +462,27 @@ export function decideListTypesAtLoad({
             return true;
         }
         const keys = new Set(
-            named.flatMap((component) =>
-                reader
-                    .itemsOf(component, seen)
-                    .items.map((item) => reader.typeOf(item)),
-            ),
+            named.flatMap((component) => {
+                const found = reader.itemsOf(component, seen);
+                // A list the DoenetML proves empty adds no items to a
+                // collection (COLL-4), but the name is still of its type
+                // (`<textList/>`, or a `<list/>` made a `<mathList>`,
+                // D46.8), as `typeChangeAtLoad.ts` compares it.
+                const emptyTags =
+                    found.emptyOf ??
+                    (component.doenetAttributes?.emptyWithNoType === true
+                        ? [
+                              allClasses[component.componentType]
+                                  ?.listEntryComponentType ?? "math",
+                          ]
+                        : []);
+                return [
+                    ...found.items.map((item) => reader.typeOf(item)),
+                    ...emptyTags.map((tag) =>
+                        reader.typeOf({ kind: "one", tag }),
+                    ),
+                ];
+            }),
         );
         return keys.size > 1;
     }
