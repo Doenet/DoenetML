@@ -227,8 +227,9 @@ export function decideListTypesAtLoad({
             ) {
                 // What a branch shows (`$cc.r`, D74's amendment): the
                 // components of that name in its cases or options, of
-                // which the one shown is read. Only when every branch holds
-                // one, so that the name always names something.
+                // which the one shown is read, when every branch holds one
+                // (with no `<else>`, no case may be shown, and the list is
+                // then empty).
                 const named = namedInEveryBranch(owner, path[0].name);
                 if (named) {
                     return named.flatMap(
@@ -267,7 +268,8 @@ export function decideListTypesAtLoad({
      * The components named `name` written in the cases or options of
      * `container` (a `<conditionalContent>` or `<select>`), outside the
      * template of a repeat there, whose names are its own; `undefined`
-     * unless each option, or each case and an `<else>`, holds one.
+     * unless each option, or each case (and an `<else>`, if any), holds
+     * one.
      */
     function namedInEveryBranch(container: SerializedComponent, name: string) {
         const namedIn = (components: (SerializedComponent | string)[]) => {
@@ -295,11 +297,7 @@ export function decideListTypesAtLoad({
             container.componentType === "select" ? "option" : "case";
         if (
             branches.length === 0 ||
-            branches.some((branch) => branch.componentType !== branchType) ||
-            (branchType === "case" &&
-                !branches.some(
-                    (branch) => attributeOf(branch, "condition") === undefined,
-                ))
+            branches.some((branch) => branch.componentType !== branchType)
         ) {
             return undefined;
         }

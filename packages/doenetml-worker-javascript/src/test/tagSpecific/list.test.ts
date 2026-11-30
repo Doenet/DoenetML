@@ -441,6 +441,64 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("p3")).eq("1: O");
     });
 
+    it("a list made from a name in a case with no else is empty while no case is shown, and takes the type the case holds", async () => {
+        // `e0071` suggests `<list extend="$cc.r"/>` for `<repeat
+        // extend="$cc.r"/>`; with no `<else>`, `r` names nothing while no
+        // case is shown
+        const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
+            await load(`
+    <booleanInput name="b">true</booleanInput>
+    <booleanInput name="c">false</booleanInput>
+    <conditionalContent name="cc">
+      <case condition="$b"><repeat name="r" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat></case>
+    </conditionalContent>
+    <list name="l" extend="$cc.r"/>
+    <p name="p">$l.numItems: $l</p>
+    <p name="p2">$l[2].name</p>
+    <conditionalContent name="cc2">
+      <case condition="$c"><list name="z"><atom symbol="C"/><atom symbol="O"/></list></case>
+    </conditionalContent>
+    <list name="l2" extend="$cc2.z"/>
+    <p name="q">$l2.numItems: $l2</p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect((await component("l")).componentType).eq("list");
+        expect(await textOf("p")).eq("2: H, He");
+        expect(await textOf("p2")).eq("Helium");
+        // shown later: its items, with no blank beside them
+        expect((await component("l2")).componentType).eq("list");
+        expect(await textOf("q")).eq("1: ＿");
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("c"),
+            core,
+        });
+        expect(await textOf("q")).eq("2: C, O");
+        // hidden: a blank, as a reference to a name in a case not shown is,
+        // with no loop between the list and what it is made from
+        for (const name of ["b", "c"]) {
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        expect(await textOf("p")).eq("1: ＿");
+        expect(await textOf("q")).eq("1: ＿");
+        expect(getDiagnosticsByType(core).errors).eqls([]);
+        // shown again
+        for (const name of ["b", "c"]) {
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        expect(await textOf("p")).eq("2: H, He");
+        expect(await textOf("q")).eq("2: C, O");
+        expect(getDiagnosticsByType(core).errors).eqls([]);
+    });
+
     it("an orbitalDiagram's text is a math list", async () => {
         const { component } = await load(`
     <orbitalDiagram name="o">(u d) (u) ()</orbitalDiagram>
