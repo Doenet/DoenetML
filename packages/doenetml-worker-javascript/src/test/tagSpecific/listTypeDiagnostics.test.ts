@@ -413,17 +413,24 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
-    it("a repeat over empty lists with type written is of that type", async () => {
+    it("a repeat over empty lists, typed or not, with type written is of that type", async () => {
         const { diagnostics } = await load(`
     <textList name="tl"/>
     <mathList name="ml"/>
     <repeat for="$tl" type="math" valueName="v"><point extend="$v"/></repeat>
     <repeat for="$ml" type="text" valueName="w"><point extend="$w"/></repeat>
+    <list name="e"/>
+    <repeat for="$e" type="text" valueName="u"><point extend="$u"/></repeat>
     `);
         // `type` types every item (D44 decision 4): `$v` is a math, which
-        // a point may be made from, and `$w` a text, which it may not
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0065"]);
+        // a point may be made from, and `$w` and `$u` texts, which it may
+        // not, whether the empty list says a type or not
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0065",
+            "doenet-e0065",
+        ]);
         expect(diagnostics.errors[0].message).contain("`$w`");
+        expect(diagnostics.errors[1].message).contain("`$u`");
         expect(diagnostics.warnings).eqls([]);
     });
 
