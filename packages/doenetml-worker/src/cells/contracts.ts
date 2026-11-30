@@ -1816,6 +1816,71 @@ for (const type of ["text", "number", "image"]) {
     };
 }
 
+/** A field's function (ADR 0092), as the current core's `fDefinitions`
+ * hand it to the renderer: per output, its formula in its variables, the
+ * output it picks of a vector-valued one, and the domain of a function of
+ * one input; none while it has no function. */
+export function fieldDefinitions(r: Reads, c: number): unknown[] {
+    if (!r.bool(c, "haveFunction")) return [];
+    const tree = (name: string) => {
+        const cell = r.table.cell(c, name);
+        if (cell === undefined || Number.isNaN(r.cell(cell))) return null;
+        return JSON.parse(r.table.core.expr_ast(cell));
+    };
+    const formula = tree("expr");
+    const vars = tree("variablesExpr");
+    if (formula === null || vars === null) return [];
+    const variables =
+        Array.isArray(vars) && (vars[0] === "tuple" || vars[0] === "vector")
+            ? vars.slice(1)
+            : [vars];
+    const numInputs = r.num(c, "numInputs");
+    const numOutputs = r.num(c, "numOutputs");
+    const [lo, hi] = [r.num(c, "domainMin"), r.num(c, "domainMax")];
+    const domain =
+        numInputs === 1 && (Number.isFinite(lo) || Number.isFinite(hi))
+            ? [
+                  [
+                      "interval",
+                      ["tuple", lo, hi],
+                      [
+                          "tuple",
+                          r.bool(c, "domainMinClosed"),
+                          r.bool(c, "domainMaxClosed"),
+                      ],
+                  ],
+              ]
+            : null;
+    return Array.from({ length: numOutputs }, (_, component) => ({
+        functionType: "formula",
+        formula,
+        variables,
+        numInputs,
+        numOutputs,
+        domain,
+        component,
+    }));
+}
+
+/** A slope field and a vector field (ADR 0092): their function and their
+ * lattice, drawn only in a graph. */
+const FIELD: Contract = inGraphOnly({
+    props: (r, c) => ({
+        haveFunction: r.bool(c, "haveFunction"),
+        fDefinitions: fieldDefinitions(r, c),
+        dx: r.num(c, "dx"),
+        dy: r.num(c, "dy"),
+        xoffset: r.num(c, "xoffset"),
+        yoffset: r.num(c, "yoffset"),
+        markLength: r.num(c, "markLength"),
+        maxMarks: r.num(c, "maxMarks"),
+        normalize: r.bool(c, "normalize"),
+    }),
+    noChildren: true,
+});
+CONTRACTS.slopeField = FIELD;
+CONTRACTS.vectorField = FIELD;
+
 /** What an image and a video draw their box by (ADR 0078). */
 function mediaLayout(r: Reads, c: number) {
     return {
