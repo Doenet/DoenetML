@@ -189,6 +189,7 @@ impl Remap {
                 }
                 Flow::Math(id)
                 | Flow::MathHandle(id, _)
+                | Flow::MathEntry(id)
                 | Flow::MathValue(id)
                 | Flow::SymExpr(id, _) => *id = self.expr(ar, *id),
                 Flow::VecOut(..)
