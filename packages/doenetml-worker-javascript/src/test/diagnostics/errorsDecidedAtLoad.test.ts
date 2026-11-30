@@ -250,6 +250,17 @@ const documents: [string, string, string[]][] = [
         `<booleanList name="bl">true x=x</booleanList>${inRepeat(`<boolean extend="$bl"/>`)}`,
         ["doenet-e0064"],
     ],
+    // a math is one value, so one entry (option D), whatever its value
+    [
+        "a tag in a case, of a list of two maths written as tags",
+        `<mathList name="ml"><math>1</math><math>2</math></mathList>${inCase(`<math extend="$ml"/>`)}`,
+        ["doenet-e0064"],
+    ],
+    [
+        "a tag in a repeat, of a list of a math and a written entry, written as <list>",
+        `<list name="l"><math>x</math> 2</list>${inRepeat(`<math extend="$l"/>`)}`,
+        ["doenet-e0064"],
+    ],
     [
         "a tag in a case, of a list of two numbers written as tags",
         `<numberList name="nl"><number>1</number><number>2</number></numberList>${inCase(`<number extend="$nl"/>`)}`,
@@ -434,11 +445,6 @@ const leftToRunTime: [string, string, string[]][] = [
         "a list copying a list that keeps one, with an entry added",
         `<mathList name="ml" maxNumber="1">1 2</mathList><mathList name="ml2" copy="$ml">3</mathList><math extend="$ml2"/>`,
         [],
-    ],
-    [
-        "a list of maths, each of which may be a list",
-        `<mathList name="ml"><math>1</math><math>2</math></mathList><math extend="$ml"/>`,
-        ["doenet-e0064"],
     ],
     [
         "a list with a maxNumber written as an expression",

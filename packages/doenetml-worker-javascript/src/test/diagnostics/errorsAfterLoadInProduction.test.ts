@@ -9,9 +9,10 @@ const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
-// The tag below is made from a list of maths, each of which may be a list
-// of several entries, so whether the list holds one is not decided at load
-// (`doenet-e0064`, `listEntryCountAtLoad.ts`). It is made only after an
+// The tag below is made from a list whose `maxNumber` is written as an
+// expression, which is read only when the document runs, so whether the
+// list holds one entry is not decided at load (`doenet-e0064`,
+// `listEntryCountAtLoad.ts`). It is made only after an
 // interaction, so it reports its error then: an error after load, which
 // DIAG-7 forbids, standing in here for any such bug.
 /**
@@ -25,7 +26,7 @@ describe("An error after load in production @group4", () => {
     async function setup(errorsAfterLoad: ErrorsAfterLoad) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             errorsAfterLoad,
-            doenetML: `<booleanInput name="b"/><mathList name="ml"><math>1</math><math>2</math></mathList>
+            doenetML: `<booleanInput name="b"/><mathList name="ml" maxNumber="1+1">1 2</mathList>
 <p name="p"><conditionalContent><case condition="$b"><math extend="$ml"/></case></conditionalContent></p>`,
         });
         const bIdx = await resolvePathToNodeIdx("b");

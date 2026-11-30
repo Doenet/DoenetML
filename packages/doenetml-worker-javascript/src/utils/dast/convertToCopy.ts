@@ -21,7 +21,6 @@ import {
 import type { DiagnosticRecord } from "@doenet/utils";
 import { codedDiagnostic } from "../diagnostics";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
-import { LIST_TYPES } from "../listTypes";
 
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
@@ -707,11 +706,10 @@ function convertEvaluate({
     // The grandchildren become children of the input attribute,
     // after converting to math components.
     //
-    // An argument that is only a reference to a list (`$$f($l)`, with `l` a
-    // `<list>` or a typed list) is given as that reference, not wrapped in a
-    // `<math>`, so its items are the inputs, one per item, as `<evaluate
-    // input="$l">` reads them (D81). A math holding a list (`$$f($m)`) stays
-    // one input: a math is one value.
+    // An argument that is only a reference (`$$f($l)`, `$$f($P.xs)`) is
+    // marked `functionCallArgument`: when what it names is a list, its items
+    // are the arguments (D81), which is decided once the types are known
+    // (`listArgumentsAtLoad.ts`).
     let listChildren: UnflattenedComponent[] = [];
 
     if (evaluateComponent.children.length > 0) {
@@ -719,15 +717,13 @@ function convertEvaluate({
             ...(evaluateComponent.children[0] as UnflattenedComponent),
         }.children.map((child) => {
             const mathChild = child as UnflattenedComponent;
-            const listReference = referenceToList(
-                mathChild,
-                allNodes,
-                componentInfoObjects,
-            );
-            if (listReference) {
-                return listReference;
-            }
             mathChild.componentType = "math";
+            if (isLoneReference(mathChild)) {
+                mathChild.doenetAttributes = {
+                    ...mathChild.doenetAttributes,
+                    functionCallArgument: true,
+                };
+            }
             return mathChild;
         });
     }
@@ -741,53 +737,18 @@ function convertEvaluate({
 }
 
 /**
- * The reference `argument` (an `<li>` of a function call, `$$f(…)`) holds
- * when it holds only a reference to a whole list, a `<list>` or a typed list
- * (`$l`, not `$l[1]` or `$P.xs`), blanks aside; else `undefined`. The
- * referent's tag is read from the DoenetML as written (`allNodes`), so it is
- * decided at load.
+ * Whether `argument` (an `<li>` of a function call, `$$f(…)`) holds only a
+ * reference, blanks aside.
  */
-function referenceToList(
-    argument: UnflattenedComponent,
-    allNodes: NormalizedNode[],
-    componentInfoObjects: ComponentInfoObjects,
-): UnflattenedComponent | undefined {
+function isLoneReference(argument: UnflattenedComponent): boolean {
     const content = argument.children.filter(
         (child) => typeof child !== "string" || child.trim() !== "",
     );
-    if (content.length !== 1 || typeof content[0] === "string") {
-        return undefined;
-    }
-    const reference = content[0];
-    const extending = reference.extending;
-    if (
-        reference.componentType !== "_copy" ||
-        !extending ||
-        !("Ref" in extending) ||
-        extending.Ref.unresolvedPath !== null
-    ) {
-        return undefined;
-    }
-    const nodeIdx = extending.Ref.nodeIdx;
-    const node =
-        allNodes[nodeIdx]?.idx === nodeIdx
-            ? allNodes[nodeIdx]
-            : allNodes.find((candidate) => candidate.idx === nodeIdx);
-    if (node?.type !== "element") {
-        return undefined;
-    }
-    const isList =
-        node.name === "list" ||
-        Object.values(LIST_TYPES).some(
-            (listType) =>
-                Object.hasOwn(
-                    componentInfoObjects.allComponentClasses,
-                    node.name,
-                ) &&
-                componentInfoObjects.isInheritedComponentType({
-                    inheritedComponentType: node.name,
-                    baseComponentType: listType,
-                }),
-        );
-    return isList ? reference : undefined;
+    return (
+        content.length === 1 &&
+        typeof content[0] !== "string" &&
+        content[0].componentType === "_copy" &&
+        content[0].extending !== undefined &&
+        "Ref" in content[0].extending
+    );
 }

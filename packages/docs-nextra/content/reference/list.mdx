@@ -69,8 +69,10 @@ items.
 
 A list given to a function, as in `$$f($l)`, gives its items as the
 function's arguments, as `<evaluate function="$f" input="$l"/>{:dn}` does: for
-`<list name="l">2 5</list>{:dn}`, `$$f($l)` is `$$f(2, 5)`. A math is one
-value, so a `<math>{:dn}` holding a list is one argument.
+`<list name="l">2 5</list>{:dn}`, `$$f($l)` is `$$f(2, 5)`. So does a
+property holding several values: `$$f($P.xs)` is `$$f(2, 5)` for a point
+`(2, 5)`. An entry (`$$f($l[1])`) is one argument, and a math is one value, so
+a `<math>{:dn}` holding a list is one argument too.
 
 When a list with no `type` is read as maths, two hints may be given: a list
 whose entries are words, such as `<list>red, green, blue</list>{:dn}`, which

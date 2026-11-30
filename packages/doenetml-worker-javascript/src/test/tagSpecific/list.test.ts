@@ -571,6 +571,72 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("g4")).eq("9");
     });
 
+    // D81 for a property: one holding several values (`$P.xs`) is a list
+    // (D46 part 1 item 3), so its items are the arguments, wherever it is
+    // among them. A property of one value (`$P.x`, `$P.xs[1]`) is one.
+    it("a property holding a list given to a function call gives its items as the arguments", async () => {
+        const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <function name="h" variables="x y z">x+2y+3z</function>
+    <function name="g">x^2</function>
+    <point name="P">(2,5)</point>
+    <p name="p1">$$f($P.xs)</p>
+    <p name="p2">$$f( $Q.xs )</p>
+    <p name="p3"><evaluate function="$f" input="$P.xs"/></p>
+    <p name="p4">$$h($P.xs, 1)</p>
+    <p name="p5">$$h(1, $P.xs)</p>
+    <p name="p6">$$f($P.x, 1)</p>
+    <p name="p7">$$f($P.xs[2], 1)</p>
+    <p name="p8">$$f($P.x)</p>
+    <p name="p9">$$g($P.xs)</p>
+    <point name="Q">(1,3)</point>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(await textOf("p1")).eq("7");
+        // a point written after the call
+        expect(await textOf("p2")).eq("4");
+        expect(await textOf("p3")).eq("7");
+        expect(await textOf("p4")).eq("15");
+        expect(await textOf("p5")).eq("20");
+        expect(await textOf("p6")).eq("3");
+        expect(await textOf("p7")).eq("6");
+        // one value, one argument, where the function takes two
+        expect(await textOf("p8")).eq("＿");
+        // two arguments, where the function takes one
+        expect(await textOf("p9")).eq("＿");
+    });
+
+    // D81 for what else is many things (COLL-1): a sequence, a collect, a
+    // sort, a shuffle, a repeat and a chooser of several are lists, so their
+    // items are the arguments. A group is a wrapper (COLL-3), one argument.
+    it("a sequence, a collect, a sort, a shuffle, a repeat or a select of several given to a function call gives its items", async () => {
+        const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+10y</function>
+    <sequence name="s" from="2" to="3"/>
+    <group name="g"><math>2</math><math>3</math></group>
+    <collect name="c" from="$g" componentType="math"/>
+    <sort name="so">3 2</sort>
+    <shuffle name="sh"><math>4</math><math>4</math></shuffle>
+    <repeat name="r" for="2 3" valueName="v"><math>$v</math></repeat>
+    <select name="sel" numToSelect="2"><option><math>4</math></option><option><math>4</math></option></select>
+    <p name="p1">$$f($s)</p>
+    <p name="p2">$$f($c)</p>
+    <p name="p3">$$f($so)</p>
+    <p name="p4">$$f($sh)</p>
+    <p name="p5">$$f($r)</p>
+    <p name="p6">$$f($sel)</p>
+    <p name="p7">$$f($g)</p>
+    <p name="p8"><evaluate function="$f" input="$s"/></p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        for (const name of ["p1", "p2", "p3", "p5", "p8"]) {
+            expect(await textOf(name), name).eq("32");
+        }
+        expect(await textOf("p4")).eq("44");
+        expect(await textOf("p6")).eq("44");
+        expect(await textOf("p7")).eq("＿");
+    });
+
     // R4 (DIAG-7, D75.3): the load check reads the counts the DoenetML
     // decides, so an entry reading another after a nested list, a sequence,
     // a repeat or a reference to a list is not a false `e0005`.

@@ -14,13 +14,14 @@
  *   made from the list is missing, with an info, while the list does not
  *   hold one (DIAG-2), and never an error. The list is marked
  *   (`entryCountByValue`), which `typeChangeStatus` in `Copy.js` reads;
- * - otherwise, **not decided here** (a math entry, which may be a list of
- *   several; a reference; an expression), and left to run time, as before.
+ * - otherwise, **not decided here** (a reference; an expression), and left
+ *   to run time, as before.
  *
  * Only what is exactly a literal is read: text, split by the one rule for
  * lists as the list splits it (`splitTextIntoPieces`, with the splitting
  * sugar recorded, `_listSplitting`), components of the list's entry type
- * that are not maths and hold no error, each one entry, and a reference to
+ * that hold no error, each one entry (a `<math>` too: a math is one value,
+ * one entry, whatever its value), and a reference to
  * another such list whose count is written, as many as it holds
  * (`referencedListCount`); `maxNumber` written as a number.
  */
@@ -267,7 +268,6 @@ export function listEntryCountAtLoad(
             : undefined,
     );
     const entryType = listClass.listEntryComponentType;
-    const mathClass = allClasses.math;
 
     let count = 0;
     for (const child of list.children ?? []) {
@@ -308,9 +308,6 @@ export function listEntryCountAtLoad(
                     baseComponentType: entryType,
                 })
             ) ||
-            // a math, whose value may be a list of several entries
-            childClass === mathClass ||
-            childClass.prototype instanceof mathClass ||
             // an entry holding an error (`<number><bogus/></number>`), which
             // makes the list an error when the document runs, with no count
             holdsError(child)

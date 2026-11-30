@@ -55,6 +55,7 @@ import { markCopiedAwards, removeCopiedAwardMarks } from "./copiedAwards";
 import { decideAnswerTypesAtLoad } from "./answerTypesAtLoad";
 import { decideListTypesAtLoad } from "./listTypesAtLoad";
 import { mathCommasInListAtLoad } from "./mathCommasInListAtLoad";
+import { spreadListArgumentsAtLoad } from "./listArgumentsAtLoad";
 import { decideUpdateValueTypesAtLoad } from "./updateValueTypesAtLoad";
 import { markChoiceReferencesInChoiceInputs } from "./choiceReferencesAtLoad";
 import { checkExtendErrorsAtLoad } from "./extendErrorsAtLoad";
@@ -968,6 +969,14 @@ export async function normalizedDastToSerializedComponents(
             sources: normalized_root.sources,
         }),
     );
+
+    // A property holding a list given to a function call (`$$f($P.xs)`)
+    // gives its items as the arguments (D81). After the `<list>`s are
+    // typed, which the types of properties read.
+    spreadListArgumentsAtLoad({
+        serializedComponents: expandedRoot,
+        componentInfoObjects,
+    });
 
     // An `<answer>`'s sugar decides from its awards' children whether it
     // needs an input, so an `<award copy>` is first given the children it
