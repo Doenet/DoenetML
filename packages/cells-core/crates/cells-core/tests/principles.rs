@@ -634,3 +634,14 @@ fn ref_5_points_vectors_and_maths_convert_entries_to_entries() {
     move_point(&mut doc, "Pv", 9.0, 9.0);
     assert_eq!((v(&doc, "v", "x"), v(&doc, "v", "y")), (9.0, 9.0));
 }
+
+/// ADR 0064 §2: a text of a point shows the tuple its coordinates are, and
+/// follows them.
+#[test]
+fn adr_0064_a_text_of_a_point_is_its_tuple() {
+    let mut doc =
+        load(r#"<graph><point name="P">(1,2)</point></graph><text name="t">$P</text>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "(1, 2)");
+    move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(text(&doc, "t"), "(5, 6)");
+}
