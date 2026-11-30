@@ -2194,6 +2194,89 @@ STATE.col = layoutReaders(colLayout, [
     "endBorder",
 ]);
 
+// Props and tags of sweep 5 (ADR 0092).
+// A slider is numeric, from `from` to `to` by `step`, in the cells core: a
+// `type` attribute is refused, and it has no items of its own. Its value
+// and index are numbers, as the current core's are.
+STATE.slider = {
+    ...STATE.slider,
+    type: () => "number",
+    items: (_g, x) => {
+        const items = childComponents(x.cells, x.idx).filter(
+            (k) =>
+                !["label", "shortDescription"].includes(
+                    x.cells.table.componentType(k),
+                ),
+        );
+        if (items.length > 0) {
+            throw new CellsCoreGap("`slider.items` of a slider's children");
+        }
+        return [];
+    },
+    value: (g) => g("value"),
+    immediateValue: (g) => g("value"),
+    index: (g) => g("index"),
+    from: (g) => g("from"),
+    to: (g) => g("to"),
+    step: (g) => g("step"),
+    firstItem: (g) => g("from"),
+    lastItem: (g) => g("from") + g("maxIndex") * g("step"),
+};
+// A hint's title is its last `<title>` child's text, else the word.
+STATE.hint = {
+    ...STATE.hint,
+    title: (_g, x) => {
+        const title = titleChild(x.cells, x.idx);
+        return title === null ? "Hint" : x.cells.core.component_text(title);
+    },
+    open: (g) => g("open") === 1,
+};
+// The document's credit as a percentage, an aggregate as a section's.
+STATE.document = {
+    ...STATE.document,
+    percentCreditAchieved: (g) => g("percentCreditAchieved"),
+};
+// A curve's flip, its children's variable, and the functions it is drawn
+// by (ADR 0092): a function's graph's one, a parametric curve's two.
+for (const type of ["curve", "equilibriumCurve"]) {
+    STATE[type] = {
+        ...STATE[type],
+        flipFunction: (g) => g("flipFunction") === 1,
+        variableForChild: (_g, x) =>
+            heldExpr(x.cells, x.cell("variableForChild")!),
+        fs: (g, x) => {
+            const n = [1, 2][g("curveType")];
+            if (n === undefined) {
+                throw new CellsCoreGap(`\`${type}.fs\` of a Bézier spline`);
+            }
+            return Array.from({ length: n }, (_, k) => (t: number) => {
+                const y = x.cells.core.curve_function_value(x.idx, k, t);
+                if (y === undefined) {
+                    throw new CellsCoreGap(`\`${type}.fs\`: no function`);
+                }
+                return y;
+            });
+        },
+        label: (_g, x) => label(x.cells.table, x.idx),
+    };
+}
+// Whether a click on it presses something, as the core says (ADR 0092).
+for (const type of ["text", "number", "label", "image"]) {
+    STATE[type] = {
+        ...STATE[type],
+        clickTarget: (_g, x) => x.cells.core.click_target(x.idx) as boolean,
+    };
+}
+// An input's label and short description, as the bridge shows them.
+for (const type of ["booleanInput", "textInput", "mathInput", "slider"]) {
+    STATE[type] = {
+        ...STATE[type],
+        label: (_g, x) => label(x.cells.table, x.idx),
+        shortDescription: (_g, x) =>
+            inputShortDescription(x.cells.table, x.idx),
+    };
+}
+
 /** State variables a type does not have, as the current core's does not:
  * a test asking whether one is there finds it is not. */
 const ABSENT: Record<string, string[]> = {
@@ -2474,6 +2557,13 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
             "proof",
         ].map((tag) => [tag, ["revealSection", "closeSection"]]),
     ),
+    hint: ["revealHint", "closeHint"],
+    slider: ["changeValue"],
+    // A click or a focus the core carries out (ADR 0092).
+    text: ["textClicked", "textFocused"],
+    number: ["numberClicked", "numberFocused"],
+    label: ["labelClicked", "labelFocused"],
+    image: ["imageClicked", "imageFocused"],
 };
 
 function stripPositions(o: any): any {
@@ -2858,6 +2948,12 @@ export async function createTestCoreCells({
                 );
                 if (effect?.kind === "request") request(effect.pairs);
                 else if (effect?.kind === "points") request(effect.pairs, true);
+                else if (effect?.kind === "act") {
+                    // A core action by name (ADR 0040), as the bridge
+                    // carries it out.
+                    core.act_by_name(effect.component, effect.action);
+                    table.reload();
+                }
                 return;
             }
             if (PRESSES[componentType] === actionName) {
