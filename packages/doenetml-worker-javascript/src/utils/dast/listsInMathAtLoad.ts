@@ -11,7 +11,8 @@
  * - so is a list written in the math (`<math><sequence length="1"/> +
  *   1</math>`, a `<list>` inside a `<math>`);
  * - a list that is an item of brackets is its items written there (D82):
- *   `($l)`, `[$l]`, `{$l, 7}`, also inside an operator (`($l) + 1`); between
+ *   `($l)`, `[$l]`, `{$l, 7}`, `⟨$l⟩` (D82, amended), also inside an
+ *   operator (`($l) + 1`); between
  *   the bracket (or a comma inside it) before it and the bracket (or a
  *   comma) after it, nothing but white space;
  * - a list given to a function (`$$f($l)`) spreads its items into the

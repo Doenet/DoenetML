@@ -509,10 +509,11 @@ export default class MathComponent extends InlineComponent {
                 },
             };
             // A math that is one list (`listContent`) written as a whole, a
-            // list of values of another count included (D85): the list takes
-            // it if its entries are its own (`wholeListWrite`), and refuses
-            // it otherwise. Only written to, by a `<mathInput list>` bound to
-            // the math (`MathListInput`).
+            // list of values of another count included (D85): the list
+            // decides (`wholeListWrite`): any count when its entries are its
+            // own, the same count when they come from elsewhere, none for a
+            // fixed list or one that takes no whole write. Only written to,
+            // by a `<mathInput list>` bound to the math (`MathListInput`).
             stateVariableDefinitions.oneListWrite = {
                 stateVariablesDeterminingDependencies: ["listContent"],
                 returnDependencies({ stateValues }) {
