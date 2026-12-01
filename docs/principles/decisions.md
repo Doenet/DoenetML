@@ -4126,3 +4126,28 @@ can't fix. A collection with items of different types is not a list (COLL-4, D46
 7. Positional typing (TYPE-2's per-index types) and most of `e0091`'s cases go away.
 
 Issue: #2721.
+
+## D85. A list is set as a whole, by an action or a bound input (decided, December 2026; #2689)
+
+1. **A list target is the list, set as a whole** (#2689 item 1). `<updateValue target="$l">`
+   reads `newValue` as a list of the entry type (ACT-2a), split and flattened as the list's own
+   content is: `newValue="1 3"` gives two entries, `newValue="$l 4"` appends 4.
+2. **Its count can change when its entries are its own** (#2689 item 2): literal pieces
+   (`<mathList>5 6</mathList>`), or none. The list keeps what was written into it, through a
+   reload (SAVE).
+3. **When entries come from elsewhere** (`<list>$a $b</list>`, `<list extend="$ml"/>`, `$P.xs`,
+   or a mix such as `<list>1 $a</list>`), a value with the same count writes each entry through
+   its own inverse; another count can't be applied (#2689 item 3, decided). An `<updateValue>`
+   reports it with a warning naming the references; a bound input snaps back (INT-1). **To append
+   to such a list,** give it a list of its own as an entry and add to that:
+   `<list name="l">$a $b <list name="l2"/></list>`, with the action's target `$l2`. This holds for
+   #2690's `append`/`prepend` too. A `<sequence>`, `<collect>` or `fixed` list takes no write.
+4. **One entry is one target** (#2689 item 4): `target="$l[2]"` sets entry 2, and `$pl[2].x` a
+   property of it. Writing a property of every entry (`$pl.xs`, the D41 reading) isn't kept;
+   that would need a slice (D59).
+5. **A bound `<mathInput list>` is the same write** (INT-1, ACT-2): typing into
+   `<mathInput list>$l</mathInput>` does what `<updateValue target="$l">` does with what was
+   typed, so items 2–3 decide whether its count can change (#2733).
+
+Implementation: PR 73 (#2689); #2733 (PR 81) for the input.
+

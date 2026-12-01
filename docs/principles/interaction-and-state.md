@@ -351,11 +351,13 @@ the boolean–number mix `w0203`, a blank. **Left** (#2706): a target the pass d
 or the written `type`; a `<choiceInput>` target is ignored (`w0044`), where it should select the
 choice with that text (proposed). A `fixed` target is still refused silently (#2693).
 
-**A list target** (proposed, #2689, for a decision): a list is one target, set as a whole, with
+**A list target** (decided December 2026, D85, #2689): a list is one target, set as a whole, with
 `newValue` read as a list of its entry type (`newValue="$l 4"` appends 4). The number of entries
-can change when they are the list's own (literal pieces, or none). **Open:** a list whose entries
-come from references (`<numberList>$a $b</numberList>`); adding entries (`append`/`prepend`,
-#2690) might be allowed there even if replacing or removing a referenced one isn't.
+can change when they are the list's own (literal pieces, or none). When entries come from
+elsewhere (`<list>$a $b</list>`, `$P.xs`, a mix), the same count writes each entry through its
+reference and another count is refused with a warning; to append there, write a list of its own
+as an entry (`<list name="l">$a $b <list name="l2"/></list>`) and target `$l2`. A bound
+`<mathInput list>` writes the same way, snapping back where the action would warn (INT-1).
 **Today** a list target is as many targets as it has entries, the D41 reading D59 reverted
 (COLL-2): `newValue` is written to each entry, so an empty `<numberList>` gives only `w0043` and
 no list can change its count. Actions to use a list as a queue or a stack: #2690, lower priority. They need `<callAction>` to
