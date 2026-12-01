@@ -19,6 +19,7 @@ import {
 import { entriesMissingDefinition } from "../../utils/missing";
 import { codedDiagnostic } from "../../utils/diagnostics";
 import { copiedReferentVariableName } from "../../utils/valueReference";
+import { ONE_SHOWN_WRAPPERS } from "../../utils/wrappers";
 
 // A reference to the whole list reads these of the list itself, as they were
 // the list's own when it was a composite (`$l.unordered`).
@@ -706,16 +707,79 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
-        // The list that is the list's whole content (D85 amended, item 3),
-        // which a write as a whole is passed to: the authored list written
-        // there, the one list a reference gives (a `<mathList>`, a
-        // `<sequence>`, a `<collect>`, …), or the `<mathInput list>` whose
-        // items it gives. `null` when the content is not one list (`1 $mi`,
-        // `$a $b`), or is a property of a component that is not a list
-        // (`$P.xs`): those are written entry by entry.
+        // What the reference that is the list's whole content shows now
+        // (`wholeContentReference`), through a `<group>` holding one
+        // component and a one-shown-thing showing one (a
+        // `<conditionalContent>`, its `<case>`, a one-pick `<select>`; D85
+        // item 7, D72, COLL-3): `{ component }`, the one list shown, or
+        // `{ reference }`, the reference whose replacements and sources
+        // `wholeContentList` reads (the innermost one shown, or the
+        // reference itself). It follows the case changing. `null` when
+        // there is no such reference.
+        stateVariableDefinitions.wholeContentShown = {
+            stateVariablesDeterminingDependencies: ["wholeContentReference"],
+            returnDependencies({ stateValues }) {
+                const compositeIdx = stateValues.wholeContentReference;
+                if (compositeIdx === null) {
+                    return {};
+                }
+                return {
+                    reference: {
+                        dependencyType: "stateVariable",
+                        variableName: "wholeContentReference",
+                    },
+                    shown: {
+                        dependencyType: "replacement",
+                        compositeIdx,
+                        throughOneShown: true,
+                    },
+                };
+            },
+            definition({ dependencyValues, componentInfoObjects }) {
+                if (!("shown" in dependencyValues)) {
+                    return { setValue: { wholeContentShown: null } };
+                }
+                const reference = dependencyValues.reference;
+                const content = dependencyValues.shown.filter(
+                    (r) => typeof r !== "string" || r.trim() !== "",
+                );
+                const only = content.length === 1 ? content[0] : undefined;
+                if (typeof only === "object") {
+                    if (only.componentType === "_copy") {
+                        return {
+                            setValue: {
+                                wholeContentShown: {
+                                    reference: only.componentIdx,
+                                },
+                            },
+                        };
+                    }
+                    if (isOneList(only.componentType, componentInfoObjects)) {
+                        return {
+                            setValue: {
+                                wholeContentShown: {
+                                    component: only.componentIdx,
+                                },
+                            },
+                        };
+                    }
+                }
+                return { setValue: { wholeContentShown: { reference } } };
+            },
+        };
+
+        // The list that is the list's whole content (D85 amended, items 3
+        // and 7), which a write as a whole is passed to: the authored list
+        // written there, the one list a reference gives (a `<mathList>`, a
+        // `<sequence>`, a `<collect>`, …) or shows now (through a group of
+        // one or a one-shown-thing, `wholeContentShown`), or the
+        // `<mathInput list>` whose items it gives. `null` when the content
+        // is not one list (`1 $mi`, `$a $b`, a case showing two maths), or
+        // is a property of a component that is not a list (`$P.xs`): those
+        // are written entry by entry.
         stateVariableDefinitions.wholeContentList = {
             stateVariablesDeterminingDependencies: [
-                "wholeContentReference",
+                "wholeContentShown",
                 "wholeContentComponent",
             ],
             returnDependencies({ stateValues }) {
@@ -727,10 +791,19 @@ export default class AuthoredValueList extends ValueListComponent {
                         },
                     };
                 }
-                const compositeIdx = stateValues.wholeContentReference;
-                if (compositeIdx === null) {
+                const shown = stateValues.wholeContentShown;
+                if (shown === null) {
                     return {};
                 }
+                if (shown.component !== undefined) {
+                    return {
+                        wholeContentShown: {
+                            dependencyType: "stateVariable",
+                            variableName: "wholeContentShown",
+                        },
+                    };
+                }
+                const compositeIdx = shown.reference;
                 return {
                     replacements: {
                         dependencyType: "replacement",
@@ -753,27 +826,17 @@ export default class AuthoredValueList extends ValueListComponent {
                         },
                     };
                 }
-                const replacements = (
-                    dependencyValues.replacements ?? []
-                ).filter((r) => typeof r !== "string" || r.trim() !== "");
-                const isList = (componentType) =>
-                    componentInfoObjects.isCompositeComponent({
-                        componentType,
-                        includeNonStandard: false,
-                    }) ||
-                    componentInfoObjects.allComponentClasses[componentType]
-                        ?.listEntryComponentType !== undefined;
-                if (
-                    replacements.length === 1 &&
-                    typeof replacements[0] === "object" &&
-                    isList(replacements[0].componentType)
-                ) {
+                if ("wholeContentShown" in dependencyValues) {
                     return {
                         setValue: {
-                            wholeContentList: replacements[0].componentIdx,
+                            wholeContentList:
+                                dependencyValues.wholeContentShown.component,
                         },
                     };
                 }
+                // a `<mathInput list>` first: a reference to one gives its
+                // items, or, where it is shown by a case, a `<mathList>` of
+                // them, which is not where its value is kept
                 let sources = dependencyValues.sources;
                 if (sources != null && !Array.isArray(sources)) {
                     sources = [sources];
@@ -788,6 +851,23 @@ export default class AuthoredValueList extends ValueListComponent {
                 ) {
                     return {
                         setValue: { wholeContentList: sources[0].componentIdx },
+                    };
+                }
+                const replacements = (
+                    dependencyValues.replacements ?? []
+                ).filter((r) => typeof r !== "string" || r.trim() !== "");
+                if (
+                    replacements.length === 1 &&
+                    typeof replacements[0] === "object" &&
+                    isOneList(
+                        replacements[0].componentType,
+                        componentInfoObjects,
+                    )
+                ) {
+                    return {
+                        setValue: {
+                            wholeContentList: replacements[0].componentIdx,
+                        },
                     };
                 }
                 return { setValue: { wholeContentList: null } };
@@ -878,7 +958,14 @@ export default class AuthoredValueList extends ValueListComponent {
                         ],
                     };
                 }
-                if (await stateValues.entriesOwn) {
+                // a reference or one-shown-thing that is the whole content
+                // but shows no one list now (a case showing nothing, or two
+                // maths) is entries from elsewhere: the count is fixed (D85
+                // item 7, item 3), not the list's own
+                if (
+                    (await stateValues.entriesOwn) &&
+                    (await stateValues.wholeContentReference) === null
+                ) {
                     // more than `maxNumber` would be kept only in part
                     if (values.length > (await stateValues.maxNumber)) {
                         return { success: false };
@@ -2193,6 +2280,27 @@ export default class AuthoredValueList extends ValueListComponent {
  * the list its `_copy` names (`extendListSourceIdx`); `undefined`, for the
  * usual sources (`utils/contextAttribute.js`), for any other list.
  */
+/**
+ * Whether a component of `componentType`, the one thing a list's whole
+ * content gives, is a list a write as a whole can be passed to: a list
+ * (`listEntryComponentType`) or a composite (a `<sequence>`, a `<collect>`),
+ * not a group or one-shown-thing, which stands for what it shows (D85
+ * item 7) and is passed through (`wholeContentShown`).
+ */
+function isOneList(componentType, componentInfoObjects) {
+    if (ONE_SHOWN_WRAPPERS.includes(componentType)) {
+        return false;
+    }
+    return (
+        componentInfoObjects.isCompositeComponent({
+            componentType,
+            includeNonStandard: false,
+        }) ||
+        componentInfoObjects.allComponentClasses[componentType]
+            ?.listEntryComponentType !== undefined
+    );
+}
+
 function extendedListContextDependency(attributeName) {
     return (component, stateValues) => {
         if (
