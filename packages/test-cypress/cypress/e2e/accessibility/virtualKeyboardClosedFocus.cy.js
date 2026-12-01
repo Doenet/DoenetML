@@ -111,5 +111,16 @@ describe(
                 ).to.equal(false);
             });
         });
+
+        it("closing the tray with a click on its tab, while focus is on a key, hands focus to that tab", () => {
+            cy.get(".open-keyboard-button").click();
+            cy.get("#virtual-keyboard-tray").should("have.class", "open");
+            cy.get("#virtual-keyboard-tray .key-x").focus();
+            // The tray cancels the pointer press, so the click leaves focus on
+            // the key until the tray hands it on.
+            cy.get(".open-keyboard-button").click();
+            cy.get("#virtual-keyboard-tray").should("not.have.class", "open");
+            cy.focused().should("have.class", "open-keyboard-button");
+        });
     },
 );

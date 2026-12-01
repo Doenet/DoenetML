@@ -119,6 +119,24 @@ export function KeyboardTray({
         }
     }, [open]);
 
+    /*
+     * Closing makes the keyboard container inert, and focus held inside an
+     * inert subtree is dropped to the page body: a keyboard user loses their
+     * place, and a browser that sends no `focusout` for it leaves a math input
+     * that handed its caret to the tray never learning that focus has left
+     * it. So when the focus is in the container, hand it to the open/close
+     * tab first, which stays reachable. Focus is in there after the reader
+     * tabbed onto a key or the Close button; a pointer press does not move it
+     * (see the root's `onPointerDown`), so a mouse click on the tab or on
+     * Close with focus still on a key gets the same hand-off.
+     */
+    const closeTray = () => {
+        if (containerRef.current?.contains(document.activeElement)) {
+            toggleRef.current?.focus();
+        }
+        onOpenChange(false);
+    };
+
     return createPortal(
         <div
             id={VIRTUAL_KEYBOARD_TRAY_ID}
@@ -144,7 +162,13 @@ export function KeyboardTray({
             <button
                 className="open-keyboard-button"
                 ref={toggleRef}
-                onClick={() => onOpenChange(!open)}
+                onClick={() => {
+                    if (open) {
+                        closeTray();
+                    } else {
+                        onOpenChange(true);
+                    }
+                }}
                 title={open ? closeLabel : openLabel}
                 aria-label={open ? closeLabel : openLabel}
             >
@@ -164,26 +188,7 @@ export function KeyboardTray({
             >
                 <button
                     className="close-keyboard-button"
-                    onClick={() => {
-                        // Closing makes this container inert, and a browser
-                        // drops focus held inside an inert subtree to the
-                        // page body without a `focusout`, so a math input
-                        // that handed its caret to the tray would never
-                        // learn that focus had left it. When the focus is in
-                        // here (the reader pressed Close from the keyboard),
-                        // hand it to the open/close tab instead, which stays
-                        // reachable. A pointer press never moves focus here
-                        // (see the root's `onPointerDown`), so that case is
-                        // left alone.
-                        if (
-                            containerRef.current?.contains(
-                                document.activeElement,
-                            )
-                        ) {
-                            toggleRef.current?.focus();
-                        }
-                        onOpenChange(false);
-                    }}
+                    onClick={closeTray}
                     title={closeLabel}
                     aria-label={closeLabel}
                 >
