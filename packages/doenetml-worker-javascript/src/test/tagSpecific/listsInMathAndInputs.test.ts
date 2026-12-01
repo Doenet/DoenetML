@@ -343,6 +343,22 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes()).eqls([]);
     });
 
+    it("a plain mathInput whose value is a list still refuses another list entered", async () => {
+        // A math holding a comma is #2709 item 1 (PR H), so such a value
+        // can reach a plain input; the entry is still refused (D81 item 3).
+        const { tree, codes, type } = await load(`
+    <mathInput name="mi" prefill="1, 2" />
+    <math name="m">1, 2</math>
+    <mathInput name="bound" bindValueTo="$m" />
+    `);
+        await type("mi", "3, 4");
+        expect(await tree("mi")).eq("＿");
+        await type("bound", "3, 4");
+        expect(await tree("bound")).eq("＿");
+        expect(await tree("m")).eq("＿");
+        expect(codes()).eqls(["doenet-i0066", "doenet-i0066"]);
+    });
+
     it("a plain mathInput bound to a list is bound to a blank", async () => {
         const { tree, codes, messages } = await load(`
     <list name="l">3 4</list>

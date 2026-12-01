@@ -1122,31 +1122,32 @@ export default class MathInput extends Input {
                         await stateValues.parseScientificNotation;
                     let removeStrings = await stateValues.removeStrings;
 
-                    let currentMath = calculateMathExpressionFromLatex({
-                        rejectList,
-                        latex: currentValue,
-                        unionFromU,
-                        functionSymbols,
-                        splitSymbols,
-                        parseScientificNotation,
-                        removeStrings,
-                    }).expression;
-                    let desiredMath = calculateMathExpressionFromLatex({
-                        rejectList,
-                        latex: desiredValue,
-                        unionFromU,
-                        functionSymbols,
-                        splitSymbols,
-                        parseScientificNotation,
-                        removeStrings,
-                    }).expression;
+                    // Compared as entered, before a list is refused: two
+                    // different lists are both a blank once refused, and the
+                    // value of a plain input can be a list (`prefill="1, 2"`,
+                    // bound to `<math>1, 2</math>`), so entering another
+                    // list must still refuse it.
+                    const parseEntered = (latex, refuseList) =>
+                        calculateMathExpressionFromLatex({
+                            rejectList: refuseList,
+                            latex,
+                            unionFromU,
+                            functionSymbols,
+                            splitSymbols,
+                            parseScientificNotation,
+                            removeStrings,
+                        }).expression;
+                    let currentMath = parseEntered(currentValue, false);
+                    let desiredEntered = parseEntered(desiredValue, false);
 
                     // use deepCompare of trees rather than equalsViaSyntax
                     // so even tiny numerical differences that within double precision are detected
-                    if (!deepCompare(desiredMath.tree, currentMath.tree)) {
+                    if (!deepCompare(desiredEntered.tree, currentMath.tree)) {
                         instructions.push({
                             setDependency: "immediateValue",
-                            desiredValue: desiredMath,
+                            desiredValue: rejectList
+                                ? parseEntered(desiredValue, true)
+                                : desiredEntered,
                             treatAsInitialChange: true, // so does not change value
                         });
                     }
