@@ -1,7 +1,10 @@
 import CompositeComponent from "./abstract/CompositeComponent";
 import me from "math-expressions";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { branchCanChange } from "../utils/decidedByDoenetML";
+import {
+    branchCanChange,
+    numReplacementsCanChange,
+} from "../utils/decidedByDoenetML";
 export default class Intersection extends CompositeComponent {
     static componentType = "intersection";
 
@@ -711,7 +714,9 @@ function intersectPolyAndCircle(poly, circle) {
  * Whether the item `child` of an intersection is in content that can come
  * to be other content (`branchCanChange`), or is a reference to a component
  * that is (`$cc.l3`, of a line in a case whose condition is from an input),
- * so that the number of items can change as a reader works.
+ * or is made by a composite whose number of replacements can change
+ * (`numReplacementsCanChange`: a repeat whose `length` is from an input), so
+ * that the number of items can change as a reader works.
  */
 function itemCanGo(child, ctx) {
     const seen = new Set();
@@ -720,6 +725,16 @@ function itemCanGo(child, ctx) {
         seen.add(current.componentIdx);
         if (branchCanChange(current, ctx)) {
             return true;
+        }
+        // or made by a composite whose number of replacements can change
+        // (a repeat whose `length` is from an input)
+        let composite = current.replacementOf;
+        while (composite && !seen.has(composite.componentIdx)) {
+            seen.add(composite.componentIdx);
+            if (numReplacementsCanChange(composite, ctx)) {
+                return true;
+            }
+            composite = ctx.components[composite.componentIdx]?.replacementOf;
         }
         current = current.shadows
             ? ctx.components[current.shadows.componentIdx]

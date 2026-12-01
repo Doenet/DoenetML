@@ -317,6 +317,47 @@ describe("Intersection tag tests @group1", async () => {
         expect(tooManyItems().length).eq(1);
     });
 
+    it("more than two items from a repeat whose length is from an input is an info, from a written length a warning", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <mathInput name="n" prefill="2"/>
+  <graph>
+    <repeatForSequence name="rep" length="$n" valueName="v"><line through="(0,$v) (1,2$v)"/></repeatForSequence>
+    <intersection>$rep</intersection>
+  </graph>
+  <graph>
+    <repeatForSequence name="rep3" length="3" valueName="v"><line through="(0,$v) (1,2$v)"/></repeatForSequence>
+    <intersection>$rep3</intersection>
+  </graph>
+  `,
+        });
+
+        function tooManyItems() {
+            const diagnosticsByType = getDiagnosticsByType(core);
+            return [...diagnosticsByType.warnings, ...diagnosticsByType.infos]
+                .filter((d) => d.code === "doenet-w0055")
+                .map((d) => d.type)
+                .sort();
+        }
+
+        // the written length of 3 is a mistake: a warning (DIAG-2)
+        expect(tooManyItems()).eqls(["warning"]);
+
+        // the length from an input can change: an info while it lasts
+        for (const [n, expected] of [
+            ["3", ["info", "warning"]],
+            ["1", ["warning"]],
+            ["4", ["info", "warning"]],
+        ] as const) {
+            await updateMathInputValue({
+                latex: n,
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            expect(tooManyItems(), `n=${n}`).eqls(expected);
+        }
+    });
+
     it("intersection of two lines hides dynamically", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
