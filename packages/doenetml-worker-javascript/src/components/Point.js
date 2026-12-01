@@ -998,8 +998,14 @@ export default class Point extends GraphicalComponent {
                         coordsTree[Number(arrayKey) + 1] = desiredValue.tree;
                         setCoords = true;
                     } else {
+                        let varEnding = Number(arrayKey) + 1;
                         let xs = dependencyValuesByKey[arrayKey].xs;
-                        if (xs !== null) {
+                        let pointOrVectorChild =
+                            dependencyValuesByKey[arrayKey].pointOrVectorChild;
+                        if (
+                            xs !== null &&
+                            xs.stateValues["math" + varEnding] !== undefined
+                        ) {
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[arrayKey].xs,
@@ -1007,25 +1013,29 @@ export default class Point extends GraphicalComponent {
                                 childIndex: 0,
                                 variableIndex: 0,
                             });
+                        } else if (
+                            xs === null &&
+                            pointOrVectorChild.length > 0 &&
+                            pointOrVectorChild[0].stateValues[
+                                "x" + varEnding
+                            ] !== undefined
+                        ) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[arrayKey]
+                                        .pointOrVectorChild,
+                                desiredValue,
+                                childIndex: 0,
+                                variableIndex: 0,
+                            });
                         } else {
-                            let pointOrVectorChild =
-                                dependencyValuesByKey[arrayKey]
-                                    .pointOrVectorChild;
-                            if (pointOrVectorChild.length > 0) {
-                                instructions.push({
-                                    setDependency:
-                                        dependencyNamesByKey[arrayKey]
-                                            .pointOrVectorChild,
-                                    desiredValue,
-                                    childIndex: 0,
-                                    variableIndex: 0,
-                                });
-                            } else {
-                                instructions.push({
-                                    setEssentialValue: "unconstrainedXs",
-                                    value: { [arrayKey]: desiredValue },
-                                });
-                            }
+                            // as the definition does, a coordinate `y` or `z`
+                            // adds past those of `xs` or the child
+                            // (`<point z="7" xs="1"/>`) holds its own
+                            instructions.push({
+                                setEssentialValue: "unconstrainedXs",
+                                value: { [arrayKey]: desiredValue },
+                            });
                         }
                     }
                 }
