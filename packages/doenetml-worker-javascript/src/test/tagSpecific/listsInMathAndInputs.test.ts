@@ -480,6 +480,67 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.tree("mi")).eqls(["list", 1, 2, 3, 4]);
     });
 
+    it("a list whose whole content is one list written in it passes a write as a whole to it (D85 amended)", async () => {
+        const doenetML = `
+    <list name="w"><mathList name="ml">1 2</mathList></list>
+    <mathInput list name="iw">$w</mathInput>
+    <mathList name="ml2">1 2</mathList>
+    <list name="we"><mathList extend="$ml2" /></list>
+    <mathInput list name="iwe">$we</mathInput>
+    <list name="wn"><list><mathList name="ml3">1 2</mathList></list></list>
+    <mathInput list name="iwn">$wn</mathInput>
+    <list name="wc" copy="$w" />
+    <mathInput list name="iwc">$wc</mathInput>
+    <mathInput list name="mj" prefill="1, 2" />
+    <list name="wf"><mathList name="mix">1 $mj</mathList></list>
+    <mathInput list name="iwf">$wf</mathInput>
+    <repeat name="r" for="1 2"><list name="rw"><mathList name="rml">1 2</mathList></list><mathInput list name="riw">$rw</mathInput><p name="rpml">$rml</p></repeat>
+    <p name="pml">$ml</p>
+    <p name="pml2">$ml2</p>
+    <p name="pml3">$ml3</p>
+    <p name="pwc">$wc</p>
+    <p name="pmix">$mix</p>
+    `;
+        let loaded = await load(doenetML);
+
+        // written, extended, nested: any count, which reaches that list
+        await loaded.type("iw", "5, 6, 7");
+        expect(await loaded.text("pml")).eq("5, 6, 7");
+        await loaded.type("iwe", "8");
+        expect(await loaded.text("pml2")).eq("8");
+        await loaded.type("iwn", "3, 4, 5");
+        expect(await loaded.text("pml3")).eq("3, 4, 5");
+        // a copy has its own list
+        await loaded.type("iwc", "9");
+        expect(await loaded.text("pwc")).eq("9");
+        expect(await loaded.text("pml")).eq("5, 6, 7");
+        // in a repeat, each iteration its own
+        await loaded.type("r[1].riw", "4, 3, 2");
+        expect(await loaded.text("r[1].rpml")).eq("4, 3, 2");
+        expect(await loaded.text("r[2].rpml")).eq("1, 2");
+
+        // a list written with other entries keeps its rule: the count is
+        // fixed, and another count snaps back
+        await loaded.type("iwf", "4, 5");
+        expect(await loaded.text("pmix")).eq("1, 1, 2");
+        await loaded.type("iwf", "4, 5, 6");
+        expect(await loaded.text("pmix")).eq("4, 5, 6");
+        expect(await loaded.tree("mj")).eqls(["list", 5, 6]);
+        expect(loaded.codes()).eqls([]);
+
+        // and after a reload
+        await loaded.core.saveImmediately();
+        loaded = await load(doenetML, loaded.scoreState.state);
+        expect(await loaded.text("pml")).eq("5, 6, 7");
+        expect(await loaded.text("pml2")).eq("8");
+        expect(await loaded.text("pml3")).eq("3, 4, 5");
+        expect(await loaded.text("pwc")).eq("9");
+        expect(await loaded.text("r[1].rpml")).eq("4, 3, 2");
+        expect(await loaded.text("pmix")).eq("4, 5, 6");
+        await loaded.type("iw", "1");
+        expect(await loaded.text("pml")).eq("1");
+    });
+
     it("a mathInput list bound to a sequence, a collect or a fixed list snaps back", async () => {
         const { text, tree, type, codes, sv } = await load(`
     <sequence name="s" length="2" />

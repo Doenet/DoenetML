@@ -143,8 +143,11 @@ export function convertListInputsAtLoad({
  * Mark each authored list whose whole content is one reference
  * (`<mathList>$mi</mathList>`, `<list>$ml</list>`, and the reference an
  * `extend` or `copy` of a list is made with), nothing else written beside
- * it, with that reference (`doenetAttributes.wholeContentReference`). Such
- * a list passes a write as a whole to the list the reference gives, whose
+ * it, with that reference (`doenetAttributes.wholeContentReference`), and
+ * each whose whole content is one authored list written in it
+ * (`<list><mathList>1 2</mathList></list>`) with that list
+ * (`doenetAttributes.wholeContentComponent`). Such a list passes a write as
+ * a whole to the list the reference gives, or to the list written, whose
  * rule decides the count (D85 amended, item 3; `wholeContentList` in
  * `AuthoredValueList.js`). After the value references, while the reference
  * is still a `_copy` (a composite) only where it gives a list or a component.
@@ -176,6 +179,18 @@ export function markWholeContentReferencesAtLoad({
                 component.doenetAttributes = {
                     ...component.doenetAttributes,
                     wholeContentReference: only.componentIdx,
+                };
+            } else if (
+                typeof only === "object" &&
+                componentInfoObjects.allComponentClasses[only.componentType]
+                    ?.listTakesWholeWrite !== undefined
+            ) {
+                // an authored list written as the whole content
+                // (`<list><mathList>1 2</mathList></list>`, `<list><mathList
+                // extend="$ml"/></list>`) is that list itself
+                component.doenetAttributes = {
+                    ...component.doenetAttributes,
+                    wholeContentComponent: only.componentIdx,
                 };
             }
         }

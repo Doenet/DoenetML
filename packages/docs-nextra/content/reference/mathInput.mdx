@@ -345,7 +345,8 @@ A `<mathInput list>{:dn}` can be bound to a list, as `$l{:dn}` is above: it show
 and what the reader enters is written back to the list. When the list's items are its own, written
 out in it as `3 4{:dn}` is above (or none), the reader can enter any number of items, and the list
 keeps them. A list that is only another list, such as `<list>$ml</list>{:dn}`, an `extend{:dn}` of
-another list, or `<mathList>$mi</mathList>{:dn}` of another `<mathInput list>{:dn}`, passes the entry
+another list, `<list><mathList>1 2</mathList></list>{:dn}`, or `<mathList>$mi</mathList>{:dn}` of
+another `<mathInput list>{:dn}`, passes the entry
 to that list, which takes it as it would: any number of items for a list of its own items or a list
 input. When its items come from elsewhere, such as `<list>$a $b</list>{:dn}`, `<list>1 $mi</list>{:dn}`
 or `$P.xs{:dn}`, an entry with the same number of items is written to each of them, and an entry with
