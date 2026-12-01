@@ -309,6 +309,18 @@ describe("List awards @group2", async () => {
                 ["2,1", 0],
             ],
         ],
+        // a `<mathInput list>` written: the award is a list, compared as
+        // the sugar's list input compares it
+        [
+            "a mathInput list written, matchPartial",
+            "<answer matchPartial><mathInput list/><award>1, 2</award></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0.5],
+                ["1", 0.5],
+                ["1,2,3", 2 / 3],
+            ],
+        ],
         // Systems of equations: a list of equations, compared in order
         // unless `unordered`, as before.
         [
@@ -457,6 +469,7 @@ describe("List awards @group2", async () => {
     <answer name="a1"><award name="aw1">1, 2</award></answer>
     <answer name="a2"><award name="aw2"><math>1, 2</math></award></answer>
     <answer name="a3"><award name="aw3">1, 2</award><award name="aw4" credit="0.5">1</award></answer>
+    <answer name="a4"><mathInput list/><award name="aw5">1, 2</award></answer>
     `);
         const stateVariables = await core.returnAllStateVariables(false, true);
         const childTypes = async (name: string) =>
@@ -468,6 +481,8 @@ describe("List awards @group2", async () => {
         expect(await childTypes("aw2")).eqls(["math"]);
         expect(await childTypes("aw3")).eqls(["mathList"]);
         expect(await childTypes("aw4")).eqls(["math"]);
+        // a `<mathInput list>` written in the answer: a list in the award too
+        expect(await childTypes("aw5")).eqls(["mathList"]);
     });
 
     it("the response is one response holding the list, kept through a reload", async () => {

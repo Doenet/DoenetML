@@ -865,7 +865,13 @@ export function decideAnswerTypesAtLoad({
             comparedWith !== undefined &&
             comparedWith.type === "math"
         ) {
-            if (inputs.length === 0) {
+            // With a `<mathInput list>` written, the award's text is a list
+            // too, so the sugar never makes a math holding a list.
+            const listInputWritten =
+                inputs.length === 1 &&
+                (inherits(comparedWith.tag, LIST_INPUT) ||
+                    inherits(inputs[0].componentType, LIST_INPUT));
+            if (inputs.length === 0 || listInputWritten) {
                 const listAnswer = {
                     type: "primitive",
                     name: "_listAnswer",
@@ -889,9 +895,7 @@ export function decideAnswerTypesAtLoad({
                 }
             } else if (
                 inputs.length === 1 &&
-                inherits(comparedWith.tag, "mathInput") &&
-                !inherits(comparedWith.tag, LIST_INPUT) &&
-                !inherits(inputs[0].componentType, LIST_INPUT)
+                inherits(comparedWith.tag, "mathInput")
             ) {
                 // A list compared with an input that takes one value, which
                 // refuses a list entered (D81 item 3).
