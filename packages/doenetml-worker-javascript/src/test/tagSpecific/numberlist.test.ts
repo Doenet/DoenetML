@@ -1176,7 +1176,7 @@ describe("NumberList tag tests @group4", async () => {
     <regionBetweenCurves boundaryValues="-5 8" name="rbc" />
 
     <p name="p"><numberList extend="$rbc.boundaryValues" name="nl" /></p>
-    <mathInput name="mi">$rbc.boundaryValues</mathInput>
+    <mathInput list name="mi">$rbc.boundaryValues</mathInput>
 
     `,
         });
