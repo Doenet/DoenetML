@@ -534,7 +534,10 @@ export default class MathComponent extends InlineComponent {
                     desiredStateVariableValues,
                     dependencyValues,
                 }) {
-                    if (dependencyValues.list === undefined) {
+                    // a list without `wholeListWrite` (a `<sequence>`,
+                    // `<repeat>` or chooser) reads as `null`: it takes no
+                    // write as a whole
+                    if (dependencyValues.list !== true) {
                         return { success: false };
                     }
                     return {

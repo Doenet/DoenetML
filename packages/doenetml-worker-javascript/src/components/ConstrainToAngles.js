@@ -33,18 +33,38 @@ export default class ConstrainToAngles extends ConstraintComponent {
     static returnSugarInstructions() {
         let sugarInstructions = super.returnSugarInstructions();
 
-        // Angles written as text and references (`pi/4`, `0, pi/2`,
-        // `$list`) become one `<mathList>`, whose entries are the angles: a
-        // list is several values, which a `<math>` is not (D81, F decisions
-        // 1). Angles written as components (`<angle>`, `<math>`, `<number>`)
-        // are each one angle, except a `<math>` that is a list, one per
-        // entry.
+        // Angles given only as references (`$list`, `$a $b`, `$a, $b`)
+        // become one `<mathList>`, whose entries are the angles: a list is
+        // several values, which a `<math>` is not (D81, F decisions 1).
+        // Angles written as text, with or without references (`pi/4`,
+        // `3 pi / 4`, `45 deg`, `0, pi/2`, `$a + pi/4`), become one
+        // `<math>`, as before: a math list (`0, pi/2`) is one angle per
+        // entry. Angles written as components (`<angle>`, `<math>`,
+        // `<number>`) are each one angle, except a `<math>` that is a list,
+        // one per entry.
+        const wrapInMathList = returnWrapNonLabelsDescriptionsSugarFunction({
+            wrappingComponentType: "mathList",
+            onlyStringOrMacros: true,
+            wrapSingleIfNotWrappingComponentType: true,
+        });
+        const wrapInMath = returnWrapNonLabelsDescriptionsSugarFunction({
+            wrappingComponentType: "math",
+            onlyStringOrMacros: true,
+            wrapSingleIfNotWrappingComponentType: true,
+        });
         sugarInstructions.push({
-            replacementFunction: returnWrapNonLabelsDescriptionsSugarFunction({
-                wrappingComponentType: "mathList",
-                onlyStringOrMacros: true,
-                wrapSingleIfNotWrappingComponentType: true,
-            }),
+            replacementFunction(args) {
+                const onlyReferences =
+                    args.matchedChildren.some(
+                        (child) => typeof child !== "string",
+                    ) &&
+                    args.matchedChildren.every((child) =>
+                        typeof child === "string"
+                            ? /^[\s,]*$/.test(child)
+                            : child.extending && "Ref" in child.extending,
+                    );
+                return (onlyReferences ? wrapInMathList : wrapInMath)(args);
+            },
         });
 
         return sugarInstructions;

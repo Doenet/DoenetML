@@ -688,7 +688,12 @@ export default class AuthoredValueList extends ValueListComponent {
                     onlyToSetInInverseDefinition: true,
                 },
             }),
-            definition: () => ({ setValue: { wholeListWrite: null } }),
+            // Its value only says the list takes a write as a whole: a
+            // component without this variable reads as `null` to the math
+            // that is the list (`oneListWrite`), which then refuses the
+            // write rather than write to a variable that isn't there (a
+            // `<sequence>`, `<repeat>` or chooser).
+            definition: () => ({ setValue: { wholeListWrite: true } }),
             async inverseDefinition({
                 desiredStateVariableValues,
                 stateValues,

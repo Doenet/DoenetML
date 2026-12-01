@@ -194,12 +194,14 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <math name="spread">$$f($l)</math>
     <math name="outside">$l + 1</math>
     <math name="writtenOutside"><sequence length="2" asList="false"/> + 1</math>
+    <math name="repeatForSequence">(<repeatForSequence length="2" valueName="v" asList="false">$v</repeatForSequence>)</math>
     <p name="shown">$l</p>
     `);
         expect(await tree("tuple")).eqls(["tuple", 1, 2, 3]);
         expect(await tree("sum")).eq(6);
         expect(await tree("ref")).eqls(["tuple", 3, 4]);
         expect(await tree("spread")).eq(-1);
+        expect(await tree("repeatForSequence")).eqls(["tuple", 1, 2]);
         // outside brackets, the mismatch, as any list
         expect(await tree("outside")).eqls(["+", "＿", 1]);
         expect(await tree("writtenOutside")).eqls(["+", "＿", 1]);
@@ -376,7 +378,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     });
 
     it("a mathInput list bound to a sequence, a collect or a fixed list snaps back", async () => {
-        const { text, tree, type, codes } = await load(`
+        const { text, tree, type, codes, sv } = await load(`
     <sequence name="s" length="2" />
     <group name="g"><math>1</math><math>2</math></group>
     <collect name="c" componentType="math" from="$g" />
@@ -404,6 +406,8 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
                 "list",
                 ...before.split(", ").map(Number),
             ]);
+            // the field shows the list again, not what was entered
+            expect((await sv(input)).rawRendererValue).eq(before);
         }
 
         // more items than `maxNumber` would be kept only in part: refused

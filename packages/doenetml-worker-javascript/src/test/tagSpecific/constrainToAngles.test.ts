@@ -150,6 +150,46 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         }
     });
 
+    it("an angle written with spaces or units is one angle; only references alone are a list", async () => {
+        // text is one math, as an angle written out is (`3 pi / 4`,
+        // `45 deg`); references alone (`$l`) are a list of angles, whose
+        // entries are each an angle (D81)
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<list name="l">0 pi</list>
+<math name="a">pi/3</math>
+<graph>
+  <point name="P"><constrainToAngles name="spaced">3 pi / 4</constrainToAngles></point>
+  <point name="Q"><attractToAngles name="degrees">45 deg</attractToAngles></point>
+  <point name="R"><constrainToAngles name="list">$l</constrainToAngles></point>
+  <point name="S"><constrainToAngles name="refs">$a, $l</constrainToAngles></point>
+  <point name="T"><constrainToAngles name="sum">$a + pi/4</constrainToAngles></point>
+</graph>
+`,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const angles = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.angles;
+        for (const [name, expected] of [
+            ["spaced", [(3 * Math.PI) / 4]],
+            ["degrees", [Math.PI / 4]],
+            ["list", [0, Math.PI]],
+            ["refs", [Math.PI / 3, 0, Math.PI]],
+            ["sum", [Math.PI / 3 + Math.PI / 4]],
+        ] as const) {
+            const found = await angles(name);
+            expect(found.length, name).eq(expected.length);
+            expected.forEach((angle, i) =>
+                expect(found[i], name).closeTo(angle, 1e-12),
+            );
+        }
+        expect(
+            (core as any).core.diagnostics
+                .filter((d: any) => d.type !== "accessibility")
+                .map((d: any) => d.code),
+        ).eqls([]);
+    });
+
     it("no angle that is a number leaves the point unconstrained", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
