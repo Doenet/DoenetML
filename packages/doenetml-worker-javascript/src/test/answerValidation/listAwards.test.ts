@@ -181,6 +181,26 @@ describe("List awards @group2", async () => {
                 ["1", 0],
             ],
         ],
+        // a list whose content is one list (D85 amended), or an extend of
+        // one: the answer's input is not bound to it, so only its value is
+        // read
+        [
+            "a list of a mathList",
+            "<mathList name='ml'>1 2</mathList><answer matchPartial><award><list>$ml</list></award></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0.5],
+                ["1", 0.5],
+            ],
+        ],
+        [
+            "an extend of a mathList",
+            "<mathList name='ml'>1 2</mathList><answer><list extend='$ml'/></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
         [
             "sequence",
             "<answer><sequence length='2'/></answer>",
@@ -363,6 +383,18 @@ describe("List awards @group2", async () => {
                 doenetML,
             ).eq("mathInput");
         }
+    });
+
+    it("an answer copy of a list answer adds a list input too", async () => {
+        const { stateVariables, answers, inputOf, enter } = await load(
+            "<answer name='a'>1, 2</answer><answer copy='$a'/>",
+        );
+        for (const answer of answers) {
+            expect(stateVariables[inputOf(answer)].componentType).eq(
+                "_mathListInput",
+            );
+        }
+        expect((await enter("1,2", 1)).creditAchieved).eq(1);
     });
 
     it("a text answer is not made a list", async () => {
