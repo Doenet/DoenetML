@@ -471,7 +471,8 @@ export function inputsWrittenWhereNotShownAtLoad({
      * The tag `component` is, as written and as its class, with `holder` the
      * tag of the nearest component holding it that is not a wrapper: what a
      * `copy` or `extend` makes, and a `<row>` or `<column>` of a `<matrix>`
-     * its `matrixRow` or `matrixColumn`.
+     * its `matrixRow` or `matrixColumn` (written as `<row>` or `<column>`,
+     * also when renamed already).
      */
     function tagOf(component: SerializedComponent, holder?: string) {
         let written: string | undefined = component.componentType;
@@ -493,7 +494,12 @@ export function inputsWrittenWhereNotShownAtLoad({
                     ? "matrixRow"
                     : "matrixColumn"
                 : written;
-        return { written, type };
+        // a `<row>` or `<column>` of a matrix renamed before this pass
+        // (`matrixRowsAtLoad.ts`) keeps the tag the author wrote
+        return {
+            written: (component as any).authoredComponentType ?? written,
+            type,
+        };
     }
     /**
      * The boolean an `inline` attribute written as text is, as the document
