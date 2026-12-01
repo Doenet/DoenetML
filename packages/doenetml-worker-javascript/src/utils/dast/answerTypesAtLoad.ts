@@ -63,6 +63,7 @@ import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
 import { hasCommaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT } from "./listInputsAtLoad";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
+import { sequenceEntryComponentType } from "../sequence";
 
 /** The types an award compares its content as. */
 type AnswerType = "math" | "text" | "boolean";
@@ -528,6 +529,78 @@ export function decideAnswerTypesAtLoad({
     }
 
     /**
+     * Whether `content`, a list (`isListContent`) written as one component
+     * or a bare reference to one, holds entries that what is written says
+     * are not maths: a `<collect componentType="text">`, a `<sequence
+     * type="letters">`, a `<select>` whose options hold a text or a boolean,
+     * a `<repeat>` whose template does. A typed list (`<textList>`) is read
+     * by its tag (`typedContent`); an entry not known is not counted.
+     */
+    function holdsEntriesNotMath(content: (SerializedComponent | string)[]) {
+        const written = content.filter((c) => !isBlank(c));
+        if (written.length !== 1 || typeof written[0] !== "object") {
+            return false;
+        }
+        let node: SerializedComponent | undefined = written[0];
+        const seen = new Set<number>();
+        while (node && isBareReference(node)) {
+            if (seen.has(node.componentIdx)) {
+                return false;
+            }
+            seen.add(node.componentIdx);
+            node = sourceOf(node);
+        }
+        if (!node) {
+            return false;
+        }
+        const notMath = (tag: string | undefined) => {
+            const type = tag === undefined ? undefined : tagComparedAs(tag);
+            return type !== undefined && type !== "math";
+        };
+        const componentClass = (
+            componentInfoObjects.allComponentClasses as Record<string, any>
+        )[node.componentType];
+        if (node.componentType === "collect") {
+            const attribute = attributeOf(node, "componentType");
+            const collected =
+                attribute === undefined ? undefined : literalText(attribute);
+            return notMath(
+                collected === undefined
+                    ? undefined
+                    : componentInfoObjects.componentTypeAsWritten(
+                          collected.trim(),
+                      ),
+            );
+        }
+        if (componentClass?.listEntryTypeAttribute === "type") {
+            return notMath(
+                sequenceEntryComponentType(attributeOf(node, "type")),
+            );
+        }
+        if (
+            node.componentType === "select" ||
+            node.componentType === "repeat"
+        ) {
+            const parts =
+                node.componentType === "select"
+                    ? (node.children ?? []).filter(
+                          (child): child is SerializedComponent =>
+                              typeof child === "object" &&
+                              child.componentType === "option",
+                      )
+                    : [node];
+            return parts.some((part) =>
+                (part.children ?? []).some(
+                    (child) =>
+                        typeof child === "object" &&
+                        notMath(tagOfComponent(child)),
+                ),
+            );
+        }
+        return false;
+    }
+
+    /**
      * Whether the content of an award (or the answer's own content, which
      * its sugar wraps in one) is a list of maths: text with a comma outside
      * brackets (`1, 2`, `x=1, y=2`, `$a, $b`), or one component that is a
@@ -899,13 +972,15 @@ export function decideAnswerTypesAtLoad({
             ) {
                 // A list compared with an input that takes one value, which
                 // refuses a list entered (D81 item 3). A list of another
-                // type (`<textList>`) can never earn credit there, which
-                // `doenet-w0205` says, so `list` would not help.
+                // type (`<textList>`, a `<collect componentType="text">`)
+                // can never earn credit there (`doenet-w0205` says so for a
+                // typed one), so `list` would not help.
                 for (const { at, content } of listContents) {
                     if (
                         typedContent(content).some(
                             ({ type }) => type !== "math",
-                        )
+                        ) ||
+                        holdsEntriesNotMath(content)
                     ) {
                         continue;
                     }

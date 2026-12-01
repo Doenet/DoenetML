@@ -546,4 +546,33 @@ describe("List awards @group2", async () => {
         // w0221
         expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
     });
+
+    it("no doenet-w0221 for a list written to hold texts or booleans", async () => {
+        const { codes } = await load(`
+    <group name="g"><text>a</text><text>b</text></group>
+    <collect name="c" from="$g" componentType="text"/>
+    <select name="s" numToSelect="2"><option><text>p</text></option><option><text>q</text></option></select>
+    <repeat name="r" for="a b" valueName="v"><text>$v</text></repeat>
+    <answer><mathInput/><award><collect from="$g" componentType="text"/></award></answer>
+    <answer><mathInput/><award>$c</award></answer>
+    <answer><mathInput/><award>$s</award></answer>
+    <answer><mathInput/><award>$r</award></answer>
+    <answer><mathInput/><award><sequence type="letters" length="2"/></award></answer>
+    <answer><mathInput/><award><select numToSelect="2"><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select></award></answer>
+    `);
+        expect(codes()).eqls([]);
+    });
+
+    it("doenet-w0221 for a list written to hold maths, or whose entries aren't known", async () => {
+        const { codes } = await load(`
+    <group name="g"><math>1</math><math>2</math></group>
+    <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>
+    <answer><mathInput/><award><collect from="$g" componentType="math"/></award></answer>
+    <answer><mathInput/><award><collect from="$g"/></award></answer>
+    <answer><mathInput/><award>$s</award></answer>
+    <answer><mathInput/><award><sequence length="2"/></award></answer>
+    <answer><mathInput/><award><pointList>(1,2) (3,4)</pointList></award></answer>
+    `);
+        expect(codes()).eqls(Array(5).fill("doenet-w0221"));
+    });
 });
