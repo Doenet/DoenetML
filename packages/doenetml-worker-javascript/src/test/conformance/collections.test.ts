@@ -25,9 +25,8 @@ vi.mock("hyperformula");
  *   why they differ (a comment naming the principle).
  * - All the cells of a source share one document, so one core per source.
  * - A cell whose behavior today disagrees with the principles is `it.fails`,
- *   with the gap it shows (`gapOf`). A gap that PR F of #2509 closes (a
- *   list in a math outside brackets or function arguments, #2709) or that one
- *   load-time description (#2712 item 2) closes says so.
+ *   with the gap it shows (`gapOf`). A gap that one load-time description
+ *   (#2712 item 2) closes says so.
  * - When a fix closes a gap, its `it.fails` tests pass, which Vitest reports
  *   as failures, so the fix is noticed. Remove (or narrow) the gap's rule in
  *   `gapOf` so its cells become `it`. For a reference proved to name nothing
@@ -576,7 +575,7 @@ function collectionCells({
     }
 
     // a list in a math outside brackets is a type mismatch, for every count
-    // (D81 item 5, D47; PR F of #2509)
+    // (D81 item 5, D47; done by PR F of #2509, `listsInMathAtLoad.ts`)
     cells.push({
         row: "in a math outside brackets ($s + 1)",
         doenetML: `<math name="op_${id}">${ref} + 1</math>`,
@@ -787,17 +786,6 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
         // (#2674, PR 66 of #2509).
         if (row === "index past the end is an error at load") {
             return "D75: past the end is not an error";
-        }
-        // D81 item 5, D47: a list in a math outside brackets and function
-        // arguments is a type mismatch (`w0203`), for every count. Today it is
-        // its items (`3, 1, 2 + 1`). PR F of #2509 (#2709 item 3). A boolean
-        // list is a mismatch already, as a boolean.
-        if (
-            (row === "in a math outside brackets ($s + 1)" ||
-                row === "bare in a math (<math>$s</math>)") &&
-            source.type !== "boolean"
-        ) {
-            return "PR F: a list in a math is not a mismatch";
         }
         // D82: an empty list in brackets contributes no items. An empty
         // `<sort>`, `<shuffle>` or `<repeat>` (composites that stay
