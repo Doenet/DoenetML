@@ -13,7 +13,27 @@
  * 3. else math, for text alone (`<list>1, 2, 3</list>`, D46 item 8), and
  *    for items whose type can't be read here (a name in a repeat inside a
  *    repeat, `$r[1].inner[1].a`), with a warning naming the first such item
- *    and suggesting `type` (`doenet-w0213`).
+ *    and suggesting `type` (`doenet-w0213`). Not for an item that is a
+ *    diagnostic of its own (a property that doesn't exist, a name the
+ *    branches declare with different tags, `doenet-e0094`), which gives no
+ *    items here, nor for an entry of a list being decided (`$l[1]` in `l`,
+ *    or two lists reading each other's): a list whose items are only text
+ *    and such entries waits for the lists it reads, and takes their type.
+ *
+ * A reference in a list to a `<slider>` or `<choiceInput>` is read with
+ * the type of its value (`$s` a `<number>`, REF-1a), decided here as the
+ * pass after the sugar decides it (`propertyTypesAtLoad.ts`, TYPE-1), once
+ * the lists it holds are decided. An input written in a list is not a
+ * value but an error, made so before this pass
+ * (`inputsWrittenWhereNotShownAtLoad`, `doenet-e0100`), which gives the
+ * list no type and nothing more to report. Every list has a type, also
+ * when empty (`<list/>` is a list of maths, D46): an empty list adds no
+ * items, but takes part in the type of a list holding it with its type
+ * (`<list>$tl <math>1</math></list>` of an empty `<textList>` is
+ * `doenet-e0076`).
+ * (The pass may not yet read an input whose value the sugar decides: a
+ * `<choiceInput>` holding a response of an `<answer>` whose input the sugar
+ * makes is unread here, with `doenet-w0213`.)
  *
  * A `<list>` made with `extend` or `copy` (`<list extend="$P.xs"/>`) holds
  * what it is made from as a child (`convertRefsToCopies`), so takes its
@@ -122,10 +142,66 @@ export function decideListTypesAtLoad({
         });
     }
 
-    /** Whether each list is being decided, or is decided. */
-    const decided = new Map<SerializedComponent, "deciding" | "done">();
+    /**
+     * Whether each list is being decided, is decided, or waits for a list
+     * being decided that it reads (`deferred`, with those lists in
+     * `waitsFor`).
+     */
+    const decided = new Map<
+        SerializedComponent,
+        "deciding" | "deferred" | "done"
+    >();
+    const waitsFor = new Map<SerializedComponent, SerializedComponent[]>();
     /** The components whose lists, and the lists they name, are decided. */
     const walked = new Set<SerializedComponent>();
+    /**
+     * The inputs whose value types this pass decided for the item reader
+     * (`propertyTypesAtLoad.ts`), with what they were marked before, to put
+     * back once the lists are decided: the pass after the sugar decides and
+     * marks them for the run time.
+     */
+    const inputsTyped = new Map<SerializedComponent, unknown>();
+
+    /** The inputs whose value type a list reads as its items' type. */
+    const INPUTS_TYPED_FOR_LISTS = new Set(["slider", "choiceInput"]);
+
+    /**
+     * Decide the value type of `component`, a `<slider>` or a
+     * `<choiceInput>` (or a tag made with `extend` or `copy` of one), as
+     * the pass after the sugar does (`propertyTypesAtLoad.ts`, TYPE-1), so
+     * that a reference to it in a list (`$s`) reads its value's type
+     * (REF-1a). (One written in a list is an error, `doenet-e0100`.) Marked
+     * on it until the lists are decided. Left unmarked when what is written
+     * doesn't decide it (a choice holding a reference whose type isn't
+     * known yet).
+     */
+    function typeInput(component: SerializedComponent) {
+        if (inputsTyped.has(component)) {
+            return;
+        }
+        const tag =
+            component.componentType === "_copy"
+                ? properties.tagOf(component)
+                : component.componentType;
+        const base =
+            tag === undefined ? undefined : properties.decidingClass(tag);
+        if (
+            base === undefined ||
+            !INPUTS_TYPED_FOR_LISTS.has(base) ||
+            component.doenetAttributes?.propertyTypes !== undefined
+        ) {
+            return;
+        }
+        const types = properties.propertyTypesOf(component);
+        if (Object.keys(types).length === 0) {
+            return;
+        }
+        inputsTyped.set(component, component.doenetAttributes);
+        component.doenetAttributes = {
+            ...(component.doenetAttributes ?? {}),
+            propertyTypes: types,
+        };
+    }
 
     /**
      * Decide every `<list>` among `components`, or in them, and every one a
@@ -135,7 +211,15 @@ export function decideListTypesAtLoad({
      */
     function decideListsReached(components: (SerializedComponent | string)[]) {
         for (const component of components) {
-            if (typeof component !== "object" || walked.has(component)) {
+            if (typeof component !== "object") {
+                continue;
+            }
+            if (decided.get(component) === "deferred") {
+                // a list that waited for one being decided, decided once
+                // that one is
+                decide(component);
+            }
+            if (walked.has(component)) {
                 continue;
             }
             walked.add(component);
@@ -173,6 +257,9 @@ export function decideListTypesAtLoad({
                 }
             }
             decideListsReached(component.children ?? []);
+            // after what it holds, so that a choice holding an entry of a
+            // `<list>` reads it typed
+            typeInput(component);
         }
     }
 
@@ -218,7 +305,7 @@ export function decideListTypesAtLoad({
     function itemsOfChild(
         child: SerializedComponent,
         seen: Set<number>,
-    ): ReturnType<typeof reader.itemsOf> {
+    ): ReturnType<typeof reader.itemsOf> & { ownError?: boolean } {
         const ref: any =
             child.componentType === "_copy" &&
             child.extending &&
@@ -304,6 +391,19 @@ export function decideListTypesAtLoad({
                 // (with no `<else>`, no case may be shown, and the list is
                 // then empty).
                 const named = namedInEveryBranch(owner, path[0].name);
+                if (named && declaredWithDifferentTags(named, seen)) {
+                    // its own error, `doenet-e0094`, after the sugar: it
+                    // gives no items here (one cause, one diagnostic). On
+                    // a tag filling the list (`<list extend="$cc.x"/>`),
+                    // marked for `typeChangeAtLoad.ts` to give it there.
+                    if (child.doenetAttributes?.forList !== undefined) {
+                        child.doenetAttributes = {
+                            ...child.doenetAttributes,
+                            branchTypesDiffer: true,
+                        };
+                    }
+                    return { items: [], unknown: true, ownError: true };
+                }
                 if (named) {
                     return itemsOfAll(named, seen);
                 }
@@ -333,6 +433,61 @@ export function decideListTypesAtLoad({
             }
         }
         return reader.itemsOf(child, seen);
+    }
+
+    /**
+     * Whether the components `named`, of one name in each branch of a
+     * `<conditionalContent>` or `<select>`, are of different tags, so that
+     * a reference to the name is the error `doenet-e0094`
+     * (`typeChangeAtLoad.ts`): collections match when their items are of
+     * one type (the D74 amendment). Not when any is a copy, whose tag isn't
+     * compared there.
+     */
+    function declaredWithDifferentTags(
+        named: SerializedComponent[],
+        seen: Set<number>,
+    ) {
+        if (named.some((component) => component.componentType === "_copy")) {
+            return false;
+        }
+        if (new Set(named.map(({ componentType }) => componentType)).size < 2) {
+            return false;
+        }
+        const collections = named.every(
+            ({ componentType }) =>
+                componentInfoObjects.isCompositeComponent({
+                    componentType,
+                    includeNonStandard: true,
+                }) ||
+                allClasses[componentType]?.listEntryComponentType !== undefined,
+        );
+        if (!collections) {
+            return true;
+        }
+        const keys = new Set(
+            named.flatMap((component) => {
+                const found = reader.itemsOf(component, seen);
+                return found.items.map((item) => reader.typeOf(item));
+            }),
+        );
+        return keys.size > 1;
+    }
+
+    /**
+     * Whether `child` is a reference to a property that the component it
+     * names doesn't have (`$x.nothere`), which is its own diagnostic
+     * (`doenet-w0104`, D75).
+     */
+    function namesNoProperty(child: SerializedComponent) {
+        if (
+            child.componentType !== "_copy" ||
+            !child.extending ||
+            child.attributes?._createComponentOfType !== undefined
+        ) {
+            return false;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        return ref ? properties.namesNoProperty(ref) : false;
     }
 
     /** The items `components` give together, as a `<shuffle>` reads them. */
@@ -619,12 +774,68 @@ export function decideListTypesAtLoad({
         }
     }
 
+    /**
+     * The `<list>` being decided, or waiting for one, that `child`, written
+     * in a list, is or names (`$l[1]`, `$l`), if any. Its type is decided
+     * from its own items, so `child` gives none to read yet, and is no item
+     * whose type the load can't read.
+     */
+    function listBeingDecided(
+        child: SerializedComponent,
+    ): SerializedComponent | undefined {
+        let target: SerializedComponent | undefined = child;
+        if (child.componentType === "_copy" && child.extending) {
+            const ref: any = unwrapSource(child.extending as any);
+            target =
+                ref && ref.nodeIdx >= 0
+                    ? (componentsByIdx.get(ref.nodeIdx) ??
+                      copiesByCreatedIdx.get(ref.nodeIdx))
+                    : undefined;
+        }
+        const state = target ? decided.get(target) : undefined;
+        return target?.componentType === "list" &&
+            (state === "deciding" || state === "deferred")
+            ? target
+            : undefined;
+    }
+
+    /**
+     * Decide `list`'s type, unless it is being decided or decided already.
+     * One that waits for a list being decided is decided once that one is
+     * (`decideType`).
+     */
     function decide(list: SerializedComponent) {
-        if (decided.has(list)) {
+        const state = decided.get(list);
+        if (
+            state === "deciding" ||
+            state === "done" ||
+            (state === "deferred" &&
+                waitsFor
+                    .get(list)!
+                    .some((other) => decided.get(other) === "deciding"))
+        ) {
             return;
         }
         decided.set(list, "deciding");
+        if (state === undefined) {
+            leaveOutListItems(list);
+            decideListsReached(list.children);
+        }
+        const waits = decideType(list, state === undefined);
+        if (waits) {
+            decided.set(list, "deferred");
+            waitsFor.set(list, waits);
+        } else {
+            decided.set(list, "done");
+            waitsFor.delete(list);
+        }
+    }
 
+    /**
+     * Leave out each `<li>` written directly in `list`: it belongs in a
+     * `<ul>` or `<ol>` (D46 part 1 item 4), with a warning.
+     */
+    function leaveOutListItems(list: SerializedComponent) {
         // An `<li>` belongs in a `<ul>` or `<ol>` (D46 part 1 item 4): one
         // written directly in a `<list>` is left out, with a warning.
         list.children = (list.children ?? []).filter((child) => {
@@ -641,10 +852,20 @@ export function decideListTypesAtLoad({
             );
             return false;
         });
+    }
 
-        decideListsReached(list.children);
-        decided.set(list, "done");
-
+    /**
+     * Decide the type of `list`, whose lists are decided (see above), and
+     * make it the typed list of it, or its error. With `mayWait`, a list
+     * whose items are only text and items of lists being decided that hold
+     * it or name it (`<list name="k">5 $l[1]</list>` read by `l`) waits for
+     * them, so that it takes their type: the lists they wait for are
+     * returned, and it is decided again once they are.
+     */
+    function decideType(
+        list: SerializedComponent,
+        mayWait: boolean,
+    ): SerializedComponent[] | undefined {
         // a literal `type`, a tag name matched exactly
         const typeAttribute = attributeOf(list, "type");
         let written: string | undefined;
@@ -679,7 +900,9 @@ export function decideListTypesAtLoad({
                 ? [
                       {
                           child,
+                          ownError: false,
                           ...itemsOfChild(child, new Set([list.componentIdx])),
+                          waitsFor: listBeingDecided(child),
                       },
                   ]
                 : [],
@@ -742,16 +965,47 @@ export function decideListTypesAtLoad({
                 return;
             }
             if (firstOfType.size === 0) {
+                // Items only of lists being decided that hold this one or
+                // name it: wait for them, to take their type.
+                const waits = [
+                    ...new Set(
+                        childItems.flatMap(({ waitsFor }) =>
+                            waitsFor !== undefined &&
+                            waitsFor !== list &&
+                            decided.get(waitsFor) === "deciding"
+                                ? [waitsFor]
+                                : [],
+                        ),
+                    ),
+                ];
+                if (
+                    mayWait &&
+                    typeAttribute === undefined &&
+                    waits.length > 0
+                ) {
+                    return waits;
+                }
                 // text alone is math, and so is a list whose items the load
-                // can't read, which it warns of (an `_error` is reported
-                // already)
+                // can't read, which it warns of. Not of an item that is its
+                // own diagnostic: an `_error` (or a wrapper or list holding
+                // one, `error`), a reference to a property
+                // that doesn't exist (`doenet-w0104`), or a name in
+                // branches that declare it with different tags
+                // (`doenet-e0094`, after the sugar). Nor of an item of a
+                // list being decided, its type decided from its own items
+                // (a list reading its own entry, `$l[1]`, or two reading
+                // each other's).
                 type = "math";
                 // (a function call, `$$f(2)`, is an `<evaluate>`, whose
                 // value is a math, so is known)
                 const unread = childItems.find(
-                    ({ child, items, unknown }) =>
+                    ({ child, items, unknown, ownError, error, waitsFor }) =>
                         child.componentType !== "_error" &&
                         child.componentType !== "evaluate" &&
+                        !ownError &&
+                        !error &&
+                        waitsFor === undefined &&
+                        !namesNoProperty(child) &&
                         (unknown ||
                             items.some(
                                 (item) => reader.typeOf(item) === undefined,
@@ -818,6 +1072,23 @@ export function decideListTypesAtLoad({
 
     for (const list of lists) {
         decide(list);
+    }
+    // (none should be left waiting: each waits only while a list it reads
+    // is being decided)
+    for (const list of lists) {
+        if (decided.get(list) === "deferred") {
+            decide(list);
+        }
+    }
+
+    // The inputs typed for the lists are typed again, and marked for the
+    // run time, after the sugar (`markPropertyTypesAtLoad`).
+    for (const [input, before] of inputsTyped) {
+        if (before === undefined) {
+            delete (input as any).doenetAttributes;
+        } else {
+            input.doenetAttributes = before as any;
+        }
     }
 
     return diagnostics;

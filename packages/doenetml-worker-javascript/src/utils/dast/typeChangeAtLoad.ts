@@ -3407,6 +3407,19 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * Whether `copy` fills a list written `<list>` (`<list extend="$cc.x"/>`)
+     * with a name the branches declare with different tags, as
+     * `listTypesAtLoad.ts` found it (`branchTypesDiffer`; collections of
+     * items of one type match, the D74 amendment). The difference is then
+     * the reference's error (`doenet-e0094`, D74), as in
+     * `<list>$cc.x</list>`, not a list tag's mix of types (`doenet-e0066`),
+     * whose suggestion would be that same `<list>$cc.x</list>`.
+     */
+    function listBranchTypesDiffer(copy: SerializedComponent) {
+        return copy.doenetAttributes?.branchTypesDiffer === true;
+    }
+
+    /**
      * The type `copy`, a reference written as a tag, makes: its tag, or, for
      * one filling a list tag, the type of each entry of the list.
      */
@@ -3600,7 +3613,8 @@ export function checkTypeChangesAtLoad({
                 !declared.property &&
                 declared.reachedThrough &&
                 (isScalarTag(copy) ||
-                    copy.doenetAttributes?.forList !== undefined)
+                    (copy.doenetAttributes?.forList !== undefined &&
+                        !listBranchTypesDiffer(copy)))
             ) {
                 // Through an iteration or a copy (`$outer[1].cc.r`), which
                 // `decide` does not read: the types that differ are the
@@ -3630,13 +3644,15 @@ export function checkTypeChangesAtLoad({
                 declared.status === "types" &&
                 !declared.property &&
                 (isScalarTag(copy) ||
-                    copy.doenetAttributes?.forList !== undefined)
+                    (copy.doenetAttributes?.forList !== undefined &&
+                        !listBranchTypesDiffer(copy)))
             ) {
                 // Decided as for any composite holding types that differ
                 // (`doenet-e0066`, `decide`). A `<group>` tag holds whatever
                 // it is made from, which `decide` leaves be, so its type
                 // would change with the active branch: the difference is
-                // the error (`doenet-e0094`, below).
+                // the error (`doenet-e0094`, below). So is a `<list>` tag
+                // (`listBranchTypesDiffer`), as `<list>$cc.x</list>` is.
                 return false;
             }
             if (

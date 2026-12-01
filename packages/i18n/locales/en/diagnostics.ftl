@@ -1325,6 +1325,44 @@ list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type
 # stay in English.
 list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so its tuples, such as `{ $piece }`, are not drawn. To draw them as points, write `<list type="point">`.
 
+# An input ($input, the tag as written: `mathInput`, `slider`, `choiceInput`,
+# …) written as a child of a tag that doesn't show its children ($tag, as
+# written: `list`, a typed list such as `mathList`, `sort`, `shuffle`, a list
+# operator such as `tally`, `math`, `text`, `point`, a `row` of a `matrix`,
+# or a `mathInput` or `matrixInput`, which reads its children as its value,
+# …); or of a `<label>`, `<title>` or `<shortDescription>` ($reason is
+# `names`), which names something in a few words, so an input in it has no
+# meaning; or of a `<ref>` ($reason is `link`), whose children are the text
+# of its link, clicked as a whole, so an input there can't be used; or of a
+# `<choice>` of an inline `<choiceInput>` or inline `<answer>` ($reason is
+# `choice`), shown as text in its menu, so it can't show an input ($reason
+# is `notShown` otherwise); at any depth, also in a `<group>`, an
+# iteration, an option, a case or a `<p>` there, and $tag is the nearest
+# such tag (in a `<list>`, `<sort>` or `<shuffle>`, only an input written
+# as an item, or as the one component of a wrapper there, COLL-3). An input
+# is a thing shown where it is written, not a value; a reference to it (`$x`)
+# is its value (REF-1a, D46). The message suggests writing the input outside
+# the tag with a name and putting the reference in it. When $copied is
+# `yes`, the input isn't written there but pasted by a `copy` ($copyTag, the
+# tag of the copy as written, such as `group` for `<group copy="$g"/>`;
+# $copyAttribute, `copy` or `copyWithState`, as written),
+# whose source holds it: a copy is its source's DoenetML pasted in place, so
+# the input is a new one written there (CPY-1); the message then suggests a
+# reference to the input in place of the copy. The tags, $copyAttribute and `$x` are
+# DoenetML, which stays in English.
+input-written-where-not-shown = { $copied ->
+        [yes] This `<{ $copyTag } { $copyAttribute }>` pastes its source's `<{ $input }>` here as a new input, which is shown where it is written, but the `<{ $tag }>` it is in
+       *[other] This `<{ $input }>` is an input, which is shown where it is written, but the `<{ $tag }>` it is written in
+    } { $reason ->
+        [names] names something in a few words, so an input in it has no meaning
+        [link] is the text of a link, clicked as a whole, so an input in it can't be used
+        [choice] is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input
+       *[other] doesn't show its children
+    }. { $copied ->
+        [yes] To use the input's value there, put a reference to the input, such as `$x` for a `<{ $input } name="x"/>`, in place of the copy.
+       *[other] Write the `<{ $input }>` outside the `<{ $tag }>` with a name, such as `<{ $input } name="x"/>`, and put `$x`, its value, in the `<{ $tag }>`.
+    }
+
 # An info (D82): a list in brackets in a `<math>` is its items written
 # there, and the list ($reference, the reference as written, such as `$l`,
 # given when $hasReference is `yes`) has no items now, so `($l)` or `[$l]`

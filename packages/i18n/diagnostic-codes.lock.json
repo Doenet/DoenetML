@@ -107,6 +107,7 @@
     "doenet-e0097": "update-value-targets-of-several-types",
     "doenet-e0098": "list-math-child-with-commas",
     "doenet-e0099": "list-type-unknown",
+    "doenet-e0100": "input-written-where-not-shown",
     "doenet-i0001": "line-segment-attributes-ignored-with-endpoints",
     "doenet-i0002": "line-segment-midpoint-offset-without-midpoint",
     "doenet-i0003": "line-segment-attributes-ignored-with-endpoint-and-midpoint",
