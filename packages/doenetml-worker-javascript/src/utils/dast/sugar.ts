@@ -34,6 +34,7 @@ export function applySugar({
     nComponents,
     stateIdInfo,
     childrenFromSource,
+    writtenAttributeNames,
 }: {
     serializedComponents: (string | SerializedComponent)[];
     parentParametersFromSugar?: Record<string, any>;
@@ -60,6 +61,16 @@ export function applySugar({
      * for the components in `serializedComponents`, not what they hold.
      */
     childrenFromSource?: (string | SerializedComponent)[];
+    /**
+     * For the replacement of a copy with children written on it
+     * (`addChildrenFromComposite` in `Copy.js`), the attributes written on
+     * the copy, which its attributes from its source are not: those children
+     * replace the source's content (D78 decision 2), and a source's `xs` or
+     * `coords` with it, so only an attribute written on the copy overrides
+     * them (D49, D67). Only for the components in `serializedComponents`,
+     * not what they hold.
+     */
+    writtenAttributeNames?: string[];
 }): {
     components: (string | SerializedComponent)[];
     diagnostics: DiagnosticRecord[];
@@ -139,9 +150,9 @@ export function applySugar({
                         // every attribute written, primitive or not: a
                         // `<point>` whose `coords` is written uses none of
                         // its content (D49)
-                        writtenAttributeNames: Object.keys(
-                            component.attributes ?? {},
-                        ),
+                        writtenAttributeNames:
+                            writtenAttributeNames ??
+                            Object.keys(component.attributes ?? {}),
                         // the tag the author wrote, for a message: `list`
                         // for a typed list made from a `<list>`
                         writtenComponentType: writtenComponentType(component),
