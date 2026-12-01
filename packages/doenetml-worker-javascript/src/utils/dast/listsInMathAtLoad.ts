@@ -119,12 +119,22 @@ export function checkListsInMathAtLoad({
         attributeName: string | undefined;
     };
     const maths: Found[] = [];
+    /** Each `<constrainToAngles>` or `<attractToAngles>`. */
+    const angleComponents: SerializedComponent[] = [];
 
     function visit(
         component: SerializedComponent,
         owner: SerializedComponent | undefined,
         attributeName: string | undefined,
     ) {
+        if (
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: component.componentType,
+                baseComponentType: "constrainToAngles",
+            })
+        ) {
+            angleComponents.push(component);
+        }
         if (
             component.componentType === "math" &&
             !(owner && LIST_INPUT_TYPES.has(owner.componentType)) &&
@@ -152,7 +162,7 @@ export function checkListsInMathAtLoad({
             visit(component, undefined, undefined);
         }
     }
-    if (maths.length === 0) {
+    if (maths.length === 0 && angleComponents.length === 0) {
         return { diagnostics, nComponents };
     }
 
@@ -216,6 +226,26 @@ export function checkListsInMathAtLoad({
                 typeof child === "object" &&
                 (child.componentType === "_error" || holdsError(child)),
         );
+    }
+
+    // the lists among the angles of a `<constrainToAngles>` are taken out
+    // of the math its sugar made, each its items (see `separateAngleLists`)
+    for (const component of angleComponents) {
+        const { removed, added } = separateAngleLists(component);
+        if (removed.length > 0) {
+            const kept = maths.filter(({ math }) => !removed.includes(math));
+            maths.length = 0;
+            maths.push(...kept);
+        }
+        for (const math of added) {
+            if ((math.children ?? []).some((c) => typeof c === "object")) {
+                maths.push({
+                    math,
+                    owner: component,
+                    attributeName: undefined,
+                });
+            }
+        }
     }
 
     for (const { math, owner, attributeName } of maths) {
@@ -308,6 +338,149 @@ export function checkListsInMathAtLoad({
     }
 
     return { diagnostics, nComponents };
+
+    /**
+     * Take the lists out of the angles written as text and references in
+     * `component`, a `<constrainToAngles>` or `<attractToAngles>`, so that
+     * each list is its items, one angle each, beside the other angles
+     * written there (lists usable in `<constrainToAngles>`, decided
+     * 2026-12-01). An angle here is what is written between two commas
+     * outside brackets; it is a list when it is only references, separated
+     * by white space, and one of them is a list (`$l`, `$l $m`, `$a $l`).
+     * Then each of those references is an angle, or a list of angles, of
+     * its own: `$l, pi/4`, `pi/4, $l`, `$l $m` and `$l, $a` give every item
+     * and angle. Anything else stays as the sugar made it: references with
+     * no list (`$a $b` is their product, `$a, $b` two angles), and text
+     * (`3 pi / 4`, `$a + pi/4`), where a list is an operand, the mismatch
+     * (`$l + pi/4`, `$l pi/4`).
+     *
+     * The sugar (`ConstrainToAngles.js`) made one `<mathList>` of the
+     * references when only references are written, whose entries are the
+     * references written between commas, and a `<math>` of those written
+     * next to each other; else one `<math>` of all. Returns the maths taken
+     * out and those made.
+     */
+    function separateAngleLists(component: SerializedComponent): {
+        removed: SerializedComponent[];
+        added: SerializedComponent[];
+    } {
+        const removed: SerializedComponent[] = [];
+        const added: SerializedComponent[] = [];
+        const isReference = (child: string | SerializedComponent) =>
+            typeof child === "object" &&
+            child.componentType === "_copy" &&
+            child.extending !== undefined &&
+            "Ref" in child.extending;
+        /** Whether `children` are references, one of them a list. */
+        const referencesWithList = (
+            children: (string | SerializedComponent)[],
+        ) =>
+            children.some((child) => typeof child === "object") &&
+            children.every((child) =>
+                typeof child === "string"
+                    ? child.trim() === ""
+                    : isReference(child),
+            ) &&
+            children.some(
+                (child) => typeof child === "object" && isList(child),
+            );
+        const fromSugar = (child: string | SerializedComponent) =>
+            typeof child === "object" &&
+            child.doenetAttributes?.createdFromSugar === true;
+        const newComponent = (
+            componentType: string,
+            children: (string | SerializedComponent)[],
+            from: SerializedComponent,
+        ): SerializedComponent => ({
+            type: "serialized",
+            componentType,
+            componentIdx: nComponents++,
+            attributes: {},
+            children,
+            state: {},
+            doenetAttributes: { createdFromSugar: true },
+            position: from.position,
+            sourceDoc: from.sourceDoc,
+        });
+
+        const children = component.children ?? [];
+        for (const [ind, wrapper] of children.entries()) {
+            if (typeof wrapper !== "object" || !fromSugar(wrapper)) {
+                continue;
+            }
+            if (wrapper.componentType === "mathList") {
+                // an entry `$l $m` is a `<math>` of its references: with a
+                // list among them, each is an entry
+                const entries: (string | SerializedComponent)[] = [];
+                for (const entry of wrapper.children ?? []) {
+                    if (
+                        typeof entry === "object" &&
+                        entry.componentType === "math" &&
+                        fromSugar(entry) &&
+                        referencesWithList(entry.children ?? [])
+                    ) {
+                        removed.push(entry);
+                        entries.push(
+                            ...(entry.children ?? []).filter(
+                                (child) => typeof child === "object",
+                            ),
+                        );
+                    } else {
+                        entries.push(entry);
+                    }
+                }
+                wrapper.children = entries;
+            } else if (wrapper.componentType === "math") {
+                const segments = commaSeparated(wrapper.children ?? []);
+                if (!segments.some(referencesWithList)) {
+                    continue;
+                }
+                // the other angles, between the lists, stay one math each,
+                // with their commas
+                const replacements: SerializedComponent[] = [];
+                let run: (string | SerializedComponent)[] = [];
+                const endRun = () => {
+                    if (
+                        run.some(
+                            (child) =>
+                                typeof child === "object" ||
+                                child.trim() !== "",
+                        )
+                    ) {
+                        const math = newComponent("math", run, wrapper);
+                        replacements.push(math);
+                        added.push(math);
+                    }
+                    run = [];
+                };
+                for (const segment of segments) {
+                    if (referencesWithList(segment)) {
+                        endRun();
+                        replacements.push(
+                            newComponent(
+                                "mathList",
+                                segment.filter(
+                                    (child) => typeof child === "object",
+                                ),
+                                wrapper,
+                            ),
+                        );
+                    } else {
+                        if (run.length > 0) {
+                            run.push(",");
+                        }
+                        run.push(...segment);
+                    }
+                }
+                endRun();
+                removed.push(wrapper);
+                children.splice(ind, 1, ...replacements);
+                // only one child is made by the sugar
+                break;
+            }
+        }
+        return { removed, added };
+    }
 
     /** The list as written, for the message, and its form. */
     function asWritten(component: SerializedComponent): {
@@ -407,6 +580,44 @@ export function checkListsInMathAtLoad({
             sourceDoc,
         });
     }
+}
+
+/**
+ * `children`, the text and components of a math, split at each comma
+ * outside brackets, the commas left out.
+ */
+function commaSeparated(
+    children: (string | SerializedComponent)[],
+): (string | SerializedComponent)[][] {
+    const segments: (string | SerializedComponent)[][] = [[]];
+    let depth = 0;
+    for (const child of children) {
+        if (typeof child === "object") {
+            segments[segments.length - 1].push(child);
+            continue;
+        }
+        let text = "";
+        for (const char of child) {
+            if (OPENING.has(char)) {
+                depth++;
+            } else if (CLOSING.has(char)) {
+                depth = Math.max(0, depth - 1);
+            }
+            if (char === "," && depth === 0) {
+                if (text !== "") {
+                    segments[segments.length - 1].push(text);
+                }
+                segments.push([]);
+                text = "";
+            } else {
+                text += char;
+            }
+        }
+        if (text !== "") {
+            segments[segments.length - 1].push(text);
+        }
+    }
+    return segments;
 }
 
 /**

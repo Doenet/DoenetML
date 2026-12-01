@@ -320,8 +320,9 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     });
 
     it("a mathInput list bound to a list whose entries come from elsewhere writes the same number of items, and snaps back for another", async () => {
-        // references, an extend, a property of several values, a mix of a
-        // reference and a literal piece (D85 item 3)
+        // references, a property of several values, a mix of a reference
+        // and a literal piece (D85 item 3); an extend of a list of its own
+        // pieces is that list, which takes any count (D85 amended, below)
         const doenetML = `
     <math name="a">1</math>
     <math name="b">2</math>
@@ -362,9 +363,6 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         await loaded.type("mmix", "1");
         expect(await loaded.text("pmix")).eq("z, 9");
         expect(await loaded.tree("mmix")).eqls(["list", "z", 9]);
-        await loaded.type("mext", "");
-        expect(await loaded.text("pext")).eq("8, 9");
-        expect(await loaded.tree("mext")).eqls(["list", 8, 9]);
         await loaded.type("mxs", "1, 2, 3");
         expect(await loaded.text("pxs")).eq("1, 2");
         expect(await loaded.tree("mxs")).eqls(["list", 1, 2]);
@@ -375,6 +373,111 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         loaded = await load(doenetML, loaded.scoreState.state);
         expect(await loaded.text("prefs")).eq("z, y");
         expect(await loaded.text("pext")).eq("8, 9");
+    });
+
+    it("a list whose whole content is one list passes a write as a whole to it (D85 amended)", async () => {
+        const doenetML = `
+    <mathInput list name="mi" prefill="1, 2" />
+    <mathList name="wmi">$mi</mathList>
+    <mathInput list name="iwmi">$wmi</mathInput>
+    <mathList name="ml">1 2</mathList>
+    <list name="lml">$ml</list>
+    <mathInput list name="ilml">$lml</mathInput>
+    <mathList name="ml2">1 2</mathList>
+    <list name="ext" extend="$ml2" />
+    <mathInput list name="iext">$ext</mathInput>
+    <mathList name="ml3">1 2</mathList>
+    <list name="a">$ml3</list>
+    <list name="nest">$a</list>
+    <mathInput list name="inest">$nest</mathInput>
+    <sequence name="s" length="2" />
+    <list name="ls">$s</list>
+    <mathInput list name="ils">$ls</mathInput>
+    <group name="g"><math>1</math><math>2</math></group>
+    <collect name="c" componentType="math" from="$g" />
+    <list name="lc">$c</list>
+    <mathInput list name="ilc">$lc</mathInput>
+    <mathInput list name="mj" prefill="1, 2" />
+    <mathList name="mix">1 $mj</mathList>
+    <mathInput list name="imix">$mix</mathInput>
+    <p name="pwmi">$wmi</p>
+    <p name="pml">$ml</p>
+    <p name="plml">$lml</p>
+    <integer name="nml">$ml.numItems</integer>
+    <p name="pml2">$ml2</p>
+    <p name="pext">$ext</p>
+    <p name="pml3">$ml3</p>
+    <p name="pa">$a</p>
+    <p name="pnest">$nest</p>
+    <p name="pls">$ls</p>
+    <p name="plc">$lc</p>
+    <p name="pmix">$mix</p>
+    `;
+        let loaded = await load(doenetML);
+
+        // a `<mathInput list>` as the list: any count
+        await loaded.type("iwmi", "5, 6, 7");
+        expect(await loaded.tree("mi")).eqls(["list", 5, 6, 7]);
+        expect(await loaded.text("pwmi")).eq("5, 6, 7");
+        await loaded.type("iwmi", "8");
+        expect(await loaded.tree("mi")).eqls(8);
+        expect(await loaded.text("pwmi")).eq("8");
+
+        // a list of its own pieces as the list, through a reference or an
+        // extend, and nested: any count, which reaches that list
+        await loaded.type("ilml", "3, 4, 5");
+        expect(await loaded.text("pml")).eq("3, 4, 5");
+        expect(await loaded.text("plml")).eq("3, 4, 5");
+        expect((await loaded.sv("nml")).value).eq(3);
+        await loaded.type("iext", "6");
+        expect(await loaded.text("pml2")).eq("6");
+        expect(await loaded.text("pext")).eq("6");
+        await loaded.type("inest", "9, 8, 7");
+        expect(await loaded.text("pml3")).eq("9, 8, 7");
+        expect(await loaded.text("pa")).eq("9, 8, 7");
+        expect(await loaded.text("pnest")).eq("9, 8, 7");
+
+        // a `<sequence>` or a `<collect>` as the list takes no write: it
+        // snaps back, for every count
+        for (const [input, list] of [
+            ["ils", "pls"],
+            ["ilc", "plc"],
+        ]) {
+            for (const entry of ["7, 8", "7, 8, 9"]) {
+                await loaded.type(input, entry);
+                expect(await loaded.text(list)).eq("1, 2");
+                expect((await loaded.sv(input)).rawRendererValue).eq("1, 2");
+            }
+        }
+
+        // anything beside the list: the count is fixed, written entry by
+        // entry, and another count snaps back
+        await loaded.type("imix", "4, 5, 6");
+        expect(await loaded.text("pmix")).eq("4, 5, 6");
+        expect(await loaded.tree("mj")).eqls(["list", 5, 6]);
+        await loaded.type("imix", "4, 5");
+        expect(await loaded.text("pmix")).eq("4, 5, 6");
+        expect(await loaded.tree("imix")).eqls(["list", 4, 5, 6]);
+        expect(loaded.codes()).eqls([]);
+
+        // and after a reload
+        await loaded.core.saveImmediately();
+        loaded = await load(doenetML, loaded.scoreState.state);
+        expect(await loaded.tree("mi")).eqls(8);
+        expect(await loaded.text("pwmi")).eq("8");
+        expect(await loaded.text("pml")).eq("3, 4, 5");
+        expect((await loaded.sv("nml")).value).eq(3);
+        expect(await loaded.text("pext")).eq("6");
+        expect(await loaded.text("pml3")).eq("9, 8, 7");
+        expect(await loaded.text("pnest")).eq("9, 8, 7");
+        expect(await loaded.text("pls")).eq("1, 2");
+        expect(await loaded.text("pmix")).eq("4, 5, 6");
+
+        // and they still take any count after the reload
+        await loaded.type("ilml", "1");
+        expect(await loaded.text("pml")).eq("1");
+        await loaded.type("iwmi", "1, 2, 3, 4");
+        expect(await loaded.tree("mi")).eqls(["list", 1, 2, 3, 4]);
     });
 
     it("a mathInput list bound to a sequence, a collect or a fixed list snaps back", async () => {
