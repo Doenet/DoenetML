@@ -4054,7 +4054,12 @@ two types for one thing, and special cases in every list, operator and answer.
    (D47). A function given a `<list>`, or anything else that is many things (`$$f($l)`,
    `$$f($P.xs)`), takes its items as its arguments, as `<evaluate input="$l">` does; an entry, a
    property of one value, a math and a `<group>` are each one argument (decided and done by
-   #2708).
+   #2708). **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
+   a container (COLL-3), not a value, so given to a function, directly or as what a
+   `<conditionalContent>` shows, it is a type mix, `w0203`, and the argument a blank. To spread
+   the maths a group holds, make a list of them first: `<collect componentType="math"
+   from="$g"/>` gives one item per math. (`<list extend="$g"/>` and `<list>$g</list>` hold the
+   group as one item, D46 part 1 item 12.)
 
 Implementation: #2708 (PR 69) did items 1–2 inside lists and item 5's functions. The rest: #2709
 (a comma in any math, `<mathInput list>`, operators; PR 81), #2710 (list awards; PR 82); converter
