@@ -6,13 +6,15 @@ import {
 } from "@doenet/utils";
 import { mathStateVariableFromNumberStateVariable } from "../../utils/math";
 import { returnGroupIntoListEntriesOfComponentType } from "../commonsugar/lists";
-import { COMPONENT_SIZE_UNITS } from "../../utils/componentSizeUnits";
+import {
+    componentSizeUnitFactor,
+    unitIsRelative,
+} from "../../utils/componentSizeUnits";
 
-// The units it reads (`componentSizeUnits.ts`). One it doesn't, a value
-// that doesn't begin with a number, a negative size and a percentage past
-// 100% are warned of where they are written, at load
+// The units it reads, in any case (`componentSizeUnits.ts`). One it
+// doesn't, a value that doesn't begin with a number, a negative size and a
+// percentage past 100% are warned of where they are written, at load
 // (`componentSizesAtLoad.ts`, #1788).
-const unitConversions = COMPONENT_SIZE_UNITS;
 
 export class ComponentSize extends InlineComponent {
     static componentType = "componentSize";
@@ -42,7 +44,7 @@ export class ComponentSize extends InlineComponent {
                 if (match) {
                     let unit = match[1];
 
-                    if (unit in unitConversions) {
+                    if (componentSizeUnitFactor(unit) !== undefined) {
                         let rest = lastString.slice(0, match.index);
 
                         let childrenForNumber = matchedChildren.slice(
@@ -243,11 +245,9 @@ export class ComponentSize extends InlineComponent {
                         return { setValue: { componentSize: null } };
                     }
 
-                    let isAbsolute = !(
-                        originalUnit === "%" || originalUnit === "em"
-                    );
+                    let isAbsolute = !unitIsRelative(originalUnit);
 
-                    let factor = unitConversions[originalUnit];
+                    let factor = componentSizeUnitFactor(originalUnit);
                     if (factor === undefined) {
                         // console.warn(originalUnit + ' is not a defined unit of measure.');
                         factor = 1;
@@ -334,9 +334,7 @@ export class ComponentSize extends InlineComponent {
 
                         let originalUnit =
                             dependencyValues.stringChild[0].trim();
-                        let originalIsAbsolute = !(
-                            originalUnit === "%" || originalUnit === "em"
-                        );
+                        let originalIsAbsolute = !unitIsRelative(originalUnit);
 
                         if (
                             desiredStateVariableValues.componentSize
@@ -346,7 +344,7 @@ export class ComponentSize extends InlineComponent {
                             return { success: false };
                         }
 
-                        let factor = unitConversions[originalUnit];
+                        let factor = componentSizeUnitFactor(originalUnit);
                         if (factor === undefined) {
                             factor = 1;
                         }

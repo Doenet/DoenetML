@@ -394,7 +394,8 @@ export async function matchChildrenToChildGroups({
                     childType,
                     parentClass: parent.constructor,
                     group: result.group!,
-                })
+                }) &&
+                !definedToBeReferenced({ core, child })
             ) {
                 misplacedChildren.push(child);
             }
@@ -481,6 +482,73 @@ function placedWhereNoParentUsesIt({
                 baseComponentType: typeFromGroup,
             }),
     );
+}
+
+/**
+ * Whether `child`, or a composite that put it there
+ * (`<group name="g"><when>…</when></group>`), is referenced whole elsewhere
+ * (`<award copy="$aw"/>`, `<award>$g</award>`). Then it is a definition, used
+ * where it is referenced: an `<award>` or `<option>` defined outside where it
+ * is used and copied there gets no warning, as in a `<setup>` (D42: nothing
+ * is required to be in a `<setup>`).
+ */
+function definedToBeReferenced({
+    core,
+    child,
+}: {
+    core: Core;
+    child: any;
+}): boolean {
+    // a composite's replacements have it as `replacementOf`, not among
+    // their ancestors
+    for (
+        let component = child;
+        component;
+        component = component.replacementOf
+    ) {
+        if (core.componentsReferencedWhole.has(component.componentIdx)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * The indices of the components the serialized `root` references whole,
+ * anywhere in it (a case not shown, a repeat's template, an attribute):
+ * with `$x`, `copy="$x"` or `extend="$x"`, or with only an index after the
+ * name (`$g[1]`), not with a property (`$aw.awarded`), which reads a value
+ * of the component rather than using the component itself.
+ */
+export function componentsReferencedWhole(root: any): Set<number> {
+    const found = new Set<number>();
+    const walk = (value: any) => {
+        if (Array.isArray(value)) {
+            for (const item of value) {
+                walk(item);
+            }
+            return;
+        }
+        if (typeof value !== "object" || value === null) {
+            return;
+        }
+        if (value.extending && typeof value.extending === "object") {
+            const reference: any = Object.values(value.extending)[0];
+            if (
+                typeof reference?.nodeIdx === "number" &&
+                (reference.unresolvedPath ?? []).every(
+                    (part: any) => part.name === "",
+                )
+            ) {
+                found.add(reference.nodeIdx);
+            }
+        }
+        for (const item of Object.values(value)) {
+            walk(item);
+        }
+    };
+    walk(root);
+    return found;
 }
 
 /** The child-group types that take a component of any kind. */

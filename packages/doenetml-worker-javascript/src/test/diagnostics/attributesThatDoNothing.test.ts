@@ -206,6 +206,28 @@ describe("A tag placed where no parent uses it @group4", () => {
             expect(warnings, doenetML).eqls([]);
         }
     });
+
+    it("is not reported where it is defined to be used where it is referenced (D42)", async () => {
+        for (const doenetML of [
+            `<award name="aw"><when>$mi=x</when></award><answer><mathInput name="mi"/><award copy="$aw"/></answer>`,
+            `<section><award name="aw"><when>$mi=x</when></award></section><answer><mathInput name="mi"/><award copy="$aw"/></answer>`,
+            `<group name="g"><when>$mi=x</when></group><answer><mathInput name="mi"/><award>$g</award></answer>`,
+            `<legend name="l"/><graph>$l<point>(1,2)</point></graph>`,
+            // referenced where it isn't shown yet
+            `<boolean name="b">false</boolean><award name="aw"><when>$mi=x</when></award><conditionalContent><case condition="$b"><answer><mathInput name="mi"/><award copy="$aw"/></answer></case></conditionalContent>`,
+        ]) {
+            const { errors, warnings } = await load(doenetML);
+            expect(errors, doenetML).eqls([]);
+            expect(warnings, doenetML).eqls([]);
+        }
+    });
+
+    it("a property of it read elsewhere doesn't use the tag itself", async () => {
+        const { warnings } = await load(
+            `<award name="aw"><when>true</when></award><p>$aw.awarded</p>`,
+        );
+        expect(warnings.map((w) => w.code)).eqls(["doenet-w0107"]);
+    });
 });
 
 /**
@@ -275,6 +297,32 @@ describe("A size it can't read as written @group4", () => {
             isAbsolute: false,
         });
         expect((await stateOf("c4")).stateValues.width).eqls({
+            size: 50,
+            isAbsolute: false,
+        });
+    });
+
+    it("a unit is read in any case", async () => {
+        // a unit is a keyword in the value (D51 decision 3)
+        const doenetML = `<codeEditor name="c1" width="5 PX" height="1 In"/>
+<codeEditor name="c2" width="50 %" height="2 CM"/>
+<codeEditor name="c3" width="0.5 EM"/>`;
+        const { stateOf, warnings, errors } = await load(doenetML);
+        expect(errors).eqls([]);
+        expect(warnings.map((w) => w.code)).eqls(["doenet-w0219"]);
+        expect((await stateOf("c1")).stateValues.width).eqls({
+            size: 5,
+            isAbsolute: true,
+        });
+        expect((await stateOf("c1")).stateValues.height).eqls({
+            size: 96,
+            isAbsolute: true,
+        });
+        expect((await stateOf("c2")).stateValues.height.size).closeTo(
+            75.590592,
+            1e-6,
+        );
+        expect((await stateOf("c3")).stateValues.width).eqls({
             size: 50,
             isAbsolute: false,
         });

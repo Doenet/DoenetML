@@ -24,7 +24,24 @@ export const COMPONENT_SIZE_UNITS: Record<string, number> = {
     centimeters: 37.795296,
 };
 
-/** Whether a size in `unit` is a percentage of the space available. */
+/**
+ * The factor of {@link COMPONENT_SIZE_UNITS} for `unit`, read without case
+ * (`5 PX` is `5px`): a unit is a keyword in the value, and keywords in
+ * attribute values are case-insensitive (D51 decision 3). `undefined` for a
+ * unit it doesn't read.
+ */
+export function componentSizeUnitFactor(unit: string): number | undefined {
+    const lower = unit.toLowerCase();
+    return Object.hasOwn(COMPONENT_SIZE_UNITS, lower)
+        ? COMPONENT_SIZE_UNITS[lower]
+        : undefined;
+}
+
+/**
+ * Whether a size in `unit` is a percentage of the space available (read
+ * without case, as {@link componentSizeUnitFactor}).
+ */
 export function unitIsRelative(unit: string) {
-    return unit === "%" || unit === "em";
+    const lower = unit.toLowerCase();
+    return lower === "%" || lower === "em";
 }

@@ -34,6 +34,7 @@ import { DependencyHandler } from "./core/dependencies";
 import { ActionTriggerScheduler } from "./core/ActionTriggerScheduler";
 import { AutoSubmitManager } from "./core/AutoSubmitManager";
 import { addComponents } from "./core/ComponentBuilder";
+import { componentsReferencedWhole } from "./core/ChildMatcher";
 import { ENTERED_BY_CORE, hasUnenteredEdit } from "./utils/input";
 import { CircularDependencyError } from "./core/dependencies/CircularDependencyError";
 import { CompositeReplacementUpdater } from "./core/CompositeReplacementUpdater";
@@ -170,6 +171,12 @@ export default class Core {
      * are made after load (an iteration of a repeat).
      */
     readerPlaced: Set<ComponentIdx> = new Set();
+    /**
+     * The components the DoenetML references whole (`$aw`, `copy="$aw"`),
+     * so a tag placed where no parent uses it is not warned of when it is
+     * defined there to be used where it is referenced (`ChildMatcher.ts`).
+     */
+    componentsReferencedWhole: Set<ComponentIdx> = new Set();
     nComponentsInit: number;
     cid: string | null;
     flags: Record<string, any>;
@@ -618,6 +625,10 @@ export default class Core {
             serializedComponents[0],
             this.componentInfoObjects,
             this.readerPlaced,
+        );
+
+        this.componentsReferencedWhole = componentsReferencedWhole(
+            serializedComponents[0],
         );
 
         // The serialized document is consumed only by the clone above;

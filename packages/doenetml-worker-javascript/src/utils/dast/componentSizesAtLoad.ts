@@ -20,7 +20,7 @@ import { codedDiagnostic } from "../diagnostics";
 import type { DiagnosticRecord } from "@doenet/utils";
 import type { AttributeDefinition } from "./types";
 import type { UnflattenedAttribute } from "./intermediateTypes";
-import { COMPONENT_SIZE_UNITS, unitIsRelative } from "../componentSizeUnits";
+import { componentSizeUnitFactor, unitIsRelative } from "../componentSizeUnits";
 
 /**
  * `unflattenedAttributes` with each size written as a literal that can't be
@@ -114,7 +114,7 @@ export function readComponentSizesAtLoad({
 
 /**
  * How the size `value` (trimmed) is read, as `ComponentSize.js` reads it:
- * a number, then a unit it knows.
+ * a number, then a unit it knows, in any case (`5 PX`).
  */
 function readSize(value: string):
     | {
@@ -136,17 +136,18 @@ function readSize(value: string):
         return { ok: false, reason: "no-number" };
     }
     const unit = match[2].trim();
-    if (!Object.hasOwn(COMPONENT_SIZE_UNITS, unit)) {
+    const factor = componentSizeUnitFactor(unit);
+    if (factor === undefined) {
         return { ok: false, reason: "unit", unit };
     }
     if (size < 0) {
         return { ok: false, reason: "negative" };
     }
-    const percent = size * COMPONENT_SIZE_UNITS[unit];
+    const percent = size * factor;
     return {
         ok: true,
         pastAll: unitIsRelative(unit) && percent > 100,
-        em: unit === "em",
+        em: unit.toLowerCase() === "em",
         percent,
     };
 }
