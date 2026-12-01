@@ -54,7 +54,8 @@ pub const NEW_VALUE: usize = Props::AT.newValue;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
-    let pressed_otherwise = attrs.triggerWhen.is_some()
+    let pressed_otherwise = super::in_trigger_set(ctx)
+        || attrs.triggerWhen.is_some()
         || attrs.triggerWith
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;

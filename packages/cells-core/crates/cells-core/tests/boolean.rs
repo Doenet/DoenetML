@@ -29,6 +29,27 @@ fn prefill_checks_an_input_at_first() {
     assert_eq!(b(&doc, "on"), 0.0);
 }
 
+/// A `$ref` child binds an input as `bindValueTo` does, and wins over it
+/// and over `prefill`, as the current core reads them.
+#[test]
+fn a_reference_child_binds_an_input() {
+    let mut doc = load(
+        r#"<boolean name="b1">true</boolean><boolean name="ignored">false</boolean>
+        <booleanInput name="bi" prefill="false">$b1</booleanInput>
+        <booleanInput name="bj" bindValueTo="$ignored">$b1<label>j</label></booleanInput>"#,
+    )
+    .unwrap();
+    assert_eq!((b(&doc, "bi"), b(&doc, "bj")), (1.0, 1.0));
+    set(&mut doc, "bj", "value", 0.0);
+    assert_eq!(
+        (b(&doc, "b1"), b(&doc, "bi"), b(&doc, "ignored")),
+        (0.0, 0.0, 0.0)
+    );
+    set(&mut doc, "bi", "value", 1.0);
+    assert_eq!((b(&doc, "b1"), b(&doc, "bj")), (1.0, 1.0));
+    assert_eq!(reference::check(&doc), None);
+}
+
 /// An empty boolean is false; an input bound to it makes it state.
 #[test]
 fn empty_boolean_is_false_and_state_an_input_writes() {

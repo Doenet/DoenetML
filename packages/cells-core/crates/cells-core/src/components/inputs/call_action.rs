@@ -80,7 +80,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let mut wiring = ElemWiring::of(ComponentType::CallAction);
-    let pressed_otherwise = attrs.triggerWhen.is_some()
+    let pressed_otherwise = super::in_trigger_set(ctx)
+        || attrs.triggerWhen.is_some()
         || attrs.triggerWith
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;
