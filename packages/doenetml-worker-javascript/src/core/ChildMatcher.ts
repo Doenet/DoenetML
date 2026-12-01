@@ -1,6 +1,7 @@
 import type Core from "../Core";
 import { assignDoenetMLRange } from "@doenet/utils";
 import { createIsolatedComponents } from "./ComponentBuilder";
+import { isWrapperOfSeveral } from "../utils/wrappers";
 import {
     expandCompositeOfDefiningChildren,
     replaceCompositeChildren,
@@ -452,16 +453,42 @@ async function substituteValueOfReferencedInput({
     }
     // a wrapper of one stands for its component (COLL-3); a wrapper of
     // several is content, read as is (`<text>$g</text>` of a group holding
-    // an input and more stays the type mismatch it was)
-    const held = (child.replacementOf?.replacements ?? []).filter(
-        (replacement: any) =>
-            typeof replacement === "string"
-                ? replacement.trim() !== ""
-                : replacement.componentType !== "setup" &&
-                  replacement.componentType !== "_repeatSetup",
+    // an input and more stays the type mismatch it was). What it holds is
+    // its active replacements: those past `replacementsToWithhold` are
+    // withheld, not held (a `<conditionalContent>` in the group whose
+    // condition has turned false again)
+    const composite = child.replacementOf;
+    const replacements: any[] = composite?.replacements ?? [];
+    const active =
+        composite?.replacementsToWithhold > 0
+            ? replacements.slice(
+                  0,
+                  replacements.length - composite.replacementsToWithhold,
+              )
+            : replacements;
+    const held = active.filter((replacement: any) =>
+        typeof replacement === "string"
+            ? replacement.trim() !== ""
+            : replacement.componentType !== "setup" &&
+              replacement.componentType !== "_repeatSetup",
     );
     if (held.length !== 1) {
         return undefined;
+    }
+    // Nor may a wrapper that composite is in (as the reference makes them
+    // in `parent`) hold several: a group of one group of one input stands
+    // for the input, but a group holding a group of one input and a
+    // `<math>` is a wrapper of several, content, as it is with the input
+    // written in it directly. A collection is not a wrapper: each
+    // iteration of `$r` is read on its own.
+    for (
+        let outer = composite?.replacementOf;
+        outer && outer.parentIdx === parent.componentIdx;
+        outer = outer.replacementOf
+    ) {
+        if (isWrapperOfSeveral(outer)) {
+            return undefined;
+        }
     }
     const componentInfoObjects = core.componentInfoObjects;
     const isInput =
