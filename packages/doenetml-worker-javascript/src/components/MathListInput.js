@@ -43,6 +43,46 @@ export default class MathListInput extends MathInput {
     static returnStateVariableDefinitions() {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // Bound to a list (`<mathInput list>$l</mathInput>`, `bindValueTo`),
+        // what is entered is written back to its items only if it has as
+        // many (#2689 item 3): the bound math is one list (`listContent`),
+        // and a list of one item would otherwise take the whole list as its
+        // item, a math holding several values (D81).
+        const value = stateVariableDefinitions.value;
+        const valueDependencies = value.returnDependencies;
+        value.returnDependencies = function (args) {
+            const dependencies = valueDependencies.call(this, args);
+            for (const name of ["mathChild", "bindValueTo"]) {
+                dependencies[name] = {
+                    ...dependencies[name],
+                    variableNames: [
+                        ...dependencies[name].variableNames,
+                        "listContent",
+                    ],
+                    variablesOptional: true,
+                };
+            }
+            return dependencies;
+        };
+        const valueInverse = value.inverseDefinition;
+        value.inverseDefinition = function (args) {
+            const { dependencyValues, desiredStateVariableValues } = args;
+            const bound =
+                dependencyValues.mathChild[0] ?? dependencyValues.bindValueTo;
+            const listContent = bound?.stateValues.listContent;
+            if (
+                listContent &&
+                itemsOfValue(
+                    convertValueToMathExpression(
+                        desiredStateVariableValues.value,
+                    ).tree,
+                ).length !== listContent.numItems
+            ) {
+                return { success: false };
+            }
+            return valueInverse.call(this, args);
+        };
+
         stateVariableDefinitions.numItems = {
             description: "The number of items entered.",
             public: true,
@@ -107,17 +147,27 @@ export default class MathListInput extends MathInput {
             inverseArrayDefinitionByKey({
                 desiredStateVariableValues,
                 globalDependencyValues,
+                workspace,
             }) {
+                // One change can write several items in separate calls (a
+                // math bound to `$mi` writes each item it reads), each of
+                // which sets the whole value: keep the items written so far
+                // in this change, so a later call does not undo them.
+                workspace.items ??= {};
+                Object.assign(
+                    workspace.items,
+                    desiredStateVariableValues.items,
+                );
                 const items = [
                     ...itemsOfValue(globalDependencyValues.value.tree),
                 ];
-                for (const arrayKey in desiredStateVariableValues.items) {
+                for (const arrayKey in workspace.items) {
                     const index = Number(arrayKey);
                     if (!(index < items.length)) {
                         continue;
                     }
                     items[index] = convertValueToMathExpression(
-                        desiredStateVariableValues.items[arrayKey],
+                        workspace.items[arrayKey],
                     ).tree;
                 }
                 return {

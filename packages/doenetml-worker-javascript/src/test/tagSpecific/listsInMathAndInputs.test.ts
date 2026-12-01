@@ -235,6 +235,35 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(loaded.codes()).eqls([]);
     });
 
+    it("a mathInput list bound to a list of one item, or to another list input", async () => {
+        const { text, tree, type, codes } = await load(`
+    <list name="one">5</list>
+    <mathInput list name="b">$one</mathInput>
+    <p name="po">$one</p>
+    <p name="pn">$one.numItems</p>
+    <mathInput list name="mi" prefill="1, 2" />
+    <mathInput list name="mi2">$mi</mathInput>
+    <mathInput list name="mi3" bindValueTo="$mi" />
+    `);
+        await type("b", "7");
+        expect(await text("po")).eq("7");
+
+        // two items are another count, refused: the one item does not
+        // become a list of two
+        await type("b", "7, 8");
+        expect(await text("po")).eq("7");
+        expect(await text("pn")).eq("1");
+        expect(await tree("b")).eq(7);
+
+        // every item is written back to a list input, not only the last
+        await type("mi2", "3, 4");
+        expect(await tree("mi")).eqls(["list", 3, 4]);
+        await type("mi3", "5, 6");
+        expect(await tree("mi")).eqls(["list", 5, 6]);
+        expect(await tree("mi2")).eqls(["list", 5, 6]);
+        expect(codes()).eqls([]);
+    });
+
     it("a mathInput list keeps what is entered after a reload", async () => {
         const doenetML = `
     <mathInput list name="mi" />
