@@ -1604,11 +1604,7 @@ const STATE: Record<string, Record<string, Reader>> = {
             return Number.isInteger(k) && k >= 1 ? [k] : [];
         },
         choiceOrder: (_g, x) => choiceOrderOf(x),
-        // The chosen choice's text (ADR 0077): the one value, or none.
-        selectedValues: (g, x) =>
-            g("selectedChoice") >= 1
-                ? [x.cells.text(x.cell("selectedValue")!)]
-                : [],
+        // The chosen choice's text (ADR 0077), or none.
         selectedValue: (g, x) =>
             g("selectedChoice") >= 1
                 ? x.cells.text(x.cell("selectedValue")!)
@@ -2377,6 +2373,13 @@ for (const type of ["booleanInput", "textInput", "mathInput", "slider"]) {
         label: (_g, x) => label(x.cells.table, x.idx),
         shortDescription: (_g, x) =>
             inputShortDescription(x.cells.table, x.idx),
+    };
+}
+// A button's label, as the bridge shows it.
+for (const type of ["callAction", "updateValue", "triggerSet"]) {
+    STATE[type] = {
+        ...STATE[type],
+        label: (_g, x) => label(x.cells.table, x.idx),
     };
 }
 
