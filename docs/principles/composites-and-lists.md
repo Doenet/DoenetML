@@ -879,6 +879,10 @@ ADR 0009 also bans several forms that main's tests use (D13):
     attribute written on it is an error, `doenet-e0060` (D32, #2409; `module.test.ts:1474`,
     `:1571`). Like a group's extend, it can add children, `hide` or a name.
   - References in a supplied attribute resolve where the copy is written (NAME-4).
+  - A supplied value replaces the default's whole value, as a copy's written content does (D78
+    decision 2): with `<point name="P" xs="1 2"/>` in `<moduleAttributes>`, `P="(3,4)"` is
+    `(3, 4)`, the default's coordinate attributes dropped and its other attributes
+    (`displayDigits`) kept (done by #2730).
   - A declared attribute acts as a built-in one of its type (D66): a boolean written with no
     value is `true`, and a number left empty is `e0072`. **Known violation** (#2013): the bare
     boolean is `false`, and the empty number `NaN` with no diagnostic.

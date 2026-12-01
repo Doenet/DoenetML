@@ -3156,6 +3156,12 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    the warning, decided at load, says the attributes give every coordinate, so the content isn't
    used (as REF-4a warns of an unused second child). The same applies to a vector whose
    attributes give its whole value.
+3. **Content of unknown size gives as many coordinates as its value has** (decided December 2026,
+   #2655 item 6): in `<point x="3">$ml[$i]</point>`, `x` overrides the first. An entry `5` makes
+   the point `3`, one-dimensional, the content overridden entirely (an info, since a value
+   decides it, DIAG-2; `<point x="3">5</point>` is `w0202` at load); an entry `(4, 5)` makes
+   `(3, 5)`; a missing entry makes the point missing (decision 1). A scalar never fills `y`: for
+   `(3, 5)` write `<point x="3" y="$ml[$i]"/>`. The same for a vector. In #2737.
 
 **Done by #2650** (closing #2596), for a point; the warning is `doenet-w0202`. For a vector, only
 a written `displacement` overrides its content. Left for a decision (#2655): a vector's `x`/`y`/`z`
@@ -3644,6 +3650,10 @@ Each follows the recommendation in its issue.
    the content, with `w0202` when it overrides it entirely.
 8. **`$slider.items` of a `from`/`to`/`step` slider is the values it steps through** (#2581 item
    4), as a list, as it is for a slider given its items. It can then take an index (#2581 item 5).
+
+Decisions 6 and 7 **done by #2730** (closing #2655): also, a copy's written content replaces the
+source's coordinate attributes (D78 decision 2), and a value passed to a module replaces its
+default's whole value (COMP-13). Leftovers #2737; #2655 items 3–4 wait for the cells core.
 
 ## D68. A text is never read as a boolean; a comparison decides one (decided, November 2026)
 

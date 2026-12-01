@@ -370,10 +370,11 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
     is **`doenet-w0202`** at load, and a written `coords` or `displacement` now comes before the
     content whatever form it takes; a point holding a value reference to a list entry past the end
     or blank, or to a missing point (`<point>$ml[3]</point>`, `<point>$Q</point>`), is missing;
-    a vector whose `head` or `tail` names nothing is missing while it uses it. **Left** (#2655):
-    a vector's `x`/`y`/`z` come after its content (decided, D67: the point's order), a written
-    `xs` after the content (decided: it ranks with `coords`), a whole reference to a vector missing by its
-    endpoints doesn't make a point missing, and `<latex>` of a missing child is `""`.
+    a vector whose `head` or `tail` names nothing is missing while it uses it. **Fixed by #2730:** a
+    vector takes the point's order (D67), a written `xs` ranks with `coords`, and `<latex>` of a
+    missing child is `＿`. **Left** for the cells core: a whole reference to a vector missing by
+    its endpoints doesn't make a point missing (the point–vector cycle). Content of unknown size
+    beside `x` (D49 decision 3): #2737.
 - **`null` is never shown, and a `NaN` from a missing input is missing (decided, D40; #2460).**
   `null` or `undefined` never reaches what an author sees. Where `null` means "no value", the
   value is missing (`＿`); #2483's opt-in for `maxNumber` becomes the rule for every such
