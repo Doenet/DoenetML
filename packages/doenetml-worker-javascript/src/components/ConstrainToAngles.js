@@ -33,9 +33,11 @@ export default class ConstrainToAngles extends ConstraintComponent {
     static returnSugarInstructions() {
         let sugarInstructions = super.returnSugarInstructions();
 
-        // Angles given only as references (`$list`, `$a $b`, `$a, $b`)
-        // become one `<mathList>`, whose entries are the angles: a list is
-        // several values, which a `<math>` is not (D81, F decisions 1).
+        // Angles given only as references (`$list`, `$a, $b`) become one
+        // `<mathList>`, whose entries are the angles: a list is several
+        // values, which a `<math>` is not (D81, F decisions 1). (White space
+        // between references is not kept, so `$a $b` is one entry, their
+        // product, as it was in a `<math>`.)
         // Angles written as text, with or without references (`pi/4`,
         // `3 pi / 4`, `45 deg`, `0, pi/2`, `$a + pi/4`), become one
         // `<math>`, as before: a math list (`0, pi/2`) is one angle per
@@ -101,20 +103,9 @@ export default class ConstrainToAngles extends ConstraintComponent {
             }),
             definition({ dependencyValues }) {
                 let angles = [];
-                // the entries of the list the text and references are
-                // wrapped in (sugar above), each one angle
-                for (let child of dependencyValues.angleListChildren) {
-                    for (let value of child.stateValues.maths) {
-                        let angle = findFiniteNumericalValue(value);
-                        if (Number.isFinite(angle)) {
-                            angles.push(angle);
-                        }
-                    }
-                }
-                for (let child of dependencyValues.angleChildren) {
-                    let value = child.stateValues.value;
-                    // a math that is a list (`0, pi/2`) is one angle per
-                    // entry; a number, or an angle's radians, is one angle
+                // a math that is a list (`0, pi/2`) is one angle per entry; a
+                // number, or an angle's radians, is one angle
+                const addAnglesOf = (value) => {
                     let tree = value?.tree;
                     let operands =
                         Array.isArray(tree) && tree[0] === "list"
@@ -126,6 +117,17 @@ export default class ConstrainToAngles extends ConstraintComponent {
                             angles.push(angle);
                         }
                     }
+                };
+                // the entries of the list references are wrapped in (sugar
+                // above), each one angle, or one per entry for a math that
+                // is a list (`$a` of `<math name="a">0, pi/2</math>`)
+                for (let child of dependencyValues.angleListChildren) {
+                    for (let value of child.stateValues.maths) {
+                        addAnglesOf(value);
+                    }
+                }
+                for (let child of dependencyValues.angleChildren) {
+                    addAnglesOf(child.stateValues.value);
                 }
                 return { setValue: { angles } };
             },

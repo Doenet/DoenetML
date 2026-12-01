@@ -153,17 +153,20 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
     it("an angle written with spaces or units is one angle; only references alone are a list", async () => {
         // text is one math, as an angle written out is (`3 pi / 4`,
         // `45 deg`); references alone (`$l`) are a list of angles, whose
-        // entries are each an angle (D81)
+        // entries are each an angle (D81), or one per entry of a math that
+        // is a list
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <list name="l">0 pi</list>
 <math name="a">pi/3</math>
+<math name="al">pi/4, pi/2</math>
 <graph>
   <point name="P"><constrainToAngles name="spaced">3 pi / 4</constrainToAngles></point>
   <point name="Q"><attractToAngles name="degrees">45 deg</attractToAngles></point>
   <point name="R"><constrainToAngles name="list">$l</constrainToAngles></point>
   <point name="S"><constrainToAngles name="refs">$a, $l</constrainToAngles></point>
   <point name="T"><constrainToAngles name="sum">$a + pi/4</constrainToAngles></point>
+  <point name="U"><attractToAngles name="mathOfTwo">$al</attractToAngles></point>
 </graph>
 `,
         });
@@ -176,6 +179,8 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
             ["list", [0, Math.PI]],
             ["refs", [Math.PI / 3, 0, Math.PI]],
             ["sum", [Math.PI / 3 + Math.PI / 4]],
+            // a reference to a math that is a list: one angle per entry
+            ["mathOfTwo", [Math.PI / 4, Math.PI / 2]],
         ] as const) {
             const found = await angles(name);
             expect(found.length, name).eq(expected.length);
