@@ -685,15 +685,48 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
+        // The authored list written as the list's whole content
+        // (`<list><mathList>1 2</mathList></list>`), else `null`.
+        // (marked at load, `markWholeContentReferencesAtLoad`)
+        stateVariableDefinitions.wholeContentComponent = {
+            returnDependencies: () => ({
+                wholeContentComponent: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "wholeContentComponent",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    wholeContentComponent: Number.isInteger(
+                        dependencyValues.wholeContentComponent,
+                    )
+                        ? dependencyValues.wholeContentComponent
+                        : null,
+                },
+            }),
+        };
+
         // The list that is the list's whole content (D85 amended, item 3),
-        // which a write as a whole is passed to: the one list a reference
-        // gives (a `<mathList>`, a `<sequence>`, a `<collect>`, …), or the
-        // `<mathInput list>` whose items it gives. `null` when the content is
-        // not one list (`1 $mi`, `$a $b`), or is a property of a component
-        // that is not a list (`$P.xs`): those are written entry by entry.
+        // which a write as a whole is passed to: the authored list written
+        // there, the one list a reference gives (a `<mathList>`, a
+        // `<sequence>`, a `<collect>`, …), or the `<mathInput list>` whose
+        // items it gives. `null` when the content is not one list (`1 $mi`,
+        // `$a $b`), or is a property of a component that is not a list
+        // (`$P.xs`): those are written entry by entry.
         stateVariableDefinitions.wholeContentList = {
-            stateVariablesDeterminingDependencies: ["wholeContentReference"],
+            stateVariablesDeterminingDependencies: [
+                "wholeContentReference",
+                "wholeContentComponent",
+            ],
             returnDependencies({ stateValues }) {
+                if (stateValues.wholeContentComponent !== null) {
+                    return {
+                        wholeContentComponent: {
+                            dependencyType: "stateVariable",
+                            variableName: "wholeContentComponent",
+                        },
+                    };
+                }
                 const compositeIdx = stateValues.wholeContentReference;
                 if (compositeIdx === null) {
                     return {};
@@ -712,6 +745,14 @@ export default class AuthoredValueList extends ValueListComponent {
                 };
             },
             definition({ dependencyValues, componentInfoObjects }) {
+                if ("wholeContentComponent" in dependencyValues) {
+                    return {
+                        setValue: {
+                            wholeContentList:
+                                dependencyValues.wholeContentComponent,
+                        },
+                    };
+                }
                 const replacements = (
                     dependencyValues.replacements ?? []
                 ).filter((r) => typeof r !== "string" || r.trim() !== "");

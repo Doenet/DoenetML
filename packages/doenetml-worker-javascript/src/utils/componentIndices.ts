@@ -494,6 +494,13 @@ function remapRefResolutions(
                 component.doenetAttributes.wholeContentReference = newNodeIdx;
             }
         }
+        if (component.doenetAttributes.wholeContentComponent != undefined) {
+            const newNodeIdx =
+                idxMap[component.doenetAttributes.wholeContentComponent];
+            if (newNodeIdx != undefined) {
+                component.doenetAttributes.wholeContentComponent = newNodeIdx;
+            }
+        }
         if (component.doenetAttributes.copyListViaComposite) {
             const newNodeIdx =
                 idxMap[component.doenetAttributes.copyListViaComposite];
