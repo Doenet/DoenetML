@@ -248,8 +248,21 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
             );
             expect(await d.typeOf("p1")).eq("p");
             expect(await d.typeOf("m")).eq("_error");
-            expect(d.codes()).eqls(["doenet-e0095", "doenet-e0095"]);
+            // named as written, `s2`, not its source
+            const expected =
+                "doenet-e0095: `$s2[1]` can't be used: an index after `s2` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<point>` and another a `<text>`. Hold one type in each.";
+            expect(d.diagnostics()).eqls([expected, expected]);
         }
+    });
+
+    it("a name some option lacks, or of different types, is named after it, not its source", async () => {
+        const d = await load(
+            `<select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><p name="p1">$s2.x</p><p name="p2">$s2.y</p>`,
+        );
+        expect(d.diagnostics()).eqls([
+            "doenet-e0094: `$s2.x` can't be used: `x` is a `<math>` in one option of `s2` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+            "doenet-e0093: `$s2.y` can't be used: option 2 of `s2` has no `y`, so what it names would change with what is shown. Give it one, or use a name every option has.",
+        ]);
     });
 
     it("a copy picking several of one picking one is still a collection", async () => {
@@ -343,6 +356,19 @@ describe("A group holding a one-shown-thing that shows nothing holds nothing (D7
         ]);
         await d.setBoolean("b", true);
         expect(await d.text("p1")).eq("1");
+    });
+
+    it("of a one-pick select with no options, an index after it reports that the select made no picks", async () => {
+        const d = await load(
+            `<select name="s"/><group name="g">$s</group><group name="h">$g</group><p name="p1">$s[1]</p><p name="p2">$g[1]</p><p name="p3">$h[1]</p><math name="m" extend="$g[1]"/>`,
+        );
+        expect(d.diagnostics()).eqls([
+            "doenet-w0181: `$s[1]`: the `<select>` made no picks.",
+            "doenet-w0181: `$g[1]`: the `<select>` made no picks.",
+            "doenet-w0181: `$h[1]`: the `<select>` made no picks.",
+            // the tag's, as for `<math extend="$s[1]"/>`
+            "doenet-i0054: `$g[1]` names nothing now, so this `<math>` is missing until it does.",
+        ]);
     });
 });
 
@@ -552,7 +578,39 @@ describe("A collection's type in the every-branch rule is a collection of T (D74
             `${branches(repeatOfMaths, `<select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>`)}<p name="p1">$cc.x</p>`,
         );
         expect(await d.typeOf("p1")).eq("p");
-        expect(d.codes()).eqls(["doenet-e0094"]);
+        // the message names the item types, which are what differ
+        expect(d.diagnostics()).eqls([
+            "doenet-e0094: `$cc.x` can't be used: `x` holds `<math>` items in one case of `cc` and `<text>` items in another, so the type of its items would change with what is shown. Use the same type, or different names.",
+        ]);
+    });
+
+    it("collections of one tag and different item types differ too", async () => {
+        const repeatOfTexts = `<repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat>`;
+        const selectOf = (tag: string) =>
+            `<select name="x" numToSelect="2"><option><${tag}>a</${tag}></option><option><${tag}>b</${tag}></option></select>`;
+        for (const [a, b] of [
+            [repeatOfMaths, repeatOfTexts],
+            [selectOf("math"), selectOf("text")],
+        ]) {
+            const d = await load(
+                `${branches(a, b)}<p name="p1">$cc.x</p><p name="p2">$cc.x[1]</p><p name="p3">$cc.x.numItems</p>`,
+            );
+            const expected = (reference: string) =>
+                `doenet-e0094: \`${reference}\` can't be used: \`x\` holds \`<math>\` items in one case of \`cc\` and \`<text>\` items in another, so the type of its items would change with what is shown. Use the same type, or different names.`;
+            // decided at load; `numItems` is of each collection, a number
+            expect(d.diagnostics()).eqls([
+                expected("$cc.x"),
+                expected("$cc.x[1]"),
+            ]);
+            expect(await d.text("p1")).eq("");
+            expect(await d.text("p3")).eq("2");
+            await d.setBoolean("b", true);
+            expect(await d.text("p1")).eq("");
+            expect(d.diagnostics()).eqls([
+                expected("$cc.x"),
+                expected("$cc.x[1]"),
+            ]);
+        }
     });
 
     it("a property only some of their tags have is missing in a branch", async () => {
@@ -560,8 +618,9 @@ describe("A collection's type in the every-branch rule is a collection of T (D74
             `${branches(`<repeat name="x" for="1 2" valueName="v"><number>$v</number></repeat>`, `<selectFromSequence name="x" from="3" to="4" numToSelect="2"/>`)}<p name="p1">$cc.x.numItems</p><p name="p2">$cc.x.displayDigits</p>`,
         );
         expect(await d.text("p1")).eq("2");
+        // the message names the tag that lacks it, and asks for no name
         expect(d.diagnostics()).eqls([
-            "doenet-e0093: `$cc.x.displayDigits` can't be used: case 1 of `cc` has no `displayDigits`, so what it names would change with what is shown. Give it one, or use a name every case has.",
+            "doenet-e0093: `$cc.x.displayDigits` can't be used: case 1 of `cc` has `x` as a `<repeat>`, which has no property `displayDigits`, so what it names would change with what is shown. Use a property `x` has in every case.",
         ]);
     });
 });

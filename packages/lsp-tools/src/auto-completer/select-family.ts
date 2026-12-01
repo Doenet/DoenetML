@@ -69,7 +69,31 @@ export const SELECT_FAMILY_COUNT_ATTRIBUTE: Readonly<Record<string, string>> = {
  * present-but-empty by calling `findAttributeKey` directly rather than
  * relying on `getElementAttributeValue`'s `undefined`-on-empty contract.
  */
-export function hasImplicitSingleIndex(element: DastElement): boolean {
+/**
+ * Whether a select-family element written with `copy`, `copyWithState` or
+ * `extend` and no count attribute picks one, as its source does
+ * (`copyPicksOne` in the worker's `namesAfterCollectionsAtLoad.ts`, #2698
+ * item 2), or `undefined` when that is not known here (no resolver, or not
+ * such an element). Given by the resolver adapter
+ * (`RustResolverAdapter.copyPicksOne`), which follows the source.
+ */
+export type CopyPicksOne = (element: DastElement) => boolean | undefined;
+
+/**
+ * Whether `element` is written with `copy`, `copyWithState` or `extend`.
+ */
+export function isWrittenAsCopyOrExtend(element: DastElement): boolean {
+    return (
+        findAttributeKey(element, "copy") !== undefined ||
+        findAttributeKey(element, "extend") !== undefined ||
+        findAttributeKey(element, "copyWithState") !== undefined
+    );
+}
+
+export function hasImplicitSingleIndex(
+    element: DastElement,
+    copyPicksOne?: CopyPicksOne,
+): boolean {
     if (
         !Object.prototype.hasOwnProperty.call(
             SELECT_FAMILY_COUNT_ATTRIBUTE,
@@ -79,8 +103,12 @@ export function hasImplicitSingleIndex(element: DastElement): boolean {
         return false;
     }
     const attrName = SELECT_FAMILY_COUNT_ATTRIBUTE[element.name];
-    // Absent attribute → defaults to 1 at runtime → shorthand applies.
-    if (findAttributeKey(element, attrName) === undefined) return true;
+    // Absent attribute → defaults to 1 at runtime → shorthand applies,
+    // unless it is a copy, which picks as many as its source: followed
+    // where the resolver can (`copyPicksOne`).
+    if (findAttributeKey(element, attrName) === undefined) {
+        return copyPicksOne?.(element) ?? true;
+    }
     // Present attribute → only the literal "1" (with optional surrounding
     // whitespace) qualifies.  Present-but-empty rejects because the runtime
     // treats it as "nothing selected", not as if-absent.
@@ -93,9 +121,13 @@ export function hasImplicitSingleIndex(element: DastElement): boolean {
  * `<conditionalContent>`, whose names (`$cc.x`) are the shown case's. Neither
  * is a collection (D72): an index after one reaches into what it shows.
  */
-export function hasImplicitIndex(element: DastElement): boolean {
+export function hasImplicitIndex(
+    element: DastElement,
+    copyPicksOne?: CopyPicksOne,
+): boolean {
     return (
-        element.name === "conditionalContent" || hasImplicitSingleIndex(element)
+        element.name === "conditionalContent" ||
+        hasImplicitSingleIndex(element, copyPicksOne)
     );
 }
 
@@ -104,26 +136,27 @@ export function hasImplicitIndex(element: DastElement): boolean {
  * `<conditionalContent>`, or a select-family element that picks one as the
  * load reads it (`markOnePickChoosers` in the worker): its count attribute
  * absent or a literal `1` ({@link hasImplicitSingleIndex}). One written with
- * `copy` or `extend` and no count attribute picks as many as its source,
- * which this textual rule doesn't follow, so it is left a collection here;
- * one that writes a literal `1` picks one.
+ * `copy` or `extend` and no count attribute picks as many as its source:
+ * one when the resolver finds that its source picks one (`copyPicksOne`),
+ * and otherwise, or with no resolver, it is left a collection here; one
+ * that writes a literal `1` picks one.
  */
-export function isOneShownThing(element: DastElement): boolean {
+export function isOneShownThing(
+    element: DastElement,
+    copyPicksOne?: CopyPicksOne,
+): boolean {
     if (element.name === "conditionalContent") {
         return true;
     }
-    if (!hasImplicitSingleIndex(element)) {
+    if (!hasImplicitSingleIndex(element, copyPicksOne)) {
         return false;
     }
-    const writtenAsCopy =
-        findAttributeKey(element, "copy") !== undefined ||
-        findAttributeKey(element, "extend") !== undefined ||
-        findAttributeKey(element, "copyWithState") !== undefined;
     return (
-        !writtenAsCopy ||
+        !isWrittenAsCopyOrExtend(element) ||
         findAttributeKey(
             element,
             SELECT_FAMILY_COUNT_ATTRIBUTE[element.name],
-        ) !== undefined
+        ) !== undefined ||
+        copyPicksOne?.(element) === true
     );
 }

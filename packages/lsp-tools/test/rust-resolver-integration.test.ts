@@ -676,6 +676,42 @@ describe.skipIf(!wasmAvailable)(
             expect(labels).not.toContain("x");
         });
 
+        it("offers a name branches declare as collections of one item type, of different tags (D74 amendment)", async () => {
+            const repeatOf = (tag: string) =>
+                `<repeat name="x" for="1 2" valueName="v"><${tag}>$v</${tag}></repeat>`;
+            const selectOf = (tag: string) =>
+                `<select name="x" numToSelect="2"><option><${tag}>1</${tag}></option><option><${tag}>2</${tag}></option></select>`;
+            const cc = (a: string, b: string) =>
+                `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
+            expect(
+                await refNameLabels(
+                    `${cc(repeatOf("math"), selectOf("math"))}\n$`,
+                ),
+            ).toContain("x");
+            const source = `${cc(repeatOf("math"), selectOf("math"))}\n$cc.`;
+            const { completer } = await createCompleterWithAdapter(source);
+            expect(
+                (await completer.getCompletionItems(source.length)).map(
+                    (i) => i.label,
+                ),
+            ).toContain("x");
+            // of different item types, whatever their tags (e0094)
+            for (const [a, b] of [
+                [repeatOf("math"), selectOf("text")],
+                [repeatOf("math"), repeatOf("text")],
+            ]) {
+                expect(await refNameLabels(`${cc(a, b)}\n$`)).not.toContain(
+                    "x",
+                );
+            }
+            // a repeat of what isn't known from the DoenetML (a bare `$v`)
+            expect(
+                await refNameLabels(
+                    `${cc('<repeat name="x" for="1 2" valueName="v">$v</repeat>', selectOf("math"))}\n$`,
+                ),
+            ).not.toContain("x");
+        });
+
         it("leaves out a name a branch declares twice", async () => {
             const labels = await refNameLabels(
                 `<conditionalContent><case condition="true"><math name="x">1</math><math name="x">3</math></case><else><math name="x">2</math></else></conditionalContent>\n$`,

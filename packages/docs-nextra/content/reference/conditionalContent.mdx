@@ -32,7 +32,9 @@ type, for the index, and must declare `x` with one type, for the name.
 A collection counts by the type of what it holds: a `<repeat>{:dn}` of maths in
 one case and a `<select>{:dn}` of maths in another are of one type, so `$cc.x`
 shows the list and `$cc.x[2]` is a math, while a property only one of them has
-is an error. Otherwise the reference is an error, decided when the document
+is an error. Two collections of different item types, such as a
+`<repeat>{:dn}` of maths and a `<repeat>{:dn}` of texts, are of different
+types, even with the same tag. Otherwise the reference is an error, decided when the document
 loads, also when the `<conditionalContent>{:dn}` is reached through an
 iteration or a copy (`$outer[1].cc.x`, `$sec2.cc.x`).
 

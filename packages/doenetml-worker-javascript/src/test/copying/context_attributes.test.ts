@@ -64,6 +64,12 @@ const REFERENCES: [string, string, string][] = [
     ["text", "extend", "$P.x"],
     ["text", "extend", "$ml[1]"],
     ["text", "copy", "$m.value"],
+    // an unlinked copy made as another type takes the attribute written on
+    // its source, as one of the same type does (CTX-9)
+    ["text", "copy", "$m"],
+    ["math", "copy", "$n"],
+    ["text", "copy", "$ml[1]"],
+    ["math", "copy", "$P"],
 ];
 
 // where the references sit, and whether that fixes them
