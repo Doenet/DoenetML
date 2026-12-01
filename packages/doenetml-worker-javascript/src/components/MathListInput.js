@@ -13,7 +13,7 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
  *
  * The reader types the items separated by commas (`1, 2, 3`), in one field,
  * as in any `<mathInput>`. Its value (REF-1a) is the list of the items
- * (`values`), a `<list type="math">`: `$mi` is that list, `$mi[2]` an item
+ * (`items`), a `<list type="math">`: `$mi` is that list, `$mi[2]` an item
  * and `$mi.numItems` how many there are. A blank input is a list of none.
  * It binds to a list: `<mathInput list>$l</mathInput>` shows the items of
  * `l`, and what the reader enters is written back to them. Its `value` is
@@ -33,11 +33,12 @@ export default class MathListInput extends MathInput {
 
     // a bare reference is the list of the items (REF-1a), and an index
     // picks one (D27)
-    static variableForImplicitProp = "values";
-    static variableForIndexAsProp = "values";
-    // read at load as a list (`listReferenceReader` in
-    // `listArgumentsAtLoad.ts`)
-    static implicitValueIsList = true;
+    static variableForImplicitProp = "items";
+    static variableForIndexAsProp = "items";
+    // its value is a list of maths, read so at load
+    // (`listReferenceReader` in `listArgumentsAtLoad.ts`, `itemReader` in
+    // `reorderedItemsAtLoad.ts`)
+    static valueListEntryType = "math";
 
     static returnStateVariableDefinitions() {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
@@ -64,7 +65,7 @@ export default class MathListInput extends MathInput {
             },
         };
 
-        stateVariableDefinitions.values = {
+        stateVariableDefinitions.items = {
             description: "The items entered, as a list of maths.",
             public: true,
             shadowingInstructions: {
@@ -101,7 +102,7 @@ export default class MathListInput extends MathInput {
                         items[Number(arrayKey)] ?? "＿",
                     );
                 }
-                return { setValue: { values } };
+                return { setValue: { items: values } };
             },
             inverseArrayDefinitionByKey({
                 desiredStateVariableValues,
@@ -110,13 +111,13 @@ export default class MathListInput extends MathInput {
                 const items = [
                     ...itemsOfValue(globalDependencyValues.value.tree),
                 ];
-                for (const arrayKey in desiredStateVariableValues.values) {
+                for (const arrayKey in desiredStateVariableValues.items) {
                     const index = Number(arrayKey);
                     if (!(index < items.length)) {
                         continue;
                     }
                     items[index] = convertValueToMathExpression(
-                        desiredStateVariableValues.values[arrayKey],
+                        desiredStateVariableValues.items[arrayKey],
                     ).tree;
                 }
                 return {

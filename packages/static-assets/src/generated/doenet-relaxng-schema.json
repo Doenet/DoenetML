@@ -124085,6 +124085,13 @@
                         "string"
                     ]
                 },
+                "list": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
                 "unionFromU": {
                     "optional": true,
                     "type": [

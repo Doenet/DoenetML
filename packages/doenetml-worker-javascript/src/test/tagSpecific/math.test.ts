@@ -3406,14 +3406,15 @@ describe("Math tag tests @group3", async () => {
         });
         await check_values(["s", "t", "u"], "vector");
 
-        // change to 4D list
+        // change to 4D tuple (a plain `<mathInput>` takes one value, so a
+        // list, `v,w,x,y`, is refused, D81 item 3)
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("m"),
-            latex: "v,w,x,y",
+            latex: "(v,w,x,y)",
             core,
         });
 
-        await check_values(["v", "w", "x", "y"], "list");
+        await check_values(["v", "w", "x", "y"], "tuple");
 
         // change x1x2x3x4 1
         await updateMathInputValue({
@@ -3436,7 +3437,7 @@ describe("Math tag tests @group3", async () => {
             latex: "c",
             core,
         });
-        await check_values(["z", "a", "b", "c"], "list");
+        await check_values(["z", "a", "b", "c"], "tuple");
 
         // change x1x2x3x4 2
         await updateMathInputValue({
@@ -3459,7 +3460,7 @@ describe("Math tag tests @group3", async () => {
             latex: "g",
             core,
         });
-        await check_values(["d", "e", "f", "g"], "list");
+        await check_values(["d", "e", "f", "g"], "tuple");
 
         // change to 3D alt vector
         await updateMathInputValue({
@@ -3643,7 +3644,9 @@ describe("Math tag tests @group3", async () => {
         expect(await tree("list")).eq("＿");
         expect(await tree("nolist")).eq("＿");
         expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
-        expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
+        // in brackets alone, the items written there, which `asList="false"`
+        // writes with no commas: a product
+        expect(await tree("nolist2")).eq(24);
         expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
         expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
         expect(await tree("appendToList")).eqls([
@@ -3657,7 +3660,9 @@ describe("Math tag tests @group3", async () => {
             ["apply", "sin", "x"],
         ]);
         expect(await tree("functionOfList")).eq(10);
-        expect(await tree("functionNoList")).eq(10);
+        // in a function's brackets alone, the items written there, which
+        // `asList="false"` writes with no commas: a product
+        expect(await tree("functionNoList")).eq(24);
         expect(mismatches).eq(6);
     });
 
@@ -3687,12 +3692,7 @@ describe("Math tag tests @group3", async () => {
             ["*", 4, "x"],
             ["*", 9, "x"],
         ]);
-        expect(await tree("nolist2")).eqls([
-            "tuple",
-            "x",
-            ["*", 4, "x"],
-            ["*", 9, "x"],
-        ]);
+        expect(await tree("nolist2")).eqls(["*", 36, ["^", "x", 3]]);
         expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
         expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
         expect(mismatches).eq(4);

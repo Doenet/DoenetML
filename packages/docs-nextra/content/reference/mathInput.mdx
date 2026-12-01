@@ -13,6 +13,8 @@ When referenced, a named `<mathInput/>{:dn}` can be used in computations in the 
 as a `<math>{:dn}` component.
 An index selects an entry of the value entered, as for a [`<math>{:dn}`](math.mdx): `$x[2]{:dn}` is the second entry of a tuple, or the second row of a matrix.
 
+A `<mathInput/>{:dn}` takes one value, so what the reader enters with a comma outside brackets, such as `1, 2`, is refused as invalid input. A point or other tuple is one value: `(1, 2)`. To take several values, a list, write `<mathInput list/>{:dn}` (see [list](#attribute-example-list) below).
+
 <AttrPropDisplay name='mathInput'/>
 
 ## Examples
@@ -309,6 +311,44 @@ component as a child of the `<mathInput>{:dn}`. A child of a `<mathInput>{:dn}`,
 label and descriptions, is read as its value and not shown, so an input written there, such as
 `<mathInput><mathInput/></mathInput>{:dn}`, is an error: name the other input and put the
 reference in, `<mathInput>$other</mathInput>{:dn}`. The same holds for a `<matrixInput>{:dn}`.
+
+---
+
+### Attribute Example: list
+
+
+```doenet-editor-horiz
+<p>
+  <mathInput list name="roots">
+    <label>Enter the roots of <m>x^2 - 5x + 6</m>, separated by commas</label>
+  </mathInput>
+</p>
+<p>You entered $roots.numItems roots: $roots.</p>
+<p>The first is $roots[1], and their sum is <sum>$roots</sum>.</p>
+
+<list name="l">3 4</list>
+<p>
+  <mathInput list>
+    <label>Change the items of the list</label>
+    $l
+  </mathInput>
+</p>
+<p>The list: $l</p>
+```
+
+With `list`, the reader enters a list of maths, items separated by commas, and the value of the
+`<mathInput/>{:dn}` is that list, a [`<list>{:dn}`](list.mdx) of maths: `$roots[1]{:dn}` is the first
+item, and `$roots.numItems{:dn}` counts them. An empty input is a list of no items. `list` is written
+as it is, not with a reference, since it decides what the input's value is.
+
+A `<mathInput list>{:dn}` can be bound to a list, as `$l{:dn}` is above: it shows the list's items,
+and what the reader enters is written back to them. For now, an entry that changes how many items
+the list has is refused, and the input goes back to the list's items.
+
+A plain `<mathInput/>{:dn}` holds one math, so binding one to a list, `<mathInput>$l</mathInput>{:dn}`,
+binds it to a blank, with a warning suggesting `list`. As in any [`<math>{:dn}`](math.mdx), a list
+used where one value is wanted, such as `<math>$roots + 1</math>{:dn}`, is a blank with a warning;
+in brackets, `<math>($roots)</math>{:dn}`, it is its items.
 
 ---
 

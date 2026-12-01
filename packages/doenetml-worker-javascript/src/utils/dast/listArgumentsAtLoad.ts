@@ -299,7 +299,7 @@ export function listReferenceReader({
                         string,
                         any
                     >
-                )[referentType]?.implicitValueIsList
+                )[referentType]?.valueListEntryType !== undefined
             ) {
                 return true;
             }

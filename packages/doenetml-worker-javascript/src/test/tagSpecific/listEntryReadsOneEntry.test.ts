@@ -601,7 +601,9 @@ describe("A list placing an entry by the counts of the children before it @group
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        expect(await texts()).eqls({ p: "1, 7, 8, 6", q: "6", n: "3" });
+        // a plain `<mathInput>` takes one value, so a list typed in it is
+        // refused (D81 item 3): the input is blank, one entry still
+        expect(await texts()).eqls({ p: "1, ＿, 6", q: "6", n: "3" });
     });
 });
 

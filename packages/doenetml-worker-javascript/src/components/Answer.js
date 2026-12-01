@@ -705,6 +705,14 @@ export default class Answer extends InlineComponent {
             let foundMath = false,
                 foundText = false,
                 foundBoolean = false;
+            // a list of maths or numbers compared: the input added takes a
+            // list (`<mathInput list>`, D81 items 3 and 4), as a plain one
+            // takes one value
+            let foundMathList = false;
+            const isMathList = (component) =>
+                ["mathList", "numberList"].some((tag) =>
+                    componentIsSpecifiedType(component, tag),
+                );
             let nChoicesFound = 0;
             let definitelyDoNotAddInput = false,
                 mayNeedInput = false;
@@ -788,6 +796,9 @@ export default class Answer extends InlineComponent {
                         } else if (contentType === "math") {
                             foundMath = true;
                             mayNeedInput = true;
+                            if (isMathList(grandChild)) {
+                                foundMathList = true;
+                            }
                         } else if (contentType === "text") {
                             foundText = true;
                             mayNeedInput = true;
@@ -844,6 +855,9 @@ export default class Answer extends InlineComponent {
                     childIsWrappable.push(true);
                     mayNeedInput = true;
                     foundMath = true;
+                    if (isMathList(child)) {
+                        foundMathList = true;
+                    }
                 } else if (contentType === "text") {
                     childIsWrappable.push(true);
                     foundText = true;
@@ -1169,7 +1183,10 @@ export default class Answer extends InlineComponent {
             }
 
             if (mayNeedInput && !definitelyDoNotAddInput) {
-                let inputType = type + "Input";
+                let inputType =
+                    type === "math" && foundMathList
+                        ? "_mathListInput"
+                        : type + "Input";
 
                 newChildren = [
                     {

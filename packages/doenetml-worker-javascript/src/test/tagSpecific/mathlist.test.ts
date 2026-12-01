@@ -1646,7 +1646,7 @@ describe("MathList tag tests @group3", async () => {
 
     <p name="p"><mathList extend="$mp.excludeMatches" name="ml" /></p>
 
-    <mathInput name="mi">$mp.excludeMatches</mathInput>
+    <mathInput list name="mi">$mp.excludeMatches</mathInput>
 
     `,
         });
