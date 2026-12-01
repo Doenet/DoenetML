@@ -1531,8 +1531,8 @@ describe("Piecewise Function Tag Tests @group2", async () => {
       <function domain="(sin(5pi/2),3)">x^3/100</function>
     </piecewiseFunction>
     $f.extrema
-    $f.globalMaximum{styleNumber="2"}
-    $f.globalInfimum{styleNumber="3"}
+    $f.globalMaximum
+    $f.globalInfimum
     </graph>
     <me name="mef">f(x)=$f</me>
     `,
@@ -1597,8 +1597,8 @@ describe("Piecewise Function Tag Tests @group2", async () => {
       <function domain="(-6,Infinity)">-2-(x+4)^2</function>
     </piecewiseFunction>
     $f.extrema
-    $f.globalMaximum{styleNumber="2"}
-    $f.globalInfimum{styleNumber="3"}
+    $f.globalMaximum
+    $f.globalInfimum
     </graph>
     <me name="mef">f(x)=$f</me>
     `,
@@ -1723,10 +1723,10 @@ describe("Piecewise Function Tag Tests @group2", async () => {
     </piecewiseFunction>
     </function>
     $f.extrema
-    $f.globalSupremum{styleNumber="2"}
-    $f.globalMaximum{styleNumber="3"}
-    $f.globalInfimum{styleNumber="4"}
-    $f.globalMinimum{styleNumber="5"}
+    $f.globalSupremum
+    $f.globalMaximum
+    $f.globalInfimum
+    $f.globalMinimum
     </graph>
     <me name="mef">f(x)=$f</me>
     `,

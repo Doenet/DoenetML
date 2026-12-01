@@ -293,15 +293,12 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
     });
 
     it("an element in index brackets that cannot be an index", () => {
-        // All five branches of the message's `reason` selector. An element
+        // All four branches of the message's `reason` selector. An element
         // between the brackets is what each has in common; what differs is why
         // the brackets could not be read as an index.
         const errors = [
-            // A `{…}` block closed the reference before the brackets. The
-            // block itself means nothing in v0.7, which is why the message
-            // says to delete it rather than to move the index around it.
-            ...normalizedErrors(`<p>$x{z}[<number>1</number>]</p>`),
-            // So did the closing paren of the `$(…)` form.
+            // The closing paren of the `$(…)` form closed the reference
+            // before the brackets.
             ...normalizedErrors(`<p>$(x)[<number>1</number>]</p>`),
             // And of the `$$(…)` form, which needs its own example: following
             // the `$(x[$idx])` advice there would turn a function reference
@@ -318,9 +315,8 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
             // because it picks which function to call exactly as `$$f[1](3)`
             // does.
         ];
-        expect(codedErrors(errors).length).toBe(5);
+        expect(codedErrors(errors).length).toBe(4);
         expect(codedErrors(errors).map((e) => (e as any).args.name)).toEqual([
-            "$x",
             "$x",
             // The `$` comes from the reference, so a function reference keeps
             // both of its `$`s rather than being quoted back as `$f`.
@@ -329,6 +325,14 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
             "$x",
         ]);
         expectRoundTrip(errors);
+
+        // A `{…}` block is no longer one of the reasons: it is not part of a
+        // reference (D66 decision 3), so `$x{z}` is `$x` and the text `{z}`,
+        // and the brackets after it do not follow the reference at all. The
+        // braces and the brackets show on the page, so nothing is reported.
+        expect(
+            codedErrors(normalizedErrors(`<p>$x{z}[<number>1</number>]</p>`)),
+        ).toEqual([]);
     });
 
     it("external references", async () => {

@@ -1828,13 +1828,9 @@ parser-node-unconvertible = Could not convert node { $node } to Dast node.
 # rather than a phrase, so the whole sentence is translatable rather than
 # assembled from halves.
 #
-# The `braces` branch is about `$x{…}`, which v0.7 no longer gives any meaning:
-# it still parses, but the braces and whatever is in them are dropped. So the
-# remedy is to delete them, not to write the index somewhere else around them.
-#
-# The other four: `parens` and `parensFunction` are `$(x)[…]` and `$$(f)[…]`,
-# which differ only in how many dollars the remedy shows — following the `$(…)` one
-# for a function reference would turn it into an ordinary reference. `arguments`
+# `parens` and `parensFunction` are `$(x)[…]` and `$$(f)[…]`, which differ only
+# in how many dollars the remedy shows — following the `$(…)` one for a function
+# reference would turn it into an ordinary reference. `arguments`
 # is `$$f(1)[…]`, where the argument list ran past the path. `unclosed` is the
 # default because it states a fact rather than offering a remedy.
 #
@@ -1855,7 +1851,6 @@ parser-node-unconvertible = Could not convert node { $node } to Dast node.
 
 index-element-not-used-as-index =
     The element in brackets after `{ $name }` was not read as an index. { $reason ->
-        [braces] `{"{…}"}` is not part of a reference, so `[…]` written after it is ordinary text. Remove the `{"{…}"}`.
         [parens] `$(…)` ends a reference, so `[…]` written after it is ordinary text. Give the element a name and write the index inside the parentheses, as `$(x[$idx])`.
         [parensFunction] `$$(…)` ends a function reference, so `[…]` written after it is ordinary text. Give the element a name and write the index inside the parentheses, as `$$(f[$idx])`.
         [arguments] A function reference's arguments end it, so `[…]` written after them is ordinary text. An index written before the arguments would pick which function to call rather than part of what it returns; to index the result, give the result a name and index that.
