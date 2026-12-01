@@ -3923,6 +3923,10 @@ written (`mean` on a uniform `<sampleRandomNumbers>`, `<proof includeAutoNumber>
    does nothing on any tag (`<proof>`'s `includeAutoNumber`, #164) is removed, so it is invalid:
    item 1.
 4. An attribute an extend can't apply follows REF-7 (`e0056` on the tags whose content is made).
+5. **The error sits at the attribute, and the tag is made without it**, in every form (decided
+   December 2026, #2738 item 1): DIAG-4 puts an error at its cause, and DIAG-5 keeps what can be
+   shown. `<math foo="1">x</math>` shows `x`, with `e0004` at `foo`. A module's undeclared
+   attribute too.
 
 Implementation: **done by #2726** (PR 51b, closing #2675, #164): `w0187` retired, a module's
 undeclared attribute `e0004`, the new `doenet-w0217` for an attribute its mode doesn't read,

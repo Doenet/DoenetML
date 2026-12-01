@@ -25,9 +25,10 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
     today, shown as a blank.
 - **Error, too: an attribute the tag doesn't have** (`doenet-e0004`), in every form, on a `copy`,
   `copyWithState` or `extend` too (D76). **Done by #2726** (`w0187` retired; a `<module>` attribute it doesn't declare too).
-  On a copy the error sits at the attribute and the copy is made without it; written plainly,
-  the whole tag is the error, marked at the tag. **Left** (#2738 item 1, recommended: as on a
-  copy).
+  **In every form the error sits at the attribute, and the tag is made as if it weren't
+  written** (decided December 2026, #2738 item 1; DIAG-4, DIAG-5): `<math foo="1">x</math>`
+  shows `x`. **Known violation** (#2738): written plainly, the whole tag is the error, marked at
+  the tag; done so far on a copy only.
 - **Warning:** the DoenetML is valid, but almost certainly not what was meant, or does nothing.
   The author should change it. Examples:
   - an attribute ignored in deference to another (overspecified: `w0007`, `w0202`; written
