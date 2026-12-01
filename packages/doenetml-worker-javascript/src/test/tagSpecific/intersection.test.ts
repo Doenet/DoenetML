@@ -257,7 +257,7 @@ describe("Intersection tag tests @group1", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(41);
     });
 
-    it("show warning generated dynamically by calculateReplacementChanges", async () => {
+    it("diagnostic generated dynamically by calculateReplacementChanges goes away with its condition", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <booleanInput name="showThird" prefill="false"><label>Show third line</label></booleanInput>
@@ -274,14 +274,15 @@ describe("Intersection tag tests @group1", async () => {
   `,
         });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
-        const initialRelevantWarningCount = diagnosticsByType.warnings.filter(
-            (w) =>
-                w.message?.includes(
-                    "Haven't implemented intersection for more than two items",
-                ),
-        ).length;
-        expect(initialRelevantWarningCount).eq(0);
+        function tooManyItems() {
+            const diagnosticsByType = getDiagnosticsByType(core);
+            return [
+                ...diagnosticsByType.warnings,
+                ...diagnosticsByType.infos,
+            ].filter((d) => d.code === "doenet-w0055");
+        }
+
+        expect(tooManyItems().length).eq(0);
 
         await updateBooleanInputValue({
             boolean: true,
@@ -289,33 +290,31 @@ describe("Intersection tag tests @group1", async () => {
             core,
         });
 
-        diagnosticsByType = getDiagnosticsByType(core);
-        const relevantWarnings = diagnosticsByType.warnings.filter((w) =>
-            w.message?.includes(
-                "Haven't implemented intersection for more than two items",
-            ),
+        // The third item is there because of a value that can change, so
+        // it is an info (DIAG-2)
+        let relevant = tooManyItems();
+        expect(relevant.length).eq(1);
+        expect(relevant[0].type).eq("info");
+        expect(relevant[0].message).eq(
+            "Haven't implemented intersection for more than two items",
         );
-        expect(relevantWarnings.length).eq(1);
-        expect(relevantWarnings[0].position).toBeDefined();
+        expect(relevant[0].position).toBeDefined();
 
-        // TODO: determine when warnings become obsolete and remove them,
-        // Then uncomment the following code to check that the warning is removed.
-        // See issue #958.
+        // and it goes away when the third line does (#958)
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("showThird"),
+            core,
+        });
+        expect(tooManyItems().length).eq(0);
 
-        // await updateBooleanInputValue({
-        //     boolean: false,
-        //     componentIdx: await resolvePathToNodeIdx("showThird"),
-        //     core,
-        // });
-
-        // diagnosticsByType = getDiagnosticsByType(core);
-        // const relevantWarningsAfterReverting = diagnosticsByType.warnings.filter(
-        //     (w) =>
-        //         w.message?.includes(
-        //             "Haven't implemented intersection for more than two items",
-        //         ),
-        // );
-        // expect(relevantWarningsAfterReverting.length).eq(0);
+        // and comes back with it, once
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("showThird"),
+            core,
+        });
+        expect(tooManyItems().length).eq(1);
     });
 
     it("intersection of two lines hides dynamically", async () => {

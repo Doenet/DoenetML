@@ -44,16 +44,6 @@ export default class Input extends InlineComponent {
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-        attributes.collaborateGroups = {
-            createComponentOfType: "collaborateGroups",
-            createStateVariable: "collaborateGroups",
-            defaultValue: null,
-            public: true,
-            excludeFromSchema: true,
-            description:
-                "Groups of users that collaborate when working with this input. (Currently ignored.)",
-        };
-
         attributes.labelPosition = {
             createComponentOfType: "text",
             createStateVariable: "labelPosition",

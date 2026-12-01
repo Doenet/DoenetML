@@ -35,7 +35,6 @@ import * as Solution from "./components/Solution";
 import Document from "./components/Document";
 import Text from "./components/Text";
 import TextList from "./components/TextList";
-import RandomizedTextList from "./components/RandomizedTextList";
 import MathList from "./components/MathList";
 import List from "./components/List";
 import TupleList from "./components/TupleList";
@@ -142,8 +141,6 @@ import Hint from "./components/Hint";
 import IntComma from "./components/IntComma";
 import Pluralize from "./components/Pluralize";
 import Feedback from "./components/Feedback";
-import CollaborateGroups from "./components/CollaborateGroups";
-import CollaborateGroupSetup from "./components/CollaborateGroupSetup";
 import ConsiderAsResponses from "./components/ConsiderAsResponses";
 import Case from "./components/Case";
 import Lorem from "./components/Lorem";
@@ -262,7 +259,6 @@ const componentTypeArray = [
     Document,
     Text,
     TextList,
-    RandomizedTextList,
     P,
     BooleanComponent,
     BooleanList,
@@ -367,8 +363,6 @@ const componentTypeArray = [
     IntComma,
     Pluralize,
     Feedback,
-    CollaborateGroups,
-    CollaborateGroupSetup,
     ConsiderAsResponses,
     Case,
     Lorem,

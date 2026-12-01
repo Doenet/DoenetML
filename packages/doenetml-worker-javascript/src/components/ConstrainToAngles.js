@@ -1,5 +1,13 @@
 import ConstraintComponent from "./abstract/ConstraintComponent";
+import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
+import me from "math-expressions";
+import { findFiniteNumericalValue } from "../utils/math";
 
+/**
+ * Moves a 2D position to the nearest of a set of angles about a center,
+ * keeping its distance from the center. `<attractToAngles>` does the same
+ * only within its `threshold`.
+ */
 export default class ConstrainToAngles extends ConstraintComponent {
     static componentType = "constrainToAngles";
 
@@ -9,251 +17,189 @@ export default class ConstrainToAngles extends ConstraintComponent {
     };
     static excludeFromSchema = true;
 
-    static returnChildLogic(args) {
-        let childLogic = super.returnChildLogic(args);
+    // Include children that can be added due to sugar
+    static additionalSchemaChildren = ["string"];
 
-        let addAngles = function ({ activeChildrenMatched }) {
-            // add <angles> around children
-            let anglesChildren = [];
-            for (let child of activeChildrenMatched) {
-                anglesChildren.push({
-                    createdComponent: true,
-                    componentIdx: child.componentIdx,
-                });
-            }
-            return {
-                success: true,
-                newChildren: [
-                    { componentType: "angles", children: anglesChildren },
-                ],
-            };
+    static createAttributesObject() {
+        let attributes = super.createAttributesObject();
+        attributes.center = {
+            createComponentOfType: "point",
+            description:
+                "The point the angles are measured about (default: the origin).",
         };
-
-        let AtLeastOneAngle = childLogic.newLeaf({
-            name: "AtLeastOneAngle",
-            componentType: "angle",
-            comparison: "atLeast",
-            number: 1,
-            isSugar: true,
-            replacementFunction: addAngles,
-        });
-
-        let AtLeastOneString = childLogic.newLeaf({
-            name: "AtLeastOneString",
-            componentType: "string",
-            comparison: "atLeast",
-            number: 1,
-        });
-
-        let AtLeastOneMath = childLogic.newLeaf({
-            name: "AtLeastOneMath",
-            componentType: "math",
-            comparison: "atLeast",
-            number: 1,
-        });
-
-        let StringsAndMaths = childLogic.newOperator({
-            name: "StringsAndMaths",
-            operator: "or",
-            propositions: [AtLeastOneString, AtLeastOneMath],
-            requireConsecutive: true,
-            isSugar: true,
-            replacementFunction: addAngles,
-        });
-
-        let AtMostOneAngles = childLogic.newLeaf({
-            name: "AtMostOneAngles",
-            componentType: "angles",
-            comparison: "atMost",
-            number: 1,
-        });
-
-        let Angles = childLogic.newOperator({
-            name: "Angles",
-            operator: "xor",
-            propositions: [AtLeastOneAngle, StringsAndMaths, AtMostOneAngles],
-            setAsBase: true,
-        });
-
-        let AtMostOnePoint = childLogic.newLeaf({
-            name: "AtMostOnePoint",
-            componentType: "point",
-            comparison: "atMost",
-            number: 1,
-        });
-
-        childLogic.newOperator({
-            name: "AnglesAndPoint",
-            operator: "and",
-            propositions: [Angles, AtMostOnePoint],
-            setAsBase: true,
-        });
-
-        return childLogic;
+        return attributes;
     }
 
-    updateState(args = {}) {
-        super.updateState(args);
+    static returnSugarInstructions() {
+        let sugarInstructions = super.returnSugarInstructions();
 
-        if (!this.childLogicSatisfied) {
-            this.unresolvedState.angles = true;
-            this.unresolvedState.offset = true;
-            return;
-        }
+        // Angles written as text and references (`pi/4`, `0, pi/2`,
+        // `$list`) become one `<math>`, whose entries are the angles. Angles
+        // written as components (`<angle>`, `<math>`, `<number>`) are each
+        // one angle.
+        sugarInstructions.push({
+            replacementFunction: returnWrapNonLabelsDescriptionsSugarFunction({
+                wrappingComponentType: "math",
+                onlyStringOrMacros: true,
+                wrapSingleIfNotWrappingComponentType: true,
+            }),
+        });
 
-        let trackChanges = this.currentTracker.trackChanges;
-        let childrenChanged = trackChanges.childrenChanged(this.componentIdx);
-
-        if (childrenChanged) {
-            let anglesInd = this.childLogic.returnMatches("AtMostOneAngles");
-
-            if (anglesInd.length === 1) {
-                this.state.anglesChild = this.activeChildren[anglesInd[0]];
-            } else {
-                delete this.state.anglesChild;
-                this.state.angles = [];
-                delete this.unresolvedState.angles;
-            }
-
-            let pointInd = this.childLogic.returnMatches("AtMostOnePoint");
-            if (pointInd.length === 1) {
-                this.state.pointChild = this.activeChildren[pointInd[0]];
-            } else {
-                delete this.state.pointChild;
-                this.state.offset = [0, 0, 0];
-                delete this.unresolvedState.offset;
-            }
-        }
-
-        if (this.state.anglesChild) {
-            if (this.state.anglesChild.unresolvedState.angles) {
-                this.unresolvedState.angles = true;
-                return;
-            }
-
-            if (
-                childrenChanged ||
-                trackChanges.getVariableChanges({
-                    component: this.state.anglesChild,
-                    variable: "angles",
-                })
-            ) {
-                delete this.unresolvedState.angles;
-                this.state.angles = this.state.anglesChild.state.angles;
-            }
-        }
-
-        if (this.state.pointChild) {
-            if (this.state.pointChild.unresolvedState.xs) {
-                this.unresolvedState.offset = true;
-                return;
-            }
-
-            if (
-                childrenChanged ||
-                trackChanges.getVariableChanges({
-                    component: this.state.pointChild,
-                    variable: "xs",
-                })
-            ) {
-                delete this.unresolvedState.offset;
-
-                this.state.offset = [];
-                for (
-                    let i = 0;
-                    i < this.state.pointChild.state.ndimensions;
-                    i++
-                ) {
-                    let temp =
-                        this.state.pointChild.state.xs[
-                            i
-                        ].evaluate_to_constant();
-                    if (!Number.isFinite(temp)) {
-                        this.state.offset = NaN;
-                        break;
-                    }
-                    this.state.offset.push(temp);
-                }
-            }
-        }
+        return sugarInstructions;
     }
 
-    applyTheConstraint({ x1, x2, x3, offset }) {
-        // use the convention of x1, x2, and x3 for variable names
-        // so that components can call constraints generically for n-dimensions
-
-        if (this.unresolvedState.angles || this.unresolvedState.offset) {
-            return {};
-        }
-
-        // only works in 2D
-        if (x1 === undefined || x2 === undefined || x3 !== undefined) {
-            return {};
-        }
-
-        // only works for numerical x1 and x2
-        x1 = this.findFiniteNumericalValue(x1);
-        x2 = this.findFiniteNumericalValue(x2);
-
-        if (!Number.isFinite(x1) || !Number.isFinite(x2)) {
-            return {};
-        }
-
-        if (offset === undefined) {
-            offset = this.state.offset;
-        }
-
-        // if didn't get a numerical value for one of the offset components
-        // return no constraint
-        if (Number.isNaN(offset)) {
-            return {};
-        }
-
-        let dx1 = x1 - offset[0];
-        let dx2 = x2 - offset[1];
-
-        let foundAngle = Math.atan2(dx2, dx1);
-
-        let closestDistance = Infinity;
-        let closestAngle;
-        let closestInd;
-
-        for (let [ind, angleComp] of this.state.angles.entries()) {
-            let angle = angleComp.state.angle.evaluate_to_constant();
-
-            if (!Number.isFinite(angle)) {
-                continue;
-            }
-
-            let distanceToAngle = Math.abs(
-                ((angle - foundAngle + Math.PI) % (2 * Math.PI)) - Math.PI,
-            );
-
-            if (distanceToAngle < closestDistance) {
-                closestAngle = angle;
-                closestInd = ind;
-                closestDistance = distanceToAngle;
-            }
-        }
-
-        if (closestAngle === undefined) {
-            return {};
-        }
-
-        let mag = Math.sqrt(dx1 * dx1 + dx2 * dx2);
-
-        let newX1 = offset[0] + mag * Math.cos(closestAngle);
-        let newX2 = offset[1] + mag * Math.sin(closestAngle);
-
-        let result = {
-            variables: {
-                x1: newX1,
-                x2: newX2,
+    static returnChildGroups() {
+        return [
+            {
+                group: "angles",
+                componentTypes: ["math", "number", "angle"],
             },
-            constraintIndices: [closestInd + 1],
-            constrained: true,
+        ];
+    }
+
+    static returnStateVariableDefinitions() {
+        let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        stateVariableDefinitions.angles = {
+            returnDependencies: () => ({
+                angleChildren: {
+                    dependencyType: "child",
+                    childGroups: ["angles"],
+                    variableNames: ["value"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                let angles = [];
+                for (let child of dependencyValues.angleChildren) {
+                    let value = child.stateValues.value;
+                    // a math that is a list (`0, pi/2`) is one angle per
+                    // entry; a number, or an angle's radians, is one angle
+                    let tree = value?.tree;
+                    let operands =
+                        Array.isArray(tree) && tree[0] === "list"
+                            ? tree.slice(1).map((x) => me.fromAst(x))
+                            : [value];
+                    for (let operand of operands) {
+                        let angle = findFiniteNumericalValue(operand);
+                        if (Number.isFinite(angle)) {
+                            angles.push(angle);
+                        }
+                    }
+                }
+                return { setValue: { angles } };
+            },
         };
 
-        return result;
+        stateVariableDefinitions.center = {
+            returnDependencies: () => ({
+                centerAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "center",
+                    variableNames: ["numericalXs"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                if (!dependencyValues.centerAttr) {
+                    return { setValue: { center: [0, 0] } };
+                }
+                // `null` when the center has no numerical value: the
+                // constraint then does nothing
+                let xs = dependencyValues.centerAttr.stateValues.numericalXs;
+                let center =
+                    xs.length >= 2 && xs.every(Number.isFinite) ? xs : null;
+                return { setValue: { center } };
+            },
+        };
+
+        stateVariableDefinitions.applyConstraint = {
+            returnDependencies: () => ({
+                angles: {
+                    dependencyType: "stateVariable",
+                    variableName: "angles",
+                },
+                center: {
+                    dependencyType: "stateVariable",
+                    variableName: "center",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    applyConstraint: (variables) =>
+                        constrainToNearestAngle({
+                            variables,
+                            angles: dependencyValues.angles,
+                            center: dependencyValues.center,
+                        }),
+                },
+            }),
+        };
+
+        return stateVariableDefinitions;
     }
+}
+
+/**
+ * The position `variables` (`{x1, x2}`) moved to the nearest of `angles`
+ * (radians) about `center`, keeping its distance from it, as a constraint
+ * result. Only for a 2D position with numerical coordinates; anything else
+ * is left unconstrained (`{}`).
+ *
+ * With `threshold`, the result is unconstrained unless the move is shorter
+ * than `threshold`.
+ */
+export function constrainToNearestAngle({
+    variables,
+    angles,
+    center,
+    threshold = Infinity,
+}) {
+    if (
+        center === null ||
+        variables.x1 === undefined ||
+        variables.x2 === undefined ||
+        variables.x3 !== undefined
+    ) {
+        return {};
+    }
+
+    let x1 = findFiniteNumericalValue(variables.x1);
+    let x2 = findFiniteNumericalValue(variables.x2);
+    if (!Number.isFinite(x1) || !Number.isFinite(x2)) {
+        return {};
+    }
+
+    let dx1 = x1 - center[0];
+    let dx2 = x2 - center[1];
+    let foundAngle = Math.atan2(dx2, dx1);
+
+    let closestDistance = Infinity;
+    let closestAngle;
+
+    for (let angle of angles) {
+        // the angular distance, in [0, pi]
+        let difference = Math.abs(angle - foundAngle) % (2 * Math.PI);
+        let distanceToAngle = Math.min(difference, 2 * Math.PI - difference);
+
+        if (distanceToAngle < closestDistance) {
+            closestAngle = angle;
+            closestDistance = distanceToAngle;
+        }
+    }
+
+    if (closestAngle === undefined) {
+        return {};
+    }
+
+    let magnitude = Math.sqrt(dx1 * dx1 + dx2 * dx2);
+    let newX1 = center[0] + magnitude * Math.cos(closestAngle);
+    let newX2 = center[1] + magnitude * Math.sin(closestAngle);
+
+    if (Math.sqrt((newX1 - x1) ** 2 + (newX2 - x2) ** 2) >= threshold) {
+        return {};
+    }
+
+    return {
+        constrained: true,
+        variables: { x1: newX1, x2: newX2 },
+    };
 }

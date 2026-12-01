@@ -910,7 +910,7 @@ export function getSchema(
         //
         //   (a) Attribute is excluded *and* declares a `createStateVariable`
         //       — hides the companion state var alongside the attribute
-        //       (PR #1090; covers `<booleanInput>`'s `collaborateGroups`).
+        //       (PR #1090; covers `<subsetOfRealsInput>`'s `xMin`).
         //
         //   (b) Attribute declares `stateVarExcludeFromSchema` — keeps the
         //       attribute author-facing but hides its plumbing-named
