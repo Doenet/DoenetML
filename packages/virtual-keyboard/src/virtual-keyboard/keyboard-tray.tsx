@@ -120,12 +120,12 @@ export function KeyboardTray({
     }, [open]);
 
     /*
-     * Closing makes the keyboard container inert, and focus held inside an
-     * inert subtree is dropped to the page body: a keyboard user loses their
-     * place, and a browser that sends no `focusout` for it leaves a math input
-     * that handed its caret to the tray never learning that focus has left
-     * it. So when the focus is in the container, hand it to the open/close
-     * tab first, which stays reachable. Focus is in there after the reader
+     * Closing makes the keyboard container inert, and a browser does not
+     * leave focus inside an inert subtree: Chromium sends a `focusout` and
+     * moves focus to the page body a frame later, so a keyboard user loses
+     * the visible focus and their place. So when the focus is in the
+     * container, hand it to the open/close tab first, which stays reachable
+     * and sits where the reader was. Focus is in there after the reader
      * tabbed onto a key or the Close button; a pointer press does not move it
      * (see the root's `onPointerDown`), so a mouse click on the tab or on
      * Close with focus still on a key gets the same hand-off.
