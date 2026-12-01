@@ -4184,6 +4184,11 @@ Issue: #2721.
 5. **A bound `<mathInput list>` is the same write** (INT-1, ACT-2): typing into
    `<mathInput list>$l</mathInput>` does what `<updateValue target="$l">` does with what was
    typed, so items 2–3 decide whether its count can change (#2733).
+6. **An object's dimension is not changed from the inverse direction** (decided December 2026,
+   option (b)): an edit giving a point, vector or other graphical object another dimension
+   snaps back. A list's count is how much it holds; an object's dimension is the space it lives
+   in. The forward direction still changes it. An edit applies or snaps back, never half: today
+   a point keeps the first coordinates and drops the rest (#2734).
 7. **A list whose whole content is one list passes the write to it whole** (decided December
    2026, on review of #2733): `<mathList>$mi</mathList>` of a `<mathInput list>`, `<list>$ml</list>`,
    and `<list extend="$ml"/>` are that list shown again (COLL-4 flattens it; an extend is the same
@@ -4193,12 +4198,6 @@ Issue: #2721.
 8. **Past `maxNumber`, an edit snaps back** (decided December 2026, on review of #2733): typing
    four items into a list with `maxNumber="3"` keeps the old value, rather than keeping the first
    three or storing one the list doesn't show (item 6's "never half").
-
-6. **An object's dimension is not changed from the inverse direction** (decided December 2026,
-   option (b)): an edit giving a point, vector or other graphical object another dimension
-   snaps back. A list's count is how much it holds; an object's dimension is the space it lives
-   in. The forward direction still changes it. An edit applies or snaps back, never half: today
-   a point keeps the first coordinates and drops the rest (#2734).
 
 Implementation: PR 73 (#2689); #2733 (PR 81) for the input; #2734 for item 6.
 
