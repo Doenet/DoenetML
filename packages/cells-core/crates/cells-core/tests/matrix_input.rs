@@ -202,6 +202,28 @@ fn an_entry_by_row_then_column_writes_back() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// Bound to a `<math>` of math text, the math is the author's value a
+/// student writes (ADR 0018): a resize writes it resized, and a box the
+/// resize added takes what is typed into it, as the current core's
+/// `matrixinput.test.ts` ("bind to tuple") does.
+#[test]
+fn bound_to_math_text_a_resize_writes_it() {
+    let mut doc = load_unpruned(
+        r#"<math name="m0">(a,b)</math>
+           <matrixInput name="mi" bindValueTo="$m0"/>
+           <matrix extend="$mi.value" name="m1"/>"#,
+    )
+    .unwrap();
+    resize(&mut doc, "mi", "numRows", 3.0);
+    assert_eq!(text(&doc, "m0", "expr"), "(a, b, ＿)");
+    type_into(&mut doc, "mi", 2, 0, "q");
+    assert_eq!(text(&doc, "m0", "expr"), "(a, b, q)");
+    assert_eq!(text(&doc, "m1", "expr"), "[[a], [b], [q]]");
+    resize(&mut doc, "mi", "numColumns", 2.0);
+    assert_eq!(text(&doc, "m0", "expr"), "[[a, ＿], [b, ＿], [q, ＿]]");
+    assert_eq!(reference::check(&doc), None);
+}
+
 /// As an answer's input, its matrix is the response.
 #[test]
 fn as_an_answer_input() {

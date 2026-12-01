@@ -1264,7 +1264,13 @@ impl<'c> Stamp<'c> {
                 }
                 Flow::MathHandle(id, post) => {
                     if self.port_type(t, e, pi) == PortType::Math {
-                        self.sym_source(*id, *post, t)
+                        // Math text with nothing to read is the author's
+                        // value, state when a student can write it (ADR
+                        // 0018), as `<math>5</math>` is.
+                        match self.sym_source(*id, *post, t) {
+                            Def::Const(None) => Def::Given(None),
+                            def => def,
+                        }
                     } else if let Some(vp) = self.lowered_value(t, e, pi, *id) {
                         // A numeric math is not a math cell (ADR 0005),
                         // but shows its expression while its value is

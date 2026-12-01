@@ -464,12 +464,11 @@ impl Engine {
     /// scalar's first entry is `d` itself. None for an index that names
     /// no entry. A matrix's row `k` takes `d`'s entries, as many as its
     /// columns (one alone for one column); a transposed vector's one row
-    /// takes them all, still transposed (ADR 0060).
+    /// takes them all, still transposed (ADR 0060). The blank expression
+    /// is a scalar: a blank entry of a vector a bound matrix input grew
+    /// takes what is typed into its box.
     pub fn with_entry(&mut self, h: Handle, k: f64, d: Handle) -> Option<Handle> {
         let e = &self.exprs[h.index()];
-        if matches!(e, Expr::Blank) {
-            return None;
-        }
         let dx = &self.exprs[d.index()];
         let d_entries = || match Self::entries_of(dx) {
             Some(xs) => xs.to_vec(),

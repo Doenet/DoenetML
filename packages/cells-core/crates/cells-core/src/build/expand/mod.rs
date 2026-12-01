@@ -1789,7 +1789,13 @@ impl<'c> Builder<'c> {
                         .port_type(inst.template.index(), slot_off_of(self, inst).offset(pi))
                         == PortType::Math
                     {
-                        self.sym_source(*expr, *post, inst.scope)?
+                        // Math text with nothing to read is the author's
+                        // value, state when a student can write it (ADR
+                        // 0018), as `<math>5</math>` is.
+                        match self.sym_source(*expr, *post, inst.scope)? {
+                            BuiltSource::Const(h) => BuiltSource::Given(h),
+                            source => source,
+                        }
                     } else if let Some(vp) = self.lowered_value(inst, component_type, pi, *expr) {
                         // A numeric math is not a math cell (ADR 0005),
                         // but shows its expression while its value is
