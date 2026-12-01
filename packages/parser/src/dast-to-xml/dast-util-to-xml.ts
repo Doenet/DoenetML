@@ -16,7 +16,6 @@ import {
 import { escape, mergeAdjacentTextInArray, name } from "./utils";
 import { macroToString as macroToStringV6 } from "../macros-v6/macro-to-string";
 import { parseMacroTail } from "../macros";
-import { parseMacrosV06 } from "../macros-v6";
 
 /**
  * Serialize a xast tree to XML.
@@ -409,7 +408,7 @@ export function referenceWouldAbsorb(
             return true;
         }
         if (following.startsWith("{")) {
-            return v06ReferenceTakesBraces(reference, following);
+            return v06ReferenceTakesBraces(following);
         }
     }
     // A path continues with `.` or `[` and with nothing else, so anything else
@@ -423,23 +422,29 @@ export function referenceWouldAbsorb(
 }
 
 /**
- * Whether the v0.6 grammar reads the brace block at the start of `following` as
- * the attributes of a reference written directly before it.
+ * v0.6's `PropAttrs` rule, `"{" _? (Attr _?)* "}"`, as a pattern anchored at the
+ * start of the text: attribute names of `[a-zA-Z0-9_:-]`, each with an optional
+ * `=` and a quoted value. `$x{fixed=` is not a brace block, and neither is one
+ * whose contents are not attributes.
  *
- * Asked of the v0.6 macro parser itself, with a stand-in name in front, rather than
- * by matching braces: `$x{fixed=` is not a brace block, and neither is a block whose
- * contents are not attributes.
+ * A pattern rather than the v0.6 macro parser, which would otherwise be bundled
+ * into this package's main entry — the language server, the editor and the
+ * viewer — for the sake of the upgrade alone. It differs from the grammar only
+ * where a quoted value holds a reference that holds a quote of its own
+ * (`{a="$(y{b="c"})"}`), and `following` is only ever the next text node, which
+ * stops at the first reference anyway.
  */
-function v06ReferenceTakesBraces(
-    reference: ReferenceLikeNode,
-    following: string,
-): boolean {
-    const prefix = reference.type === "function" ? "$$x" : "$x";
-    const first = parseMacrosV06(prefix + following)[0];
-    return (
-        first?.type === reference.type &&
-        (first.position?.end?.offset ?? 0) > prefix.length
-    );
+const V06_BRACE_BLOCK =
+    /^\{[ \t\r\n]*(?:[a-zA-Z0-9_:-]+(?:[ \t\r\n]*=[ \t\r\n]*(?:"[^"]*"|'[^']*'))?[ \t\r\n]*)*\}/;
+
+/**
+ * Whether the v0.6 grammar reads the brace block at the start of `following` as
+ * the attributes of a reference written directly before it. A v0.6 function
+ * reference wraps a macro that takes the same block, so both kinds ask the same
+ * question.
+ */
+function v06ReferenceTakesBraces(following: string): boolean {
+    return V06_BRACE_BLOCK.test(following);
 }
 
 /**

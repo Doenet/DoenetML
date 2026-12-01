@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lezerToDast } from "../src/lezer-to-dast";
 import { lezerToDastV6 } from "../src/lezer-to-dast/lezer-to-dast-v6";
+import { parseMacrosV06 } from "../src/macros-v6";
 import { toXml } from "../src/dast-to-xml/dast-util-to-xml";
 import { filterPositionInfo } from "../src/dast-to-xml/utils";
 import util from "util";
@@ -240,6 +241,41 @@ describe("a reference keeps its parens whenever dropping them would change the d
         expect(toXml(lezerToDastV6(`$$f{z}`) as any)).toEqual(`$$f{z}`);
         // ...but only before a brace block the v0.6 grammar reads as one.
         expect(toXml(lezerToDastV6(`$(x){fixed=`) as any)).toEqual(`$x{fixed=`);
+        // The printer asks a pattern rather than the v0.6 parser, which would
+        // be bundled into the main entry for the upgrade's sake alone. Keeping
+        // the parentheses has to agree with what the v0.6 grammar reads.
+        for (const braces of [
+            `{}`,
+            `{ }`,
+            `{a}`,
+            `{a b}`,
+            `{ a="1" }`,
+            `{a='1' b="2"}`,
+            `{a:b-c_1="x"}`,
+            `{a =\n"1"}`,
+            `{a=1}`,
+            `{a="1}`,
+            `{a="1"b}`,
+            `{a="1"`,
+            `{"a"}`,
+            `{a=}`,
+            `{a b=}`,
+            `{.}`,
+            `{a}rest`,
+        ]) {
+            for (const [open, close] of [
+                ["$(x)", "$x"],
+                ["$$(f)", "$$f"],
+            ]) {
+                const claimed =
+                    (parseMacrosV06(close + braces)[0].position?.end?.offset ??
+                        0) > close.length;
+                expect(
+                    toXml(lezerToDastV6(open + braces) as any),
+                    open + braces,
+                ).toEqual((claimed ? open : close) + braces);
+            }
+        }
     });
 
     it("uses v0.6 name rules when printing a v0.6 tree", () => {
