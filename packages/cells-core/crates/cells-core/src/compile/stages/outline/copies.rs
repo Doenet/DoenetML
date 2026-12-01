@@ -116,7 +116,7 @@ impl Outlining<'_> {
             .entry((t, e))
             .or_default()
             .insert(r, e);
-        let kids = self.clone_children(t, r, scope, e, e)?;
+        let kids = self.clone_children(t, r, scope, &[(r, e)], e)?;
         // The clones come first, then the copy's own children.
         self.outlined_mut(t).elems[e.index()]
             .children
@@ -129,9 +129,11 @@ impl Outlining<'_> {
         t: TemplateId,
         from: ElemId,
         scope: ElemId,
-        root: ElemId,
+        copied: &[(ElemId, ElemId)],
         owner: ElemId,
     ) -> Result<Vec<Child>> {
+        // The copy being made, at the head of the originals cloned so far.
+        let root = copied[0].1;
         let kids = self.outlined(t).elems[from.index()].children.clone();
         let mut out = Vec::with_capacity(kids.len());
         for ch in kids {
@@ -151,14 +153,23 @@ impl Outlining<'_> {
                             component_type.tag()
                         )));
                     }
+                    // A clone a copy inside the copied container made is
+                    // visible up to that copy's clone, as its original is
+                    // up to that copy; any other up to the copy.
+                    let stop = self
+                        .clone_stops
+                        .get(&(t, c))
+                        .and_then(|s| copied.iter().find(|(o, _)| o == s))
+                        .map_or(root, |&(_, n)| n);
                     let ne = self.push_elem_visible_to(
                         t,
                         NodeId::NONE,
                         component_type,
                         name,
                         scope,
-                        root,
+                        stop,
                     )?;
+                    self.clone_stops.insert((t, ne), stop);
                     let plan = RefPlan {
                         hops: 0,
                         steps: vec![Step::Elem(c)],
@@ -189,7 +200,8 @@ impl Outlining<'_> {
                     // boxed later.
                     record_read(&mut self.work.reads, t, ne, ep);
                     let child_scope = if name != StrId::NONE { ne } else { scope };
-                    let sub = self.clone_children(t, c, child_scope, root, ne)?;
+                    let copied = [copied, &[(c, ne)]].concat();
+                    let sub = self.clone_children(t, c, child_scope, &copied, ne)?;
                     self.outlined_mut(t).elems[ne.index()].children = sub;
                     self.work.to_plan.push((t, ne));
                     out.push(Child::Elem(ne));
@@ -354,9 +366,97 @@ impl Outlining<'_> {
         Ok(Some(p))
     }
 
+    /// Make each bare `$ref` child that names a container element of its
+    /// own template (`$p` of a `<p>`, `$g` of a `<graph>`) a container
+    /// copy of it, as `<p extend="$p"/>` is: an element of the referent's
+    /// type, standing where the reference is, whose children are clones of
+    /// the referent's. It has no name, so its clones are reached by no
+    /// name, only by where they stand. A reference to a composite, which
+    /// stands as its children (a group, a repeat), stays a `$ref` child,
+    /// and so does any other the build copies or refuses.
+    pub(super) fn make_container_refs(&mut self) {
+        let macros = std::mem::take(&mut self.work.macros);
+        for (t, id) in macros {
+            match self.container_ref(t, id) {
+                Some(e) => self.replace_ref_child(t, id, e),
+                None => self.work.macros.push((t, id)),
+            }
+        }
+    }
+
+    /// The container copy made for `$ref` child `id`, if it names a
+    /// container element of its template.
+    fn container_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        let RefChild {
+            node: m,
+            owner,
+            has_index,
+        } = self.outlined(t).ref_children[id.index()];
+        if has_index || self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref(&mut self.ar, t, scope, m)
+            .ok();
+        let target = p.and_then(|p| {
+            let plan = &self.ar.refs[p.index()];
+            if !plan.entries.is_empty() || plan.names_nothing() {
+                return None;
+            }
+            let r = self.rd().plan_elem_target(&self.ar, t, p)?;
+            let el = &self.outlined(t).elems[r.index()];
+            let ty = el.component_type;
+            (el.node != NodeId::NONE
+                && ty.container()
+                && !ty.copyable()
+                && ty.structure_kind().is_none()
+                && ty.def().machinery.is_none()
+                && !self.tables[t.index()].is_box(r))
+            .then_some((p, ty))
+        });
+        let Some((p, component_type)) = target else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, NodeId::NONE, component_type, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(p);
+            el.cloned = true;
+            el.clones_pending = true;
+        }
+        record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        self.ref_copies.insert((t, e));
+        self.container_copies.push((t, e));
+        Some(e)
+    }
+
+    /// Put element `e` where `$ref` child `id` stands among its owner's
+    /// children.
+    fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
+        let owner = self.outlined(t).ref_children[id.index()].owner;
+        let children = match owner {
+            Some(o) => &mut self.outlined_mut(t).elems[o.index()].children,
+            None => &mut self.outlined_mut(t).children,
+        };
+        for ch in children.iter_mut() {
+            if matches!(*ch, Child::Macro(k) if k == id) {
+                *ch = Child::Elem(e);
+            }
+        }
+    }
+
     /// Whether `e` is a container copy (`<graph extend="$g"/>`), which
     /// outlining gives its clones.
     pub(super) fn is_container_copy(&self, t: TemplateId, e: ElemId) -> bool {
+        if self.ref_copies.contains(&(t, e)) {
+            return true;
+        }
         let el = &self.outlined(t).elems[e.index()];
         el.node != NodeId::NONE
             && !el.cloned

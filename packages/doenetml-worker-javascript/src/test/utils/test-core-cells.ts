@@ -287,9 +287,18 @@ const answerReaders: Record<string, Reader> = {
     numSubmissions: (g) => g("numSubmissions"),
     justSubmitted: (_g, x) =>
         justSubmitted.get(x.idx) === responsesKey(x.cells, x.idx),
+    // A copy of an answer (a clone in a copied problem) shares its
+    // referent's inputs, which stand under the referent.
     inputChildren: (_g, x) =>
         Array.from(x.cells.core.answer_inputs(x.idx) as Uint32Array)
-            .filter((i) => x.cells.table.parent(i) === x.idx)
+            .filter((i) => {
+                const p = x.cells.table.parent(i);
+                for (let a: number | null = x.idx; a !== null;) {
+                    if (p === a) return true;
+                    a = x.cells.table.referent(a);
+                }
+                return false;
+            })
             .map((i) => ({
                 componentIdx: i,
                 componentType: x.cells.table.tag(i),
@@ -2884,9 +2893,9 @@ export async function createTestCoreCells({
         name: string,
     ): unknown {
         if (componentType === "_error") throw errorGap(idx);
-        // The text of what holds an element the core built as an error
-        // leaves that element out: the gap is the error's.
-        if (name === "text") {
+        // The text (or LaTeX) of what holds an element the core built as
+        // an error leaves that element out: the gap is the error's.
+        if (name === "text" || name === "latex") {
             const e = errorShownBy(idx);
             if (e !== null) throw errorGap(e);
         }
@@ -3351,6 +3360,19 @@ export async function createTestCoreCells({
     async function resolvePathToNodeIdx(name: string, _origin = 0) {
         const idx = core.resolve_path(name);
         if (idx !== NONE) return idx;
+        // A name inside a component the core built as an error, which has
+        // no children (`cc2.question` of a refused `<conditionalContent
+        // extend="$cc">`), or inside one built without what the core does
+        // not support of it (`thegrp.n1` of a `<group extend=
+        // "$outergrp[$n]">` it could not index): the gap is that one's.
+        const parts = name.split(".");
+        for (let k = parts.length - 1; k > 0; k--) {
+            const c = core.resolve_path(parts.slice(0, k).join("."));
+            if (c === NONE) continue;
+            if (table.componentType(c) === "_error") throw errorGap(c);
+            const gap = diagnostics.gapAt(table.node(c));
+            if (gap) throw gap;
+        }
         // A name inside an element the core built as an error resolves to
         // nothing: the gap is that error.
         const errors: number[] = [];

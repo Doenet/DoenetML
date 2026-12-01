@@ -239,7 +239,12 @@ fn error_cases() {
         "cells-extend-type-mismatch"
     );
     assert_eq!(warning(r#"<point name="p"/>$p.x.y"#), "cells-path-too-deep");
-    assert_eq!(code(r#"<graph name="g"/>$g"#), "cells-uncopyable-type");
+    // A bare reference to a composite is refused; to a container it is a
+    // copy of it, as an extend is.
+    assert_eq!(
+        code(r#"<group name="g"><number>1</number></group>$g"#),
+        "cells-uncopyable-type"
+    );
     assert_eq!(code(r#"<codeEditor/>"#), "doenet-e0002");
 }
 
