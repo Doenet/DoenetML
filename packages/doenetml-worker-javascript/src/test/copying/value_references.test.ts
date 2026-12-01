@@ -3253,7 +3253,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <answer name="award"><award referencesAreResponses="$b"><when>$b</when></award></answer>
     <boolean name="b" extend="$nothing"/>
     <answer name="input"><mathInput extend="$nothing"/><award><when>$n = 3</when></award></answer>
-    <answer name="choices"><considerAsResponses><choiceInput extend="$nothing"/> $n</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <choiceInput name="cm" extend="$nothing"/>
+    <answer name="choices"><considerAsResponses>$cm $n</considerAsResponses><award><when>$n = 3</when></award></answer>
     <answer name="choiceInput"><choiceInput extend="$nothing"/><award><when>$n = 3</when></award></answer>
     `,
                 });
@@ -3286,7 +3287,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         },
                     ],
                     // one response, though a choice input with nothing
-                    // selected has no values
+                    // selected has no values (referenced: an input written
+                    // in a `<considerAsResponses>` is `doenet-e0100`)
                     [
                         "choices",
                         {

@@ -65,7 +65,7 @@ import { checkChoiceParametersAtLoad } from "./choiceParametersAtLoad";
 import { checkChoiceFeasibilityAtLoad } from "./choiceFeasibilityAtLoad";
 import {
     checkReorderedItemsAtLoad,
-    inputsWrittenInCollectionsAtLoad,
+    inputsWrittenWhereNotShownAtLoad,
 } from "./reorderedItemsAtLoad";
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
@@ -951,11 +951,13 @@ export async function normalizedDastToSerializedComponents(
     // );
 
     // An input is shown where it is written, not a value, so one written as
-    // an item of a list, a `<sort>` or a `<shuffle>` is an error at load, in its place (`doenet-e0100`); a reference to it is its
-    // value (REF-1a). First, so that every pass reading items reads the
-    // error there, and nothing else.
+    // a child of a tag that doesn't show its children (a list, a `<sort>`,
+    // a `<tally>`, a `<math>`, a `<row>` of a `<matrix>`, …) is an error at
+    // load, in its place (`doenet-e0100`); a reference to it is its value
+    // (REF-1a). First, so that every pass reading items reads the error
+    // there, and nothing else.
     diagnostics.push(
-        ...inputsWrittenInCollectionsAtLoad({
+        ...inputsWrittenWhereNotShownAtLoad({
             serializedComponents: expandedRoot,
             componentInfoObjects,
         }),

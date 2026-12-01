@@ -718,7 +718,7 @@ describe("sort and shuffle take one type @group4", () => {
             names: ["p1", "p2", "p3", "p4", "p5"],
         });
         expect(result.errors).eqls([
-            'doenet-e0100: A `<mathInput>` is an input, not a value, so it can\'t be written as an item of a `<sort>`. Write the `<mathInput>` outside the `<sort>` with a name, such as `<mathInput name="x"/>`, and put `$x`, its value, in the `<sort>`.',
+            'doenet-e0100: This `<mathInput>` is an input, which is shown where it is written, but the `<sort>` it is written in doesn\'t show its children. Write the `<mathInput>` outside the `<sort>` with a name, such as `<mathInput name="x"/>`, and put `$x`, its value, in the `<sort>`.',
         ]);
         expect(result.warnings).eqls([]);
         expect(result.texts).eqls({
@@ -730,17 +730,26 @@ describe("sort and shuffle take one type @group4", () => {
         });
     });
 
-    it("the other list operators read an input by what it holds", async () => {
+    it("the other list operators read a referenced input by what it holds", async () => {
         // They share the sort's comparison. An input among their children
         // was skipped, so `<argMin>` of a number and a smaller input named
-        // the number, and a `<tally>` of choices counted nothing.
+        // the number, and a `<tally>` of choices counted nothing. A
+        // reference to an input is its value (REF-1a); an input written
+        // there is `doenet-e0100`.
         const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<p name="p1"><indexOf target="2"><mathInput prefill="1"/><mathInput name="b" prefill="5"/></indexOf></p>
-            <p name="p2"><argMin><number>3</number><mathInput prefill="1"/></argMin></p>
-            <p name="p3"><searchSorted target="2.5"><mathInput prefill="1"/><mathInput prefill="2"/><mathInput prefill="3"/></searchSorted></p>
-            <p name="p4"><tally categories="a b"><textInput prefill="b"/><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput></tally></p>
-            <p name="p5"><binCounts bins="0 2 4"><mathInput prefill="1"/><mathInput prefill="3"/><number>3</number></binCounts></p>`,
+            doenetML: `<mathInput name="a" prefill="1"/><mathInput name="b" prefill="5"/>
+            <mathInput name="c" prefill="2"/><mathInput name="d" prefill="3"/>
+            <textInput name="t" prefill="b"/>
+            <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+            <p name="p1"><indexOf target="2">$a $b</indexOf></p>
+            <p name="p2"><argMin><number>3</number>$a</argMin></p>
+            <p name="p3"><searchSorted target="2.5">$a $c $d</searchSorted></p>
+            <p name="p4"><tally categories="a b">$t $ci</tally></p>
+            <p name="p5"><binCounts bins="0 2 4">$a $d <number>3</number></binCounts></p>
+            <p name="p6"><argMin><number>3</number><mathInput prefill="1"/></argMin></p>`,
         });
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map(({ code }) => code)).eqls(["doenet-e0100"]);
         async function texts() {
             const stateVariables = await core.returnAllStateVariables(
                 false,

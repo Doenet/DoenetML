@@ -25,7 +25,7 @@
  * pass after the sugar decides it (`propertyTypesAtLoad.ts`, TYPE-1), once
  * the lists it holds are decided. An input written in a list is not a
  * value but an error, made so before this pass
- * (`inputsWrittenInCollectionsAtLoad`, `doenet-e0100`), which gives the
+ * (`inputsWrittenWhereNotShownAtLoad`, `doenet-e0100`), which gives the
  * list no type and nothing more to report. Every list has a type, also
  * when empty (`<list/>` is a list of maths, D46): an empty list adds no
  * items, but takes part in the type of a list holding it with its type
