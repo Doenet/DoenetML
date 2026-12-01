@@ -51,7 +51,8 @@ export default class MathListInput extends MathInput {
         // list (`listContent`), written as a whole (`oneListWrite` of the
         // math, `wholeListWrite` of the list). A list whose entries are its
         // own (literal pieces, or none) takes any number of items; one whose
-        // entries come from elsewhere takes the same number, written to each
+        // whole content is one list passes it to that list (D85 amended);
+        // one whose entries come from elsewhere takes the same number, written to each
         // entry through where it comes from; a `<sequence>`, `<collect>` or
         // fixed list takes none. A list that refuses makes the input snap
         // back (INT-1). (A list of one item never takes the whole list as
@@ -210,6 +211,43 @@ export default class MathListInput extends MathInput {
                         {
                             setDependency: "value",
                             desiredValue: me.fromAst(valueOfItems(items)),
+                        },
+                    ],
+                };
+            },
+        };
+
+        // The list written as a whole by a list whose whole content is
+        // this input's list (`<mathList>$mi</mathList>` bound by another
+        // list input, D85 amended): any number of items, as typed here.
+        stateVariableDefinitions.wholeListWrite = {
+            returnDependencies: () => ({
+                value: {
+                    dependencyType: "stateVariable",
+                    variableName: "value",
+                    onlyToSetInInverseDefinition: true,
+                },
+            }),
+            definition: () => ({ setValue: { wholeListWrite: true } }),
+            inverseDefinition({ desiredStateVariableValues }) {
+                const desired = desiredStateVariableValues.wholeListWrite;
+                if (!Array.isArray(desired)) {
+                    return { success: false };
+                }
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setDependency: "value",
+                            desiredValue: me.fromAst(
+                                valueOfItems(
+                                    desired.map(
+                                        (item) =>
+                                            convertValueToMathExpression(item)
+                                                .tree,
+                                    ),
+                                ),
+                            ),
                         },
                     ],
                 };

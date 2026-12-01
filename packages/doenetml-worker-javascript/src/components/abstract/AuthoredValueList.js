@@ -662,12 +662,105 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
+        // The reference (`$ml`, `$mi`, or what an `extend` or `copy` of a
+        // list is made with) that is the list's whole content, if it is
+        // (D85 amended, item 3): nothing else written beside it. `null`
+        // otherwise.
+        // (marked at load, `markWholeContentReferencesAtLoad`)
+        stateVariableDefinitions.wholeContentReference = {
+            returnDependencies: () => ({
+                wholeContentReference: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "wholeContentReference",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    wholeContentReference: Number.isInteger(
+                        dependencyValues.wholeContentReference,
+                    )
+                        ? dependencyValues.wholeContentReference
+                        : null,
+                },
+            }),
+        };
+
+        // The list that is the list's whole content (D85 amended, item 3),
+        // which a write as a whole is passed to: the one list a reference
+        // gives (a `<mathList>`, a `<sequence>`, a `<collect>`, …), or the
+        // `<mathInput list>` whose items it gives. `null` when the content is
+        // not one list (`1 $mi`, `$a $b`), or is a property of a component
+        // that is not a list (`$P.xs`): those are written entry by entry.
+        stateVariableDefinitions.wholeContentList = {
+            stateVariablesDeterminingDependencies: ["wholeContentReference"],
+            returnDependencies({ stateValues }) {
+                const compositeIdx = stateValues.wholeContentReference;
+                if (compositeIdx === null) {
+                    return {};
+                }
+                return {
+                    replacements: {
+                        dependencyType: "replacement",
+                        compositeIdx,
+                    },
+                    sources: {
+                        dependencyType: "stateVariable",
+                        componentIdx: compositeIdx,
+                        variableName: "replacementSourceIdentities",
+                        variablesOptional: true,
+                    },
+                };
+            },
+            definition({ dependencyValues, componentInfoObjects }) {
+                const replacements = (
+                    dependencyValues.replacements ?? []
+                ).filter((r) => typeof r !== "string" || r.trim() !== "");
+                const isList = (componentType) =>
+                    componentInfoObjects.isCompositeComponent({
+                        componentType,
+                        includeNonStandard: false,
+                    }) ||
+                    componentInfoObjects.allComponentClasses[componentType]
+                        ?.listEntryComponentType !== undefined;
+                if (
+                    replacements.length === 1 &&
+                    typeof replacements[0] === "object" &&
+                    isList(replacements[0].componentType)
+                ) {
+                    return {
+                        setValue: {
+                            wholeContentList: replacements[0].componentIdx,
+                        },
+                    };
+                }
+                let sources = dependencyValues.sources;
+                if (sources != null && !Array.isArray(sources)) {
+                    sources = [sources];
+                }
+                if (
+                    sources?.length === 1 &&
+                    typeof sources[0] === "object" &&
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: sources[0].componentType,
+                        baseComponentType: "_mathListInput",
+                    })
+                ) {
+                    return {
+                        setValue: { wholeContentList: sources[0].componentIdx },
+                    };
+                }
+                return { setValue: { wholeContentList: null } };
+            },
+        };
+
         // The list written as a whole, by a `<mathInput list>` bound to it
         // (D85 item 5, through `oneListWrite` of the `<math>` that is the
         // list). When the entries are the list's own (`entriesOwn`), it
-        // takes any number of them (D85 item 2). When they come from
-        // elsewhere, the same number is written to each entry, through where
-        // it comes from, and another number is refused (D85 item 3), so the
+        // takes any number of them (D85 item 2). When its whole content is
+        // one list (`wholeContentList`), the write is passed to that list,
+        // whose rule decides (D85 amended, item 3). When they come from
+        // elsewhere otherwise, the same number is written to each entry,
+        // through where it comes from, and another number is refused, so the
         // input snaps back (INT-1), as is more than `maxNumber` (an edit
         // applies or snaps back, never half). A fixed list, and one that takes no
         // write (`listTakesWholeWrite`: a `<collect>`, `<sort>` or
@@ -676,7 +769,20 @@ export default class AuthoredValueList extends ValueListComponent {
             // a write to a reference to the list (`$l` in `<math>$l</math>`)
             // goes to the list itself, which decides
             shadowVariable: true,
-            returnDependencies: () => ({
+            stateVariablesDeterminingDependencies: ["wholeContentList"],
+            returnDependencies: ({ stateValues }) => ({
+                ...(stateValues.wholeContentList === null
+                    ? {}
+                    : {
+                          // a component without it (a `<sequence>`) reads
+                          // as `null`, and refuses
+                          wholeContentList: {
+                              dependencyType: "stateVariable",
+                              componentIdx: stateValues.wholeContentList,
+                              variableName: "wholeListWrite",
+                              variablesOptional: true,
+                          },
+                      }),
                 entriesWritten: {
                     dependencyType: "stateVariable",
                     variableName: "entriesWritten",
@@ -696,6 +802,7 @@ export default class AuthoredValueList extends ValueListComponent {
             definition: () => ({ setValue: { wholeListWrite: true } }),
             async inverseDefinition({
                 desiredStateVariableValues,
+                dependencyValues,
                 stateValues,
             }) {
                 const desired = desiredStateVariableValues.wholeListWrite;
@@ -709,6 +816,27 @@ export default class AuthoredValueList extends ValueListComponent {
                 const values = desired.map((value) =>
                     entryValueOfType(value, entryType),
                 );
+                // a list whose whole content is one list passes the write
+                // to that list, whose rule decides the count (D85 amended,
+                // item 3): any for a list input or a list of its own
+                // pieces, none for a `<sequence>` or `<collect>`
+                if ("wholeContentList" in dependencyValues) {
+                    if (
+                        dependencyValues.wholeContentList !== true ||
+                        values.length > (await stateValues.maxNumber)
+                    ) {
+                        return { success: false };
+                    }
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "wholeContentList",
+                                desiredValue: values,
+                            },
+                        ],
+                    };
+                }
                 if (await stateValues.entriesOwn) {
                     // more than `maxNumber` would be kept only in part
                     if (values.length > (await stateValues.maxNumber)) {

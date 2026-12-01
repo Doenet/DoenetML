@@ -70,7 +70,10 @@ import {
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
 import { checkListsInMathAtLoad } from "./listsInMathAtLoad";
-import { convertListInputsAtLoad } from "./listInputsAtLoad";
+import {
+    markWholeContentReferencesAtLoad,
+    convertListInputsAtLoad,
+} from "./listInputsAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
 import { renameMatrixRowsAndColumnsAtLoad } from "./matrixRowsAtLoad";
@@ -1428,6 +1431,15 @@ export async function normalizedDastToSerializedComponents(
         componentInfoObjects,
         nComponents,
     }).nComponents;
+
+    // A list whose whole content is one reference (`<list>$ml</list>`)
+    // passes a write as a whole to the list it gives (D85 amended). After
+    // the value references, so that the reference is still a `_copy`, a
+    // composite, only where it gives a list or a component of its own.
+    markWholeContentReferencesAtLoad({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+    });
 
     // After everything that reads an attribute component's written text, an
     // attribute that is only a literal becomes the literal.

@@ -138,3 +138,61 @@ export function convertListInputsAtLoad({
         }
     }
 }
+
+/**
+ * Mark each authored list whose whole content is one reference
+ * (`<mathList>$mi</mathList>`, `<list>$ml</list>`, and the reference an
+ * `extend` or `copy` of a list is made with), nothing else written beside
+ * it, with that reference (`doenetAttributes.wholeContentReference`). Such
+ * a list passes a write as a whole to the list the reference gives, whose
+ * rule decides the count (D85 amended, item 3; `wholeContentList` in
+ * `AuthoredValueList.js`). After the value references, while the reference
+ * is still a `_copy` (a composite) only where it gives a list or a component.
+ */
+export function markWholeContentReferencesAtLoad({
+    serializedComponents,
+    componentInfoObjects,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+    componentInfoObjects: { allComponentClasses: Record<string, any> };
+}) {
+    function visit(component: SerializedComponent) {
+        const children = component.children ?? [];
+        // an authored list (`AuthoredValueList`), the class that says
+        // whether it takes a write as a whole
+        if (
+            componentInfoObjects.allComponentClasses[component.componentType]
+                ?.listTakesWholeWrite !== undefined
+        ) {
+            const written = children.filter(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            );
+            const only = written.length === 1 ? written[0] : undefined;
+            if (
+                typeof only === "object" &&
+                only.componentType === "_copy" &&
+                only.extending !== undefined
+            ) {
+                component.doenetAttributes = {
+                    ...component.doenetAttributes,
+                    wholeContentReference: only.componentIdx,
+                };
+            }
+        }
+        for (const child of children) {
+            if (typeof child === "object") {
+                visit(child);
+            }
+        }
+        for (const attribute of Object.values(component.attributes ?? {})) {
+            if (attribute.type === "component") {
+                visit(attribute.component);
+            }
+        }
+    }
+    for (const component of serializedComponents) {
+        if (typeof component === "object") {
+            visit(component);
+        }
+    }
+}
