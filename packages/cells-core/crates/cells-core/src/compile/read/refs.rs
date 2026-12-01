@@ -27,6 +27,33 @@ impl<'a> SourceReader<'a> {
         Ok(ar.push_ref(plan))
     }
 
+    /// Entry `k` (1-based) of the math plan `p` names, a math holding its
+    /// entries (ADR 0064 §1): a plan of its own, its `entries` indexed.
+    pub(in crate::compile) fn plan_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        k: i64,
+    ) -> Result<RefId> {
+        let Some(sel) = self
+            .ref_target_type(ar, t, p)?
+            .and_then(|ty| ty.resolve_prop("entries").map(|sel| (ty, sel)))
+        else {
+            return Err(Error::UnknownProp {
+                name: display_of(self.dast, &ar.refs[p.index()]),
+                prop: "entries".into(),
+            });
+        };
+        let mut plan = ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(sel.0, sel.1));
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k),
+            width: 1,
+        });
+        Ok(ar.push_ref(plan))
+    }
+
     /// Prop `name` of what plan `p`, planned from `t`, names, resolved on
     /// the type the path reaches. None where the templates reach no type: a
     /// box, what is under one, or a whole pick or iteration holding several
@@ -1236,8 +1263,7 @@ impl<'a> SourceReader<'a> {
 
     /// How many entries element `e` of template `t` holds in cells of its
     /// own (ADR 0064 §1): a `<math>` written as a tuple, with or without
-    /// references in it (each one token), where maths hold their entries
-    /// (`math_with_entries`, the math entries plan). `None` for any other.
+    /// references in it (each one token). `None` for any other.
     pub(in crate::compile) fn held_entries(
         &self,
         ar: &Arenas,

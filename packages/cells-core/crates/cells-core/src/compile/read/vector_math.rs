@@ -135,7 +135,18 @@ impl SourceReader<'_> {
         Ok(Some(match e {
             Expr::Num(_) | Expr::Sym(_) => Scalar(id),
             Expr::Cell(p) => {
-                if self.ref_value_kind(ar, t, p) == Some(ValueKind::Point) {
+                // A point, or a math holding a pair (ADR 0064 §1), whose `x`
+                // and `y` are its entries.
+                let pair_math = self
+                    .static_target(ar, t, p)
+                    .filter(|_| ar.refs[p.index()].prop.is_none())
+                    .and_then(|(rt, re)| self.held_entries(ar, rt, re))
+                    == Some(2);
+                if pair_math {
+                    let x = self.plan_entry(ar, t, p, 1)?;
+                    let y = self.plan_entry(ar, t, p, 2)?;
+                    pair(ar, Expr::Cell(x), Expr::Cell(y))
+                } else if self.ref_value_kind(ar, t, p) == Some(ValueKind::Point) {
                     let x = self.plan_with_prop(ar, t, p, "x")?;
                     let y = self.plan_with_prop(ar, t, p, "y")?;
                     pair(ar, Expr::Cell(x), Expr::Cell(y))

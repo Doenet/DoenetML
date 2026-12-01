@@ -1,7 +1,7 @@
 # Plan: a `<math>` written as a tuple holds its entries (ADR 0076 step 8, the storage half)
 
 Status: accepted 2026-11-30, its four decisions as written. Steps 1 to
-3 are done.
+4 are done.
 
 ADR 0076's step 8 is ADR 0064's open work. Its *type* half is done: a
 `<math>` that outlining settles as a point or a tuple is a math to an
@@ -205,6 +205,17 @@ representation.
    so no renderer change is needed. Update `line.test.ts:764` and
    `linesegment.test.ts:362` expectations in the parity harness if they
    move.
+   **Done** (2026-12-01). `settled_type` returns a math for every
+   `<math>`, and `holds_entries` holds every tuple of two entries or more;
+   the test switch is gone. A point written as vector arithmetic reads a
+   math holding a pair by its entries (`plan_entry` in
+   `compile/read/vector_math.rs`), so `2$m - 3$P` and a polygon's
+   `$P+2$m` keep their values and drags. Tests: the settled-type
+   diagnostic test (every math a math, `$a.x` its entry), a container
+   copy's `$g2.m.y` by a reference, and DIAG-1's math row compared
+   through a math input bound to it, as a math in a graph is a label
+   (decision 2). The bridge's and the cells viewer's tests pass against a
+   `--no-opt` build.
 5. **The old representation goes.** Remove `Settle::FromMathText`'s
    type change (keep what it records: the parsed text),
    `ParsedMath::Entries` for a point, `TypeDecl::Presents(Math)` for

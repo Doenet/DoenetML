@@ -443,31 +443,22 @@ fn what_is_under_a_box_is_not_built() {
 /// token, and its planner plans it as that type.
 #[test]
 fn a_maths_type_is_settled_from_its_text() {
+    // Every `<math>` is a math, a tuple holding its entries (ADR 0064 §1).
     let src = r#"<number name="n">2</number>
         <math name="a">($n, 2)</math><math name="b">(1, $n, 3)</math>
-        <math name="d">($n)</math><math name="e">x + $n</math><math name="g"/>"#;
+        <math name="d">($n)</math><math name="e">x + $n</math><math name="g"/>
+        <number name="ax">$a.x</number>"#;
     let doc = load(src).unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    let type_of = |name: &str| doc.component_type(doc.resolve_path(name).unwrap());
+    for name in ["a", "b", "d", "e", "g"] {
+        assert_eq!(
+            doc.component_type(doc.resolve_path(name).unwrap()),
+            ComponentType::Math,
+            "{name}"
+        );
+    }
     assert_eq!(
-        [
-            type_of("a"),
-            type_of("b"),
-            type_of("d"),
-            type_of("e"),
-            type_of("g")
-        ],
-        [
-            ComponentType::Point,
-            // A tuple of three is a math holding its entries (ADR 0064 §1).
-            ComponentType::Math,
-            ComponentType::Math,
-            ComponentType::Math,
-            ComponentType::Math
-        ]
-    );
-    assert_eq!(
-        (doc.value("a", "x"), doc.value("d", "value")),
+        (doc.value("ax", "value"), doc.value("d", "value")),
         (Some(2.0), Some(2.0))
     );
     assert_eq!(

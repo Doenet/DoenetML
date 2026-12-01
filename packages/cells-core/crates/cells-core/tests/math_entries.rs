@@ -2,45 +2,41 @@
 //! step 8; `docs/math-entries-plan.md`, step 1): one cell per entry, a
 //! number where the entry is numeric and a math cell where it is symbolic,
 //! and its expression the tuple of them, whose inverse writes each entry
-//! it changes. Until it is the only way, a document loads so only inside
-//! `math_with_entries`.
+//! it changes.
 
 mod common;
 use cells_core::Document;
 use cells_core::components::ComponentType;
 use cells_core::session::{Counts, Session};
 use cells_core::testing::test_utils::{dast_json, load};
-use cells_core::testing::{graph_edges, math_with_entries, reference, round_trip, uncovered};
+use cells_core::testing::{graph_edges, reference, round_trip, uncovered};
 use common::*;
 
 fn text(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
-/// `src` loaded with maths holding their entries, checked against the
-/// reference oracle, the template graph and a round trip of every
-/// request.
+/// `src` loaded, checked against the reference oracle, the template graph
+/// and a round trip of every request.
 fn loaded(src: &str) -> Document {
-    math_with_entries(|| {
-        let doc = load(src).unwrap();
-        assert_eq!(reference::check(&doc), None, "{src}");
-        let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
-        let compiled = cells_core::testing::compile(&dast).unwrap();
-        let missing = uncovered(
-            &graph_edges(&compiled),
-            &compiled,
-            &Session::new(0),
-            &Counts::default(),
-        )
-        .unwrap();
-        assert!(
-            missing.is_empty(),
-            "{src}: the template graph misses {}",
-            missing[0]
-        );
-        let _ = round_trip::sweep(&doc);
-        doc
-    })
+    let doc = load(src).unwrap();
+    assert_eq!(reference::check(&doc), None, "{src}");
+    let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
+    let compiled = cells_core::testing::compile(&dast).unwrap();
+    let missing = uncovered(
+        &graph_edges(&compiled),
+        &compiled,
+        &Session::new(0),
+        &Counts::default(),
+    )
+    .unwrap();
+    assert!(
+        missing.is_empty(),
+        "{src}: the template graph misses {}",
+        missing[0]
+    );
+    let _ = round_trip::sweep(&doc);
+    doc
 }
 
 #[test]
@@ -123,7 +119,7 @@ fn an_index_or_a_name_is_an_entrys_cell() {
     set(&mut doc, "k", "value", 1.0);
     assert_eq!(text(&doc, "c"), "7");
     assert_eq!(reference::check(&doc), None);
-    let never = math_with_entries(|| load(r#"<math name="m">(1,2)</math><p>$m[3]</p>"#).unwrap());
+    let never = load(r#"<math name="m">(1,2)</math><p>$m[3]</p>"#).unwrap();
     assert!(
         never
             .diagnostics()
@@ -183,13 +179,4 @@ fn a_clone_holds_its_originals_entries() {
         assert_eq!(v(&doc, "n", "value"), 3.0, "{src}");
         assert_eq!(v(&doc, "y", "value"), 4.0, "{src}");
     }
-}
-
-/// Outside `math_with_entries` nothing changes: a written pair is still
-/// a point.
-#[test]
-fn without_the_switch_a_pair_is_a_point() {
-    let doc = load(r#"<math name="m">(1,2)</math>"#).unwrap();
-    let m = doc.resolve_path("m").unwrap();
-    assert_eq!(doc.component_type(m), ComponentType::Point);
 }

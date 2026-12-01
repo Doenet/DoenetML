@@ -108,60 +108,14 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
 /// point's coordinates are numbers, and `x` lowered to one would be a
 /// silent NaN. Each `$ref` is one token.
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
-    match tuple_entries(toks).map(|entries| entries.len()) {
-        // A tuple a math holds as its entries (ADR 0064 §1).
-        Some(n) if holds_entries(n) => ComponentType::Math,
-        // A pair, until it is one too (the math entries plan, step 4): a
-        // point, unless it has a free symbol, as a point's coordinates are
-        // numbers (`(x, 1)`).
-        Some(2) => {
-            let free_symbol = toks.iter().enumerate().any(|(i, tok)| {
-                matches!(tok, Token::Ident(_)) && !matches!(toks.get(i + 1), Some(Token::LParen))
-            });
-            if free_symbol {
-                ComponentType::Math
-            } else {
-                ComponentType::Point
-            }
-        }
-        _ => ComponentType::Math,
-    }
-}
-
-#[cfg(feature = "testing")]
-thread_local! {
-    static WITH_ENTRIES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Whether a `<math>` written as a tuple is a math holding its entries
-/// (ADR 0076 step 8, the storage half), not a point or a tuple: on only
-/// inside [`math_with_entries`], until it is the only way.
-pub(crate) fn with_entries() -> bool {
-    #[cfg(feature = "testing")]
-    {
-        WITH_ENTRIES.with(std::cell::Cell::get)
-    }
-    #[cfg(not(feature = "testing"))]
-    {
-        false
-    }
+    let _ = toks;
+    ComponentType::Math
 }
 
 /// Whether a `<math>` written as a tuple of `n` entries holds them in
-/// cells of its own (ADR 0064 §1): one of three or more always (the math
-/// entries plan, step 3), a pair where [`with_entries`] says.
+/// cells of its own (ADR 0064 §1): every tuple, of two entries or more.
 pub(crate) fn holds_entries(n: usize) -> bool {
-    n >= 3 || (n == 2 && with_entries())
-}
-
-/// `f`, with every `<math>` written as a tuple loaded as a math holding
-/// its entries ([`with_entries`]), on this thread.
-#[cfg(feature = "testing")]
-pub(crate) fn math_with_entries<T>(f: impl FnOnce() -> T) -> T {
-    let was = WITH_ENTRIES.with(|w| w.replace(true));
-    let out = f();
-    WITH_ENTRIES.with(|w| w.set(was));
-    out
+    n >= 2
 }
 
 /// A math written as a tuple (ADR 0064 §1): one cell per entry, each what
