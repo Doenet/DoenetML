@@ -452,13 +452,24 @@ async function substituteValueOfReferencedInput({
     }
     // a wrapper of one stands for its component (COLL-3); a wrapper of
     // several is content, read as is (`<text>$g</text>` of a group holding
-    // an input and more stays the type mismatch it was)
-    const held = (child.replacementOf?.replacements ?? []).filter(
-        (replacement: any) =>
-            typeof replacement === "string"
-                ? replacement.trim() !== ""
-                : replacement.componentType !== "setup" &&
-                  replacement.componentType !== "_repeatSetup",
+    // an input and more stays the type mismatch it was). What it holds is
+    // its active replacements: those past `replacementsToWithhold` are
+    // withheld, not held (a `<conditionalContent>` in the group whose
+    // condition has turned false again)
+    const composite = child.replacementOf;
+    const replacements: any[] = composite?.replacements ?? [];
+    const active =
+        composite?.replacementsToWithhold > 0
+            ? replacements.slice(
+                  0,
+                  replacements.length - composite.replacementsToWithhold,
+              )
+            : replacements;
+    const held = active.filter((replacement: any) =>
+        typeof replacement === "string"
+            ? replacement.trim() !== ""
+            : replacement.componentType !== "setup" &&
+              replacement.componentType !== "_repeatSetup",
     );
     if (held.length !== 1) {
         return undefined;
