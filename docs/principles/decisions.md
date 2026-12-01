@@ -3580,7 +3580,8 @@ each following the recommendation except where noted:
    and the braces did nothing there either. The braces are then plain text. The docs examples
    that still use them are rewritten (#1857).
 4. **The core decides what an author sees** (#1555): it warns of a tag placed where no parent uses
-   it (DIAG-1, #1886). The schema's checks stay as an editor hint.
+   it (DIAG-1, #1886). The schema's checks stay as an editor hint. (Core half done by #2726;
+   the editor half stays on #1886.)
 5. **`<searchSorted>` with a target that takes no part in the ordering gives `0`** (#1965), as
    `<indexOf>` does, with a warning at load for a literal target.
 6. **`<number>` reads text as `<math>` does** (#1849; D44: one type): no JavaScript literals
@@ -3923,7 +3924,10 @@ written (`mean` on a uniform `<sampleRandomNumbers>`, `<proof includeAutoNumber>
    item 1.
 4. An attribute an extend can't apply follows REF-7 (`e0056` on the tags whose content is made).
 
-Implementation: #2675 (PR 51).
+Implementation: **done by #2726** (PR 51b, closing #2675, #164): `w0187` retired, a module's
+undeclared attribute `e0004`, the new `doenet-w0217` for an attribute its mode doesn't read,
+`w0007`/`w0005` naming what decides the value. Leftovers #2738 (where a plain tag's `e0004`
+sits; the checks on a copy).
 
 ## D77. A `<group>` is made only from a composite (decided, November 2026, in #2670's review)
 

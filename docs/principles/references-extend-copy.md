@@ -1216,9 +1216,9 @@ the document renders.
   the same content as `$r2`, so it can't change `for`. To show the content of `$r2` again, remove
   `for`. To make a new `<repeat>` with a different `for`, use `copy`."
 - **Still warnings:** `doenet-w0168` and `doenet-w0169` remain for composites and lists outside
-  the list above, and for an attribute a module does not declare, such as `displayDigits` on a
-  `<module extend>`, which is ignored. Under the Tier 1 rule an appearance attribute should take
-  effect there instead.
+  the list above. **An attribute a module neither has nor declares** is `e0004` in every form
+  since #2726 (D76 wins over the earlier warning): a module has no `displayDigits`, so it can't
+  take effect there.
 - **Done by #2672** (closing #2668; D71): children inside an extend of a value or an object are
   `e0057`, suggesting `<math>$m+1</math>` for a value, a `<boolean>` joining them with `and`/`or`,
   and `copy` for an object or an input (`<point copy="$P">(3,4)</point>`); a container's extend

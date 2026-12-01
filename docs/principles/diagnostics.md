@@ -24,12 +24,20 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
     errors since #2679 (`e0093`–`e0095`). **Known violation** (#2674): the others are warnings
     today, shown as a blank.
 - **Error, too: an attribute the tag doesn't have** (`doenet-e0004`), in every form, on a `copy`,
-  `copyWithState` or `extend` too (D76). **Known violation** (#2675): there it is warning
-  `doenet-w0187`.
+  `copyWithState` or `extend` too (D76). **Done by #2726** (`w0187` retired; a `<module>` attribute it doesn't declare too).
+  On a copy the error sits at the attribute and the copy is made without it; written plainly,
+  the whole tag is the error, marked at the tag. **Left** (#2738 item 1, recommended: as on a
+  copy).
 - **Warning:** the DoenetML is valid, but almost certainly not what was meant, or does nothing.
   The author should change it. Examples:
   - an attribute ignored in deference to another (overspecified: `w0007`, `w0202`; written
-    twice: `w0201`), and one the tag has that does nothing as written (D76);
+    twice: `w0201`), and one the tag has that does nothing as written (D76; `doenet-w0217`,
+    saying which mode reads it, done by #2726 for the samplers and `<chart>`);
+  - a size it can't read (`doenet-w0218`), past 100% (`w0220`), or in `em` (`w0219`), ignored
+    or read as the message says (#2726);
+  - a tag placed where no parent uses it (`w0107`, D66 decision 4), also when a composite put it
+    there, unless it is referenced whole elsewhere, as a definition (#2726; the editor half is
+    #1886);
   - a deprecated form;
   - a `copyWithState` whose nested choices kept the source's, and a `copyWithState` of a URI,
     which has no state to carry (D33).
@@ -179,6 +187,9 @@ reports nothing more. The error is reported once, at its cause (DIAG-4, #2449).
   cycles at load. **Left:** a cycle after an update or first reached after load still stops the
   document (D14, NAME-7, for the cells core);
 - a loop where no composite can be singled out still stops the document (#2425);
+- an unknown tag (or any child in error) inside a `<graph>` or `<point>` makes the whole graph
+  or point the error, since neither can show a child's error, so nothing else in the graph is
+  drawn (#2738 item 2);
 - **fixed by #2724:** `<constrainToAngles>` and `<attractToAngles>` stopped the document at load
   (never ported to the current core); they now work, with a `center` attribute for the old
   `<point>` child (#1957). `<collaborateGroups>`, `<collaborateGroupSetup>`, the inputs'
