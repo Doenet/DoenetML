@@ -342,8 +342,13 @@ item, and `$roots.numItems{:dn}` counts them. An empty input is a list of no ite
 as it is, not with a reference, since it decides what the input's value is.
 
 A `<mathInput list>{:dn}` can be bound to a list, as `$l{:dn}` is above: it shows the list's items,
-and what the reader enters is written back to them. For now, an entry that changes how many items
-the list has is refused, and the input goes back to the list's items.
+and what the reader enters is written back to the list. When the list's items are its own, written
+out in it as `3 4{:dn}` is above (or none), the reader can enter any number of items, and the list
+keeps them. When its items come from elsewhere, such as `<list>$a $b</list>{:dn}`, an `extend{:dn}` of
+another list, or `$P.xs{:dn}`, an entry with the same number of items is written to each of them, and
+an entry with another number is not taken: the input goes back to the list's items. A
+[`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx) or a `fixed{:dn}` list takes no
+entry.
 
 A plain `<mathInput/>{:dn}` holds one math, so binding one to a list, `<mathInput>$l</mathInput>{:dn}`,
 binds it to a blank, with a warning suggesting `list`. As in any [`<math>{:dn}`](math.mdx), a list

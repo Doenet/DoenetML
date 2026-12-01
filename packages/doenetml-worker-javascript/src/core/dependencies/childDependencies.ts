@@ -461,6 +461,7 @@ export class ChildDependency extends Dependency {
                             firstInd: translatedFirstInd,
                             lastInd: translatedLastInd,
                             asList: compositeInfo.asList,
+                            ...(compositeInfo.isList ? { isList: true } : {}),
                             potentialListComponents:
                                 translatedPotentialListComponents,
                             ...(this.markWrappersOfSeveral
@@ -891,6 +892,7 @@ export class ChildDependency extends Dependency {
                     firstInd,
                     lastInd: firstInd,
                     asList: true,
+                    isList: true,
                     potentialListComponents: [true],
                 });
                 downInd++;
@@ -956,6 +958,7 @@ export class ChildDependency extends Dependency {
                     "asList" in comp.state
                         ? await comp.stateValues.asList
                         : true,
+                isList: true,
                 potentialListComponents: Array(numMade).fill(true),
             });
 

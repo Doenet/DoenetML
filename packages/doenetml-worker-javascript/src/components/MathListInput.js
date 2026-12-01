@@ -16,7 +16,9 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
  * (`items`), a `<list type="math">`: `$mi` is that list, `$mi[2]` an item
  * and `$mi.numItems` how many there are. A blank input is a list of none.
  * It binds to a list: `<mathInput list>$l</mathInput>` shows the items of
- * `l`, and what the reader enters is written back to them. Its `value` is
+ * `l`, and what the reader enters is written back to the list, as
+ * `<updateValue target="$l">` writes it (D85): any number of items when the
+ * list's entries are its own, the same number otherwise. Its `value` is
  * the math the items make (`1, 2, 3`), which is what is bound.
  *
  * A plain `<mathInput>` holds one math, and refuses a comma outside brackets
@@ -44,10 +46,16 @@ export default class MathListInput extends MathInput {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
 
         // Bound to a list (`<mathInput list>$l</mathInput>`, `bindValueTo`),
-        // what is entered is written back to its items only if it has as
-        // many (#2689 item 3): the bound math is one list (`listContent`),
-        // and a list of one item would otherwise take the whole list as its
-        // item, a math holding several values (D81).
+        // what is entered is the list written as a whole (D85 item 5, as
+        // `<updateValue target="$l">` would write it): the bound math is one
+        // list (`listContent`), written as a whole (`oneListWrite` of the
+        // math, `wholeListWrite` of the list). A list whose entries are its
+        // own (literal pieces, or none) takes any number of items; one whose
+        // entries come from elsewhere takes the same number, written to each
+        // entry through where it comes from; a `<sequence>`, `<collect>` or
+        // fixed list takes none. A list that refuses makes the input snap
+        // back (INT-1). (A list of one item never takes the whole list as
+        // its item, a math holding several values, D81.)
         const value = stateVariableDefinitions.value;
         const valueDependencies = value.returnDependencies;
         value.returnDependencies = function (args) {
@@ -58,6 +66,7 @@ export default class MathListInput extends MathInput {
                     variableNames: [
                         ...dependencies[name].variableNames,
                         "listContent",
+                        "oneListWrite",
                     ],
                     variablesOptional: true,
                 };
@@ -67,18 +76,43 @@ export default class MathListInput extends MathInput {
         const valueInverse = value.inverseDefinition;
         value.inverseDefinition = function (args) {
             const { dependencyValues, desiredStateVariableValues } = args;
+            const name =
+                dependencyValues.mathChild.length > 0
+                    ? "mathChild"
+                    : dependencyValues.bindValueTo
+                      ? "bindValueTo"
+                      : undefined;
             const bound =
-                dependencyValues.mathChild[0] ?? dependencyValues.bindValueTo;
+                name === "mathChild"
+                    ? dependencyValues.mathChild[0]
+                    : dependencyValues.bindValueTo;
             const listContent = bound?.stateValues.listContent;
-            if (
-                listContent &&
-                itemsOfValue(
+            if (listContent) {
+                const items = itemsOfValue(
                     convertValueToMathExpression(
                         desiredStateVariableValues.value,
                     ).tree,
-                ).length !== listContent.numItems
-            ) {
-                return { success: false };
+                );
+                if (!("oneListWrite" in bound.stateValues)) {
+                    return { success: false };
+                }
+                return {
+                    success: true,
+                    instructions: [
+                        { setDependency: "valueChanged", desiredValue: true },
+                        {
+                            setDependency: "immediateValueChanged",
+                            desiredValue: true,
+                        },
+                        {
+                            setDependency: name,
+                            desiredValue: items.map((tree) => me.fromAst(tree)),
+                            // `oneListWrite`
+                            variableIndex: 2,
+                            ...(name === "mathChild" ? { childIndex: 0 } : {}),
+                        },
+                    ],
+                };
             }
             return valueInverse.call(this, args);
         };

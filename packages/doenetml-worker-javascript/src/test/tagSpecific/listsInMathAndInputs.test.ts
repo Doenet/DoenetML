@@ -21,7 +21,10 @@ vi.mock("hyperformula");
  *   arguments;
  * - `<mathInput list>`, a literal attribute decided at load, takes a list:
  *   its value is a list of maths (REF-1a), so `$mi[2]` is an item and
- *   `$mi.numItems` counts them, and it binds to a list;
+ *   `$mi.numItems` counts them, and it binds to a list, written as a whole
+ *   (D85): any count when the list's entries are its own, the same count
+ *   when they come from elsewhere, and none for a `<sequence>`, `<collect>`
+ *   or fixed list (the input snaps back, INT-1);
  * - a plain `<mathInput>` refuses a list entered (a comma outside brackets)
  *   as invalid input, with an info (`doenet-i0066`), and one bound to a list
  *   is bound to a blank, with `w0203`; a `<textInput>` keeps commas as text.
@@ -166,6 +169,45 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes("warning")).eqls(Array(4).fill("doenet-w0203"));
     });
 
+    it("angle brackets are brackets too, in either spelling", async () => {
+        // D82, amended: `⟨$l⟩` and `\langle $l \rangle` hold the items; the
+        // values they make are #2722's
+        const { codes } = await load(`
+    <list name="l">3 4</list>
+    <math name="unicode">⟨$l⟩</math>
+    <math name="latex" format="latex">\\langle $l \\rangle</math>
+    <math name="leftRight" format="latex">\\left\\langle $l \\right\\rangle</math>
+    <math name="outside" format="latex">\\langle $l \\rangle + $l</math>
+    `);
+        // only the list outside the brackets is a mismatch
+        expect(codes("warning")).eqls(["doenet-w0203"]);
+    });
+
+    it("asList never changes what a list is: in brackets its items are separate entries", async () => {
+        // D82, COMP-2: `asList` says only how a list is shown
+        const { tree, text, codes } = await load(`
+    <mathList name="l" asList="false">3 4</mathList>
+    <function name="f" variables="a b">a - b</function>
+    <math name="tuple">(<sequence length="3" asList="false"/>)</math>
+    <math name="sum" simplify>sum(<sequence length="3" asList="false"/>)</math>
+    <math name="ref">($l)</math>
+    <math name="spread">$$f($l)</math>
+    <math name="outside">$l + 1</math>
+    <math name="writtenOutside"><sequence length="2" asList="false"/> + 1</math>
+    <p name="shown">$l</p>
+    `);
+        expect(await tree("tuple")).eqls(["tuple", 1, 2, 3]);
+        expect(await tree("sum")).eq(6);
+        expect(await tree("ref")).eqls(["tuple", 3, 4]);
+        expect(await tree("spread")).eq(-1);
+        // outside brackets, the mismatch, as any list
+        expect(await tree("outside")).eqls(["+", "＿", 1]);
+        expect(await tree("writtenOutside")).eqls(["+", "＿", 1]);
+        expect(codes("warning")).eqls(Array(2).fill("doenet-w0203"));
+        // shown outside a math as `asList` says: no commas
+        expect(await text("shown")).eq("34");
+    });
+
     it("a mathInput list is a list of maths", async () => {
         const { tree, text, codes, type, sv } = await load(`
     <mathInput list name="mi" />
@@ -205,60 +247,188 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes("info")).eqls([]);
     });
 
-    it("a mathInput list bound to a list writes back the same number of items", async () => {
+    it("a mathInput list bound to a list of its own entries takes any number of items, kept after a reload", async () => {
+        // literal pieces, or none, are the list's own entries (D85 item 2)
         const doenetML = `
     <list name="l">3 4</list>
+    <mathList name="ml">1, 2</mathList>
+    <list name="one">5</list>
+    <mathList name="none" />
     <mathInput list name="mi">$l</mathInput>
     <mathInput list name="mi2" bindValueTo="$l" />
+    <mathInput list name="mml">$ml</mathInput>
+    <mathInput list name="mone">$one</mathInput>
+    <mathInput list name="mnone" bindValueTo="$none" />
     <p name="pl">$l</p>
-    <p name="pmi">$mi</p>
+    <p name="nl">$l.numItems</p>
+    <p name="pml">$ml</p>
+    <p name="pone">$one</p>
+    <p name="none2">$none[2]</p>
+    <p name="nnone">$none.numItems</p>
     `;
         let loaded = await load(doenetML);
-        expect(await loaded.text("pmi")).eq("3, 4");
+        expect(await loaded.text("pl")).eq("3, 4");
 
+        // the same number of items
         await loaded.type("mi", "7, 8");
         expect(await loaded.text("pl")).eq("7, 8");
-        expect(await loaded.text("pmi")).eq("7, 8");
-        expect((await loaded.sv("mi2")).value.tree).eqls(["list", 7, 8]);
+        expect(await loaded.tree("mi2")).eqls(["list", 7, 8]);
 
-        // another number of items is refused for now (#2689), and the input
-        // shows the list's items again
+        // more, fewer and none
         await loaded.type("mi2", "1, 2, 3");
-        expect(await loaded.text("pl")).eq("7, 8");
-        expect((await loaded.sv("mi2")).value.tree).eqls(["list", 7, 8]);
+        expect(await loaded.text("pl")).eq("1, 2, 3");
+        expect(await loaded.text("nl")).eq("3");
+        expect(await loaded.tree("mi")).eqls(["list", 1, 2, 3]);
+        await loaded.type("mi", "9");
+        expect(await loaded.text("pl")).eq("9");
+        expect(await loaded.text("nl")).eq("1");
+        await loaded.type("mi", "");
+        expect(await loaded.text("pl")).eq("");
+        expect(await loaded.text("nl")).eq("0");
+        await loaded.type("mi", "x, y");
+        expect(await loaded.text("pl")).eq("x, y");
+
+        await loaded.type("mml", "a, b, c");
+        expect(await loaded.text("pml")).eq("a, b, c");
+
+        // a list of one item becomes two items, not one item holding a list
+        await loaded.type("mone", "7, 8");
+        expect(await loaded.text("pone")).eq("7, 8");
+        expect(await loaded.tree("mone")).eqls(["list", 7, 8]);
+
+        // a list of none takes items
+        await loaded.type("mnone", "u, v");
+        expect(await loaded.text("none2")).eq("v");
+        expect(await loaded.text("nnone")).eq("2");
+
+        // kept through a reload
+        await loaded.core.saveImmediately();
+        loaded = await load(doenetML, loaded.scoreState.state);
+        expect(await loaded.text("pl")).eq("x, y");
+        expect(await loaded.text("nl")).eq("2");
+        expect(await loaded.tree("mi")).eqls(["list", "x", "y"]);
+        expect(await loaded.text("pml")).eq("a, b, c");
+        expect(await loaded.text("pone")).eq("7, 8");
+        expect(await loaded.text("nnone")).eq("2");
+        expect(loaded.codes()).eqls([]);
+
+        // and still takes another count after it
+        await loaded.type("mi", "1");
+        expect(await loaded.text("pl")).eq("1");
+    });
+
+    it("a mathInput list bound to a list whose entries come from elsewhere writes the same number of items, and snaps back for another", async () => {
+        // references, an extend, a property of several values, a mix of a
+        // reference and a literal piece (D85 item 3)
+        const doenetML = `
+    <math name="a">1</math>
+    <math name="b">2</math>
+    <list name="refs">$a $b</list>
+    <list name="mix">$a 5</list>
+    <mathList name="l0">3 4</mathList>
+    <mathList name="ext" extend="$l0" />
+    <point name="P">(6, 7)</point>
+    <mathInput list name="mrefs">$refs</mathInput>
+    <mathInput list name="mmix">$mix</mathInput>
+    <mathInput list name="mext" bindValueTo="$ext" />
+    <mathInput list name="mxs">$P.xs</mathInput>
+    <p name="prefs">$refs</p>
+    <p name="pmix">$mix</p>
+    <p name="pext">$ext</p>
+    <p name="pl0">$l0</p>
+    <p name="pxs">$P.xs</p>
+    `;
+        let loaded = await load(doenetML);
+
+        // the same count writes each entry through where it comes from
+        await loaded.type("mrefs", "x, y");
+        expect(await loaded.text("a")).eq("x");
+        expect(await loaded.text("b")).eq("y");
+        await loaded.type("mmix", "z, 9");
+        expect(await loaded.text("a")).eq("z");
+        expect(await loaded.text("pmix")).eq("z, 9");
+        await loaded.type("mext", "8, 9");
+        expect(await loaded.text("pl0")).eq("8, 9");
+        expect(await loaded.text("pext")).eq("8, 9");
+        await loaded.type("mxs", "1, 2");
+        expect(await loaded.text("pxs")).eq("1, 2");
+
+        // another count snaps back, with no message (INT-1)
+        await loaded.type("mrefs", "1, 2, 3");
+        expect(await loaded.text("prefs")).eq("z, y");
+        expect(await loaded.tree("mrefs")).eqls(["list", "z", "y"]);
+        await loaded.type("mmix", "1");
+        expect(await loaded.text("pmix")).eq("z, 9");
+        expect(await loaded.tree("mmix")).eqls(["list", "z", 9]);
+        await loaded.type("mext", "");
+        expect(await loaded.text("pext")).eq("8, 9");
+        expect(await loaded.tree("mext")).eqls(["list", 8, 9]);
+        await loaded.type("mxs", "1, 2, 3");
+        expect(await loaded.text("pxs")).eq("1, 2");
+        expect(await loaded.tree("mxs")).eqls(["list", 1, 2]);
+        expect(loaded.codes()).eqls([]);
 
         // and after a reload
         await loaded.core.saveImmediately();
         loaded = await load(doenetML, loaded.scoreState.state);
-        expect(await loaded.text("pl")).eq("7, 8");
-        expect(await loaded.text("pmi")).eq("7, 8");
-        expect(loaded.codes()).eqls([]);
+        expect(await loaded.text("prefs")).eq("z, y");
+        expect(await loaded.text("pext")).eq("8, 9");
     });
 
-    it("a mathInput list bound to a list of one item, or to another list input", async () => {
+    it("a mathInput list bound to a sequence, a collect or a fixed list snaps back", async () => {
         const { text, tree, type, codes } = await load(`
-    <list name="one">5</list>
-    <mathInput list name="b">$one</mathInput>
-    <p name="po">$one</p>
-    <p name="pn">$one.numItems</p>
+    <sequence name="s" length="2" />
+    <group name="g"><math>1</math><math>2</math></group>
+    <collect name="c" componentType="math" from="$g" />
+    <mathList name="f" fixed>3 4</mathList>
+    <mathList name="m" maxNumber="2">5 6</mathList>
+    <mathInput list name="ms">$s</mathInput>
+    <mathInput list name="mc">$c</mathInput>
+    <mathInput list name="mf">$f</mathInput>
+    <mathInput list name="mm">$m</mathInput>
+    <p name="ps">$s</p>
+    <p name="pc">$c</p>
+    <p name="pf">$f</p>
+    <p name="pm">$m</p>
+    `);
+        for (const [input, list, before] of [
+            ["ms", "ps", "1, 2"],
+            ["mc", "pc", "1, 2"],
+            ["mf", "pf", "3, 4"],
+        ]) {
+            await type(input, "7, 8");
+            expect(await text(list)).eq(before);
+            await type(input, "7, 8, 9");
+            expect(await text(list)).eq(before);
+            expect(await tree(input)).eqls([
+                "list",
+                ...before.split(", ").map(Number),
+            ]);
+        }
+
+        // more items than `maxNumber` would be kept only in part: refused
+        await type("mm", "7, 8, 9");
+        expect(await text("pm")).eq("5, 6");
+        await type("mm", "7");
+        expect(await text("pm")).eq("7");
+        expect(codes()).eqls([]);
+    });
+
+    it("a mathInput list bound to another list input writes back every item", async () => {
+        const { tree, type, codes } = await load(`
     <mathInput list name="mi" prefill="1, 2" />
     <mathInput list name="mi2">$mi</mathInput>
     <mathInput list name="mi3" bindValueTo="$mi" />
     `);
-        await type("b", "7");
-        expect(await text("po")).eq("7");
-
-        // two items are another count, refused: the one item does not
-        // become a list of two
-        await type("b", "7, 8");
-        expect(await text("po")).eq("7");
-        expect(await text("pn")).eq("1");
-        expect(await tree("b")).eq(7);
-
         // every item is written back to a list input, not only the last
         await type("mi2", "3, 4");
         expect(await tree("mi")).eqls(["list", 3, 4]);
         await type("mi3", "5, 6");
+        expect(await tree("mi")).eqls(["list", 5, 6]);
+        expect(await tree("mi2")).eqls(["list", 5, 6]);
+        // its items are another input's value, from elsewhere: another
+        // count snaps back
+        await type("mi2", "1, 2, 3");
         expect(await tree("mi")).eqls(["list", 5, 6]);
         expect(await tree("mi2")).eqls(["list", 5, 6]);
         expect(codes()).eqls([]);

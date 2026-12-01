@@ -58,9 +58,12 @@ function textOf(attribute: unknown): string | undefined {
 /** The tags of a list input, whose bound math holds a list. */
 const LIST_INPUT_TYPES = new Set([LIST_INPUT]);
 
-/** A character that opens brackets, or closes them. */
-const OPENING = new Set(["(", "[", "{"]);
-const CLOSING = new Set([")", "]", "}"]);
+/**
+ * A character that opens brackets, or closes them; angle brackets too
+ * (D82, amended December 2026), written `⟨ ⟩` or `\langle \rangle`.
+ */
+const OPENING = new Set(["(", "[", "{", "⟨"]);
+const CLOSING = new Set([")", "]", "}", "⟩"]);
 
 /**
  * Find each list in a `<math>` among `serializedComponents` outside brackets
@@ -381,10 +384,14 @@ export function checkListsInMathAtLoad({
  * opening or closing bracket or a comma as itself, and `"x"` for anything
  * else, white space left out. `\left` and `\right` are left out; in LaTeX,
  * `\{` and `\}` are a set's braces, and `{` and `}` group, so are `"x"`.
+ * `\langle` and `\rangle` are angle brackets, as `⟨` and `⟩` are.
  */
 function piecesOf(text: string, latex: boolean): string[] {
     const pieces: string[] = [];
-    const stripped = text.replace(/\\(left|right)/g, "");
+    const stripped = text
+        .replace(/\\(left|right)(?![a-zA-Z])/g, "")
+        .replace(/\\langle(?![a-zA-Z])/g, "⟨")
+        .replace(/\\rangle(?![a-zA-Z])/g, "⟩");
     for (let i = 0; i < stripped.length; i++) {
         const char = stripped[i];
         if (char.trim() === "") {

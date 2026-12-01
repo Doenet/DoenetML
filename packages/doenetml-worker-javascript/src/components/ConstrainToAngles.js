@@ -34,12 +34,14 @@ export default class ConstrainToAngles extends ConstraintComponent {
         let sugarInstructions = super.returnSugarInstructions();
 
         // Angles written as text and references (`pi/4`, `0, pi/2`,
-        // `$list`) become one `<math>`, whose entries are the angles. Angles
-        // written as components (`<angle>`, `<math>`, `<number>`) are each
-        // one angle, except a `<math>` that is a list, one per entry.
+        // `$list`) become one `<mathList>`, whose entries are the angles: a
+        // list is several values, which a `<math>` is not (D81, F decisions
+        // 1). Angles written as components (`<angle>`, `<math>`, `<number>`)
+        // are each one angle, except a `<math>` that is a list, one per
+        // entry.
         sugarInstructions.push({
             replacementFunction: returnWrapNonLabelsDescriptionsSugarFunction({
-                wrappingComponentType: "math",
+                wrappingComponentType: "mathList",
                 onlyStringOrMacros: true,
                 wrapSingleIfNotWrappingComponentType: true,
             }),
@@ -54,6 +56,10 @@ export default class ConstrainToAngles extends ConstraintComponent {
                 group: "angles",
                 componentTypes: ["math", "number", "angle"],
             },
+            {
+                group: "angleLists",
+                componentTypes: ["mathList"],
+            },
         ];
     }
 
@@ -67,9 +73,24 @@ export default class ConstrainToAngles extends ConstraintComponent {
                     childGroups: ["angles"],
                     variableNames: ["value"],
                 },
+                angleListChildren: {
+                    dependencyType: "child",
+                    childGroups: ["angleLists"],
+                    variableNames: ["maths"],
+                },
             }),
             definition({ dependencyValues }) {
                 let angles = [];
+                // the entries of the list the text and references are
+                // wrapped in (sugar above), each one angle
+                for (let child of dependencyValues.angleListChildren) {
+                    for (let value of child.stateValues.maths) {
+                        let angle = findFiniteNumericalValue(value);
+                        if (Number.isFinite(angle)) {
+                            angles.push(angle);
+                        }
+                    }
+                }
                 for (let child of dependencyValues.angleChildren) {
                     let value = child.stateValues.value;
                     // a math that is a list (`0, pi/2`) is one angle per

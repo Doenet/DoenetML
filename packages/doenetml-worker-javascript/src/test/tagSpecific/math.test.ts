@@ -3610,7 +3610,8 @@ describe("Math tag tests @group3", async () => {
     // `doenet-w0203`, whatever its `asList` (D81 item 5, PR F decisions of
     // #2509): `asList="false"` shows the items without commas, but they are
     // still several values, not a product. In brackets, and as a function's
-    // arguments, a list is its items (D82).
+    // arguments, a list is its items as separate entries, whatever its
+    // `asList` (D82, COMP-2).
     async function listsInMath(doenetML: string) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML,
@@ -3644,9 +3645,9 @@ describe("Math tag tests @group3", async () => {
         expect(await tree("list")).eq("＿");
         expect(await tree("nolist")).eq("＿");
         expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
-        // in brackets alone, the items written there, which `asList="false"`
-        // writes with no commas: a product
-        expect(await tree("nolist2")).eq(24);
+        // in brackets, the items as separate entries whatever `asList`,
+        // which says only how a list is shown (D82, COMP-2): a tuple
+        expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
         expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
         expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
         expect(await tree("appendToList")).eqls([
@@ -3660,9 +3661,8 @@ describe("Math tag tests @group3", async () => {
             ["apply", "sin", "x"],
         ]);
         expect(await tree("functionOfList")).eq(10);
-        // in a function's brackets alone, the items written there, which
-        // `asList="false"` writes with no commas: a product
-        expect(await tree("functionNoList")).eq(24);
+        // as a function's arguments too, whatever `asList` (D82, COMP-2)
+        expect(await tree("functionNoList")).eq(10);
         expect(mismatches).eq(6);
     });
 
@@ -3692,7 +3692,14 @@ describe("Math tag tests @group3", async () => {
             ["*", 4, "x"],
             ["*", 9, "x"],
         ]);
-        expect(await tree("nolist2")).eqls(["*", 36, ["^", "x", 3]]);
+        // its iterations are separate entries whatever `asList` (D82,
+        // COMP-2)
+        expect(await tree("nolist2")).eqls([
+            "tuple",
+            "x",
+            ["*", 4, "x"],
+            ["*", 9, "x"],
+        ]);
         expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
         expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
         expect(mismatches).eq(4);

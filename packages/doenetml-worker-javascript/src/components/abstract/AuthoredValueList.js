@@ -95,6 +95,11 @@ export default class AuthoredValueList extends ValueListComponent {
 
     static listEntriesFixedByDefault = false;
 
+    // Whether the list takes a write as a whole (`wholeListWrite`, D85): a
+    // list an author writes out does; one that collects or reorders other
+    // components (`<collect>`, `<sort>`, `<shuffle>`) does not.
+    static listTakesWholeWrite = true;
+
     // Whether the list's `entryDisplaySettings`, `entryPresentation`,
     // `entryFixed` and `entryFixLocation` (and the arrays made from them) are
     // read entry by entry, all from one read of each entry's child
@@ -588,6 +593,146 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
+        // The entries written to the list as a whole (D85, #2689), which
+        // stand for its entries from then on, of any count, when its entries
+        // are its own (`entriesOwn`); `null` until then. Kept and saved, as
+        // a value written to a piece of text is.
+        stateVariableDefinitions.entriesWritten = {
+            defaultValue: null,
+            hasEssential: true,
+            returnDependencies: () => ({}),
+            definition: () => ({
+                useEssentialOrDefaultValue: { entriesWritten: true },
+            }),
+            inverseDefinition: ({ desiredStateVariableValues }) => ({
+                success: true,
+                instructions: [
+                    {
+                        setEssentialValue: "entriesWritten",
+                        value: desiredStateVariableValues.entriesWritten,
+                    },
+                ],
+            }),
+        };
+
+        // Whether the list's entries are its own (D85 item 2): literal
+        // pieces of its own text, or none. Not when any entry comes from
+        // elsewhere: a component or reference among its children (`$a`), a
+        // composite among them, an `extend` or `copy` of another list, or an
+        // array it shadows (`$P.xs`).
+        stateVariableDefinitions.entriesOwn = {
+            returnDependencies: () => ({
+                children: {
+                    dependencyType: "child",
+                    childGroups,
+                    skipComponentIndices: true,
+                },
+                shadow: {
+                    dependencyType: "stateVariable",
+                    variableName: "listValuesShadow",
+                },
+                copyListViaComposite: {
+                    dependencyType: "stateVariable",
+                    variableName: "copyListViaComposite",
+                },
+                extendListViaComposite: {
+                    dependencyType: "stateVariable",
+                    variableName: "extendListViaComposite",
+                },
+                extendsList: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "extendsList",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    entriesOwn:
+                        dependencyValues.shadow === null &&
+                        dependencyValues.copyListViaComposite == null &&
+                        dependencyValues.extendListViaComposite == null &&
+                        dependencyValues.extendsList == null &&
+                        !(
+                            dependencyValues.children
+                                .compositeReplacementRange ?? []
+                        ).length &&
+                        dependencyValues.children.every(
+                            (child) => typeof child === "string",
+                        ),
+                },
+            }),
+        };
+
+        // The list written as a whole, by a `<mathInput list>` bound to it
+        // (D85 item 5, through `oneListWrite` of the `<math>` that is the
+        // list). When the entries are the list's own (`entriesOwn`), it
+        // takes any number of them (D85 item 2). When they come from
+        // elsewhere, the same number is written to each entry, through where
+        // it comes from, and another number is refused (D85 item 3), so the
+        // input snaps back (INT-1), as is more than `maxNumber` (an edit
+        // applies or snaps back, never half). A fixed list, and one that takes no
+        // write (`listTakesWholeWrite`: a `<collect>`, `<sort>` or
+        // `<shuffle>`), refuse any.
+        stateVariableDefinitions.wholeListWrite = {
+            // a write to a reference to the list (`$l` in `<math>$l</math>`)
+            // goes to the list itself, which decides
+            shadowVariable: true,
+            returnDependencies: () => ({
+                entriesWritten: {
+                    dependencyType: "stateVariable",
+                    variableName: "entriesWritten",
+                    onlyToSetInInverseDefinition: true,
+                },
+                entries: {
+                    dependencyType: "stateVariable",
+                    variableName: arrayName,
+                    onlyToSetInInverseDefinition: true,
+                },
+            }),
+            definition: () => ({ setValue: { wholeListWrite: null } }),
+            async inverseDefinition({
+                desiredStateVariableValues,
+                stateValues,
+            }) {
+                const desired = desiredStateVariableValues.wholeListWrite;
+                if (
+                    !listClass.listTakesWholeWrite ||
+                    !Array.isArray(desired) ||
+                    (await stateValues.entriesFixed)
+                ) {
+                    return { success: false };
+                }
+                const values = desired.map((value) =>
+                    entryValueOfType(value, entryType),
+                );
+                if (await stateValues.entriesOwn) {
+                    // more than `maxNumber` would be kept only in part
+                    if (values.length > (await stateValues.maxNumber)) {
+                        return { success: false };
+                    }
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "entriesWritten",
+                                desiredValue: values,
+                            },
+                        ],
+                    };
+                }
+                if (
+                    values.length !== (await stateValues.entryStructure).length
+                ) {
+                    return { success: false };
+                }
+                return {
+                    success: true,
+                    instructions: [
+                        { setDependency: "entries", desiredValue: values },
+                    ],
+                };
+            },
+        };
+
         // What a piece of text is parsed with; a `<mathList>` gives its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`.
         stateVariableDefinitions.textPieceParseSettings = {
@@ -891,6 +1036,14 @@ export default class AuthoredValueList extends ValueListComponent {
                         dependencyType: "stateVariable",
                         variableName: "listValuesShadow",
                     },
+                    entriesOwn: {
+                        dependencyType: "stateVariable",
+                        variableName: "entriesOwn",
+                    },
+                    entriesWritten: {
+                        dependencyType: "stateVariable",
+                        variableName: "entriesWritten",
+                    },
                     maxNumber: {
                         dependencyType: "stateVariable",
                         variableName: "maxNumber",
@@ -1033,6 +1186,17 @@ export default class AuthoredValueList extends ValueListComponent {
                     );
                 }
 
+                // the list written as a whole, when its entries are its own
+                // (D85)
+                if (
+                    dependencyValues.entriesOwn &&
+                    dependencyValues.entriesWritten !== null
+                ) {
+                    entryStructure = dependencyValues.entriesWritten.map(
+                        (_, writtenInd) => ({ writtenInd }),
+                    );
+                }
+
                 if (entryStructure.length > dependencyValues.maxNumber) {
                     entryStructure = entryStructure.slice(
                         0,
@@ -1117,6 +1281,16 @@ export default class AuthoredValueList extends ValueListComponent {
                 }
                 if (
                     stateValues.entryStructure.some(
+                        (source) => source.writtenInd !== undefined,
+                    )
+                ) {
+                    globalDependencies.written = {
+                        dependencyType: "stateVariable",
+                        variableName: "entriesWritten",
+                    };
+                }
+                if (
+                    stateValues.entryStructure.some(
                         (source) => typeof source.writeKey === "string",
                     )
                 ) {
@@ -1179,6 +1353,7 @@ export default class AuthoredValueList extends ValueListComponent {
                         source,
                         dependencyValues: dependencyValuesByKey[arrayKey],
                         shadow: globalDependencyValues.shadow,
+                        written: globalDependencyValues.written,
                         compositeTextPieceWrites:
                             globalDependencyValues.compositeTextPieceWrites,
                         entryType,
@@ -1285,6 +1460,13 @@ export default class AuthoredValueList extends ValueListComponent {
                             setDependency: dependencyNamesByKey[arrayKey].write,
                             desiredValue: value,
                         });
+                    } else if (source.writtenInd !== undefined) {
+                        if (!workspace.wholeListEntries) {
+                            workspace.wholeListEntries = [
+                                ...globalDependencyValues.written,
+                            ];
+                        }
+                        workspace.wholeListEntries[source.writtenInd] = value;
                     } else if (source.shadowInd !== undefined) {
                         if (!workspace.shadowWrites) {
                             workspace.shadowWrites = [
@@ -1308,6 +1490,12 @@ export default class AuthoredValueList extends ValueListComponent {
                     }
                 }
 
+                if (workspace.wholeListEntries) {
+                    instructions.push({
+                        setDependency: "written",
+                        desiredValue: workspace.wholeListEntries,
+                    });
+                }
                 if (wroteShadow) {
                     instructions.push({
                         setDependency: "shadow",
@@ -2438,9 +2626,16 @@ export function entrySourceValue({
     source,
     dependencyValues,
     shadow,
+    written,
     compositeTextPieceWrites,
     entryType,
 }) {
+    if (source?.writtenInd !== undefined) {
+        const value = written?.[source.writtenInd];
+        return value === undefined || value === null
+            ? undefined
+            : restoredValue(value, entryKind(entryType));
+    }
     if (source?.pieceInd !== undefined) {
         const write =
             typeof source.writeKey === "string"
