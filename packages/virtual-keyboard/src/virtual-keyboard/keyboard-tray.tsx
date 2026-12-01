@@ -148,7 +148,18 @@ export function KeyboardTray({
             >
                 <KeyboardIcon />
             </button>
-            <div className="keyboard-container" ref={containerRef}>
+            {/*
+             * A closed tray is only slid below the fold (`keyboard-tray.css`),
+             * so without `inert` its close button and every key stayed in the
+             * Tab order: a keyboard user tabbed through several dozen controls
+             * nobody could see (WCAG 2.4.7, 2.4.11). The open/close tab above
+             * is outside this container and stays reachable.
+             */}
+            <div
+                className="keyboard-container"
+                ref={containerRef}
+                inert={!open}
+            >
                 <button
                     className="close-keyboard-button"
                     onClick={() => onOpenChange(false)}
