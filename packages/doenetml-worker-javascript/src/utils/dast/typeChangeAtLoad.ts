@@ -352,7 +352,20 @@ type Holding = {
      * up to").
      */
     fewer?: boolean;
+    /**
+     * Whether one of the items it holds is a `<group>` of several
+     * components (COLL-3), which an index picks whole: `$l[1]` of a
+     * `<list>` holding one is not one component.
+     */
+    groupItem?: boolean;
 };
+
+/**
+ * Tags that hold a fixed number of items, any of which an index picks
+ * (COLL-1): `$l[1]` is one of them, one component unless that item is a
+ * `<group>` of several (`groupItem`).
+ */
+const INDEX_PICKS_ITEM = new Set(["list", "sort", "shuffle"]);
 
 /** The composites that can hold any number of components. */
 const HOLD_ANY_NUMBER = new Set([
@@ -841,7 +854,18 @@ export function checkTypeChangesAtLoad({
             types,
             unknown,
             ...(fewer && { fewer: true }),
+            ...(holdings.some(isGroupOfSeveral) && { groupItem: true }),
         };
+    }
+
+    /** Whether `h` is, or holds as an item, a `<group>` of several. */
+    function isGroupOfSeveral(h: Holding) {
+        return (
+            Boolean(h.groupItem) ||
+            (h.notOneTag === "group" &&
+                h.notOne?.reason === "count" &&
+                h.notOne.count > 1)
+        );
     }
 
     /**
@@ -1636,11 +1660,11 @@ export function checkTypeChangesAtLoad({
         }
 
         if (HOLD_CHILDREN.has(componentType)) {
-            return asPartOf(
-                childrenHolding(children, "other", seen),
-                componentType,
-                "other",
-            );
+            const held = childrenHolding(children, "other", seen);
+            return {
+                ...asPartOf(held, componentType, "other"),
+                ...(isGroupOfSeveral(held) && { groupItem: true }),
+            };
         }
 
         // Any other composite, or a list the document makes, can hold any
@@ -2127,13 +2151,36 @@ export function checkTypeChangesAtLoad({
                     // list's first entry when `$x` is a group (`$g[1]`), an
                     // item (`$r[1][1]`), or a `<conditionalContent>` or a
                     // `<select>` holding it in a case or its one pick, which
-                    // an index reaches into (`$cc[1]`, D72)
+                    // an index reaches into (`$cc[1]`, D72); and of a
+                    // `<list>`, `<sort>` or `<shuffle>` of components
+                    // (`<atom>`s), whose index picks an item as a list of
+                    // values' does (COLL-1), unless an item is a `<group>`
+                    // of several, which the index picks whole (COLL-3), or
+                    // an item may not be what a `writtenType` is made from
+                    // (a `<text>` from a `<p>`), so `$l[1]` may be an error
+                    // too: each type held is checked, as which comes first
+                    // is not known here (a `<shuffle>` of a `<p>` and a
+                    // `<div>`)
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
                             (notOne.reason === "numToSelect" ||
                                 (notOne.reason === "anyNumber" &&
-                                    HOLD_ANY_NUMBER.has(tag)))) ||
+                                    HOLD_ANY_NUMBER.has(tag)) ||
+                                (notOne.reason === "count" &&
+                                    INDEX_PICKS_ITEM.has(tag) &&
+                                    !held.groupItem &&
+                                    [...held.types].every(
+                                        (type) =>
+                                            fixedTypeError(
+                                                {
+                                                    ...held,
+                                                    types: new Set([type]),
+                                                    notOne: undefined,
+                                                },
+                                                writtenType,
+                                            ) === undefined,
+                                    )))) ||
                         (notOne.reason === "count" &&
                             notOne.part === "entries" &&
                             (!direct ||
@@ -3407,6 +3454,19 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * Whether `copy` fills a list written `<list>` (`<list extend="$cc.x"/>`)
+     * with a name the branches declare with different tags, as
+     * `listTypesAtLoad.ts` found it (`branchTypesDiffer`; collections of
+     * items of one type match, the D74 amendment). The difference is then
+     * the reference's error (`doenet-e0094`, D74), as in
+     * `<list>$cc.x</list>`, not a list tag's mix of types (`doenet-e0066`),
+     * whose suggestion would be that same `<list>$cc.x</list>`.
+     */
+    function listBranchTypesDiffer(copy: SerializedComponent) {
+        return copy.doenetAttributes?.branchTypesDiffer === true;
+    }
+
+    /**
      * The type `copy`, a reference written as a tag, makes: its tag, or, for
      * one filling a list tag, the type of each entry of the list.
      */
@@ -3600,7 +3660,8 @@ export function checkTypeChangesAtLoad({
                 !declared.property &&
                 declared.reachedThrough &&
                 (isScalarTag(copy) ||
-                    copy.doenetAttributes?.forList !== undefined)
+                    (copy.doenetAttributes?.forList !== undefined &&
+                        !listBranchTypesDiffer(copy)))
             ) {
                 // Through an iteration or a copy (`$outer[1].cc.r`), which
                 // `decide` does not read: the types that differ are the
@@ -3630,13 +3691,15 @@ export function checkTypeChangesAtLoad({
                 declared.status === "types" &&
                 !declared.property &&
                 (isScalarTag(copy) ||
-                    copy.doenetAttributes?.forList !== undefined)
+                    (copy.doenetAttributes?.forList !== undefined &&
+                        !listBranchTypesDiffer(copy)))
             ) {
                 // Decided as for any composite holding types that differ
                 // (`doenet-e0066`, `decide`). A `<group>` tag holds whatever
                 // it is made from, which `decide` leaves be, so its type
                 // would change with the active branch: the difference is
-                // the error (`doenet-e0094`, below).
+                // the error (`doenet-e0094`, below). So is a `<list>` tag
+                // (`listBranchTypesDiffer`), as `<list>$cc.x</list>` is.
                 return false;
             }
             if (

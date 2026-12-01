@@ -28,10 +28,50 @@ loads:
 - otherwise, for text alone, math: `<list>1, 2, 3</list>{:dn}` is a list of
   maths.
 
-When an item is a reference whose type can't be read when the document loads,
-such as a name in a `<repeat>{:dn}` inside another (`$r[1].inner[1].a`), the
-list is a list of maths too, with a warning naming the reference. If the items
-are values, write `type` to say which.
+A reference to an input in a list is an item of the type of the input's
+value: `$ci` of a `<choiceInput>{:dn}` of text choices gives a text, and `$s`
+of a `<slider>{:dn}` a number (so beside a `<text>{:dn}` it is a mix of types,
+an error). An input written in a list, such as
+`<list><slider/> 3</list>{:dn}`, is an error: an input is shown where it is
+written, and is not a value. Write it outside the list with a name, and put a
+reference to it in the list: `<slider name="s"/>{:dn}` and
+`<list>$s 3</list>{:dn}`. The same holds for any tag that doesn't show its
+children: a typed list, a `<sort>{:dn}`, a `<shuffle>{:dn}`, a list operator
+such as `<tally>{:dn}`, a `<math>{:dn}` or `<text>{:dn}`, a `<point>{:dn}`, a
+row of a `<matrix>{:dn}`, and also a `<label>{:dn}`, `<title>{:dn}`,
+`<shortDescription>{:dn}`, or a `<choice>{:dn}` of an inline
+`<choiceInput>{:dn}`, also deeper inside one, in a
+`<group>{:dn}` or `<p>{:dn}` there. A list shows an item that is content, so a
+`<group>{:dn}` of several components or a `<p>{:dn}` in a list may hold an
+input; an input written as an item may not. A tag that shows its children,
+such as a `<p>{:dn}`, may hold an input, and so may a `<setup>{:dn}`, where
+`$s` is its value and `<slider extend="$s"/>{:dn}` shows it. A `copy` pastes
+its source as if written there, so `<group copy="$g"/>{:dn}` of a
+`<group>{:dn}` holding only an input is the same error in a list, as is one
+holding an input anywhere in a tag that doesn't show its children; a reference,
+`$g` or `<group extend="$g"/>{:dn}`, is the input's value there.
+
+When the type of an item can't be read when the document loads, the list is a
+list of maths too, with a warning. The item may be a reference, such as a
+name in a `<repeat>{:dn}` inside another (`$r[1].inner[1].a`): the warning
+names the reference and sits at it, or, for
+`<list extend="$r[1].inner[1].a"/>{:dn}`, at the `<list>{:dn}` tag. Or it may
+be a component whose items the load can't read, such as a
+`<collect>{:dn}` with no `componentType`: the warning then names "the items
+of" that component. If the items are values, write `type` to say which. There
+is no such warning for a reference to an entry of the list itself
+(`<list name="l">3 $l[1]</list>{:dn}`), or of another list being typed that
+reads this one: those lists take their types from their other items. Nor
+beside the warning of a reference to a property or an index that names nothing
+(`$x.nothere`), or the error of a name the cases of a
+`<conditionalContent>{:dn}` declare with different tags (`$cc.x`).
+
+Every list has a type, also when it is empty: `<list/>{:dn}`, with no `type`
+and no items, is a list of maths. An empty list adds no items to a list
+holding it, but its type counts as any item's does: `<list>$e <text>hi</text></list>{:dn}`
+of an empty `<list name="e"/>{:dn}` is a mix of types, an error, and
+`<list>$t</list>{:dn}` of an empty `<list name="t" type="text"/>{:dn}` is a
+list of texts.
 
 A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
 from: `<list extend="$P.xs"/>{:dn}` is a list of maths and
@@ -71,14 +111,22 @@ A list shows its items with commas between them, except content, which it
 shows one item after another. Every list takes `asList`, to choose otherwise:
 `asList="false"` shows the items one after another with no separator, as a
 `<group>{:dn}` does, and `asList` on a list of inline content, such as
-`<group>{:dn}`s, puts commas between its items.
+`<group>{:dn}`s, puts commas between its items. A text entry holding a comma,
+such as `<text>red, green</text>{:dn}`, is still one entry, but where the list
+shows it beside others it reads as more than one, so it gives an info naming
+the entry, for as long as the text holds a comma.
 
 A list given to a function, as in `$$f($l)`, gives its items as the
 function's arguments, as `<evaluate function="$f" input="$l"/>{:dn}` does: for
 `<list name="l">2 5</list>{:dn}`, `$$f($l)` is `$$f(2, 5)`. So does a
 property holding several values: `$$f($P.xs)` is `$$f(2, 5)` for a point
 `(2, 5)`. An entry (`$$f($l[1])`) is one argument, and a math is one value, so
-a `<math>{:dn}` holding a list is one argument too.
+a `<math>{:dn}` holding a list is one argument too. A list whose items aren't
+values a function takes, such as `<circle>{:dn}`s or `<p>{:dn}`s, gives a blank
+in its place, with a warning; a list of objects that stand in as maths, such as
+`<atom>{:dn}`s or `<point>{:dn}`s, gives their maths. A `<conditionalContent>{:dn}`
+stands for what it shows: `$$f($cc)` gives the items of a list shown, one
+value as one argument, and no arguments while nothing is shown.
 
 A list in brackets in a `<math>{:dn}` is its items written there:
 `<math>($l)</math>{:dn}` is a tuple of the items, `[$l]` an array and `{$l}`

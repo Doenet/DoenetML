@@ -79,6 +79,9 @@ single `<answer>{:dn}`. By default, each `<answer>{:dn}` has an equal weight of 
 ```
 
 For a multiple choice question, the `inline` attribute causes the choices to displayed using an inline format.
+It is read when the document loads, so write it as text (`inline`, `inline="true"` or `inline="false"`),
+not as a reference. The choices of an inline `<answer>{:dn}` are shown as text in its menu, so, as for an
+inline `<choiceInput>{:dn}`, they may not hold an input.
 
 
 

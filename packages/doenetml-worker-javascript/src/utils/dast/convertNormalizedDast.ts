@@ -63,7 +63,10 @@ import { checkChoiceErrorsAtLoad } from "./choiceErrorsAtLoad";
 import { checkRepeatNamesAtLoad } from "./repeatNamesAtLoad";
 import { checkChoiceParametersAtLoad } from "./choiceParametersAtLoad";
 import { checkChoiceFeasibilityAtLoad } from "./choiceFeasibilityAtLoad";
-import { checkReorderedItemsAtLoad } from "./reorderedItemsAtLoad";
+import {
+    checkReorderedItemsAtLoad,
+    inputsWrittenWhereNotShownAtLoad,
+} from "./reorderedItemsAtLoad";
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
@@ -957,6 +960,19 @@ export async function normalizedDastToSerializedComponents(
     //     nComponents,
     // );
 
+    // An input is shown where it is written, not a value, so one written as
+    // a child of a tag that doesn't show its children (a list, a `<sort>`,
+    // a `<tally>`, a `<math>`, a `<row>` of a `<matrix>`, …) is an error at
+    // load, in its place (`doenet-e0100`); a reference to it is its value
+    // (REF-1a). First, so that every pass reading items reads the error
+    // there, and nothing else.
+    diagnostics.push(
+        ...inputsWrittenWhereNotShownAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+        }),
+    );
+
     // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
     // it is made the typed list of that type, before anything reads it: the
     // sugar, which splits its text by its type, and the checks after it,
@@ -984,10 +1000,14 @@ export async function normalizedDastToSerializedComponents(
     // A property holding a list given to a function call (`$$f($P.xs)`)
     // gives its items as the arguments (D81). After the `<list>`s are
     // typed, which the types of properties read.
-    spreadListArgumentsAtLoad({
-        serializedComponents: expandedRoot,
-        componentInfoObjects,
-    });
+    // A list whose items a function doesn't take is a type mix there (D47).
+    diagnostics.push(
+        ...spreadListArgumentsAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+            sources: normalized_root.sources,
+        }),
+    );
 
     // An `<answer>`'s sugar decides from its awards' children whether it
     // needs an input, so an `<award copy>` is first given the children it
