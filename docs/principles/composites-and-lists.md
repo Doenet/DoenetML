@@ -62,7 +62,10 @@ The one deliberate exception is COMP-2: commas.
 ### COMP-2: a list-like composite separates its items with commas (Tier 1 for the defaults and `asList`, Tier 2 for nesting and whitespace)
 The items of `repeat`, `repeatForSequence`, `select`, `collect`, `sort`, `shuffle`, `sequence` and
 the value lists are separated by commas. That applies in text, on screen, and inside `<math>`.
-- `asList="false"` turns it off.
+- `asList="false"` turns it off. **It only changes how the list is shown, never what it is**
+  (D82, decided December 2026; TYPE-1): in a math, `(<sequence asList="false"/>)` is the tuple of
+  its items, as with commas, not their product; outside brackets a list is the same type mismatch
+  either way (D81).
 - `<group>` and `<module>` are not lists unless `asList`.
 - `conditionalContent` has no `asList` at all.
 

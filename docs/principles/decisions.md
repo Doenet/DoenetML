@@ -4080,7 +4080,10 @@ rules on #2457.
 (decided December 2026, found by #2733): `⟨$l⟩`, `\langle $l \rangle` and
 `\left\langle $l \right\rangle` are a vector of the items (math-expressions' `altvector`), and
 follow the round brackets' rules below: `⟨$l⟩` of one item is the item, of none `＿` with the
-info, and `⟨$l, 7⟩` of none is `7`, as `⟨7⟩` written out is.
+info, and `⟨$l, 7⟩` of none is `7`, as `⟨7⟩` written out is. **`asList` doesn't change it**
+(decided December 2026, found by #2733): `asList` only sets how a list is shown (TYPE-1; D46
+item 7 for `<group asList>`), so a list in brackets is its items as separate entries whatever
+its `asList`. `(<sequence asList="false"/>)` is the tuple `(1, 2, 3)`, not the product `1 2 3`.
 - **An empty list contributes no items:** `($l)` and `[$l]` are `＿` (there is no empty tuple),
   with an info that the list is empty; `{$l}` is `{}`; `($l, 7)` is `7` (`(7)` only groups one
   value); `{$l, 7}` is `{7}`.
