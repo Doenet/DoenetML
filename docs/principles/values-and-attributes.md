@@ -636,6 +636,11 @@ grid, variant names) is split the same way:
 - **only written text counts.** A comma in a reference's or component's value never chooses
   commas, and in an operator each reference is an operand of its own (`<sum>$a$b$c</sum>` adds
   three).
+- **Several angles in `<constrainToAngles>` or `<attractToAngles>`** are such a list (decided
+  December 2026, on review of #2733): `pi/4 3pi/4` and `0, pi/2, pi` are lists of angles, and
+  `$a $b` is two angles whether or not a list is beside it, not their product. A single angle
+  is written without spaces (`pi/4`) or as an `<angle>` or `<math>` child. (#2724 wrapped the
+  text in one `<math>`, which D81 makes an error with commas.)
 
 **Kept as is (D40; #2168):** whether a space separates a reference from text beside it changes
 the entries (`2$a` is one entry, `2 $a` two). The editor hints at it: `doenet-i0059`, a Hint in

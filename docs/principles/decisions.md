@@ -4194,7 +4194,12 @@ Issue: #2721.
    and `<list extend="$ml"/>` are that list shown again (COLL-4 flattens it; an extend is the same
    list, REF-2), so the new value goes to it, and its own rule decides the count: a list input or
    a list of its own pieces takes any count, a `<sequence>` snaps back. With anything beside it,
-   item 3 applies.
+   item 3 applies. **Also through a wrapper of one or a one-shown-thing** (decided December
+   2026): `<list>$cc</list>` of a `<conditionalContent>` showing one list, a one-pick `<select>`,
+   a shown case or a `<group>` holding one list stands for that list (D72, COLL-3), so the write
+   goes to the list shown now. When what is shown isn't one list, item 3 applies to it, or the
+   write snaps back. The type was fixed at load (D74 amendment), so only where the write lands
+   follows the case.
 8. **Past `maxNumber`, an edit snaps back** (decided December 2026, on review of #2733): typing
    four items into a list with `maxNumber="3"` keeps the old value, rather than keeping the first
    three or storing one the list doesn't show (item 6's "never half").
