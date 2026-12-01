@@ -553,7 +553,7 @@ describe("inputs written where they are not shown @group4", async () => {
         expect(await texts()).eqls(expected("5"));
     });
 
-    it("a reference brings an input to a tag reading its children as its value, of any input; a tag showing its children shows it", async () => {
+    it("a reference brings an input to a tag reading its children as its value, of each input with one value (not a choiceInput); a tag showing its children shows it", async () => {
         // `<text>$g</text>` is as `<text>$mi</text>` (REF-1a), for inputs
         // whose value a `<text>`, `<number>` or `<math>` takes only through
         // a value: a `<mathInput>`'s math in a `<text>`, a `<slider>`'s
