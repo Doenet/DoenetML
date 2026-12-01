@@ -130,7 +130,12 @@ ends. While the condition holds there is one of it. Done by #2444 (B33, closing 
 **Known violations:** `doenet-w0181`, past the end of a repeat that shrank, is still decided in
 `RefResolutionDependency` and reported only after a reload (#1499). Since #2495 a state-variable
 definition can return `conditionDiagnostics`, so the chart, counting and list-index call sites
-follow their values too.
+follow their values too. **Fixed by #2724** (part of #958): `<intersection>`'s `w0055` (more than
+two items) was made in `calculateReplacementChanges` and never withdrawn; it is now a condition
+diagnostic, decided again with the replacements, and its level follows DIAG-2 (an info when an
+item can come to be other content or comes from a composite whose count can change, a warning
+when the items are written). No other composite makes a diagnostic from a value of its own there.
+**Left:** the editor's `initialDiagnostics` are never decided again (#2729).
 
 Decided in D35.
 
@@ -174,6 +179,14 @@ reports nothing more. The error is reported once, at its cause (DIAG-4, #2449).
   cycles at load. **Left:** a cycle after an update or first reached after load still stops the
   document (D14, NAME-7, for the cells core);
 - a loop where no composite can be singled out still stops the document (#2425);
+- **fixed by #2724:** `<constrainToAngles>` and `<attractToAngles>` stopped the document at load
+  (never ported to the current core); they now work, with a `center` attribute for the old
+  `<point>` child (#1957). `<collaborateGroups>`, `<collaborateGroupSetup>`, the inputs'
+  `collaborateGroups` attribute and `<randomizedTextList>` are deleted, so they are `e0002`/`e0004`
+  and the rest loads (#1958, #1959). A math operator with a complex `<number>`
+  (`<sum><number>2+3i</number></sum>`) computes as it does for the same `<math>`s (#2207). **Left
+  (#2729):** whether to document the two angle constraints, angle constraints on a curve's
+  control vectors, and `°` in a math;
 - **fixed by #2574** (closing #2536): an unknown name in `variantsToInclude` or
   `variantsToExclude` is ignored with **`doenet-e0079`** at the attribute, and the document loads
   with the other names (every variant, if `variantsToInclude` names none). A name past the unique

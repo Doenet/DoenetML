@@ -3600,7 +3600,10 @@ each following the recommendation except where noted:
     attribute, and a declared number left empty is `e0072` (COMP-13).
 
 **Done so far:** decisions 2 and 15 by #2671 (with #1874, #1873, #2097, #1853, #1279, #1565 from
-the sweep); decision 14 by #2634 (closing #2630 and #388).
+the sweep); decision 14 by #2634 (closing #2630 and #388); decision 3 by #2725 (closing #1910,
+#1911, #1858, #1857): a `{…}` after a reference is text, so `$x{z}` shows `7{z}`, and the v0.6
+upgrade still turns the braces into the element form. Also from the sweep, by #2724: #1958,
+#1959 (the `<randomizedTextList>` deletion), #2207, and #1957's load failure (DIAG-5).
 
 Also from the sweep: 34 issues were closed as fixed, superseded or duplicates (with #2156, answered
 by D65 decision 7), and the rest still broken were scheduled in #2509 (PRs 51–60) under rules
