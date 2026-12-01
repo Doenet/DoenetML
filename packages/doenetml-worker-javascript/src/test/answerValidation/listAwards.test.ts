@@ -21,7 +21,8 @@ vi.mock("hyperformula");
  *
  * Every credit here is the one `main` gave the same answer before D81, when
  * the award was a math holding a list and the input a plain `<mathInput>`
- * (checked against `main`'s worker for each row).
+ * (checked against `main`'s worker for each row, but the `<mathInput list>`
+ * written, which `main` doesn't have: it gives what the added one gives).
  */
 describe("List awards @group2", async () => {
     async function load(doenetML: string, initialState?: any) {
@@ -405,6 +406,7 @@ describe("List awards @group2", async () => {
             "<answer>f(1,2)</answer>",
             "<list name='l'>1 2</list><answer>$l[2]</answer>",
             "<math name='m'>(1,2)</math><answer>$m</answer>",
+            "<answer><select type='math'>1 2</select></answer>",
             "<answer>[1,2)</answer>",
             "<answer>((1,2),(3,4))</answer>",
             "<answer>{1,2}</answer>",
@@ -422,6 +424,9 @@ describe("List awards @group2", async () => {
 
     it("a comma outside brackets, also in LaTeX, and in a repeat, is a list", async () => {
         for (const doenetML of [
+            // a chooser of several, as a collection
+            "<answer><select numToSelect='2' type='math'>1 2 3</select></answer>",
+            "<answer><selectFromSequence numToSelect='2' to='5'/></answer>",
             "<answer>f(1,2), 3</answer>",
             "<answer>((1,2),3), 4</answer>",
             "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
@@ -530,5 +535,15 @@ describe("List awards @group2", async () => {
         // the input written decides (D55): a plain one refuses the list
         expect((await enter("1,2", 0)).creditAchieved).eq(0);
         expect((await enter("1,2", 1)).creditAchieved).eq(1);
+    });
+
+    it("a list of another type than math gets doenet-w0205, not w0221", async () => {
+        const { codes } = await load(`
+    <answer><mathInput/><award><textList>a b</textList></award></answer>
+    <answer><mathInput/><award><numberList>1 2</numberList></award></answer>
+    `);
+        // a `<textList>`: w0205 (it can never earn credit); a `<numberList>`:
+        // w0221
+        expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
     });
 });

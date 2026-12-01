@@ -718,9 +718,9 @@ export default class Answer extends InlineComponent {
             // a list of maths or numbers compared: the input added takes a
             // list (`<mathInput list>`, D81 items 3 and 4), as a plain one
             // takes one value. Decided at load for the answer's content and
-            // awards as written (`_listAnswer`, `answerTypesAtLoad.ts`); a
-            // `<mathList>` or `<numberList>` is also read here, for an
-            // `<answer copy>`'s.
+            // awards as written (`_listAnswer`, `answerTypesAtLoad.ts`, which
+            // an `<answer copy>` copies); a `<mathList>` or `<numberList>`
+            // the sugar sees is still read here, as before.
             let foundMathList = Boolean(componentAttributes._listAnswer?.value);
             const isMathList = (component) =>
                 ["mathList", "numberList"].some((tag) =>

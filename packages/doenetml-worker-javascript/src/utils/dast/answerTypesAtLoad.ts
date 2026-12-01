@@ -898,8 +898,17 @@ export function decideAnswerTypesAtLoad({
                 inherits(comparedWith.tag, "mathInput")
             ) {
                 // A list compared with an input that takes one value, which
-                // refuses a list entered (D81 item 3).
-                for (const { at } of listContents) {
+                // refuses a list entered (D81 item 3). A list of another
+                // type (`<textList>`) can never earn credit there, which
+                // `doenet-w0205` says, so `list` would not help.
+                for (const { at, content } of listContents) {
+                    if (
+                        typedContent(content).some(
+                            ({ type }) => type !== "math",
+                        )
+                    ) {
+                        continue;
+                    }
                     diagnostics.push({
                         ...codedDiagnostic({
                             type: "warning",
