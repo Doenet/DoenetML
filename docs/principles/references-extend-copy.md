@@ -675,7 +675,10 @@ meaning, so it is `e0100` too. **Not in a `<choice>` of an inline `<choiceInput>
 in a choice, so it is `e0100` there. A choice of a choice input that is not inline (radio
 buttons or checkboxes) shows its content and may hold an input
 (`<choiceInput><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>`,
-pinned in `test-cypress/…/tagSpecific/choiceinput.cy.js`). **Allowed in a `<caption>` or a
+pinned in `test-cypress/…/tagSpecific/choiceinput.cy.js`). `inline` is a `<boolean>` attribute today, so it can come
+from a value (`inline="$b"`); then the error can't be decided at load (DIAG-7). **Open:** make
+`inline` a literal decided at load, or give a warning when it becomes inline while a choice holds
+an input. **Allowed in a `<caption>` or a
 `<description>`:** they can hold long rendered content, paragraphs included, where an author may
 want an input; there is no reason to refuse it unless it causes a problem. **Allowed in a `<setup>`**
 (decided): a `<setup>` neither shows nor reads its children; it defines components to be
