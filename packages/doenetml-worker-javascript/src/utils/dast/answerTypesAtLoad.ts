@@ -58,6 +58,11 @@ import { unwrapSource } from "./convertNormalizedDast";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { answerContentType } from "../answerContentType";
 import { allComponents } from "./copiedAwards";
+import { listReferenceReader } from "./listArgumentsAtLoad";
+import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
+import { hasCommaOutsideBrackets } from "./listsInMathAtLoad";
+import { LIST_INPUT } from "./listInputsAtLoad";
+import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 
 /** The types an award compares its content as. */
 type AnswerType = "math" | "text" | "boolean";
@@ -135,6 +140,14 @@ export function decideAnswerTypesAtLoad({
     });
     const { responseRead, tagOfComponent, inputsForAnswer } =
         propertyTypeReader({ componentInfoObjects, referents });
+
+    const { namesList } = listReferenceReader({
+        componentInfoObjects,
+        referents,
+    });
+    const componentAt = (idx: number) =>
+        referents.componentsByIdx.get(idx) ??
+        referents.copiesByCreatedIdx.get(idx);
 
     function inherits(componentType: string, base: string) {
         return componentInfoObjects.isInheritedComponentType({
@@ -462,6 +475,100 @@ export function decideAnswerTypesAtLoad({
         return typeof child === "string" && child.trim() === "";
     }
 
+    /**
+     * Whether `c`, the one component of an award's content, is a list (D81
+     * items 2 and 4, Doenet/DoenetML#2710), by what is written (TYPE-1,
+     * COLL-1): a collection written as a tag (a `<list>` or typed list, a
+     * `<sequence>`, a `<collect>`, a chooser of several, …), or a reference
+     * to one, to a property of several values (`$P.xs`) or to a `<mathInput
+     * list>` (`namesList`); whatever its count. An index (`$l[1]`) is one
+     * value.
+     *
+     * Also a `<math>` written with a comma outside brackets
+     * (`<math>1, 2</math>`), or a bare reference to one: a math holding a
+     * list, which compared as a list before D81 (#2709 item 1 makes it an
+     * error, suggesting a `<list>`).
+     */
+    function isListComponent(c: SerializedComponent): boolean {
+        if (c.componentType === "_copy") {
+            const ref: any = c.extending
+                ? unwrapSource(c.extending as any)
+                : undefined;
+            if (
+                (ref?.unresolvedPath ?? []).some(
+                    (part: any) => (part.index?.length ?? 0) > 0,
+                )
+            ) {
+                return false;
+            }
+            if (isBareReference(c)) {
+                if (namesList(c, false)) {
+                    return true;
+                }
+                const source = sourceOf(c);
+                return source !== undefined && isMathWithComma(source);
+            }
+        }
+        return (
+            collectionTagAsWritten(c, componentAt, componentInfoObjects) !==
+                undefined || isMathWithComma(c)
+        );
+    }
+
+    /** A `<math>` written with a comma outside brackets (see above). */
+    function isMathWithComma(c: SerializedComponent) {
+        if (c.componentType !== "math") {
+            return false;
+        }
+        const format = attributeOf(c, "format");
+        const latex =
+            format !== undefined &&
+            literalText(format)?.trim().toLowerCase() === "latex";
+        return hasCommaOutsideBrackets(c.children ?? [], latex);
+    }
+
+    /**
+     * Whether the content of an award (or the answer's own content, which
+     * its sugar wraps in one) is a list of maths: text with a comma outside
+     * brackets (`1, 2`, `x=1, y=2`, `$a, $b`), or one component that is a
+     * list (`isListComponent`).
+     */
+    function isListContent(content: (SerializedComponent | string)[]) {
+        // a collection is itself a composite, so it is read before what a
+        // `<group>` holds is
+        const written = content.filter((c) => !isBlank(c));
+        if (
+            written.length === 1 &&
+            typeof written[0] === "object" &&
+            isListComponent(written[0])
+        ) {
+            return true;
+        }
+        const expanded = expandComposites(written).filter((c) => !isBlank(c));
+        if (expanded.some((c) => typeof c === "string")) {
+            return hasCommaOutsideBrackets(expanded);
+        }
+        return (
+            expanded.length === 1 &&
+            isListComponent(expanded[0] as SerializedComponent)
+        );
+    }
+
+    /**
+     * `content` with each composite written in it replaced by what it
+     * expands to (COMP-1), so that content inside a `<group>` is
+     * compared as if written in its place (#2657 item 8).
+     */
+    function expandComposites(
+        content: (SerializedComponent | string)[],
+    ): (SerializedComponent | string)[] {
+        return content.flatMap((c) =>
+            typeof c === "object" && isWrittenComposite(c)
+                ? contentOfComposite(c).filter((x) => !isBlank(x))
+                : [c],
+        );
+    }
+
     for (const answer of answers) {
         diagnostics.push(...labelTheAnswersInput(answer));
 
@@ -616,21 +723,6 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        /**
-         * `content` with each composite written in it replaced by what it
-         * expands to (COMP-1), so that content inside a `<group>` is
-         * compared as if written in its place (#2657 item 8).
-         */
-        function expandComposites(
-            content: (SerializedComponent | string)[],
-        ): (SerializedComponent | string)[] {
-            return content.flatMap((c) =>
-                typeof c === "object" && isWrittenComposite(c)
-                    ? contentOfComposite(c).filter((x) => !isBlank(x))
-                    : [c],
-            );
-        }
-
         /** The type each typed component of `content` is compared as. */
         function typedContent(content: (SerializedComponent | string)[]) {
             const typed: {
@@ -755,6 +847,67 @@ export function decideAnswerTypesAtLoad({
             if (comparedContents.length > 0 && sugarAddsInput()) {
                 const type = decided ?? "math";
                 comparedWith = { tag: ADDED_INPUT[type], type };
+            }
+        }
+
+        // D81 item 4 (Doenet/DoenetML#2710): an answer whose content is a
+        // list of maths compares a list, decided here from what is written
+        // (TYPE-1), whatever the list's count. The input its sugar adds is a
+        // `<mathInput list>` (the answer's type follows it, D55), and each
+        // award reads plain text with a comma outside brackets as a
+        // `<mathList>` (`Award.js`): `_listAnswer`, on the answer and on
+        // each award that isn't its child as written.
+        const listContents = comparedContents.filter(({ content }) =>
+            isListContent(content),
+        );
+        if (
+            listContents.length > 0 &&
+            comparedWith !== undefined &&
+            comparedWith.type === "math"
+        ) {
+            if (inputs.length === 0) {
+                const listAnswer = {
+                    type: "primitive",
+                    name: "_listAnswer",
+                    primitive: { type: "boolean", value: true },
+                } as SerializedAttribute;
+                answer.attributes = {
+                    ...answer.attributes,
+                    _listAnswer: listAnswer,
+                };
+                for (const award of awards) {
+                    if (
+                        award.componentType === "award" &&
+                        (answer.children ?? []).includes(award)
+                    ) {
+                        continue;
+                    }
+                    award.attributes = {
+                        ...award.attributes,
+                        _listAnswer: listAnswer,
+                    };
+                }
+            } else if (
+                inputs.length === 1 &&
+                inherits(comparedWith.tag, "mathInput") &&
+                !inherits(comparedWith.tag, LIST_INPUT) &&
+                !inherits(inputs[0].componentType, LIST_INPUT)
+            ) {
+                // A list compared with an input that takes one value, which
+                // refuses a list entered (D81 item 3).
+                for (const { at } of listContents) {
+                    diagnostics.push({
+                        ...codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0221",
+                            args: {
+                                ownContent: at === answer ? "true" : "false",
+                            },
+                        }),
+                        position: at.position,
+                        sourceDoc: at.sourceDoc,
+                    });
+                }
             }
         }
 

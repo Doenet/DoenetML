@@ -67,6 +67,35 @@ const OPENING = new Set(["(", "[", "{", "⟨"]);
 const CLOSING = new Set([")", "]", "}", "⟩"]);
 
 /**
+ * Whether `content`, the children of a math or of an award as written, has
+ * a comma outside every bracket (`1, 2`, `x=1, y=2`, `(1,2), 3`; not
+ * `(1, 2)`, `[1, 2)` or `f(1, 2)`): what reads as several values, a list
+ * (D81). A component counts as one piece; `latex` reads the text as LaTeX
+ * (`piecesOf`).
+ */
+export function hasCommaOutsideBrackets(
+    content: readonly (SerializedComponent | string)[],
+    latex = false,
+): boolean {
+    let depth = 0;
+    for (const child of content) {
+        if (typeof child !== "string") {
+            continue;
+        }
+        for (const piece of piecesOf(child, latex)) {
+            if (OPENING.has(piece)) {
+                depth++;
+            } else if (CLOSING.has(piece)) {
+                depth = Math.max(0, depth - 1);
+            } else if (piece === "," && depth === 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/**
  * Find each list in a `<math>` among `serializedComponents` outside brackets
  * (see above), warn, and make it a blank.
  */
