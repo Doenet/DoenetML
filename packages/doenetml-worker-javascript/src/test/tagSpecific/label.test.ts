@@ -760,8 +760,8 @@ describe("Label tag tests @group2", async () => {
             <p><label name="variable_style" styleNumber="$sn">three: <m>x^4</m></label> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
         
             <graph>
-              $no_style{anchor="(1,2)"}
-              $fixed_style{anchor="(3,4)"}
+              $no_style
+              $fixed_style
               $variable_style
             </graph>
         

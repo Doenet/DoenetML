@@ -1,5 +1,5 @@
-import { quote, toXml } from "../dast-to-xml/dast-util-to-xml";
-import { Attr, Path, FunctionMacro, Macro, Text, PathPart } from "./types";
+import { toXml } from "../dast-to-xml/dast-util-to-xml";
+import { Path, FunctionMacro, Macro, Text, PathPart } from "./types";
 
 type Node = Macro | FunctionMacro | Text;
 
@@ -52,13 +52,7 @@ export function macroToString(node: Node | Node[]): string {
  * Convert a macro to a string, but do not wrap it in parens or add a `$` prefix.
  */
 function unwrappedMacroToString(macro: Macro): string {
-    const path = macroPathToString(macro.path);
-    const attrs = Object.values(macro.attributes || {})
-        .map(attrToString)
-        .join(" ");
-    let attrsStr = attrs.length > 0 ? `{${attrs}}` : "";
-    let propAccess = "";
-    return path + attrsStr + propAccess;
+    return macroPathToString(macro.path);
 }
 
 function macroPathToString(path: Path): string {
@@ -70,15 +64,6 @@ function macroPathPartToString(pathPart: PathPart): string {
         pathPart.name +
         pathPart.index.map((part) => `[${macroToString(part.value)}]`).join("")
     );
-}
-
-function attrToString(attr: Attr): string {
-    const name = attr.name;
-    if (attr.children.length === 0) {
-        return name;
-    }
-    const value = attr.children.map(macroToString).join("");
-    return `${name}=${quote(value)}`;
 }
 
 function macroNeedsParens(macro: Macro | FunctionMacro): boolean {

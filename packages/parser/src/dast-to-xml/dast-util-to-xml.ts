@@ -262,6 +262,10 @@ function unwrappedMacroToString(
     options: PrintOptions,
 ): string {
     const path = macroPathToString(nodes.path, options);
+    // A reference written in v0.7 never has attributes: the grammar takes no
+    // `{…}` block (D66 decision 3). The v0.6 upgrade does build such nodes
+    // while it works, though, and prints them with `doNotUpgradeAttributeSyntax`,
+    // so they are printed rather than dropped.
     let attrsStr = "";
     if (nodes.type === "macro") {
         const attrs = Object.values(nodes.attributes || {})
@@ -269,8 +273,7 @@ function unwrappedMacroToString(
             .join(" ");
         attrsStr = attrs.length > 0 ? `{${attrs}}` : "";
     }
-    let propAccess = "";
-    return path + attrsStr + propAccess;
+    return path + attrsStr;
 }
 
 function macroPathToString(
@@ -314,27 +317,30 @@ function macroNeedsParens(macro: DastMacro | DastFunctionMacro): boolean {
  *
  * A name runs on through `[a-zA-Z0-9_]`, so `$x` printed directly before the text
  * `_0` re-parses as one reference named `x_0`. Beyond that, a reference whose path is
- * still open takes an index, a property access or a brace block written against it:
- * `$(x)[1]` is a reference followed by the literal text `[1]`, while a bare `$x[1]` is
- * a reference *with an index*, resolving to something else entirely.
+ * still open takes an index or a property access written against it (and, in v0.6
+ * only, a brace block): `$(x)[1]` is a reference followed by the literal text `[1]`,
+ * while a bare `$x[1]` is a reference *with an index*, resolving to something else
+ * entirely.
  *
  * Which of those the grammar would actually claim is a question only the grammar can
  * answer, so `parseMacroTail` — the entry point `gobblePropIndices` uses to pick a
  * reference's path up again — answers it. That keeps the rule from wrapping text a
  * path could not have taken: `$x.5` stays bare, because a path part's name cannot
- * start with a digit, and so does `$x{fixed=` from a brace block whose value was
- * written without quotes, which is not a brace block at all.
+ * start with a digit. A v0.6 reference checks for a brace block with
+ * `V06_BRACE_BLOCK`, a pattern following v0.6's `PropAttrs`, since only v0.6 has
+ * one: `$x{fixed=`, whose value was written without quotes, is not a brace block
+ * there either and stays bare.
  *
  * A leading `[` is the one case `parseMacroTail` cannot see, because an index holding
  * an element is split across siblings and all it is given is the `[`.
  *
  * "Still open" is readable straight off the printed form, and it lines up with the
- * three reasons `whatClosedThePath` gives in `gobble-prop-indices.ts`: a printed
- * reference ending in `)` was parenthesized or carried an argument list, and one
- * ending in `}` carried a brace block. Both are closed, which is why `$x{z}[5]` and
- * `$$f(1)[2]` need no parentheses to keep their trailing text literal. One ending in
- * `]` is *not* closed — an index hangs off a path part, so `$a[1][2]` and `$a[1].y`
- * re-parse as a single reference.
+ * reasons `whatClosedThePath` gives in `gobble-prop-indices.ts`: a printed reference
+ * ending in `)` was parenthesized or carried an argument list, and is closed, which
+ * is why `$(x)[5]` and `$$f(1)[2]` need no more parentheses to keep their trailing
+ * text literal. So is a v0.6 reference ending in `}`, which carried a brace block.
+ * One ending in `]` is *not* closed — an index hangs off a path part, so `$a[1][2]`
+ * and `$a[1].y` re-parse as a single reference.
  */
 export function referenceWouldAbsorb(
     printed: string,
@@ -383,37 +389,63 @@ export function referenceWouldAbsorb(
     if (following.startsWith("[")) {
         return true;
     }
-    // A path continues with `.`, `[` or `{` and with nothing else, so anything
-    // else is settled without asking the grammar. Worth the line: `following`
-    // is however much prose comes after the reference, and `MacroTail` captures
-    // all of it as its remainder.
-    if (!following.startsWith(".") && !following.startsWith("{")) {
-        return false;
-    }
-    // The two grammars disagree about names, and `parseMacroTail` only speaks
-    // v0.7. v0.6's `ScopedIdent` is `[a-zA-Z0-9_-]+`, taking a leading digit and
-    // a hyphen where v0.7's `SimpleIdent` takes neither — so `$(x).3-b` is a
+    // The two grammars disagree about what continues a path, and
+    // `parseMacroTail` only speaks v0.7.
+    //
+    // v0.6's `ScopedIdent` is `[a-zA-Z0-9_-]+`, taking a leading digit and a
+    // hyphen where v0.7's `SimpleIdent` takes neither — so `$(x).3-b` is a
     // closed reference and the literal text `.3-b` in a v0.6 document, while a
     // bare `$x.3-b` re-parses as a prop access. Asking only the v0.7 grammar
     // drops the parentheses and changes the tree, and says nothing about it,
     // because v0.7 would not have claimed `.3-b` either.
-    if (reference?.version === "0.6" && /^\.[a-zA-Z0-9_-]/.test(following)) {
-        return true;
+    //
+    // And only v0.6 reads a brace block after a reference: `$x{z}` there carries
+    // `{z}` as attributes, while `$(x){z}` does not, so the parentheses are
+    // load-bearing. v0.6's `FunctionMacro` wraps a macro that takes them too, so
+    // `$$f{z}` and `$$(f){z}` differ in the same way. v0.7 has no brace block
+    // (D66 decision 3), so for it a `{` is ordinary text.
+    if (reference?.version === "0.6") {
+        if (/^\.[a-zA-Z0-9_-]/.test(following)) {
+            return true;
+        }
+        if (following.startsWith("{")) {
+            return v06ReferenceTakesBraces(following);
+        }
     }
-    // `parseMacroTail` reads a path, and a v0.7 path can carry a brace block —
-    // but a *function* reference cannot. `FunctionMacro` is `"$$" SimplePath
-    // FunctionInput?` with no `PropAttrs`, so `$$f{z}` and `$$(f){z}` have the
-    // same tree and the parentheses would be noise. v0.6 is the other way
-    // round: there the wrapped macro does take attributes, so `$$f{z}` carries
-    // `{z}` as one and `$$(f){z}` does not, and the parentheses are load-bearing.
-    if (
-        reference?.type === "function" &&
-        reference.version !== "0.6" &&
-        following.startsWith("{")
-    ) {
+    // A path continues with `.` or `[` and with nothing else, so anything else
+    // is settled without asking the grammar. Worth the line: `following` is
+    // however much prose comes after the reference, and `MacroTail` captures
+    // all of it as its remainder.
+    if (!following.startsWith(".")) {
         return false;
     }
     return parseMacroTail(following).remainder !== following;
+}
+
+/**
+ * v0.6's `PropAttrs` rule, `"{" _? (Attr _?)* "}"`, as a pattern anchored at the
+ * start of the text: attribute names of `[a-zA-Z0-9_:-]`, each with an optional
+ * `=` and a quoted value. `$x{fixed=` is not a brace block, and neither is one
+ * whose contents are not attributes.
+ *
+ * A pattern rather than the v0.6 macro parser, which would otherwise be bundled
+ * into this package's main entry — the language server, the editor and the
+ * viewer — for the sake of the upgrade alone. It differs from the grammar only
+ * where a quoted value holds a reference that holds a quote of its own
+ * (`{a="$(y{b="c"})"}`), and `following` is only ever the next text node, which
+ * stops at the first reference anyway.
+ */
+const V06_BRACE_BLOCK =
+    /^\{[ \t\r\n]*(?:[a-zA-Z0-9_:-]+(?:[ \t\r\n]*=[ \t\r\n]*(?:"[^"]*"|'[^']*'))?[ \t\r\n]*)*\}/;
+
+/**
+ * Whether the v0.6 grammar reads the brace block at the start of `following` as
+ * the attributes of a reference written directly before it. A v0.6 function
+ * reference wraps a macro that takes the same block, so both kinds ask the same
+ * question.
+ */
+function v06ReferenceTakesBraces(following: string): boolean {
+    return V06_BRACE_BLOCK.test(following);
 }
 
 /**
