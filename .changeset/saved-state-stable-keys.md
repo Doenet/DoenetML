@@ -13,6 +13,6 @@ Saved state is keyed by each component's `stateId`, which for most components wa
 
 Any element with two or more attributes that become components could have its saved values swapped this way. The values could simply appear in the wrong place, as with the point, but a value could also land on a component of a different type, and then the activity failed to load with an error: a dragged `<rectangle filled vertices="...">` in a `<repeat>` could have a vertex coordinate restored onto the list that holds that vertex's coordinates.
 
-Reader state already saved under the old identifiers is not migrated, and is not reinterpreted either: state saved by 0.7 carries no 0.8 format version, so it is discarded with a notice when it is loaded rather than restored onto the wrong components.
+Reader state already saved under the old identifiers is not migrated, and is not reinterpreted either: state saved by 0.7 carries no 0.8 format version, so it is discarded when it is loaded rather than restored onto the wrong components. When the host hands it back, the reader is told so beside the document; a copy cached in the browser is dropped without a notice.
 
 Closes #1944.
