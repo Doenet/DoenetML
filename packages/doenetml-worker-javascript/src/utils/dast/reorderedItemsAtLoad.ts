@@ -41,7 +41,7 @@
  * what is written (`propertyTypesAtLoad.ts`, TYPE, D45), and left out when
  * what is written doesn't decide it. An input written as an item is an
  * error, made so before any of this is read
- * (`inputsWrittenInCollectionsAtLoad`, `doenet-e0100`), and an error adds
+ * (`inputsWrittenWhereNotShownAtLoad`, `doenet-e0100`), and an error adds
  * no type and nothing more. A `<sort>` or
  * `<shuffle>` that is an error is marked
  * (`doenetAttributes.reorderErrorAtLoad`), is not made a list
@@ -223,8 +223,9 @@ function forChildren(
 }
 
 /**
- * The inputs written as items of a collection holding `children` (a
- * `<list>`, a typed list, a `<sort>` or a `<shuffle>`):
+ * The inputs written as items of a `<list>`, `<sort>` or `<shuffle>`
+ * holding `children` (`inputsWrittenWhereNotShownAtLoad`, which also asks
+ * it whether one component is an input):
  * each written there (`<slider/>`, or `<slider extend="$s"/>`, which is an
  * input too), or as the one component of a wrapper that is an item there (a
  * `<group>`, an iteration, a pick or a case, which stands for it, COLL-3).
@@ -302,22 +303,94 @@ export function inputsWrittenAsItems(
 }
 
 /**
- * An input written as an item of a collection is an error at load
- * (`doenet-e0100`, D46 amended): an input is shown where it is written, not
- * a value; a reference to it (`$s`) is its value (REF-1a). The collections
- * are a `<list>` (with or without `type`), a typed list (`<mathList>`, …),
- * a `<sort>` and a `<shuffle>`, which hold their items (not
- * the operators on a list, `<sortIndices>`, `<tally>`, `<argMin>`, …, which
- * compute from what they hold, and read an input as its value). (A
- * repeat's `for` is an attribute, where a tag is text, `<mathInput/>`, so
- * no input can be written there.) What is an item is read as
- * the item reader reads it (`inputsWrittenAsItems`). The error is at the
- * input, which becomes it (an `_error`), so every pass after it, and the
- * run time, read nothing else there: no type, and no other diagnostic (a
- * list holding it is that error as the document runs, `itemsOf`). Runs
+ * The wrappers (COLL-3): a `<group>`, a `<module>`, a `<repeat>` or
+ * `<repeatForSequence>` (its template), a `<select>` (its options) and a
+ * `<conditionalContent>` (its cases), which hold what is written in them
+ * for what holds them, where it is shown or not. Also the containers the
+ * parser's sugar adds before this pass, which hold what the author wrote
+ * for the tag holding them: the `_postponeRenderContainer` of a
+ * `<solution>`, `<givenAnswer>` (a pretzel's `<answer>`), and an `<aside>`
+ * or `<proof>` with `postponeRendering`, and the `_pretzelArranger` of a
+ * `<pretzel>`.
+ */
+const WRAPPERS = new Set([
+    "group",
+    "module",
+    "_postponeRenderContainer",
+    "_pretzelArranger",
+    "repeat",
+    "repeatForSequence",
+    "_repeatSetup",
+    "select",
+    "option",
+    "conditionalContent",
+    "case",
+    "else",
+]);
+
+/**
+ * The tags that name something in a few words, which show their children
+ * but may not hold an input (REF-1a), with the tags built on them.
+ */
+const NAMES = ["label", "title", "shortDescription"];
+
+/**
+ * The collections that show their items (D46 part 1 item 12): an item
+ * that is content, a `<p>` or a wrapper of several, is shown there, so an
+ * input in it is no error (REF-1a, 98b44b0); only an input written as an
+ * item, or as a wrapper's one component, is, since it would stand for a
+ * value.
+ */
+const SHOWS_ITEMS = new Set(["list", "sort", "shuffle"]);
+
+/**
+ * An input written as a child of a tag that does not show its children is
+ * an error at load (`doenet-e0100`, D46 amended): an input is shown where it
+ * is written, not a value, and there it can't be shown; a reference to it
+ * (`$s`) is its value (REF-1a). A tag shows its children when its class
+ * renders them (`renderChildren`): a `<p>`, a `<div>`, a section, an
+ * `<li>`, a `<label>`, a `<feedback>`, an `<answer>`, a `<graph>`, an
+ * input, and the like (also a `<caption>` and a `<description>`, which
+ * may hold long content). Some that show their children may not hold an
+ * input all the same (REF-1a): a `<label>`, `<title>` or
+ * `<shortDescription>` (`NAMES`) names something, often an input, in a few
+ * words, so an input in one has no meaning; a `<ref>`'s children are the
+ * text of its link, clicked as a whole, so an input there can't be used;
+ * and a `<choice>` of an inline `<choiceInput>` (or inline `<answer>`) is
+ * shown as text in its menu (a choice of a `<choiceInput>` shown as a list
+ * of choices shows an input, and may hold one, `inlineChoiceInput`). The
+ * others are an error to write an input in: a
+ * `<list>` (with or without `type`), a typed list (`<mathList>`, …), a
+ * `<sort>` or `<shuffle>`, a list operator (`<tally>`, `<sortIndices>`,
+ * `<argMin>`, `<indexOf>`, …), a `<math>`, a `<text>`, a `<point>`, a
+ * `<sum>`, a `<row>` or `<column>` of a `<matrix>` (which the matrix's
+ * sugar makes a `matrixRow` or `matrixColumn`, not the `<row>` of a
+ * `<tabular>`), and so on. A `<setup>` shows nothing, but it is where a
+ * named input is defined for its references, so an input there is no
+ * error.
+ *
+ * This holds at any depth (REF-1a, 98b44b0): an input is the error when
+ * any tag around it, up to a `<setup>`, may not hold one, the nearest
+ * named, so `<tally><group><mathInput/> <math>4</math></group></tally>`
+ * and `<math><p><mathInput/></p></math>` are the error, and
+ * `<p><group><mathInput/></group></p>` is not. A wrapper (`WRAPPERS`)
+ * is not such a tag, nor a tag that shows its children. A `<list>`,
+ * `<sort>` or `<shuffle>` shows its items (`SHOWS_ITEMS`), so there only
+ * an input written as an item, or as the one component of a wrapper that
+ * is an item, as the item reader reads items (`inputsWrittenAsItems`), is
+ * the error; a wrapper of several or a `<p>` there is content, shown.
+ * An input in an attribute (as the `<answer>` sugar makes one) is not
+ * written as a child, and is not read here. A tag the document doesn't
+ * know (its own error, `doenet-e0002`) is not read as holding anything:
+ * an input in it is read for the tag around it.
+ *
+ * The error is at the input, which becomes it (an `_error`), so every pass
+ * after it, and the run time, read nothing else there: no type, and no
+ * other diagnostic (the tag holding it is that error as the document runs,
+ * as a component that can't show an error becomes its child's). Runs
  * first among the passes reading items (before `decideListTypesAtLoad`).
  */
-export function inputsWrittenInCollectionsAtLoad({
+export function inputsWrittenWhereNotShownAtLoad({
     serializedComponents,
     componentInfoObjects,
 }: {
@@ -326,18 +399,30 @@ export function inputsWrittenInCollectionsAtLoad({
 }) {
     const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
     const visited = new Set<SerializedComponent>();
+    /** The nearest non-wrapper holder of each component visited. */
+    const parentOf = new Map<
+        SerializedComponent,
+        { holder?: string; holderComponent?: SerializedComponent }
+    >();
+    const allClasses = componentInfoObjects.allComponentClasses as Record<
+        string,
+        any
+    >;
+    type Reason = "names" | "choice" | "link" | "notShown";
     function report(
-        children: (SerializedComponent | string)[],
-        collection: string,
+        inputs: { input: SerializedComponent; tag: string }[],
+        tag: string,
+        reason: Reason,
     ) {
-        for (const { input, tag } of inputsWrittenAsItems(
-            children,
-            componentInfoObjects,
-        )) {
+        for (const { input, tag: inputTag } of inputs) {
             const diagnostic = codedDiagnostic({
                 type: "error",
                 code: "doenet-e0100",
-                args: { input: tag, collection },
+                args: {
+                    input: inputTag,
+                    tag,
+                    reason,
+                },
                 position: input.position,
                 sourceDoc: input.sourceDoc,
             });
@@ -352,20 +437,219 @@ export function inputsWrittenInCollectionsAtLoad({
             delete error.variants;
         }
     }
-    function visit(components: (SerializedComponent | string)[]) {
+    /**
+     * The tag `component` is, as written and as its class, with `holder` the
+     * tag of the nearest component holding it that is not a wrapper: what a
+     * `copy` or `extend` makes, and a `<row>` or `<column>` of a `<matrix>`
+     * its `matrixRow` or `matrixColumn`.
+     */
+    function tagOf(component: SerializedComponent, holder?: string) {
+        let written: string | undefined = component.componentType;
+        if (written === "_copy") {
+            const created = component.attributes?._createComponentOfType;
+            written =
+                created === undefined
+                    ? undefined
+                    : componentInfoObjects.componentTypeAsWritten(
+                          literalText(created) ?? "",
+                      );
+        }
+        if (written === undefined) {
+            return undefined;
+        }
+        const type =
+            holder === "matrix" && (written === "row" || written === "column")
+                ? written === "row"
+                    ? "matrixRow"
+                    : "matrixColumn"
+                : written;
+        return { written, type };
+    }
+    /**
+     * The boolean an `inline` attribute written as text is, as the document
+     * reads it (`inline` with no value is true, `"true"` in any case is
+     * true, any other text, also `""`, is false), or `undefined` when it is
+     * not written, or written with a reference (on a `<choiceInput>` or an
+     * `<answer>` that is its own error, `doenet-e0090`).
+     */
+    function literalInline(component: SerializedComponent) {
+        const attribute: any = attributeOf(component, "inline");
+        if (attribute === undefined) {
+            return undefined;
+        }
+        if (attribute.type === "primitive") {
+            return typeof attribute.primitive?.value === "boolean"
+                ? (attribute.primitive.value as boolean)
+                : undefined;
+        }
+        const children = attribute.children;
+        if (
+            Array.isArray(children) &&
+            children.every((child: unknown) => typeof child === "string")
+        ) {
+            // `inline` with no value is true; `inline=""` is false
+            return (
+                children.length === 0 ||
+                children.join("").trim().toLowerCase() === "true"
+            );
+        }
+        return undefined;
+    }
+    let referents: ReturnType<typeof documentReferents> | undefined;
+    /**
+     * The component a `copy` or `extend` (`_copy`) names, as written (no
+     * index or property after it), or `undefined`.
+     */
+    function sourceOf(component: SerializedComponent) {
+        if (component.componentType !== "_copy" || !component.extending) {
+            return undefined;
+        }
+        const ref: any = unwrapSource(component.extending as any);
+        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
+            return undefined;
+        }
+        referents ??= documentReferents({
+            serializedComponents,
+            componentInfoObjects,
+        });
+        return (
+            referents.componentsByIdx.get(ref.nodeIdx) ??
+            referents.copiesByCreatedIdx.get(ref.nodeIdx)
+        );
+    }
+    /**
+     * The `inline` written on `component`, a `<choiceInput>` or an
+     * `<answer>`: its own, else, for one made with `copy` or `extend`, its
+     * source's, as written (the attribute is copied; not the `inline` of an
+     * `<answer>` holding the source), or `undefined` when none is written.
+     * One written with a reference is its own error (`doenet-e0090`), and
+     * reads as false here.
+     */
+    function writtenInline(
+        component: SerializedComponent,
+        seen = new Set<SerializedComponent>(),
+    ): boolean | undefined {
+        if (seen.has(component)) {
+            return undefined;
+        }
+        seen.add(component);
+        if (attributeOf(component, "inline") !== undefined) {
+            return literalInline(component) === true;
+        }
+        const source = sourceOf(component);
+        return source === undefined ? undefined : writtenInline(source, seen);
+    }
+    /**
+     * Whether a `<choice>` held by `holderComponent` (of type `holder`) is a
+     * choice of an inline `<choiceInput>`, shown as text in its menu, so it
+     * can't show an input (REF-1a, 8612a0a). `inline` is literal on a
+     * `<choiceInput>` and on an `<answer>` (one written with a reference is
+     * `doenet-e0090`, and no more is said here), so whether one is inline is
+     * known at load: its own `inline`, else its source's for one made with
+     * `copy` or `extend` (`writtenInline`); with none written, a
+     * `<choiceInput>` takes the `inline` of an `<answer>` holding it, and
+     * the choices of an `<answer>` (which its sugar makes into a
+     * `<choiceInput>`) the `<answer>`'s. A choice elsewhere (a `<setup>`)
+     * may hold an input.
+     */
+    function inlineChoiceInput(
+        holder: string | undefined,
+        holderComponent: SerializedComponent | undefined,
+    ) {
+        if (holderComponent === undefined) {
+            return false;
+        }
+        if (holder === "answer") {
+            return writtenInline(holderComponent) === true;
+        }
+        if (holder !== "choiceInput") {
+            return false;
+        }
+        const own = writtenInline(holderComponent);
+        if (own !== undefined) {
+            return own;
+        }
+        const parent = parentOf.get(holderComponent);
+        return (
+            parent?.holder === "answer" &&
+            parent.holderComponent !== undefined &&
+            writtenInline(parent.holderComponent) === true
+        );
+    }
+    /** `component` itself, if it is an input written as a tag. */
+    function asInput(component: SerializedComponent) {
+        return inputsWrittenAsItems([component], componentInfoObjects).filter(
+            ({ input }) => input === component,
+        );
+    }
+    /**
+     * Visit `components`, with `holder` the type of the nearest component
+     * holding them that is not a wrapper, and `around` the nearest tag
+     * around them, up to a `<setup>`, that may not hold an input (with why),
+     * if any: an input there is the error, at any depth (REF-1a).
+     */
+    function visit(
+        components: (SerializedComponent | string)[],
+        holder?: string,
+        around?: { tag: string; reason: Reason },
+        holderComponent?: SerializedComponent,
+    ) {
         for (const component of components) {
             if (typeof component !== "object" || visited.has(component)) {
                 continue;
             }
             visited.add(component);
-            const type = component.componentType;
-            if (
-                type === "list" ||
-                REORDERED.has(type) ||
-                AUTHORED_LISTS.has(type) ||
-                type === "tupleList"
+            parentOf.set(component, { holder, holderComponent });
+            if (around !== undefined) {
+                const input = asInput(component);
+                if (input.length > 0) {
+                    report(input, around.tag, around.reason);
+                    continue;
+                }
+            }
+            const tag = tagOf(component, holder);
+            const wrapper = tag !== undefined && WRAPPERS.has(tag.type);
+            let aroundChildren = around;
+            if (tag?.type === "setup") {
+                aroundChildren = undefined;
+            } else if (
+                tag !== undefined &&
+                !wrapper &&
+                tag.type in allClasses
             ) {
-                report(component.children ?? [], type);
+                const reason: Reason | undefined = NAMES.some((base) =>
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: tag.type,
+                        baseComponentType: base,
+                    }),
+                )
+                    ? "names"
+                    : componentInfoObjects.isInheritedComponentType({
+                            inheritedComponentType: tag.type,
+                            baseComponentType: "ref",
+                        })
+                      ? "link"
+                      : componentInfoObjects.isInheritedComponentType({
+                              inheritedComponentType: tag.type,
+                              baseComponentType: "choice",
+                          }) && inlineChoiceInput(holder, holderComponent)
+                        ? "choice"
+                        : !allClasses[tag.type].renderChildren
+                          ? "notShown"
+                          : undefined;
+                if (SHOWS_ITEMS.has(tag.type)) {
+                    // its items: an input, or a wrapper's one component
+                    report(
+                        inputsWrittenAsItems(
+                            component.children ?? [],
+                            componentInfoObjects,
+                        ),
+                        tag.written,
+                        "notShown",
+                    );
+                } else if (reason !== undefined) {
+                    aroundChildren = { tag: tag.written, reason };
+                }
             }
             for (const attribute of Object.values(component.attributes ?? {})) {
                 const attr: any = attribute;
@@ -375,7 +659,12 @@ export function inputsWrittenInCollectionsAtLoad({
                     visit(attr.children);
                 }
             }
-            visit(component.children ?? []);
+            visit(
+                component.children ?? [],
+                wrapper ? holder : (tag?.type ?? component.componentType),
+                aroundChildren,
+                wrapper ? holderComponent : component,
+            );
         }
     }
     visit(serializedComponents);

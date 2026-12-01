@@ -73,8 +73,12 @@ export default class Choiceinput extends Input {
             description:
                 "Whether to award partial credit when only some correct choices are selected.",
         };
+        // Literal, read when the document loads (REF-1a): whether the input
+        // is a dropdown or a list of choices is part of what it is, and
+        // decides whether a choice may hold an input (`doenet-e0100`). A
+        // reference there is `doenet-e0090`.
         attributes.inline = {
-            createComponentOfType: "boolean",
+            createPrimitiveOfType: "boolean",
             description:
                 "Whether to render the input inline (as a dropdown) rather than as a list of choices.",
         };
@@ -162,9 +166,8 @@ export default class Choiceinput extends Input {
             provideEssentialValuesInDefinition: true,
             returnDependencies: () => ({
                 inlineAttr: {
-                    dependencyType: "attributeComponent",
+                    dependencyType: "attributePrimitive",
                     attributeName: "inline",
-                    variableNames: ["value"],
                 },
                 parentInline: {
                     dependencyType: "parentStateVariable",
@@ -181,10 +184,8 @@ export default class Choiceinput extends Input {
                 const useEssentialOrDefaultValue = {};
                 let isInline = false;
 
-                if (dependencyValues.inlineAttr) {
-                    isInline = Boolean(
-                        dependencyValues.inlineAttr.stateValues.value,
-                    );
+                if (dependencyValues.inlineAttr !== null) {
+                    isInline = Boolean(dependencyValues.inlineAttr);
                     setValue.inline = isInline;
                 } else if (dependencyValues.parentInline !== null) {
                     isInline = Boolean(dependencyValues.parentInline);

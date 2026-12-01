@@ -35,8 +35,17 @@ an error). An input written in a list, such as
 `<list><slider/> 3</list>{:dn}`, is an error: an input is shown where it is
 written, and is not a value. Write it outside the list with a name, and put a
 reference to it in the list: `<slider name="s"/>{:dn}` and
-`<list>$s 3</list>{:dn}`. The same holds for a typed list, a `<sort>{:dn}` and
-a `<shuffle>{:dn}`.
+`<list>$s 3</list>{:dn}`. The same holds for any tag that doesn't show its
+children: a typed list, a `<sort>{:dn}`, a `<shuffle>{:dn}`, a list operator
+such as `<tally>{:dn}`, a `<math>{:dn}` or `<text>{:dn}`, a `<point>{:dn}`, a
+row of a `<matrix>{:dn}`, and also a `<label>{:dn}`, `<title>{:dn}`,
+`<shortDescription>{:dn}`, or a `<choice>{:dn}` of an inline
+`<choiceInput>{:dn}`, also deeper inside one, in a
+`<group>{:dn}` or `<p>{:dn}` there. A list shows an item that is content, so a
+`<group>{:dn}` of several components or a `<p>{:dn}` in a list may hold an
+input; an input written as an item may not. A tag that shows its children,
+such as a `<p>{:dn}`, may hold an input, and so may a `<setup>{:dn}`, where
+`$s` is its value and `<slider extend="$s"/>{:dn}` shows it.
 
 When the type of an item can't be read when the document loads, the list is a
 list of maths too, with a warning. The item may be a reference, such as a

@@ -1247,21 +1247,49 @@ export function convertRepeatsToLists({
     }
 
     /**
+     * Whether `component` is built as an error it holds as the document
+     * runs: it holds an `_error` as a child, or in a child that is built
+     * as that error too (`<math><bogus/></math>`). A component that can't
+     * show an error among its children becomes it (`ComponentBuilder`);
+     * a composite (a `<group>`) or one that can show it (a `<p>`) stops
+     * it there.
+     */
+    function builtAsHeldError(component: SerializedComponent): boolean {
+        return (component.children ?? []).some((child) => {
+            if (typeof child !== "object") {
+                return false;
+            }
+            const type = child.componentType;
+            if (type === "_error") {
+                return true;
+            }
+            const childClass: any =
+                componentInfoObjects.allComponentClasses[type];
+            return (
+                childClass !== undefined &&
+                !childClass.canDisplayChildErrors &&
+                !componentInfoObjects.isCompositeComponent({
+                    componentType: type,
+                }) &&
+                builtAsHeldError(child)
+            );
+        });
+    }
+
+    /**
      * The class of the list under `nodeIdx`, if it is one. Not of a list
-     * holding an `_error` (an input written in it, `doenet-e0100`, or a
-     * `<math>` with commas, `doenet-e0098`): a list can't show an error
-     * among its children, so it is built as that error, which has no
-     * entries to read.
+     * holding an error (an input written in it, `doenet-e0100`, a `<math>`
+     * with commas, `doenet-e0098`, an unknown tag, `doenet-e0002`, also
+     * inside a `<math>` there): a list can't show an error among its
+     * children, so it is built as that error, which has no entries to read
+     * (`builtAsHeldError`).
      */
     function entryListClass(nodeIdx: number) {
         const type = referentType(nodeIdx);
+        const component = componentsByIdx.get(nodeIdx);
         if (
             type === undefined ||
-            (componentsByIdx.get(nodeIdx)?.children ?? []).some(
-                (child) =>
-                    typeof child === "object" &&
-                    child.componentType === "_error",
-            )
+            (component !== undefined && builtAsHeldError(component))
         ) {
             return undefined;
         }

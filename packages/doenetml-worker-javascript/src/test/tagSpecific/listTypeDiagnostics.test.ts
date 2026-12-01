@@ -196,7 +196,7 @@ describe("list type diagnostics @group3", async () => {
         diagnostics.errors.forEach(({ message }, i) => {
             const [input, collection] = tags[i];
             expect(message).eq(
-                `A \`<${input}>\` is an input, not a value, so it can't be written as an item of a \`<${collection}>\`. Write the \`<${input}>\` outside the \`<${collection}>\` with a name, such as \`<${input} name="x"/>\`, and put \`$x\`, its value, in the \`<${collection}>\`.`,
+                `This \`<${input}>\` is an input, which is shown where it is written, but the \`<${collection}>\` it is written in doesn't show its children. Write the \`<${input}>\` outside the \`<${collection}>\` with a name, such as \`<${input} name="x"/>\`, and put \`$x\`, its value, in the \`<${collection}>\`.`,
             );
         });
         // placed at the input
@@ -222,16 +222,31 @@ describe("list type diagnostics @group3", async () => {
     <p name="p2"><repeat for="$l2" valueName="v"><math>$v</math></repeat></p>
     <p name="p3"><repeat for="$l3" valueName="v"><math>$v</math></repeat></p>
     <p name="p4"><repeatForSequence from="1" to="2" valueName="i"><math>$l1[$i]</math></repeatForSequence></p>
+    <list name="l5"><bogus/> 3</list>
+    <list name="l6"><math><bogus/></math> 3</list>
+    <tally name="l7"><bogus/> 3 1</tally>
+    <list name="l8"><group><bogus/></group> 3</list>
+    <p name="p5"><repeat for="$l5" valueName="v"><math>$v</math></repeat></p>
+    <p name="p6"><repeat for="$l6" valueName="v"><math>$v</math></repeat></p>
+    <p name="p7"><repeat for="$l7" valueName="v"><math>$v</math></repeat></p>
+    <p name="p8"><repeat for="$l8" valueName="v"><math>$v</math></repeat></p>
     `);
-        // each list is its error, read as a blank, as `$l1` is
+        // each list is its error, read as a blank, as `$l1` is: also of an
+        // error of any kind, in a `<math>` there, or in a list operator
         expect(await textOf("p1")).eq("＿");
         expect(await textOf("p2")).eq("＿");
         expect(await textOf("p3")).eq("＿");
         expect(await textOf("p4")).eq("＿, ＿");
-        expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0100",
-            "doenet-e0100",
+        expect(await textOf("p5")).eq("＿");
+        expect(await textOf("p6")).eq("＿");
+        expect(await textOf("p7")).eq("＿");
+        // an error in a `<group>` is shown there, and the list is a list
+        expect(await textOf("p8")).eq("3");
+        expect(codes(diagnostics.errors).sort()).eqls([
+            ...Array(4).fill("doenet-e0002"),
             "doenet-e0098",
+            "doenet-e0100",
+            "doenet-e0100",
         ]);
         expect(diagnostics.warnings).eqls([]);
     });

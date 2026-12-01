@@ -1,0 +1,802 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * An input written as a tag is an input, shown where it is written (REF-1a).
+ * Written as a child of a tag that doesn't show its children (a list
+ * operator, a value or an operator, a graphical object, a row of a
+ * `<matrix>`, a `<label>`, …), at any depth, also in a wrapper or a `<p>`
+ * there, it is an error at load, `doenet-e0100`, at the input, and nothing else is
+ * reported. A tag that shows its children, and a `<setup>`, may hold one.
+ * (The collections, `<list>`, `<sort>`, `<shuffle>`, are in
+ * `listTypeDiagnostics.test.ts` and `sortShuffleOneType.test.ts`.)
+ */
+describe("inputs written where they are not shown @group4", async () => {
+    async function load(doenetML: string) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        async function component(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx(name)];
+        }
+        async function textOf(name: string) {
+            return (await component(name)).stateValues.text;
+        }
+        async function typeOf(name: string) {
+            return (await component(name)).componentType;
+        }
+        const diagnostics = getDiagnosticsByType(core);
+        return { textOf, typeOf, diagnostics };
+    }
+
+    function message(input: string, tag: string) {
+        const why = ["label", "title", "shortDescription"].includes(tag)
+            ? "names something in a few words, so an input in it has no meaning"
+            : tag === "ref"
+              ? "is the text of a link, clicked as a whole, so an input in it can't be used"
+              : tag === "choice"
+                ? "is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input"
+                : "doesn't show its children";
+        return `This \`<${input}>\` is an input, which is shown where it is written, but the \`<${tag}>\` it is written in ${why}. Write the \`<${input}>\` outside the \`<${tag}>\` with a name, such as \`<${input} name="x"/>\`, and put \`$x\`, its value, in the \`<${tag}>\`.`;
+    }
+
+    /** Each tag of `cases`, holding `<input prefill="7"/>` (or written whole). */
+    async function expectErrors(
+        cases: {
+            tag: string;
+            input?: string;
+            doenetML?: string;
+            /** written as a block, not in a `<p>` */
+            block?: boolean;
+        }[],
+    ) {
+        const doenetML = cases
+            .map(({ tag, input = "mathInput", doenetML, block }, i) => {
+                const written =
+                    doenetML ?? `<${tag} name="t${i}"><${input}/></${tag}>`;
+                return block ? written : `<p name="p${i}">${written}</p>`;
+            })
+            .join("\n");
+        const { textOf, diagnostics } = await load(doenetML);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls(
+            Array(cases.length).fill("doenet-e0100"),
+        );
+        expect(diagnostics.errors.map(({ message }) => message)).eqls(
+            cases.map(({ tag, input = "mathInput" }) => message(input, tag)),
+        );
+        // at the input
+        diagnostics.errors.forEach(({ position }, i) => {
+            expect(position?.start.line).eq(i + 1);
+        });
+        expect(diagnostics.warnings).eqls([]);
+        expect(diagnostics.infos).eqls([]);
+        return { textOf };
+    }
+
+    it("an input written in a list operator or a collect is an error", async () => {
+        const { textOf } = await expectErrors([
+            {
+                tag: "sortIndices",
+                doenetML: `<sortIndices><mathInput prefill="7"/> 3 1</sortIndices>`,
+            },
+            { tag: "tally", doenetML: `<tally><mathInput/> 3</tally>` },
+            { tag: "argMin", doenetML: `<argMin><mathInput/> 3 1</argMin>` },
+            { tag: "argMax", doenetML: `<argMax><mathInput/> 3 1</argMax>` },
+            {
+                tag: "indexOf",
+                doenetML: `<indexOf target="3"><mathInput/> 3 1</indexOf>`,
+            },
+            {
+                tag: "searchSorted",
+                doenetML: `<searchSorted target="3"><mathInput/> 3 5</searchSorted>`,
+            },
+            {
+                tag: "binCounts",
+                doenetML: `<binCounts bins="0 5 10"><mathInput/> 3 6</binCounts>`,
+            },
+            { tag: "collect", doenetML: `<collect><mathInput/></collect>` },
+        ]);
+        // the operator is the error
+        expect(await textOf("p0")).eq("");
+        expect(await textOf("p1")).eq("");
+    });
+
+    it("an input written in a row or column of a matrix is an error", async () => {
+        await expectErrors([
+            {
+                tag: "row",
+                doenetML: `<matrix><row><mathInput/> 2</row><row>3 4</row></matrix>`,
+            },
+            {
+                tag: "column",
+                doenetML: `<matrix><column><mathInput/> 2</column><column>3 4</column></matrix>`,
+            },
+            // a row a repeat makes is a row of the matrix
+            {
+                tag: "row",
+                doenetML: `<matrix><repeat for="1" valueName="v"><row><mathInput/> $v</row></repeat></matrix>`,
+            },
+        ]);
+        // a `<row>` of a `<tabular>` shows its cells
+        const { diagnostics } = await load(
+            `<tabular><row><cell><mathInput/></cell></row></tabular>`,
+        );
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("an input written in a value, an operator or a graphical object is an error", async () => {
+        await expectErrors([
+            { tag: "math" },
+            { tag: "text", input: "textInput" },
+            { tag: "boolean", input: "booleanInput" },
+            { tag: "number", input: "slider" },
+            { tag: "sum" },
+            { tag: "when" },
+            { tag: "function" },
+            { tag: "point" },
+            // inside another such tag: the error is the one holding it
+            {
+                tag: "math",
+                doenetML: `<math>1 + <math><mathInput/></math></math>`,
+            },
+            {
+                tag: "math",
+                doenetML: `<tally><math><mathInput/></math> 3</tally>`,
+            },
+            {
+                tag: "point",
+                doenetML: `<graph><point><mathInput/></point></graph>`,
+            },
+            {
+                tag: "award",
+                doenetML: `<answer><mathInput name="mi"/><award><mathInput/></award></answer>`,
+            },
+            // in a `<solution>`, which shows it, inside a tag that doesn't
+            {
+                tag: "math",
+                doenetML: `<solution><math>1 + <mathInput/></math></solution>`,
+                block: true,
+            },
+        ]);
+    });
+
+    it("an input written in a label, title, short description or a choice of an inline choice input is an error", async () => {
+        await expectErrors([
+            { tag: "label", doenetML: `<label><mathInput/></label>` },
+            {
+                tag: "label",
+                doenetML: `<textInput><label>Name <mathInput/></label></textInput>`,
+            },
+            // through a wrapper of one (COLL-3)
+            {
+                tag: "label",
+                doenetML: `<label><group><mathInput/></group></label>`,
+            },
+            {
+                tag: "title",
+                block: true,
+                doenetML: `<section><title>Part <mathInput/></title></section>`,
+            },
+            {
+                tag: "shortDescription",
+                block: true,
+                doenetML: `<graph><shortDescription><mathInput/></shortDescription></graph>`,
+            },
+            {
+                tag: "choice",
+                doenetML: `<choiceInput inline><choice><mathInput/></choice><choice>b</choice></choiceInput>`,
+            },
+            {
+                tag: "choice",
+                input: "textInput",
+                doenetML: `<choiceInput inline="true"><choice>a <textInput/></choice><choice>b</choice></choiceInput>`,
+            },
+            {
+                tag: "choice",
+                doenetML: `<choiceInput inline><choice><group><mathInput/> a</group></choice><choice>b</choice></choiceInput>`,
+            },
+            // inline from the `<answer>` holding it
+            {
+                tag: "choice",
+                doenetML: `<answer inline><choiceInput><choice><mathInput/></choice><choice>b</choice></choiceInput></answer>`,
+            },
+            {
+                tag: "choice",
+                doenetML: `<answer inline><choice><mathInput/></choice><choice>b</choice></answer>`,
+            },
+            {
+                tag: "choice",
+                doenetML: `<answer inline=" TRUE "><choice><mathInput/></choice><choice>b</choice></answer>`,
+            },
+        ]);
+        // an input's own label is no error
+        const { diagnostics } = await load(
+            `<p><mathInput><label>x</label></mathInput></p>`,
+        );
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("a choice of a choice input shown as a list may hold an input, which works", async () => {
+        // the user's decision: shown there, so allowed; also with
+        // `inline="false"`, in an `<answer>`, and a copy not writing
+        // `inline` (an extend may not add choices, `doenet-e0058`); and with
+        // `inline=""` or `inline=" "`, which the document reads as false
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <choiceInput name="ci1">
+      <choice><textInput name="ti" prefill="alpha"/></choice>
+      <choice>dog</choice>
+    </choiceInput>
+    <choiceInput name="ci2" selectMultiple inline="false">
+      <choice><mathInput name="mi"/></choice>
+      <choice>cat</choice>
+    </choiceInput>
+    <answer><choiceInput name="ci3"><choice><mathInput name="mi3"/></choice><choice>c</choice></choiceInput></answer>
+    <choiceInput name="ci4" copy="$ci1"><choice><mathInput name="mi4"/></choice></choiceInput>
+    <answer inline=""><choiceInput name="ci5"><choice><mathInput name="mi5"/></choice><choice>e</choice></choiceInput></answer>
+    <choiceInput name="ci6" copy="$ci1" inline=" "><choice><mathInput name="mi6"/></choice></choiceInput>
+    <p name="pt">$ti</p>
+    <p name="pm">$mi</p>
+    `,
+        });
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        await updateTextInputValue({
+            text: "alpha1",
+            componentIdx: await resolvePathToNodeIdx("ti"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "x",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pt")].stateValues.text,
+        ).eq("alpha1");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pm")].stateValues.text,
+        ).eq("x");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi3")].componentType,
+        ).eq("mathInput");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("ci4.mi4")].componentType,
+        ).eq("mathInput");
+        for (const [ci, mi] of [
+            ["ci5", "mi5"],
+            ["ci6", "ci6.mi6"],
+        ]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(ci)].stateValues
+                    .inline,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx(mi)].componentType,
+            ).eq("mathInput");
+        }
+    });
+
+    it("a choice input's or an answer's inline is literal: a reference there is an error", async () => {
+        // REF-1a (8612a0a): a dropdown or a list of choices is part of what
+        // the input is; `doenet-e0090`, alone, also with an input in a
+        // choice. An `<answer>`'s too (the user's decision): it decides
+        // whether its choices, or its `<choiceInput>`, are inline
+        const { diagnostics } = await load(`
+    <boolean name="b">true</boolean>
+    <p><choiceInput inline="$b"><choice>a</choice><choice>b</choice></choiceInput></p>
+    <p><choiceInput inline="$b"><choice><mathInput/></choice><choice>b</choice></choiceInput></p>
+    <p><answer inline="$b"><choice credit="1">a</choice><choice>b</choice></answer></p>
+    <p><answer inline="$b"><choice><mathInput/></choice><choice>b</choice></answer></p>
+    <p><answer inline="$b"><choiceInput><choice><mathInput/></choice><choice>b</choice></choiceInput></answer></p>
+    <p><answer inline="$b"><mathInput name="mi"/><award><when>$mi = 1</when></award></answer></p>
+    `);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls(
+            Array(6).fill("doenet-e0090"),
+        );
+        expect(diagnostics.errors[0].message).eq(
+            "The attribute `inline` can't be written with a reference: it is read when the document loads, before references are. Write its value as text.",
+        );
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("an input as the one component of a wrapper there is the same error", async () => {
+        const { textOf } = await expectErrors([
+            {
+                tag: "tally",
+                doenetML: `<tally><group><mathInput/></group></tally>`,
+            },
+            {
+                tag: "math",
+                doenetML: `<math><select><option><mathInput/></option></select></math>`,
+            },
+            {
+                tag: "text",
+                input: "textInput",
+                doenetML: `<text><conditionalContent><case condition="true"><textInput/></case></conditionalContent></text>`,
+            },
+            {
+                tag: "sum",
+                doenetML: `<sum><repeat for="1 2" valueName="v"><mathInput/></repeat></sum>`,
+            },
+        ]);
+        expect(await textOf("p1")).eq("＿");
+    });
+
+    it("an input in a ref's link text, at any depth, is an error", async () => {
+        // a `<ref>`'s children are the text of its link, clicked as a
+        // whole, as a `<label>`'s name what it labels
+        await expectErrors([
+            {
+                tag: "ref",
+                doenetML: `<ref to="$s"><mathInput/></ref>`,
+            },
+            {
+                tag: "ref",
+                input: "textInput",
+                doenetML: `<ref to="$s">go to <textInput/></ref>`,
+            },
+            {
+                tag: "ref",
+                doenetML: `<ref to="$s"><em>go <mathInput/></em></ref>`,
+            },
+            {
+                tag: "ref",
+                input: "booleanInput",
+                doenetML: `<ref to="$s"><group><booleanInput/></group></ref>`,
+            },
+            {
+                tag: "ref",
+                input: "choiceInput",
+                doenetML: `<ref to="$s"><choiceInput><choice>a</choice></choiceInput></ref>`,
+            },
+            // a copy of a ref is a ref
+            {
+                tag: "ref",
+                doenetML: `<ref copy="$r0"><mathInput/></ref>`,
+            },
+            {
+                tag: "ref",
+                block: true,
+                doenetML: `<section name="s"><title>S</title><ref name="r0" to="$s">a</ref></section><div><ref to="$s"><p>go <mathInput/></p></ref></div>`,
+            },
+        ]);
+        // a reference to an input there is its value
+        const { textOf, diagnostics } = await load(`
+    <section name="s"><title>S</title></section>
+    <mathInput name="mi" prefill="7"/>
+    <p name="p"><ref to="$s">go to $mi</ref></p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        expect(await textOf("p")).eq("go to 7");
+    });
+
+    it("an inline copy or extend of a choice input: an input in a choice it adds is an error", async () => {
+        // its `inline` is decided at load: its own, else its source's (the
+        // attribute is copied), else an `<answer>` holding it
+        await expectErrors([
+            {
+                tag: "choice",
+                block: true,
+                doenetML: `<choiceInput name="c0" inline><choice>a</choice></choiceInput><choiceInput copy="$c0"><choice><mathInput/></choice></choiceInput>`,
+            },
+            // a copy of a copy, and of an extend
+            {
+                tag: "choice",
+                block: true,
+                doenetML: `<choiceInput name="c1" inline><choice>a</choice></choiceInput><choiceInput name="c2" copy="$c1"/><choiceInput copy="$c2"><choice><mathInput/></choice></choiceInput>`,
+            },
+            {
+                tag: "choice",
+                block: true,
+                doenetML: `<choiceInput name="c3" inline><choice>a</choice></choiceInput><choiceInput name="c4" extend="$c3"/><choiceInput copy="$c4"><choice><mathInput/></choice></choiceInput>`,
+            },
+            // its own written `inline` first
+            {
+                tag: "choice",
+                block: true,
+                doenetML: `<choiceInput name="c5"><choice>a</choice></choiceInput><choiceInput copy="$c5" inline><choice><mathInput/></choice></choiceInput>`,
+            },
+            // the source's written `inline`, before an `<answer>` holding it
+            {
+                tag: "choice",
+                block: true,
+                doenetML: `<choiceInput name="c6" inline><choice>a</choice></choiceInput><answer inline="false"><choiceInput copy="$c6"><choice><mathInput/></choice></choiceInput></answer>`,
+            },
+            // none written: the `<answer>` holding it
+            {
+                tag: "choice",
+                block: true,
+                doenetML: `<choiceInput name="c7"><choice>a</choice></choiceInput><answer inline><choiceInput copy="$c7"><choice><mathInput/></choice></choiceInput></answer>`,
+            },
+            // a copy of an inline `<answer>`
+            {
+                tag: "choice",
+                block: true,
+                doenetML: `<answer name="a0" inline><choice credit="1">a</choice></answer><answer copy="$a0"><choice><mathInput/></choice></answer>`,
+            },
+        ]);
+
+        // an extend may not add choices (`doenet-e0058`); one of an inline
+        // source is inline, so an input in a choice there is also `e0100`
+        const { diagnostics } = await load(
+            `<choiceInput name="c0" inline><choice>a</choice></choiceInput><choiceInput extend="$c0"><choice><mathInput/></choice></choiceInput>`,
+        );
+        expect(diagnostics.errors.map(({ code }) => code).sort()).eqls([
+            "doenet-e0058",
+            "doenet-e0100",
+        ]);
+
+        // not inline, so shown as a list, where the input works: the
+        // source's `inline="false"` or its own; a source inline only from
+        // the `<answer>` holding it (that isn't copied)
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <choiceInput name="c0" inline><choice>a</choice></choiceInput>
+    <choiceInput name="ci1" copy="$c0" inline="false"><choice><mathInput name="mi1"/></choice></choiceInput>
+    <choiceInput name="c1" inline="false"><choice>a</choice></choiceInput>
+    <answer inline><choiceInput name="ci2" copy="$c1"><choice><mathInput name="mi2"/></choice></choiceInput></answer>
+    <answer inline><choiceInput name="c2"><choice>a</choice></choiceInput></answer>
+    <choiceInput name="ci3" copy="$c2"><choice><mathInput name="mi3"/></choice></choiceInput>
+    <p name="p">$ci1.mi1 $mi2 $ci3.mi3</p>
+    `,
+        });
+        const noErrors = getDiagnosticsByType(core);
+        expect(noErrors.errors).eqls([]);
+        expect(noErrors.warnings).eqls([]);
+        for (const [i, mi] of [
+            [1, "ci1.mi1"],
+            [2, "mi2"],
+            [3, "ci3.mi3"],
+        ] as const) {
+            await updateMathInputValue({
+                latex: `${i}`,
+                componentIdx: await resolvePathToNodeIdx(mi),
+                core,
+            });
+        }
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        for (const ci of ["ci1", "ci2", "ci3"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(ci)].stateValues
+                    .inline,
+            ).eq(false);
+        }
+        expect(
+            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.inline,
+        ).eq(true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
+        ).eq("1 2 3");
+    });
+
+    it("a reference to a group or repeat holding an input is its value, as a reference to the input is", async () => {
+        // the user's decision: `$g`, `<group extend|copy="$g"/>` and `$r`
+        // are the input's value, side by side with `$mi`, no diagnostic
+        const tags = ["sum", "tally", "math", "label", "list"];
+        const forms = [
+            "$mi",
+            "$g",
+            `<group extend="$g"/>`,
+            `<group copy="$g"/>`,
+        ];
+        // a tally counts its items, written apart, without a comma
+        const repeatForms = (tag: string) =>
+            tag === "tally" ? ["$a $b", "$r"] : ["$a, $b", "$r"];
+        const doenetML =
+            `<group name="g"><mathInput name="mi" prefill="7"/></group>
+    <repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat>
+    <mathInput name="a" prefill="1"/><mathInput name="b" prefill="2"/>
+` +
+            tags
+                .flatMap((tag) =>
+                    [...forms, ...repeatForms(tag)].map(
+                        (form, i) =>
+                            `<p name="${tag}${i}"><${tag}>${form}</${tag}></p>`,
+                    ),
+                )
+                .join("\n");
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        expect(diagnostics.infos).eqls([]);
+        async function texts() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, string[]> = {};
+            for (const tag of tags) {
+                result[tag] = [];
+                for (let i = 0; i < forms.length + 2; i++) {
+                    result[tag].push(
+                        stateVariables[await resolvePathToNodeIdx(`${tag}${i}`)]
+                            .stateValues.text,
+                    );
+                }
+            }
+            return result;
+        }
+        // `copy` is unlinked (CPY-1): the value it was made with
+        const expected = (value: string, copied = value) => ({
+            sum: [value, value, value, copied, "3", "3"],
+            tally: ["1", "1", "1", "1", "1, 1", "1, 1"],
+            math: [value, value, value, copied, "1, 2", "1, 2"],
+            label: [value, value, value, copied, "1, 2", "1, 2"],
+            list: [value, value, value, copied, "1, 2", "1, 2"],
+        });
+        expect(await texts()).eqls(expected("7"));
+        await updateMathInputValue({
+            latex: "5",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await texts()).eqls(expected("5", "7"));
+    });
+
+    it("an input in a tag that shows its children, or in a setup, is no error", async () => {
+        const { textOf, diagnostics } = await load(`
+    <setup><mathInput name="m" prefill="7"/></setup>
+    <p name="p1">$m</p>
+    <p name="p2"><mathInput prefill="2"/></p>
+    <div><mathInput/></div>
+    <section><mathInput/></section>
+    <ol><li><mathInput/></li></ol>
+    <p><span><mathInput/></span> <em><mathInput/></em> <m><mathInput/></m></p>
+    <p name="p3"><group><mathInput prefill="3"/></group></p>
+    <p name="p4"><repeat for="1 2" valueName="v"><mathInput prefill="4"/></repeat></p>
+    <p><select><option><mathInput/></option></select></p>
+    <p><module><mathInput/></module></p>
+    <answer><mathInput name="a"/><award><when>$a = x</when></award></answer>
+    <graph><shortDescription>a graph</shortDescription><description><mathInput/></description></graph>
+    <figure><caption>Enter <mathInput/></caption><p>a</p></figure>
+    <graph><mathInput/><point>(1,2)</point></graph>
+    <tabular><row><cell><mathInput/></cell></row></tabular>
+    <feedback condition="true"><mathInput/></feedback>
+    <solution><mathInput/></solution>
+    <aside postponeRendering><title>A</title><mathInput/></aside>
+    <proof postponeRendering><mathInput/></proof>
+    <pretzel><problem><statement>s</statement><answer><mathInput/></answer></problem><problem><statement>t</statement><answer>t</answer></problem></pretzel>
+    `);
+        // (the parser's sugar puts the children of a `<solution>`, an
+        // `<aside>` or `<proof>` with `postponeRendering`, a pretzel's
+        // `<answer>` and a `<pretzel>` in a container of its own, which holds
+        // them for that tag)
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        expect(await textOf("p1")).eq("7");
+        expect(await textOf("p2")).eq("2");
+        expect(await textOf("p3")).eq("3");
+        expect(await textOf("p4")).eq("4, 4");
+    });
+
+    it("an input in a setup is no error: \$mi is its value, and extends show it, tied together", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<setup><mathInput name="mi" prefill="1"/></setup>
+    <p name="p1"><mathInput name="e1" extend="$mi"/></p>
+    <p name="p2"><mathInput name="e2" extend="$mi"/></p>
+    <p name="p3">$mi</p>`,
+        });
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        async function values() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const of = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)];
+            return {
+                e1: (await of("e1")).stateValues.value.tree,
+                e2: (await of("e2")).stateValues.value.tree,
+                e1Type: (await of("e1")).componentType,
+                p3: (await of("p3")).stateValues.text,
+            };
+        }
+        expect(await values()).eqls({
+            e1: 1,
+            e2: 1,
+            e1Type: "mathInput",
+            p3: "1",
+        });
+        await updateMathInputValue({
+            latex: "5",
+            componentIdx: await resolvePathToNodeIdx("e1"),
+            core,
+        });
+        expect(await values()).eqls({
+            e1: 5,
+            e2: 5,
+            e1Type: "mathInput",
+            p3: "5",
+        });
+        await updateMathInputValue({
+            latex: "x",
+            componentIdx: await resolvePathToNodeIdx("e2"),
+            core,
+        });
+        expect(await values()).eqls({
+            e1: "x",
+            e2: "x",
+            e1Type: "mathInput",
+            p3: "x",
+        });
+    });
+
+    it("an input at any depth in a tag that doesn't show its children is an error", async () => {
+        // REF-1a (98b44b0): a wrapper of several, a `<p>` or a `<module>`
+        // under such a tag isn't shown either; the nearest such tag is named
+        await expectErrors([
+            {
+                tag: "tally",
+                doenetML: `<tally name="t0"><group><mathInput/> <math>4</math></group> <math>3</math></tally>`,
+            },
+            {
+                tag: "math",
+                doenetML: `<math name="t1"><group><mathInput/> + 4</group></math>`,
+            },
+            {
+                tag: "mathList",
+                doenetML: `<mathList name="t2"><group><mathInput/> 4</group> 3</mathList>`,
+            },
+            {
+                tag: "math",
+                doenetML: `<math name="t3"><module><mathInput/></module></math>`,
+            },
+            {
+                tag: "sum",
+                doenetML: `<sum name="t4"><repeat for="1 2" valueName="v"><mathInput/> $v</repeat></sum>`,
+            },
+            {
+                tag: "math",
+                doenetML: `<math name="t5"><select><option><mathInput/> 2</option></select></math>`,
+            },
+            {
+                tag: "label",
+                doenetML: `<label name="t6"><group><mathInput/> a</group></label>`,
+            },
+            {
+                tag: "row",
+                doenetML: `<matrix name="t7"><row><cell><mathInput/></cell> 2</row></matrix>`,
+            },
+            // inside a list in a math: the math, which doesn't show it
+            {
+                tag: "math",
+                doenetML: `<math name="t8"><list><group><mathInput/> 4</group></list></math>`,
+            },
+            // in a container there: an input must be written where it is shown
+            {
+                tag: "tally",
+                doenetML: `<tally name="t9"><p><mathInput/></p></tally>`,
+            },
+        ]);
+        // a `<p>` in a `<math>`: the math is the error, so its invalid
+        // child isn't reported as well
+        const { diagnostics } = await load(
+            `<p><math><p><mathInput/></p></math></p>`,
+        );
+        expect(diagnostics.errors.map(({ code }) => code)).eqls([
+            "doenet-e0100",
+        ]);
+        expect(diagnostics.errors[0].message).eq(message("mathInput", "math"));
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("a shuffle or list of content shows groups holding inputs, which work", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <shuffle name="sh">
+      <group><p>Part a: <mathInput name="a"/></p> <text>first</text></group>
+      <group><p>Part b: <mathInput name="b"/></p> <text>second</text></group>
+    </shuffle>
+    <list name="l"><group><mathInput name="c"/> <text>third</text></group> <group><text>x</text> <text>y</text></group></list>
+    <p name="pa">$a</p>
+    <p name="pc">$c</p>
+    `,
+        });
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        for (const name of ["a", "b", "c"]) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].componentType,
+            ).eq("mathInput");
+        }
+        await updateMathInputValue({
+            latex: "y",
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "z",
+            componentIdx: await resolvePathToNodeIdx("c"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pa")].stateValues.text,
+        ).eq("y");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pc")].stateValues.text,
+        ).eq("z");
+    });
+
+    it("a wrapper of several in a tag that shows its children, or its items, may hold an input, but not in a math in a setup", async () => {
+        // a `<list>`, `<sort>` or `<shuffle>` shows an item that is content
+        // (D46 part 1 item 12, REF-1a 98b44b0)
+        const { textOf, diagnostics } = await load(`
+    <p name="p1"><group><mathInput prefill="7"/> <math>4</math></group></p>
+    <p name="p2"><list><group><mathInput/> <text>b</text></group> <group><text>a</text> <text>c</text></group></list></p>
+    <p name="p3"><shuffle><group><mathInput/> <text>b</text></group> <group><text>a</text> <text>c</text></group></shuffle></p>
+    <div name="p4"><list><p><mathInput/></p> <p>a</p></list></div>
+    <setup><math name="m"><group><mathInput/> 4</group></math></setup>
+    `);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls([
+            "doenet-e0100",
+        ]);
+        expect(diagnostics.errors[0].message).eq(message("mathInput", "math"));
+        expect(diagnostics.errors[0].position?.start.line).eq(6);
+        expect(diagnostics.warnings).eqls([]);
+        expect(await textOf("p1")).eq("7 4");
+    });
+
+    it("a setup holding a tag that doesn't show its children still errs there", async () => {
+        const { textOf, diagnostics } = await load(`
+    <setup><math name="m"><mathInput/></math></setup>
+    <p name="p">$m</p>
+    `);
+        expect(diagnostics.errors.map(({ message }) => message)).eqls([
+            message("mathInput", "math"),
+        ]);
+        expect(await textOf("p")).eq("＿");
+    });
+
+    it("a reference to, or a repeat over, a tag made an error this way runs", async () => {
+        const { textOf, diagnostics } = await load(`
+    <tally name="t1"><mathInput/> 3</tally>
+    <sortIndices name="t2"><mathInput/> 3 1</sortIndices>
+    <indexOf name="t3" target="3"><mathInput/> 3 1</indexOf>
+    <list name="l"><math><mathInput/></math> 3</list>
+    <matrix name="M"><row><mathInput/> 2</row><row>3 4</row></matrix>
+    <p name="p1"><repeat for="$t1" valueName="v"><math>$v</math></repeat></p>
+    <p name="p2"><repeat for="$t3" valueName="v"><math>$v</math></repeat></p>
+    <p name="p3"><repeat for="$l" valueName="v"><math>$v</math></repeat></p>
+    <p name="p4"><list>$t1 4</list></p>
+    <p name="p5"><list>$t2 <text>a</text></list></p>
+    <p name="p6"><math>$M + 1</math></p>
+    `);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls(
+            Array(5).fill("doenet-e0100"),
+        );
+        expect(diagnostics.warnings).eqls([]);
+        expect(await textOf("p1")).eq("＿");
+        expect(await textOf("p2")).eq("＿");
+        expect(await textOf("p3")).eq("＿");
+        expect(await textOf("p4")).eq("＿, 4");
+        expect(await textOf("p5")).eq("＿, a");
+        expect(await textOf("p6")).eq("＿ + 1");
+    });
+});

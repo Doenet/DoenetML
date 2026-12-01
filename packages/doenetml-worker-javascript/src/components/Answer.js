@@ -226,8 +226,11 @@ export default class Answer extends InlineComponent {
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
         Object.assign(attributes, returnStandardAnswerAttributes());
+        // Literal, as a `<choiceInput>`'s is: whether the answer's input is
+        // inline decides at load whether a choice of it may hold an input
+        // (`doenet-e0100`). A reference there is `doenet-e0090`.
         attributes.inline = {
-            createComponentOfType: "boolean",
+            createPrimitiveOfType: "boolean",
             createStateVariable: "inline",
             forRenderer: true,
             defaultValue: false,
