@@ -328,6 +328,23 @@ describe("List awards @group2", async () => {
                 ["y=2,x=1", 1],
             ],
         ],
+        [
+            "a system of equations, an unordered mathList",
+            "<answer><award><mathList unordered>x=1 y=2</mathList></award></answer>",
+            [
+                ["x=1,y=2", 1],
+                ["y=2,x=1", 1],
+                ["x=1", 0],
+            ],
+        ],
+        [
+            "a system of equations, an unordered math",
+            "<answer><award><math unordered>x=1, y=2</math></award></answer>",
+            [
+                ["x=1,y=2", 1],
+                ["y=2,x=1", 1],
+            ],
+        ],
         // The docs examples (`guides/mathematical-questions.mdx`,
         // `reference/award2b.mdx`).
         [
@@ -376,6 +393,12 @@ describe("List awards @group2", async () => {
             "<answer>f(1,2)</answer>",
             "<list name='l'>1 2</list><answer>$l[2]</answer>",
             "<math name='m'>(1,2)</math><answer>$m</answer>",
+            "<answer>[1,2)</answer>",
+            "<answer>((1,2),(3,4))</answer>",
+            "<answer>{1,2}</answer>",
+            "<answer><vector>(1,2)</vector></answer>",
+            "<answer><award><math format='latex'>\\{1,2\\}</math></award></answer>",
+            "<answer><award><math format='latex'>\\left(1,2\\right)</math></award></answer>",
         ]) {
             const { stateVariables, answers, inputOf } = await load(doenetML);
             expect(
@@ -383,6 +406,29 @@ describe("List awards @group2", async () => {
                 doenetML,
             ).eq("mathInput");
         }
+    });
+
+    it("a comma outside brackets, also in LaTeX, and in a repeat, is a list", async () => {
+        for (const doenetML of [
+            "<answer>f(1,2), 3</answer>",
+            "<answer>((1,2),3), 4</answer>",
+            "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
+            "<answer><award><math format='latex'>\\left(1,2\\right), 3</math></award></answer>",
+            "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
+        ]) {
+            const { stateVariables, answers, inputOf } = await load(doenetML);
+            for (const answer of answers) {
+                expect(
+                    stateVariables[inputOf(answer)].componentType,
+                    doenetML,
+                ).eq("_mathListInput");
+            }
+        }
+        const { enter } = await load(
+            "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
+        );
+        expect((await enter("2,2", 1)).creditAchieved).eq(1);
+        expect((await enter("2,2", 0)).creditAchieved).eq(0);
     });
 
     it("an answer copy of a list answer adds a list input too", async () => {
