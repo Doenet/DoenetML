@@ -7,32 +7,73 @@
  * `<mathInput>`. A reference in `list` is `doenet-e0090` when the attribute
  * is read, as for any literal attribute, and the input is a plain one.
  *
- * First, before anything reads what type an input's value is.
+ * A `<mathInput>` written with `extend` or `copy` of a list input is a list
+ * input too (REF-7, CPY-1), as is one written with `list` itself.
+ *
+ * Before anything reads what type an input's value is.
  */
 import type { SerializedComponent } from "./types";
-import type { ComponentInfoObjects } from "../componentInfoObjects";
-import { attributeOf } from "./choiceErrorsAtLoad";
+import { attributeOf, literalText } from "./choiceErrorsAtLoad";
+import { unwrapSource } from "./convertNormalizedDast";
+
+export const LIST_INPUT = "_mathListInput";
 
 export function convertListInputsAtLoad({
     serializedComponents,
-    componentInfoObjects,
 }: {
     serializedComponents: (SerializedComponent | string)[];
-    componentInfoObjects: ComponentInfoObjects;
 }) {
+    const byIdx = new Map<number, SerializedComponent>();
+    const copies: SerializedComponent[] = [];
+
+    /** Whether `list` is written on `component` as true. */
+    function listWritten(component: SerializedComponent) {
+        const attribute: any = attributeOf(component, "list");
+        if (attribute === undefined) {
+            return false;
+        }
+        if (attribute.type === "primitive") {
+            return attribute.primitive?.value === true;
+        }
+        const children = attribute.children ?? attribute.component?.children;
+        return (
+            Array.isArray(children) &&
+            children.every((child: unknown) => typeof child === "string") &&
+            (children.length === 0 ||
+                children.join("").trim().toLowerCase() === "true")
+        );
+    }
+
+    function makeListInput(component: SerializedComponent) {
+        component.doenetAttributes = {
+            ...component.doenetAttributes,
+            writtenAs: "mathInput",
+        };
+        if (component.componentType !== "_copy") {
+            component.componentType = LIST_INPUT;
+            return;
+        }
+        const created: any = component.attributes!._createComponentOfType;
+        if (created.type === "primitive") {
+            created.primitive = { ...created.primitive, value: LIST_INPUT };
+        } else if (created.type === "component") {
+            created.component.children = [LIST_INPUT];
+        } else {
+            created.children = [LIST_INPUT];
+        }
+    }
+
     function visit(component: SerializedComponent) {
-        if (component.componentType === "mathInput") {
-            const attribute: any = attributeOf(component, "list");
-            if (
-                attribute?.type === "primitive" &&
-                attribute.primitive?.value === true
-            ) {
-                component.componentType = "_mathListInput";
-                component.doenetAttributes = {
-                    ...component.doenetAttributes,
-                    writtenAs: "mathInput",
-                };
-            }
+        byIdx.set(component.componentIdx, component);
+        if (component.componentType === "mathInput" && listWritten(component)) {
+            makeListInput(component);
+        } else if (
+            component.componentType === "_copy" &&
+            component.attributes?._createComponentOfType !== undefined &&
+            literalText(component.attributes._createComponentOfType) ===
+                "mathInput"
+        ) {
+            copies.push(component);
         }
         for (const child of component.children ?? []) {
             if (typeof child === "object") {
@@ -45,10 +86,46 @@ export function convertListInputsAtLoad({
             }
         }
     }
-    void componentInfoObjects;
     for (const component of serializedComponents) {
         if (typeof component === "object") {
             visit(component);
+        }
+    }
+
+    /** Whether `component` is a list input (or is made one). */
+    function isListInput(component: SerializedComponent | undefined) {
+        if (component === undefined) {
+            return false;
+        }
+        if (component.componentType === LIST_INPUT) {
+            return true;
+        }
+        return (
+            component.componentType === "_copy" &&
+            component.attributes?._createComponentOfType !== undefined &&
+            literalText(component.attributes._createComponentOfType) ===
+                LIST_INPUT
+        );
+    }
+
+    // a copy of a copy is decided once the one it copies is
+    for (let changed = true; changed;) {
+        changed = false;
+        for (const copy of copies) {
+            if (isListInput(copy)) {
+                continue;
+            }
+            const ref: any = copy.extending
+                ? unwrapSource(copy.extending as any)
+                : undefined;
+            const source =
+                ref && ref.nodeIdx >= 0 && !(ref.unresolvedPath?.length > 0)
+                    ? byIdx.get(ref.nodeIdx)
+                    : undefined;
+            if (listWritten(copy) || isListInput(source)) {
+                makeListInput(copy);
+                changed = true;
+            }
         }
     }
 }

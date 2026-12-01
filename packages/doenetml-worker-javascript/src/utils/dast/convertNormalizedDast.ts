@@ -971,7 +971,6 @@ export async function normalizedDastToSerializedComponents(
     // shown, whose error names the tag written).
     convertListInputsAtLoad({
         serializedComponents: expandedRoot,
-        componentInfoObjects,
     });
 
     // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and

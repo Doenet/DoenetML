@@ -48,6 +48,7 @@ import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
 import { listReferenceReader } from "./listArgumentsAtLoad";
 import { writtenComponentType } from "../listTypes";
+import { LIST_INPUT } from "./listInputsAtLoad";
 
 /** The text an attribute is written as, or `undefined`. */
 function textOf(attribute: unknown): string | undefined {
@@ -55,7 +56,7 @@ function textOf(attribute: unknown): string | undefined {
 }
 
 /** The tags of a list input, whose bound math holds a list. */
-export const LIST_INPUT_TYPES = new Set(["_mathListInput"]);
+const LIST_INPUT_TYPES = new Set([LIST_INPUT]);
 
 /** A character that opens brackets, or closes them. */
 const OPENING = new Set(["(", "[", "{"]);

@@ -254,6 +254,26 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         ]);
     });
 
+    it("an extend or copy of a mathInput list is one too", async () => {
+        const { text, type } = await load(`
+    <mathInput list name="mi" prefill="1, 2" />
+    <mathInput name="e" extend="$mi" />
+    <mathInput name="c" copy="$mi" />
+    <mathInput name="e2" extend="$e" />
+    <p name="pe">$e</p>
+    <p name="pc">$c</p>
+    <p name="ne">$e2.numItems</p>
+    `);
+        expect(await text("pe")).eq("1, 2");
+        expect(await text("pc")).eq("1, 2");
+        expect(await text("ne")).eq("2");
+        // the extend is the same input (REF-7); the copy is its own (CPY-1)
+        await type("e2", "x, y, z");
+        expect(await text("pe")).eq("x, y, z");
+        expect(await text("ne")).eq("3");
+        expect(await text("pc")).eq("1, 2");
+    });
+
     it("list is literal: a reference there is an error, and false is a plain input", async () => {
         const { codes, sv, type } = await load(`
     <boolean name="b">true</boolean>
