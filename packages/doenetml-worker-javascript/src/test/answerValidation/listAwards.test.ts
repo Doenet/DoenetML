@@ -1,0 +1,441 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { submitAnswer, updateMathInputValue } from "../utils/actions";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * An award holding a list (D81 item 4, #2710). Whether an answer compares a
+ * list is decided at load from what is written (TYPE-1), whatever the
+ * list's count: a `<list>` or typed list, a `<sequence>`, a `<collect>`, a
+ * chooser of several, a reference to one (`$l`, `$P.xs`), or text with a
+ * comma outside brackets (`<answer>1, 2</answer>`, `<award>2, -5</award>`,
+ * which the award's sugar makes a `<mathList>`). The input the answer adds
+ * is then a `<mathInput list>` (its type follows the input, D55), and the
+ * list typed in it is compared with the award's entry by entry: in order,
+ * or as multisets with `unordered`, with partial credit per entry with
+ * `matchPartial`. A count that differs gives partial credit by
+ * `matchPartial`, otherwise none; never an error.
+ *
+ * Every credit here is the one `main` gave the same answer before D81, when
+ * the award was a math holding a list and the input a plain `<mathInput>`
+ * (checked against `main`'s worker for each row).
+ */
+describe("List awards @group2", async () => {
+    async function load(doenetML: string, initialState?: any) {
+        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
+            { doenetML, initialState },
+        );
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const answers = Object.entries(stateVariables)
+            .filter(([, c]: any) => c.componentType === "answer")
+            .map(([idx]) => Number(idx))
+            .sort((a, b) => a - b);
+        const inputOf = (answer: number) =>
+            stateVariables[answer].stateValues.inputChildren[0]?.componentIdx;
+        const codes = () =>
+            core
+                .core!.diagnostics.filter(
+                    (diagnostic: any) => diagnostic.type !== "accessibility",
+                )
+                .map((diagnostic: any) => diagnostic.code);
+        /** Type `latex` in the first answer's input, submit, give the credit. */
+        async function enter(latex: string, answerInd = 0) {
+            const answer = answers[answerInd];
+            await updateMathInputValue({
+                latex,
+                componentIdx: inputOf(answer),
+                core,
+            });
+            await submitAnswer({ componentIdx: answer, core });
+            const sv = await core.returnAllStateVariables(false, true);
+            return sv[answer].stateValues;
+        }
+        return {
+            core,
+            resolvePathToNodeIdx,
+            scoreState,
+            stateVariables,
+            answers,
+            inputOf,
+            codes,
+            enter,
+        };
+    }
+
+    // [name, DoenetML, [typed, credit][]]
+    const cases: [string, string, [string, number][]][] = [
+        [
+            "text",
+            "<answer>1, 2</answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+                ["1", 0],
+                ["1,2,3", 0],
+            ],
+        ],
+        [
+            "text, matchPartial",
+            "<answer matchPartial>1, 2</answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0.5],
+                ["1", 0.5],
+                ["1,2,3", 2 / 3],
+                ["1, 3", 0.5],
+            ],
+        ],
+        [
+            "text, unorderedCompare and matchPartial",
+            "<answer unorderedCompare matchPartial>1, 2</answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 1],
+                ["1", 0.5],
+                ["1,2,3", 2 / 3],
+            ],
+        ],
+        [
+            "award text",
+            "<answer><award>1, 2</award></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "a math holding a list",
+            "<answer><award><math>1,2</math></award></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "a math holding a list, unordered",
+            "<answer><award><math unordered>1,2</math></award></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 1],
+                ["1", 0],
+            ],
+        ],
+        [
+            "a reference to a math holding a list",
+            "<math name='m'>1,2</math><answer>$m</answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "list",
+            "<answer><list>1 2</list></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "unordered list",
+            "<answer><list unordered>1 2</list></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 1],
+                ["1", 0],
+            ],
+        ],
+        [
+            "mathList, unordered",
+            "<answer><mathList unordered>1 2</mathList></answer>",
+            [
+                ["2,1", 1],
+                ["1,2,3", 0],
+            ],
+        ],
+        [
+            "numberList, matchPartial",
+            "<answer matchPartial><numberList>1 2</numberList></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0.5],
+                ["1,2,3", 2 / 3],
+            ],
+        ],
+        [
+            "reference to a list",
+            "<list name='l'>1 2</list><answer>$l</answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "reference to a list in an award",
+            "<list name='l'>1 2</list><answer><award>$l</award></answer>",
+            [
+                ["1,2", 1],
+                ["1", 0],
+            ],
+        ],
+        [
+            "sequence",
+            "<answer><sequence length='2'/></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "reference to a sequence",
+            "<sequence name='s' length='2'/><answer>$s</answer>",
+            [["1,2", 1]],
+        ],
+        [
+            "sequence of one",
+            "<answer><sequence length='1'/></answer>",
+            [
+                ["1", 1],
+                ["1,2", 0],
+            ],
+        ],
+        [
+            "collect",
+            "<group name='g'><math>1</math><math>2</math></group><answer><collect componentType='math' from='$g'/></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "a property of several values",
+            "<point name='P'>(1,2)</point><answer>$P.xs</answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "references with a comma",
+            "<math name='a'>1</math><math name='b'>2</math><answer>$a, $b</answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "an expression with a reference, and a comma",
+            "<math name='a'>3</math><answer>$a + 1, 2</answer>",
+            [
+                ["4,2", 1],
+                ["2,4", 0],
+            ],
+        ],
+        [
+            "a tuple as an entry",
+            "<answer>(1,2), 3</answer>",
+            [
+                ["(1,2),3", 1],
+                ["3,(1,2)", 0],
+                ["(1,2)", 0],
+            ],
+        ],
+        [
+            "an interval as an entry",
+            "<answer>[1,2), 3</answer>",
+            [["[1,2),3", 1]],
+        ],
+        [
+            "expressions",
+            "<answer>x+1, 2x</answer>",
+            [
+                ["1+x, 2 x", 1],
+                ["2x, x+1", 0],
+            ],
+        ],
+        [
+            "symbolicEquality",
+            "<answer symbolicEquality>x+1, 2x</answer>",
+            [
+                ["x+1, 2x", 1],
+                ["1+x, 2x", 0],
+            ],
+        ],
+        [
+            "allowedErrorInNumbers",
+            "<answer><award allowedErrorInNumbers='0.01'>1, 2</award></answer>",
+            [
+                ["1.001,2", 1],
+                ["1.1,2", 0],
+            ],
+        ],
+        [
+            "an award in a group",
+            "<answer><group><award>1, 2</award></group></answer>",
+            [
+                ["1,2", 1],
+                ["2,1", 0],
+            ],
+        ],
+        [
+            "two awards, one a single value",
+            "<answer><award>1, 2</award><award credit='0.5'>1</award></answer>",
+            [
+                ["1,2", 1],
+                ["1", 0.5],
+                ["2,1", 0],
+            ],
+        ],
+        // Systems of equations: a list of equations, compared in order
+        // unless `unordered`, as before.
+        [
+            "a system of equations",
+            "<answer>x=1, y=2</answer>",
+            [
+                ["x=1,y=2", 1],
+                ["y=2,x=1", 0],
+                ["x=1", 0],
+            ],
+        ],
+        [
+            "a system of equations, unorderedCompare",
+            "<answer unorderedCompare>x=1, y=2</answer>",
+            [
+                ["x=1,y=2", 1],
+                ["y=2,x=1", 1],
+            ],
+        ],
+        // The docs examples (`guides/mathematical-questions.mdx`,
+        // `reference/award2b.mdx`).
+        [
+            "docs: solve f(x) = 0",
+            "<answer unorderedCompare matchPartial><award>2, -5</award></answer>",
+            [
+                ["2,-5", 1],
+                ["-5,2", 1],
+                ["2", 0.5],
+            ],
+        ],
+        [
+            "docs: matchPartial of 1,2,3,4",
+            "<answer><award matchPartial>1,2,3,4</award></answer>",
+            [
+                ["1,2,3,4", 1],
+                ["1,2", 0.5],
+                ["2,1,3,4", 0.75],
+                ["4,3,2,1", 0.25],
+                ["1,2,3,4,5", 0.8],
+            ],
+        ],
+    ];
+
+    for (const [name, doenetML, entered] of cases) {
+        it(`${name}: a list input, entry by entry`, async () => {
+            const { stateVariables, answers, inputOf, codes, enter } =
+                await load(doenetML);
+            expect(stateVariables[inputOf(answers[0])].componentType).eq(
+                "_mathListInput",
+            );
+            expect(codes()).eqls([]);
+            for (const [latex, credit] of entered) {
+                const answer = await enter(latex);
+                expect(answer.creditAchieved, latex).closeTo(credit, 1e-12);
+            }
+            // a count that differs is never an error
+            expect(codes()).eqls([]);
+        });
+    }
+
+    it("one value, a tuple, or an index is not a list", async () => {
+        for (const doenetML of [
+            "<answer>x</answer>",
+            "<answer>(1,2)</answer>",
+            "<answer>f(1,2)</answer>",
+            "<list name='l'>1 2</list><answer>$l[2]</answer>",
+            "<math name='m'>(1,2)</math><answer>$m</answer>",
+        ]) {
+            const { stateVariables, answers, inputOf } = await load(doenetML);
+            expect(
+                stateVariables[inputOf(answers[0])].componentType,
+                doenetML,
+            ).eq("mathInput");
+        }
+    });
+
+    it("a text answer is not made a list", async () => {
+        const { stateVariables, answers, inputOf } = await load(
+            "<answer type='text'>a, b</answer>",
+        );
+        expect(stateVariables[inputOf(answers[0])].componentType).eq(
+            "textInput",
+        );
+    });
+
+    it("the award's text is a mathList; a math written with a comma is kept", async () => {
+        const { core, resolvePathToNodeIdx } = await load(`
+    <answer name="a1"><award name="aw1">1, 2</award></answer>
+    <answer name="a2"><award name="aw2"><math>1, 2</math></award></answer>
+    <answer name="a3"><award name="aw3">1, 2</award><award name="aw4" credit="0.5">1</award></answer>
+    `);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const childTypes = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].activeChildren.map(
+                (child: any) =>
+                    stateVariables[child.componentIdx]?.componentType,
+            );
+        expect(await childTypes("aw1")).eqls(["mathList"]);
+        expect(await childTypes("aw2")).eqls(["math"]);
+        expect(await childTypes("aw3")).eqls(["mathList"]);
+        expect(await childTypes("aw4")).eqls(["math"]);
+    });
+
+    it("the response is one response holding the list, kept through a reload", async () => {
+        const doenetML = `<answer name="a" matchPartial>1, 2</answer>
+    <p name="p">$a.submittedResponse</p>`;
+        let loaded = await load(doenetML);
+        let answer = await loaded.enter("2, 1");
+        expect(answer.creditAchieved).eq(0.5);
+        expect(answer.numSubmittedResponses).eq(1);
+        expect(answer.submittedResponses.map((r: any) => r.tree)).eqls([
+            ["list", 2, 1],
+        ]);
+        let sv = await loaded.core.returnAllStateVariables(false, true);
+        expect(sv[await loaded.resolvePathToNodeIdx("p")].stateValues.text).eq(
+            "2, 1",
+        );
+
+        loaded = await load(doenetML, loaded.scoreState.state);
+        sv = await loaded.core.returnAllStateVariables(false, true);
+        const a = sv[loaded.answers[0]].stateValues;
+        expect(a.creditAchieved).eq(0.5);
+        expect(a.submittedResponses.map((r: any) => r.tree)).eqls([
+            ["list", 2, 1],
+        ]);
+        expect(sv[loaded.inputOf(loaded.answers[0])].stateValues.text).eq(
+            "2, 1",
+        );
+    });
+
+    it("a list compared with a plain mathInput written in the answer is a warning", async () => {
+        const { codes, enter, core } = await load(`
+    <answer><mathInput/><award>1, 2</award></answer>
+    <answer><mathInput list/><award>1, 2</award></answer>
+    <answer><mathInput/>1, 2</answer>
+    <answer><mathInput/><award><list>1 2</list></award></answer>
+    <answer><mathInput/><award>(1, 2)</award></answer>
+    `);
+        expect(codes()).eqls(["doenet-w0221", "doenet-w0221", "doenet-w0221"]);
+        const messages = core
+            .core!.diagnostics.filter(
+                (diagnostic: any) => diagnostic.code === "doenet-w0221",
+            )
+            .map((diagnostic: any) => diagnostic.message);
+        expect(messages[0]).contain("`<mathInput list>`");
+        // the input written decides (D55): a plain one refuses the list
+        expect((await enter("1,2", 0)).creditAchieved).eq(0);
+        expect((await enter("1,2", 1)).creditAchieved).eq(1);
+    });
+});

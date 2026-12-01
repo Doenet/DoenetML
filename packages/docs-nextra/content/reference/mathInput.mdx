@@ -350,6 +350,11 @@ an entry with another number is not taken: the input goes back to the list's ite
 [`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx) or a `fixed{:dn}` list takes no
 entry.
 
+An [`<answer>{:dn}`](answer1.mdx) whose award is a list, such as `<answer>2, -5</answer>{:dn}` or
+`<answer><list>2 -5</list></answer>{:dn}`, adds a `<mathInput list>{:dn}` for the reader to enter it.
+An answer with an input written in it compares with that input, so to ask for a list there, write
+`list` on it.
+
 A plain `<mathInput/>{:dn}` holds one math, so binding one to a list, `<mathInput>$l</mathInput>{:dn}`,
 binds it to a blank, with a warning suggesting `list`. As in any [`<math>{:dn}`](math.mdx), a list
 used where one value is wanted, such as `<math>$roots + 1</math>{:dn}`, is a blank with a warning;
