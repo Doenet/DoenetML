@@ -777,7 +777,8 @@ export function inputsWrittenWhereNotShownAtLoad({
      * source, as `visit` reads one written there: not in a `<setup>`, nor
      * one reported already (an `_error`), through a `copy` in the source
      * (pasted too) but not a reference or an `extend` there (linked, so a
-     * value where it is read, REF-1a).
+     * value where it is read, REF-1a), except what an `extend` adds, which
+     * is written there.
      */
     function inputPastedBy(
         copy: SerializedComponent,
@@ -802,11 +803,12 @@ export function inputsWrittenWhereNotShownAtLoad({
         if (type === "setup" || type === "_repeatSetup" || type === "_error") {
             return undefined;
         }
-        if (type === "_copy") {
-            return isPastingCopy(component)
-                ? inputPastedBy(component, seen)
-                : undefined;
+        if (isPastingCopy(component)) {
+            return inputPastedBy(component, seen);
         }
+        // a reference or an `extend` in the source is linked, not pasted
+        // (its source's inputs are values where read, REF-1a), but what an
+        // `extend` adds is written in it, so pasted with it
         for (const child of component.children ?? []) {
             if (typeof child === "object") {
                 const found = inputIn(child, seen);

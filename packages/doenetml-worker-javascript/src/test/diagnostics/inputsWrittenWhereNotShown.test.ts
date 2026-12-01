@@ -553,7 +553,7 @@ describe("inputs written where they are not shown @group4", async () => {
         expect(await texts()).eqls(expected("5"));
     });
 
-    it("a reference brings an input to a tag reading its children as its value, of any input; a tag showing its children shows it", async () => {
+    it("a reference brings an input to a tag reading its children as its value, of each input with one value (not a choiceInput); a tag showing its children shows it", async () => {
         // `<text>$g</text>` is as `<text>$mi</text>` (REF-1a), for inputs
         // whose value a `<text>`, `<number>` or `<math>` takes only through
         // a value: a `<mathInput>`'s math in a `<text>`, a `<slider>`'s
@@ -771,11 +771,18 @@ describe("inputs written where they are not shown @group4", async () => {
         }
 
         // a group of several, or a `<p>`, is content: in a `<text>` it is
-        // not read, with the "Invalid children" warning it gave before
+        // not read, with the "Invalid children" warning it gave before; so
+        // is one whose input is in a group of one in it, and an iteration
+        // holding such a group and more. A group of one group of one input
+        // stands for the input.
         const several = await load(`
     <group name="g2"><mathInput prefill="7"/> <math>2</math></group>
     <p name="pp"><mathInput prefill="7"/></p>
+    <group name="g3"><group><mathInput prefill="7"/></group><math>2</math></group>
+    <repeat name="r3" for="1 2"><group><mathInput prefill="7"/></group><math>2</math></repeat>
+    <group name="g4"><group><mathInput prefill="7"/></group></group>
     <p><text name="t1">$g2</text> <text name="t2">$pp</text> <math name="m2">$pp</math> <number name="n2">$pp</number></p>
+    <p><text name="t3">$g3</text> <text name="t4">$r3</text> <text name="t5">$g4</text></p>
 `);
         expect(several.diagnostics.errors).eqls([]);
         expect(
@@ -800,7 +807,74 @@ describe("inputs written where they are not shown @group4", async () => {
                 "doenet-w0107",
                 "Invalid children for `<number>`: Found invalid children: `<p>`",
             ],
+            [
+                "doenet-w0107",
+                "Invalid children for `<text>`: Found invalid children: `<mathInput>`",
+            ],
+            [
+                "doenet-w0107",
+                "Invalid children for `<text>`: Found invalid children: `<mathInput>`, `<mathInput>`",
+            ],
         ]);
+        expect(await several.textOf("t3")).eq("2");
+        expect(await several.textOf("t4")).eq("2, 2");
+        expect(await several.textOf("t5")).eq("7");
+    });
+
+    it("a wrapper whose content changes: its one input is its value while it holds it alone, also after a condition turns off again", async () => {
+        // what a wrapper holds is its active replacements; one withheld (a
+        // conditional turned off) is not held
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<booleanInput name="b"/><booleanInput name="c"/>
+<group name="g"><mathInput name="mi" prefill="7"/><conditionalContent condition="$b"><math>2</math></conditionalContent></group>
+<group name="h"><conditionalContent condition="$c"><mathInput name="mj" prefill="8"/></conditionalContent></group>
+<mathInput name="n" prefill="1"/>
+<repeatForSequence name="r" from="1" to="$n" valueName="v"><mathInput prefill="$v+10"/></repeatForSequence>
+<p><text name="tg">$g</text> <text name="th">$h</text> <text name="tr">$r</text></p>
+`,
+        });
+        async function texts() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: string[] = [];
+            for (const name of ["tg", "th", "tr"]) {
+                result.push(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .text,
+                );
+            }
+            return result;
+        }
+        async function set(name: string, boolean: boolean) {
+            await updateBooleanInputValue({
+                boolean,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        expect(await texts()).eqls(["7", "", "1 + 10"]);
+        await set("b", true);
+        await set("c", true);
+        await updateMathInputValue({
+            latex: "2",
+            componentIdx: await resolvePathToNodeIdx("n"),
+            core,
+        });
+        // `g` holds two, read as is (its math); `h` and each iteration one
+        expect(await texts()).eqls(["2", "8", "1 + 10, 2 + 10"]);
+        await set("b", false);
+        await set("c", false);
+        await updateMathInputValue({
+            latex: "1",
+            componentIdx: await resolvePathToNodeIdx("n"),
+            core,
+        });
+        expect(await texts()).eqls(["7", "", "1 + 10"]);
+        await set("c", true);
+        expect(await texts()).eqls(["7", "8", "1 + 10"]);
     });
 
     it("an input written in a mathInput or matrixInput, which read their children as their value, is an error", async () => {
@@ -886,6 +960,8 @@ describe("inputs written where they are not shown @group4", async () => {
             // at any depth of the source, through a copy in it
             { tag: "math", written: `<math><p copy="$pp"/></math>`, copy: "p" },
             { tag: "text", written: `<text><group copy="$h"/></text>` },
+            // what an `extend` in the source adds is written there, pasted
+            { tag: "text", written: `<text><group copy="$adds"/></text>` },
             {
                 tag: "sum",
                 written: `<sum><repeat copy="$r"/></sum>`,
@@ -904,6 +980,8 @@ describe("inputs written where they are not shown @group4", async () => {
 <group name="g"><mathInput name="mi" prefill="7"/></group>
 <p name="pp">x <mathInput prefill="7"/></p>
 <group name="h"><group copy="$g"/></group>
+<group name="adds" extend="$plain"><mathInput prefill="7"/></group>
+<group name="plain"><text>a</text></group>
 <repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat>
 <group name="gs"><slider/></group>
 <group name="several"><mathInput prefill="7"/> and text</group>
