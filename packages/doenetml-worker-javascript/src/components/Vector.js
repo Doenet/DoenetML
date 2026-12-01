@@ -211,18 +211,14 @@ export default class Vector extends GraphicalComponent {
                 writtenAttributeNames.includes("displacement");
             const diagnostics = [];
 
-            // Find potential component children, i.e., consecutive children that aren't constraints or labels
-            // Note: including constraints here in case we add constraints later to vectors
+            // Find potential component children, i.e., consecutive children that aren't labels
 
             let componentChildren = [],
                 nonComponentChildrenBegin = [],
                 nonComponentChildrenEnd = [];
 
             for (let child of matchedChildren) {
-                if (
-                    componentIsSpecifiedType(child, "constraints") ||
-                    componentIsSpecifiedType(child, "label")
-                ) {
+                if (componentIsSpecifiedType(child, "label")) {
                     if (componentChildren.length > 0) {
                         nonComponentChildrenEnd.push(child);
                     } else {

@@ -59,4 +59,14 @@ describe("Removed components don't stop the document @group4", async () => {
             "doenet-e0004",
         );
     });
+
+    // `<constraints>` was a legacy wrapper whose constraints a point moved
+    // into itself. Constraints are written directly in the point.
+    it("<constraints> is an unknown tag", async () => {
+        const { errors } = await loadAndCheck(
+            `<graph><point name="P">(1.2,2.7)<constraints><constrainToGrid/></constraints></point></graph>`,
+            "doenet-e0002",
+        );
+        expect(errors[0].message).contains("<constraints>");
+    });
 });

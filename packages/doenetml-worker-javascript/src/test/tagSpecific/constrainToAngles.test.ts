@@ -93,9 +93,7 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
             doenetML: `
 <graph>
   <point name="P" x="3" y="2.5">
-    <constraints>
-      <constrainToAngles center="(1,1)">0, pi/2, pi, 3pi/2</constrainToAngles>
-    </constraints>
+    <constrainToAngles center="(1,1)">0, pi/2, pi, 3pi/2</constrainToAngles>
   </point>
 </graph>
 `,

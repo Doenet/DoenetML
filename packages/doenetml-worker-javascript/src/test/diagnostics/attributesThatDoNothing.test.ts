@@ -123,36 +123,6 @@ describe("A <proof> has no number to include @group4", () => {
 });
 
 /**
- * The `<constraints>` wrapper of a point was left behind, empty, by the
- * point's sugar, which moves its constraints into the point, and reported
- * as an invalid child (`doenet-w0107`).
- */
-describe("A point's <constraints> wrapper @group4", () => {
-    it("is not an invalid child, and its constraints apply", async () => {
-        const { stateOf, errors, warnings, infos } = await load(
-            `<graph>
-  <point name="P">(1.2,2.7)<constraints><constrainToGrid/></constraints></point>
-  <point name="Q" x="1.2" y="2.7"><constraints><constrainToGrid/></constraints></point>
-  <point name="R"><constraints><constrainToGrid/></constraints></point>
-  <point name="S">(1.2,2.7)<constraints/></point>
-</graph>`,
-        );
-        expect(errors).eqls([]);
-        expect(warnings).eqls([]);
-        expect(infos).eqls([]);
-        for (const name of ["P", "Q"]) {
-            expect(
-                (await stateOf(name)).stateValues.xs.map((x: any) => x.tree),
-                name,
-            ).eqls([1, 3]);
-        }
-        expect(
-            (await stateOf("S")).stateValues.xs.map((x: any) => x.tree),
-        ).eqls([1.2, 2.7]);
-    });
-});
-
-/**
  * #1886 (D66 decision 4): a tag that only some parents use, placed where it
  * is taken only as any component, does nothing, and is an invalid child
  * (`doenet-w0107`), also when a composite put it there.
