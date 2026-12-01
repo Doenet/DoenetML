@@ -10752,7 +10752,7 @@ describe("Math operator tests @group2", async () => {
         expect((await sv("sumN")).isNumericOperator).eq(false);
 
         // forced numeric, a complex number has no real value
-        expect((await sv("sumForceNumeric")).text).not.contains("object");
+        expect((await sv("sumForceNumeric")).text).eq("NaN");
 
         expect(getDiagnosticsByType(core).errors).eqls([]);
     });

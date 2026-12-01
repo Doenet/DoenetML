@@ -168,7 +168,8 @@ export default class Intersection extends CompositeComponent {
         // goes away when an item does, as when a case holding one is no
         // longer shown (#958, B33). Its level follows where the items come
         // from (DIAG-2): a warning when they are written, an info when one
-        // of them is in content that can come to be other content.
+        // of them is in content that can come to be other content, or is
+        // made by a composite whose number of replacements can change.
         let tooManyItems = [];
         if (totNums > 2) {
             const ctx = component.coreFunctions?.changeContext?.();

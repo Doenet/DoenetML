@@ -136,11 +136,15 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
   <point name="Q" x="1" y="3"><constrainToAngles>0, $a</constrainToAngles></point>
   <point name="R" x="1" y="3"><constrainToAngles><angle>0</angle><angle>pi/3</angle></constrainToAngles></point>
   <point name="S" x="1" y="3"><constrainToAngles><number>0</number><math>pi/3</math></constrainToAngles></point>
+  <point name="T" x="1" y="3"><constrainToAngles><math>0, pi/3</math></constrainToAngles></point>
+  <point name="U" x="1" y="3"><constrainToAngles><angle>0</angle><angle degrees="60"/></constrainToAngles></point>
 </graph>
 `,
         });
 
-        for (const name of ["P", "Q", "R", "S"]) {
+        // a `<math>` that is a list is one angle per entry; an `<angle>` in
+        // degrees is its radians
+        for (const name of ["P", "Q", "R", "S", "T", "U"]) {
             const { x, y } = await getXY(core, resolvePathToNodeIdx, name);
             const [ex, ey] = onNearestAngle(1, 3, [0, Math.PI / 3]);
             expect(x, name).closeTo(ex, 1e-12);
@@ -163,6 +167,47 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         expect(x).eq(3);
         expect(y).eq(1);
         expect(constraintUsed).eq(false);
+    });
+
+    it("the nearest angle is found across the angle -pi = pi", async () => {
+        // The old angular distance, ((a - b + pi) % 2pi) - pi, was wrong
+        // when a - b < -pi (JavaScript's % keeps the sign), and picked pi/2
+        // here.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<graph><point name="P" x="-5" y="1"><constrainToAngles>-3pi/4, pi/2</constrainToAngles></point></graph>
+`,
+        });
+
+        const { x, y } = await getXY(core, resolvePathToNodeIdx, "P");
+        const [ex, ey] = onNearestAngle(-5, 1, [(-3 * Math.PI) / 4]);
+        expect(x).closeTo(ex, 1e-12);
+        expect(y).closeTo(ey, 1e-12);
+    });
+
+    it("a center with no numerical value leaves the point unconstrained", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<graph>
+  <point name="P" x="3" y="1"><constrainToAngles center="(a,1)">pi/4</constrainToAngles></point>
+  <point name="Q" x="5" y="0.2"><attractToAngles center="(a,1)">0</attractToAngles></point>
+</graph>
+`,
+        });
+
+        for (const [name, ex, ey] of [
+            ["P", 3, 1],
+            ["Q", 5, 0.2],
+        ] as const) {
+            const { x, y, constraintUsed } = await getXY(
+                core,
+                resolvePathToNodeIdx,
+                name,
+            );
+            expect(x, name).eq(ex);
+            expect(y, name).eq(ey);
+            expect(constraintUsed, name).eq(false);
+        }
     });
 
     it("attractToAngles attracts only within its threshold", async () => {

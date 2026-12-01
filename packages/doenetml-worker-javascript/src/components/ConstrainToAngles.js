@@ -36,7 +36,7 @@ export default class ConstrainToAngles extends ConstraintComponent {
         // Angles written as text and references (`pi/4`, `0, pi/2`,
         // `$list`) become one `<math>`, whose entries are the angles. Angles
         // written as components (`<angle>`, `<math>`, `<number>`) are each
-        // one angle.
+        // one angle, except a `<math>` that is a list, one per entry.
         sugarInstructions.push({
             replacementFunction: returnWrapNonLabelsDescriptionsSugarFunction({
                 wrappingComponentType: "math",
