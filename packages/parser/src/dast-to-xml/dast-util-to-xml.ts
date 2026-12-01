@@ -326,9 +326,10 @@ function macroNeedsParens(macro: DastMacro | DastFunctionMacro): boolean {
  * answer, so `parseMacroTail` — the entry point `gobblePropIndices` uses to pick a
  * reference's path up again — answers it. That keeps the rule from wrapping text a
  * path could not have taken: `$x.5` stays bare, because a path part's name cannot
- * start with a digit. A v0.6 reference asks the v0.6 grammar about a brace block,
- * since only v0.6 has one: `$x{fixed=`, whose value was written without quotes, is
- * not a brace block there either and stays bare.
+ * start with a digit. A v0.6 reference checks for a brace block with
+ * `V06_BRACE_BLOCK`, a pattern following v0.6's `PropAttrs`, since only v0.6 has
+ * one: `$x{fixed=`, whose value was written without quotes, is not a brace block
+ * there either and stays bare.
  *
  * A leading `[` is the one case `parseMacroTail` cannot see, because an index holding
  * an element is split across siblings and all it is given is the `[`.
