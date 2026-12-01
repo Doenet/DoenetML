@@ -120,16 +120,15 @@ pub mod boolean_input {
     ) -> crate::error::Result<crate::compile::api::ElemWiring> {
         use crate::compile::api::*;
         let attrs = Attrs::of(ctx.record());
+        // An element child (a `<description>`) binds nothing, as before.
+        let element = attrs.children.element.is_some();
         let value: Wire = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
-            _ if attrs.children.element.is_some() => {
-                return Err(crate::error::Error::Unsupported(
-                    "<booleanInput> with content other than one reference".into(),
-                ));
-            }
-            (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
-                Source::reference(*p).into()
-            }
+            (ChildValue::Reference(p), _) if !element => Source::reference(*p).into(),
+            (_, Some(p)) if element => Source::reference(*p).into(),
+            (ChildValue::Blank, Some(p)) => Source::reference(*p).into(),
             (ChildValue::Blank, None) => Wire::attr(attr::prefill, attrs.prefill)
+                .unwrap_or_else(|| Wire::given_by(attr::prefill, 0.0)),
+            _ if element => Wire::attr(attr::prefill, attrs.prefill)
                 .unwrap_or_else(|| Wire::given_by(attr::prefill, 0.0)),
             _ => {
                 return Err(crate::error::Error::Unsupported(

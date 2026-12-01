@@ -48,6 +48,12 @@ fn a_reference_child_binds_an_input() {
     set(&mut doc, "bi", "value", 1.0);
     assert_eq!((b(&doc, "b1"), b(&doc, "bj")), (1.0, 1.0));
     assert_eq!(reference::check(&doc), None);
+    // An element child binds nothing.
+    let doc = load(
+        r#"<booleanInput name="bd" prefill="true"><description>about</description></booleanInput>"#,
+    )
+    .unwrap();
+    assert_eq!(b(&doc, "bd"), 1.0);
 }
 
 /// An empty boolean is false; an input bound to it makes it state.
