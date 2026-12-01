@@ -14,13 +14,15 @@
  *   relative to the font, as in CSS: `doenet-w0219`, and it is read so.
  *
  * A size written with a reference (`width="$w px"`) is not read here: it is
- * read when the document runs (`ComponentSize.js`), with no warning.
+ * read when the document runs (`ComponentSize.js`), by the same rules
+ * (`readComponentSize` in `componentSizeUnits.ts`, VAL-3), with no warning,
+ * as the value can change.
  */
 import { codedDiagnostic } from "../diagnostics";
 import type { DiagnosticRecord } from "@doenet/utils";
 import type { AttributeDefinition } from "./types";
 import type { UnflattenedAttribute } from "./intermediateTypes";
-import { componentSizeUnitFactor, unitIsRelative } from "../componentSizeUnits";
+import { readComponentSizeText } from "../componentSizeUnits";
 
 /**
  * `unflattenedAttributes` with each size written as a literal that can't be
@@ -53,7 +55,7 @@ export function readComponentSizesAtLoad({
             // an empty attribute is reported for itself
             continue;
         }
-        const read = readSize(value);
+        const read = readComponentSizeText(value);
         if (read.ok && !read.pastAll && !read.em) {
             continue;
         }
@@ -91,7 +93,7 @@ export function readComponentSizesAtLoad({
                         attribute: attrName,
                         value,
                         // `0.29em` is 28.999999999999996 in floating point
-                        percent: String(Number(read.percent.toPrecision(12))),
+                        percent: String(Number(read.size.toPrecision(12))),
                     },
                     ...where,
                 }),
@@ -110,44 +112,4 @@ export function readComponentSizesAtLoad({
         }
     }
     return { attributes, diagnostics };
-}
-
-/**
- * How the size `value` (trimmed) is read, as `ComponentSize.js` reads it:
- * a number, then a unit it knows, in any case (`5 PX`).
- */
-function readSize(value: string):
-    | {
-          ok: true;
-          /** a percentage past 100% */
-          pastAll: boolean;
-          /** written in `em`, as a percentage */
-          em: boolean;
-          percent: number;
-      }
-    | {
-          ok: false;
-          reason: "no-number" | "unit" | "negative";
-          unit?: string;
-      } {
-    const match = value.match(/^(-?[\d.]+)\s*(.*)$/);
-    const size = match ? Number(match[1]) : NaN;
-    if (!match || !Number.isFinite(size)) {
-        return { ok: false, reason: "no-number" };
-    }
-    const unit = match[2].trim();
-    const factor = componentSizeUnitFactor(unit);
-    if (factor === undefined) {
-        return { ok: false, reason: "unit", unit };
-    }
-    if (size < 0) {
-        return { ok: false, reason: "negative" };
-    }
-    const percent = size * factor;
-    return {
-        ok: true,
-        pastAll: unitIsRelative(unit) && percent > 100,
-        em: unit.toLowerCase() === "em",
-        percent,
-    };
 }
