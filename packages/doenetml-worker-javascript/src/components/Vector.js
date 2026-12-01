@@ -8,6 +8,7 @@ import {
 import {
     roundForDisplay,
     markUnspecifiedComponents,
+    isUnspecifiedComponentValue,
     evaluateToNumber,
 } from "../utils/math";
 import {
@@ -1774,20 +1775,31 @@ export default class Vector extends GraphicalComponent {
 
                 let instructions = [];
 
+                // A coordinate no instruction set is left as it is: a write
+                // through a copy of this vector of only some coordinates
+                // (`<vector x="3">$v</vector>`, whose `x` takes the first)
+                // marks the others unspecified (`markUnspecifiedComponents`)
+                let desiredGiven = {};
+                for (let arrayKey in desiredStateVariableValues.displacement) {
+                    let desiredValue =
+                        desiredStateVariableValues.displacement[arrayKey];
+                    if (!isUnspecifiedComponentValue(desiredValue)) {
+                        desiredGiven[arrayKey] = desiredValue;
+                    }
+                }
+
                 // `x`, `y` and `z` come first, coordinate by coordinate
                 // (D49, D67), so a coordinate one gives is written to it,
                 // and the others to the source
-                let desiredDisplacement =
-                    desiredStateVariableValues.displacement;
+                let desiredDisplacement = desiredGiven;
                 if (
                     globalDependencyValues.basedOnDisplacement &&
                     globalDependencyValues.sourceOfDisplacement !==
                         "componentAttrs"
                 ) {
                     desiredDisplacement = {};
-                    for (let arrayKey in desiredStateVariableValues.displacement) {
-                        let desiredValue =
-                            desiredStateVariableValues.displacement[arrayKey];
+                    for (let arrayKey in desiredGiven) {
+                        let desiredValue = desiredGiven[arrayKey];
                         if (dependencyValuesByKey[arrayKey]?.componentAttr) {
                             instructions.push({
                                 setDependency:

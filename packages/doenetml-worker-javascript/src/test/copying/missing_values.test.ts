@@ -3205,6 +3205,69 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         ).eqls([]);
     });
 
+    it("keeps the attribute a copy given content writes itself, when its source's sugar made one of that name", async () => {
+        // The source's `xs`, `coords` or `displacement` that its sugar made
+        // of its content is dropped with that content, but the same
+        // attribute written on the copy is the copy's own, and comes before
+        // the copy's content (D49, D67), with a warning.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <graph>
+      <point name="S">(1,2)</point>
+      <point name="T"><math>(1,2)</math></point>
+      <vector name="V">(1,2)</vector>
+      <vector name="W"><math>(1,2)</math></vector>
+      <point name="A" copy="$S" xs="7 8">(3,4)</point>
+      <point name="B" copy="$T" coords="(7,8)">(3,4)</point>
+      <vector name="C" copy="$V" xs="7 8">(3,4)</vector>
+      <vector name="D" copy="$W" displacement="(7,8)">(3,4)</vector>
+    </graph>
+    <p name="p">[$A][$B][$C][$D]</p>
+    `,
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(7, 8)][(7, 8)][(7, 8)][(7, 8)]",
+        );
+        expect(
+            getDiagnosticsByType(core)
+                .warnings.filter((d: any) => d.code === "doenet-w0202")
+                .map((d: any) => d.position?.start.line),
+        ).eqls([7, 8, 9, 10]);
+    });
+
+    it("writes a drag of a point or vector whose x is written to the rest of a vector inside it", async () => {
+        // `x` takes the first coordinate, so the vector inside is written
+        // only its second, and keeps its first
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <graph>
+      <vector name="U">(1,2)</vector>
+      <vector name="V">(1,2)</vector>
+      <vector name="A" x="3">$U</vector>
+      <point name="B" x="3">$V</point>
+    </graph>
+    <p name="p">[$U][$V][$A][$B]</p>
+    `,
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(1, 2)][(1, 2)][(3, 2)][(3, 2)]",
+        );
+        await moveVector({
+            componentIdx: await resolvePathToNodeIdx("A"),
+            headcoords: [5, 7],
+            core,
+        });
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("B"),
+            x: 5,
+            y: 7,
+            core,
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(1, 7)][(1, 7)][(5, 7)][(5, 7)]",
+        );
+    });
+
     it("shows a missing child of a latex as a blank, in a repeat or not", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

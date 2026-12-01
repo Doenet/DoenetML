@@ -88,12 +88,12 @@ export default class Latex extends TextComponent {
                     success: true,
                     instructions: [
                         {
-                            setDependency: "textLikeChildren",
+                            setDependency: "mathTextLikeChildren",
                             desiredValue: desiredStateVariableValues.value,
                             childIndex: 0,
                             variableIndex:
-                                dependencyValues.textLikeChildren[0].stateValues
-                                    ?.latex === undefined
+                                dependencyValues.mathTextLikeChildren[0]
+                                    .stateValues?.latex === undefined
                                     ? 0
                                     : 1,
                         },
