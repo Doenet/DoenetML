@@ -279,6 +279,14 @@ describe("A size it can't read as written @group4", () => {
             isAbsolute: false,
         });
     });
+
+    it("the percentage an em is read as is written as a person would write it", async () => {
+        // 0.29 × 100 is 28.999999999999996 in floating point
+        const { warnings } = await load(`<codeEditor width="0.29em"/>`);
+        expect(warnings.map((w) => w.message)).eqls([
+            "The `width` attribute is `0.29em`, which is read as 29% of the space available, not as a size relative to the font. Write `29%` to say so.",
+        ]);
+    });
 });
 
 /**

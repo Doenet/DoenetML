@@ -90,7 +90,8 @@ export function readComponentSizesAtLoad({
                     args: {
                         attribute: attrName,
                         value,
-                        percent: String(read.percent),
+                        // `0.29em` is 28.999999999999996 in floating point
+                        percent: String(Number(read.percent.toPrecision(12))),
                     },
                     ...where,
                 }),
