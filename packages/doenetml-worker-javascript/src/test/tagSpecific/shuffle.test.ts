@@ -796,7 +796,8 @@ describe("Shuffle tag tests @group1", async () => {
         expect(stateIds.length).eq(3);
         for (const stateId of stateIds) {
             // Minted by the composite, off its own id — not the component
-            // index, which is reassigned on every build.
+            // index, a position in the build that moves whenever anything
+            // built ahead of the composite does.
             expect(
                 stateId,
                 `a shuffle replacement fell back to its component index: ${stateId}`,
