@@ -13,8 +13,8 @@
  * - `em` is read as a multiple of 100% (`2em` is 200%), not as a size
  *   relative to the font, as in CSS: `doenet-w0219`, and it is read so.
  *
- * A size written with a reference (`width="$w"`) is not read here, and is
- * read as before when the document runs.
+ * A size written with a reference (`width="$w px"`) is not read here: it is
+ * read when the document runs (`ComponentSize.js`), with no warning.
  */
 import { codedDiagnostic } from "../diagnostics";
 import type { DiagnosticRecord } from "@doenet/utils";

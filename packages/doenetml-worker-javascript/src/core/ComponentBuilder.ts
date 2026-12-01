@@ -12,7 +12,10 @@ import { expressionAttributeDefinitions } from "../utils/expressionAttribute";
 import type Core from "../Core";
 import { reportInternalError } from "../utils/internalErrors";
 import type { ComponentIdx } from "@doenet/utils";
-import { deriveChildResultsFromDefiningChildren } from "./ChildMatcher";
+import {
+    deriveChildResultsFromDefiningChildren,
+    noteReferencedWhole,
+} from "./ChildMatcher";
 import {
     addChildrenAndRecurseToShadows,
     registerComponent,
@@ -452,6 +455,10 @@ export async function createIsolatedComponents({
             componentIdx,
             core.readerWritable,
             core.readerPlaced,
+        );
+        noteReferencedWhole(
+            serializedComponent,
+            core.componentsReferencedWhole,
         );
 
         const createResult = await createChildrenThenComponent({

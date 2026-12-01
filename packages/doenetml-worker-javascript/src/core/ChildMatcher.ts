@@ -226,11 +226,21 @@ export async function deriveChildResultsFromDefiningChildren({
                 // the `_copy`, which is why suppressing this loses nothing.
                 delete core.unmatchedChildren[parent.componentIdx];
             } else {
+                // and those matched only as any component, which do nothing
+                // here (`placedWhereNoParentUsesIt`), as when all match
+                const misplacedChildrenTypes = new Set<string>(
+                    childGroupResults.misplacedChildren.map(
+                        (child: any) => "`<" + child.componentType + ">`",
+                    ),
+                );
                 core.unmatchedChildren[parent.componentIdx] = {
                     code: "doenet-w0107",
                     args: {
                         componentType: parent.componentType,
-                        children: unmatchedChildrenTypes.join(", "),
+                        children: [
+                            ...unmatchedChildrenTypes,
+                            ...misplacedChildrenTypes,
+                        ].join(", "),
                     },
                 };
             }
@@ -517,7 +527,7 @@ function definedToBeReferenced({
  * The indices of the components the serialized `root` references whole,
  * anywhere in it (a case not shown, a repeat's template, an attribute):
  * with `$x`, `copy="$x"` or `extend="$x"`, or with only an index after the
- * name (`$g[1]`), not with a property (`$aw.awarded`), which reads a value
+ * name (`$r[1]`), not with a property (`$aw.awarded`), which reads a value
  * of the component rather than using the component itself.
  */
 export function componentsReferencedWhole(root: any): Set<number> {
@@ -532,23 +542,34 @@ export function componentsReferencedWhole(root: any): Set<number> {
         if (typeof value !== "object" || value === null) {
             return;
         }
-        if (value.extending && typeof value.extending === "object") {
-            const reference: any = Object.values(value.extending)[0];
-            if (
-                typeof reference?.nodeIdx === "number" &&
-                (reference.unresolvedPath ?? []).every(
-                    (part: any) => part.name === "",
-                )
-            ) {
-                found.add(reference.nodeIdx);
-            }
-        }
+        noteReferencedWhole(value, found);
         for (const item of Object.values(value)) {
             walk(item);
         }
     };
     walk(root);
     return found;
+}
+
+/**
+ * Add to `found` the component that the serialized `component` references
+ * whole, if it does (as {@link componentsReferencedWhole}, for one
+ * component). Called also as each component is made, so a reference made
+ * after load counts: one in an iteration of a `<repeat>`, which is resolved
+ * to that iteration's components, not to the template's.
+ */
+export function noteReferencedWhole(component: any, found: Set<number>) {
+    if (component.extending && typeof component.extending === "object") {
+        const reference: any = Object.values(component.extending)[0];
+        if (
+            typeof reference?.nodeIdx === "number" &&
+            (reference.unresolvedPath ?? []).every(
+                (part: any) => part.name === "",
+            )
+        ) {
+            found.add(reference.nodeIdx);
+        }
+    }
 }
 
 /** The child-group types that take a component of any kind. */

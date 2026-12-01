@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -222,6 +223,28 @@ describe("A tag placed where no parent uses it @group4", () => {
         }
     });
 
+    it("is reported beside the children its parent doesn't take at all", async () => {
+        const { warnings } = await load(`<p><when>true</when><section/></p>`);
+        expect(warnings.map((w) => [w.code, w.message])).eqls([
+            [
+                "doenet-w0107",
+                "Invalid children for `<p>`: Found invalid children: `<section>`, `<when>`",
+            ],
+        ]);
+    });
+
+    it("is not reported where it is referenced in an iteration of a repeat, or by index", async () => {
+        for (const doenetML of [
+            // each iteration's `$l` names that iteration's legend
+            `<repeat for="1 2" valueName="v"><legend name="l"/><graph>$l<point>(1,2)</point></graph></repeat>`,
+            `<repeat for="1 2" valueName="v" name="r"><legend/></repeat><graph>$r[1]<point>(1,2)</point></graph>`,
+        ]) {
+            const { errors, warnings } = await load(doenetML);
+            expect(errors, doenetML).eqls([]);
+            expect(warnings, doenetML).eqls([]);
+        }
+    });
+
     it("a property of it read elsewhere doesn't use the tag itself", async () => {
         const { warnings } = await load(
             `<award name="aw"><when>true</when></award><p>$aw.awarded</p>`,
@@ -326,6 +349,27 @@ describe("A size it can't read as written @group4", () => {
             size: 50,
             isAbsolute: false,
         });
+    });
+
+    it("a unit is read in any case as the document runs", async () => {
+        const doenetML = `<mathInput name="mi" prefill="5"/>
+<codeEditor name="c" width="$mi PX" height="$mi In"/>
+<number name="half">0.5</number><codeEditor name="d" width="$half EM"/>`;
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        await updateMathInputValue({
+            latex: "6",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const c = stateVariables[await resolvePathToNodeIdx("c")].stateValues;
+        expect(c.width).eqls({ size: 6, isAbsolute: true });
+        expect(c.height).eqls({ size: 576, isAbsolute: true });
+        expect(
+            stateVariables[await resolvePathToNodeIdx("d")].stateValues.width,
+        ).eqls({ size: 50, isAbsolute: false });
     });
 
     it("the percentage an em is read as is written as a person would write it", async () => {

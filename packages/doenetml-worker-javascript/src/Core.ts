@@ -175,6 +175,9 @@ export default class Core {
      * The components the DoenetML references whole (`$aw`, `copy="$aw"`),
      * so a tag placed where no parent uses it is not warned of when it is
      * defined there to be used where it is referenced (`ChildMatcher.ts`).
+     * Found from the serialized document at load, and, like
+     * {@link readerWritable}, kept current as components are made after load
+     * (an iteration of a repeat, whose references name its own components).
      */
     componentsReferencedWhole: Set<ComponentIdx> = new Set();
     nComponentsInit: number;

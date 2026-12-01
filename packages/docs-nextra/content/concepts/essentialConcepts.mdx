@@ -158,8 +158,8 @@ size. You can also write the size in physical units:
 | `15cm` | 15 centimeters, or about 567 pixels; also spelled `centimeter` or `centimeters` |
 | `150mm` | 150 millimeters, the same size; also spelled `millimeter` or `millimeters` |
 
-A `height` takes one of these sizes. A `width` takes them too, and may instead
-be written as a percentage.
+A unit may be written in any case: `6IN` is `6in`. A `height` takes one of these
+sizes. A `width` takes them too, and may instead be written as a percentage.
 
 ### Relative sizes
 
@@ -194,6 +194,9 @@ percentage you mean instead.
 A size DoenetML can't read is ignored, with a warning, and the component keeps
 its default size: a unit it does not recognize (`width="300 furlongs"`), a
 value that does not begin with a number (`width="wide"`), and a negative size.
+These checks, and the warnings above, are made where a size is written out; a
+size that comes from a reference (`width="$w px"`) is read as it is, with no
+warning.
 </Callout>
 
 ### Sizes that snap to a preset
