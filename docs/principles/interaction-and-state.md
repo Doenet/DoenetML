@@ -364,7 +364,10 @@ choice with that text (proposed). A `fixed` target is still refused silently (#2
 `newValue` read as a list of its entry type (`newValue="$l 4"` appends 4). The number of entries
 can change when they are the list's own (literal pieces, or none). When entries come from
 elsewhere (`<list>$a $b</list>`, `$P.xs`, a mix), the same count writes each entry through its
-reference and another count is refused with a warning; to append there, write a list of its own
+reference and another count is refused with a warning (also for components written in it, and a
+`<sort>` or `<shuffle>` takes no write); a list whose whole content is one list, or an extend of
+one, passes the write to that list, whose rule decides (D85 item 7); past `maxNumber` an edit
+snaps back (item 8); to append there, write a list of its own
 as an entry (`<list name="l">$a $b <list name="l2"/></list>`) and target `$l2`. A bound
 `<mathInput list>` writes the same way, snapping back where the action would warn (INT-1).
 **Today** a list target is as many targets as it has entries, the D41 reading D59 reverted

@@ -4168,19 +4168,31 @@ Issue: #2721.
 2. **Its count can change when its entries are its own** (#2689 item 2): literal pieces
    (`<mathList>5 6</mathList>`), or none. The list keeps what was written into it, through a
    reload (SAVE).
-3. **When entries come from elsewhere** (`<list>$a $b</list>`, `<list extend="$ml"/>`, `$P.xs`,
-   or a mix such as `<list>1 $a</list>`), a value with the same count writes each entry through
+3. **When entries come from elsewhere** (`<list>$a $b</list>`, `$P.xs`, a mix such as
+   `<list>1 $a</list>`, or components written in it, `<mathList><math>1</math><math>2</math></mathList>`,
+   since a write changes values, never adds or removes a written component), a value with the same count writes each entry through
    its own inverse; another count can't be applied (#2689 item 3, decided). An `<updateValue>`
    reports it with a warning naming the references; a bound input snaps back (INT-1). **To append
    to such a list,** give it a list of its own as an entry and add to that:
    `<list name="l">$a $b <list name="l2"/></list>`, with the action's target `$l2`. This holds for
-   #2690's `append`/`prepend` too. A `<sequence>`, `<collect>` or `fixed` list takes no write.
+   #2690's `append`/`prepend` too. A `<sequence>`, `<collect>`, `<sort>`, `<shuffle>` or `fixed`
+   list takes no write: a sort or shuffle is computed from its sources, like an operator, and an
+   edited entry would move elsewhere (INT-3).
 4. **One entry is one target** (#2689 item 4): `target="$l[2]"` sets entry 2, and `$pl[2].x` a
    property of it. Writing a property of every entry (`$pl.xs`, the D41 reading) isn't kept;
    that would need a slice (D59).
 5. **A bound `<mathInput list>` is the same write** (INT-1, ACT-2): typing into
    `<mathInput list>$l</mathInput>` does what `<updateValue target="$l">` does with what was
    typed, so items 2–3 decide whether its count can change (#2733).
+7. **A list whose whole content is one list passes the write to it whole** (decided December
+   2026, on review of #2733): `<mathList>$mi</mathList>` of a `<mathInput list>`, `<list>$ml</list>`,
+   and `<list extend="$ml"/>` are that list shown again (COLL-4 flattens it; an extend is the same
+   list, REF-2), so the new value goes to it, and its own rule decides the count: a list input or
+   a list of its own pieces takes any count, a `<sequence>` snaps back. With anything beside it,
+   item 3 applies.
+8. **Past `maxNumber`, an edit snaps back** (decided December 2026, on review of #2733): typing
+   four items into a list with `maxNumber="3"` keeps the old value, rather than keeping the first
+   three or storing one the list doesn't show (item 6's "never half").
 
 6. **An object's dimension is not changed from the inverse direction** (decided December 2026,
    option (b)): an edit giving a point, vector or other graphical object another dimension
