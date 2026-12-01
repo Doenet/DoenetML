@@ -223,9 +223,9 @@ function forChildren(
 }
 
 /**
- * The inputs written as items of a tag holding `children` that may not
- * hold an input (a `<list>`, a `<sort>`, a `<tally>`, a `<math>`, a
- * `<label>`, …, `inputsWrittenWhereNotShownAtLoad`):
+ * The inputs written as items of a `<list>`, `<sort>` or `<shuffle>`
+ * holding `children` (`inputsWrittenWhereNotShownAtLoad`, which also asks
+ * it whether one component is an input):
  * each written there (`<slider/>`, or `<slider extend="$s"/>`, which is an
  * input too), or as the one component of a wrapper that is an item there (a
  * `<group>`, an iteration, a pick or a case, which stands for it, COLL-3).
@@ -378,8 +378,9 @@ const SHOWS_ITEMS = new Set(["list", "sort", "shuffle"]);
  * is an item, as the item reader reads items (`inputsWrittenAsItems`), is
  * the error; a wrapper of several or a `<p>` there is content, shown.
  * An input in an attribute (as the `<answer>` sugar makes one) is not
- * written as a child, and is not read here; neither is a tag the
- * document doesn't know (its own error, `doenet-e0002`).
+ * written as a child, and is not read here. A tag the document doesn't
+ * know (its own error, `doenet-e0002`) is not read as holding anything:
+ * an input in it is read for the tag around it.
  *
  * The error is at the input, which becomes it (an `_error`), so every pass
  * after it, and the run time, read nothing else there: no type, and no
@@ -463,11 +464,12 @@ export function inputsWrittenWhereNotShownAtLoad({
         return { written, type };
     }
     /**
-     * The boolean an `inline` attribute is written as (`inline`, `"true"`,
-     * `"false"`, in any case), or `undefined` when it is not written, or
-     * written otherwise (a reference: on a `<choiceInput>` that is its own
-     * error, `doenet-e0090`; on an `<answer>` it is read as the document
-     * runs).
+     * The boolean an `inline` attribute written as text is, as the document
+     * reads it (`inline` with no value is true, `"true"` in any case is
+     * true, any other text, also `""`, is false), or `undefined` when it is
+     * not written, or written with a reference (on a `<choiceInput>` that is
+     * its own error, `doenet-e0090`; on an `<answer>` it is read as the
+     * document runs).
      */
     function literalInline(component: SerializedComponent) {
         const attribute: any = attributeOf(component, "inline");
@@ -483,23 +485,22 @@ export function inputsWrittenWhereNotShownAtLoad({
             attribute.type === "component"
                 ? attribute.component?.children
                 : attribute.children;
-        if (
-            attribute.type === "component" &&
-            (children ?? []).length === 0 &&
-            typeof attribute.component?.state?.value === "boolean"
-        ) {
-            return attribute.component.state.value as boolean;
+        if (attribute.type === "component" && (children ?? []).length === 0) {
+            // `inline` with no value is made `true`; `inline=""` is a
+            // `<boolean>` of nothing, false
+            return typeof attribute.component?.state?.value === "boolean"
+                ? (attribute.component.state.value as boolean)
+                : false;
         }
         if (
             Array.isArray(children) &&
             children.every((child: unknown) => typeof child === "string")
         ) {
-            const text = children.join("").trim().toLowerCase();
-            return text === "" || text === "true"
-                ? true
-                : text === "false"
-                  ? false
-                  : undefined;
+            // `inline` with no value is true; `inline=""` is false
+            return (
+                children.length === 0 ||
+                children.join("").trim().toLowerCase() === "true"
+            );
         }
         return undefined;
     }

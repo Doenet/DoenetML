@@ -1333,8 +1333,10 @@ list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so 
 # `names`), which names something in a few words, so an input in it has no
 # meaning; or of a `<choice>` of an inline `<choiceInput>` ($reason is
 # `choice`), shown as text in its menu, so it can't show an input ($reason
-# is `notShown` otherwise); alone or as the one component
-# of a `<group>`, an iteration, an option or a case there (COLL-3). An input
+# is `notShown` otherwise); at any depth, also in a `<group>`, an
+# iteration, an option, a case or a `<p>` there, and $tag is the nearest
+# such tag (in a `<list>`, `<sort>` or `<shuffle>`, only an input written
+# as an item, or as the one component of a wrapper there, COLL-3). An input
 # is a thing shown where it is written, not a value; a reference to it (`$x`)
 # is its value (REF-1a, D46). The message suggests writing the input outside
 # the tag with a name and putting the reference in it. The tags and `$x` are

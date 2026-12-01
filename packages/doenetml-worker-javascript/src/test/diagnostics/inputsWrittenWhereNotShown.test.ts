@@ -11,8 +11,8 @@ vi.mock("hyperformula");
  * An input written as a tag is an input, shown where it is written (REF-1a).
  * Written as a child of a tag that doesn't show its children (a list
  * operator, a value or an operator, a graphical object, a row of a
- * `<matrix>`, …), alone or as the one component of a wrapper there (COLL-3),
- * it is an error at load, `doenet-e0100`, at the input, and nothing else is
+ * `<matrix>`, a `<label>`, …), at any depth, also in a wrapper or a `<p>`
+ * there, it is an error at load, `doenet-e0100`, at the input, and nothing else is
  * reported. A tag that shows its children, and a `<setup>`, may hold one.
  * (The collections, `<list>`, `<sort>`, `<shuffle>`, are in
  * `listTypeDiagnostics.test.ts` and `sortShuffleOneType.test.ts`.)
@@ -81,7 +81,7 @@ describe("inputs written where they are not shown @group4", async () => {
         return { textOf };
     }
 
-    it("an input written in a list operator is an error", async () => {
+    it("an input written in a list operator or a collect is an error", async () => {
         const { textOf } = await expectErrors([
             {
                 tag: "sortIndices",
@@ -225,7 +225,8 @@ describe("inputs written where they are not shown @group4", async () => {
     it("a choice of a choice input shown as a list may hold an input, which works", async () => {
         // the user's decision: shown there, so allowed; also with
         // `inline="false"`, in an `<answer>`, and a copy not writing
-        // `inline` (an extend may not add choices, `doenet-e0058`)
+        // `inline` (an extend may not add choices, `doenet-e0058`); and with
+        // `inline=""` or `inline=" "`, which the document reads as false
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <choiceInput name="ci1">
@@ -238,6 +239,8 @@ describe("inputs written where they are not shown @group4", async () => {
     </choiceInput>
     <answer><choiceInput name="ci3"><choice><mathInput name="mi3"/></choice><choice>c</choice></choiceInput></answer>
     <choiceInput name="ci4" copy="$ci1"><choice><mathInput name="mi4"/></choice></choiceInput>
+    <answer inline=""><choiceInput name="ci5"><choice><mathInput name="mi5"/></choice><choice>e</choice></choiceInput></answer>
+    <choiceInput name="ci6" copy="$ci1" inline=" "><choice><mathInput name="mi6"/></choice></choiceInput>
     <p name="pt">$ti</p>
     <p name="pm">$mi</p>
     `,
@@ -268,6 +271,18 @@ describe("inputs written where they are not shown @group4", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("ci4.mi4")].componentType,
         ).eq("mathInput");
+        for (const [ci, mi] of [
+            ["ci5", "mi5"],
+            ["ci6", "ci6.mi6"],
+        ]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(ci)].stateValues
+                    .inline,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx(mi)].componentType,
+            ).eq("mathInput");
+        }
     });
 
     it("a choice input's inline is literal: a reference there is an error", async () => {
@@ -503,7 +518,7 @@ describe("inputs written where they are not shown @group4", async () => {
         ).eq("z");
     });
 
-    it("a wrapper of several in a tag that shows its children, or its items, may hold an input", async () => {
+    it("a wrapper of several in a tag that shows its children, or its items, may hold an input, but not in a math in a setup", async () => {
         // a `<list>`, `<sort>` or `<shuffle>` shows an item that is content
         // (D46 part 1 item 12, REF-1a 98b44b0)
         const { textOf, diagnostics } = await load(`
