@@ -185,8 +185,8 @@ reports nothing more. The error is reported once, at its cause (DIAG-4, #2449).
   `collaborateGroups` attribute and `<randomizedTextList>` are deleted, so they are `e0002`/`e0004`
   and the rest loads (#1958, #1959). A math operator with a complex `<number>`
   (`<sum><number>2+3i</number></sum>`) computes as it does for the same `<math>`s (#2207). **Left
-  (#2729):** whether to document the two angle constraints, angle constraints on a curve's
-  control vectors, and `°` in a math;
+  (#2729):** angle constraints on a curve's control vectors, and `°` in a math. The two are not
+  documented until they are verified in a `<curve>` with Bézier controls (decided December 2026);
 - **fixed by #2574** (closing #2536): an unknown name in `variantsToInclude` or
   `variantsToExclude` is ignored with **`doenet-e0079`** at the attribute, and the document loads
   with the other names (every variant, if `variantsToInclude` names none). A name past the unique

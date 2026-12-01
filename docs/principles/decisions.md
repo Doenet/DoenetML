@@ -3041,7 +3041,11 @@ Implementation: stage 1 **done by #2708** (PR 69, with #2697 and #2699 items 3â€
 against the count before #2696). Also from its review: `asList` on every list (default by kind),
 an unknown `type` is the error `e0099`, and a `<list>` with no `type` whose item types the load
 can't read is a list of maths with `w0213`. Stage 2 (converter, removing the typed tags) stays on
-#2678; leftovers in #2711 (brackets), #2712 (collections alike), #2713.
+#2678; leftovers in #2711 (brackets, done by #2714), #2712 (collections alike; its conformance
+matrix done by #2719, gaps in #2732), #2713 (done by #2716 and #2717: `w0213` only where the load
+can't tell, a reference to an input typed by its value, `e0100`, every list typed, `e0094`
+alone, the info `doenet-i0065` for a text entry holding a comma, messages naming `<list>`, a
+function given a list of non-values or a `<conditionalContent>`; leftovers #2731).
 
 ## D47. Decisions from the review of #2571â€“#2576 (November 2026)
 

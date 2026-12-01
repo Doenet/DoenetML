@@ -670,7 +670,9 @@ it may be a child only of a tag that shows its children: a container (`<p>`, a s
 `<graph>`, `<answer>`, …) or a composite that shows what it holds (a `<group>`, a case, an
 option, a repeat's template). **Not in a `<label>`, `<title>` or `<shortDescription>`**
 (decided): these name something, often an input, in a few words, and an input inside one has no
-meaning, so it is `e0100` too. **Not in a `<choice>` of an inline `<choiceInput>`**
+meaning, so it is `e0100` too. **Not in a `<ref>`** (decided December 2026, on review of #2716):
+its children are the text of a link, clicked as a whole, so an input there can't be used; a
+reference there (`<ref to="$s">go to $mi</ref>`) is the input's value. **Not in a `<choice>` of an inline `<choiceInput>`**
 (decided, revised December 2026): an inline choice input is a dropdown and can't show an input
 in a choice, so it is `e0100` there. A choice of a choice input that is not inline (radio
 buttons or checkboxes) shows its content and may hold an input
@@ -679,7 +681,12 @@ pinned in `test-cypress/…/tagSpecific/choiceinput.cy.js`). **`inline` is a lit
 (decided December 2026): whether a choice input is a dropdown or a list of choices is part of
 what it is, not a value that changes, so this error is decided at load (DIAG-7). A reference
 there (`inline="$b"`) is an error at load, as for other literal attributes (D63); `inline` was a
-`<boolean>` attribute before. The converter (#2457) reports a document that wrote one. **Allowed in a `<caption>` or a
+`<boolean>` attribute before. The converter (#2457) reports a document that wrote one. **The
+same for an inline `<answer>`** (decided December 2026): its choices are an inline choice
+input's, so an input in one is `e0100`, and an `<answer>`'s `inline` is literal too
+(`inline="$b"` is `e0090`). A `<choiceInput>` or `<answer>` made with `copy` or `extend` is
+inline by its own written `inline`, else by its source's (through copies of copies), else, for a
+`<choiceInput>`, by an inline `<answer>` holding it. **Allowed in a `<caption>` or a
 `<description>`:** they can hold long rendered content, paragraphs included, where an author may
 want an input; there is no reason to refuse it unless it causes a problem. **Allowed in a `<setup>`**
 (decided): a `<setup>` neither shows nor reads its children; it defines components to be
@@ -688,7 +695,9 @@ referenced elsewhere. An input there is not shown itself: `$mi` is its value, an
 input. A tag that does not show its children but reads them
 (a value tag such as `<math>` or `<boolean>`, an operator such as `<sum>`, a `<when>`, a list, a
 `<sort>`, `<shuffle>` or `<collect>`, a list operator such as `<sortIndices>`, `<tally>` or
-`<argMin>`, a graphical object such as `<point>`) may not hold one: it is an error at load,
+`<argMin>`, a graphical object such as `<point>`; also a `<mathInput>`, `<matrixInput>` or
+`<textInput>`, which read their children, other than their own `<label>` and descriptions, as
+their value) may not hold one: it is an error at load,
 `doenet-e0100`, at the input, suggesting the input written outside with a name and `$name`
 where its value is wanted. This holds also when the input is the one component of a wrapper
 there (COLL-3). **It holds at any depth** (decided December 2026, on review of #2716): an input
@@ -700,9 +709,25 @@ same error under a `<tally>` or a `<math>`, since nothing under them is shown. U
 valid: `<shuffle><group><mathInput/> text</group> …</shuffle>` shuffles the parts, inputs and
 all; so does a `<list>` of content (D46 part 1 item 12). Only the input written directly as an
 item, or as a wrapper's one component, is an error there, since it would stand for a value.
-**Known violation:** before #2716 a written input was read as its value in
-lists, sorts and the list operators; #2716 makes the lists, sorts and shuffles `e0100` and is
-extending it to every such tag.
+A `<callAction>`'s children are what its action adds, neither shown nor read in place, and
+may be any tag. **A `copy` pastes an input** (decided December 2026, on review of #2716; CPY-1):
+a `copy` or `copyWithState` is its source's DoenetML pasted in place, so an input the source
+holds is a new input written where the copy is, not a value and not tied to the source. In a
+tag that doesn't show its children, the copy is `e0100` (at any depth of the source; in a
+`<list>`, `<sort>` or `<shuffle>`, when the source is the input alone or a wrapper of one); for
+the value, write a reference. In a tag that shows its children, the copy shows its own input,
+unlinked: `copy` from the written prefill, `copyWithState` from the source's state when made
+(D33). A copy of another tag than its source's is made from the source's value (D26, REF-5) and
+is no error.
+
+**Known violations:** **fixed by #2716:** a written input was read as its value, or dropped, in
+lists, sorts, value tags, operators, the list operators, a `<matrix>`'s rows, a `<label>`, a
+`<ref>` and an inline choice; each is `e0100` now (a `<choiceInput>` in `<considerAsResponses>`
+stopped the document). **Left (#2731):** an input in a `<textInput>` is `w0107` from its sugar's
+`<text>`, not `e0100`; a `copy` whose source is named through an index (`copy="$r[1].g"`) is not
+read at load, so its pasted input is no `e0100`; `<choiceInput copy="$a0">` of an `<answer>`
+gets a false `e0100` (read as inline at load, not as the document runs); a copy of an inline
+choice input pastes an input in a choice shown as `＿`, with no diagnostic.
 
 **What a reference to something holding an input gives** (proposed December 2026; issue
 #2727). One meaning per place:
@@ -720,8 +745,14 @@ extending it to every such tag.
    read, which `e0100` would refuse.
 
 Today 1 and 2 hold (`extend_references.test.ts` "references of composites ignore
-implicitProp"); 3 holds for `<sum>`, and #2716 is making `<text>$g</text>` follow it and checking
-`<boolean>`, `<number>` and `<label>`.
+implicitProp"). Since #2716, 3 holds for a wrapper of one in every tag that doesn't render its
+children and in attributes (`<text>$g</text>` is `7`, `<point x="$gs"/>` of a group holding a
+slider moves the slider). **Left (#2727):** `<label>`, `<title>`, `<shortDescription>`,
+`<choice>` and `<ref>` render their children and still show the linked input; where the load
+decides a type, a wrapper of one isn't read as its input's value type (`<list>$gs</list>` of a
+slider is a math list); a wrapper of several is read, not a mismatch, in `<math>`, `<number>`,
+`<sum>`, `<boolean>`; and what a wrapper holds is counted as the document runs, not at load (a
+group of an input and a `<conditionalContent>`).
 
 Tier 3: that both forms are built as a `_ref` value reference is an implementation choice
 (the `_ref` assertions in `extend_parity.test.ts` and `extend_references.test.ts`).

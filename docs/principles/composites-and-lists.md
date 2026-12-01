@@ -124,6 +124,15 @@ neither the dual implementation nor the guard list of about 40 forms that must s
 (`repeatValueLists.test.ts:836-920`). Keep the observable expectations and drop the "which form
 was built" assertions.
 
+**Conformance matrix** (#2719, item 1 of #2712): `collections.test.ts` in the worker's
+`src/test/conformance/` runs every source of several things (18, with 3, 2, 1 and 0 items, a
+reference to each and an index into each) against every behavior below, each cell asserting what
+the principles say. A gap still open is an `it.fails` group that names its principle; the fix
+that closes one removes it from `gapOf`. Open gaps: a list in a math (PR F, #2709), an index past
+the end and a reference proved to name nothing (#2674), a sort or shuffle typed at load (#2712),
+and #2732 (a list a property makes, an empty sort or shuffle in brackets, a group from a list
+entry, a tuple as one function argument).
+
 ### COLL-1: one thing or many things (Tier 1; D41)
 > **What an index, a name or a property after a tag reaches depends on what the tag is to you,
 > not on how it is built.**
