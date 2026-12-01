@@ -252,7 +252,7 @@ The `latex` property renders the latex code for rendering the equation of the co
 <graph size="small">
   <shortDescription>A graph of a best fit line and its data points</shortDescription>
   <bestFitLine name="line1" data="(-6,-4) (-2,0) (5,3)"/>
-  $line1.data{styleNumber="2"}
+  <pointList extend="$line1.data" styleNumber="2"/>
 </graph>
 <p><c>data</c> = <asList>$line1.data</asList></p>
 <p><c>data[2]</c> = $line1.data[2]</p>
@@ -273,7 +273,7 @@ The `data` property renders two through points computed for the linear regressio
 <graph size="small">
   <shortDescription>A graph of a best fit line and its data points</shortDescription>
   <bestFitLine name="line1" data="(-6,-4) (-2,0) (5,3)"/>
-  $line1.data{styleNumber="2"}
+  <pointList extend="$line1.data" styleNumber="2"/>
 </graph>
 <p><c>variables</c> = <asList>$line1.variables</asList></p>
 ```
