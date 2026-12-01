@@ -67,6 +67,14 @@ the value lists are separated by commas. That applies in text, on screen, and in
   its items, as with commas, not their product; outside brackets a list is the same type mismatch
   either way (D81).
 - `<group>` and `<module>` are not lists unless `asList`.
+- **In `<m>`, `<me>` and `<md>` (an `<mrow>`), a list shows its items separated by commas**
+  (decided December 2026): `<m>$l</m>` of `1 2 3` is `1, 2, 3`, of a number, text or sequence
+  likewise, and `<m>($l)</m>` is `(1, 2, 3)`. An `<m>` shows LaTeX and computes nothing (D46),
+  so a list there is shown as if its items were written there, not judged as a type:
+  `<m>$l + 1</m>` shows `1, 2, 3 + 1` with no diagnostic, where `<math>$l + 1</math>` is a type
+  mismatch (D81). Since this is display, `asList="false"` applies there (items with spaces,
+  not commas), unlike in a `<math>` (D82). An empty list shows nothing. Already so on main
+  (`mathdisplay.test.ts:165`, sequences in an `<m>`).
 - `conditionalContent` has no `asList` at all.
 
 So a composite is not literal paste:
