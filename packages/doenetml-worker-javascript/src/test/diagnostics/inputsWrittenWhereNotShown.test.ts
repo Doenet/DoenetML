@@ -771,11 +771,18 @@ describe("inputs written where they are not shown @group4", async () => {
         }
 
         // a group of several, or a `<p>`, is content: in a `<text>` it is
-        // not read, with the "Invalid children" warning it gave before
+        // not read, with the "Invalid children" warning it gave before; so
+        // is one whose input is in a group of one in it, and an iteration
+        // holding such a group and more. A group of one group of one input
+        // stands for the input.
         const several = await load(`
     <group name="g2"><mathInput prefill="7"/> <math>2</math></group>
     <p name="pp"><mathInput prefill="7"/></p>
+    <group name="g3"><group><mathInput prefill="7"/></group><math>2</math></group>
+    <repeat name="r3" for="1 2"><group><mathInput prefill="7"/></group><math>2</math></repeat>
+    <group name="g4"><group><mathInput prefill="7"/></group></group>
     <p><text name="t1">$g2</text> <text name="t2">$pp</text> <math name="m2">$pp</math> <number name="n2">$pp</number></p>
+    <p><text name="t3">$g3</text> <text name="t4">$r3</text> <text name="t5">$g4</text></p>
 `);
         expect(several.diagnostics.errors).eqls([]);
         expect(
@@ -800,7 +807,18 @@ describe("inputs written where they are not shown @group4", async () => {
                 "doenet-w0107",
                 "Invalid children for `<number>`: Found invalid children: `<p>`",
             ],
+            [
+                "doenet-w0107",
+                "Invalid children for `<text>`: Found invalid children: `<mathInput>`",
+            ],
+            [
+                "doenet-w0107",
+                "Invalid children for `<text>`: Found invalid children: `<mathInput>`, `<mathInput>`",
+            ],
         ]);
+        expect(await several.textOf("t3")).eq("2");
+        expect(await several.textOf("t4")).eq("2, 2");
+        expect(await several.textOf("t5")).eq("7");
     });
 
     it("a wrapper whose content changes: its one input is its value while it holds it alone, also after a condition turns off again", async () => {

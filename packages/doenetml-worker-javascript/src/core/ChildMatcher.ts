@@ -1,6 +1,7 @@
 import type Core from "../Core";
 import { assignDoenetMLRange } from "@doenet/utils";
 import { createIsolatedComponents } from "./ComponentBuilder";
+import { isWrapperOfSeveral } from "../utils/wrappers";
 import {
     expandCompositeOfDefiningChildren,
     replaceCompositeChildren,
@@ -473,6 +474,21 @@ async function substituteValueOfReferencedInput({
     );
     if (held.length !== 1) {
         return undefined;
+    }
+    // Nor may a wrapper that composite is in (as the reference makes them
+    // in `parent`) hold several: a group of one group of one input stands
+    // for the input, but a group holding a group of one input and a
+    // `<math>` is a wrapper of several, content, as it is with the input
+    // written in it directly. A collection is not a wrapper: each
+    // iteration of `$r` is read on its own.
+    for (
+        let outer = composite?.replacementOf;
+        outer && outer.parentIdx === parent.componentIdx;
+        outer = outer.replacementOf
+    ) {
+        if (isWrapperOfSeveral(outer)) {
+            return undefined;
+        }
     }
     const componentInfoObjects = core.componentInfoObjects;
     const isInput =
