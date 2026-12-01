@@ -925,6 +925,57 @@ describe("Sort tag tests @group4", async () => {
         );
     });
 
+    it("gives its replacements ids that a rebuild reproduces", async () => {
+        // Saved reader state is keyed by `stateId`. The replacements have to
+        // carry an id the composite minted off its own id, so that a second
+        // build of the same document hands them the same ids. Without it
+        // `createNewComponentIndices` clears `stateId` and the key falls back
+        // to `componentIdx`, a position in the build.
+        //
+        // Across builds of the same document, that is: a reorder recreates
+        // every replacement with fresh ids, so this says nothing about work
+        // done on a replacement a later reorder recreates (see `Sort.js`).
+        const doenetML = `
+    <sort name="s">5 3 1</sort>
+    <p name="pList">$s</p>
+  `;
+
+        async function replacementStateIds() {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const components = core.core!._components!;
+            const composite = components[await resolvePathToNodeIdx("s")];
+            return {
+                prefix: `${composite.stateId}|`,
+                stateIds: composite.replacements.map(
+                    (replacement: any) =>
+                        components[replacement.componentIdx].stateId,
+                ),
+            };
+        }
+
+        const { prefix, stateIds } = await replacementStateIds();
+        expect(stateIds.length).eq(3);
+        for (const stateId of stateIds) {
+            // Minted by the composite, off its own id — not the component
+            // index, which is reassigned on every build.
+            expect(
+                stateId,
+                `a sort replacement fell back to its component index: ${stateId}`,
+            ).satisfy(
+                (id: string) =>
+                    id.startsWith(prefix) &&
+                    /^\d+$/.test(id.slice(prefix.length)),
+            );
+        }
+        expect(new Set(stateIds).size, "two replacements share an id").eq(3);
+
+        // The property the saved state actually depends on: a second build of
+        // the same document hands the same replacements the same ids.
+        expect((await replacementStateIds()).stateIds).eqls(stateIds);
+    });
+
     it("string children ignored when mixed with non-string children with warning", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

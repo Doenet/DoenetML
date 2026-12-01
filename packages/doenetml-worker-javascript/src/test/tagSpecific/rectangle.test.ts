@@ -1654,4 +1654,74 @@ describe("Rectangle tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
         ).eq("Coordinates of vertex 4: -5, 2");
     });
+
+    it("a rectangle in a repeat keeps its saved state through a reload", async () => {
+        // A component's attributes were walked in the iteration order of a
+        // Rust `HashMap`, which changes from one build to the next. Inside a
+        // `<repeat>` the saved-state ids are handed out by a counter along that
+        // walk, so `filled` and `vertices` could trade places and the vertices
+        // of a dragged rectangle were restored onto a boolean. The reload then
+        // failed with "Cannot read properties of undefined (reading
+        // 'evaluate_to_constant')" (Doenet/DoenetML#1944).
+        const doenetML = `
+  <graph>
+    <sequence name="s" from="1" to="2" hide/>
+    <repeat for="$s">
+      <point name="b" hide>(-9,-9)<constrainToGrid/></point>
+      <rectangle filled vertices="$b (-8,-8)" verticesDraggable="false"/>
+    </repeat>
+  </graph>
+  `;
+
+        function stateIds(core: PublicDoenetMLCore) {
+            return core
+                .core!._components!.filter((c: any) => c?.stateId != null)
+                .map((c: any) => `${c.componentType}:${c.stateId}`);
+        }
+
+        // Several builds, because a single pair can agree by chance.
+        const { core, scoreState } = await createTestCore({ doenetML });
+        const firstIds = stateIds(core);
+        for (let i = 0; i < 4; i++) {
+            const { core: rebuilt } = await createTestCore({ doenetML });
+            expect(stateIds(rebuilt)).eqls(firstIds);
+        }
+
+        async function rectangleVertices(core: PublicDoenetMLCore) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return Object.values(stateVariables)
+                .filter((c: any) => c.componentType === "rectangle")
+                .map((c: any) =>
+                    c.stateValues.vertices.map((v: any) =>
+                        v.map((x: any) => x.evaluate_to_constant()),
+                    ),
+                );
+        }
+
+        // Click the first rectangle without moving it, which saves its vertices.
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const [rectangleIdx, rectangle] = Object.entries(stateVariables).find(
+            ([, c]: any) => c.componentType === "rectangle",
+        ) as [string, any];
+        const pointCoords: Record<number, number[]> = {};
+        rectangle.stateValues.vertices.forEach((v: any, i: number) => {
+            pointCoords[i] = v.map((x: any) => x.evaluate_to_constant());
+        });
+        await movePolygon({
+            componentIdx: Number(rectangleIdx),
+            pointCoords,
+            core,
+        });
+        const verticesBefore = await rectangleVertices(core);
+
+        await core.saveImmediately();
+        const { core: reloaded } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        });
+        expect(await rectangleVertices(reloaded)).eqls(verticesBefore);
+    });
 });

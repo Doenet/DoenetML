@@ -320,6 +320,19 @@ export default class Shuffle extends CompositeComponent {
 
         let componentsCopied = [];
 
+        if (workspace.replacementsCreated === undefined) {
+            workspace.replacementsCreated = 0;
+        }
+
+        // See the note in `Sort.js`: without a `stateIdInfo` these replacements
+        // are keyed by `componentIdx`, a position in the build, which moves
+        // whenever anything ahead of this `<shuffle>` does and is minted afresh
+        // every time the shuffled children change (Doenet/DoenetML#1944).
+        const stateIdInfo = {
+            prefix: `${component.stateId}|`,
+            num: workspace.replacementsCreated,
+        };
+
         let originalComponentIndices =
             await component.stateValues.originalComponentIndices;
 
@@ -338,9 +351,11 @@ export default class Shuffle extends CompositeComponent {
             component,
             replacementSources,
             nComponents,
+            stateIdInfo,
         }));
 
         workspace.componentsCopied = componentsCopied;
+        workspace.replacementsCreated = stateIdInfo.num;
 
         return {
             replacements,
@@ -357,6 +372,7 @@ export default class Shuffle extends CompositeComponent {
         component,
         replacementSources,
         nComponents,
+        stateIdInfo,
     }) {
         let replacements = [];
 
@@ -366,6 +382,7 @@ export default class Shuffle extends CompositeComponent {
             const res = createNewComponentIndices(
                 [serializedComponent],
                 nComponents,
+                stateIdInfo,
             );
             nComponents = res.nComponents;
 
@@ -402,6 +419,13 @@ export default class Shuffle extends CompositeComponent {
     }) {
         const replacementChanges = [];
 
+        // Continues the counter `createSerializedReplacements` left behind, so
+        // a recreated replacement cannot be minted the id of one still alive.
+        const stateIdInfo = {
+            prefix: `${component.stateId}|`,
+            num: workspace.replacementsCreated ?? 0,
+        };
+
         // Deleted replacements were spliced out of `component.replacements`,
         // so the ones left are still in the order of `componentsCopied`.
         let replacementInd = 0;
@@ -421,6 +445,7 @@ export default class Shuffle extends CompositeComponent {
                 component,
                 replacementSources: [replacementSource],
                 nComponents,
+                stateIdInfo,
             });
             nComponents = res.nComponents;
 
@@ -436,6 +461,8 @@ export default class Shuffle extends CompositeComponent {
                 serializedReplacements: res.replacements,
             });
         }
+
+        workspace.replacementsCreated = stateIdInfo.num;
 
         return { replacementChanges, diagnostics, nComponents };
     }
