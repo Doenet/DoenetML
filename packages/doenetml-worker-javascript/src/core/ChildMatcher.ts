@@ -375,12 +375,139 @@ export async function matchChildrenToChildGroups({
                 });
             }
         } else {
-            success = false;
-            unmatchedChildren.push(child);
+            const valueGroup = await substituteValueOfReferencedInput({
+                core,
+                parent,
+                childInd: ind,
+            });
+            if (valueGroup !== undefined) {
+                parent.childMatchesByGroup[valueGroup].push(ind);
+            } else {
+                success = false;
+                unmatchedChildren.push(child);
+            }
         }
     }
 
     return { success, unmatchedChildren };
+}
+
+/**
+ * The tags of the inputs that are not built on `_input` (as
+ * `reorderedItemsAtLoad.ts` lists them).
+ */
+const INPUTS_NOT_ON_INPUT = [
+    "slider",
+    "codeEditor",
+    "subsetOfRealsInput",
+    "orbitalDiagramInput",
+];
+
+/**
+ * A reference to an input reads as the input's value (REF-1a): `$mi` in a
+ * `<text>` is mi's math, shown as text. So does an input that a reference
+ * to a wrapper holding it alone brings (`$g` of a `<group>` holding one
+ * `<mathInput>`, `<group extend="$g"/>`, each iteration of `$r` of a
+ * `<repeat>`, `$r[1]`, `$cc`: a wrapper of one stands for its component,
+ * COLL-3, REF-1a as amended for #2727), in a tag that reads its children
+ * rather than shows them: one whose class does not
+ * render its children (a `<text>`, a `<number>`, a `<math>`, a `<sum>`, a
+ * `<point>`, …). Most of these take an input already, through its adapter
+ * (a `<mathInput>` adapts to the `<math>` of its value, which a `<number>`
+ * takes); this is for those that take neither the input nor its adapter (a
+ * `<text>` takes no `<math>`, and a `<slider>` or `<textInput>` has no
+ * adapter). Such an input in the `childInd`th active child of `parent` is
+ * replaced by a component of its value's type that shadows its value (its
+ * `variableForImplicitProp`, as `$mi` reads), given the adapter the parent
+ * needs, if any (a `<math>` adapts to a `<text>`).
+ *
+ * Only an input made by a reference (a shadow) is read this way: one
+ * written in such a tag is an error at load (`doenet-e0100`). A tag that
+ * shows its children (a `<p>`, a `<label>`) takes the input itself, which a
+ * reference to a wrapper holding it shows there, linked (REF-1a). Nor an
+ * input whose value is an array (a `<choiceInput>`'s `selectedValues`),
+ * which has no one component type.
+ *
+ * Returns the child group the value is matched to, or `undefined` when it
+ * is not done.
+ */
+async function substituteValueOfReferencedInput({
+    core,
+    parent,
+    childInd,
+}: {
+    core: Core;
+    parent: any;
+    childInd: number;
+}): Promise<string | undefined> {
+    const child = parent.activeChildren[childInd];
+    if (
+        typeof child !== "object" ||
+        child === null ||
+        child.componentIdx === undefined ||
+        !child.shadows ||
+        parent.constructor.renderChildren
+    ) {
+        return undefined;
+    }
+    // a wrapper of one stands for its component (COLL-3); a wrapper of
+    // several is content, read as is (`<text>$g</text>` of a group holding
+    // an input and more stays the type mismatch it was)
+    const held = (child.replacementOf?.replacements ?? []).filter(
+        (replacement: any) =>
+            typeof replacement === "string"
+                ? replacement.trim() !== ""
+                : replacement.componentType !== "setup" &&
+                  replacement.componentType !== "_repeatSetup",
+    );
+    if (held.length !== 1) {
+        return undefined;
+    }
+    const componentInfoObjects = core.componentInfoObjects;
+    const isInput =
+        INPUTS_NOT_ON_INPUT.includes(child.componentType) ||
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: child.componentType,
+            baseComponentType: "_input",
+        });
+    const variable = child.constructor.variableForImplicitProp;
+    if (!isInput || typeof variable !== "string") {
+        return undefined;
+    }
+    const description =
+        componentInfoObjects.publicStateVariableInfo[child.componentType]
+            ?.stateVariableDescriptions[variable];
+    // a `<slider>`'s `value` is of its `type`, decided when the document
+    // loads (`doenetAttributes.propertyTypes`, TYPE, D45)
+    const valueType =
+        description?.createComponentOfType ??
+        child.doenetAttributes?.propertyTypes?.[variable];
+    if (!description || description.isArray || typeof valueType !== "string") {
+        return undefined;
+    }
+    const result = findChildGroup({
+        core,
+        childType: valueType,
+        parentClass: parent.constructor,
+    });
+    if (!result.success) {
+        return undefined;
+    }
+    await substituteAdapter({
+        core,
+        parent,
+        childInd,
+        valueAdapter: { variable, componentType: valueType },
+    });
+    if (result.adapterIndUsed !== undefined) {
+        await substituteAdapter({
+            core,
+            parent,
+            childInd,
+            adapterIndUsed: result.adapterIndUsed,
+        });
+    }
+    return result.group;
 }
 
 /**
@@ -740,7 +867,10 @@ function isListComponent(child: any): boolean {
 /**
  * Replace `parent.activeChildren[childInd]` with the adapter selected
  * by `adapterIndUsed`, creating the adapter component if it doesn't
- * already exist or doesn't match the desired component type.
+ * already exist or doesn't match the desired component type. With
+ * `valueAdapter` instead, the adapter is a component of `valueAdapter.componentType`
+ * shadowing the child's `valueAdapter.variable`, its value
+ * (`substituteValueOfReferencedInput`).
  * Updates `allChildren` and `allChildrenOrdered` to reflect the swap
  * (the adapter is placed immediately after the original child in the
  * order so counters stay stable).
@@ -750,17 +880,22 @@ export async function substituteAdapter({
     parent,
     childInd,
     adapterIndUsed,
+    valueAdapter,
 }: {
     core: Core;
     parent: any;
     childInd: number;
-    adapterIndUsed: number;
+    adapterIndUsed?: number;
+    valueAdapter?: { variable: string; componentType: string };
 }): Promise<void> {
     let originalChild = parent.activeChildren[childInd];
 
     let newSerializedChild: any;
     if (originalChild.componentIdx != undefined) {
-        newSerializedChild = originalChild.getAdapter(adapterIndUsed);
+        newSerializedChild =
+            valueAdapter !== undefined
+                ? valueAdapterOf(originalChild, valueAdapter)
+                : originalChild.getAdapter(adapterIndUsed);
         newSerializedChild.componentIdx = core._components.length;
         // An adapter is built here, at run time, long after the walk that
         // gives every component the document builds an identifier derived
@@ -778,7 +913,11 @@ export async function substituteAdapter({
         // document. `@@adapt<n>` cannot collide with a document-derived path:
         // an attribute segment is `@<name>`, and the only other `@@` form is
         // a reference path's index, whose segment is digits and dots.
-        newSerializedChild.stateId = `${originalChild.stateId}@@adapt${adapterIndUsed}`;
+        // (a value's, `valueAdapter`, is `@@value`)
+        newSerializedChild.stateId =
+            valueAdapter !== undefined
+                ? `${originalChild.stateId}@@value`
+                : `${originalChild.stateId}@@adapt${adapterIndUsed}`;
         // An adapter of a missing component is missing too (D37): what a
         // `<p>` draws of a missing `<point>` is its missing `<coords>`.
         if (originalChild.isMissing) {
@@ -804,7 +943,7 @@ export async function substituteAdapter({
             componentType: core.componentInfoObjects.allComponentClasses[
                 originalChild.componentType
             ].getAdapterComponentType(
-                adapterIndUsed,
+                adapterIndUsed!,
                 core.componentInfoObjects.publicStateVariableInfo,
             ),
             placeholderInd: originalChild.placeholderInd + "adapt",
@@ -883,4 +1022,42 @@ export async function substituteAdapter({
             adapter.placeholderInd,
         );
     }
+}
+
+/**
+ * The serialized component of `valueAdapter.componentType` shadowing the
+ * `valueAdapter.variable` of `input`, made as an adapter is (`getAdapter`), with
+ * the state variables that the input's own adapter of that variable shadows,
+ * if it has one (a `<mathInput>`'s display settings).
+ */
+function valueAdapterOf(
+    input: any,
+    valueAdapter: { variable: string; componentType: string },
+) {
+    const ownAdapter = (input.constructor.adapters ?? []).find(
+        (adapter: any) =>
+            typeof adapter !== "string" &&
+            adapter.stateVariable === valueAdapter.variable &&
+            adapter.componentType === undefined,
+    );
+    return {
+        type: "serialized",
+        componentType: valueAdapter.componentType,
+        attribute: {},
+        children: [],
+        doenetAttributes: [],
+        downstreamDependencies: {
+            [input.componentIdx]: [
+                {
+                    dependencyType: "adapter",
+                    adapterVariable: valueAdapter.variable,
+                    adapterTargetIdentity: {
+                        componentIdx: input.componentIdx,
+                        componentType: input.componentType,
+                    },
+                    stateVariablesToShadow: ownAdapter?.stateVariablesToShadow,
+                },
+            ],
+        },
+    } as any;
 }

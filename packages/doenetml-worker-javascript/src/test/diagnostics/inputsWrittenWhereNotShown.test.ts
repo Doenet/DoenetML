@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
-import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
+import {
+    updateBooleanInputValue,
+    updateMathInputValue,
+    updateTextInputValue,
+} from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -486,15 +490,12 @@ describe("inputs written where they are not shown @group4", async () => {
     });
 
     it("a reference to a group or repeat holding an input is its value, as a reference to the input is", async () => {
-        // the user's decision: `$g`, `<group extend|copy="$g"/>` and `$r`
-        // are the input's value, side by side with `$mi`, no diagnostic
-        const tags = ["sum", "tally", "math", "label", "list"];
-        const forms = [
-            "$mi",
-            "$g",
-            `<group extend="$g"/>`,
-            `<group copy="$g"/>`,
-        ];
+        // the user's decision: `$g`, `<group extend="$g"/>` and `$r` are the
+        // input's value, side by side with `$mi`, no diagnostic, also in a
+        // `<text>`. (A `copy` is a new input pasted there, CPY-1: the
+        // error, below.)
+        const tags = ["sum", "tally", "math", "text", "label", "list"];
+        const forms = ["$mi", "$g", `<group extend="$g"/>`];
         // a tally counts its items, written apart, without a comma
         const repeatForms = (tag: string) =>
             tag === "tally" ? ["$a $b", "$r"] : ["$a, $b", "$r"];
@@ -535,13 +536,13 @@ describe("inputs written where they are not shown @group4", async () => {
             }
             return result;
         }
-        // `copy` is unlinked (CPY-1): the value it was made with
-        const expected = (value: string, copied = value) => ({
-            sum: [value, value, value, copied, "3", "3"],
-            tally: ["1", "1", "1", "1", "1, 1", "1, 1"],
-            math: [value, value, value, copied, "1, 2", "1, 2"],
-            label: [value, value, value, copied, "1, 2", "1, 2"],
-            list: [value, value, value, copied, "1, 2", "1, 2"],
+        const expected = (value: string) => ({
+            sum: [value, value, value, "3", "3"],
+            tally: ["1", "1", "1", "1, 1", "1, 1"],
+            math: [value, value, value, "1, 2", "1, 2"],
+            text: [value, value, value, "1, 2", "1, 2"],
+            label: [value, value, value, "1, 2", "1, 2"],
+            list: [value, value, value, "1, 2", "1, 2"],
         });
         expect(await texts()).eqls(expected("7"));
         await updateMathInputValue({
@@ -549,7 +550,405 @@ describe("inputs written where they are not shown @group4", async () => {
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        expect(await texts()).eqls(expected("5", "7"));
+        expect(await texts()).eqls(expected("5"));
+    });
+
+    it("a reference brings an input to a tag reading its children as its value, of any input; a tag showing its children shows it", async () => {
+        // `<text>$g</text>` is as `<text>$mi</text>` (REF-1a), for inputs
+        // whose value a `<text>`, `<number>` or `<math>` takes only through
+        // a value: a `<mathInput>`'s math in a `<text>`, a `<slider>`'s
+        // number, a `<textInput>`'s text, a `<booleanInput>`'s boolean
+        const inputs = {
+            mi: `<mathInput name="mi" prefill="7"/>`,
+            sl: `<slider name="sl" from="1" to="5" initialValue="3"/>`,
+            ti: `<textInput name="ti" prefill="2"/>`,
+            bi: `<booleanInput name="bi" prefill="true"/>`,
+        };
+        const tagsOf: Record<string, string[]> = {
+            mi: ["text"],
+            sl: ["text", "number", "math"],
+            ti: ["text", "number", "math"],
+            bi: ["text"],
+        };
+        const lines: string[] = [];
+        for (const [name, input] of Object.entries(inputs)) {
+            lines.push(`<group name="g${name}">${input}</group>`);
+            for (const tag of tagsOf[name]) {
+                lines.push(
+                    `<p><${tag} name="${tag}V${name}">$${name}</${tag}></p>`,
+                    `<p><${tag} name="${tag}G${name}">$g${name}</${tag}></p>`,
+                    `<p><${tag} name="${tag}E${name}"><group extend="$g${name}"/></${tag}></p>`,
+                );
+            }
+        }
+        lines.push(`<p name="shown">$gmi</p>`);
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: lines.join("\n"),
+        });
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        expect(diagnostics.infos).eqls([]);
+        async function values() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, any[]> = {};
+            for (const name of Object.keys(inputs)) {
+                for (const tag of tagsOf[name]) {
+                    result[`${tag} ${name}`] = [];
+                    for (const form of ["V", "G", "E"]) {
+                        const sv =
+                            stateVariables[
+                                await resolvePathToNodeIdx(
+                                    `${tag}${form}${name}`,
+                                )
+                            ].stateValues;
+                        result[`${tag} ${name}`].push(
+                            tag === "math" ? sv.text : sv.value,
+                        );
+                    }
+                }
+            }
+            return result;
+        }
+        expect(await values()).eqls({
+            "text mi": ["7", "7", "7"],
+            "text sl": ["3", "3", "3"],
+            "number sl": [3, 3, 3],
+            "math sl": ["3", "3", "3"],
+            "text ti": ["2", "2", "2"],
+            "number ti": [2, 2, 2],
+            "math ti": ["2", "2", "2"],
+            "text bi": ["true", "true", "true"],
+        });
+        await updateMathInputValue({
+            latex: "5",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await updateTextInputValue({
+            text: "4",
+            componentIdx: await resolvePathToNodeIdx("ti"),
+            core,
+        });
+        const changed = await values();
+        expect(changed["text mi"]).eqls(["5", "5", "5"]);
+        expect(changed["number ti"]).eqls([4, 4, 4]);
+        expect(changed["text ti"]).eqls(["4", "4", "4"]);
+        // a `<p>` shows the input, linked (REF-1a)
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const [shownIdx] = stateVariables[
+            await resolvePathToNodeIdx("shown")
+        ].activeChildren
+            .filter((child: any) => child.componentIdx !== undefined)
+            .map((child: any) => child.componentIdx);
+        expect(stateVariables[shownIdx].componentType).eq("mathInput");
+        expect(stateVariables[shownIdx].stateValues.value.tree).eq(5);
+    });
+
+    it("a copy or copyWithState of a group holding an input, where it is shown, is a new input: copy from the prefill, copyWithState from the source's state then; neither tied to the source", async () => {
+        // CPY-1, D33: both paste a new, unlinked input; `copyWithState`
+        // carries the reader's state at the time it is made
+        const doenetML = `
+<group name="g"><mathInput name="mi" prefill="7"/></group>
+<booleanInput name="show"/>
+<conditionalContent condition="$show">
+  <p><group name="c" copy="$g"/> <group name="w" copyWithState="$g"/></p>
+</conditionalContent>
+`;
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+        expect(getDiagnosticsByType(core).errors).eqls([]);
+        async function values() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, any> = {};
+            for (const name of ["mi", "c.mi", "w.mi"]) {
+                const component =
+                    stateVariables[await resolvePathToNodeIdx(name)];
+                result[name] = [
+                    component.componentType,
+                    component.stateValues.value.tree,
+                ];
+            }
+            return result;
+        }
+        async function type(name: string, latex: string) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        // the reader types in the source before the copies are made
+        await type("mi", "5");
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("show"),
+            core,
+        });
+        expect(await values()).eqls({
+            mi: ["mathInput", 5],
+            "c.mi": ["mathInput", 7],
+            "w.mi": ["mathInput", 5],
+        });
+        // and after: neither copy follows, nor changes the source
+        await type("mi", "6");
+        await type("c.mi", "8");
+        await type("w.mi", "9");
+        expect(await values()).eqls({
+            mi: ["mathInput", 6],
+            "c.mi": ["mathInput", 8],
+            "w.mi": ["mathInput", 9],
+        });
+        // each keeps what the reader left through a reload
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        expect(await values()).eqls({
+            mi: ["mathInput", 6],
+            "c.mi": ["mathInput", 8],
+            "w.mi": ["mathInput", 9],
+        });
+    });
+
+    it("where a value is read, a wrapper of one stands for its input, which is its value, as a path to the input is; a wrapper of several or a container in a text is not read", async () => {
+        // REF-1a as amended for #2727: one meaning per place
+        const tags = ["text", "math", "number", "sum", "list"];
+        const forms = [
+            "$mi",
+            "$g",
+            `<group extend="$g"/>`,
+            "$r[2]",
+            "$cc",
+            "$g.mi",
+            "$r[2].mi",
+            "$s.ms",
+        ];
+        const lines = [
+            `<group name="g"><mathInput name="mi" prefill="7"/></group>`,
+            `<repeat name="r" for="1 7" valueName="v"><mathInput name="mi" prefill="$v"/></repeat>`,
+            `<conditionalContent name="cc" condition="true"><mathInput prefill="7"/></conditionalContent>`,
+            `<section name="s"><mathInput name="ms" prefill="7"/></section>`,
+            `<group name="gb"><booleanInput name="bi" prefill="true"/></group>`,
+            `<p><boolean name="b1">$gb</boolean> <boolean name="b2">$gb.bi</boolean> <boolean name="b3">$r[2] = 7</boolean></p>`,
+        ];
+        tags.forEach((tag) =>
+            forms.forEach((form, i) =>
+                lines.push(`<p name="${tag}${i}"><${tag}>${form}</${tag}></p>`),
+            ),
+        );
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: lines.join("\n"),
+        });
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        for (const tag of tags) {
+            const texts: string[] = [];
+            for (let i = 0; i < forms.length; i++) {
+                texts.push(
+                    stateVariables[await resolvePathToNodeIdx(`${tag}${i}`)]
+                        .stateValues.text,
+                );
+            }
+            expect(texts, tag).eqls(Array(forms.length).fill("7"));
+        }
+        for (const name of ["b1", "b2", "b3"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .value,
+                name,
+            ).eq(true);
+        }
+
+        // a group of several, or a `<p>`, is content: in a `<text>` it is
+        // not read, with the "Invalid children" warning it gave before
+        const several = await load(`
+    <group name="g2"><mathInput prefill="7"/> <math>2</math></group>
+    <p name="pp"><mathInput prefill="7"/></p>
+    <p><text name="t1">$g2</text> <text name="t2">$pp</text> <math name="m2">$pp</math> <number name="n2">$pp</number></p>
+`);
+        expect(several.diagnostics.errors).eqls([]);
+        expect(
+            several.diagnostics.warnings.map(({ code, message }) => [
+                code,
+                message,
+            ]),
+        ).eqls([
+            [
+                "doenet-w0107",
+                "Invalid children for `<text>`: Found invalid children: `<mathInput>`",
+            ],
+            [
+                "doenet-w0107",
+                "Invalid children for `<text>`: Found invalid children: `<p>`",
+            ],
+            [
+                "doenet-w0107",
+                "Invalid children for `<math>`: Found invalid children: `<p>`",
+            ],
+            [
+                "doenet-w0107",
+                "Invalid children for `<number>`: Found invalid children: `<p>`",
+            ],
+        ]);
+    });
+
+    it("an input written in a mathInput or matrixInput, which read their children as their value, is an error", async () => {
+        await expectErrors(
+            [
+                { tag: "mathInput" },
+                { tag: "matrixInput" },
+                { tag: "mathInput", input: "booleanInput" },
+                {
+                    tag: "mathInput",
+                    doenetML: `<mathInput><group><mathInput/></group></mathInput>`,
+                },
+                {
+                    tag: "mathInput",
+                    input: "textInput",
+                    doenetML: `<mathInput><label>x</label><p><textInput/></p></mathInput>`,
+                },
+                {
+                    tag: "mathInput",
+                    doenetML: `<mathInput copy="$m0"><mathInput/></mathInput>`,
+                },
+                {
+                    tag: "mathInput",
+                    doenetML: `<setup><mathInput><mathInput/></mathInput></setup>`,
+                },
+            ].map((c, i) =>
+                i === 0
+                    ? {
+                          ...c,
+                          doenetML: `<mathInput name="m0"/><mathInput><mathInput/></mathInput>`,
+                      }
+                    : c,
+            ),
+        );
+        // its own label and description show their content; a
+        // `<callAction>`'s children are what its action adds, not read here
+        const { diagnostics, typeOf } = await load(`
+    <p><mathInput name="a"><description><p>Type <textInput name="t1"/></p></description></mathInput></p>
+    <p><matrixInput name="b"><description><textInput name="t2"/></description></matrixInput></p>
+    <p name="p"><callAction name="c" triggerWhen="false" actionName="x" target="$p"><mathInput/></callAction></p>
+    <p><mathInput name="d">$t1</mathInput></p>
+`);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+        expect(await typeOf("a")).eq("mathInput");
+        expect(await typeOf("t1")).eq("textInput");
+        expect(await typeOf("t2")).eq("textInput");
+        expect(await typeOf("c")).eq("callAction");
+    });
+
+    it("a copy of something holding an input pastes a new input: the error in a tag that doesn't show its children", async () => {
+        // CPY-1: `copy` is the source's DoenetML pasted in place, so the
+        // source's input is a new input written there
+        function copyMessage(
+            copy: string,
+            input: string,
+            tag: string,
+            attribute = "copy",
+        ) {
+            const why =
+                tag === "label"
+                    ? "names something in a few words, so an input in it has no meaning"
+                    : "doesn't show its children";
+            return `This \`<${copy} ${attribute}>\` pastes its source's \`<${input}>\` here as a new input, which is shown where it is written, but the \`<${tag}>\` it is in ${why}. To use the input's value there, put a reference to the input, such as \`$x\` for a \`<${input} name="x"/>\`, in place of the copy.`;
+        }
+        const cases = [
+            { tag: "text", written: `<text><group copy="$g"/></text>` },
+            { tag: "sum", written: `<sum><group copy="$g"/></sum>` },
+            { tag: "math", written: `<math>1 + <group copy="$g"/></math>` },
+            { tag: "tally", written: `<tally><group copy="$g"/></tally>` },
+            { tag: "label", written: `<label><group copy="$g"/></label>` },
+            { tag: "point", written: `<point><group copy="$g"/></point>` },
+            { tag: "list", written: `<list><group copy="$g"/> 3</list>` },
+            {
+                tag: "list",
+                written: `<list><group><group copy="$g"/></group> 3</list>`,
+            },
+            {
+                tag: "math",
+                written: `<math><group copyWithState="$g"/></math>`,
+                attribute: "copyWithState",
+            },
+            // at any depth of the source, through a copy in it
+            { tag: "math", written: `<math><p copy="$pp"/></math>`, copy: "p" },
+            { tag: "text", written: `<text><group copy="$h"/></text>` },
+            {
+                tag: "sum",
+                written: `<sum><repeat copy="$r"/></sum>`,
+                copy: "repeat",
+            },
+            {
+                tag: "number",
+                written: `<number><group copy="$gs"/></number>`,
+                input: "slider",
+            },
+        ];
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML:
+                cases.map(({ written }) => `<p>${written}</p>`).join("\n") +
+                `
+<group name="g"><mathInput name="mi" prefill="7"/></group>
+<p name="pp">x <mathInput prefill="7"/></p>
+<group name="h"><group copy="$g"/></group>
+<repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat>
+<group name="gs"><slider/></group>
+<group name="several"><mathInput prefill="7"/> and text</group>
+<group name="linked"><group extend="$g"/></group>
+<group name="defines"><setup><mathInput name="x" prefill="8"/></setup>$x</group>
+<p><point name="pt">(<number copy="$mi"/>, <number copyWithState="$mi"/>)</point> <text name="t3"><math copy="$g"/></text></p>
+<p name="kept"><list name="l1"><group copy="$several"/></list> <text name="t1"><group copy="$linked"/></text> <text name="t2"><group copy="$defines"/></text></p>
+`,
+        });
+        const diagnostics = getDiagnosticsByType(core);
+        const errors = [...diagnostics.errors].sort(
+            (a, b) =>
+                (a.position?.start.line ?? 0) - (b.position?.start.line ?? 0),
+        );
+        expect(errors.map(({ code }) => code)).eqls(
+            Array(cases.length).fill("doenet-e0100"),
+        );
+        expect(errors.map(({ message }) => message)).eqls(
+            cases.map(
+                ({ tag, copy = "group", input = "mathInput", attribute }) =>
+                    copyMessage(copy, input, tag, attribute),
+            ),
+        );
+        // at the copy
+        errors.forEach(({ position }, i) => {
+            expect(position?.start.line).eq(i + 1);
+        });
+        expect(diagnostics.warnings).eqls([]);
+        expect(diagnostics.infos).eqls([]);
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        async function sv(name: string) {
+            return stateVariables[await resolvePathToNodeIdx(name)];
+        }
+        // a wrapper of several in a list is content, shown; a copy of an
+        // extend pastes the extend, linked, so a value; a setup isn't shown
+        expect((await sv("t1")).stateValues.value).eq("7");
+        expect((await sv("t2")).stateValues.value).eq("8");
+        expect((await sv("l1")).componentType).not.eq("_error");
+        // a copy of another tag is made from the input's value (D26, REF-5;
+        // COLL-3 for a group of one), not pasted
+        expect((await sv("pt")).stateValues.xs.map((x: any) => x.tree)).eqls([
+            7, 7,
+        ]);
+        expect((await sv("t3")).stateValues.value).eq("7");
     });
 
     it("an input in a tag that shows its children, or in a setup, is no error", async () => {
