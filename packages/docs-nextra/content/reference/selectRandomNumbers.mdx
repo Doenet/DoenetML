@@ -16,6 +16,9 @@ The numbers are selected once for each variant and stay the same while the activ
 so `<selectRandomNumbers/>{:dn}` has no `resample` action. For values a reader can redraw, 
 use [`<sampleRandomNumbers/>{:dn}`](sampleRandomNumbers) instead.
 
+As there, each distribution reads only its own parameters, and a parameter written
+for a different `type` (`mean` with `type="uniform"`) does nothing, with a warning.
+
 <AttrPropDisplay name='selectRandomNumbers'/>
 
 ## Examples

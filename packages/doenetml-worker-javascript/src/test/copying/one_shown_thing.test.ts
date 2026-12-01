@@ -437,7 +437,9 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
         const d = await load(
             `<booleanInput name="b"/><option name="o"><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>(3,4)</math></else></conditionalContent></option><select name="s"><option copy="$o"/><option copy="$o"/></select><p name="p">$s.cc[1]</p>`,
         );
-        expect(d.codes()).eqls(["doenet-e0095"]);
+        // and an `<option>` outside a `<select>`, where nothing uses it
+        // (`w0107`, D66 decision 4)
+        expect(d.codes()).eqls(["doenet-e0095", "doenet-w0107"]);
     });
 
     it("an index after one named through another that shows one, decided from each of their branches", async () => {

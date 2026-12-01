@@ -2788,9 +2788,14 @@ describe("Unlinked Copying Tests @group4", async () => {
         const link = await outcome("link");
         expect(link).eqls(await outcome("blink"));
         expect(link.values).eqls({ c: "(1, 2)", e: "(3, 4)", mc: "custom" });
+        // written plainly, on the copy and on the extend: each an error
+        // (D76)
         expect(link.errors).eqls([
             'Invalid attribute "ATTR" for a component of type `<point>`.',
+            'Invalid attribute "ATTR" for a component of type `<point>`.',
+            'Invalid attribute "ATTR" for a component of type `<point>`.',
         ]);
+        expect(link.warnings).eqls([]);
     });
 
     it("an attribute starting with _ is rejected, so cannot set a copy's own settings", async () => {

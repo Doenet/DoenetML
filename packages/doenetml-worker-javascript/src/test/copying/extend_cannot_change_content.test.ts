@@ -298,7 +298,7 @@ ${SOURCES.select.doenetML.replace('name="x"', 'name="s"')}
 
     it("a distribution parameter or a number of samples on an extend of a <sampleRandomNumbers> is an error", async () => {
         const { core } = await createTestCore({
-            doenetML: `<sampleRandomNumbers name="x" numSamples="2" mean="0" />
+            doenetML: `<sampleRandomNumbers name="x" type="gaussian" numSamples="2" mean="0" />
 <p><sampleRandomNumbers extend="$x" numSamples="3" mean="5" /></p>`,
         });
 
@@ -550,7 +550,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
         ).eqls(["a", "a", "after"]);
     });
 
-    it("an attribute a <module> does not declare is ignored on its extend, as it is not a module attribute", async () => {
+    it("an attribute a <module> does not declare is an error on its extend, as it is not a module attribute (D76)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<module name="m"><moduleAttributes><text name="item">a</text></moduleAttributes><p name="p">$item</p></module>
 <module extend="$m" name="e" displayDigits="3" />
@@ -558,12 +558,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
         });
 
         const diagnosticsByType = getDiagnosticsByType(core);
-        expect(
-            diagnosticsByType.warnings.map((warning) => [
-                warning.code,
-                warning.position?.start.line,
-            ]),
-        ).eqls([["doenet-w0168", 2]]);
+        expect(diagnosticsByType.warnings).eqls([]);
         // A module attribute is matched ignoring case, as a copy matches it
         expect(
             diagnosticsByType.errors.map((error) => [
@@ -571,7 +566,12 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
                 error.args?.attribute,
                 error.position?.start.line,
             ]),
-        ).eqls([["doenet-e0060", "Item", 3]]);
+        ).eqls([
+            // decided at load
+            ["doenet-e0060", "Item", 3],
+            // decided when the extend is made
+            ["doenet-e0004", "displayDigits", 2],
+        ]);
         expect(await textsOf(core, resolvePathToNodeIdx, ["e.p"])).eqls(["a"]);
     });
 

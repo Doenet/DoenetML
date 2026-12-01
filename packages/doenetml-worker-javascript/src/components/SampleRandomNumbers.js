@@ -156,6 +156,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // binomial: determined by numTrials and probability
         // poisson: determined by mean
 
+        // Each parameter below is read only by the distributions it names in
+        // `appliesOnlyWhen`; written with another `type`, it does nothing, and
+        // is warned of at load (`doenet-w0217`, D76). They are the parameters
+        // `sampleFromRandomNumbers` and the moments read for each type.
         attributes.type = {
             highlighted: true,
             description: "Distribution from which to sample.",
@@ -214,6 +218,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // one of those numbers presented as the default would be wrong half the
         // time. Each distribution supplies its own below, where the type is known.
         attributes.mean = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["gaussian", "poisson"],
+            },
             groupName: "sampling-gaussian",
             createComponentOfType: "number",
             createStateVariable: "specifiedMean",
@@ -223,6 +231,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.standardDeviation = {
+            appliesOnlyWhen: { attribute: "type", values: ["gaussian"] },
             groupName: "sampling-gaussian",
             createComponentOfType: "number",
             createStateVariable: "specifiedStandardDeviation",
@@ -232,6 +241,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.variance = {
+            appliesOnlyWhen: { attribute: "type", values: ["gaussian"] },
             groupName: "sampling-gaussian",
             createComponentOfType: "number",
             createStateVariable: "specifiedVariance",
@@ -246,6 +256,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // averaging about 1.65, and the reported `mean` disagree with the attribute
         // of the same name.
         attributes.logMean = {
+            appliesOnlyWhen: { attribute: "type", values: ["lognormal"] },
             groupName: "sampling-lognormal",
             createComponentOfType: "number",
             createStateVariable: "specifiedLogMean",
@@ -255,6 +266,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.logStandardDeviation = {
+            appliesOnlyWhen: { attribute: "type", values: ["lognormal"] },
             groupName: "sampling-lognormal",
             createComponentOfType: "number",
             createStateVariable: "specifiedLogStandardDeviation",
@@ -264,6 +276,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.logVariance = {
+            appliesOnlyWhen: { attribute: "type", values: ["lognormal"] },
             groupName: "sampling-lognormal",
             createComponentOfType: "number",
             createStateVariable: "specifiedLogVariance",
@@ -279,6 +292,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // reports. `means` is also the only one of the three with no default,
         // because its length is what says how many components there are.
         attributes.means = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedMeans",
@@ -288,6 +302,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.standardDeviations = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedStandardDeviations",
@@ -297,6 +312,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.variances = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedVariances",
@@ -306,6 +322,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.weights = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedWeights",
@@ -315,6 +332,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.from = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["uniform", "discreteuniform"],
+            },
             groupName: "sampling-range",
             createComponentOfType: "number",
             createStateVariable: "specifiedFrom",
@@ -323,6 +344,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.to = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["uniform", "discreteuniform"],
+            },
             groupName: "sampling-range",
             createComponentOfType: "number",
             createStateVariable: "specifiedTo",
@@ -331,6 +356,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.step = {
+            appliesOnlyWhen: { attribute: "type", values: ["discreteuniform"] },
             groupName: "sampling-range",
             createComponentOfType: "number",
             createStateVariable: "specifiedStep",
@@ -340,6 +366,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.exclude = {
+            appliesOnlyWhen: { attribute: "type", values: ["discreteuniform"] },
             groupName: "sampling-range",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedExclude",
@@ -348,6 +375,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numTotal = {
+            appliesOnlyWhen: { attribute: "type", values: ["hypergeometric"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumTotal",
@@ -356,6 +384,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numSuccesses = {
+            appliesOnlyWhen: { attribute: "type", values: ["hypergeometric"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumSuccesses",
@@ -365,6 +394,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numDraws = {
+            appliesOnlyWhen: { attribute: "type", values: ["hypergeometric"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumDraws",
@@ -374,6 +404,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numTrials = {
+            appliesOnlyWhen: { attribute: "type", values: ["binomial"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumTrials",
@@ -383,6 +414,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.probability = {
+            appliesOnlyWhen: { attribute: "type", values: ["binomial"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedProbability",

@@ -17,6 +17,11 @@ values can be altered within the document by resampling or changing one or more 
 component's attributes. The primary application of the `<sampleRandomNumbers/>{:dn}` component 
 is for use in simulations involving random numbers.
 
+Each distribution reads only its own parameters: `from` and `to` for a uniform
+distribution, `mean` and `standardDeviation` for a normal one, and so on, as each
+attribute's description says. A parameter written for a different `type`, such as
+`mean` with `type="uniform"`, does nothing, and gets a warning saying so.
+
 
 <AttrPropDisplay name='sampleRandomNumbers'/>
 

@@ -496,6 +496,15 @@ export default class Point extends GraphicalComponent {
                     group: "constraints",
                     componentTypes: ["_constraint"],
                 },
+                // The `<constraints>` wrapper, emptied by the sugar, which
+                // moves its constraints into the point
+                // (`breakIntoXsOrCoords`). Without a group of its own it
+                // was reported as an invalid child (`doenet-w0107`).
+                {
+                    group: "constraintsWrappers",
+                    componentTypes: ["constraints"],
+                    excludeFromSchema: true,
+                },
             ],
         );
 

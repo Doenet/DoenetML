@@ -137,7 +137,26 @@ export async function deriveChildResultsFromDefiningChildren({
         });
 
         if (childGroupResults.success) {
-            delete core.unmatchedChildren[parent.componentIdx];
+            if (childGroupResults.misplacedChildren.length > 0) {
+                // Matched, as any component, by a parent that doesn't use
+                // it (`placedWhereNoParentUsesIt`), so it does nothing
+                core.unmatchedChildren[parent.componentIdx] = {
+                    code: "doenet-w0107",
+                    args: {
+                        componentType: parent.componentType,
+                        children: [
+                            ...new Set(
+                                childGroupResults.misplacedChildren.map(
+                                    (child: any) =>
+                                        "`<" + child.componentType + ">`",
+                                ),
+                            ),
+                        ].join(", "),
+                    },
+                };
+            } else {
+                delete core.unmatchedChildren[parent.componentIdx];
+            }
             parent.childrenMatchedWithPlaceholders = true;
             parent.matchedCompositeChildrenWithPlaceholders = true;
         } else {
@@ -266,6 +285,7 @@ export async function matchChildrenToChildGroups({
     let success = true;
 
     let unmatchedChildren: any[] = [];
+    let misplacedChildren: any[] = [];
 
     delete parent.listChildPresentedTypes;
     delete parent.listChildrenMatchedWhole;
@@ -366,6 +386,19 @@ export async function matchChildrenToChildGroups({
         if (result.success) {
             parent.childMatchesByGroup[result.group!].push(ind);
 
+            if (
+                result.adapterIndUsed === undefined &&
+                presentedType === undefined &&
+                placedWhereNoParentUsesIt({
+                    core,
+                    childType,
+                    parentClass: parent.constructor,
+                    group: result.group!,
+                })
+            ) {
+                misplacedChildren.push(child);
+            }
+
             if (result.adapterIndUsed !== undefined) {
                 await substituteAdapter({
                     core,
@@ -380,8 +413,78 @@ export async function matchChildrenToChildGroups({
         }
     }
 
-    return { success, unmatchedChildren };
+    return { success, unmatchedChildren, misplacedChildren };
 }
+
+/**
+ * Whether a child of type `childType`, matched to `parentClass`'s child group
+ * `group`, is a tag that only the parents naming it in a child group use
+ * (a `<series>` is read by a `<chart>`), matched here only as any component
+ * (`_base`) by a parent that takes anything (`<section>`), where it does
+ * nothing. Such a tag is placed where no parent uses it: the core warns of it
+ * as an invalid child (`doenet-w0107`, D66 decision 4, #1886), also when a
+ * composite (`<group>`, `<repeat>`) put it there.
+ *
+ * Those tags are the components that render nothing of their own and are
+ * left out of the schema of any parent that doesn't name them
+ * (`inSchemaOnlyInheritAs`), and those that say so (`usedOnlyWhereListed`:
+ * an `<award>`, read by its `<answer>`).
+ */
+function placedWhereNoParentUsesIt({
+    core,
+    childType,
+    parentClass,
+    group,
+}: {
+    core: Core;
+    childType: string;
+    parentClass: any;
+    group: string;
+}): boolean {
+    // An internal component, as a child or as the parent (the `_error` in
+    // place of a tag in error, which keeps its children), is no tag the
+    // author placed. A composite parent passes its children on to where it
+    // is (they are judged there), or, a `<setup>`, holds them to be copied.
+    if (
+        childType.startsWith("_") ||
+        parentClass.componentType?.startsWith("_") ||
+        core.componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: parentClass.componentType,
+            baseComponentType: "_composite",
+        })
+    ) {
+        return false;
+    }
+    const childClass: any =
+        core.componentInfoObjects.allComponentClasses[childType];
+    if (
+        !childClass ||
+        !(
+            childClass.usedOnlyWhereListed ||
+            (childClass.inSchemaOnlyInheritAs !== undefined &&
+                !childClass.rendererType)
+        )
+    ) {
+        return false;
+    }
+    const groupObj = parentClass.childGroups.find(
+        (candidate: any) => candidate.group === group,
+    );
+    if (!groupObj) {
+        return false;
+    }
+    return !groupObj.componentTypes.some(
+        (typeFromGroup: string) =>
+            !ANY_COMPONENT.has(typeFromGroup) &&
+            core.componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: childType,
+                baseComponentType: typeFromGroup,
+            }),
+    );
+}
+
+/** The child-group types that take a component of any kind. */
+const ANY_COMPONENT = new Set(["_base", "_inline", "_block"]);
 
 /**
  * Try to match `childType` directly against `parentClass`'s child

@@ -1,0 +1,325 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+async function load(doenetML: string) {
+    const { core, resolvePathToNodeIdx } = await createTestCore({ doenetML });
+    const stateVariables = await core.returnAllStateVariables(false, true);
+    async function stateOf(name: string) {
+        return stateVariables[await resolvePathToNodeIdx(name)];
+    }
+    const { errors, warnings, infos } = getDiagnosticsByType(core);
+    /** What each diagnostic marks in `doenetML`. */
+    function marked(diagnostics: any[]) {
+        return diagnostics.map((d) =>
+            doenetML.substring(
+                d.position!.start.offset!,
+                d.position!.end.offset!,
+            ),
+        );
+    }
+    return { stateOf, errors, warnings, infos, marked };
+}
+
+/**
+ * D76 (#2675 item 3): an attribute the tag has that does nothing as written,
+ * because the mode written doesn't read it, is a warning at the attribute,
+ * saying why (`doenet-w0217`).
+ */
+describe("An attribute the mode written doesn't read @group4", () => {
+    it("is a warning at the attribute, naming the modes that read it", async () => {
+        const doenetML = `<sampleRandomNumbers name="s1" type="uniform" mean="3" variance="2" from="1" to="2"/>
+<sampleRandomNumbers name="s2" type="gaussian" from="3" to="5" mean="1"/>
+<sampleRandomNumbers name="s3" mean="3"/>
+<selectRandomNumbers name="s4" type="discreteUniform" from="1" to="5" exclude="2" variance="3"/>`;
+        const { errors, warnings, infos, marked, stateOf } =
+            await load(doenetML);
+        expect(errors).eqls([]);
+        expect(infos).eqls([]);
+        expect(warnings.map((w) => w.code)).eqls(Array(6).fill("doenet-w0217"));
+        expect(marked(warnings)).eqls([
+            `mean="3"`,
+            `variance="2"`,
+            `from="3"`,
+            `to="5"`,
+            `mean="3"`,
+            `variance="3"`,
+        ]);
+        expect(warnings.map((w) => w.message)).eqls([
+            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform`.",
+            "The `variance` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `uniform`.",
+            "The `from` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
+            "The `to` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
+            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform` (the default).",
+            "The `variance` attribute is ignored: a `<selectRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `discreteUniform`.",
+        ]);
+        // the sample is made as written, the ignored attribute aside
+        const s1 = (await stateOf("s1")).stateValues.sampledValues[0];
+        expect(s1).within(1, 2);
+    });
+
+    it("is not reported where the mode reads it, nor where the DoenetML doesn't give the mode", async () => {
+        const { errors, warnings, infos } = await load(
+            `<sampleRandomNumbers type="gaussian" mean="3" standardDeviation="2"/>
+<sampleRandomNumbers type="poisson" mean="3"/>
+<sampleRandomNumbers type="discreteUniform" from="1" to="5" step="2" exclude="3"/>
+<sampleRandomNumbers from="1" to="2"/>
+<text name="t">uniform</text>
+<sampleRandomNumbers type="$t" mean="3"/>`,
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect(infos).eqls([]);
+    });
+
+    it("a chart's attributes that only some types draw with", async () => {
+        const doenetML = `<chart type="pie" yMin="2" bins="3" displayValues><series>1 2</series></chart>
+<chart type="bar" barWidth="0.5" markers><series>1 2</series></chart>`;
+        const { warnings, marked } = await load(doenetML);
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0217",
+            "doenet-w0217",
+            "doenet-w0217",
+        ]);
+        expect(marked(warnings)).eqls([`yMin="2"`, `bins="3"`, `markers`]);
+    });
+});
+
+/**
+ * #164 (D76 item 3): an attribute that does nothing on any tag is removed,
+ * so it is an attribute the tag doesn't have.
+ */
+describe("A <proof> has no number to include @group4", () => {
+    it("includeAutoNumber and includeAutoNumberIfNoTitle are e0004", async () => {
+        for (const attribute of [
+            "includeAutoNumber",
+            "includeAutoNumberIfNoTitle",
+        ]) {
+            const doenetML = `<proof ${attribute}><p>a</p></proof>`;
+            const { errors, warnings, marked } = await load(doenetML);
+            expect(warnings).eqls([]);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0004"]);
+            expect(errors[0].message).eq(
+                `Invalid attribute "${attribute}" for a component of type \`<proof>\`.`,
+            );
+            // written plainly, the tag is in error, and marked whole
+            expect(marked(errors)).eqls([doenetML]);
+        }
+    });
+
+    it("a proof is still titled without a number", async () => {
+        const { stateOf, errors, warnings } = await load(
+            `<proof name="pr"><p>a</p></proof>`,
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect((await stateOf("pr")).stateValues.title).eq("Proof");
+    });
+});
+
+/**
+ * The `<constraints>` wrapper of a point was left behind, empty, by the
+ * point's sugar, which moves its constraints into the point, and reported
+ * as an invalid child (`doenet-w0107`).
+ */
+describe("A point's <constraints> wrapper @group4", () => {
+    it("is not an invalid child, and its constraints apply", async () => {
+        const { stateOf, errors, warnings, infos } = await load(
+            `<graph>
+  <point name="P">(1.2,2.7)<constraints><constrainToGrid/></constraints></point>
+  <point name="Q" x="1.2" y="2.7"><constraints><constrainToGrid/></constraints></point>
+  <point name="R"><constraints><constrainToGrid/></constraints></point>
+  <point name="S">(1.2,2.7)<constraints/></point>
+</graph>`,
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect(infos).eqls([]);
+        for (const name of ["P", "Q"]) {
+            expect(
+                (await stateOf(name)).stateValues.xs.map((x: any) => x.tree),
+                name,
+            ).eqls([1, 3]);
+        }
+        expect(
+            (await stateOf("S")).stateValues.xs.map((x: any) => x.tree),
+        ).eqls([1.2, 2.7]);
+    });
+});
+
+/**
+ * #1886 (D66 decision 4): a tag that only some parents use, placed where it
+ * is taken only as any component, does nothing, and is an invalid child
+ * (`doenet-w0107`), also when a composite put it there.
+ */
+describe("A tag placed where no parent uses it @group4", () => {
+    it("is an invalid child, written directly or through a composite", async () => {
+        for (const [doenetML, parent, child] of [
+            [`<section><series>4</series></section>`, "section", "series"],
+            [
+                `<section><group><series>4</series></group></section>`,
+                "section",
+                "series",
+            ],
+            [
+                `<section><repeat for="1 2" valueName="v"><series>$v</series></repeat></section>`,
+                "section",
+                "series",
+            ],
+            [`<award>x</award>`, "document", "award"],
+            [`<legend/>`, "document", "legend"],
+            [
+                `<section><constrainToGrid/></section>`,
+                "section",
+                "constrainToGrid",
+            ],
+        ]) {
+            const { errors, warnings } = await load(doenetML);
+            expect(errors, doenetML).eqls([]);
+            expect(
+                warnings.map((w) => [w.code, w.message]),
+                doenetML,
+            ).eqls([
+                [
+                    "doenet-w0107",
+                    `Invalid children for \`<${parent}>\`: Found invalid children: \`<${child}>\``,
+                ],
+            ]);
+        }
+    });
+
+    it("is not reported where its parent uses it, through a composite too", async () => {
+        for (const doenetML of [
+            `<chart type="bar"><series>1 2</series></chart>`,
+            `<chart type="bar"><repeat for="1 2" valueName="v"><series>$v</series></repeat></chart>`,
+            `<chart type="bar"><group><series>1 2</series></group></chart>`,
+            `<answer><mathInput name="mi"/><award><when>$mi=x</when></award></answer>`,
+            `<answer><mathInput name="mi"/><group><award><when>$mi=x</when></award></group></answer>`,
+            `<graph><legend/><point>(1,2)</point></graph>`,
+        ]) {
+            const { errors, warnings } = await load(doenetML);
+            expect(errors, doenetML).eqls([]);
+            expect(warnings, doenetML).eqls([]);
+        }
+    });
+});
+
+/**
+ * #1788: a size (`width`, `height`) written as something it can't be read
+ * as is warned of at the attribute, instead of being misread or ignored with
+ * no word.
+ */
+describe("A size it can't read as written @group4", () => {
+    it("an unknown unit, no number and a negative size are ignored, with a warning, and the default used", async () => {
+        const doenetML = `<codeEditor name="c1" width="300 furlongs"/>
+<codeEditor name="c2" width="wide"/>
+<codeEditor name="c3" width="-20px"/>
+<codeEditor name="c4"/>`;
+        const { stateOf, warnings, errors, marked } = await load(doenetML);
+        expect(errors).eqls([]);
+        expect(warnings.map((w) => [w.code, w.args?.reason])).eqls([
+            ["doenet-w0218", "unit"],
+            ["doenet-w0218", "no-number"],
+            ["doenet-w0218", "negative"],
+        ]);
+        expect(marked(warnings)).eqls([
+            `width="300 furlongs"`,
+            `width="wide"`,
+            `width="-20px"`,
+        ]);
+        expect(warnings[0].message).eq(
+            "The `width` attribute is ignored, so the default is used: `furlongs` isn't a unit of size. Write pixels (`px`), a percentage (`%`), or `in`, `cm`, `mm` or `pt`.",
+        );
+        const defaultWidth = (await stateOf("c4")).stateValues.width;
+        for (const name of ["c1", "c2", "c3"]) {
+            expect((await stateOf(name)).stateValues.width, name).eqls(
+                defaultWidth,
+            );
+        }
+    });
+
+    it("a percentage past 100% is read as 100%, and em is read as a percentage, with a warning", async () => {
+        const doenetML = `<codeEditor name="c1" width="150%"/>
+<codeEditor name="c2" width="2em"/>
+<codeEditor name="c3" width="0.5em"/>
+<codeEditor name="c4" width="50%" height="1in"/>`;
+        const { stateOf, warnings, errors, marked } = await load(doenetML);
+        expect(errors).eqls([]);
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0220",
+            "doenet-w0220",
+            "doenet-w0219",
+        ]);
+        expect(marked(warnings)).eqls([
+            `width="150%"`,
+            `width="2em"`,
+            `width="0.5em"`,
+        ]);
+        expect(warnings[2].message).eq(
+            "The `width` attribute is `0.5em`, which is read as 50% of the space available, not as a size relative to the font. Write `50%` to say so.",
+        );
+        expect((await stateOf("c1")).stateValues.width).eqls({
+            size: 100,
+            isAbsolute: false,
+        });
+        expect((await stateOf("c2")).stateValues.width).eqls({
+            size: 100,
+            isAbsolute: false,
+        });
+        expect((await stateOf("c3")).stateValues.width).eqls({
+            size: 50,
+            isAbsolute: false,
+        });
+        expect((await stateOf("c4")).stateValues.width).eqls({
+            size: 50,
+            isAbsolute: false,
+        });
+    });
+});
+
+/**
+ * #1186: a `<row>` or `<column>` in a `<matrix>` is the matrix's row or
+ * column before its attributes are read, so a table's `<row>` and
+ * `<column>` no longer declare the matrix row's attributes.
+ */
+describe("A row or column in a matrix, and in a table @group4", () => {
+    it("functionSymbols on a table's row or column is e0004", async () => {
+        for (const doenetML of [
+            `<tabular><row functionSymbols="h"><cell>a</cell></row></tabular>`,
+            `<tabular><column functionSymbols="h"><cell>a</cell></column></tabular>`,
+        ]) {
+            const { errors, marked } = await load(doenetML);
+            expect(
+                errors.map((e) => e.code),
+                doenetML,
+            ).eqls(["doenet-e0004"]);
+            expect(marked(errors)[0], doenetML).contain(`functionSymbols="h"`);
+        }
+    });
+
+    it("in a matrix, a row's attributes are a matrix row's, and one it doesn't have names <row>", async () => {
+        const doenetML = `<matrix name="A"><row functionSymbols="h">h(x) 2</row><row>3 4</row></matrix>
+<matrix name="B"><repeat for="1 2" valueName="v"><row splitSymbols="false">$v xy</row></repeat></matrix>
+<matrix name="C"><row foo="h">1 2</row></matrix>`;
+        const { stateOf, errors, warnings } = await load(doenetML);
+        expect(warnings).eqls([]);
+        expect(errors.map((e) => e.message)).eqls([
+            'Invalid attribute "foo" for a component of type `<row>`.',
+        ]);
+        expect((await stateOf("A")).stateValues.value.tree[2][1][1]).eqls([
+            "apply",
+            "h",
+            "x",
+        ]);
+        expect((await stateOf("B")).stateValues.value.tree[1]).eqls([
+            "tuple",
+            2,
+            2,
+        ]);
+        expect((await stateOf("B")).stateValues.value.tree[2][1][2]).eq("xy");
+    });
+});

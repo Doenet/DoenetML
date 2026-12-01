@@ -180,19 +180,20 @@ whatever width it is given, and the line it sits in closes around it, so a
 percentage there would be a share of a box whose own width depends on the input.
 Give a word-sized input an absolute width.
 
+A percentage is a share of the space there is, so one past `100%` is read as
+`100%`, with a warning.
+
 <Callout type="warning">
 **`em` is not a font-relative size here.** Unlike in CSS, DoenetML reads `em` as
-a multiple of 100%, so `width="2em"` means 200% and `width="1em"` means 100%.
-Write the percentage you mean instead.
+a multiple of 100%, so `width="0.5em"` means 50% and `width="2em"` means 200%
+(read as 100%). A size written in `em` gets a warning saying so: write the
+percentage you mean instead.
 </Callout>
 
 <Callout type="info">
-A unit DoenetML does not recognize is quietly read as pixels: `width="300
-furlongs"` renders 300 pixels wide. A value that does not begin with a number at
-all — `width="wide"` — yields no size. That is not the same as leaving the
-attribute off: the component does not fall back to its default width, it is laid
-out with no width of its own. Delete the attribute rather than give it a value
-DoenetML cannot read.
+A size DoenetML can't read is ignored, with a warning, and the component keeps
+its default size: a unit it does not recognize (`width="300 furlongs"`), a
+value that does not begin with a number (`width="wide"`), and a negative size.
 </Callout>
 
 ### Sizes that snap to a preset

@@ -613,8 +613,9 @@ describe("A select whose literals keep it from selecting (DIAG-7) @group4", () =
 /**
  * SEL-8 (#2508 part 5, #2506): a warning about what the author wrote is
  * reported at load in every case, option and iteration template, picked or
- * not, at its line, as an error is. What a reference written there names,
- * and an attribute a copy can't take, are decided when the document loads.
+ * not, at its line, as an error is. What a reference written there names
+ * is decided when the document loads, as is an attribute a copy doesn't
+ * have (`doenet-e0004`).
  */
 describe("Warnings decided at load, in content made later (SEL-8) @group4", () => {
     const warningsIn: [string, string, string, string][] = [
@@ -625,12 +626,6 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
             "doenet-w0104",
         ],
         ["a name that names nothing", "", `<p>$nothing</p>`, "doenet-w0104"],
-        [
-            "an attribute an extend can't take",
-            `<math name="m1">1</math>`,
-            `<text extend="$m1" bar="1"/>`,
-            "doenet-w0187",
-        ],
     ];
     for (const [label, outside, content, code] of warningsIn) {
         it(label, async () => {
@@ -649,6 +644,25 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
             }
         });
     }
+
+    it("an attribute an extend doesn't have is an error, decided at load", async () => {
+        const outside = `<math name="m1">1</math>`;
+        const content = `<text extend="$m1" bar="1"/>`;
+        for (const [where, doenetML] of [
+            ["a case", `${before}${outside}${inCase(content)}`],
+            ["a repeat", `${before}${outside}${inRepeat(content)}`],
+            ["an option", `${outside}${inOption(content, true)}`],
+            ["an option", `${outside}${inOption(content, false)}`],
+        ]) {
+            const { core } = await createTestCore({ doenetML });
+            await core.returnAllStateVariables(false, true);
+            expect(
+                getDiagnosticsByType(core).errors.map((e) => e.code),
+                where,
+            ).eqls(["doenet-e0004"]);
+            expect(getDiagnosticsByType(core).warnings, where).eqls([]);
+        }
+    });
 
     it("a warning a component decides when it is made is not reported before (known gap)", async () => {
         // `w0027` is decided by the `<circle>` it is about, which is made

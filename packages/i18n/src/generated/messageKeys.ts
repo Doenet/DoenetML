@@ -539,6 +539,10 @@ export type MessageKey =
     | "children-invalid"
     | "list-item-in-list"
     | "list-item-type-unknown"
+    | "attribute-ignored-in-mode"
+    | "component-size-unreadable"
+    | "component-size-em-is-percentage"
+    | "component-size-past-all-the-space"
     | "attribute-value-invalid-using-default"
     | "attribute-value-invalid-ignoring"
     | "doenetml-version-not-found"
@@ -1281,6 +1285,10 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "children-invalid",
     "list-item-in-list",
     "list-item-type-unknown",
+    "attribute-ignored-in-mode",
+    "component-size-unreadable",
+    "component-size-em-is-percentage",
+    "component-size-past-all-the-space",
     "attribute-value-invalid-using-default",
     "attribute-value-invalid-ignoring",
     "doenetml-version-not-found",
