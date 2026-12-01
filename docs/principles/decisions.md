@@ -4087,18 +4087,30 @@ response has its own type (TYPE-2), with positional properties (`submittedRespon
 can't fix. A collection with items of different types is not a list (COLL-4, D46 part 1 item
 16); reached by name, it is a group of several (D46 part 2).
 
-**Proposed:**
-1. `currentResponses` and `submittedResponses` are a record of the responses: a field is reached
-   by the name of the component the response comes from (`$a.submittedResponses.mi`; `$mi` is
-   the live value, this the snapshot at submit). No positional names.
-2. No index: `$a.currentResponses[2]` is the error for an index into a group of several (D75).
-3. One response stands for itself (COLL-3): `$a.submittedResponses` of a one-input answer is
-   that value, so the singular `submittedResponse` and the positional `submittedResponse2` are
+**Proposed** (revised December 2026 with the user's review):
+1. `currentResponses` and `submittedResponses` (they work alike) are a record of the responses.
+   A field is reached by **the path that reaches the response's source**, resolved as a
+   reference would be (NAME): `$a.submittedResponses.mi` for `<mathInput name="mi">` or `$mi` in
+   an award, `$a.submittedResponses.sec1.m` where `sec1.m` and `sec2.m` are both responses (`m`
+   alone is then ambiguous, as `$m` would be), `$a.submittedResponses.r[2].mi` for an input in a
+   `<repeat>`. A component with several values (a `<choiceInput selectMultiple>`) is one field
+   holding a list (`.ci[2]`), not several responses. No positional names.
+2. No index right after the record: `$a.currentResponses[2]` is the error for an index into a
+   group of several (D75).
+3. **`$a.submittedResponse` and `$a.currentResponse` (singular) name the one response** of an
+   answer that has one (decided: the most common case, and a beginning author needn't know an
+   answer can have several); so does the record itself (COLL-3). With several, the singular is
+   an error at load suggesting the record and a name. The positional `submittedResponse2` is
    retired.
-4. A list when the responses share a type: `<list extend="$a.submittedResponses"/>` (D26: a list
-   from a group whose components match).
-5. An unnamed response among several is reached by naming its input; the converter (#2457)
-   names it and rewrites `$a.submittedResponses[2]`.
-6. Positional typing (TYPE-2's per-index types) and most of `e0091`'s cases go away.
+4. A list when the responses share a type: `<list extend="$a.submittedResponses"/>` (D26).
+5. A response whose source has no name and isn't the only one (the sugar's input beside another
+   response, several unnamed inputs written in the answer) can't be reached by name: name the
+   input. The few forms that make the sugar's input *and* another response (`<answer>$m</answer>`
+   with `<mathInput name="m" forAnswer="$a"/>`, an `isResponse` reference in an award) leave the
+   sugar's input unreachable; accepted as too rare to add a mechanism for. The converter (#2457)
+   names inputs where `submittedResponses[2]` was written.
+6. **Hosts:** the submitted event keeps its ordered list of responses, and each entry gains the
+   name (path) of its source, or none; no host breaks, and hosts can show names.
+7. Positional typing (TYPE-2's per-index types) and most of `e0091`'s cases go away.
 
 Issue: #2721.
