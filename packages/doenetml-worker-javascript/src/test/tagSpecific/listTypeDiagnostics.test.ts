@@ -196,7 +196,7 @@ describe("list type diagnostics @group3", async () => {
         diagnostics.errors.forEach(({ message }, i) => {
             const [input, collection] = tags[i];
             expect(message).eq(
-                `A \`<${input}>\` is an input, not a value, so it can't be written as an item of a \`<${collection}>\`. Write the \`<${input}>\` outside the \`<${collection}>\` with a name, such as \`<${input} name="x"/>\`, and put \`$x\`, its value, in the \`<${collection}>\`.`,
+                `This \`<${input}>\` is an input, which is shown where it is written, but the \`<${collection}>\` it is written in doesn't show its children. Write the \`<${input}>\` outside the \`<${collection}>\` with a name, such as \`<${input} name="x"/>\`, and put \`$x\`, its value, in the \`<${collection}>\`.`,
             );
         });
         // placed at the input
