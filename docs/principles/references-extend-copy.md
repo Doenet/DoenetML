@@ -670,8 +670,12 @@ it may be a child only of a tag that shows its children: a container (`<p>`, a s
 `<graph>`, `<answer>`, …) or a composite that shows what it holds (a `<group>`, a case, an
 option, a repeat's template). **Not in a `<label>`, `<title>` or `<shortDescription>`**
 (decided): these name something, often an input, in a few words, and an input inside one has no
-meaning, so it is `e0100` too. **Not in a `<choice>`** (decided): a choice is clicked as a whole,
-and an inline `<choiceInput>` couldn't show an input in it. **Allowed in a `<caption>` or a
+meaning, so it is `e0100` too. **Not in a `<choice>` of an inline `<choiceInput>`**
+(decided, revised December 2026): an inline choice input is a dropdown and can't show an input
+in a choice, so it is `e0100` there. A choice of a choice input that is not inline (radio
+buttons or checkboxes) shows its content and may hold an input
+(`<choiceInput><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>`,
+pinned in `test-cypress/…/tagSpecific/choiceinput.cy.js`). **Allowed in a `<caption>` or a
 `<description>`:** they can hold long rendered content, paragraphs included, where an author may
 want an input; there is no reason to refuse it unless it causes a problem. **Allowed in a `<setup>`**
 (decided): a `<setup>` neither shows nor reads its children; it defines components to be
