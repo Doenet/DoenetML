@@ -274,7 +274,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The expression slot a prop stands for, by its type's [`ExprOf`](crate::components::ExprOf).
-    fn expr_target(&mut self, slot: SlotId) -> Option<SlotId> {
+    pub(in crate::build) fn expr_target(&mut self, slot: SlotId) -> Option<SlotId> {
         let comp = self.slot_comp[slot.index()];
         if comp == CompIdx::NONE {
             return None;

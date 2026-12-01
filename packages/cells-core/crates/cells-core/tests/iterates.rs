@@ -95,21 +95,25 @@ fn tuple_math_and_clamp_number() {
 <clampNumber name="c" lowerValue="0" upperValue="Infinity">5</clampNumber>
 <math name="t">($c, 2, $c + 1)</math>
 <number name="second">$t[2]</number>
+<number name="n">$t.numDimensions</number>
+<number name="first">$t[1]</number>
+<number name="third">$t.x3</number>
 <mathInput name="ci" bindValueTo="$c"/>
 "#,
     )
     .unwrap();
+    // A tuple is a math holding its entries (ADR 0064 §1).
     let t = doc.resolve_path("t").unwrap();
-    assert_eq!(doc.component_type(t), ComponentType::Tuple);
-    assert_eq!(val(&doc, "t", "n"), 3.0);
-    assert_eq!(val(&doc, "t", "x3"), 6.0);
+    assert_eq!(doc.component_type(t), ComponentType::Math);
+    assert_eq!(val(&doc, "n", "value"), 3.0);
+    assert_eq!(val(&doc, "third", "value"), 6.0);
     assert_eq!(val(&doc, "second", "value"), 2.0);
     // Clamped below at 0, through the projection inverse.
     set(&mut doc, "ci", "value", -4.0);
     assert_eq!(val(&doc, "c", "value"), 0.0);
-    assert_eq!(val(&doc, "t", "x1"), 0.0);
+    assert_eq!(val(&doc, "first", "value"), 0.0);
     set(&mut doc, "ci", "value", 1e9);
-    assert_eq!(val(&doc, "t", "x3"), 1e9 + 1.0);
+    assert_eq!(val(&doc, "third", "value"), 1e9 + 1.0);
     assert_eq!(reference::check(&doc), None);
 }
 

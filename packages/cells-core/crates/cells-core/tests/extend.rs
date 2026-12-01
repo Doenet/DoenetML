@@ -514,7 +514,8 @@ fn a_cycle_of_values_is_the_builds() {
 fn a_container_copys_clones_exist_before_planning() {
     let g = r#"<graph name="g"><math name="m">(3, 4)</math><point name="A" x="$g2.m.x" y="1"/></graph>"#;
     let g2 = r#"<graph name="g2" extend="$g"/>"#;
-    let reads = r#"<number name="n">$g2.A.x</number>"#;
+    // A math holding a pair: its `y` is its second entry (ADR 0064 §1).
+    let reads = r#"<number name="n">$g2.A.x</number><number name="my">$g2.m.y</number>"#;
     for source in [format!("{g}{g2}{reads}"), format!("{reads}{g2}{g}")] {
         let doc = load(&source).unwrap();
         assert!(
@@ -526,7 +527,7 @@ fn a_container_copys_clones_exist_before_planning() {
         );
         assert_eq!(
             (
-                v(&doc, "g2.m", "y"),
+                v(&doc, "my", "value"),
                 v(&doc, "A", "x"),
                 v(&doc, "n", "value")
             ),

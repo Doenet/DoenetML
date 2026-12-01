@@ -232,5 +232,6 @@ its own, one per principle code, so the switch is a rename
    `ComponentType::conversion`, replacing
    `extends_as` and `extend_reads`, with the text parse and show
    instructions, and §5's codes.
-4. Open: §1 and §2: `<math>` is always `Math`, values with entries, the
-   entry instruction, tuple leaves inside math, and indexes.
+4. Done (2026-12-01, ADR 0076 step 8, `docs/math-entries-plan.md`): §1
+   and §2: `<math>` is always `Math`, values with entries, the entry
+   instruction, tuple leaves inside math, and indexes.

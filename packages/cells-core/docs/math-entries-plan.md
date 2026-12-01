@@ -1,7 +1,7 @@
 # Plan: a `<math>` written as a tuple holds its entries (ADR 0076 step 8, the storage half)
 
-Status: accepted 2026-11-30, its four decisions as written. Steps 1 and
-2 are done.
+Status: accepted 2026-11-30, its four decisions as written. All five
+steps are done (2026-12-01).
 
 ADR 0076's step 8 is ADR 0064's open work. Its *type* half is done: a
 `<math>` that outlining settles as a point or a tuple is a math to an
@@ -180,6 +180,24 @@ representation.
    parity harness's `math` readers (`numDimensions`, `vector`, `x`…), then
    regenerate the parity gap list. Paste the SIR bench rows in the PR
    (performance harness, `src/test/perf/`).
+   **Done** (2026-11-30). `settled_type` keeps a tuple of three or more
+   entries a math, which `holds_entries` says holds them; the switch now
+   covers pairs only. The SIR fixture loads with its initial value a math,
+   read at three coordinates by its iterates. A `$ref` child naming a
+   prop that stands for an expression (a math's `value`) shows the
+   expression where it holds one, as math text reads it: `<p>$s.value</p>`
+   of `<math>x+1</math>` showed `NaN`, and of a tuple math now shows the
+   tuple (the build's `place` and the template graph's alike). Tests:
+   `diagnostics::a_maths_type_is_settled_from_its_text`,
+   `iterates::tuple_math_and_clamp_number` (by `$t[1]`, `$t.x3`,
+   `$t.numDimensions`) and `outputs` (a tuple math's `expr`, `value` and
+   `entries`); the bridge's (`props("math")`, the same LaTeX) and the
+   interactive reads of the worker and the cells viewer drop
+   `tuple.x3`/`tuple.x8`. The perf census and cost snapshots did not
+   change. Not run here: the prototype's tests and the parity sweep,
+   which need the worker's optimized wasm build (`wasm-opt` cannot be
+   downloaded in this environment); the bridge's tests ran against a
+   `--no-opt` build.
 4. **A pair is a math.** `settled_type` returns `Math` always. Fix
    group B (vector arithmetic, point extends, a polygon's vertices), group
    D (section 4, the drawing change) and group E. The bridge stops sending
@@ -187,6 +205,17 @@ representation.
    so no renderer change is needed. Update `line.test.ts:764` and
    `linesegment.test.ts:362` expectations in the parity harness if they
    move.
+   **Done** (2026-12-01). `settled_type` returns a math for every
+   `<math>`, and `holds_entries` holds every tuple of two entries or more;
+   the test switch is gone. A point written as vector arithmetic reads a
+   math holding a pair by its entries (`plan_entry` in
+   `compile/read/vector_math.rs`), so `2$m - 3$P` and a polygon's
+   `$P+2$m` keep their values and drags. Tests: the settled-type
+   diagnostic test (every math a math, `$a.x` its entry), a container
+   copy's `$g2.m.y` by a reference, and DIAG-1's math row compared
+   through a math input bound to it, as a math in a graph is a label
+   (decision 2). The bridge's and the cells viewer's tests pass against a
+   `--no-opt` build.
 5. **The old representation goes.** Remove `Settle::FromMathText`'s
    type change (keep what it records: the parsed text),
    `ParsedMath::Entries` for a point, `TypeDecl::Presents(Math)` for
@@ -194,6 +223,17 @@ representation.
    settled-math branches in `compile/stages/outline/copies.rs` (ADR 0076
    step 8, type half), and the `Tuple`-of-a-math references in the docs.
    Mark ADR 0064 §1-§2 and ADR 0076 step 8 done.
+   **Done** (2026-12-01). A `<math>` plans only as a math: one cell, or
+   its entries (`math::plan`); the point and tuple branches, the point
+   and tuple `wiring_of` outside their own modules, `written_prop` and
+   the settled-math branches of `plan_extend` are gone, and an extend
+   decides from the referent's own type alone (`extend_as`), with
+   `doenet-i0053` where a math held as a point's coordinates is not a
+   pair. `Settle::FromMathText` stays: it records the parsed text, and an
+   `<interval>` and a `<subsetOfReals>` still settle by it. The internal
+   `Tuple` stays, with its `Presents(Math)`, as a `<functionIterates>`
+   iterate, which no renderer shows; the viewer's `tuple` contract is
+   left for a later cleanup.
 
 ## Decisions to confirm
 

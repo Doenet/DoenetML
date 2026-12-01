@@ -311,9 +311,10 @@ and the result is requested of the input. See ADR 0003.
 **Iteration** — One expansion of a repeat's template, identified by its
 1-based position. An iteration's essential keys include that position.
 
-**Tuple** — A value of three or more numbers, one cell per entry: a
-`<math>` written `(a, b, c)` (two entries make a point) or one iterate of a
-`<functionIterates>`. `$t[k]` is entry `k`.
+**Tuple** — A value with entries, one cell per entry. A `<math>` written
+`(a, b)` or `(a, b, c)` is a math holding its entries (`entries`): `$m[k]`
+and `$m.x` are entry `k`, and a pair gives a point its coordinates. One
+iterate of a `<functionIterates>` is the internal `Tuple`.
 
 **Function iterates** — A function applied repeatedly to an initial value,
 built as a repeat whose iteration `k` holds one tuple: the initial value

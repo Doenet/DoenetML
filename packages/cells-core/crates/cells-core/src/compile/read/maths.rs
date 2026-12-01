@@ -560,31 +560,22 @@ impl SourceReader<'_> {
         component_type: ComponentType,
         mt: &MathText,
     ) -> Result<ParsedMath> {
-        // The type that settles from its math text, not what it settled
-        // as (a point, a tuple), is one expression; written as a tuple, its
-        // entries, where a math holds them (ADR 0076 step 8).
-        let entries = crate::components::values::math::with_entries()
-            && component_type.resolve_prop("entries").is_some()
-            && expr::tuple_entries(mt.tokens()).is_some();
-        if matches!(component_type.def().settle, Some(Settle::FromMathText(_))) && !entries {
+        // One expression; written as a tuple, the entries of a math that
+        // holds them (ADR 0064 §1).
+        let entries = component_type.resolve_prop("entries").is_some()
+            && expr::tuple_entries(mt.tokens())
+                .is_some_and(|e| crate::components::values::math::holds_entries(e.len()));
+        if !entries {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
-        // A math that extends one settled as a point or a tuple has its
-        // type and none of its text (ADR 0023): its own text, if any, is
-        // one expression.
-        let Some(parts) = expr::tuple_entries(&toks) else {
-            return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
-        };
-        let held = component_type.resolve_prop("entries").is_some();
+        let parts = expr::tuple_entries(&toks).expect("a tuple's entries, resolved");
         let mut entries = Vec::with_capacity(parts.len());
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;
-            // A math holding its entries reads a symbolic one by its text
-            // (ADR 0064 §1), spelled as the compile reads it.
-            if held {
-                ar.sym_text.insert(id, SymText::Spelled(spelled(part)));
-            }
+            // A symbolic entry is read by its text, spelled as the compile
+            // reads it.
+            ar.sym_text.insert(id, SymText::Spelled(spelled(part)));
             entries.push(id);
         }
         Ok(ParsedMath::Entries(entries))

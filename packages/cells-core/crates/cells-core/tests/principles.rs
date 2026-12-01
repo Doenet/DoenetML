@@ -349,16 +349,27 @@ fn type_a_tuple_with_a_symbol_is_a_math() {
 /// coordinates, a tuple in the expression (ADR 0089).
 #[test]
 fn diag_1_a_point_in_a_condition_compares_its_coordinates() {
-    for src in [
-        r#"<point name="P">(1,2)</point><boolean name="b">$P = (1,2)</boolean>"#,
-        r#"<math name="P">(1,2)</math><boolean name="b">$P = (1,2)</boolean>"#,
-    ] {
-        let mut doc = load(src).unwrap();
-        assert!(doc.diagnostics().is_empty(), "{src}");
-        assert_eq!(v(&doc, "b", "value"), 1.0, "{src}");
-        move_point(&mut doc, "P", 3.0, 4.0);
-        assert_eq!(v(&doc, "b", "value"), 0.0, "{src}");
-    }
+    let mut doc =
+        load(r#"<point name="P">(1,2)</point><boolean name="b">$P = (1,2)</boolean>"#).unwrap();
+    assert!(doc.diagnostics().is_empty());
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    move_point(&mut doc, "P", 3.0, 4.0);
+    assert_eq!(v(&doc, "b", "value"), 0.0);
+    // A math holding a pair compares its entries; a math is no point to
+    // drag (ADR 0047), so a math input bound to it changes them.
+    let mut doc = load(
+        r#"<math name="P">(1,2)</math><boolean name="b">$P = (1,2)</boolean>
+           <mathInput name="mi" bindValueTo="$P"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a"))
+    );
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    type_into(&mut doc, "mi", "(3, 4)");
+    assert_eq!(v(&doc, "b", "value"), 0.0);
     // A reference that names one cell in numeric math still must.
     let (code, _) = load_error(r#"<point name="P">(1,2)</point><number name="n">$P + 1</number>"#);
     assert_eq!(code, "cells-bad-math");
@@ -646,8 +657,8 @@ fn adr_0064_a_text_of_a_point_is_its_tuple() {
     assert_eq!(text(&doc, "t"), "(5, 6)");
 }
 
-/// ADR 0064 §1: a `<math>` held as a point or a tuple has a math's
-/// `value` and `expr`, its entries (D27).
+/// ADR 0064 §1: a `<math>` written as a tuple holds its entries; its
+/// `value` and `expr` index them (D27).
 #[test]
 fn adr_0064_a_math_held_as_a_tuple_has_a_maths_value() {
     let doc = load(
@@ -681,4 +692,23 @@ fn adr_0024_a_reference_child_of_several_cells_shows_them_all() {
     assert_eq!(shown(&doc, "g"), "2");
     move_point(&mut doc, "P", 5.0, 6.0);
     assert_eq!(shown(&doc, "a"), "(5, 6)");
+}
+
+/// A reference child naming a math's `value` shows the math, whose value
+/// it is (the current core's `value` of a `<math>`), as the math shows:
+/// `2 + 3` for `<math>2+3</math>`, whose value read as a number is 5.
+#[test]
+fn a_reference_child_of_a_maths_value_shows_the_math() {
+    let doc = load(
+        r#"<math name="s">x+1</math><math name="n">2+3</math><math name="t">(1,2,3)</math>
+           <p name="a">$s.value</p><p name="b">$n.value</p><p name="c">$t.value</p>"#,
+    )
+    .unwrap();
+    for name in ["s", "n", "t"] {
+        let shown = text(&doc, name);
+        let child = ["a", "b", "c"][["s", "n", "t"].iter().position(|n| *n == name).unwrap()];
+        assert_eq!(text(&doc, child), shown, "{name}");
+    }
+    assert_eq!(text(&doc, "a"), "x + 1");
+    assert_eq!(text(&doc, "c"), "(1, 2, 3)");
 }

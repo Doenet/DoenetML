@@ -27,6 +27,33 @@ impl<'a> SourceReader<'a> {
         Ok(ar.push_ref(plan))
     }
 
+    /// Entry `k` (1-based) of the math plan `p` names, a math holding its
+    /// entries (ADR 0064 §1): a plan of its own, its `entries` indexed.
+    pub(in crate::compile) fn plan_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        k: i64,
+    ) -> Result<RefId> {
+        let Some(sel) = self
+            .ref_target_type(ar, t, p)?
+            .and_then(|ty| ty.resolve_prop("entries").map(|sel| (ty, sel)))
+        else {
+            return Err(Error::UnknownProp {
+                name: display_of(self.dast, &ar.refs[p.index()]),
+                prop: "entries".into(),
+            });
+        };
+        let mut plan = ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(sel.0, sel.1));
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k),
+            width: 1,
+        });
+        Ok(ar.push_ref(plan))
+    }
+
     /// Prop `name` of what plan `p`, planned from `t`, names, resolved on
     /// the type the path reaches. None where the templates reach no type: a
     /// box, what is under one, or a whole pick or iteration holding several
@@ -477,13 +504,7 @@ impl<'a> SourceReader<'a> {
                         // `$l.points[1]`, `$l.points[$k][2]`, `$l.points[2].y`:
                         // points of a list, by any index (ADR 0041). The prop is
                         // found once per type and spelling (`prop_sel`).
-                        let written = self.outlined(cur_t).elems[e.index()].planned_as;
-                        let sel = ar
-                            .prop_sel(self.dast, component_type, names[i])
-                            .or_else(|| {
-                                component_type
-                                    .written_prop(written, self.dast.strings.get(names[i]).trim())
-                            });
+                        let sel = ar.prop_sel(self.dast, component_type, names[i]);
                         let prop_of = |sel| RefProp::of(component_type, sel);
                         // `$l.numbers[k]`: an entry of a value list, its
                         // count known only to the build (ADR 0041); or of
@@ -1240,8 +1261,7 @@ impl<'a> SourceReader<'a> {
 
     /// How many entries element `e` of template `t` holds in cells of its
     /// own (ADR 0064 §1): a `<math>` written as a tuple, with or without
-    /// references in it (each one token), where maths hold their entries
-    /// (`math_with_entries`, the math entries plan). `None` for any other.
+    /// references in it (each one token). `None` for any other.
     pub(in crate::compile) fn held_entries(
         &self,
         ar: &Arenas,
@@ -1256,15 +1276,16 @@ impl<'a> SourceReader<'a> {
         {
             return self.held_entries(ar, ot, oe);
         }
-        if !crate::components::values::math::with_entries()
-            || el.node == NodeId::NONE
+        if el.node == NodeId::NONE
             || el.component_type != el.planned_as
             || el.component_type.resolve_prop("entries").is_none()
         {
             return None;
         }
         let mt = self.math_text(self.dast.children(el.node)).ok()?;
-        expr::tuple_entries(mt.tokens()).map(|entries| entries.len())
+        expr::tuple_entries(mt.tokens())
+            .map(|entries| entries.len())
+            .filter(|&n| crate::components::values::math::holds_entries(n))
     }
 
     /// An entry of the entries element `e` of template `t` holds, by

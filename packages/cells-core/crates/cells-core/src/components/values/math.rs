@@ -101,57 +101,17 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
     }
 }
 
-/// The type a `<math>` is, from its text alone: a tuple of two, `(a, b)`,
-/// is a point; a tuple of more entries is a tuple, one cell per entry;
-/// anything else is a math cell. Each `$ref` is one token. A tuple with a
-/// free symbol (`(x, 1)`) is a math cell too: a point's coordinates are
-/// numbers, and `x` lowered to one would be a silent NaN.
+/// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
+/// one written as a tuple holding its entries ([`holds_entries`]).
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
-    // A math written as a tuple holds its entries (ADR 0076 step 8), for
-    // the tests that ask until it is the only way.
-    if with_entries() {
-        return ComponentType::Math;
-    }
-    let free_symbol = toks.iter().enumerate().any(|(i, tok)| {
-        matches!(tok, Token::Ident(_)) && !matches!(toks.get(i + 1), Some(Token::LParen))
-    });
-    if free_symbol {
-        return ComponentType::Math;
-    }
-    match tuple_entries(toks).map(|entries| entries.len()) {
-        Some(2) => ComponentType::Point,
-        Some(n) if n > 2 => ComponentType::Tuple,
-        _ => ComponentType::Math,
-    }
+    let _ = toks;
+    ComponentType::Math
 }
 
-#[cfg(feature = "testing")]
-thread_local! {
-    static WITH_ENTRIES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Whether a `<math>` written as a tuple is a math holding its entries
-/// (ADR 0076 step 8, the storage half), not a point or a tuple: on only
-/// inside [`math_with_entries`], until it is the only way.
-pub(crate) fn with_entries() -> bool {
-    #[cfg(feature = "testing")]
-    {
-        WITH_ENTRIES.with(std::cell::Cell::get)
-    }
-    #[cfg(not(feature = "testing"))]
-    {
-        false
-    }
-}
-
-/// `f`, with every `<math>` written as a tuple loaded as a math holding
-/// its entries ([`with_entries`]), on this thread.
-#[cfg(feature = "testing")]
-pub(crate) fn math_with_entries<T>(f: impl FnOnce() -> T) -> T {
-    let was = WITH_ENTRIES.with(|w| w.replace(true));
-    let out = f();
-    WITH_ENTRIES.with(|w| w.set(was));
-    out
+/// Whether a `<math>` written as a tuple of `n` entries holds them in
+/// cells of its own (ADR 0064 §1): every tuple, of two entries or more.
+pub(crate) fn holds_entries(n: usize) -> bool {
+    n >= 2
 }
 
 /// A math written as a tuple (ADR 0064 §1): one cell per entry, each what
@@ -183,31 +143,11 @@ fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<E
     Ok(wiring)
 }
 
-/// Plans a `<math>` as the type its text makes it: a point's or a tuple's
-/// entries, or a math cell, simplified or expanded as its attributes say.
+/// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
+/// or a math cell, simplified or expanded as its attributes say.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(match ctx.parsed_math()? {
-        ParsedMath::Entries(entries) if ctx.component_type() == ComponentType::Point => {
-            let [x, y] = entries[..] else {
-                unreachable!("a point is a tuple of two")
-            };
-            let (x, y) = (ctx.plan_expr(x), ctx.plan_expr(y));
-            super::super::geometry::point::wiring_of(x, y)
-        }
-        ParsedMath::Entries(entries) if ctx.component_type() == ComponentType::Math => {
-            with_entry_cells(ctx, entries)?
-        }
-        ParsedMath::Entries(entries) => {
-            if entries.len() > super::MAX_TUPLE {
-                return Err(Error::Unsupported(format!(
-                    "a tuple of {} entries (at most {})",
-                    entries.len(),
-                    super::MAX_TUPLE
-                )));
-            }
-            let entries = entries.into_iter().map(|id| ctx.plan_expr(id)).collect();
-            super::tuple::wiring_of(entries)
-        }
+        ParsedMath::Entries(entries) => with_entry_cells(ctx, entries)?,
         ParsedMath::Expr(id) => {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest

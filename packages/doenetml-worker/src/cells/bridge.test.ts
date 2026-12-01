@@ -1156,7 +1156,8 @@ describe("step 3 components", () => {
             latex: "\\notag a\\\\\\notag b",
             renderMode: "align",
         });
-        expect(props("tuple").latex).toBe("\\left( 1, 2, 3 \\right)");
+        // A tuple is a math holding its entries (ADR 0064 §1).
+        expect(props("math").latex).toBe("\\left( 1, 2, 3 \\right)");
     });
 
     it("draws text markup, characters and plain blocks by their tags", async () => {

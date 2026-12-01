@@ -740,7 +740,7 @@ pub mod tuple {
     }
 
     /// A tuple's wiring (`props_of`).
-    pub(crate) fn wiring_of(entries: Vec<Source>) -> ElemWiring {
+    fn wiring_of(entries: Vec<Source>) -> ElemWiring {
         debug_assert!(entries.len() <= MAX_TUPLE, "checked against MAX_TUPLE");
         let n = Wire::constant(entries.len() as f64);
         let mut entries = entries

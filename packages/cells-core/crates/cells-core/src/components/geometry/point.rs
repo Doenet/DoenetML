@@ -93,7 +93,7 @@ pub(crate) fn props_of(x: Source, y: Source) -> Vec<Source> {
 }
 
 /// A point's wiring from its two coordinates (`props_of`).
-pub(crate) fn wiring_of(x: Source, y: Source) -> ElemWiring {
+fn wiring_of(x: Source, y: Source) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::Point);
     let hide = ComponentType::Point.prop_defs()[HIDE].default;
     wiring.set_planned(Planned {
