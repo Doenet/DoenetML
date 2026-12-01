@@ -163,7 +163,8 @@ The `inline` attribute provides a pull-down menu for `<choice>{:dn}`
 selection rather than the default radio buttons. It is read when the
 document loads, so write it as text (`inline`, `inline="true"` or
 `inline="false"`), not as a reference. One made with `copy` or `extend`
-that doesn't write `inline` takes its source's. The choices of an inline
+that doesn't write `inline` takes the one written on its source (not one
+the source takes from an `<answer>{:dn}` holding it). The choices of an inline
 `<choiceInput>{:dn}` are shown as text in its menu, so they may not hold an
 input; the choices of one shown as a list of choices may.
 
