@@ -89,7 +89,10 @@ Each coordinate is taken from `x`, `y` or `z` first, then from `coords` or `xs`,
 then from the point's content: `<point x="3">(5,6)</point>{:dn}` is `(3, 6)`. Content
 that the attributes override entirely, as in `<point x="3" y="4">(5,6)</point>{:dn}`,
 `<point x="3">5</point>{:dn}`, `<point coords="(3,4)">(5,6)</point>{:dn}` or
-`<point xs="3 4">(5,6)</point>{:dn}`, isn't used, and gives a warning.
+`<point xs="3 4">(5,6)</point>{:dn}`, isn't used, and gives a warning. Where
+the content is a reference or a tag, `x`, `y` and `z` give no warning, since how many
+coordinates it holds is known only once the document runs:
+`<point x="3" y="4">$Q</point>{:dn}` is `(3, 4)` without one.
 A point is missing only when a coordinate it uses names nothing:
 `<point x="3" y="4">$nothing</point>{:dn}` is `(3, 4)`, while
 `<point x="3">$nothing</point>{:dn}` is missing, since its `y` would come from

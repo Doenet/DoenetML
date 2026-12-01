@@ -94,7 +94,9 @@ As for a `<point>{:dn}`, each component of the displacement is taken from `x`, `
 or `z` first, then from `displacement` or `xs`, then from the vector's content:
 `<vector x="3">(5,6)</vector>{:dn}` is `(3, 6)`. Content that `x`, `y` and `z`
 override entirely, as in `<vector x="3" y="4">(5,6)</vector>{:dn}`, isn't used,
-and gives a warning.
+and gives a warning. Where the content is a reference or a tag, such as
+`<vector x="3" y="4">$Q</vector>{:dn}`, they give no warning, since how many
+coordinates it holds is known only once the document runs.
 
 
 

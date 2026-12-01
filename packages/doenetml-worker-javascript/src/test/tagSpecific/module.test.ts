@@ -560,6 +560,38 @@ describe("Module tag tests @group1", async () => {
         ).eq(1);
     });
 
+    it("a module attribute replaces a default whose content is a reference or a tag", async () => {
+        // The sugar makes such content into the default's `coords` (or
+        // `displacement`), which the value passed replaces with the rest of
+        // its content
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <point name="A">(5,6)</point>
+    <module name="m">
+      <moduleAttributes>
+        <point name="P">$A</point>
+        <point name="Q"><math>(1,2)</math></point>
+        <vector name="W">$A</vector>
+      </moduleAttributes>
+      <p name="p">$P $Q $W</p>
+    </module>
+
+    <module copy="$m" name="m2" P="(3,4)" Q="(3,4)" W="(3,4)" />
+    `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m.p")].stateValues.text,
+        ).eq("(5, 6) (1, 2) (5, 6)");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m2.p")].stateValues.text,
+        ).eq("(3, 4) (3, 4) (3, 4)");
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
+
     it("invalid attributes ignored in module", async () => {
         // disabled is already an attribute on all components, so we can't add a custom attribute with that name
         let { core, resolvePathToNodeIdx } = await createTestCore({
