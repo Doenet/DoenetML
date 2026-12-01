@@ -1659,10 +1659,12 @@ describe("Rectangle tag tests @group3", async () => {
         // A component's attributes were walked in the iteration order of a
         // Rust `HashMap`, which changes from one build to the next. Inside a
         // `<repeat>` the saved-state ids are handed out by a counter along that
-        // walk, so `filled` and `vertices` could trade places and the vertices
-        // of a dragged rectangle were restored onto a boolean. The reload then
-        // failed with "Cannot read properties of undefined (reading
-        // 'evaluate_to_constant')" (Doenet/DoenetML#1944).
+        // walk, so `filled` and `vertices` could trade places. That shifts the
+        // ids inside `vertices`, and the saved coordinates of a dragged
+        // rectangle were restored one component off, the first onto the list
+        // that holds the vertex's coordinates. The reload then failed with
+        // "Cannot read properties of undefined (reading 'evaluate_to_constant')"
+        // (Doenet/DoenetML#1944).
         const doenetML = `
   <graph>
     <sequence name="s" from="1" to="2" hide/>
