@@ -686,26 +686,6 @@ export default class Slider extends BaseComponent {
             },
         };
 
-        // stateVariableDefinitions.disabled = {
-        //   forRenderer: true,
-        //   returnDependencies: () => ({
-        //     // collaborateGroups: {
-        //     //   dependencyType: "stateVariable",
-        //     //   variableName: "collaborateGroups"
-        //     // },
-        //     // collaboration: {
-        //     //   dependencyType: "flag",
-        //     //   flagName: "collaboration"
-        //     // }
-        //   }),
-        //   definition: ({ dependencyValues }) => ({
-        //     setValue: {
-        //       // disabled: !dependencyValues.collaborateGroups.matchGroup(dependencyValues.collaboration)
-        //       disabled: false
-        //     }
-        //   })
-        // }
-
         return stateVariableDefinitions;
     }
 

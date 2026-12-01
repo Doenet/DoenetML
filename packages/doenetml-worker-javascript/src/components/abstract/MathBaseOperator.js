@@ -4,6 +4,7 @@ import me from "math-expressions";
 import {
     mathOperatorInputsFromChildren,
     returnBreakStringsIntoMathsBySpacesSugarInstruction,
+    someNumberIsComplex,
 } from "../../utils/mathOperatorChildren";
 import { isNumericConstant } from "../../utils/math";
 import { holdsNaN, isMissingInput } from "../../utils/missing";
@@ -172,7 +173,7 @@ export default class MathOperator extends MathComponent {
                 numberChildren: {
                     dependencyType: "child",
                     childGroups: ["numbers"],
-                    variableNames: ["valueMissing"],
+                    variableNames: ["valueMissing", "value"],
                     variablesOptional: true,
                 },
                 shadowSource: {
@@ -188,6 +189,15 @@ export default class MathOperator extends MathComponent {
                 if (dependencyValues.forceNumeric) {
                     isNumericOperator = true;
                 } else if (dependencyValues.forceSymbolic) {
+                    isNumericOperator = false;
+                } else if (
+                    someNumberIsComplex(
+                        operandChildren(dependencyValues.numberChildren).map(
+                            ({ child }) => child,
+                        ),
+                    )
+                ) {
+                    // numeric operators are real arithmetic (#2207)
                     isNumericOperator = false;
                 } else if (mathChildren.length === 0) {
                     isNumericOperator =

@@ -6029,8 +6029,8 @@ describe("Point tag tests @group4", async () => {
     <p><point name="variable_style" styleNumber="$sn">(2,2)</point> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
 
     <graph>
-      $no_style{anchor="(1,2)"}
-      $fixed_style{anchor="(3,4)"}
+      $no_style
+      $fixed_style
       $variable_style
     </graph>
 

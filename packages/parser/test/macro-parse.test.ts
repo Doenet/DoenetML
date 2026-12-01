@@ -132,16 +132,10 @@ describe("Macro parsing of v0.7 macros", () => {
             $t.x[1].y
             $t.x[1][2].y
             $t.x[1].y[2]
-            $t{a}
-            $t{a="b"}
-            $t{a="$b"}
-            $t[1]{a="b"}
-            $t.x[1]{a="b"}.y
             $(t)
             $(x-y)
             $(x-y.a-b)
             $(t.x)
-            $(t-x[1].y{a="b"})
             $x[2$y$$f(3)]`.split(/\s+/g);
 
         for (const macroStr of validMacros) {
@@ -188,10 +182,14 @@ describe("Macro parsing of v0.7 macros", () => {
             },
         ]);
     });
-    it("Parses `$x{z}[5]` as a macro followed by a string", () => {
-        expect(MacroParser.parse("$x{z}[5]")).toMatchObject([
-            { type: "macro" },
-            { type: "text", value: "[5]" },
+    it("Parses `$x{z}[5]` as a macro followed by text", () => {
+        expect(
+            mergeAdjacentTextInArray(
+                MacroParser.parse("$x{z}[5]") as DastNodes[],
+            ),
+        ).toMatchObject([
+            { type: "macro", path: [{ name: "x", index: [] }] },
+            { type: "text", value: "{z}[5]" },
         ]);
     });
     it("Parses invalid macros as strings", () => {
@@ -200,6 +198,63 @@ describe("Macro parsing of v0.7 macros", () => {
                 MacroParser.parse("$(x{z}[5])") as DastNodes[],
             ),
         ).toMatchObject([{ type: "text", value: "$(x{z}[5])" }]);
+    });
+    describe("a `{…}` block after a reference is text (D66 decision 3)", () => {
+        // v0.6 wrote attributes there; v0.7 gave them no meaning, and the
+        // grammar no longer reads them, so what the author wrote stays on the
+        // page instead of vanishing. `macros-v6` keeps the rule for the upgrade.
+        const cases: [string, string, string][] = [
+            ["$t{a}", "t", "{a}"],
+            ['$t{a="b"}', "t", '{a="b"}'],
+            ['$t{link="false"}', "t", '{link="false"}'],
+            ["$t[1]{a}", "t", "{a}"],
+            ['$t.x[1]{a="b"}.y', "t.x", '{a="b"}.y'],
+            ["$t{}", "t", "{}"],
+        ];
+        for (const [source, path, text] of cases) {
+            it(`\`${source}\``, () => {
+                const parsed = mergeAdjacentTextInArray(
+                    MacroParser.parse(source) as DastNodes[],
+                );
+                expect(parsed).toHaveLength(2);
+                expect(parsed[0]).toMatchObject({
+                    type: "macro",
+                    attributes: {},
+                });
+                expect(
+                    (parsed[0] as any).path.map((p: any) => p.name).join("."),
+                ).toBe(path);
+                expect(parsed[1]).toMatchObject({ type: "text", value: text });
+                expect(macroToString(parsed as any)).toBe(source);
+            });
+        }
+        it('`$t{a="$b"}` reads the reference inside the braces', () => {
+            // What is between the braces is ordinary text, so a reference in
+            // it is a reference like any other.
+            expect(
+                mergeAdjacentTextInArray(
+                    MacroParser.parse('$t{a="$b"}') as DastNodes[],
+                ),
+            ).toMatchObject([
+                { type: "macro", path: [{ name: "t" }] },
+                { type: "text", value: '{a="' },
+                { type: "macro", path: [{ name: "b" }] },
+                { type: "text", value: '"}' },
+            ]);
+        });
+        it("a brace block inside `$(…)` makes it no reference at all", () => {
+            for (const source of ['$(t-x[1].y{a="b"})', "$$(x-y.z{t})(m)"]) {
+                const parsed = mergeAdjacentTextInArray(
+                    MacroParser.parse(source) as DastNodes[],
+                );
+                expect(
+                    parsed.some(
+                        (n) => n.type === "macro" || n.type === "function",
+                    ),
+                ).toBe(false);
+                expect(macroToString(parsed as any)).toBe(source);
+            }
+        });
     });
     {
         const validMacros = `$t
@@ -214,14 +269,8 @@ describe("Macro parsing of v0.7 macros", () => {
             $t.x[1].y
             $t.x[1][2].y
             $t.x[1].y[2]
-            $t{a}
-            $t{a="b"}
-            $t{a="$b"}
-            $t[1]{a="b"}
-            $t.x[1]{a="b"}.y
             $(x-y)
             $(x-y.a-b)
-            $(t-x[1].y{a="b"})
             $(t.x-y)`.split(/\n\s+/g);
 
         for (const macroStr of validMacros) {
@@ -239,7 +288,6 @@ describe("Macro parsing of v0.7 macros", () => {
             $$f[$x](y)
             $$f[a][b](y)
             $$f($x)
-            $$(x-y.z{t})(m)
             $$f(x, y)`.split(/\n\s+/g);
 
         for (const macroStr of validFunctions) {
@@ -335,12 +383,18 @@ describe("Parsing the tail of a reference's path", () => {
         });
     });
 
-    it("claims a brace block, as a bare path does", () => {
-        // v0.7 ignores what is inside, but `$a[1]{z}` swallows the braces and
-        // `$a[<n/>]{z}` should not differ from it.
-        expect(parseMacroTail("{z}")).toMatchObject({
-            attrs: { z: { type: "attribute", name: "z" } },
-            remainder: "",
+    it("does not claim a brace block, as a bare path does not", () => {
+        // `$a[1]{z}` is `$a[1]` and the text `{z}`, so `$a[<n/>]{z}` must
+        // leave the braces as text too.
+        expect(parseMacroTail("{z}")).toEqual({
+            type: "macroTail",
+            index: [],
+            parts: [],
+            remainder: "{z}",
+        });
+        expect(parseMacroTail(".x{z}")).toMatchObject({
+            parts: [{ name: "x" }],
+            remainder: "{z}",
         });
     });
 

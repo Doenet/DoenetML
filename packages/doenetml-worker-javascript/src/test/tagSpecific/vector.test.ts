@@ -1523,7 +1523,7 @@ describe("Vector Tag Tests @group4", function () {
   </point>
   </graph>
   <vector extend="$vector1" name="v1a" />
-  $point3{name="p3a"}
+  $point3
   `,
         });
 
@@ -1634,7 +1634,7 @@ describe("Vector Tag Tests @group4", function () {
   </point>
   </graph>
   <vector extend="$vector1" name="v1a" />
-  $point3{name="p3a"}
+  $point3
   `,
         });
 
@@ -2587,7 +2587,7 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$v.tail" name="vt" />
   <point name="c" x="$(vh.x)" y="$(vt.y)"/>
   </graph>
-  $v{name="va"}
+  $v
   `,
         });
 
