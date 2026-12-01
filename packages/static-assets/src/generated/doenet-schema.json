@@ -60295,16 +60295,6 @@
                     "type": "boolean"
                 },
                 {
-                    "name": "includeAutoNumber",
-                    "description": "Whether to include the auto-generated section number in the rendered title.",
-                    "defaultValue": false,
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
                     "name": "noAutoTitle",
                     "description": "Whether to suppress the auto-generated title entirely.",
                     "defaultValue": false,
@@ -60318,16 +60308,6 @@
                     "name": "includeAutoNameIfNoTitle",
                     "description": "Whether to include the auto-generated name when no explicit title is provided.",
                     "defaultValue": true,
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
-                    "name": "includeAutoNumberIfNoTitle",
-                    "description": "Whether to include the auto-generated number when no explicit title is provided.",
-                    "defaultValue": false,
                     "values": [
                         "true",
                         "false"
@@ -60484,13 +60464,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "includeAutoNumber",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to include the auto-generated section number in the rendered title.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "noAutoTitle",
                     "type": "boolean",
                     "isArray": false,
@@ -60502,13 +60475,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether to include the auto-generated name when no explicit title is provided.",
-                    "fromAttribute": true
-                },
-                {
-                    "name": "includeAutoNumberIfNoTitle",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to include the auto-generated number when no explicit title is provided.",
                     "fromAttribute": true
                 },
                 {
@@ -107299,34 +107265,6 @@
                         }
                     ],
                     "type": "keyword"
-                },
-                {
-                    "name": "functionSymbols",
-                    "description": "Symbols treated as function names when parsing.",
-                    "type": "textList"
-                },
-                {
-                    "name": "referencesAreFunctionSymbols",
-                    "description": "References whose names should be treated as function symbols when parsing.",
-                    "type": "reference"
-                },
-                {
-                    "name": "splitSymbols",
-                    "description": "Whether multi-character symbols are split into a product of variables.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
-                    "name": "parseScientificNotation",
-                    "description": "Whether to parse expressions like 1e3 as scientific notation.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
                 }
             ],
             "properties": [
@@ -107537,34 +107475,6 @@
                     "highlighted": true,
                     "defaultValue": null,
                     "type": "componentSize"
-                },
-                {
-                    "name": "functionSymbols",
-                    "description": "Symbols treated as function names when parsing.",
-                    "type": "textList"
-                },
-                {
-                    "name": "referencesAreFunctionSymbols",
-                    "description": "References whose names should be treated as function symbols when parsing.",
-                    "type": "reference"
-                },
-                {
-                    "name": "splitSymbols",
-                    "description": "Whether multi-character symbols are split into a product of variables.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
-                },
-                {
-                    "name": "parseScientificNotation",
-                    "description": "Whether to parse expressions like 1e3 as scientific notation.",
-                    "values": [
-                        "true",
-                        "false"
-                    ],
-                    "type": "boolean"
                 }
             ],
             "properties": [

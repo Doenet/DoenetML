@@ -16,7 +16,7 @@ import { ComponentInfoObjects } from "../componentInfoObjects";
 /**
  * The one of `candidates` that `written` differs from only in case, if any,
  * to suggest in the message for a name that matches nothing (`doenet-e0002`,
- * `doenet-e0004`, `doenet-w0104`, `doenet-w0187`). `undefined` when `written`
+ * `doenet-e0004`, `doenet-w0104`). `undefined` when `written`
  * is itself one of them, or none or several match.
  */
 export function nameDifferingOnlyInCase(

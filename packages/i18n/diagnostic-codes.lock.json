@@ -371,5 +371,9 @@
     "doenet-w0210": "choice-reference-in-choice-input",
     "doenet-w0211": "action-target-not-a-component",
     "doenet-w0212": "list-item-in-list",
-    "doenet-w0213": "list-item-type-unknown"
+    "doenet-w0213": "list-item-type-unknown",
+    "doenet-w0217": "attribute-ignored-in-mode",
+    "doenet-w0218": "component-size-unreadable",
+    "doenet-w0219": "component-size-em-is-percentage",
+    "doenet-w0220": "component-size-past-all-the-space"
 }

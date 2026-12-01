@@ -5367,13 +5367,13 @@ describe("Polyline tag tests @group1", async () => {
     <graph>
       <polyline name="pl" vertices="(0,0) (4,0) (4,4)" />
       <point name="blank" x="$mi" y="9">
-        <constraints><constrainTo>$pl</constrainTo></constraints>
+        <constrainTo>$pl</constrainTo>
       </point>
       <point name="symbolic" x="a" y="9">
-        <constraints><constrainTo>$pl</constrainTo></constraints>
+        <constrainTo>$pl</constrainTo>
       </point>
       <point name="numeric" x="2" y="9">
-        <constraints><constrainTo>$pl</constrainTo></constraints>
+        <constrainTo>$pl</constrainTo>
       </point>
     </graph>
     `,

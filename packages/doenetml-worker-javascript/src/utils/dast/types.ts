@@ -385,6 +385,13 @@ export type AttributeDefinition<T> = {
      * holds nothing else is left out, as if not written (D47 decision 1).
      */
     readBeforeReferences?: boolean;
+    /**
+     * The attribute is read only in some modes of its component: when
+     * `attribute` (`type`) is one of `values` (lower case). Written where the
+     * DoenetML gives another mode, it does nothing, and is warned of at load
+     * (`doenet-w0217`, D76, `attributesIgnoredInModeAtLoad.ts`).
+     */
+    appliesOnlyWhen?: { attribute: string; values: string[] };
     /** Create an attribute of type "component" with componentType `createComponentOfType` */
     createComponentOfType?: string;
     /** Create an attribute of type "primitive" with primitive type determined by `createPrimitiveOfType` */

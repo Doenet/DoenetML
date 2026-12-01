@@ -316,6 +316,10 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0211": "action-target-not-a-component",
     "doenet-w0212": "list-item-in-list",
     "doenet-w0213": "list-item-type-unknown",
+    "doenet-w0217": "attribute-ignored-in-mode",
+    "doenet-w0218": "component-size-unreadable",
+    "doenet-w0219": "component-size-em-is-percentage",
+    "doenet-w0220": "component-size-past-all-the-space",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
@@ -496,6 +500,9 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         // change with the branch shown.
         "doenet-w0183",
         "doenet-w0184",
+        // An attribute a tag doesn't have is the error `e0004` on a `copy`,
+        // `copyWithState` or `extend` too, as written plainly (D76, #2675).
+        "doenet-w0187",
     ]);
 
 /**

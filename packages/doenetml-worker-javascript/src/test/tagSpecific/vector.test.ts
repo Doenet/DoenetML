@@ -6367,7 +6367,7 @@ describe("Vector Tag Tests @group4", function () {
         expect(diagnosticsByType.warnings.length).eq(4);
 
         expect(diagnosticsByType.warnings[0].message).contain(
-            "Vector is prescribed by head, tail, and displacement.  Ignoring specified head",
+            "The `head` attribute is ignored: a `<vector>` written with `tail` and `displacement` ends where they put it.",
         );
         expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.start.column).eq(13);

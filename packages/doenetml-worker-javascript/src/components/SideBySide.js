@@ -8,6 +8,20 @@ import me from "math-expressions";
 import { codedDiagnostic } from "../utils/diagnostics";
 const { max } = me.math;
 
+/**
+ * The `width` attribute component, or `null` when it isn't written or gives
+ * a size it can't read (`width="$w %"` with `w` negative), which is read as
+ * if it weren't written (`ComponentSize.js`): the widths of an `<sbsGroup>`
+ * it is in, or the widths shared out. A width written to the component still
+ * goes to the `width` written (its inverses don't use this), which makes it
+ * one it can read again, as before.
+ */
+function readableWidthAttr(widthAttr) {
+    return widthAttr !== null && widthAttr.stateValues.componentSize !== null
+        ? widthAttr
+        : null;
+}
+
 export class SideBySide extends BlockComponent {
     constructor(args) {
         super(args);
@@ -275,10 +289,11 @@ export class SideBySide extends BlockComponent {
                 let nWidthsSpecifiedFromAttrs;
                 let usingSingleWidth = false;
 
+                const widthAttr = readableWidthAttr(dependencyValues.widthAttr);
                 if (dependencyValues.widthsAttr !== null) {
                     nWidthsSpecifiedFromAttrs =
                         dependencyValues.widthsAttr.stateValues.numComponents;
-                } else if (dependencyValues.widthAttr !== null) {
+                } else if (widthAttr !== null) {
                     nWidthsSpecifiedFromAttrs = dependencyValues.numPanels;
                     usingSingleWidth = true;
                 } else {
@@ -1482,7 +1497,9 @@ export class SbsGroup extends BlockComponent {
                     nWidthsSpecifiedFromAttrs =
                         globalDependencyValues.widthsAttr.stateValues
                             .numComponents;
-                } else if (globalDependencyValues.widthAttr !== null) {
+                } else if (
+                    readableWidthAttr(globalDependencyValues.widthAttr) !== null
+                ) {
                     nWidthsSpecifiedFromAttrs = arraySize[0];
                     usingSingleWidth = true;
                 } else {

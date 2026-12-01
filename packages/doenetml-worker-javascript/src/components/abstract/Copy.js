@@ -3081,6 +3081,7 @@ export default class Copy extends CompositeComponent {
                 const ignored = extendIgnoresAttributesAndChildren({
                     replacementType: repl.componentType,
                     attributeNames: Object.keys(attributesFromComposite),
+                    attributes: component.attributes,
                     copyAttributeNames: Object.keys(compositeAttributesObj),
                     children: component.serializedChildren,
                     componentInfoObjects,
@@ -10769,6 +10770,7 @@ function referenceAsWritten(originalPath, sourceComponent) {
 function extendIgnoresAttributesAndChildren({
     replacementType,
     attributeNames,
+    attributes,
     copyAttributeNames,
     children,
     componentInfoObjects,
@@ -10799,16 +10801,42 @@ function extendIgnoresAttributesAndChildren({
         (attrName) => !sharedAttributes.has(attrName),
     );
 
+    // A `<module>`'s extend gets here only with attributes its
+    // `<moduleAttributes>` don't declare (one it declares is `e0060`, in
+    // `extendChangesContentErrors`): an attribute the module doesn't have,
+    // `e0004` (D76), as on a module written plainly or copied (`Module.js`).
+    const isModule =
+        replacementType === "module" ||
+        replacementClass.prototype instanceof
+            componentInfoObjects.allComponentClasses.module;
     for (const attrName of ignoredAttributeNames) {
+        const attribute = attributes?.[attrName];
         diagnostics.push(
-            codedDiagnostic({
-                type: "warning",
-                code: "doenet-w0168",
-                args: {
-                    attribute: attrName,
-                    componentType: replacementType,
-                },
-            }),
+            isModule
+                ? codedDiagnostic({
+                      type: "error",
+                      code: "doenet-e0004",
+                      args: {
+                          attribute: attrName,
+                          componentType: "module",
+                          suggestion: "",
+                          hasSuggestion: "false",
+                      },
+                      ...(attribute?.position
+                          ? {
+                                position: attribute.position,
+                                sourceDoc: attribute.sourceDoc,
+                            }
+                          : {}),
+                  })
+                : codedDiagnostic({
+                      type: "warning",
+                      code: "doenet-w0168",
+                      args: {
+                          attribute: attrName,
+                          componentType: replacementType,
+                      },
+                  }),
         );
     }
 

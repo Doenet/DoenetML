@@ -38,7 +38,7 @@ describe("coded diagnostics reach the record @group4", () => {
         expect(warnings.length).eq(1);
         expect(warnings[0].code).eq("doenet-w0005");
         expect(warnings[0].message).eq(
-            "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.",
+            "The `through` attribute is ignored: a `<ray>` written with `endpoint` and `direction` goes in that direction.",
         );
         expect(warnings[0].args).eq(undefined);
     });

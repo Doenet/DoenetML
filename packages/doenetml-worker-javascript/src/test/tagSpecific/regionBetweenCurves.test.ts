@@ -324,13 +324,13 @@ describe("RegionBetweenCurves tag tests @group2", async () => {
       <function name="f">4</function>
       <regionBetweenCurveXAxis name="r" function="$f" boundaryValues="1 3" />
       <point name="blank" x="$mi" y="9">
-        <constraints><constrainTo>$r</constrainTo></constraints>
+        <constrainTo>$r</constrainTo>
       </point>
       <point name="symbolic" x="a" y="9">
-        <constraints><constrainTo>$r</constrainTo></constraints>
+        <constrainTo>$r</constrainTo>
       </point>
       <point name="numeric" x="2" y="9">
-        <constraints><constrainTo>$r</constrainTo></constraints>
+        <constrainTo>$r</constrainTo>
       </point>
     </graph>
     `,

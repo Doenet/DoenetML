@@ -95,7 +95,6 @@ import RepeatPointList from "./components/RepeatPointList";
 import Slider from "./components/Slider";
 import Markers from "./components/Markers";
 import Pegboard from "./components/Pegboard";
-import Constraints from "./components/Constraints";
 import ConstrainToGrid from "./components/ConstrainToGrid";
 import ConstrainToGraph from "./components/ConstrainToGraph";
 import AttractToGrid from "./components/AttractToGrid";
@@ -329,7 +328,6 @@ const componentTypeArray = [
     RepeatPointList,
     RepeatIndices,
     Pegboard,
-    Constraints,
     ConstrainToGrid,
     ConstrainToGraph,
     AttractToGrid,

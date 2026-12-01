@@ -138,7 +138,26 @@ export async function deriveChildResultsFromDefiningChildren({
         });
 
         if (childGroupResults.success) {
-            delete core.unmatchedChildren[parent.componentIdx];
+            if (childGroupResults.misplacedChildren.length > 0) {
+                // Matched, as any component, by a parent that doesn't use
+                // it (`placedWhereNoParentUsesIt`), so it does nothing
+                core.unmatchedChildren[parent.componentIdx] = {
+                    code: "doenet-w0107",
+                    args: {
+                        componentType: parent.componentType,
+                        children: [
+                            ...new Set(
+                                childGroupResults.misplacedChildren.map(
+                                    (child: any) =>
+                                        "`<" + child.componentType + ">`",
+                                ),
+                            ),
+                        ].join(", "),
+                    },
+                };
+            } else {
+                delete core.unmatchedChildren[parent.componentIdx];
+            }
             parent.childrenMatchedWithPlaceholders = true;
             parent.matchedCompositeChildrenWithPlaceholders = true;
         } else {
@@ -208,11 +227,21 @@ export async function deriveChildResultsFromDefiningChildren({
                 // the `_copy`, which is why suppressing this loses nothing.
                 delete core.unmatchedChildren[parent.componentIdx];
             } else {
+                // and those matched only as any component, which do nothing
+                // here (`placedWhereNoParentUsesIt`), as when all match
+                const misplacedChildrenTypes = new Set<string>(
+                    childGroupResults.misplacedChildren.map(
+                        (child: any) => "`<" + child.componentType + ">`",
+                    ),
+                );
                 core.unmatchedChildren[parent.componentIdx] = {
                     code: "doenet-w0107",
                     args: {
                         componentType: parent.componentType,
-                        children: unmatchedChildrenTypes.join(", "),
+                        children: [
+                            ...unmatchedChildrenTypes,
+                            ...misplacedChildrenTypes,
+                        ].join(", "),
                     },
                 };
             }
@@ -267,6 +296,7 @@ export async function matchChildrenToChildGroups({
     let success = true;
 
     let unmatchedChildren: any[] = [];
+    let misplacedChildren: any[] = [];
 
     delete parent.listChildPresentedTypes;
     delete parent.listChildrenMatchedWhole;
@@ -367,6 +397,20 @@ export async function matchChildrenToChildGroups({
         if (result.success) {
             parent.childMatchesByGroup[result.group!].push(ind);
 
+            if (
+                result.adapterIndUsed === undefined &&
+                presentedType === undefined &&
+                placedWhereNoParentUsesIt({
+                    core,
+                    childType,
+                    parentClass: parent.constructor,
+                    group: result.group!,
+                }) &&
+                !definedToBeReferenced({ core, child })
+            ) {
+                misplacedChildren.push(child);
+            }
+
             if (result.adapterIndUsed !== undefined) {
                 await substituteAdapter({
                     core,
@@ -390,8 +434,167 @@ export async function matchChildrenToChildGroups({
         }
     }
 
-    return { success, unmatchedChildren };
+    return { success, unmatchedChildren, misplacedChildren };
 }
+
+/**
+ * Whether a child of type `childType`, matched to `parentClass`'s child group
+ * `group`, is a tag that only the parents naming it in a child group use
+ * (a `<series>` is read by a `<chart>`), matched here only as any component
+ * (`_base`) by a parent that takes anything (`<section>`), where it does
+ * nothing. Such a tag is placed where no parent uses it: the core warns of it
+ * as an invalid child (`doenet-w0107`, D66 decision 4, #1886), also when a
+ * composite (`<group>`, `<repeat>`) put it there.
+ *
+ * Those tags are the components that render nothing of their own and are
+ * left out of the schema of any parent that doesn't name them
+ * (`inSchemaOnlyInheritAs`), and those that say so (`usedOnlyWhereListed`:
+ * an `<award>`, read by its `<answer>`).
+ */
+function placedWhereNoParentUsesIt({
+    core,
+    childType,
+    parentClass,
+    group,
+}: {
+    core: Core;
+    childType: string;
+    parentClass: any;
+    group: string;
+}): boolean {
+    // An internal component, as a child or as the parent (the `_error` in
+    // place of a tag in error, which keeps its children), is no tag the
+    // author placed. A composite parent passes its children on to where it
+    // is (they are judged there), or, a `<setup>`, holds them to be copied.
+    if (
+        childType.startsWith("_") ||
+        parentClass.componentType?.startsWith("_") ||
+        core.componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: parentClass.componentType,
+            baseComponentType: "_composite",
+        })
+    ) {
+        return false;
+    }
+    const childClass: any =
+        core.componentInfoObjects.allComponentClasses[childType];
+    if (
+        !childClass ||
+        !(
+            childClass.usedOnlyWhereListed ||
+            (childClass.inSchemaOnlyInheritAs !== undefined &&
+                !childClass.rendererType)
+        )
+    ) {
+        return false;
+    }
+    const groupObj = parentClass.childGroups.find(
+        (candidate: any) => candidate.group === group,
+    );
+    if (!groupObj) {
+        return false;
+    }
+    return !groupObj.componentTypes.some(
+        (typeFromGroup: string) =>
+            !ANY_COMPONENT.has(typeFromGroup) &&
+            core.componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: childType,
+                baseComponentType: typeFromGroup,
+            }),
+    );
+}
+
+/**
+ * Whether `child`, or a composite that put it there
+ * (`<group name="g"><when>…</when></group>`), is referenced whole elsewhere
+ * (`<award copy="$aw"/>`, `<award>$g</award>`). Then it is a definition, used
+ * where it is referenced: an `<award>` or `<option>` defined outside where it
+ * is used and copied there gets no warning, as in a `<setup>` (D42: nothing
+ * is required to be in a `<setup>`).
+ */
+function definedToBeReferenced({
+    core,
+    child,
+}: {
+    core: Core;
+    child: any;
+}): boolean {
+    // a composite's replacements have it as `replacementOf`, not among
+    // their ancestors
+    for (
+        let component = child;
+        component;
+        component = component.replacementOf
+    ) {
+        if (core.componentsReferencedWhole.has(component.componentIdx)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * The indices of the components the serialized `root` references whole,
+ * anywhere in it (a case not shown, a repeat's template, an attribute):
+ * with `$x`, `copy="$x"` or `extend="$x"`, or with only an index after the
+ * name (`$r[1]`), not with a property (`$aw.awarded`), which reads a value
+ * of the component rather than using the component itself.
+ */
+export function componentsReferencedWhole(root: any): Set<number> {
+    const found = new Set<number>();
+    noteReferencedWholeWithin(root, found);
+    return found;
+}
+
+/**
+ * Add to `found` the components that the serialized `root` references whole,
+ * anywhere in it (as {@link componentsReferencedWhole}). Called also on the
+ * children a component keeps serialized as it is made (a case not shown in
+ * an iteration of a `<repeat>`), whose references name that
+ * iteration's components, so a case not shown counts there too.
+ */
+export function noteReferencedWholeWithin(root: any, found: Set<number>) {
+    const walk = (value: any) => {
+        if (Array.isArray(value)) {
+            for (const item of value) {
+                walk(item);
+            }
+            return;
+        }
+        if (typeof value !== "object" || value === null) {
+            return;
+        }
+        noteReferencedWhole(value, found);
+        for (const item of Object.values(value)) {
+            walk(item);
+        }
+    };
+    walk(root);
+}
+
+/**
+ * Add to `found` the component that the serialized `component` references
+ * whole, if it does (as {@link componentsReferencedWhole}, for one
+ * component). Called also as each component is made, so a reference made
+ * after load counts: one in an iteration of a `<repeat>`, which is resolved
+ * to that iteration's components, not to the template's.
+ */
+export function noteReferencedWhole(component: any, found: Set<number>) {
+    if (component.extending && typeof component.extending === "object") {
+        const reference: any = Object.values(component.extending)[0];
+        if (
+            typeof reference?.nodeIdx === "number" &&
+            (reference.unresolvedPath ?? []).every(
+                (part: any) => part.name === "",
+            )
+        ) {
+            found.add(reference.nodeIdx);
+        }
+    }
+}
+
+/** The child-group types that take a component of any kind. */
+const ANY_COMPONENT = new Set(["_base", "_inline", "_block"]);
 
 /**
  * The tags of the inputs that are not built on `_input` (as

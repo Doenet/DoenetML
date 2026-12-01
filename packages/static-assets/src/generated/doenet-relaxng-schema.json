@@ -79391,13 +79391,6 @@
                         "false"
                     ]
                 },
-                "includeAutoNumber": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
-                    ]
-                },
                 "noAutoTitle": {
                     "optional": true,
                     "type": [
@@ -79406,13 +79399,6 @@
                     ]
                 },
                 "includeAutoNameIfNoTitle": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
-                    ]
-                },
-                "includeAutoNumberIfNoTitle": {
                     "optional": true,
                     "type": [
                         "true",
@@ -80313,13 +80299,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "includeAutoNumber",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to include the auto-generated section number in the rendered title.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "noAutoTitle",
                     "type": "boolean",
                     "isArray": false,
@@ -80331,13 +80310,6 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether to include the auto-generated name when no explicit title is provided.",
-                    "fromAttribute": true
-                },
-                {
-                    "name": "includeAutoNumberIfNoTitle",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to include the auto-generated number when no explicit title is provided.",
                     "fromAttribute": true
                 },
                 {
@@ -136516,32 +136488,6 @@
                         "medium",
                         "major"
                     ]
-                },
-                "functionSymbols": {
-                    "optional": true,
-                    "type": [
-                        "string"
-                    ]
-                },
-                "referencesAreFunctionSymbols": {
-                    "optional": true,
-                    "type": [
-                        "string"
-                    ]
-                },
-                "splitSymbols": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
-                    ]
-                },
-                "parseScientificNotation": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
-                    ]
                 }
             },
             "children": [
@@ -136754,32 +136700,6 @@
                     "optional": true,
                     "type": [
                         "string"
-                    ]
-                },
-                "functionSymbols": {
-                    "optional": true,
-                    "type": [
-                        "string"
-                    ]
-                },
-                "referencesAreFunctionSymbols": {
-                    "optional": true,
-                    "type": [
-                        "string"
-                    ]
-                },
-                "splitSymbols": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
-                    ]
-                },
-                "parseScientificNotation": {
-                    "optional": true,
-                    "type": [
-                        "true",
-                        "false"
                     ]
                 }
             },

@@ -243,31 +243,13 @@ export default class Point extends GraphicalComponent {
             );
             const diagnostics = [];
 
-            let foundConstraintsChildren = false;
-
-            // First, move any children of constraints directly into the point
-            // TODO: add a deprecation warning in this case?
-            // We can remove this when upgrade to next major version
-            const childrenMovedConstraints = [];
-            for (const child of matchedChildren) {
-                childrenMovedConstraints.push(child);
-                if (componentIsSpecifiedType(child, "constraints")) {
-                    if (child.children?.length > 0) {
-                        foundConstraintsChildren = true;
-                        childrenMovedConstraints.push(...child.children);
-                        child.children = [];
-                    }
-                }
-            }
-
             // Find potential component children, i.e., consecutive children that aren't constraints or labels
             let componentChildren = [],
                 nonComponentChildrenBegin = [],
                 nonComponentChildrenEnd = [];
 
-            for (let child of childrenMovedConstraints) {
+            for (let child of matchedChildren) {
                 if (
-                    componentIsSpecifiedType(child, "constraints") ||
                     componentIsSpecifiedType(child, "_constraint") ||
                     componentIsSpecifiedType(child, "label")
                 ) {
@@ -284,15 +266,7 @@ export default class Point extends GraphicalComponent {
             }
 
             if (componentChildren.length === 0) {
-                if (foundConstraintsChildren) {
-                    return {
-                        success: true,
-                        newChildren: childrenMovedConstraints,
-                        nComponents,
-                    };
-                } else {
-                    return { success: false };
-                }
+                return { success: false };
             }
 
             if (
@@ -317,16 +291,7 @@ export default class Point extends GraphicalComponent {
                     // if have an isolated point or vector, don't use sugar
                     // and that child will picked up by the point or vector
                     // child group, which `coords` overrides
-                    if (foundConstraintsChildren) {
-                        return {
-                            success: true,
-                            newChildren: childrenMovedConstraints,
-                            nComponents,
-                            diagnostics,
-                        };
-                    } else {
-                        return { success: false, diagnostics };
-                    }
+                    return { success: false, diagnostics };
                 }
             }
 
