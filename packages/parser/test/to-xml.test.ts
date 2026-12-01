@@ -110,8 +110,9 @@ describe("parser", () => {
 
     it("does not add parens to a macro that already ends in a delimiter", () => {
         // These all parse as a macro followed by separate text even without parens,
-        // because `]`, `}` and the closing paren of a function macro's arguments end the
-        // macro on their own. Printing must not gratuitously wrap them.
+        // because `]` and the closing paren of a function macro's arguments end the
+        // macro on their own, and `{` is not part of a reference. Printing must not
+        // gratuitously wrap them.
         for (const src of [`$a[$b]c`, `$f{a="1"}_0`, `$$f(1)_0`]) {
             dast = lezerToDast(src);
             expect(toXml(dast)).toEqual(src);
@@ -142,11 +143,10 @@ describe("a reference keeps its parens whenever dropping them would change the d
     // `$(…)` closes a reference's path. `$(x)[1]` is a reference followed by the
     // literal text `[1]`; `$x[1]` is a reference *with an index*, which resolves to
     // something else entirely. Printing used to turn the first into the second.
-    it("keeps them before an index, a property or a brace block", () => {
+    it("keeps them before an index or a property", () => {
         for (const src of [
             `$(x)[1]`,
             `$(x).y`,
-            `$(x){z}`,
             `$(x)[<n />]`,
             `$a[$(x)[<n />]]`,
             `$$(f)[1]`,
@@ -215,23 +215,31 @@ describe("a reference keeps its parens whenever dropping them would change the d
         expect(toXml(lezerToDast(`$a[$$f(1)][`))).toEqual(`$(a[$$f(1)])[`);
     });
 
-    it("does not wrap a v0.7 function reference before a brace block", () => {
-        // `FunctionMacro` is `"$$" SimplePath FunctionInput?` — no `PropAttrs`
-        // — so a v0.7 function reference cannot take a brace block and
-        // `$$f{z}` and `$$(f){z}` have the same tree. Parenthesizing it would
-        // be noise. A plain macro is a different matter, and keeps them.
+    it("does not wrap a v0.7 reference before a brace block", () => {
+        // A v0.7 reference takes no brace block (D66 decision 3), so `$x{z}`
+        // and `$(x){z}` have the same tree — a reference and the text `{z}` —
+        // and parenthesizing it would be noise. The same goes for a function
+        // reference.
+        expect(toXml(lezerToDast(`$x{z}`))).toEqual(`$x{z}`);
+        expect(toXml(lezerToDast(`$(x){z}`))).toEqual(`$x{z}`);
+        expect(toXml(lezerToDast(`$(x){link="false"}`))).toEqual(
+            `$x{link="false"}`,
+        );
         expect(toXml(lezerToDast(`$$f{z}`))).toEqual(`$$f{z}`);
         expect(toXml(lezerToDast(`$$(f){z}`))).toEqual(`$$f{z}`);
-        expect(toXml(lezerToDast(`$(x){z}`))).toEqual(`$(x){z}`);
-        // An index and a property access *can* follow a function path, so
-        // those still take parentheses when the path was closed.
+        // An index and a property access *can* follow a path, so those still
+        // take parentheses when the path was closed.
         expect(toXml(lezerToDast(`$$(f)[1]`))).toEqual(`$$(f)[1]`);
 
-        // v0.6 is the other way round: there the wrapped macro carries the
-        // attributes, so the two spellings mean different things and the
-        // parentheses have to stay.
+        // v0.6 is the other way round: there a reference, and the macro a
+        // function reference wraps, carries a brace block as attributes, so the
+        // two spellings mean different things and the parentheses have to stay.
+        expect(toXml(lezerToDastV6(`$(x){z}`) as any)).toEqual(`$(x){z}`);
+        expect(toXml(lezerToDastV6(`$x{z}`) as any)).toEqual(`$x{z}`);
         expect(toXml(lezerToDastV6(`$$(f){z}`) as any)).toEqual(`$$(f){z}`);
         expect(toXml(lezerToDastV6(`$$f{z}`) as any)).toEqual(`$$f{z}`);
+        // ...but only before a brace block the v0.6 grammar reads as one.
+        expect(toXml(lezerToDastV6(`$(x){fixed=`) as any)).toEqual(`$x{fixed=`);
     });
 
     it("uses v0.6 name rules when printing a v0.6 tree", () => {
@@ -290,15 +298,13 @@ describe("a reference keeps its parens whenever dropping them would change the d
     });
 
     it("drops them when what follows could not be part of the path", () => {
-        // A path part's name has to start with a letter or an underscore, and a
-        // reference is closed by its own parens, its brace block or its argument
-        // list — so none of these needs wrapping to stay two things.
+        // A path part's name has to start with a letter or an underscore, a
+        // reference is closed by its own parens or its argument list, and a `{`
+        // is ordinary text after a v0.7 reference — so none of these needs
+        // wrapping to stay two things.
         for (const [src, printed] of [
             [`$(x).5`, `$x.5`],
-            // A brace block whose value was written without quotes is not a brace
-            // block — `$x{fixed=$b}` parses as a reference and three siblings — so
-            // there is nothing for parentheses to protect. `parseMacroTail` is what
-            // tells the two apart; a hand-rolled test on the leading `{` could not.
+            [`$(x){z}`, `$x{z}`],
             [`$(x){fixed=$b}`, `$x{fixed=$b}`],
             [`$(x) [1]`, `$x [1]`],
             [`$(x)`, `$x`],
