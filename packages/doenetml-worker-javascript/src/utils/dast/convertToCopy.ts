@@ -44,24 +44,23 @@ function unlinkedCopyAttributes(
 }
 
 /**
- * Warn for each attribute written on a tag with `copy`, `copyWithState` or
- * `extend` that the tag does not have, and drop it (#2332). Written on the
- * tag without one, such an attribute is an error (`doenet-e0004`). On a copy
- * or an extend, the component is still shown, as what it copies, and the
- * attribute does nothing, so it is a warning (`doenet-w0187`, DIAG-1: an
- * attribute that is ignored). It is decided here, from the tag the author
- * wrote, so that it is the same for every kind of component: one made from
- * its replacement (`convertUnresolvedAttributesForComponentType`, which would
- * otherwise drop it silently), a list, which keeps the attributes on the
- * list itself (which would otherwise make it an error), and a tag whose
- * `extend` or `copy` names nothing, which is missing (`missingTag` in
- * `convertNormalizedDast.ts`). An attribute is the tag's when its class
- * declares it, or the `_copy`'s, as `asList`. A class
- * that accepts any attribute (`<module>`, whose extend reports what it
- * ignores itself, `doenet-w0168`) and a namespaced attribute (`xmlns:…`) are
- * left alone.
+ * Report each attribute written on a tag with `copy`, `copyWithState` or
+ * `extend` that the tag does not have, and drop it. It is the error
+ * `doenet-e0004`, as on a tag written without one (D76, DIAG-1): it can do
+ * nothing as written. It is marked at the attribute, and the rest of the tag
+ * is made as written (DIAG-5): the component is still shown, as what it
+ * copies. It is decided here, from the tag the author wrote, so that it is
+ * the same for every kind of component: one made from its replacement
+ * (`convertUnresolvedAttributesForComponentType`, which would otherwise drop
+ * it silently), a list, which keeps the attributes on the list itself, and a
+ * tag whose `extend` or `copy` names nothing, which is missing (`missingTag`
+ * in `convertNormalizedDast.ts`). An attribute is the tag's when its class
+ * declares it, or the `_copy`'s, as `asList`. A class that accepts any
+ * attribute (`<module>`, whose `<moduleAttributes>` say which it has,
+ * `ModuleAttributes.js`) and a namespaced attribute (`xmlns:…`) are left
+ * alone. Until #2675 this was the warning `doenet-w0187`, now retired.
  */
-export function warnOfAttributesTheTagDoesNotHave({
+export function reportAttributesTheTagDoesNotHave({
     component,
     attributes,
     componentInfoObjects,
@@ -69,7 +68,7 @@ export function warnOfAttributesTheTagDoesNotHave({
 }: {
     component: Pick<
         UnflattenedComponent,
-        "componentType" | "position" | "sourceDoc"
+        "componentType" | "position" | "sourceDoc" | "authoredComponentType"
     >;
     attributes: Record<string, UnflattenedAttribute>;
     componentInfoObjects: ComponentInfoObjects;
@@ -95,11 +94,13 @@ export function warnOfAttributesTheTagDoesNotHave({
         const attribute = attributes[attrName];
         diagnostics.push(
             codedDiagnostic({
-                type: "warning",
-                code: "doenet-w0187",
+                type: "error",
+                code: "doenet-e0004",
                 args: {
                     attribute: attrName,
-                    componentType,
+                    // as the author wrote it (a `<row>` in a `<matrix>`)
+                    componentType:
+                        component.authoredComponentType ?? componentType,
                     ...suggestionArgs(nameDifferingOnlyInCase(attrName, known)),
                 },
                 position: attribute.position ?? component.position,
@@ -234,7 +235,7 @@ export function convertRefsToCopies({
         // and we make the name and componentIdx the component be assigned to the eventual replacement
 
         if ("ExtendAttribute" in extending || isCopySource(extending)) {
-            warnOfAttributesTheTagDoesNotHave({
+            reportAttributesTheTagDoesNotHave({
                 component: newComponent,
                 attributes: outerAttributes,
                 componentInfoObjects,

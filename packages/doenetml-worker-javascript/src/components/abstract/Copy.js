@@ -2658,6 +2658,9 @@ export default class Copy extends CompositeComponent {
                         diagnostics,
                         link,
                         components,
+                        writtenAttributeNames: Object.keys(
+                            component.attributes ?? {},
+                        ),
                     });
                 }
             }
@@ -3081,6 +3084,7 @@ export default class Copy extends CompositeComponent {
                 const ignored = extendIgnoresAttributesAndChildren({
                     replacementType: repl.componentType,
                     attributeNames: Object.keys(attributesFromComposite),
+                    attributes: component.attributes,
                     copyAttributeNames: Object.keys(compositeAttributesObj),
                     children: component.serializedChildren,
                     componentInfoObjects,
@@ -3159,6 +3163,7 @@ export default class Copy extends CompositeComponent {
                 diagnostics,
                 link,
                 components,
+                writtenAttributeNames: Object.keys(component.attributes ?? {}),
             });
         }
 
@@ -10769,6 +10774,7 @@ function referenceAsWritten(originalPath, sourceComponent) {
 function extendIgnoresAttributesAndChildren({
     replacementType,
     attributeNames,
+    attributes,
     copyAttributeNames,
     children,
     componentInfoObjects,
@@ -10799,16 +10805,42 @@ function extendIgnoresAttributesAndChildren({
         (attrName) => !sharedAttributes.has(attrName),
     );
 
+    // A `<module>`'s extend gets here only with attributes its
+    // `<moduleAttributes>` don't declare (one it declares is `e0060`, in
+    // `extendChangesContentErrors`): an attribute the module doesn't have,
+    // `e0004` (D76), as on a module written plainly or copied (`Module.js`).
+    const isModule =
+        replacementType === "module" ||
+        replacementClass.prototype instanceof
+            componentInfoObjects.allComponentClasses.module;
     for (const attrName of ignoredAttributeNames) {
+        const attribute = attributes?.[attrName];
         diagnostics.push(
-            codedDiagnostic({
-                type: "warning",
-                code: "doenet-w0168",
-                args: {
-                    attribute: attrName,
-                    componentType: replacementType,
-                },
-            }),
+            isModule
+                ? codedDiagnostic({
+                      type: "error",
+                      code: "doenet-e0004",
+                      args: {
+                          attribute: attrName,
+                          componentType: "module",
+                          suggestion: "",
+                          hasSuggestion: "false",
+                      },
+                      ...(attribute?.position
+                          ? {
+                                position: attribute.position,
+                                sourceDoc: attribute.sourceDoc,
+                            }
+                          : {}),
+                  })
+                : codedDiagnostic({
+                      type: "warning",
+                      code: "doenet-w0168",
+                      args: {
+                          attribute: attrName,
+                          componentType: replacementType,
+                      },
+                  }),
         );
     }
 
@@ -10911,6 +10943,8 @@ export function addChildrenFromComposite({
     diagnostics,
     link = false,
     components,
+    // the attributes written on the copy, not its source (`applySugar`)
+    writtenAttributeNames = undefined,
 }) {
     let repl = replacements[0];
     if (!repl.children) {
@@ -10948,7 +10982,12 @@ export function addChildrenFromComposite({
             attributes: repl.attributes && { ...repl.attributes },
             state: repl.state && { ...repl.state },
         };
-        replaceContentOfCopy(repl, componentInfoObjects, components);
+        replaceContentOfCopy(
+            repl,
+            componentInfoObjects,
+            components,
+            writtenAttributeNames,
+        );
     }
     let setBySugar = false;
 
@@ -10982,6 +11021,7 @@ export function addChildrenFromComposite({
             nComponents,
             stateIdInfo,
             childrenFromSource: repl.children,
+            writtenAttributeNames,
         });
         nComponents = sugarResult.nComponents;
         diagnostics?.push(...sugarResult.diagnostics);
@@ -11206,14 +11246,40 @@ function isBesideContent(child, componentInfoObjects, components) {
  * value it carries from its source (`holdsValue`, or the essential value of
  * an unlinked copy), which would take precedence over the children.
  */
-function replaceContentOfCopy(repl, componentInfoObjects, components) {
+function replaceContentOfCopy(
+    repl,
+    componentInfoObjects,
+    components,
+    // the attributes written on the copy, when known, which are not the
+    // source's and stay
+    writtenAttributeNames = undefined,
+) {
     repl.children = (repl.children ?? []).filter((child) =>
         isBesideContent(child, componentInfoObjects, components),
     );
+    const writtenOnCopy = (attrName) =>
+        writtenAttributeNames?.includes(attrName) ?? false;
     // What the source's sugar made of its children (a point's `coords` of
-    // `<point><math>(1,2)</math></point>`) is its content too.
+    // `<point><math>(1,2)</math></point>`) is its content too, unless the
+    // copy writes that attribute itself
+    // (`<point copy="$S" coords="(7,8)">(3,4)</point>`).
     for (const attrName of repl.doenetAttributes?.attributesFromSugar ?? []) {
-        delete repl.attributes?.[attrName];
+        if (!writtenOnCopy(attrName)) {
+            delete repl.attributes?.[attrName];
+        }
+    }
+    // The source's attributes that give what the content gives (a point's
+    // `x`, `y`, `z`, `xs` and `coords`), which come before the content
+    // (D49, D67), are the source's content too; those written on the copy
+    // are not.
+    if (writtenAttributeNames) {
+        const componentClass =
+            componentInfoObjects.allComponentClasses[repl.componentType];
+        for (const attrName of componentClass?.attributesGivingContent ?? []) {
+            if (!writtenOnCopy(attrName)) {
+                delete repl.attributes?.[attrName];
+            }
+        }
     }
     if (repl.state) {
         delete repl.state[
@@ -11223,6 +11289,10 @@ function replaceContentOfCopy(repl, componentInfoObjects, components) {
             })
         ];
     }
+    // A replacement made from a prop's value (a point of `$V.head`) is
+    // already in its final form and skips its sugar; the children written
+    // in place of that value need it (`<point copy="$V.head">(7,8)</point>`).
+    delete repl.skipSugar;
 }
 
 /**

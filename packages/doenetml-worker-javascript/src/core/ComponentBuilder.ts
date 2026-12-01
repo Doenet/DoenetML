@@ -12,7 +12,11 @@ import { expressionAttributeDefinitions } from "../utils/expressionAttribute";
 import type Core from "../Core";
 import { reportInternalError } from "../utils/internalErrors";
 import type { ComponentIdx } from "@doenet/utils";
-import { deriveChildResultsFromDefiningChildren } from "./ChildMatcher";
+import {
+    deriveChildResultsFromDefiningChildren,
+    noteReferencedWhole,
+    noteReferencedWholeWithin,
+} from "./ChildMatcher";
 import {
     addChildrenAndRecurseToShadows,
     registerComponent,
@@ -453,6 +457,10 @@ export async function createIsolatedComponents({
             core.readerWritable,
             core.readerPlaced,
         );
+        noteReferencedWhole(
+            serializedComponent,
+            core.componentsReferencedWhole,
+        );
 
         const createResult = await createChildrenThenComponent({
             core,
@@ -589,6 +597,12 @@ export async function createChildrenThenComponent({
                 childrenAddressed.add(Number(ind));
                 childrenToRemainSerialized.push(serializedChildren[ind]);
             }
+            // Not made now (a case not shown), but references in them count
+            // (`ChildMatcher.ts`, `definedToBeReferenced`)
+            noteReferencedWholeWithin(
+                childrenToRemainSerialized,
+                core.componentsReferencedWhole,
+            );
 
             const childrenToCreate: any[] = [];
             for (const [ind, child] of serializedChildren.entries() as Iterable<

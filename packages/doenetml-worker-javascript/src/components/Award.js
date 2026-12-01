@@ -21,6 +21,11 @@ export default class Award extends BaseComponent {
     };
     static rendererType = undefined;
 
+    // Only an `<answer>` reads it: placed where it is taken only as any component
+    // (`<section>`), it does nothing, and is an invalid child there
+    // (`doenet-w0107`, `placedWhereNoParentUsesIt` in `ChildMatcher.ts`).
+    static usedOnlyWhereListed = true;
+
     static includeBlankStringChildren = true;
     static removeBlankStringChildrenPostSugar = true;
 

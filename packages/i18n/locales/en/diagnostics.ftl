@@ -45,13 +45,18 @@ line-equation-invalid-format = Invalid format for equation of line in variables 
 
 ## `<ray>`
 
-ray-overprescribed-through = Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.
+# Overspecified: the attribute named second in the message decides the value
+# the ignored one would have given (DIAG-3: it names the attributes as
+# written). Attribute and tag names stay in English.
+ray-overprescribed-through = The `through` attribute is ignored: a `<ray>` written with `endpoint` and `direction` goes in that direction.
 
 ray-dimension-mismatch = numDimensions mismatch in ray.
 
 ## `<vector>`
 
-vector-overprescribed-head = Vector is prescribed by head, tail, and displacement.  Ignoring specified head.
+# Overspecified (DIAG-3: it names the attributes as written). Attribute and
+# tag names stay in English.
+vector-overprescribed-head = The `head` attribute is ignored: a `<vector>` written with `tail` and `displacement` ends where they put it.
 
 vector-dimension-mismatch = numDimensions mismatch in vector.
 
@@ -1093,15 +1098,18 @@ action-target-not-one-value = { $container ->
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
 
 # The content of a `<point>` or `<vector>` ($componentType) that its
-# attributes override entirely, so it isn't used (D49). A point takes each
-# coordinate from `x`, `y` or `z` first, then from `coords`, then from its
-# content. $reason is `coords` when `coords` is written, `displacement` when a
-# vector's `displacement` is written, and `coordinates` when the attributes
-# $attributes (a list such as "`x`, `y`") give every coordinate the content
-# would. Tag and attribute names stay in English.
+# attributes override entirely, so it isn't used (D49, D67). A point takes
+# each coordinate from `x`, `y` or `z` first, then from `coords` or `xs`, then
+# from its content; a vector takes the same order, with `displacement` for
+# `coords`. $reason is `coords` when `coords` is written, `displacement` when
+# a vector's `displacement` is written, `xs` when `xs` is written, and
+# `coordinates` when the attributes $attributes (a list such as "`x`, `y`")
+# give every coordinate the content would. Tag and attribute names stay in
+# English.
 content-unused-attributes-give-value = { $reason ->
         [coords] `coords` gives every coordinate of this `<{ $componentType }>`, so its content isn't used. Remove the content or `coords`.
         [displacement] `displacement` gives this `<{ $componentType }>` its whole value, so its content isn't used. Remove the content or `displacement`.
+        [xs] `xs` gives every coordinate of this `<{ $componentType }>`, so its content isn't used. Remove the content or `xs`.
        *[coordinates] Every coordinate of this `<{ $componentType }>` is given by { $attributes }, so its content isn't used. Remove the content or { $attributes }.
     }
 
@@ -1115,11 +1123,10 @@ matrix-math-child-ignored = { $reason ->
        *[several] A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.
     }
 
-# An attribute the component does not have, written on a component with
-# `copy`, `copyWithState` or `extend` (#2332), including one that names
-# nothing. The component is still shown, as what it copies, or as a blank; the
-# attribute does nothing. Written on the component without `copy` or `extend`,
-# the same attribute is an error (`attribute-invalid-for-component`).
+# Retired (D76, #2675): an attribute the component does not have, written on
+# a component with `copy`, `copyWithState` or `extend`, is now the error
+# `attribute-invalid-for-component`, as written without one. Kept so the code
+# keeps its message.
 # $attribute and $componentType are an attribute name and an element name,
 # part of the DoenetML language, so they stay in English. $suggestion (when
 # $hasSuggestion is `true`) is the attribute the component does have that the
@@ -1793,6 +1800,42 @@ list-item-type-unknown = The type of { $kind ->
         [component] the items of `<{ $item }>`
        *[reference] `{ $item }`
     } can't be read when the document loads, so this `<list>`, which has no `type`, is read as a list of maths. If its items are values, write `type` to say which, such as `<list type="text">`.
+
+## Attributes that do nothing as written (D76)
+
+# An attribute the tag has, written where the tag's mode doesn't read it
+# (`mean` on `<sampleRandomNumbers type="uniform">`). $attribute and $mode are
+# attribute names, $componentType a tag, and $value and the items of $values
+# (an "or" list, each already in backticks) values of $mode: all DoenetML, so
+# they stay in English. $written is `false` when $mode isn't written and
+# $value is its default.
+attribute-ignored-in-mode = The `{ $attribute }` attribute is ignored: a `<{ $componentType }>` reads it only when `{ $mode }` is { $values }, and here `{ $mode }` is `{ $value }`{ $written ->
+        [false] {" "}(the default)
+       *[other] {""}
+    }.
+
+## Sizes (`width`, `height`, #1788)
+
+# A size the component can't read, so it is ignored and the component has its
+# default size. $attribute is an attribute name and $value what the author
+# wrote; $reason is `no-number` when it doesn't begin with a number, `unit`
+# when $unit is not a unit a size takes, and `negative` for a size below
+# zero. Attribute names and units stay in English.
+component-size-unreadable = The `{ $attribute }` attribute is ignored, so the default is used: { $reason ->
+        [no-number] a size begins with a number, such as `300px` or `50%`, and it is `{ $value }`.
+        [negative] a size can't be negative, and it is `{ $value }`.
+       *[unit] `{ $unit }` isn't a unit of size. Write pixels (`px`), a percentage (`%`), or `in`, `cm`, `mm` or `pt`.
+    }
+
+# A size written in `em`, which DoenetML reads as a multiple of 100% of the
+# space available, not, as in CSS, as a multiple of the font size. $percent is
+# the percentage it is read as. Attribute names and units stay in English.
+component-size-em-is-percentage = The `{ $attribute }` attribute is `{ $value }`, which is read as { $percent }% of the space available, not as a size relative to the font. Write `{ $percent }%` to say so.
+
+# A percentage size past 100% (`150%`, `2em`): more than the space there is,
+# so it is read as 100%. $attribute is an attribute name and $value what the
+# author wrote; both stay in English.
+component-size-past-all-the-space = The `{ $attribute }` attribute is `{ $value }`, more than all the space available, so it is read as `100%`.
 
 ## Falling back to a default
 

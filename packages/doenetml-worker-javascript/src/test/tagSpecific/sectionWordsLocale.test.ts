@@ -215,9 +215,11 @@ describe("section words follow the document locale @group4", () => {
         it("renders no number for a section that has none", async () => {
             // `<proof>` is unnumbered. Asked for its number anyway, the
             // concatenation that built this used to render the string "null".
+            // It can no longer be asked (`includeAutoNumber` is not an
+            // attribute of a `<proof>`, #164), and still renders none.
             const doenetML = `
-            <proof name="bare" includeAutoNumber><p>a</p></proof>
-            <proof name="titled" includeAutoNumber><title>Limits</title><p>b</p></proof>
+            <proof name="bare"><p>a</p></proof>
+            <proof name="titled"><title>Limits</title><p>b</p></proof>
             `;
             expect(
                 await values(doenetML, ["bare", "titled"], "titlePrefix"),

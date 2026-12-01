@@ -136,6 +136,10 @@ export default class Chart extends BlockComponent {
         // the pair `<sampleMultivariateRandomNumber type>` already produces,
         // and the second message is worded not to assume the attribute is
         // missing.
+        // An attribute that only some types draw with says which in
+        // `appliesOnlyWhen`: written on a chart of another type, it does
+        // nothing, and is warned of at load (`doenet-w0217`, D76). A histogram
+        // reports a `barWidth` itself (`doenet-w0161`), with its reason.
         attributes.type = {
             groupName: "marks",
             description:
@@ -186,6 +190,7 @@ export default class Chart extends BlockComponent {
         // costs nothing to read: a single cut point describes no interval, so
         // there is no list of one for it to be confused with.
         attributes.bins = {
+            appliesOnlyWhen: { attribute: "type", values: ["histogram"] },
             groupName: "marks",
             createComponentOfType: "numberList",
             description:
@@ -194,6 +199,7 @@ export default class Chart extends BlockComponent {
         };
 
         attributes.closed = {
+            appliesOnlyWhen: { attribute: "type", values: ["histogram"] },
             groupName: "marks",
             description:
                 "Which end of each of a histogram's bins includes its cut point. Each outermost cut point belongs to its own bin whichever end is closed, so an observation sitting exactly on the first or the last of them is counted.",
@@ -253,6 +259,10 @@ export default class Chart extends BlockComponent {
         };
 
         attributes.barWidth = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["bar", "histogram"],
+            },
             groupName: "marks",
             description:
                 "How much of each category's slot the bars fill: greater than 0 and at most 1, so the bars may fill their slot but must have some width. The rest is the gap to the next category. With several series side by side, they divide this between them. Only a bar chart draws with it.",
@@ -366,6 +376,10 @@ export default class Chart extends BlockComponent {
         // 2, 3 whatever the categories say, so there is nothing an author could
         // usefully ask for and these are ignored.
         attributes.xMin = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["bar", "line", "scatter", "box", "histogram"],
+            },
             groupName: "axes",
             description:
                 "Leftmost value shown on the horizontal axis, for a chart with a numeric one. Defaults to the first tick below the smallest `x`, or on a histogram to its first cut point, since its bars fill the axis. If `xMin` and `xMax` do not describe a box — both finite, with `xMin` below `xMax` — the axis is chosen from the data instead. A pie has no axes and reads neither.",
@@ -375,6 +389,10 @@ export default class Chart extends BlockComponent {
         };
 
         attributes.xMax = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["bar", "line", "scatter", "box", "histogram"],
+            },
             groupName: "axes",
             description:
                 "Rightmost value shown on the horizontal axis, for a chart with a numeric one. Defaults to the first tick above the largest `x`, or on a histogram to its last cut point, since its bars fill the axis. If `xMin` and `xMax` do not describe a box — both finite, with `xMin` below `xMax` — the axis is chosen from the data instead. A pie has no axes and reads neither.",
@@ -384,6 +402,10 @@ export default class Chart extends BlockComponent {
         };
 
         attributes.yMin = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["bar", "line", "scatter", "box", "histogram"],
+            },
             groupName: "axes",
             description:
                 "Lowest value shown on the vertical axis. Defaults to 0 for a bar chart, whose bars are measured from it, and for a histogram, whose bars are counts, or to the first tick past the smallest value — which is what a bar chart with negative values gets, and what a line, scatter or box chart always gets. If `yMin` and `yMax` do not describe a box — both finite, with `yMin` below `yMax` — the axis is chosen from the data instead. A pie has no axes and reads neither.",
@@ -393,6 +415,10 @@ export default class Chart extends BlockComponent {
         };
 
         attributes.yMax = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["bar", "line", "scatter", "box", "histogram"],
+            },
             groupName: "axes",
             description:
                 "Highest value shown on the vertical axis. Defaults to the next tick above the largest value, or on a histogram above the tallest count. If `yMin` and `yMax` do not describe a box — both finite, with `yMin` below `yMax` — the axis is chosen from the data instead. A pie has no axes and reads neither.",
@@ -402,6 +428,10 @@ export default class Chart extends BlockComponent {
         };
 
         attributes.displayValues = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["bar", "line", "scatter", "pie", "histogram"],
+            },
             groupName: "marks",
             description:
                 "Whether to print each value beside its mark: at a bar's far end — above one that rises, below one that falls — above a line or scatter chart's point, and beyond the rim of a pie's slice. A histogram prints how many observations fell in each bin above its bar. A box plot reports five numbers at each position rather than one, and does not draw with it.",
@@ -418,6 +448,7 @@ export default class Chart extends BlockComponent {
         // chart but not walk it — which is a real cost, and so a choice rather
         // than a default.
         attributes.markers = {
+            appliesOnlyWhen: { attribute: "type", values: ["line"] },
             groupName: "marks",
             description:
                 "Whether a line chart draws a marker at each of its points. A scatter plot is its markers, so it always draws them. Only a line chart draws with it.",

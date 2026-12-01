@@ -1847,14 +1847,30 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
 export class UnnumberedSectioningComponent extends SectioningComponent {
     static componentType = "_unnumberedSectioningComponent";
 
+    // An unnumbered section (`<proof>`) has no number to include, so it
+    // has no `includeAutoNumber` or `includeAutoNumberIfNoTitle`: written,
+    // either is an attribute it doesn't have, `doenet-e0004`, rather than
+    // one silently ignored (D76, #164).
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-        attributes.includeAutoNumberIfNoTitle.defaultValue = false;
+        delete attributes.includeAutoNumber;
+        delete attributes.includeAutoNumberIfNoTitle;
         return attributes;
     }
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // read by the title, which never includes a number here
+        for (const variableName of [
+            "includeAutoNumber",
+            "includeAutoNumberIfNoTitle",
+        ]) {
+            stateVariableDefinitions[variableName] = {
+                returnDependencies: () => ({}),
+                definition: () => ({ setValue: { [variableName]: false } }),
+            };
+        }
 
         stateVariableDefinitions.enumeration = {
             additionalStateVariablesDefined: [

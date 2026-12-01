@@ -1820,8 +1820,8 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
     it("the mixture's parameters and the gaussian's do not reach across types", async () => {
         // The two components share one attribute list, so every type now takes the
         // plural names as well as the singular ones, and a parameter written for the
-        // wrong type is accepted and ignored rather than refused --- as `numTrials`
-        // on a gaussian already was. Worth pinning in both directions, because the
+        // wrong type is accepted and ignored, with a warning saying so (`w0217`,
+        // D76), as is `numTrials` on a gaussian. Worth pinning in both directions, because the
         // plural and singular names differ by one letter.
         const gaussian = await createTestCore({
             doenetML: `<sampleRandomNumbers name="s" type="gaussian" mean="3" standardDeviations="2" numSamples="3" />`,
@@ -1835,7 +1835,12 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         expect(gaussianValues.standardDeviations).eqls([2]);
         expect(gaussianValues.mean).eq(3);
         expect(gaussianValues.variance).eq(1);
-        expect(getDiagnosticsByType(gaussian.core).warnings.length).eq(0);
+        expect(
+            getDiagnosticsByType(gaussian.core).warnings.map((w) => [
+                w.code,
+                w.args?.attribute,
+            ]),
+        ).eqls([["doenet-w0217", "standardDeviations"]]);
         expect(getDiagnosticsByType(gaussian.core).errors.length).eq(0);
 
         const mixture = await createTestCore({
@@ -1849,7 +1854,12 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         // a within-component 1 plus a between-component 25
         expect(mixtureValues.mean).eq(5);
         expect(mixtureValues.variance).eq(26);
-        expect(getDiagnosticsByType(mixture.core).warnings.length).eq(0);
+        expect(
+            getDiagnosticsByType(mixture.core).warnings.map((w) => [
+                w.code,
+                w.args?.attribute,
+            ]),
+        ).eqls([["doenet-w0217", "standardDeviation"]]);
         expect(getDiagnosticsByType(mixture.core).errors.length).eq(0);
     });
 

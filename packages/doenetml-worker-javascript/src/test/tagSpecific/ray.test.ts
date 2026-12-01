@@ -3856,7 +3856,7 @@ describe("Ray Tag Tests @group1", function () {
         expect(diagnosticsByType.warnings.length).eq(4);
 
         expect(diagnosticsByType.warnings[0].message).contain(
-            "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through",
+            "The `through` attribute is ignored: a `<ray>` written with `endpoint` and `direction` goes in that direction.",
         );
         expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.start.column).eq(10);

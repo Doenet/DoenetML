@@ -8,11 +8,11 @@ vi.mock("hyperformula");
 
 /**
  * An attribute a component does not have, written on it with `copy`,
- * `copyWithState` or `extend`, is a warning, `doenet-w0187`, marked at the
- * attribute (#2332, DIAG-1: an attribute that is ignored). The component is
- * still shown, as what it copies. It is the same for every kind of
- * component, a list included. Written on the component without `copy` or
- * `extend`, the same attribute is still an error (`doenet-e0004`).
+ * `copyWithState` or `extend`, is the error `doenet-e0004`, as written on the
+ * component without one (D76, DIAG-1; it was the warning `doenet-w0187`
+ * before #2675). It is marked at the attribute, and the rest of the tag is
+ * made as written (DIAG-5): the component is still shown, as what it copies.
+ * It is the same for every kind of component, a list included.
  */
 async function shownAndReported(doenetML: string) {
     const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -26,7 +26,7 @@ async function shownAndReported(doenetML: string) {
 }
 
 describe("An attribute a copy or extend does not have @group4", async () => {
-    it("is a warning, the same for every kind of component", async () => {
+    it("is an error at the attribute, the same for every kind of component", async () => {
         const cases: {
             doenetML: string;
             text: string;
@@ -104,21 +104,21 @@ describe("An attribute a copy or extend does not have @group4", async () => {
         } of cases) {
             const shown = await shownAndReported(doenetML);
             expect(shown.text, doenetML).eq(text);
-            expect(shown.errors, doenetML).eqls([]);
+            expect(shown.warnings, doenetML).eqls([]);
             expect(shown.infos, doenetML).eqls([]);
-            expect(shown.warnings.length, doenetML).eq(1);
-            const [warning] = shown.warnings;
-            expect(warning.code, doenetML).eq("doenet-w0187");
-            expect(warning.args, doenetML).eqls({
+            expect(shown.errors.length, doenetML).eq(1);
+            const [error] = shown.errors;
+            expect(error.code, doenetML).eq("doenet-e0004");
+            expect(error.args, doenetML).eqls({
                 attribute,
                 componentType,
                 suggestion: "",
                 hasSuggestion: "false",
             });
-            expect(warning.message, doenetML).eq(
-                `The \`${attribute}\` attribute is ignored: a \`<${componentType}>\` has no such attribute.`,
+            expect(error.message, doenetML).eq(
+                `Invalid attribute "${attribute}" for a component of type \`<${componentType}>\`.`,
             );
-            const { start, end } = warning.position!;
+            const { start, end } = error.position!;
             expect(doenetML.substring(start.offset!, end.offset!), doenetML).eq(
                 `${attribute}="${attribute === "link" ? "false" : "true"}"`,
             );
@@ -147,17 +147,59 @@ describe("An attribute a copy or extend does not have @group4", async () => {
         expect(errors[0].code).eq("doenet-e0004");
     });
 
-    it("a module's extend reports what it ignores itself", async () => {
-        const { errors, warnings } = await shownAndReported(
-            `<module name="mo"><p>hi</p></module><module name="a" extend="$mo" blink="true"/><p name="p">x</p>`,
-        );
-        expect(errors).eqls([]);
-        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0168"]);
+    it("is an error on a module, plainly, copied or extended, unless its <moduleAttributes> declare it", async () => {
+        const source = `<module name="mo"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module>`;
+        for (const [doenetML, text] of [
+            [
+                `${source}<p name="p"><module name="a" extend="$mo" blink="true"/></p>`,
+                "a",
+            ],
+            [
+                `${source}<p name="p"><module name="a" copy="$mo" blink="true" t="b"/></p>`,
+                "b",
+            ],
+            [
+                `<p name="p"><module blink="true"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module></p>`,
+                "a",
+            ],
+            [
+                `<p name="p"><module blink="true"><text>c</text></module></p>`,
+                "c",
+            ],
+        ]) {
+            const shown = await shownAndReported(doenetML);
+            expect(shown.text, doenetML).eq(text);
+            expect(shown.warnings, doenetML).eqls([]);
+            expect(
+                shown.errors.map((e: any) => [e.code, e.message]),
+                doenetML,
+            ).eqls([
+                [
+                    "doenet-e0004",
+                    'Invalid attribute "blink" for a component of type `<module>`.',
+                ],
+            ]);
+            // marked at the module: an attribute a `<module>` takes
+            // whatever its name keeps no position of its own (known gap)
+            const { start, end } = shown.errors[0].position!;
+            expect(
+                doenetML.substring(start.offset!, end.offset!),
+                doenetML,
+            ).toMatch(/^<module [^>]*blink="true"/);
+        }
+    });
+
+    it("a module attribute its <moduleAttributes> declare is not reported", async () => {
+        const doenetML = `<module name="mo"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module>
+<p name="p"><module copy="$mo" t="b"/><module t="c"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module></p>`;
+        const shown = await shownAndReported(doenetML);
+        expect(shown.errors).eqls([]);
+        expect(shown.warnings).eqls([]);
     });
 });
 
 describe("An attribute a copy or extend of nothing does not have @group4", async () => {
-    it("is a warning, the same for every kind of component", async () => {
+    it("is an error, the same for every kind of component", async () => {
         for (const [doenetML, componentType] of [
             [
                 `<math name="a" extend="$nothing" blink="true"/><p name="p">$a</p>`,
@@ -179,19 +221,19 @@ describe("An attribute a copy or extend of nothing does not have @group4", async
             const { text, errors, warnings, infos } =
                 await shownAndReported(doenetML);
             expect(text, doenetML).eq("＿");
-            expect(errors, doenetML).eqls([]);
             expect(infos, doenetML).eqls([]);
             expect(
-                warnings.map((w: any) => [w.code, w.args?.componentType]),
+                warnings.map((w: any) => w.code),
                 doenetML,
-            ).eqls([
-                ["doenet-w0104", undefined],
-                ["doenet-w0187", componentType],
-            ]);
+            ).eqls(["doenet-w0104"]);
+            expect(
+                errors.map((e: any) => [e.code, e.args?.componentType]),
+                doenetML,
+            ).eqls([["doenet-e0004", componentType]]);
             expect(
                 doenetML.substring(
-                    warnings[1].position!.start.offset,
-                    warnings[1].position!.end.offset,
+                    errors[0].position!.start.offset,
+                    errors[0].position!.end.offset,
                 ),
             ).eq(`blink="true"`);
         }

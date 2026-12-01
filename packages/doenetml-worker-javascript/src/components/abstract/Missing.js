@@ -43,7 +43,10 @@ export default class Missing extends InlineComponent {
 
         // What an operator reads of it among its operands (a `<sum>` or an
         // `<and>`, which take it as a blank, D37): the blank math that
-        // `<math extend="$nothing"/>` holds, which cannot be written through.
+        // `<math extend="$nothing"/>` holds. It can't be changed
+        // (`canBeModified`), so an operator writes to its other operands.
+        // (`<math extend="$nothing"/>` itself takes a written value and
+        // stays missing.)
         stateVariableDefinitions.value = {
             returnDependencies: () => ({}),
             definition: () => ({

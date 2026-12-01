@@ -31,6 +31,7 @@ import {
     contentGivesACoordinate,
     contentHoldsMoreThanErrors,
     contentUnusedDiagnostic,
+    nonTupleContentDimensions,
     unusedContentAttribute,
 } from "../utils/coordinateContent";
 
@@ -71,6 +72,12 @@ export default class Point extends GraphicalComponent {
     static stateVariableToBeShadowed = "coords";
     static variableForIndexAsProp = "xs";
 
+    // The attributes that give what its content gives, before it (D49,
+    // D67): on a copy, children written replace them with the source's
+    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // written on the copy too.
+    static attributesGivingContent = ["x", "y", "z", "xs", "coords"];
+
     // Include children that can be added due to sugar
     static additionalSchemaChildren = ["number", "math", "string"];
 
@@ -105,8 +112,8 @@ export default class Point extends GraphicalComponent {
             createComponentOfType: "coords",
             description: "The point's coordinates as a single math expression.",
         };
-        // Set by sugar, not by authors: content that `coords` overrides
-        // entirely, made but not read (D49, `doenet-w0202`).
+        // Set by sugar, not by authors: content that `coords` or `xs`
+        // overrides entirely, made but not read (D49, D67, `doenet-w0202`).
         attributes._unusedContent = {
             createComponentOfType: "coords",
             excludeFromSchema: true,
@@ -234,40 +241,24 @@ export default class Point extends GraphicalComponent {
             let componentIsSpecifiedType =
                 componentInfoObjects.componentIsSpecifiedType;
 
-            // The value takes `x`/`y`/`z` first, then `coords`, then the
-            // content (D49). Content the attributes override entirely is
-            // unused, with a warning.
-            const coordsWritten = writtenAttributeNames.includes("coords");
+            // The value takes `x`/`y`/`z` first, then `coords` or a
+            // written `xs`, then the content (D49, D67). Content the
+            // attributes override entirely is unused, with a warning.
+            const wholeValueAttribute = ["coords", "xs"].find((name) =>
+                writtenAttributeNames.includes(name),
+            );
             const coordinatesWritten = COORDINATE_ATTRIBUTES.map((name) =>
                 writtenAttributeNames.includes(name),
             );
             const diagnostics = [];
-
-            let foundConstraintsChildren = false;
-
-            // First, move any children of constraints directly into the point
-            // TODO: add a deprecation warning in this case?
-            // We can remove this when upgrade to next major version
-            const childrenMovedConstraints = [];
-            for (const child of matchedChildren) {
-                childrenMovedConstraints.push(child);
-                if (componentIsSpecifiedType(child, "constraints")) {
-                    if (child.children?.length > 0) {
-                        foundConstraintsChildren = true;
-                        childrenMovedConstraints.push(...child.children);
-                        child.children = [];
-                    }
-                }
-            }
 
             // Find potential component children, i.e., consecutive children that aren't constraints or labels
             let componentChildren = [],
                 nonComponentChildrenBegin = [],
                 nonComponentChildrenEnd = [];
 
-            for (let child of childrenMovedConstraints) {
+            for (let child of matchedChildren) {
                 if (
-                    componentIsSpecifiedType(child, "constraints") ||
                     componentIsSpecifiedType(child, "_constraint") ||
                     componentIsSpecifiedType(child, "label")
                 ) {
@@ -284,25 +275,17 @@ export default class Point extends GraphicalComponent {
             }
 
             if (componentChildren.length === 0) {
-                if (foundConstraintsChildren) {
-                    return {
-                        success: true,
-                        newChildren: childrenMovedConstraints,
-                        nComponents,
-                    };
-                } else {
-                    return { success: false };
-                }
+                return { success: false };
             }
 
             if (
-                coordsWritten &&
+                wholeValueAttribute &&
                 contentHoldsMoreThanErrors(componentChildren)
             ) {
                 diagnostics.push(
                     contentUnusedDiagnostic({
                         componentType: "point",
-                        reason: "coords",
+                        reason: wholeValueAttribute,
                     }),
                 );
             }
@@ -316,23 +299,16 @@ export default class Point extends GraphicalComponent {
                 ) {
                     // if have an isolated point or vector, don't use sugar
                     // and that child will picked up by the point or vector
-                    // child group, which `coords` overrides
-                    if (foundConstraintsChildren) {
-                        return {
-                            success: true,
-                            newChildren: childrenMovedConstraints,
-                            nComponents,
-                            diagnostics,
-                        };
-                    } else {
-                        return { success: false, diagnostics };
-                    }
+                    // child group, which `coords` and `xs` override
+                    return { success: false, diagnostics };
                 }
             }
 
-            if (coordsWritten) {
-                // `coords` gives every coordinate: the content is made, so
-                // its references report what they do, but isn't read
+            if (wholeValueAttribute) {
+                // `coords` or `xs` gives every coordinate: the content is
+                // made, so its references report what they do, but isn't
+                // read. (Tuple content would otherwise be written into `xs`
+                // over the author's.)
                 const result = unusedContentAttribute({
                     children: componentChildren,
                     nComponents,
@@ -448,6 +424,21 @@ export default class Point extends GraphicalComponent {
             }
 
             // if didn't succeed in breaking it into xs, then use the component children as a coords
+            const contentDimensions =
+                nonTupleContentDimensions(componentChildren);
+            if (
+                contentDimensions !== undefined &&
+                !contentGivesACoordinate(coordinatesWritten, contentDimensions)
+            ) {
+                // `<point x="3">5</point>`
+                diagnostics.push(
+                    contentUnusedDiagnostic({
+                        componentType: "point",
+                        reason: "coordinates",
+                        written: coordinatesWritten,
+                    }),
+                );
+            }
             return {
                 success: true,
                 newAttributes: {
@@ -473,6 +464,7 @@ export default class Point extends GraphicalComponent {
                     ...nonComponentChildrenEnd,
                 ],
                 nComponents,
+                diagnostics,
             };
         };
 
@@ -511,10 +503,14 @@ export default class Point extends GraphicalComponent {
         // D40), and makes the point itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where they give a coordinate `x`, `y` and `z` don't: the point is
-        // missing only when a coordinate it uses is (D49, #2596).
+        // missing only when a coordinate it uses is (D49, #2596). An `xs`,
+        // written or made from tuple content, holds a blank in an entry, so
+        // never names nothing as a whole, and comes before a point or vector
+        // child (D67).
         stateVariableDefinitions.contentNamesNothing =
             contentNamesNothingDefinition("coords", {
                 coordinateAttributes: COORDINATE_ATTRIBUTES,
+                listAttributes: ["xs"],
             });
 
         Object.assign(
@@ -1002,8 +998,14 @@ export default class Point extends GraphicalComponent {
                         coordsTree[Number(arrayKey) + 1] = desiredValue.tree;
                         setCoords = true;
                     } else {
+                        let varEnding = Number(arrayKey) + 1;
                         let xs = dependencyValuesByKey[arrayKey].xs;
-                        if (xs !== null) {
+                        let pointOrVectorChild =
+                            dependencyValuesByKey[arrayKey].pointOrVectorChild;
+                        if (
+                            xs !== null &&
+                            xs.stateValues["math" + varEnding] !== undefined
+                        ) {
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[arrayKey].xs,
@@ -1011,25 +1013,29 @@ export default class Point extends GraphicalComponent {
                                 childIndex: 0,
                                 variableIndex: 0,
                             });
+                        } else if (
+                            xs === null &&
+                            pointOrVectorChild.length > 0 &&
+                            pointOrVectorChild[0].stateValues[
+                                "x" + varEnding
+                            ] !== undefined
+                        ) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[arrayKey]
+                                        .pointOrVectorChild,
+                                desiredValue,
+                                childIndex: 0,
+                                variableIndex: 0,
+                            });
                         } else {
-                            let pointOrVectorChild =
-                                dependencyValuesByKey[arrayKey]
-                                    .pointOrVectorChild;
-                            if (pointOrVectorChild.length > 0) {
-                                instructions.push({
-                                    setDependency:
-                                        dependencyNamesByKey[arrayKey]
-                                            .pointOrVectorChild,
-                                    desiredValue,
-                                    childIndex: 0,
-                                    variableIndex: 0,
-                                });
-                            } else {
-                                instructions.push({
-                                    setEssentialValue: "unconstrainedXs",
-                                    value: { [arrayKey]: desiredValue },
-                                });
-                            }
+                            // as the definition does, a coordinate `y` or `z`
+                            // adds past those of `xs` or the child
+                            // (`<point z="7" xs="1"/>`) holds its own
+                            instructions.push({
+                                setEssentialValue: "unconstrainedXs",
+                                value: { [arrayKey]: desiredValue },
+                            });
                         }
                     }
                 }

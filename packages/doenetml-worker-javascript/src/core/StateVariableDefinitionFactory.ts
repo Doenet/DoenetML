@@ -1642,8 +1642,19 @@ function _buildAttributeDerivedDefinitions({
     // fall-back (where the component is) is read in its place, when there is
     // one to read. Both `definition` and `inverseDefinition` use this, so a
     // desired value goes back to the source that was read.
+    //
+    // A size it can't read (`width="$w px"` with `w` negative, or not a
+    // number) is `null`, and is read as if the attribute weren't written, so
+    // the component has its default, as when that size is written out and
+    // dropped at load (VAL-3, #1788, `componentSizeUnits.ts`).
     const readsAttributeComponent = (dependencyValues: any, usedDefault: any) =>
         Boolean(dependencyValues.attributeComponent) &&
+        !(
+            attributeSpecification.createComponentOfType === "componentSize" &&
+            dependencyValues.attributeComponent.stateValues[
+                stateVariableForAttributeValue!
+            ] === null
+        ) &&
         !(
             usedDefault.attributeComponent?.[stateVariableForAttributeValue!] &&
             ((dependencyValues.sourceCompositeValue != null &&

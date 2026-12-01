@@ -622,7 +622,11 @@ describe("A choice's parameter a reader can change is an error at load @group4",
         });
         const { errors, warnings } = getDiagnosticsByType(core);
         expect(errors).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls(["doenet-w0200"]);
+        // (a uniform selection, the default, doesn't read `mean`: `w0217`)
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0217",
+            "doenet-w0200",
+        ]);
     });
 
     it("a property of a choice in error reports nothing more", async () => {

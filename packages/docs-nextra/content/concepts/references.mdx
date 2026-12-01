@@ -80,7 +80,11 @@ An `extend` is the same component again. To make a new component that starts
 from another and then changes on its own, use `copy` or `copyWithState`.
 
 - `<T copy="$x"/>{:dn}` is as if `x`'s DoenetML were written again in its place.
-  Attributes written on the copy override `x`'s. Children written inside a copy
+  Attributes written on the copy override `x`'s. An attribute a `<T>{:dn}` doesn't
+  have is an error, as on a tag written without `copy`, and on an `extend` and a
+  `copyWithState` too; the copy is still made, as if it weren't written. On a
+  `<module>{:dn}`, that is an attribute its `<moduleAttributes>{:dn}` don't
+  declare. Children written inside a copy
   of a value or an object are its content in place of `x`'s, read as they are
   on a tag written on its own: `<number copy="$n">5</number>{:dn}` is `5`
   whatever `n` holds, and the coordinates in
