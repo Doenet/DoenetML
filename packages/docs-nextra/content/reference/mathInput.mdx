@@ -305,7 +305,10 @@ value of a `<mathInput/>{:dn}` and that of another component. This attribute
 accepts a reference to a named math component or the property of a named component as input.
 
 An alternative way to create the same bidirectional link is to simply put the reference to the 
-component as a child of the `<mathInput>{:dn}`.
+component as a child of the `<mathInput>{:dn}`. A child of a `<mathInput>{:dn}`, other than its
+label and descriptions, is read as its value and not shown, so an input written there, such as
+`<mathInput><mathInput/></mathInput>{:dn}`, is an error: name the other input and put the
+reference in, `<mathInput>$other</mathInput>{:dn}`. The same holds for a `<matrixInput>{:dn}`.
 
 ---
 

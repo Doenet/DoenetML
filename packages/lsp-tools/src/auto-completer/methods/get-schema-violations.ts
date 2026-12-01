@@ -340,6 +340,42 @@ export async function getSchemaViolations(
                     attrName,
                     directParentName,
                 );
+                // A `<list>`'s `type` names a tag exactly (D63.4), and one
+                // naming no type of list is the core's error `doenet-e0099`
+                // (D76), not this warning: the core reports it as an error at
+                // the attribute, with the types a list may be, so the editor
+                // says the same. A value differing only in case is the core's
+                // `doenet-w0197`; an attribute with no value, its
+                // `doenet-e0072`.
+                if (
+                    name === "list" &&
+                    attrName === "type" &&
+                    allowedValues &&
+                    !allowedValues.isList
+                ) {
+                    if (
+                        !hasMacroOrFunctionChild(attr.children) &&
+                        attr.children.length > 0
+                    ) {
+                        const type = toXml(attr.children);
+                        if (!allowedValues.lowerCase.has(type.toLowerCase())) {
+                            const allowed = [...allowedValues.correctCase]
+                                .map((v) => `"${v}"`)
+                                .join(", ");
+                            ret.push(
+                                codedLspDiagnostic({
+                                    code: "doenet-e0099",
+                                    message: `\`type="${type}"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}. It is ignored, and the list's type is decided from what it holds.`,
+                                    args: { type, allowed },
+                                    range: attributeRange(attr),
+                                    severity: DiagnosticSeverity.Error,
+                                }),
+                            );
+                        }
+                    }
+                    continue;
+                }
+
                 if (!hasMacroOrFunctionChild(attr.children) && allowedValues) {
                     // Attributes specified without a value are considered to have a value of "true".
                     const attrValue =

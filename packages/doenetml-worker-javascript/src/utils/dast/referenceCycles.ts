@@ -189,6 +189,7 @@ import { collectIsListFormAsWritten } from "./listForms";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import { documentReferents } from "./valueReferences";
 import { getSelfReferentialFallbackPropName } from "../copy";
+import { writtenComponentType } from "../listTypes";
 import {
     planReferentAdapterReference,
     planValueReference,
@@ -3001,14 +3002,19 @@ export function breakReferenceCycles({
             branchNamed !== undefined
                 ? nodeFor(branchNamed)
                 : targetOf(component);
-        const named = target ? typeOf(target) : undefined;
+        // a typed list made from a `<list>` is named as written (DIAG-2)
+        const named = target
+            ? target.componentType === "_copy"
+                ? typeOf(target)
+                : writtenComponentType(target)
+            : undefined;
         // a reference in an index (`$n` in `$l[$n]`) is made an `<integer>`,
         // a tag the author did not write (#1919), so it names the type of
         // what it is of
         members.push([
             component,
             component.componentType !== "_copy"
-                ? component.componentType
+                ? writtenComponentType(component)
                 : component.doenetAttributes?.isIndex
                   ? (named ?? writtenType(component))
                   : (writtenType(component) ?? named),

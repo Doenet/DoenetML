@@ -801,16 +801,25 @@ describe("Answer Tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#ans_button").should("contain.text", "Correct");
     });
 
-    // actually test the interface of block versus inline choice inputs
+    // actually test the interface of block versus inline choice inputs.
+    // An `<answer>`'s `inline` is literal (decided at load, a reference
+    // there is `doenet-e0090`), so an inline answer and a block one are
+    // written side by side rather than switched.
 
-    it("switch answer between inline and block", () => {
+    it("inline and block answers with choices", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
                     doenetML: `
       <text name="a">a</text>
-      <p>Inline: <booleanInput name="inline" /> </p>
-      <answer inline="$inline" name="answer1">
+      <answer inline name="answer1">
+        <choiceInput shuffleOrder>
+        <choice credit="0.5">cat</choice>
+        <choice credit="1">dog</choice>
+        <choice>monkey</choice>
+        </choiceInput>
+      </answer>
+      <answer name="answer2">
         <choiceInput shuffleOrder>
         <choice credit="0.5">cat</choice>
         <choice credit="1">dog</choice>
@@ -827,67 +836,42 @@ describe("Answer Tag Tests", { tags: ["@group1"] }, function () {
 
         cy.window().then(async (win) => {
             let stateVariables = await win.returnAllStateVariables1();
-            let choiceInputIdx =
+            let inlineIdx =
                 stateVariables[await win.resolvePath1("answer1")].stateValues
                     .inputChildren[0].componentIdx;
-            let choiceInputAnchor = "#_id_" + choiceInputIdx;
-            let choiceInputButtonAnchor = "#_id_" + choiceInputIdx + "_button";
+            let blockIdx =
+                stateVariables[await win.resolvePath1("answer2")].stateValues
+                    .inputChildren[0].componentIdx;
+            let inlineAnchor = "#_id_" + inlineIdx;
+            let inlineButtonAnchor = "#_id_" + inlineIdx + "_button";
+            let blockAnchor = "#_id_" + blockIdx;
+            let blockButtonAnchor = "#_id_" + blockIdx + "_button";
 
-            cy.get(choiceInputAnchor).should("have.value", "");
-            cy.get(choiceInputButtonAnchor).should(
-                "contain.text",
-                "Check Work",
-            );
-
-            cy.log("toggle inline");
-            cy.get("#inline").click();
-            cy.get(`${choiceInputAnchor} input`).should("be.visible");
-            cy.get(choiceInputButtonAnchor).should(
-                "contain.text",
-                "Check Work",
-            );
+            cy.log("the inline answer is a menu");
+            cy.get(`${inlineAnchor} input`).should("be.visible");
+            cy.get(inlineButtonAnchor).should("contain.text", "Check Work");
 
             cy.log("Select correct answer");
-            cy.get(choiceInputAnchor).click();
+            cy.get(inlineAnchor).click();
             getOpenInlineChoiceMenu().contains("dog").parent().parent().click();
-
-            cy.get(choiceInputButtonAnchor).should(
-                "contain.text",
-                "Check Work",
-            );
+            cy.get(inlineButtonAnchor).should("contain.text", "Check Work");
 
             cy.log("Click submit button");
-            cy.get(choiceInputButtonAnchor).click();
-            cy.get(choiceInputButtonAnchor).should("contain.text", "Correct");
+            cy.get(inlineButtonAnchor).click();
+            cy.get(inlineButtonAnchor).should("contain.text", "Correct");
 
-            cy.log("toggle inline");
-            cy.get("#inline").click();
-            cy.get(`${choiceInputAnchor} li:nth-of-type(3)`).should(
-                "be.visible",
-            );
-            cy.get(choiceInputButtonAnchor).should("contain.text", "Correct");
+            cy.log("the block answer is a list of choices");
+            cy.get(`${blockAnchor} li:nth-of-type(3)`).should("be.visible");
+            cy.get(blockButtonAnchor).should("contain.text", "Check Work");
 
             cy.log("Select partial credit answer");
-            cy.get(choiceInputAnchor).contains(`cat`).click({ force: true });
-            cy.get(choiceInputButtonAnchor).should(
-                "contain.text",
-                "Check Work",
-            );
+            cy.get(blockAnchor).contains(`cat`).click({ force: true });
+            cy.get(blockButtonAnchor).should("contain.text", "Check Work");
 
             cy.log("Click submit button");
-            cy.get(choiceInputButtonAnchor).click();
-            cy.get(choiceInputButtonAnchor).should(
-                "contain.text",
-                "50% Correct",
-            );
-
-            cy.log("toggle inline");
-            cy.get("#inline").click();
-            cy.get(`${choiceInputAnchor} input`).should("be.visible");
-
-            cy.get(choiceInputButtonAnchor)
-                .should("contain.text", "50 %")
-                .should("contain.text", "50% Correct");
+            cy.get(blockButtonAnchor).click();
+            cy.get(blockButtonAnchor).should("contain.text", "50% Correct");
+            cy.get(inlineButtonAnchor).should("contain.text", "Correct");
         });
     });
 

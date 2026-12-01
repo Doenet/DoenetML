@@ -1687,6 +1687,7 @@ export function propertyTypeReader({
         tagOfComponent,
         nodeOf,
         propertyOfReference,
+        namesNoProperty,
         decidingClass,
         responseRead,
         inputsForAnswer,
