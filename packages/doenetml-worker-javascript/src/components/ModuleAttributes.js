@@ -264,14 +264,22 @@ export default class ModuleAttributes extends CompositeComponent {
 
             child.children = expandResult.components;
 
+            // What the earlier sugar made of the original children (a
+            // point's `xs` from `(1,2)`) is replaced with them: left, it
+            // would read as an attribute the author wrote, which comes
+            // before the new children (a written `xs`, D67).
+            child.attributes = { ...child.attributes };
+            for (const attrName of child.doenetAttributes
+                ?.attributesFromSugar ?? []) {
+                delete child.attributes[attrName];
+            }
+            if (child.doenetAttributes?.attributesFromSugar) {
+                child.doenetAttributes = { ...child.doenetAttributes };
+                delete child.doenetAttributes.attributesFromSugar;
+            }
+
             // Since sugar has already been applied before we get here, we need to manually apply sugar
             // in case the new children need to be modified.
-
-            // TODO: this is not guaranteed to work correctly because the original children could already have been moved
-            // to an attribute with earlier sugar, which means they were not removed when the children were replaced in the previous line.
-            // For example, if `child` is a point, its children may have been moved to the `xs` attribute.
-            // So far, examples tried have worked, but presumably this is cause problems in other cases.
-            // This could be fixed by preventing sugar from being applied to children of `<moduleAttributes>`.
             const sugarResult = applySugar({
                 serializedComponents: [child],
                 componentInfoObjects,
