@@ -504,13 +504,7 @@ impl<'a> SourceReader<'a> {
                         // `$l.points[1]`, `$l.points[$k][2]`, `$l.points[2].y`:
                         // points of a list, by any index (ADR 0041). The prop is
                         // found once per type and spelling (`prop_sel`).
-                        let written = self.outlined(cur_t).elems[e.index()].planned_as;
-                        let sel = ar
-                            .prop_sel(self.dast, component_type, names[i])
-                            .or_else(|| {
-                                component_type
-                                    .written_prop(written, self.dast.strings.get(names[i]).trim())
-                            });
+                        let sel = ar.prop_sel(self.dast, component_type, names[i]);
                         let prop_of = |sel| RefProp::of(component_type, sel);
                         // `$l.numbers[k]`: an entry of a value list, its
                         // count known only to the build (ADR 0041); or of

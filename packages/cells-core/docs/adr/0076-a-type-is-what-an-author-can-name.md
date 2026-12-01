@@ -1,7 +1,7 @@
 # A type is what an author can name: one typing stage, three relations, and refinements beneath
 
-Status: proposed 2026-11-25. Migration steps 1 to 5 and 7 are done;
-steps 6 and 8 are begun. Replaces the framing of ADR 0064 (its §3, one conversion
+Status: proposed 2026-11-25. Migration steps 1 to 5, 7 and 8 are done;
+step 6 is begun. Replaces the framing of ADR 0064 (its §3, one conversion
 table, and §4, `PortType::Bool`, become instances of the relations here;
 its §1, §2 and §5 stand). Builds on ADR 0027 (the compile runs in
 stages), ADR 0032 (plans are typed ports), ADR 0041 (every list is a
@@ -452,6 +452,11 @@ Each step leaves the tests passing.
    0041's missing value. `tests/sequence.rs` changes to this.
 8. ADR 0064's open steps (a `<math>` is always a math, values with
    entries) on top of it.
+   **Done** (2026-12-01): the representation half follows
+   `docs/math-entries-plan.md`. A `<math>` is always a math; written as a
+   tuple of two or more, it holds its entries in cells, `$m[k]` and
+   `$m.x` are an entry, and a point reads a pair's entries as its
+   coordinates. What follows is the history.
    **Begun** (2026-11-30), the type half of ADR 0064 §1: a `<math>`
    outlining holds as a point or a tuple is a math to an author. An
    extend judges and names it by its tag, a `<math>` extending one takes

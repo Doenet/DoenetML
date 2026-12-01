@@ -312,7 +312,7 @@ impl SourceReader<'_> {
         let mut boolean = None;
         for k in self.elem_children(t, a) {
             let ty = self.outlined(t).elems[k.index()].component_type;
-            // A `<math>` that settled as math, not as a point or a tuple.
+            // A `<math>`.
             let math = matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                 || ty.plays(Role::TextValue);
             match ty {

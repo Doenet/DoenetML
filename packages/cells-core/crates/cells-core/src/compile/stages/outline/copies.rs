@@ -275,40 +275,8 @@ impl Outlining<'_> {
             && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
         {
             let referent = self.rd().dast.macro_display(m);
-            // To an author a `<math>` outlining settled as a point or a
-            // tuple is a math (ADR 0064 §1): judged, and named, as one.
-            let settles =
-                |ty: ComponentType| matches!(ty.def().settle, Some(Settle::FromMathText(_)));
-            let written = match at {
-                Some((rt_t, re)) if settles(self.outlined(rt_t).elems[re.index()].planned_as) => {
-                    self.outlined(rt_t).elems[re.index()].planned_as
-                }
-                _ => rt,
-            };
-            let planned_as = self.outlined(t).elems[e.index()].planned_as;
-            // A math of that math takes it as it is bound (ADR 0023): its
-            // point's or tuple's cells.
-            if rt != component_type && written == planned_as && settles(planned_as) {
-                self.outlined_mut(t).elems[e.index()].component_type = rt;
-                self.outlined_mut(t).elems[e.index()].extend = Some(p);
-                return Ok(Some(p));
-            }
-            // The same representation is a copy, whatever it is to an
-            // author.
-            let from = if rt == component_type { rt } else { written };
-            let mut decided = crate::components::types::extend_as(from, component_type, &referent);
-            // A conversion of the math the build cannot make may be one of
-            // the point it holds (`<vector extend="$m"/>`).
             let held = at.and_then(|(rt_t, re)| self.rd().held_entries(&self.ar, rt_t, re));
-            let no_entries = decided == ExtendAs::Prop("entries") && held != Some(2);
-            if (decided == ExtendAs::NotBuilt || no_entries) && from != rt {
-                let held = crate::components::types::extend_as(rt, component_type, &referent);
-                if matches!(held, ExtendAs::Prop(_) | ExtendAs::Copy) {
-                    decided = held;
-                }
-            }
-            let rt = written;
-            match decided {
+            match crate::components::types::extend_as(rt, component_type, &referent) {
                 ExtendAs::Copy => {}
                 // A math as a point or a vector reads its entries, where it
                 // holds a pair (ADR 0064 §1); any other gives none

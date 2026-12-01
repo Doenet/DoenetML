@@ -210,7 +210,7 @@ impl RefProp {
     }
 
     /// Whether it is several cells that are its type's own value (a
-    /// point's `coords`, a math held as a point's `value`): a reference
+    /// point's `coords`, a vector's `displacement`): a reference
     /// to it presents as the referent (ADR 0024).
     pub(crate) fn is_own_parts(&self) -> bool {
         matches!(self.sel, crate::components::PropSel::Parts { .. })

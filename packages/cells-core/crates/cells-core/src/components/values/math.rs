@@ -101,12 +101,8 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
     }
 }
 
-/// The type a `<math>` is, from its text alone: a math, holding its
-/// entries where it is written as a tuple of three or more
-/// ([`holds_entries`]); a tuple of two, `(a, b)`, a point until the math
-/// entries plan's step 4, unless it has a free symbol (`(x, 1)`): a
-/// point's coordinates are numbers, and `x` lowered to one would be a
-/// silent NaN. Each `$ref` is one token.
+/// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
+/// one written as a tuple holding its entries ([`holds_entries`]).
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
     let _ = toks;
     ComponentType::Math
@@ -147,31 +143,11 @@ fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<E
     Ok(wiring)
 }
 
-/// Plans a `<math>` as the type its text makes it: a point's or a tuple's
-/// entries, or a math cell, simplified or expanded as its attributes say.
+/// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
+/// or a math cell, simplified or expanded as its attributes say.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(match ctx.parsed_math()? {
-        ParsedMath::Entries(entries) if ctx.component_type() == ComponentType::Point => {
-            let [x, y] = entries[..] else {
-                unreachable!("a point is a tuple of two")
-            };
-            let (x, y) = (ctx.plan_expr(x), ctx.plan_expr(y));
-            super::super::geometry::point::wiring_of(x, y)
-        }
-        ParsedMath::Entries(entries) if ctx.component_type() == ComponentType::Math => {
-            with_entry_cells(ctx, entries)?
-        }
-        ParsedMath::Entries(entries) => {
-            if entries.len() > super::MAX_TUPLE {
-                return Err(Error::Unsupported(format!(
-                    "a tuple of {} entries (at most {})",
-                    entries.len(),
-                    super::MAX_TUPLE
-                )));
-            }
-            let entries = entries.into_iter().map(|id| ctx.plan_expr(id)).collect();
-            super::tuple::wiring_of(entries)
-        }
+        ParsedMath::Entries(entries) => with_entry_cells(ctx, entries)?,
         ParsedMath::Expr(id) => {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest

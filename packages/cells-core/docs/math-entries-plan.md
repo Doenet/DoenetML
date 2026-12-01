@@ -1,7 +1,7 @@
 # Plan: a `<math>` written as a tuple holds its entries (ADR 0076 step 8, the storage half)
 
-Status: accepted 2026-11-30, its four decisions as written. Steps 1 to
-4 are done.
+Status: accepted 2026-11-30, its four decisions as written. All five
+steps are done (2026-12-01).
 
 ADR 0076's step 8 is ADR 0064's open work. Its *type* half is done: a
 `<math>` that outlining settles as a point or a tuple is a math to an
@@ -223,6 +223,17 @@ representation.
    settled-math branches in `compile/stages/outline/copies.rs` (ADR 0076
    step 8, type half), and the `Tuple`-of-a-math references in the docs.
    Mark ADR 0064 §1-§2 and ADR 0076 step 8 done.
+   **Done** (2026-12-01). A `<math>` plans only as a math: one cell, or
+   its entries (`math::plan`); the point and tuple branches, the point
+   and tuple `wiring_of` outside their own modules, `written_prop` and
+   the settled-math branches of `plan_extend` are gone, and an extend
+   decides from the referent's own type alone (`extend_as`), with
+   `doenet-i0053` where a math held as a point's coordinates is not a
+   pair. `Settle::FromMathText` stays: it records the parsed text, and an
+   `<interval>` and a `<subsetOfReals>` still settle by it. The internal
+   `Tuple` stays, with its `Presents(Math)`, as a `<functionIterates>`
+   iterate, which no renderer shows; the viewer's `tuple` contract is
+   left for a later cleanup.
 
 ## Decisions to confirm
 
