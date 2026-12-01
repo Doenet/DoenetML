@@ -2926,10 +2926,10 @@ sort-item-of-several = { $itemKind ->
 # branch shown, so it is an error (D74), shown in the reference's place. The
 # arguments are those of `reference-name-missing-in-branch`, which this
 # replaces. $kind is `property` when $name is a property after a name,
-# $holder, that is a collection of one item type in every branch but of
-# different tags (the D74 amendment), and the tag it has in that branch,
-# $holderType, which stays in English, has no such property; $branch is then
-# `case`, `else` or `option`.
+# $holder, that is a collection in every branch, with different tags
+# (whether or not its item types match; the D74 amendment), and the tag it has
+# in that branch, $holderType, which stays in English, has no such property;
+# $branch is then `case`, `else` or `option`.
 
 reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branch ->
         [else] the `<else>`
