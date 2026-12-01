@@ -3235,6 +3235,34 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         ).eqls([7, 8, 9, 10]);
     });
 
+    it("replaces the value of a copy of a property with content written on the copy (D78)", async () => {
+        // A point or vector made from a property's value holds it in its
+        // `xs` or `displacement`, which the written content replaces, as it
+        // replaces a whole source's. Those written on the copy still come
+        // first.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <graph>
+      <vector name="V">(1,2)</vector>
+      <polygon name="pg" vertices="(1,2) (3,4) (5,1)"/>
+      <point name="A" copy="$V.head">(7,8)</point>
+      <point name="B" copy="$pg.vertices[1]">(7,8)</point>
+      <vector name="C" copy="$V.displacement">(7,8)</vector>
+      <point name="D" copy="$V.head" x="9">(7,8)</point>
+      <point name="E" copyWithState="$V.head">(7,8)</point>
+      <point name="F" copy="$V.head"><label>L</label></point>
+    </graph>
+    <p name="p">[$A][$B][$C][$D][$E][$F]</p>
+    `,
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(7, 8)][(7, 8)][(7, 8)][(9, 8)][(7, 8)][(1, 2)]",
+        );
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
+
     it("writes a drag of a point or vector whose x is written to the rest of a vector inside it", async () => {
         // `x` takes the first coordinate, so the vector inside is written
         // only its second, and keeps its first

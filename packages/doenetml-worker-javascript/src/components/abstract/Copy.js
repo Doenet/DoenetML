@@ -11289,6 +11289,10 @@ function replaceContentOfCopy(
             })
         ];
     }
+    // A replacement made from a prop's value (a point of `$V.head`) is
+    // already in its final form and skips its sugar; the children written
+    // in place of that value need it (`<point copy="$V.head">(7,8)</point>`).
+    delete repl.skipSugar;
 }
 
 /**

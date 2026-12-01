@@ -273,6 +273,16 @@ export default class ModuleAttributes extends CompositeComponent {
                 ?.attributesFromSugar ?? []) {
                 delete child.attributes[attrName];
             }
+            // The default's attributes that give what its content gives (a
+            // point's `x`, `y`, `z`, `xs` and `coords`) are its value too,
+            // which the value passed replaces (COMP-13, as a copy's written
+            // children replace them, D78 decision 2): `P="(3,4)"` for
+            // `<point name="P" xs="1 2"/>` is (3,4).
+            for (const attrName of componentInfoObjects.allComponentClasses[
+                child.componentType
+            ]?.attributesGivingContent ?? []) {
+                delete child.attributes[attrName];
+            }
             if (child.doenetAttributes?.attributesFromSugar) {
                 child.doenetAttributes = { ...child.doenetAttributes };
                 delete child.doenetAttributes.attributesFromSugar;
