@@ -1843,7 +1843,12 @@ impl<'c> Builder<'c> {
                         .port_type(inst.template.index(), slot_off_of(self, inst).offset(pi))
                         == PortType::Math
                     {
-                        self.sym_source(*expr, Post::None, inst.scope)?
+                        // An entry of math text alone is the author's
+                        // value too, as a math's is (ADR 0018).
+                        match self.sym_source(*expr, Post::None, inst.scope)? {
+                            BuiltSource::Const(h) => BuiltSource::Given(h),
+                            source => source,
+                        }
                     } else {
                         let id = self.instantiate_expr(*expr, inst.scope)?;
                         if self.arena.is_numeric(id) {

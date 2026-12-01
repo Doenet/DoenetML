@@ -1304,7 +1304,12 @@ impl<'c> Stamp<'c> {
                 // A tuple's entry: as the build places it.
                 Flow::MathEntry(id) => {
                     if self.port_type(t, e, pi) == PortType::Math {
-                        self.sym_source(*id, Post::None, t)
+                        // An entry of math text alone is the author's
+                        // value too, as a math's is (ADR 0018).
+                        match self.sym_source(*id, Post::None, t) {
+                            Def::Const(None) => Def::Given(None),
+                            def => def,
+                        }
                     } else {
                         let id = self.instantiate(*id, t);
                         if self.x.is_numeric(id) {

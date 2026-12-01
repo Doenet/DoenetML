@@ -487,7 +487,11 @@ Settled after the migration (2026-10-26):
   given value too, in the build and in the template graph alike, and
   this rule classes it: state when a request can reach it, a constant
   otherwise. No cost snapshot moved, since no other document writes
-  one.
+  one. So is an entry of math text alone of a math written as a tuple
+  (`Flow::MathEntry`, ADR 0064 §1): `<math>(x, 2)</math>` bound to an
+  input takes `(y, 3)`. A tuple's count of entries is fixed, so a
+  matrix input bound to one cannot resize it (the request is dropped,
+  as a `<matrix>`'s); math text that is an expression resizes.
 
 ## Amendment: one record for every build, 2026-10-29
 

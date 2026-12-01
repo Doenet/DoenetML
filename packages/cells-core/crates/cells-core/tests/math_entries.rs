@@ -86,10 +86,10 @@ fn the_tuple_writes_each_entry_it_changes() {
     type_into(&mut doc, "mic", "(6, 2)");
     assert_eq!(v(&doc, "c", "value"), 6.0);
     assert_eq!(text(&doc, "mc"), "(6, 2)");
-    // A symbolic entry written as constant text is no state, as a
-    // `<math>x</math>` is not: only the numeric entry changes.
+    // A symbolic entry written as math text alone is state, as a
+    // `<math>x</math>` is (ADR 0018, Migration 2026-12-01): both change.
     type_into(&mut doc, "mis", "(y, 3)");
-    assert_eq!(text(&doc, "ms"), "(x, 3)");
+    assert_eq!(text(&doc, "ms"), "(y, 3)");
     // A value of another count names no entries to write.
     type_into(&mut doc, "mi", "(1, 2, 3)");
     assert_eq!(text(&doc, "m"), "(7, 8)");
