@@ -249,7 +249,13 @@ export function contextAttributeDefinition({
             // it off again. A component inside a copied one keeps the value
             // its source is given (`EssentialValueWriter`), so the write
             // changes it wherever it sits.
-            const attribute = this?.svComponent?.attributes?.[attributeName];
+            //
+            // A reference to a property (`$m.value`, `$P.x`) has no `fixed`
+            // of its own to change, and its source's is not its to change
+            // either, so a write to its `fixed` is refused, as one through a
+            // list entry is (D65 decision 1).
+            const component = this?.svComponent;
+            const attribute = component?.attributes?.[attributeName];
             const written =
                 attribute?.component !== undefined ||
                 attribute?.primitive !== undefined ||
@@ -259,6 +265,14 @@ export function contextAttributeDefinition({
                 dependencyValues.source !== null &&
                 dependencyValues.source !== undefined
             ) {
+                if (
+                    attributeName === "fixed" &&
+                    (component?.shadows?.propVariable !== undefined ||
+                        component?.doenetAttributes?.typeChangedFrom?.ofProp !==
+                            undefined)
+                ) {
+                    return { success: false };
+                }
                 return {
                     success: true,
                     instructions: [

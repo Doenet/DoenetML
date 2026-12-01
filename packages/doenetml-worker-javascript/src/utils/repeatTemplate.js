@@ -509,8 +509,7 @@ export function invertRepeatTemplate({
             const result = writeCode(code, desired, context);
             if (result.success) {
                 wroteOne = true;
-                writes.push(...result.writes);
-                Object.assign(newTexts, result.texts);
+                addFirstWrites({ writes, texts: newTexts }, result);
             }
         }
         return wroteOne || !changesOne
@@ -629,10 +628,35 @@ export function invertRepeatTemplate({
         if (!result.success) {
             return result;
         }
-        writes.push(...result.writes);
-        Object.assign(newTexts, result.texts);
+        addFirstWrites({ writes, texts: newTexts }, result);
     }
     return { success: true, writes, texts: newTexts };
+}
+
+/**
+ * Add the `writes` and `texts` of `result` to those of `into`, skipping a
+ * code or text written already: when one write reaches a value twice, as a
+ * point at `($x, $x)` does, the first write wins (D65 decision 2), as it does
+ * for a point that is not in a list.
+ */
+function addFirstWrites(into, result) {
+    for (const write of result.writes) {
+        if (!into.writes.some(({ code }) => sameCode(code, write.code))) {
+            into.writes.push(write);
+        }
+    }
+    for (const ind in result.texts) {
+        if (!(ind in into.texts)) {
+            into.texts[ind] = result.texts[ind];
+        }
+    }
+}
+
+/** Whether `a` and `b` are one entry or constant code. */
+export function sameCode(a, b) {
+    return a.entry !== undefined
+        ? a.entry === b.entry
+        : a.constant !== undefined && a.constant === b.constant;
 }
 
 /** Write `desiredValue` to `code`, through the node it is if one. */

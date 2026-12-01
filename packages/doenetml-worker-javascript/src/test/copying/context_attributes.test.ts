@@ -386,6 +386,117 @@ describe("Fixed and fixLocation of references @group4", () => {
         await check({ m: false, r: false, own: true });
     });
 
+    /**
+     * A write to `fixed` through each form of reference (D65 decision 1,
+     * #2235): a reference to a component with no `fixed` of its own passes
+     * it to its source, a `copy` keeps its own, and one through a property or
+     * a list entry is refused. Each row binds an input to `target`, sets it
+     * to true and then back to false, and gives what is fixed after each.
+     */
+    it("a write to fixed goes to the source of a component reference, and is refused through a property or a list entry", async () => {
+        const rows: {
+            doenetML: string;
+            target: string;
+            names: string[];
+            afterTrue: boolean[];
+            afterFalse: boolean[];
+        }[] = [
+            // an extend shares its source's fixed
+            {
+                doenetML: `<math name="m">1</math><math extend="$m" name="r" />`,
+                target: "$r.fixed",
+                names: ["m", "r"],
+                afterTrue: [true, true],
+                afterFalse: [false, false],
+            },
+            {
+                doenetML: `<mathList name="ml">1 2</mathList><mathList extend="$ml" name="r" />`,
+                target: "$r.fixed",
+                names: ["ml", "r"],
+                afterTrue: [true, true],
+                afterFalse: [false, false],
+            },
+            // a copy has its own
+            {
+                doenetML: `<math name="m">1</math><math copy="$m" name="r" />`,
+                target: "$r.fixed",
+                names: ["m", "r"],
+                afterTrue: [false, true],
+                afterFalse: [false, false],
+            },
+            // a property: refused, where it fixed the source
+            {
+                doenetML: `<math name="m">1</math><math extend="$m.value" name="r" />`,
+                target: "$r.fixed",
+                names: ["m", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
+            {
+                doenetML: `<point name="P">(1,2)</point><math extend="$P.x" name="r" />`,
+                target: "$r.fixed",
+                names: ["P", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
+            // a list entry: refused
+            {
+                doenetML: `<mathList name="ml">1 2</mathList><math extend="$ml[1]" name="r" />`,
+                target: "$r.fixed",
+                names: ["ml", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
+            {
+                doenetML: `<pointList name="pl">(1,2) (3,4)</pointList><point extend="$pl[1]" name="r" />`,
+                target: "$r.fixed",
+                names: ["pl", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
+            // an entry a sequence fixes can't be unfixed
+            {
+                doenetML: `<sequence name="s" length="2" /><number extend="$s[1]" name="r" />`,
+                target: "$r.fixed",
+                names: ["s", "r"],
+                afterTrue: [false, true],
+                afterFalse: [false, true],
+            },
+        ];
+        for (const { doenetML, target, names, afterTrue, afterFalse } of rows) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `${doenetML}<booleanInput name="bi" bindValueTo="${target}" />`,
+            });
+            const fixed = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const values: boolean[] = [];
+                for (const name of names) {
+                    values.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.fixed,
+                    );
+                }
+                return values;
+            };
+            const biIdx = await resolvePathToNodeIdx("bi");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: biIdx,
+                core,
+            });
+            expect(await fixed(), `${doenetML}, set true`).eqls(afterTrue);
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: biIdx,
+                core,
+            });
+            expect(await fixed(), `${doenetML}, set false`).eqls(afterFalse);
+        }
+    });
+
     it("a write to a source's fixed does not decide over where a later or reloaded reference sits", async () => {
         const doenetML = `
     <math name="m">y</math>

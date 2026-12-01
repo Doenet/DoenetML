@@ -871,8 +871,10 @@ export async function createChildrenThenComponent({
     const newComponent = new componentClass({
         componentIdx,
         stateId,
-        rootName:
-            core.rootNames?.[componentIdx] ?? "_id_" + componentIdx.toString(),
+        // A component with no root name is named on events by its
+        // `stateId`, which is the same on every load of the document with the
+        // same saved state, where its index is not (D30, D65 decision 3; SAVE-5)
+        rootName: core.rootNames?.[componentIdx] ?? stateId,
         ancestors,
         definingChildren,
         stateVariableDefinitions,
