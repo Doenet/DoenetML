@@ -195,6 +195,102 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         ).eqls([]);
     });
 
+    it("a list among other angles gives its items as angles", async () => {
+        // a list used in `<constrainToAngles>` gives its items, beside the
+        // other angles written there (decided 2026-12-01): a list written
+        // between commas, or next to other references; a list that is an
+        // operand (`$l + 1`, `$l pi/4`) is still the mismatch (D81)
+        const pi = Math.PI;
+        const cases: [string, string, number[], string[]][] = [
+            ["listThenText", "$l, pi/4", [0, pi, pi / 4], []],
+            ["textThenList", "pi/4, $l", [pi / 4, 0, pi], []],
+            ["textListText", "pi/4, $l, pi/2", [pi / 4, 0, pi, pi / 2], []],
+            ["twoLists", "$l $m", [0, pi, pi / 2, (3 * pi) / 2], []],
+            ["listThenMath", "$l, $a", [0, pi, pi / 3], []],
+            ["mathThenList", "$a $l", [pi / 3, 0, pi], []],
+            ["sequenceThenText", "$s, pi/4", [1, 2, pi / 4], []],
+            ["listThenSpaced", "$l, 3 pi / 4", [0, pi, (3 * pi) / 4], []],
+            // two maths next to each other are their product, as before
+            ["product", "$a $b", [(pi / 3) * (pi / 2)], []],
+            ["listOperand", "$l, $l + 1", [0, pi], ["doenet-w0203"]],
+            ["listTimesText", "$l pi/4", [], ["doenet-w0203"]],
+        ];
+        for (const tag of ["constrainToAngles", "attractToAngles"]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<list name="l">0 pi</list>
+<mathList name="m">pi/2 3pi/2</mathList>
+<math name="a">pi/3</math>
+<math name="b">pi/2</math>
+<sequence name="s" from="1" to="2"/>
+<graph>
+${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} name="${name}">${inner}</${tag}></point>`).join("\n")}
+</graph>
+`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const [name, , expected, codes] of cases) {
+                const found =
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .angles;
+                expect(found.length, `${tag} ${name}`).eq(expected.length);
+                expected.forEach((angle, i) =>
+                    expect(found, `${tag} ${name}`).toSatisfy((f: number[]) =>
+                        f.some((x) => Math.abs(x - angle) < 1e-12),
+                    ),
+                );
+                const diagnostics = (core as any).core.diagnostics
+                    .filter(
+                        (d: any) =>
+                            d.code === "doenet-w0203" &&
+                            d.position?.start.line ===
+                                cases.findIndex(([n]) => n === name) + 8,
+                    )
+                    .map((d: any) => d.code);
+                expect(diagnostics, `${tag} ${name}`).eqls(codes);
+            }
+            // a point dragged near an item of a list, or near an angle
+            // written beside it, lands on it (within `<attractToAngles>`'s
+            // threshold)
+            for (const [mx, my] of [
+                [-3, 0.05],
+                [2, 2.1],
+            ]) {
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("PlistThenText"),
+                    x: mx,
+                    y: my,
+                    core,
+                });
+                const { x, y } = await getXY(
+                    core,
+                    resolvePathToNodeIdx,
+                    "PlistThenText",
+                );
+                const [ex, ey] = onNearestAngle(mx, my, [0, pi, pi / 4]);
+                expect(x).closeTo(ex, 1e-12);
+                expect(y).closeTo(ey, 1e-12);
+            }
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("PtwoLists"),
+                x: 0.05,
+                y: -2,
+                core,
+            });
+            const { x, y } = await getXY(
+                core,
+                resolvePathToNodeIdx,
+                "PtwoLists",
+            );
+            const r = Math.sqrt(0.05 ** 2 + 4);
+            expect(x).closeTo(0, 1e-12);
+            expect(y).closeTo(-r, 1e-12);
+        }
+    });
+
     it("no angle that is a number leaves the point unconstrained", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

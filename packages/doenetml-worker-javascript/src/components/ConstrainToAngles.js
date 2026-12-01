@@ -35,15 +35,21 @@ export default class ConstrainToAngles extends ConstraintComponent {
 
         // Angles given only as references (`$list`, `$a, $b`) become one
         // `<mathList>`, whose entries are the angles: a list is several
-        // values, which a `<math>` is not (D81, F decisions 1). (White space
-        // between references is not kept, so `$a $b` is one entry, their
-        // product, as it was in a `<math>`.)
+        // values, which a `<math>` is not (D81, F decisions 1). (References
+        // next to each other, `$a $b`, are one entry, a `<math>` of them,
+        // their product, as it was in a `<math>`.)
         // Angles written as text, with or without references (`pi/4`,
         // `3 pi / 4`, `45 deg`, `0, pi/2`, `$a + pi/4`), become one
         // `<math>`, as before: a math list (`0, pi/2`) is one angle per
         // entry. Angles written as components (`<angle>`, `<math>`,
         // `<number>`) are each one angle, except a `<math>` that is a list,
         // one per entry.
+        // Whether a reference is a list is known only once the document
+        // loads: there, a list written between commas or next to other
+        // references (`$l, pi/4`, `pi/4, $l`, `$l $m`, `$a $l`) is taken
+        // out of what this sugar made, its items each an angle
+        // (`separateAngleLists` in `listsInMathAtLoad.ts`; lists usable in
+        // `<constrainToAngles>`, decided 2026-12-01).
         const wrapInMathList = returnWrapNonLabelsDescriptionsSugarFunction({
             wrappingComponentType: "mathList",
             onlyStringOrMacros: true,
