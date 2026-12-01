@@ -50,26 +50,6 @@ export const SELECT_FAMILY_COUNT_ATTRIBUTE: Readonly<Record<string, string>> = {
 };
 
 /**
- * Strict-rule predicate from issue #1181: a select-family container has an
- * implicit single index iff the count attribute is either absent OR its
- * source text, trimmed, equals exactly `"1"`.
- *
- * Accepted: attribute absent, `numToSelect="1"`, `numToSelect=" 1 "`,
- * `<select NumToSelect="1">` (applied as `numToSelect`, for now, with
- * `doenet-w0197`).
- * Rejected: `numToSelect="2"`, `"$n"`, `"01"`, `"1.0"`, `"One"`, and
- * present-but-empty `numToSelect=""` / `"   "` — the runtime treats those as
- * "nothing selected" (no replacement is produced), so `$s.t` won't resolve.
- * The predicate mirrors that by rejecting the shorthand: the autocomplete
- * dropdown and context-help panel surface no descendants, matching what the
- * worker will actually do.
- *
- * The rule is a pure DAST text check; there is no state-variable lookup
- * and no reactivity.  Note: the predicate distinguishes absent from
- * present-but-empty by calling `findAttributeKey` directly rather than
- * relying on `getElementAttributeValue`'s `undefined`-on-empty contract.
- */
-/**
  * Whether a select-family element written with `copy`, `copyWithState` or
  * `extend` and no count attribute picks one, as its source does
  * (`copyPicksOne` in the worker's `namesAfterCollectionsAtLoad.ts`, #2698
@@ -90,6 +70,29 @@ export function isWrittenAsCopyOrExtend(element: DastElement): boolean {
     );
 }
 
+/**
+ * Strict-rule predicate from issue #1181: a select-family container has an
+ * implicit single index iff the count attribute is either absent OR its
+ * source text, trimmed, equals exactly `"1"`.
+ *
+ * Accepted: attribute absent, `numToSelect="1"`, `numToSelect=" 1 "`,
+ * `<select NumToSelect="1">` (applied as `numToSelect`, for now, with
+ * `doenet-w0197`).
+ * Rejected: `numToSelect="2"`, `"$n"`, `"01"`, `"1.0"`, `"One"`, and
+ * present-but-empty `numToSelect=""` / `"   "` — the runtime treats those as
+ * "nothing selected" (no replacement is produced), so `$s.t` won't resolve.
+ * The predicate mirrors that by rejecting the shorthand: the autocomplete
+ * dropdown and context-help panel surface no descendants, matching what the
+ * worker will actually do.
+ *
+ * The rule is a DAST text check; there is no state-variable lookup and no
+ * reactivity. One written with `copy`, `copyWithState` or `extend` and no
+ * count attribute picks as many as its source: `copyPicksOne`, given by the
+ * resolver adapter, says whether that is one, and without it the absent
+ * attribute counts as one.  Note: the predicate distinguishes absent from
+ * present-but-empty by calling `findAttributeKey` directly rather than
+ * relying on `getElementAttributeValue`'s `undefined`-on-empty contract.
+ */
 export function hasImplicitSingleIndex(
     element: DastElement,
     copyPicksOne?: CopyPicksOne,

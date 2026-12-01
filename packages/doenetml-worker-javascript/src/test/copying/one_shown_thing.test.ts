@@ -624,6 +624,27 @@ describe("A collection's type in the every-branch rule is a collection of T (D74
         }
     });
 
+    it("of different item types, a property of an item differs, and one of the collection is compared by tags", async () => {
+        const repeatOfTexts = `<repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat>`;
+        const selectOfTexts = `<select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>`;
+        for (const other of [repeatOfTexts, selectOfTexts]) {
+            const d = await load(
+                `${branches(repeatOfMaths, other)}<p name="p1">$cc.x[1].value</p><math name="m" extend="$cc.x[1].value"/><p name="p2">$cc.x.value</p><p name="p3">$cc.x.numItems</p>`,
+            );
+            const expected = (reference: string) =>
+                `doenet-e0094: \`${reference}\` can't be used: \`x\` holds \`<math>\` items in one case of \`cc\` and \`<text>\` items in another, so the type of its items would change with what is shown. Use the same type, or different names.`;
+            // the item's type differs, as for `$cc.x[1]`; `value` is no
+            // property of either collection, and `numItems` is of both
+            expect(d.diagnostics()).eqls([
+                expected("$cc.x[1].value"),
+                expected("$cc.x[1].value"),
+                "doenet-w0200: `$cc.x.value` names nothing: a `<repeat>` has no property `value` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$cc.x[1].value`.",
+            ]);
+            expect(await d.typeOf("m")).eq("_error");
+            expect(await d.text("p3")).eq("2");
+        }
+    });
+
     it("a property only some of their tags have is missing in a branch", async () => {
         const d = await load(
             `${branches(`<repeat name="x" for="1 2" valueName="v"><number>$v</number></repeat>`, `<selectFromSequence name="x" from="3" to="4" numToSelect="2"/>`)}<p name="p1">$cc.x.numItems</p><p name="p2">$cc.x.displayDigits</p>`,

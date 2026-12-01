@@ -2868,31 +2868,29 @@ export function checkTypeChangesAtLoad({
                 .slice(0, property ? maxReach : names.length)
                 .filter((name) => name !== INDEX);
             let ordinal = 0;
-            const itemTypes =
-                itemTypesDiffer && !property
-                    ? {
-                          firstItemType: knownDeclarations[0].itemType!,
-                          secondItemType: knownDeclarations.find(
-                              (declaration) =>
-                                  declaration.itemType !==
-                                  knownDeclarations[0].itemType,
-                          )!.itemType!,
-                          // for a property after them, which is compared by
-                          // their tags (`branchNameOf`)
-                          collectionTags: declarations.map(({ type }, ind) => {
-                              const isElse =
-                                  kind === "case" && parts[ind].isElse;
-                              if (!isElse) {
-                                  ordinal++;
-                              }
-                              return {
-                                  tag: type!,
-                                  branch: isElse ? ("else" as const) : kind,
-                                  ordinal: isElse ? 1 : ordinal,
-                              };
-                          }),
-                      }
-                    : undefined;
+            const itemTypes = itemTypesDiffer
+                ? {
+                      firstItemType: knownDeclarations[0].itemType!,
+                      secondItemType: knownDeclarations.find(
+                          (declaration) =>
+                              declaration.itemType !==
+                              knownDeclarations[0].itemType,
+                      )!.itemType!,
+                      // for a property after them, which is compared by
+                      // their tags (`branchNameOf`)
+                      collectionTags: declarations.map(({ type }, ind) => {
+                          const isElse = kind === "case" && parts[ind].isElse;
+                          if (!isElse) {
+                              ordinal++;
+                          }
+                          return {
+                              tag: type!,
+                              branch: isElse ? ("else" as const) : kind,
+                              ordinal: isElse ? 1 : ordinal,
+                          };
+                      }),
+                  }
+                : undefined;
             return {
                 status: "types",
                 container,
@@ -3234,12 +3232,14 @@ export function checkTypeChangesAtLoad({
             declared.status === "types" &&
             declared.itemTypes &&
             typeof property === "string" &&
-            property !== ""
+            property !== "" &&
+            (namePath[followed - 1]?.index ?? []).length === 0
         ) {
             // A property after collections of item types that differ is of
             // each collection, not of its items (`$cc.x.numItems`): it is
             // compared by their tags, below, as for collections of one item
-            // type.
+            // type. One after an index (`$cc.x[1].value`) is of an item,
+            // whose type differs (`doenet-e0094`, as for `$cc.x[1]`).
             declared = {
                 status: "ok",
                 canBeAbsent: declared.canBeAbsent,
@@ -3829,6 +3829,9 @@ export function checkTypeChangesAtLoad({
             }
             if (
                 declared.status === "types" &&
+                // (of collections whose item types differ, `types` are the
+                // collections' tags, not what the tag is made from)
+                !declared.itemTypes &&
                 typesAs(new Set(declared.types), tagType(copy)).length === 1
             ) {
                 // A property (`$x.value`) of components that each already
@@ -6287,8 +6290,21 @@ export function checkTypeChangesAtLoad({
         sources,
         branches: {
             containerAt: (idx, indexed) => branchContainerAt(idx, indexed),
-            declares: (container, names, indexed) =>
-                branchDeclaration(container, names, new Set(), indexed).status,
+            declares: (container, names, indexed) => {
+                const declared = branchDeclaration(
+                    container,
+                    names,
+                    new Set(),
+                    indexed,
+                );
+                // Collections of item types that differ are each a
+                // collection: a property after them is of each, compared by
+                // their tags (`branchNameOf`), as for collections of one
+                // item type (the D74 amendment).
+                return declared.status === "types" && declared.itemTypes
+                    ? "ok"
+                    : declared.status;
+            },
             named: (container, names) => visibleNamed(container, names),
             parts: (container) => {
                 const kind = branchKind(container, true);

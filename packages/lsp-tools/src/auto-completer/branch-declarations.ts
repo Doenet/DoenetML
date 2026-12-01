@@ -14,11 +14,13 @@
  * Whether the name then resolves is decided at load by the every-branch,
  * same-tag rule (`branchDeclaration` in
  * `doenetml-worker-javascript/src/utils/dast/typeChangeAtLoad.ts`): every
- * branch must declare it, once, with the same tag, or, for a collection,
- * with the same item type (D74's amendment). Otherwise it is an error
- * (D74): `doenet-e0093` when a branch lacks it or `doenet-e0094` when the
- * tags differ. This module mirrors that rule on the raw DAST the language server
- * has, so autocomplete offers exactly the names that resolve.
+ * branch must declare it, once, with the same tag, and collections with
+ * the same item type, whatever their tags (D74's amendment). Otherwise it
+ * is an error (D74): `doenet-e0093` when a branch lacks it or
+ * `doenet-e0094` when the tags or item types differ. This module mirrors
+ * that rule on the raw DAST the language server has, so autocomplete offers
+ * the names that resolve (leaving out collections of different tags whose
+ * item types it can't read from what is written).
  *
  * The mirror is deliberately conservative: anything the language server
  * cannot decide from the DoenetML as written (a branch written with `copy`
@@ -310,7 +312,7 @@ function declarationsBelow(
  *   (`collectionItemType`, D74's amendment), so that the reference
  *   resolves to the active branch's;
  * - `null` otherwise: a branch lacks it (`doenet-e0093`), the tags differ
- *   (`doenet-e0094`), a branch declares it twice, a child beside the
+ *   or collections' known item types do (`doenet-e0094`), a branch declares it twice, a child beside the
  *   branches declares it (`doenet-w0105` with the branches'), the
  *   container has no branches, or what a branch holds is not read here
  *   and is written with an element named `names[0]`.
