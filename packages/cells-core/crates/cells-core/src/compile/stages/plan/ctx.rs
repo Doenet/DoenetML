@@ -800,7 +800,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The expression `num / den` over two expressions the owned inputs
-    /// hold (a port each, a math cell): a math cell, never lowered.
+    /// hold (a port each, a math cell): a math cell, never lowered; the
+    /// blank while both are (`Post::Fraction`).
     pub(crate) fn inner_quotient(&mut self, num: (Inner, Port), den: (Inner, Port)) -> Source {
         let mut leaf = |(inner, port): (Inner, Port)| {
             let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
@@ -827,7 +828,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let name = |r: RefId| crate::sym::engine::leaf_name(r.get(), false);
         let text = format!("( {} ) / ( {} )", name(ra), name(rb));
         self.p.ar.sym_text.insert(id, SymText::Spelled(text));
-        Source::sym_expr(id, crate::program::Post::None)
+        Source::sym_expr(id, crate::program::Post::Fraction)
     }
 
     // Machinery several components build on.

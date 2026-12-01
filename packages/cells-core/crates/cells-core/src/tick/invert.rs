@@ -456,6 +456,32 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A bound fraction input's box: the value it is bound to
+                // with that part replaced (the blank's parts are blank),
+                // to what it reads; a blank box written blank.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::FractionPart { .. }
+                    ) =>
+                {
+                    let SymKind::FractionPart { den } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let (cur, d) = (self.cells[input.index()], desired[0].unwrap());
+                    let engine = &mut *self.sym.engine;
+                    let blank = |engine: &mut crate::sym::Engine, v: f64| {
+                        if v.is_nan() {
+                            engine.blank()
+                        } else {
+                            Handle::from_value(v)
+                        }
+                    };
+                    let (h, d) = (blank(engine, cur), blank(engine, d));
+                    produced.write(input, engine.with_fraction_part(h, den, d).to_value());
+                    true
+                }
                 // A matrix input's size, read from a value it is bound to
                 // (ADR 0045, ADR 0060): the value resized, written to what
                 // it reads; dropped for a size that is no whole number.

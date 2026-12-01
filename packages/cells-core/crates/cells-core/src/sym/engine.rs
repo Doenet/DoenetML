@@ -741,6 +741,67 @@ impl Engine {
         self.push(Expr::Blank)
     }
 
+    /// The numerator and the denominator of `h` as a fraction input's
+    /// boxes show them, as the current core splits a value: a quotient's
+    /// two operands, a negated quotient's with the sign in the numerator,
+    /// the blank in both for the blank, anything else over 1.
+    fn fraction_parts(&self, h: Handle) -> (Expr, Expr) {
+        match &self.exprs[h.index()] {
+            Expr::Div(a, b) => ((**a).clone(), (**b).clone()),
+            Expr::Neg(x) if matches!(&**x, Expr::Div(..)) => {
+                let Expr::Div(a, b) = &**x else {
+                    unreachable!("matched above")
+                };
+                (Expr::Neg(a.clone()), (**b).clone())
+            }
+            Expr::Blank => (Expr::Blank, Expr::Blank),
+            e => (e.clone(), number(1.0)),
+        }
+    }
+
+    /// The fraction of a numerator and a denominator: their quotient, the
+    /// blank when both are blank.
+    fn fraction_of(&mut self, num: Expr, den: Expr) -> Handle {
+        if matches!((&num, &den), (Expr::Blank, Expr::Blank)) {
+            return self.blank();
+        }
+        self.push(Expr::Div(Box::new(num), Box::new(den)))
+    }
+
+    /// The numerator (or, with `den`, the denominator) of `h`, as a
+    /// fraction input's box shows it ([`Self::fraction_parts`]).
+    pub fn fraction_part(&mut self, h: Handle, den: bool) -> Handle {
+        let (n, d) = self.fraction_parts(h);
+        self.push(if den { d } else { n })
+    }
+
+    /// `h` with its numerator (or, with `den`, its denominator) replaced
+    /// by `d`: the fraction a fraction input bound to `h` writes when a
+    /// student types into that box.
+    pub fn with_fraction_part(&mut self, h: Handle, den: bool, d: Handle) -> Handle {
+        let (n, m) = self.fraction_parts(h);
+        let d = self.exprs[d.index()].clone();
+        if den {
+            self.fraction_of(n, d)
+        } else {
+            self.fraction_of(d, m)
+        }
+    }
+
+    /// `h` as a fraction input's fraction: its numerator over its
+    /// denominator ([`Self::fraction_parts`]), the blank when both are
+    /// blank (`＿/＿` too), as the current core's.
+    pub fn as_fraction(&mut self, h: Handle) -> Handle {
+        if matches!(&self.exprs[h.index()], Expr::Div(..)) {
+            let (n, d) = self.fraction_parts(h);
+            if !matches!((&n, &d), (Expr::Blank, Expr::Blank)) {
+                return h;
+            }
+        }
+        let (n, d) = self.fraction_parts(h);
+        self.fraction_of(n, d)
+    }
+
     /// Whether `h` is or holds the blank expression.
     pub fn is_blank(&self, h: Handle) -> bool {
         has_blank(&self.exprs[h.index()])
