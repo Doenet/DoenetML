@@ -1,4 +1,5 @@
 import BaseComponent from "./BaseComponent";
+import { codedDiagnostic } from "../../utils/diagnostics";
 import me from "math-expressions";
 import {
     convertValueToMathExpression,
@@ -1099,6 +1100,17 @@ export default class ValueListComponent extends BaseComponent {
         } else if (kind === "text") {
             // A text entry's text is its value; its `math` and `number`
             // are the text parsed, as a `<text>` parses it.
+            //
+            // A list shows its entries separated by commas, so an entry
+            // holding a comma reads as several where the list is shown
+            // (`red, green` and `blue` show `red, green, blue`). Until a
+            // separator for such lists is chosen (with `<textInput list>`),
+            // that is an info at the list (`doenet-i0065`), one for each
+            // such entry, decided whenever the entries change: it goes away
+            // once no entry holds a comma. A list shown without commas
+            // (`asList` false) has none, nor does one in a `<setup>`, which
+            // is never shown (a reference to it, which shows it, has its
+            // own); an entry's property (`$l[1].text`) reads these texts.
             stateVariableDefinitions.entryTexts = {
                 forRenderer: true,
                 returnDependencies: () => ({
@@ -1106,10 +1118,61 @@ export default class ValueListComponent extends BaseComponent {
                         dependencyType: "stateVariable",
                         variableName: arrayName,
                     },
+                    asList: {
+                        dependencyType: "stateVariable",
+                        variableName: "asList",
+                    },
+                    writtenAs: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "writtenAs",
+                    },
+                    setupAncestor: {
+                        dependencyType: "ancestor",
+                        componentType: "setup",
+                    },
+                    shadowInfo: {
+                        dependencyType: "shadowInfo",
+                    },
                 }),
-                definition: ({ dependencyValues }) => ({
-                    setValue: { entryTexts: [...dependencyValues.values] },
-                }),
+                definition: ({ dependencyValues }) => {
+                    const entryTexts = [...dependencyValues.values];
+                    // as written: `list` for a `<list>`, `sort` for the
+                    // list form a `<sort>` makes (`_sortList`, as
+                    // `TAGS_OF_LIST_FORMS` in `utils/copy.js` maps it);
+                    // `none` for a list a property makes
+                    // (`$ci.choiceTexts`), whose tag the author did not
+                    // write (DIAG-3)
+                    const component =
+                        dependencyValues.writtenAs ??
+                        (dependencyValues.shadowInfo?.propVariable
+                            ? "none"
+                            : listComponentType.startsWith("_")
+                              ? listComponentType.slice(1, -"List".length)
+                              : listComponentType);
+                    const withComma =
+                        dependencyValues.asList &&
+                        dependencyValues.setupAncestor === null
+                            ? [
+                                  ...new Set(
+                                      entryTexts.filter(
+                                          (text) =>
+                                              typeof text === "string" &&
+                                              text.includes(","),
+                                      ),
+                                  ),
+                              ]
+                            : [];
+                    return {
+                        setValue: { entryTexts },
+                        conditionDiagnostics: withComma.map((entry) =>
+                            codedDiagnostic({
+                                type: "info",
+                                code: "doenet-i0065",
+                                args: { entry, component },
+                            }),
+                        ),
+                    };
+                },
                 inverseDefinition: ({ desiredStateVariableValues }) =>
                     writeEntries(
                         desiredStateVariableValues.entryTexts,

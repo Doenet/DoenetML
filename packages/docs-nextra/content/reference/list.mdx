@@ -111,14 +111,22 @@ A list shows its items with commas between them, except content, which it
 shows one item after another. Every list takes `asList`, to choose otherwise:
 `asList="false"` shows the items one after another with no separator, as a
 `<group>{:dn}` does, and `asList` on a list of inline content, such as
-`<group>{:dn}`s, puts commas between its items.
+`<group>{:dn}`s, puts commas between its items. A text entry holding a comma,
+such as `<text>red, green</text>{:dn}`, is still one entry, but where the list
+shows it beside others it reads as more than one, so it gives an info naming
+the entry, for as long as the text holds a comma.
 
 A list given to a function, as in `$$f($l)`, gives its items as the
 function's arguments, as `<evaluate function="$f" input="$l"/>{:dn}` does: for
 `<list name="l">2 5</list>{:dn}`, `$$f($l)` is `$$f(2, 5)`. So does a
 property holding several values: `$$f($P.xs)` is `$$f(2, 5)` for a point
 `(2, 5)`. An entry (`$$f($l[1])`) is one argument, and a math is one value, so
-a `<math>{:dn}` holding a list is one argument too.
+a `<math>{:dn}` holding a list is one argument too. A list whose items aren't
+values a function takes, such as `<circle>{:dn}`s or `<p>{:dn}`s, gives a blank
+in its place, with a warning; a list of objects that stand in as maths, such as
+`<atom>{:dn}`s or `<point>{:dn}`s, gives their maths. A `<conditionalContent>{:dn}`
+stands for what it shows: `$$f($cc)` gives the items of a list shown, one
+value as one argument, and no arguments while nothing is shown.
 
 A list in brackets in a `<math>{:dn}` is its items written there:
 `<math>($l)</math>{:dn}` is a tuple of the items, `[$l]` an array and `{$l}`
