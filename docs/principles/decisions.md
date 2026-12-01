@@ -4079,7 +4079,7 @@ exactly, `w0197` for another letter case): `<list type="atom"/>` is a list of at
 type, with the tags built on it, D46 part 2); a content tag (`type="p"`) means content, which is
 one type. A tag that is neither (`type="group"`, an input, a composite) is `e0099`. Issue: #2720.
 
-## D84. An answer's responses are a record, reached by name (proposed, November 2026)
+## D84. An answer's responses are a record, reached by name (decided, December 2026)
 
 **Why.** `currentResponses` and `submittedResponses` are a positionally typed array today: each
 response has its own type (TYPE-2), with positional properties (`submittedResponse2`), so
@@ -4087,7 +4087,7 @@ response has its own type (TYPE-2), with positional properties (`submittedRespon
 can't fix. A collection with items of different types is not a list (COLL-4, D46 part 1 item
 16); reached by name, it is a group of several (D46 part 2).
 
-**Proposed** (revised December 2026 with the user's review):
+**Decided** (revised December 2026 on review):
 1. `currentResponses` and `submittedResponses` (they work alike) are a record of the responses.
    A field is reached by **the path that reaches the response's source**, resolved as a
    reference would be (NAME): `$a.submittedResponses.mi` for `<mathInput name="mi">` or `$mi` in
