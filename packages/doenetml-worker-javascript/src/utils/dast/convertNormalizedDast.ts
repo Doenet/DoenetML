@@ -103,9 +103,9 @@ import {
  * cannot be matched up, is returned unchanged.
  *
  * The path's closing parenthesis is found from the end, because an index can
- * hold an unmatched parenthesis (`$(f[)])`). A plain reference ends with it,
- * `{…}` included (`$(f{simplify})`); a function reference ends with it or with
- * its arguments, which are stepped over (`$$(f)((x), 3)`).
+ * hold an unmatched parenthesis (`$(f[)])`). A plain reference ends with it; a
+ * function reference ends with it or with its arguments, which are stepped over
+ * (`$$(f)((x), 3)`).
  */
 function withoutPathParentheses(reference: string): string {
     const dollars = /^\$\$?(?=\()/.exec(reference)?.[0];

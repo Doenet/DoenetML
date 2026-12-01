@@ -1683,7 +1683,7 @@ describe("Boolean tag tests @group1", async () => {
       <math>-5e^(-t)</math> = <math simplify>-5e^(-t)</math>
     </boolean>
     <boolean simplifyOnCompare symbolicEquality name="b2">
-      <math name="orig">-5e^(-t)</math> = $orig.value{simplify}
+      <math name="orig">-5e^(-t)</math> = <math extend="$orig.value" simplify />
     </boolean>
     `,
         });
