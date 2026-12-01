@@ -552,6 +552,58 @@ describe("A size it can't read as written @group4", () => {
         }
     });
 
+    it("a width from a reference it can't read, in or on an <sbsGroup>, is as if not written", async () => {
+        // a side by side in a group takes the group's widths, and a group
+        // shares out the width, as when the same width is written out
+        const doenetML = `<mathInput name="mi" prefill="-20"/>
+<sbsGroup widths="30% 60%">
+<sideBySide name="s0"><p>a</p><p>b</p></sideBySide>
+<sideBySide name="sW" width="-20%"><p>a</p><p>b</p></sideBySide>
+<sideBySide name="sR" width="$mi %"><p>a</p><p>b</p></sideBySide>
+</sbsGroup>
+<sbsGroup name="g0"><sideBySide name="g0s"><p>a</p><p>b</p></sideBySide></sbsGroup>
+<sbsGroup name="gW" width="-20%"><sideBySide name="gWs"><p>a</p><p>b</p></sideBySide></sbsGroup>
+<sbsGroup name="gR" width="$mi %"><sideBySide name="gRs"><p>a</p><p>b</p></sideBySide></sbsGroup>`;
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        async function layouts() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const layout: Record<string, any> = {};
+            for (const name of ["s0", "sW", "sR", "g0s", "gWs", "gRs"]) {
+                const { widths, margins } =
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                layout[name] = { widths, margins };
+            }
+            return layout;
+        }
+        let layout = await layouts();
+        expect(layout.s0.widths).eqls([30, 60]);
+        expect(layout.sW).eqls(layout.s0);
+        expect(layout.sR).eqls(layout.s0);
+        expect(layout.g0s.widths).eqls([50, 50]);
+        expect(layout.gWs).eqls(layout.g0s);
+        expect(layout.gRs).eqls(layout.g0s);
+        expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls([
+            "doenet-w0218",
+            "doenet-w0218",
+        ]);
+
+        // read once it can be read
+        await updateMathInputValue({
+            latex: "40",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        layout = await layouts();
+        expect(layout.sR.widths).eqls([40, 40]);
+        expect(layout.gRs.widths).eqls([40, 40]);
+    });
+
     it("the percentage an em is read as is written as a person would write it", async () => {
         // 0.29 × 100 is 28.999999999999996 in floating point
         const { warnings } = await load(`<codeEditor width="0.29em"/>`);
