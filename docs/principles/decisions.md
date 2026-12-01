@@ -3036,6 +3036,14 @@ and that `<list>` would be content, not a collection.
     empty can depend on a value (`<sequence length="$n">`), so letting emptiness decide the type
     would make a type error appear and vanish. Actions that add items (#2690) also need the type
     of an empty list.
+    **Proposed amendment (December 2026, #2735):** a `<list>` with no `type` and no content
+    written, written directly as an item of a `<list>` or typed list, takes that list's type
+    (through nested such lists; math when every list in the chain is so). So
+    `<list name="l">$a $b <list name="l2"/></list>` of texts makes `l2` a text list, as D85's
+    append idiom needs. It is still decided at load from what is written, so it never flips. Not
+    through a reference (a type belongs to the definition, TYPE-1), not for a list with content,
+    and not in other surroundings (an operator, a `<math>`, a `<sort>`, a `for`). Leaving `type`
+    out then means the enclosing list's type, else math; a written `type` always wins.
 
 Implementation: stage 1 **done by #2708** (PR 69, with #2697 and #2699 items 3–4; dot plots +1.7–1.9%
 against the count before #2696). Also from its review: `asList` on every list (default by kind),
