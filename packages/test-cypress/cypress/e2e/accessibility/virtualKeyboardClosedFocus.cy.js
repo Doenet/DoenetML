@@ -90,5 +90,26 @@ describe(
                 ).to.equal(1);
             });
         });
+
+        it("closing the tray from its Close button hands focus to the tab that reopens it", () => {
+            cy.get(".open-keyboard-button").click();
+            cy.get("#virtual-keyboard-tray").should("have.class", "open");
+            cy.get(".close-keyboard-button").focus();
+            cy.press(Cypress.Keyboard.Keys.SPACE);
+            cy.get("#virtual-keyboard-tray").should("not.have.class", "open");
+            // Without the hand-off the focus sits on a control of the now
+            // inert container until the browser drops it to the page body.
+            cy.focused().should("have.class", "open-keyboard-button");
+            cy.press(TAB);
+            cy.document().then((doc) => {
+                const container = doc.querySelector(
+                    "#virtual-keyboard-tray .keyboard-container",
+                );
+                expect(
+                    container?.contains(doc.activeElement) ?? false,
+                    "the next Tab does not enter the closed tray",
+                ).to.equal(false);
+            });
+        });
     },
 );

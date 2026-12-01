@@ -99,6 +99,7 @@ export function KeyboardTray({
     const closeLabel = t("keyboard-close", undefined, "Close Keyboard");
 
     const containerRef = React.useRef<HTMLDivElement>(null);
+    const toggleRef = React.useRef<HTMLButtonElement>(null);
 
     /*
      * Open onto the top of the keyboard. The container below is a scroll port
@@ -142,6 +143,7 @@ export function KeyboardTray({
         >
             <button
                 className="open-keyboard-button"
+                ref={toggleRef}
                 onClick={() => onOpenChange(!open)}
                 title={open ? closeLabel : openLabel}
                 aria-label={open ? closeLabel : openLabel}
@@ -162,7 +164,26 @@ export function KeyboardTray({
             >
                 <button
                     className="close-keyboard-button"
-                    onClick={() => onOpenChange(false)}
+                    onClick={() => {
+                        // Closing makes this container inert, and a browser
+                        // drops focus held inside an inert subtree to the
+                        // page body without a `focusout`, so a math input
+                        // that handed its caret to the tray would never
+                        // learn that focus had left it. When the focus is in
+                        // here (the reader pressed Close from the keyboard),
+                        // hand it to the open/close tab instead, which stays
+                        // reachable. A pointer press never moves focus here
+                        // (see the root's `onPointerDown`), so that case is
+                        // left alone.
+                        if (
+                            containerRef.current?.contains(
+                                document.activeElement,
+                            )
+                        ) {
+                            toggleRef.current?.focus();
+                        }
+                        onOpenChange(false);
+                    }}
                     title={closeLabel}
                     aria-label={closeLabel}
                 >
