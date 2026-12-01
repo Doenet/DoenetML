@@ -3605,12 +3605,28 @@ describe("Math tag tests @group3", async () => {
         ).eq("f(a, b, c)");
     });
 
-    it("aslist inside math, sequence", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-  
-  <sequence name="seq" to="4" />
+    // A list in a math outside brackets is a type mismatch, a blank with
+    // `doenet-w0203`, whatever its `asList` (D81 item 5, PR F decisions of
+    // #2509): `asList="false"` shows the items without commas, but they are
+    // still several values, not a product. In brackets, and as a function's
+    // arguments, a list is its items (D82).
+    async function listsInMath(doenetML: string) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const tree = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value
+                .tree;
+        const mismatches = core.core!.diagnostics.filter(
+            (diagnostic: any) => diagnostic.code === "doenet-w0203",
+        ).length;
+        return { tree, mismatches };
+    }
 
+    it("aslist inside math, sequence", async () => {
+        const { tree, mismatches } = await listsInMath(`
+  <sequence name="seq" to="4" />
 
   <math name="list" simplify>$seq</math>
   <math name="nolist" simplify><sequence extend="$seq" asList="false" /></math>
@@ -3622,67 +3638,31 @@ describe("Math tag tests @group3", async () => {
   <math name="appendNoList" simplify><sequence extend="$seq" asList="false" />, sin(x)</math>
   <math name="functionOfList" simplify>sum($seq)</math>
   <math name="functionNoList" simplify>sum(<sequence extend="$seq" asList="false" />)</math>
-  
-  `,
-        });
+  `);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("list")].stateValues.value
-                .tree,
-        ).eqls(["list", 1, 2, 3, 4]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist")].stateValues
-                .value.tree,
-        ).eq(24);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tuple")].stateValues
-                .value.tree,
-        ).eqls(["tuple", 1, 2, 3, 4]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist2")].stateValues
-                .value.tree,
-        ).eq(24);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleTuple")]
-                .stateValues.value.tree,
-        ).eqls(["tuple", 2, 4, 6, 8]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleNoList")]
-                .stateValues.value.tree,
-        ).eq(48);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("appendToList")]
-                .stateValues.value.tree,
-        ).eqls(["list", 1, 2, 3, 4, ["apply", "sin", "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("appendNoList")]
-                .stateValues.value.tree,
-        ).eqls(["list", 24, ["apply", "sin", "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("functionOfList")]
-                .stateValues.value.tree,
-        ).eq(10);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("functionNoList")]
-                .stateValues.value.tree,
-        ).eq(24);
+        expect(await tree("list")).eq("＿");
+        expect(await tree("nolist")).eq("＿");
+        expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
+        expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
+        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+        expect(await tree("appendToList")).eqls([
+            "list",
+            "＿",
+            ["apply", "sin", "x"],
+        ]);
+        expect(await tree("appendNoList")).eqls([
+            "list",
+            "＿",
+            ["apply", "sin", "x"],
+        ]);
+        expect(await tree("functionOfList")).eq(10);
+        expect(await tree("functionNoList")).eq(10);
+        expect(mismatches).eq(6);
     });
 
     it("aslist inside math, repeat", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-  
+        const { tree, mismatches } = await listsInMath(`
   <repeat name="repeat" valueName="v" for="1 2 3">
 
       <number>$v^2</number>
@@ -3697,41 +3677,25 @@ describe("Math tag tests @group3", async () => {
   <math name="nolist2" simplify>(<repeat extend="$repeat" asList="false" />)</math>
   <math name="doubleTuple" simplify>2$repeat</math>
   <math name="doubleNoList" simplify>2<repeat extend="$repeat" asList="false" /></math>
-  
-  `,
-        });
+  `);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("list")].stateValues.value
-                .tree,
-        ).eqls(["list", "x", ["*", 4, "x"], ["*", 9, "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist")].stateValues
-                .value.tree,
-        ).eqls(["*", 36, ["^", "x", 3]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tuple")].stateValues
-                .value.tree,
-        ).eqls(["tuple", "x", ["*", 4, "x"], ["*", 9, "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist2")].stateValues
-                .value.tree,
-        ).eqls(["*", 36, ["^", "x", 3]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleTuple")]
-                .stateValues.value.tree,
-        ).eqls(["tuple", ["*", 2, "x"], ["*", 8, "x"], ["*", 18, "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleNoList")]
-                .stateValues.value.tree,
-        ).eqls(["*", 72, ["^", "x", 3]]);
+        expect(await tree("list")).eq("＿");
+        expect(await tree("nolist")).eq("＿");
+        expect(await tree("tuple")).eqls([
+            "tuple",
+            "x",
+            ["*", 4, "x"],
+            ["*", 9, "x"],
+        ]);
+        expect(await tree("nolist2")).eqls([
+            "tuple",
+            "x",
+            ["*", 4, "x"],
+            ["*", 9, "x"],
+        ]);
+        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+        expect(mismatches).eq(4);
     });
 
     it("math inherits unordered of children", async () => {

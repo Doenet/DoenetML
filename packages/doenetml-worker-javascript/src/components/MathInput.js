@@ -65,6 +65,11 @@ export default class MathInput extends Input {
     // An index selects the entries of the value, as for a `<math>` (D27).
     static variableForIndexAsProp = VALUE_ENTRIES;
 
+    // A math is one value (D81), so a comma outside brackets is invalid
+    // input: what is entered is refused, with an info. A `<mathInput list>`
+    // (`MathListInput`) takes a list.
+    static acceptsList = false;
+
     // A math input changes width *and* height on nearly every keystroke, while
     // the caret is inside it, so unlike the other inputs its box cannot simply
     // be measured once. The renderer re-typesets around it as it grows, keeping
@@ -176,6 +181,15 @@ export default class MathInput extends Input {
             createComponentOfType: "math",
             description: "Two-way binding target for the input's value.",
         };
+        // Literal, decided when the document loads (TYPE-1): a
+        // `<mathInput list>` is made a `MathListInput`
+        // (`utils/dast/listInputsAtLoad.ts`). A reference there is
+        // `doenet-e0090`.
+        attributes.list = {
+            createPrimitiveOfType: "boolean",
+            description:
+                "Whether the input takes a list: items separated by commas. Its value is then a list of maths, so `$mi[2]` is an item and `$mi.numItems` counts them.",
+        };
         attributes.unionFromU = {
             description: 'Whether "U" between sets is parsed as union.',
             createComponentOfType: "boolean",
@@ -275,6 +289,10 @@ export default class MathInput extends Input {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // what the reader enters is refused if it is a list and this input
+        // takes one value
+        const rejectList = !this.acceptsList;
 
         Object.assign(
             stateVariableDefinitions,
@@ -544,6 +562,7 @@ export default class MathInput extends Input {
                                     } else {
                                         return calculateMathExpressionFromLatex(
                                             {
+                                                rejectList,
                                                 latex: dependencyValues.prefillLatex,
                                                 unionFromU:
                                                     dependencyValues.unionFromU,
@@ -1104,6 +1123,7 @@ export default class MathInput extends Input {
                     let removeStrings = await stateValues.removeStrings;
 
                     let currentMath = calculateMathExpressionFromLatex({
+                        rejectList,
                         latex: currentValue,
                         unionFromU,
                         functionSymbols,
@@ -1112,6 +1132,7 @@ export default class MathInput extends Input {
                         removeStrings,
                     }).expression;
                     let desiredMath = calculateMathExpressionFromLatex({
+                        rejectList,
                         latex: desiredValue,
                         unionFromU,
                         functionSymbols,
@@ -1152,6 +1173,7 @@ export default class MathInput extends Input {
                     let removeStrings = await stateValues.removeStrings;
 
                     let currentMath = calculateMathExpressionFromLatex({
+                        rejectList,
                         latex: essentialValues.rawRendererValue,
                         unionFromU,
                         functionSymbols,
@@ -1244,35 +1266,54 @@ export default class MathInput extends Input {
             }),
             definition: function ({ dependencyValues }) {
                 let errorMessage = null;
+                const raw = dependencyValues.rawRendererValue;
+                const placeholder = "\uFF3F";
+                // what the reader entered could not be made a math
+                const refused =
+                    raw !== null &&
+                    raw !== "" &&
+                    dependencyValues.immediateValue?.tree === placeholder;
+                let parsed;
+                const parse = () =>
+                    (parsed ??= calculateMathExpressionFromLatex({
+                        rejectList,
+                        latex: raw,
+                        unionFromU: dependencyValues.unionFromU,
+                        functionSymbols: dependencyValues.functionSymbols,
+                        splitSymbols: dependencyValues.splitSymbols,
+                        parseScientificNotation:
+                            dependencyValues.parseScientificNotation,
+                        removeStrings: dependencyValues.removeStrings,
+                    }));
 
-                if (
-                    dependencyValues.showPreview &&
-                    dependencyValues.rawRendererValue !== null &&
-                    dependencyValues.rawRendererValue !== ""
-                ) {
-                    const placeholder = "\uFF3F";
-
-                    if (dependencyValues.immediateValue?.tree === placeholder) {
-                        // if we have a raw renderer value and immediate value is the placeholder,
-                        // then we have latex that we could not parse.
-                        // Show the error message from parsing in the preview instead of the placeholder.
-
-                        errorMessage = calculateMathExpressionFromLatex({
-                            latex: dependencyValues.rawRendererValue,
-                            unionFromU: dependencyValues.unionFromU,
-                            functionSymbols: dependencyValues.functionSymbols,
-                            splitSymbols: dependencyValues.splitSymbols,
-                            parseScientificNotation:
-                                dependencyValues.parseScientificNotation,
-                            removeStrings: dependencyValues.removeStrings,
-                        }).errorMessage;
-                    }
+                if (dependencyValues.showPreview && refused) {
+                    // if we have a raw renderer value and immediate value is the placeholder,
+                    // then we have latex that we could not parse.
+                    // Show the error message from parsing in the preview instead of the placeholder.
+                    errorMessage = parse().errorMessage;
                 }
+
+                // A list entered where one value is taken is refused, with
+                // an info while it is what is entered (D81 item 3): a math
+                // is one value, and `<mathInput list>` takes a list.
+                const conditionDiagnostics =
+                    rejectList &&
+                    refused &&
+                    raw.includes(",") &&
+                    parse().enteredList
+                        ? [
+                              codedDiagnostic({
+                                  type: "info",
+                                  code: "doenet-i0066",
+                              }),
+                          ]
+                        : [];
 
                 return {
                     setValue: {
                         errorMessageRawRenderer: errorMessage,
                     },
+                    conditionDiagnostics,
                 };
             },
         };
@@ -1461,6 +1502,12 @@ export default class MathInput extends Input {
     ];
 }
 
+/**
+ * The math `latex` is, as a math input reads it, and the error that made it
+ * a blank, if any. With `rejectList`, a list (a comma outside brackets) is
+ * refused, a blank, as a math is one value (D81 item 3): `enteredList` says
+ * so.
+ */
 function calculateMathExpressionFromLatex({
     latex,
     unionFromU,
@@ -1468,6 +1515,7 @@ function calculateMathExpressionFromLatex({
     splitSymbols,
     parseScientificNotation,
     removeStrings,
+    rejectList = false,
 }) {
     let expression;
 
@@ -1504,5 +1552,16 @@ function calculateMathExpressionFromLatex({
             errorMessage = e.message;
         }
     }
-    return { expression, errorMessage };
+    let enteredList = false;
+    if (
+        rejectList &&
+        Array.isArray(expression.tree) &&
+        expression.tree[0] === "list"
+    ) {
+        enteredList = true;
+        expression = me.fromAst("\uFF3F");
+        errorMessage =
+            "A comma outside brackets separates the items of a list, and this input takes one value.";
+    }
+    return { expression, errorMessage, enteredList };
 }

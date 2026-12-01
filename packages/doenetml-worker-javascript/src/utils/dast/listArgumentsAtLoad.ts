@@ -290,6 +290,19 @@ export function listReferenceReader({
         }
         const path: any[] = ref.unresolvedPath ?? [];
         if (path.length === 0) {
+            // an input whose value is a list (`<mathInput list>`, REF-1a)
+            const referentType = referents.referentType(ref.nodeIdx);
+            if (
+                referentType !== undefined &&
+                (
+                    componentInfoObjects.allComponentClasses as Record<
+                        string,
+                        any
+                    >
+                )[referentType]?.implicitValueIsList
+            ) {
+                return true;
+            }
             return (
                 collectionTagAsWritten(
                     copy,

@@ -103,6 +103,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-i0063": "list-math-tuples-in-graph",
     "doenet-i0064": "list-in-brackets-empty",
     "doenet-i0065": "list-text-entry-holds-comma",
+    "doenet-i0066": "math-input-entered-list",
 
     "doenet-w0001": "line-points-undetermined-dimensions",
     "doenet-w0002": "line-points-too-few-dimensions",

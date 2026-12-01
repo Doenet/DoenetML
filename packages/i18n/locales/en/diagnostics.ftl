@@ -1417,6 +1417,13 @@ list-text-entry-holds-comma = The entry `{ $entry }` of { $component ->
        *[other] this `<{ $component }>`
     } holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
 
+# An info (D81 item 3): a math is one value, so a `<mathInput>` refuses what
+# the reader entered when it is a list, items separated by a comma outside
+# brackets (`1, 2`), as invalid input. It is an info while that is what is
+# entered. `<mathInput list>` takes a list; `<mathInput>` and `list` are
+# DoenetML, which stays in English.
+math-input-entered-list = What was entered in this `<mathInput>` is a list, items separated by a comma outside brackets, and a `<mathInput>` takes one value, so it is refused. To take a list, write `<mathInput list>`; for one value made of several, such as a point, the reader writes it in brackets, `(1, 2)`.
+
 # An editor hint, not a run-time diagnostic: in a list separated by spaces
 # (`<mathList>`, `<textList>` and the other list tags), a reference written
 # with no space beside other text or another reference is part of the one

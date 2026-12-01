@@ -70,6 +70,7 @@ import {
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
 import { checkListsInMathAtLoad } from "./listsInMathAtLoad";
+import { convertListInputsAtLoad } from "./listInputsAtLoad";
 import {
     markPropertyTypesAtLoad,
     referencesToUndecidedTypes,
@@ -963,6 +964,15 @@ export async function normalizedDastToSerializedComponents(
             componentInfoObjects,
         }),
     );
+
+    // `list` on a `<mathInput>` is literal, decided now (TYPE-1): a
+    // `<mathInput list>` is made the input whose value is a list, before
+    // anything reads its type (after the inputs written where they aren't
+    // shown, whose error names the tag written).
+    convertListInputsAtLoad({
+        serializedComponents: expandedRoot,
+        componentInfoObjects,
+    });
 
     // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
     // it is made the typed list of that type, before anything reads it: the

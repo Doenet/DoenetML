@@ -72,6 +72,7 @@ import Answer from "./components/Answer";
 import Award from "./components/Award";
 import When from "./components/When";
 import MathInput from "./components/MathInput";
+import MathListInput from "./components/MathListInput";
 import TextInput from "./components/TextInput";
 import BooleanInput from "./components/BooleanInput";
 import ChoiceInput from "./components/ChoiceInput";
@@ -293,6 +294,7 @@ const componentTypeArray = [
     Award,
     When,
     MathInput,
+    MathListInput,
     TextInput,
     BooleanInput,
     ChoiceInput,

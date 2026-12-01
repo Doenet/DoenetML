@@ -141,6 +141,19 @@ export function checkListsInMathAtLoad({
             return false;
         }
         if (child.componentType === "_copy") {
+            // what an index reaches (an entry, `$l[1]`, or a row of a
+            // matrix, `$m.matrix[1]`) is not judged here: a row is the
+            // entries of one value (D80), not a list
+            const ref: any = child.extending
+                ? unwrapSource(child.extending as any)
+                : undefined;
+            if (
+                (ref?.unresolvedPath ?? []).some(
+                    (part: any) => (part.index?.length ?? 0) > 0,
+                )
+            ) {
+                return false;
+            }
             const literal = textOf(child.attributes?._createComponentOfType);
             // a bare reference, or one written as a tag (`<sequence
             // extend="$s"/>`), which is a collection as its tag says
@@ -173,6 +186,13 @@ export function checkListsInMathAtLoad({
                     ...piecesOf(child, latex).map((piece) => ({ piece })),
                 );
             }
+        }
+        // a math the sugar made of what is written between the brackets
+        // and commas of a point's or vector's coordinates
+        // (`<point>($l, 7)</point>`) is written in brackets
+        if (math.doenetAttributes?.writtenInBrackets) {
+            pieces.unshift({ piece: "(" });
+            pieces.push({ piece: ")" });
         }
         const listsOutside: SerializedComponent[] = [];
         let depth = 0;

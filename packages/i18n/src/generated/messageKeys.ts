@@ -514,6 +514,7 @@ export type MessageKey =
     | "input-written-where-not-shown"
     | "list-in-brackets-empty"
     | "list-text-entry-holds-comma"
+    | "math-input-entered-list"
     | "list-reference-joins-entry"
     | "extend-attribute-changes-content"
     | "extend-children-change-content"
@@ -1258,6 +1259,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "input-written-where-not-shown",
     "list-in-brackets-empty",
     "list-text-entry-holds-comma",
+    "math-input-entered-list",
     "list-reference-joins-entry",
     "extend-attribute-changes-content",
     "extend-children-change-content",

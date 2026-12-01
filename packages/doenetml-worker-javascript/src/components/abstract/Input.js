@@ -974,7 +974,9 @@ export default class Input extends InlineComponent {
                                   level: 1,
                                   code: "doenet-a0003",
                                   args: {
-                                      component: componentClass.componentType,
+                                      component:
+                                          componentClass.componentTypeAsWritten ??
+                                          componentClass.componentType,
                                   },
                               }),
                     );
