@@ -3036,7 +3036,7 @@ and that `<list>` would be content, not a collection.
     empty can depend on a value (`<sequence length="$n">`), so letting emptiness decide the type
     would make a type error appear and vanish. Actions that add items (#2690) also need the type
     of an empty list.
-    **Proposed amendment (December 2026, #2735):** a `<list>` with no `type` and no content
+    **Amendment (decided December 2026, #2735):** a `<list>` with no `type` and no content
     written, written directly as an item of a `<list>` or typed list, takes that list's type
     (through nested such lists; math when every list in the chain is so). So
     `<list name="l">$a $b <list name="l2"/></list>` of texts makes `l2` a text list, as D85's
@@ -4076,7 +4076,11 @@ rules on #2457.
 ## D82. Brackets around a list (decided, November 2026, on review of #2708)
 
 `<math>($l)</math>` is a tuple of the list's items, `[$l]` an array, `{$l}` a set; `($l, 7)` and
-`{$l, 7}` append. A list in brackets is its items written there.
+`{$l, 7}` append. A list in brackets is its items written there. **Angle brackets too**
+(decided December 2026, found by #2733): `⟨$l⟩`, `\langle $l \rangle` and
+`\left\langle $l \right\rangle` are a vector of the items (math-expressions' `altvector`), and
+follow the round brackets' rules below: `⟨$l⟩` of one item is the item, of none `＿` with the
+info, and `⟨$l, 7⟩` of none is `7`, as `⟨7⟩` written out is.
 - **An empty list contributes no items:** `($l)` and `[$l]` are `＿` (there is no empty tuple),
   with an info that the list is empty; `{$l}` is `{}`; `($l, 7)` is `7` (`(7)` only groups one
   value); `{$l, 7}` is `{7}`.
@@ -4086,7 +4090,7 @@ rules on #2457.
   question about math sets, not about lists.
 
 Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. Leftovers in
-#2722 (a written `{}`, `\left\{ \right\}`, a 3-endpoint interval).
+#2722 (a written `{}`, `\left\{ \right\}`, a 3-endpoint interval, and angle brackets).
 
 ## D83. `type` on a `<list>` takes any tag name (proposed, November 2026)
 
