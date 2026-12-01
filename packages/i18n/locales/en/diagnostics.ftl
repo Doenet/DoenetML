@@ -1331,8 +1331,9 @@ list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so 
 # operator such as `tally`, `math`, `text`, `point`, a `row` of a `matrix`,
 # …); or of a `<label>`, `<title>` or `<shortDescription>` ($reason is
 # `names`), which names something in a few words, so an input in it has no
-# meaning; or of a `<choice>` ($reason is `choice`), which is clicked as a
-# whole ($reason is `notShown` otherwise); alone or as the one component
+# meaning; or of a `<choice>` of an inline `<choiceInput>` ($reason is
+# `choice`), shown as text in its menu, so it can't show an input ($reason
+# is `notShown` otherwise); alone or as the one component
 # of a `<group>`, an iteration, an option or a case there (COLL-3). An input
 # is a thing shown where it is written, not a value; a reference to it (`$x`)
 # is its value (REF-1a, D46). The message suggests writing the input outside
@@ -1340,7 +1341,7 @@ list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so 
 # DoenetML, which stays in English.
 input-written-where-not-shown = This `<{ $input }>` is an input, which is shown where it is written, but the `<{ $tag }>` it is written in { $reason ->
         [names] names something in a few words, so an input in it has no meaning
-        [choice] is clicked as a whole, so it can't hold an input
+        [choice] is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input
        *[other] doesn't show its children
     }. Write the `<{ $input }>` outside the `<{ $tag }>` with a name, such as `<{ $input } name="x"/>`, and put `$x`, its value, in the `<{ $tag }>`.
 
