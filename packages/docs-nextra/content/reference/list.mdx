@@ -45,7 +45,11 @@ row of a `<matrix>{:dn}`, and also a `<label>{:dn}`, `<title>{:dn}`,
 `<group>{:dn}` of several components or a `<p>{:dn}` in a list may hold an
 input; an input written as an item may not. A tag that shows its children,
 such as a `<p>{:dn}`, may hold an input, and so may a `<setup>{:dn}`, where
-`$s` is its value and `<slider extend="$s"/>{:dn}` shows it.
+`$s` is its value and `<slider extend="$s"/>{:dn}` shows it. A `copy` pastes
+its source as if written there, so `<group copy="$g"/>{:dn}` of a
+`<group>{:dn}` holding only an input is the same error in a list, as is one
+holding an input anywhere in a tag that doesn't show its children; a reference,
+`$g` or `<group extend="$g"/>{:dn}`, is the input's value there.
 
 When the type of an item can't be read when the document loads, the list is a
 list of maths too, with a warning. The item may be a reference, such as a

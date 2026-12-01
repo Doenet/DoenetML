@@ -29,13 +29,6 @@ export type MacroTail = {
     index: PropIndex[];
     /** Further path parts, as in `$a[<n/>].x`. */
     parts: SimplePathPart[];
-    /**
-     * Where a `{…}` block would start — the end of what a *function* reference
-     * could claim, since its grammar has no `PropAttrs`.
-     */
-    attrsOffset: number;
-    /** A `{…}` block, which v0.7 parses and then ignores. */
-    attrs: PropAttrs | null;
     /** Everything the rule could not claim. Equal to the input when it claimed nothing. */
     remainder: string;
 };
@@ -78,7 +71,8 @@ export type Macro =
 export type SimpleAddressMacro = {
     type: "macro";
     path: SimplePath;
-    attributes: PropAttrs;
+    /** Always empty: a v0.7 reference takes no `{…}` block. */
+    attributes: Record<string, never>;
 } & {
     position?: {
         start: { offset: number; line: number; column: number };
@@ -88,7 +82,8 @@ export type SimpleAddressMacro = {
 export type FullAddressMacro = {
     type: "macro";
     path: Path;
-    attributes: PropAttrs;
+    /** Always empty: a v0.7 reference takes no `{…}` block. */
+    attributes: Record<string, never>;
 } & {
     position?: {
         start: { offset: number; line: number; column: number };
@@ -131,7 +126,6 @@ export type BalancedParenTextNoComma =
             )[])[]
     | [EmptyString];
 export type BalancedParenText = (Macro | FunctionMacro | Text)[];
-export type PropAttrs = { [k: string]: Attr };
 export type PropIndex = {
     type: "index";
     value: (FunctionMacro | Macro | TextWithoutClosingSquareBrace)[];
@@ -141,23 +135,6 @@ export type PropIndex = {
         end: { offset: number; line: number; column: number };
     };
 };
-export type Attr =
-    | ({ type: "attribute"; name: AttrName; children: AttrValue } & {
-          position: {
-              start: { offset: number; line: number; column: number };
-              end: { offset: number; line: number; column: number };
-          };
-      })
-    | ({ type: "attribute"; name: AttrName; children: [] } & {
-          position: {
-              start: { offset: number; line: number; column: number };
-              end: { offset: number; line: number; column: number };
-          };
-      });
-export type AttrName = string;
-export type AttrValue =
-    | (Macro | FunctionMacro | TextWithoutDoubleQuote)[]
-    | (Macro | FunctionMacro | TextWithoutQuote)[];
 export type Text = { type: "text"; value: string } & {
     position: {
         start: { offset: number; line: number; column: number };
@@ -194,19 +171,7 @@ export type TextWithoutParen = { type: "text"; value: string } & {
         end: { offset: number; line: number; column: number };
     };
 };
-export type TextWithoutQuote = { type: "text"; value: string } & {
-    position: {
-        start: { offset: number; line: number; column: number };
-        end: { offset: number; line: number; column: number };
-    };
-};
 export type TextWithoutClosingSquareBrace = { type: "text"; value: string } & {
-    position: {
-        start: { offset: number; line: number; column: number };
-        end: { offset: number; line: number; column: number };
-    };
-};
-export type TextWithoutDoubleQuote = { type: "text"; value: string } & {
     position: {
         start: { offset: number; line: number; column: number };
         end: { offset: number; line: number; column: number };
