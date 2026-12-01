@@ -4149,5 +4149,11 @@ Issue: #2721.
    `<mathInput list>$l</mathInput>` does what `<updateValue target="$l">` does with what was
    typed, so items 2–3 decide whether its count can change (#2733).
 
-Implementation: PR 73 (#2689); #2733 (PR 81) for the input.
+6. **An object's dimension is not changed from the inverse direction** (decided December 2026,
+   option (b)): an edit giving a point, vector or other graphical object another dimension
+   snaps back. A list's count is how much it holds; an object's dimension is the space it lives
+   in. The forward direction still changes it. An edit applies or snaps back, never half: today
+   a point keeps the first coordinates and drops the rest (#2734).
+
+Implementation: PR 73 (#2689); #2733 (PR 81) for the input; #2734 for item 6.
 
