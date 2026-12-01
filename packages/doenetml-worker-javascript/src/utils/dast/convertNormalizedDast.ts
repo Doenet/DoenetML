@@ -69,6 +69,7 @@ import {
 } from "./reorderedItemsAtLoad";
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
+import { checkListsInMathAtLoad } from "./listsInMathAtLoad";
 import {
     markPropertyTypesAtLoad,
     referencesToUndecidedTypes,
@@ -1334,6 +1335,21 @@ export async function normalizedDastToSerializedComponents(
     });
     diagnostics.push(...booleanNumberMix.diagnostics);
     nComponents = booleanNumberMix.nComponents;
+
+    // A math is one value (D81), so a list in a `<math>` outside brackets
+    // (`<math>$l + 1</math>`, a bare `<math>$l</math>`) is a type mismatch:
+    // a warning at load and a blank in its place (D47, D81 item 5). After
+    // the boolean check, which leaves a list of booleans its blank, and
+    // before the list forms and value references, while each reference is
+    // still a `_copy`.
+    const listsInMath = checkListsInMathAtLoad({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+        sources: normalized_root.sources,
+        nComponents,
+    });
+    diagnostics.push(...listsInMath.diagnostics);
+    nComponents = listsInMath.nComponents;
 
     // After sugar, which splits the text of a `<sort>` or `<shuffle>` into
     // the values it reads, and before the value references, so that a

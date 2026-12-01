@@ -1196,6 +1196,13 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   item of several components, as a `<group>` of several or an iteration of
 #   a `<repeat>` holding several, which no property or index after `$l[1]`
 #   reaches into). The argument is a blank.
+# - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
+#   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
+#   $source as written, `$l`) or a tag written there ($form `tag`, $source
+#   the tag, `<sequence>`). A math is one value (D81); in brackets a list is
+#   its items, and a function takes them as its arguments.
+# - `mathInputBoundToList`: a plain `<mathInput>` bound to a list, which
+#   holds one math; `<mathInput list>` holds a list.
 # The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
 # DoenetML, so they stay in English.
 boolean-number-mix = { $reason ->
@@ -1248,6 +1255,11 @@ boolean-number-mix = { $reason ->
                *[other] To use its { $property }, write `{ $source }.{ $property }`.
             }
         }
+        [listInMath] { $form ->
+            [tag] This `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write it in brackets, as a tuple, or give its items to a function; to use one item, write it outside the `<math>`, give it a name, and write that name followed by `[1]`.
+           *[other] `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `({ $source })`, or give them to a function, such as `$$f({ $source })`; to use one item, write `{ $source }[1]`.
+        }
+        [mathInputBoundToList] A `<mathInput>` holds one math, and `{ $source }` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{ $source }</mathInput>`.
         [functionGivenNotValues] { $itemType ->
             [several] `{ $source }` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name="P"`, and write `{ $source }[1].P`.
             [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
