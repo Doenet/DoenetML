@@ -10,6 +10,7 @@ mod condition;
 mod copies;
 mod ctx;
 mod display;
+mod entries;
 mod fix;
 mod items;
 mod iterates;
@@ -81,6 +82,9 @@ pub(in crate::compile) fn plan<'a>(
     let mut planning = Planning::new(rd, parsed, tables, ar, boxes, reads);
     planning.clones = clones;
     crate::trace::span("plan all").run(|| planning.plan_all(to_plan, macros));
+    // A coordinate read of a math holding its entries reads them (the math
+    // entries plan, step 2).
+    planning.coords_of_entries();
     let Planning {
         tables,
         ar,

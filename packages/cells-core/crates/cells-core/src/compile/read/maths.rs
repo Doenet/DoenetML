@@ -564,6 +564,7 @@ impl SourceReader<'_> {
         // as (a point, a tuple), is one expression; written as a tuple, its
         // entries, where a math holds them (ADR 0076 step 8).
         let entries = crate::components::values::math::with_entries()
+            && component_type.resolve_prop("entries").is_some()
             && expr::tuple_entries(mt.tokens()).is_some();
         if matches!(component_type.def().settle, Some(Settle::FromMathText(_))) && !entries {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
@@ -575,7 +576,7 @@ impl SourceReader<'_> {
         let Some(parts) = expr::tuple_entries(&toks) else {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         };
-        let held = matches!(component_type.def().settle, Some(Settle::FromMathText(_)));
+        let held = component_type.resolve_prop("entries").is_some();
         let mut entries = Vec::with_capacity(parts.len());
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;

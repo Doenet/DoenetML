@@ -80,7 +80,7 @@ not supported, and using it is a diagnostic.
 | id | tier | status |
 |---|---|---|
 | REF-0 | 1 | The type is decided at load; a tag whose source names nothing is missing, with a warning (ADR 0046) |
-| REF-1 | 1 | **Partial**: bare `$p`, `$g`, `$r`, `$c` are refused (`cells-uncopyable-type`) while their extends work |
+| REF-1 | 1 | **Partial**: bare `$p`, `$g` of a container are a copy of it (ADR 0093); `$r`, `$c` of a composite stay refused (`cells-uncopyable-type`) while their extends work |
 | REF-1a | 1 | Holds for inputs (`reads_as`, ADR 0025); `$a` of an answer waits on D21 |
 | REF-2 | 1 | Holds |
 | REF-3, REF-4 | 1 | Hold for points and containers. The `<math>` extend is **fixed (§3)** for attributes; children written inside a math extend still replace its text |

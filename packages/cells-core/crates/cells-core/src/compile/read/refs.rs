@@ -705,6 +705,20 @@ impl<'a> SourceReader<'a> {
                         // or a math input holds, by the current core's
                         // names (ADR 0041).
                         if sel.is_none()
+                            && let Some(k) = named_entry(name)
+                            && let Some(n) = self.held_entries(ar, cur_t, e)
+                        {
+                            let index = IndexPlan::constant(k);
+                            prop = Some(self.held_entry(
+                                index,
+                                n,
+                                (cur_t, e),
+                                display,
+                                &mut entries,
+                            )?);
+                            break;
+                        }
+                        if sel.is_none()
                             && let Some(hsel) = component_type.handle_sel()
                             && let Some(k) = named_entry(name)
                         {
@@ -762,6 +776,18 @@ impl<'a> SourceReader<'a> {
                 };
                 // `$p[2]`: a coordinate of a point (a `<math>` may be one).
                 let ek = self.outlined_elem(cur_t, e)?.component_type;
+                // `$m[2]` of a math holding its entries: that entry's cell
+                // (ADR 0064 §1).
+                if prop.is_none()
+                    && let Some(n) = self.held_entries(ar, cur_t, e)
+                {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    prop = Some(self.held_entry(index, n, (cur_t, e), display, &mut entries)?);
+                    continue;
+                }
                 // `$m[2]`, `$m[1][2]`: an entry of the value a math or a
                 // math input holds, entry then entry, a projection inside
                 // its handle (ADR 0041, decisions 2 and 3).
@@ -1032,6 +1058,10 @@ impl<'a> SourceReader<'a> {
                         terms.push(IndexTerm::Cell(p));
                     }
                 }
+                // An element in the brackets (`$l[<number>2</number>]`) is
+                // refused, as an entry index refuses it, rather than read
+                // as no index at all.
+                NodeKind::Element => return Err(Error::BadIndex(display.to_string())),
                 _ => {}
             }
         }
@@ -1206,6 +1236,56 @@ impl<'a> SourceReader<'a> {
             .iter()
             .any(|t| t.opens() || t.closes() || *t == Token::Comma);
         (!bracketed).then_some(0)
+    }
+
+    /// How many entries element `e` of template `t` holds in cells of its
+    /// own (ADR 0064 §1): a `<math>` written as a tuple, with or without
+    /// references in it (each one token), where maths hold their entries
+    /// (`math_with_entries`, the math entries plan). `None` for any other.
+    pub(in crate::compile) fn held_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<usize> {
+        let el = self.elem(t, e);
+        // A container copy's clone holds what its original holds.
+        if el.cloned
+            && let Some(p) = el.extend
+            && let Some((ot, oe)) = self.static_target(ar, t, p)
+        {
+            return self.held_entries(ar, ot, oe);
+        }
+        if !crate::components::values::math::with_entries()
+            || el.node == NodeId::NONE
+            || el.component_type != el.planned_as
+            || el.component_type.resolve_prop("entries").is_none()
+        {
+            return None;
+        }
+        let mt = self.math_text(self.dast.children(el.node)).ok()?;
+        expr::tuple_entries(mt.tokens()).map(|entries| entries.len())
+    }
+
+    /// An entry of the entries element `e` of template `t` holds, by
+    /// `index`: the prop that is the named sequence `entries`, its index an
+    /// entry step on it (as `$s.means[2]`, ADR 0086). A literal past them is
+    /// an error (D75).
+    fn held_entry(
+        &self,
+        index: IndexPlan,
+        n: usize,
+        (t, e): (TemplateId, ElemId),
+        display: impl std::fmt::Display,
+        entries: &mut Vec<EntryIndex>,
+    ) -> Result<RefProp> {
+        let ty = self.elem(t, e).component_type;
+        self.entry_proven(&index, n, t, e, &display)?;
+        let sel = ty
+            .resolve_prop("entries")
+            .expect("a math holding its entries has `entries`");
+        entries.push(EntryIndex { index, width: 1 });
+        Ok(RefProp::of(ty, sel))
     }
 
     /// An error when `index` is a literal past the `n` entries the

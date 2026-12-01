@@ -574,3 +574,36 @@ fn a_selects_num_to_select_is_a_document_constant() {
         "numToSelect=3 is more than the 2 options",
     );
 }
+
+/// An element written where a reference reads an index or an argument
+/// (`$pts[<number>2</number>]`, `$$f(<math>3</math>)`) is refused, as one
+/// inside a list's entry index is, never read as no index or no argument
+/// and shown as the missing value with nothing said.
+#[test]
+fn an_element_in_an_index_or_an_argument_is_refused() {
+    for (source, message) in [
+        (
+            r#"<pointList name="pts">(1,2) (3,4)</pointList>
+               <p name="p">$pts[<number>2</number>].x</p>"#,
+            "bad index",
+        ),
+        (
+            r#"<function name="f" variables="x">x^2</function>
+               <p name="p">$$f(<math>3</math>)</p>"#,
+            "a <math> inside an attribute's value",
+        ),
+    ] {
+        let doc = load(source).unwrap();
+        let errors = errors(&doc);
+        assert!(
+            errors.iter().any(|e| e.contains(message)),
+            "{source}: {errors:?}"
+        );
+    }
+    let doc = load(
+        r#"<function name="f" variables="x">x^2</function>
+           <p name="p">$$f(3)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "9");
+}

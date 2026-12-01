@@ -50,6 +50,13 @@ struct Outlining<'a> {
     /// another, each over a repeat's points or not by what it names once
     /// every name is in the table (ADR 0075).
     over_iterations: Vec<(TemplateId, ElemId)>,
+    /// By (template, element), the copy a clone's name is visible up to:
+    /// the container copy that made it, so a copy of that copy makes its
+    /// clone's clone visible up to the copy's clone, not further.
+    clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
+    /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
+    /// which no `extend` attribute marks.
+    ref_copies: HashSet<(TemplateId, ElemId)>,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -91,6 +98,8 @@ impl<'a> Outlining<'a> {
             repeat_items: Vec::new(),
             over_values: Vec::new(),
             over_iterations: Vec::new(),
+            clone_stops: HashMap::new(),
+            ref_copies: HashSet::new(),
         }
     }
 
@@ -128,6 +137,7 @@ impl<'a> Outlining<'a> {
             }
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
+        crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
             crate::trace::count("copies", self.container_copies.len());

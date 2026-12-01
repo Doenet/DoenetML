@@ -119,7 +119,8 @@ Runs once per load and depends on the source alone.
   the driver (`compile/mod.rs`) sees of it; what they hand on is in `ir/`:
   **outline** (`stages/outline/`) makes every element, template and name,
   settles what a reference reads of each (a `<math>`'s type, a
-  `<collect>`'s collected type), gives container copies their clones and
+  `<collect>`'s collected type), gives container copies (and a bare `$p`
+  of a container, ADR 0093) their clones and
   answers their synthetic children, and plans nothing (ADR 0030);
   **parse** (`stages/parse.rs`) parses every `<math>`'s text once; **plan**
   (`stages/plan/`) plans every element; **link** (`stages/link/`) boxes every

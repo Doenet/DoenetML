@@ -218,6 +218,7 @@
         <piecewiseFunction><function>x</function></piecewiseFunction>
         <curve><function>x^2</function></curve>
         <equilibriumCurve through="(1,2) (3,4) (2,6)" />
+        <slopeField>y - x</slopeField> <vectorField>(-y, x)</vectorField>
         <interval>(1, 2)</interval>
         <subsetOfReals>(1, 2) union [3, 4]</subsetOfReals>
         <intervalList>(1, 2) [3, 4)</intervalList>
@@ -275,6 +276,8 @@
         <bezierControls>(-8,1) <controlVectors direction="both">(0,0) (2,0)</controlVectors></bezierControls>
     </curve>
     <equilibriumCurve through="(1,2) (3,4) (2,6)" stable="false" switchable />
+    <slopeField dx="2" dy="2">y - x</slopeField>
+    <vectorField normalize>(-y, x)</vectorField>
     <collect from="$g" componentType="point" />
     $n $t $b <math>x</math> <m>x</m> <abs>-3</abs> <and>true</and>
     <math anchor="(2,3)" positionFromAnchor="upperRight" draggable="false">x^2</math>
