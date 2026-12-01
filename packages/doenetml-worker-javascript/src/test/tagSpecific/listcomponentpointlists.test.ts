@@ -95,7 +95,7 @@ describe("Point and vector lists as list components @group4", async () => {
             doenetML: `
     <pointList name="pl">(1,2) (3,4) (5,6)</pointList>
     <p name="ppl">$pl</p>
-    <math name="mpl">$pl</math>
+    <math name="mpl">($pl)</math>
     <pointList name="pl2">$pl (7,8)</pointList>
     <p name="ppl2">$pl2</p>
     <p name="pentry">$pl[2] $pl[2].x $pl[3].y</p>
@@ -129,7 +129,8 @@ describe("Point and vector lists as list components @group4", async () => {
             ]),
         ).eqls({
             ppl: "(1, 2), (3, 4), (5, 6)",
-            mpl: "(1, 2), (3, 4), (5, 6)",
+            // in brackets, a list is its items (D82)
+            mpl: "((1, 2), (3, 4), (5, 6))",
             ppl2: "(1, 2), (3, 4), (5, 6), (7, 8)",
             pentry: "(3, 4) 3 6",
             // `$pl.x` was each entry's x (D41); a property after a list is

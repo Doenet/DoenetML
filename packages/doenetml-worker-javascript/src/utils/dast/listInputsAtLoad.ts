@@ -65,6 +65,15 @@ export function convertListInputsAtLoad({
 
     function visit(component: SerializedComponent) {
         byIdx.set(component.componentIdx, component);
+        // a reference to a tag written with `extend` or `copy` names the
+        // component it makes
+        const createdIdx = component.attributes?._createComponentIdx;
+        if (createdIdx !== undefined) {
+            const idx = Number(literalText(createdIdx));
+            if (Number.isInteger(idx)) {
+                byIdx.set(idx, component);
+            }
+        }
         if (component.componentType === "mathInput" && listWritten(component)) {
             makeListInput(component);
         } else if (

@@ -167,8 +167,21 @@ export function checkListsInMathAtLoad({
                   ) !== undefined;
         }
         return (
+            !holdsError(child) &&
             collectionTagAsWritten(child, componentAt, componentInfoObjects) !==
-            undefined
+                undefined
+        );
+    }
+
+    /**
+     * Whether `component` holds an error reported already (an input written
+     * in it, `doenet-e0100`): one cause gives one diagnostic (DIAG-5).
+     */
+    function holdsError(component: SerializedComponent): boolean {
+        return (component.children ?? []).some(
+            (child) =>
+                typeof child === "object" &&
+                (child.componentType === "_error" || holdsError(child)),
         );
     }
 

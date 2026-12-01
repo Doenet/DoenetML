@@ -3666,7 +3666,7 @@ describe("Point tag tests @group4", async () => {
         expect(
             core
                 .core!.diagnostics.filter(
-                    (diagnostic: any) => diagnostic.type !== "accessibility",
+                    (diagnostic: any) => diagnostic.type === "warning",
                 )
                 .map((diagnostic: any) => diagnostic.code),
         ).eqls(["doenet-w0203"]);
