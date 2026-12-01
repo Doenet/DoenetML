@@ -31,6 +31,7 @@ import {
     contentGivesACoordinate,
     contentHoldsMoreThanErrors,
     contentUnusedDiagnostic,
+    nonTupleContentDimensions,
     unusedContentAttribute,
 } from "../utils/coordinateContent";
 
@@ -71,6 +72,12 @@ export default class Point extends GraphicalComponent {
     static stateVariableToBeShadowed = "coords";
     static variableForIndexAsProp = "xs";
 
+    // The attributes that give what its content gives, before it (D49,
+    // D67): on a copy, children written replace them with the source's
+    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // written on the copy too.
+    static attributesGivingContent = ["x", "y", "z", "xs", "coords"];
+
     // Include children that can be added due to sugar
     static additionalSchemaChildren = ["number", "math", "string"];
 
@@ -105,8 +112,8 @@ export default class Point extends GraphicalComponent {
             createComponentOfType: "coords",
             description: "The point's coordinates as a single math expression.",
         };
-        // Set by sugar, not by authors: content that `coords` overrides
-        // entirely, made but not read (D49, `doenet-w0202`).
+        // Set by sugar, not by authors: content that `coords` or `xs`
+        // overrides entirely, made but not read (D49, D67, `doenet-w0202`).
         attributes._unusedContent = {
             createComponentOfType: "coords",
             excludeFromSchema: true,
@@ -234,10 +241,12 @@ export default class Point extends GraphicalComponent {
             let componentIsSpecifiedType =
                 componentInfoObjects.componentIsSpecifiedType;
 
-            // The value takes `x`/`y`/`z` first, then `coords`, then the
-            // content (D49). Content the attributes override entirely is
-            // unused, with a warning.
-            const coordsWritten = writtenAttributeNames.includes("coords");
+            // The value takes `x`/`y`/`z` first, then `coords` or a
+            // written `xs`, then the content (D49, D67). Content the
+            // attributes override entirely is unused, with a warning.
+            const wholeValueAttribute = ["coords", "xs"].find((name) =>
+                writtenAttributeNames.includes(name),
+            );
             const coordinatesWritten = COORDINATE_ATTRIBUTES.map((name) =>
                 writtenAttributeNames.includes(name),
             );
@@ -270,13 +279,13 @@ export default class Point extends GraphicalComponent {
             }
 
             if (
-                coordsWritten &&
+                wholeValueAttribute &&
                 contentHoldsMoreThanErrors(componentChildren)
             ) {
                 diagnostics.push(
                     contentUnusedDiagnostic({
                         componentType: "point",
-                        reason: "coords",
+                        reason: wholeValueAttribute,
                     }),
                 );
             }
@@ -290,14 +299,16 @@ export default class Point extends GraphicalComponent {
                 ) {
                     // if have an isolated point or vector, don't use sugar
                     // and that child will picked up by the point or vector
-                    // child group, which `coords` overrides
+                    // child group, which `coords` and `xs` override
                     return { success: false, diagnostics };
                 }
             }
 
-            if (coordsWritten) {
-                // `coords` gives every coordinate: the content is made, so
-                // its references report what they do, but isn't read
+            if (wholeValueAttribute) {
+                // `coords` or `xs` gives every coordinate: the content is
+                // made, so its references report what they do, but isn't
+                // read. (Tuple content would otherwise be written into `xs`
+                // over the author's.)
                 const result = unusedContentAttribute({
                     children: componentChildren,
                     nComponents,
@@ -413,6 +424,21 @@ export default class Point extends GraphicalComponent {
             }
 
             // if didn't succeed in breaking it into xs, then use the component children as a coords
+            const contentDimensions =
+                nonTupleContentDimensions(componentChildren);
+            if (
+                contentDimensions !== undefined &&
+                !contentGivesACoordinate(coordinatesWritten, contentDimensions)
+            ) {
+                // `<point x="3">5</point>`
+                diagnostics.push(
+                    contentUnusedDiagnostic({
+                        componentType: "point",
+                        reason: "coordinates",
+                        written: coordinatesWritten,
+                    }),
+                );
+            }
             return {
                 success: true,
                 newAttributes: {
@@ -438,6 +464,7 @@ export default class Point extends GraphicalComponent {
                     ...nonComponentChildrenEnd,
                 ],
                 nComponents,
+                diagnostics,
             };
         };
 
@@ -476,10 +503,14 @@ export default class Point extends GraphicalComponent {
         // D40), and makes the point itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where they give a coordinate `x`, `y` and `z` don't: the point is
-        // missing only when a coordinate it uses is (D49, #2596).
+        // missing only when a coordinate it uses is (D49, #2596). An `xs`,
+        // written or made from tuple content, holds a blank in an entry, so
+        // never names nothing as a whole, and comes before a point or vector
+        // child (D67).
         stateVariableDefinitions.contentNamesNothing =
             contentNamesNothingDefinition("coords", {
                 coordinateAttributes: COORDINATE_ATTRIBUTES,
+                listAttributes: ["xs"],
             });
 
         Object.assign(

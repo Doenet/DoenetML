@@ -2658,6 +2658,9 @@ export default class Copy extends CompositeComponent {
                         diagnostics,
                         link,
                         components,
+                        writtenAttributeNames: Object.keys(
+                            component.attributes ?? {},
+                        ),
                     });
                 }
             }
@@ -3160,6 +3163,7 @@ export default class Copy extends CompositeComponent {
                 diagnostics,
                 link,
                 components,
+                writtenAttributeNames: Object.keys(component.attributes ?? {}),
             });
         }
 
@@ -10939,6 +10943,8 @@ export function addChildrenFromComposite({
     diagnostics,
     link = false,
     components,
+    // the attributes written on the copy, not its source (`applySugar`)
+    writtenAttributeNames = undefined,
 }) {
     let repl = replacements[0];
     if (!repl.children) {
@@ -10977,6 +10983,18 @@ export function addChildrenFromComposite({
             state: repl.state && { ...repl.state },
         };
         replaceContentOfCopy(repl, componentInfoObjects, components);
+        // The source's attributes that give what the content gives (a
+        // point's `x`, `y`, `z`, `xs` and `coords`), which come before the
+        // content (D49, D67), are the source's content too; those written
+        // on the copy are not.
+        if (writtenAttributeNames) {
+            for (const attrName of componentClass.attributesGivingContent ??
+                []) {
+                if (!writtenAttributeNames.includes(attrName)) {
+                    delete repl.attributes?.[attrName];
+                }
+            }
+        }
     }
     let setBySugar = false;
 
@@ -11010,6 +11028,7 @@ export function addChildrenFromComposite({
             nComponents,
             stateIdInfo,
             childrenFromSource: repl.children,
+            writtenAttributeNames,
         });
         nComponents = sugarResult.nComponents;
         diagnostics?.push(...sugarResult.diagnostics);

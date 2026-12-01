@@ -110,6 +110,7 @@ export function contentNamesNothingDefinition(
     {
         coordinateAttributes = [],
         anyChild = false,
+        listAttributes = [],
     }: {
         /**
          * Whether one child that names nothing is enough, beside other
@@ -131,6 +132,13 @@ export function contentNamesNothingDefinition(
          * missing.
          */
         coordinateAttributes?: string[];
+        /**
+         * The attributes that give the whole value as a list (a point's or
+         * vector's `xs`), which come after `attributeName` and before a
+         * child (D67): a blank in one of its entries is in that coordinate,
+         * so when one is there the content never names nothing as a whole.
+         */
+        listAttributes?: string[];
     } = {},
 ) {
     return {
@@ -138,6 +146,15 @@ export function contentNamesNothingDefinition(
             ...Object.fromEntries(
                 coordinateAttributes.map((name) => [
                     `coordinate_${name}`,
+                    {
+                        dependencyType: "attributeComponent",
+                        attributeName: name,
+                    },
+                ]),
+            ),
+            ...Object.fromEntries(
+                listAttributes.map((name) => [
+                    `list_${name}`,
                     {
                         dependencyType: "attributeComponent",
                         attributeName: name,
@@ -196,6 +213,15 @@ export function contentNamesNothingDefinition(
                         ),
                     },
                 };
+            }
+            if (
+                listAttributes.some(
+                    (name) => dependencyValues[`list_${name}`] != null,
+                )
+            ) {
+                // `xs="1 $nothing"`, or tuple content, which the sugar makes
+                // into `xs`: each reference is in one coordinate
+                return { setValue: { contentNamesNothing: false } };
             }
             if (anyChild && holdsOneTuple(dependencyValues.children)) {
                 // `coords="($nothing, 2)"`: each reference is in one

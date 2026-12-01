@@ -7535,7 +7535,9 @@ describe("Point tag tests @group4", async () => {
         // which it takes precedence over the source with (#2395), whether
         // the source wrote its coordinates as a child or as `xs`. On an
         // `extend` it is an error at load (D71): an extend of a point is
-        // the same point, and can't be given more.
+        // the same point, and can't be given more. A written `xs` comes
+        // before the content (D67), so `plain`'s content isn't used, with a
+        // warning.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <booleanInput name="show"/>
@@ -7588,7 +7590,7 @@ describe("Point tag tests @group4", async () => {
         expect(await coordsOf(atLoad)).eqls(expected);
         expect(await coordsOf(["R0", "plain", "T0"])).eqls({
             R0: [3, 1],
-            plain: [3, 4],
+            plain: [5, 6],
             T0: [3, 4, 5],
         });
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -7596,7 +7598,9 @@ describe("Point tag tests @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("L0")].stateValues.label,
         ).eq("L");
         const { errors, warnings } = getDiagnosticsByType(core);
-        expect(warnings).eqls([]);
+        expect(warnings.map((e: any) => [e.code, e.position?.start.line])).eqls(
+            [["doenet-w0202", 15]],
+        );
         expect(errors.map((e: any) => [e.code, e.position?.start.line])).eqls([
             ["doenet-e0057", 7],
             ["doenet-e0057", 9],

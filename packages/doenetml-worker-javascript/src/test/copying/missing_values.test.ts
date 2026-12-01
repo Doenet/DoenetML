@@ -5,6 +5,7 @@ import { withListEntriesAsComponents } from "../utils/list-entries";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     movePoint,
+    moveVector,
     submitAnswer,
     updateBooleanInputValue,
     updateMathInputValue,
@@ -2613,6 +2614,19 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             `<vector displacement="(3,4)">$nothing</vector>`,
             `<vector displacement="(3,4)"><point>(5,6)</point></vector>`,
             `<point coords="(3,4)"> <a/> 5</point>`,
+            // a vector takes the point's order (D67)
+            `<vector x="3" y="4">(5,6)</vector>`,
+            `<vector x="3">(5)</vector>`,
+            // a written `xs` gives the whole value (D67)
+            `<point xs="3 4">(5,6)</point>`,
+            `<point xs="3 4">$nothing</point>`,
+            `<point xs="3 4"><point>(5,6)</point></point>`,
+            `<vector xs="3 4">(5,6)</vector>`,
+            `<vector xs="3 4"><point>(5,6)</point></vector>`,
+            // content that isn't a tuple, of one coordinate (#2655)
+            `<point x="1">5</point>`,
+            `<point x="1" y="2">2x</point>`,
+            `<vector x="1">5</vector>`,
         ]) {
             expect(await warningsOf(doenetML), doenetML).eqls(["w0202"]);
         }
@@ -2626,8 +2640,16 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             `<point>(5,6)</point>`,
             `<point x="3" y="4">$nothing</point>`,
             `<point x="3" y="4"><point>(5,6,7)</point></point>`,
-            `<vector x="3" y="4">(5,6)</vector>`,
+            `<vector x="3">(5,6)</vector>`,
+            `<vector x="3" y="4">$nothing</vector>`,
             `<vector head="(1,2)" tail="(3,4)">$nothing</vector>`,
+            // content that isn't a tuple, whose number of coordinates isn't
+            // known at load, or that gives one the attributes don't
+            `<point x="1">(1,2)+(3,4)</point>`,
+            `<point x="1"><math>5</math></point>`,
+            `<point y="1">5</point>`,
+            `<point>5</point>`,
+            `<vector y="1">5</vector>`,
             `<vector displacement="(3,4)"/>`,
             // content that is only an error, which reports itself: an
             // unclosed tag, or an invalid one
@@ -2648,6 +2670,14 @@ describe("Missing values, round 4 (#2596) @group2", () => {
                 "Every coordinate of this `<point>` is given by `x`, `y`, so its content isn't used. Remove the content or `x`, `y`.",
             [`<point x="3">(5)</point>`]:
                 "Every coordinate of this `<point>` is given by `x`, so its content isn't used. Remove the content or `x`.",
+            [`<point xs="3 4">(5,6)</point>`]:
+                "`xs` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `xs`.",
+            [`<vector xs="3 4">(5,6)</vector>`]:
+                "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.",
+            [`<vector x="3" y="4">(5,6)</vector>`]:
+                "Every coordinate of this `<vector>` is given by `x`, `y`, so its content isn't used. Remove the content or `x`, `y`.",
+            [`<point coords="(3,4)" xs="1 2">(5,6)</point>`]:
+                "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
         };
         for (const [doenetML, message] of Object.entries(messages)) {
             const { core } = await createTestCore({
@@ -2679,8 +2709,9 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     <p name="p">[$A][$B][$C][$D][$E][$F][$G][$H]</p>
     `,
         });
-        // A vector's content is its displacement, which `x`, `y`, `head`
-        // and `tail` don't override, so it is used, and missing.
+        // A vector's content is its displacement, which `head` and `tail`
+        // don't override, so `H`'s is used, and missing. `x` and `y` come
+        // first, as for a point, so `G`'s isn't (D67).
         expect(
             await missingAndShown(core, resolvePathToNodeIdx, [
                 "A",
@@ -2700,10 +2731,10 @@ describe("Missing values, round 4 (#2596) @group2", () => {
                 D: false,
                 E: false,
                 F: false,
-                G: true,
+                G: false,
                 H: true,
             },
-            text: "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][＿][＿]",
+            text: "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][＿]",
         });
     });
 
@@ -3031,5 +3062,173 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             expect(b.value, prefix).eq(false);
             expect(b.valueMissing, prefix).eq(true);
         }
+    });
+});
+
+describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", () => {
+    /** Whether each of `names` is missing, and the text of `p`. */
+    async function missingAndShown(
+        core: any,
+        resolvePathToNodeIdx: any,
+        names: string[],
+    ) {
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const missing: Record<string, boolean> = {};
+        for (const name of names) {
+            missing[name] =
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.valueMissing;
+        }
+        return {
+            missing,
+            text: stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                .text,
+        };
+    }
+
+    it("gives a vector's x, y and z before its displacement, xs and content, coordinate by coordinate, as a point's (D67)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <graph>
+      <vector name="A" x="3" y="4">(5,6)</vector>
+      <vector name="B" x="3">(5,6)</vector>
+      <vector name="C" x="3" displacement="(5,6)"/>
+      <vector name="D" y="4" xs="5 6"/>
+      <vector name="E" x="3" y="4">$nothing</vector>
+      <vector name="F" x="3">$nothing</vector>
+      <vector name="G" x="3" z="5">$nothing</vector>
+      <vector name="H" x="3" y="4" z="5">$nothing</vector>
+      <vector name="I" displacement="$nothing" x="3" y="4"/>
+      <vector name="J" x="3" y="4"><point>$nothing</point></vector>
+    </graph>
+    <p name="p">[$A][$B][$C][$D][$E][$F][$G][$H][$I][$J]</p>
+    `,
+        });
+        const names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+        expect(await missingAndShown(core, resolvePathToNodeIdx, names)).eqls({
+            missing: {
+                A: false,
+                B: false,
+                C: false,
+                D: false,
+                E: false,
+                // its `y` comes from the content
+                F: true,
+                // its `y` comes from the content
+                G: true,
+                H: false,
+                I: false,
+                J: false,
+            },
+            text: "[(3, 4)][(3, 6)][(3, 6)][(5, 4)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
+        });
+
+        // a drag writes `x` and `y` where they give a coordinate, and the
+        // rest where it comes from
+        for (const name of ["A", "B", "C", "D"]) {
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx(name),
+                tailcoords: [0, 0],
+                headcoords: [7, 8],
+                core,
+            });
+        }
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(7, 8)][(7, 8)][(7, 8)][(7, 8)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
+        );
+    });
+
+    it("gives a written xs before the content, as coords and displacement (D67)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <point name="Q">(7,8)</point>
+    <graph>
+      <point name="A" xs="3 4">(5,6)</point>
+      <point name="B" xs="3 4">$nothing</point>
+      <point name="C" xs="3 4"><point>$nothing</point></point>
+      <point name="D" xs="3 4">$Q</point>
+      <point name="E" xs="3 4" x="5"/>
+      <vector name="F" xs="3 4">(5,6)</vector>
+      <vector name="G" xs="3 4">$nothing</vector>
+      <vector name="H" xs="3 4"><point>$nothing</point></vector>
+      <point name="I" coords="(1,2)" xs="3 4">(5,6)</point>
+      <vector name="J" displacement="(1,2)" xs="3 4">(5,6)</vector>
+    </graph>
+    <p name="p">[$A][$B][$C][$D][$E][$F][$G][$H][$I][$J]</p>
+    `,
+        });
+        const names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+        expect(await missingAndShown(core, resolvePathToNodeIdx, names)).eqls({
+            missing: Object.fromEntries(names.map((name) => [name, false])),
+            text: "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(5, 4)][(3, 4)][(3, 4)][(3, 4)][(1, 2)][(1, 2)]",
+        });
+        // each one whose content is unused, and only those
+        expect(
+            getDiagnosticsByType(core)
+                .warnings.filter((d: any) => d.code === "doenet-w0202")
+                .map((d: any) => d.position?.start.line),
+        ).eqls([4, 5, 6, 7, 9, 10, 11, 12, 13]);
+    });
+
+    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)", async () => {
+        // A copy's written content replaces its source's (D78 decision 2),
+        // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
+        // which come before the content (D49, D67), with it. Those written
+        // on the copy still come first.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <graph>
+      <point name="S" x="1" y="2"/>
+      <point name="Q" xs="1 2"/>
+      <point name="R" coords="(1,2)"/>
+      <vector name="V" x="1" y="2"/>
+      <vector name="W" xs="1 2"/>
+      <vector name="D" displacement="(1,2)"/>
+      <point name="A" copy="$S">(3,4)</point>
+      <point name="B" copy="$Q">(3,4)</point>
+      <point name="C" copy="$R">(3,4)</point>
+      <vector name="E" copy="$V">(3,4)</vector>
+      <vector name="F" copy="$W"><point>(3,4)</point></vector>
+      <vector name="G" copy="$D">(3,4)</vector>
+      <point name="H" copy="$S" x="9">(3,4)</point>
+      <vector name="I" copy="$V" y="9">(3,4)</vector>
+    </graph>
+    <p name="p">[$A][$B][$C][$E][$F][$G][$H][$I]</p>
+    `,
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(9, 4)][(3, 9)]",
+        );
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
+
+    it("shows a missing child of a latex as a blank, in a repeat or not", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathList name="ml">1 5</mathList>
+    <latex name="L1">a $nothing b</latex>
+    <latex name="L2">a $ml[5] b</latex>
+    <repeat name="r" for="1 2" valueName="v">
+      <latex name="L">a $nothing $ml[$v+1] b</latex>
+    </repeat>
+    `,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const values: Record<string, string> = {};
+        for (const name of ["L1", "L2", "r[1].L", "r[2].L"]) {
+            values[name] =
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.value;
+        }
+        expect(values).eqls({
+            L1: "a ＿ b",
+            L2: "a ＿ b",
+            "r[1].L": "a ＿ 5 b",
+            "r[2].L": "a ＿ ＿ b",
+        });
     });
 });
