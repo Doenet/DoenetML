@@ -704,6 +704,25 @@ item, or as a wrapper's one component, is an error there, since it would stand f
 lists, sorts and the list operators; #2716 makes the lists, sorts and shuffles `e0100` and is
 extending it to every such tag.
 
+**What a reference to something holding an input gives** (proposed December 2026; issue
+#2727). One meaning per place:
+1. **A reference that names an input is its value, everywhere**: `$mi`, and a path ending at
+   the input (`$g.mi`, `$r[1].mi`, `$s.mi`).
+2. **A bare reference to what shows content shows that content again**, its inputs as inputs
+   linked to the originals: `$p`, `$g`, `$r[1]`, `$cc`, whatever the count, a group of one
+   included. Otherwise adding a second component to a group would flip `$g` from a value to an
+   input.
+3. **Where a value is read, a wrapper of one stands for its component and an input for its
+   value** (COLL-3 for the bare reference): in a value tag's content, a list, a sort, an operator
+   or an attribute, `$g` of a group holding one `<mathInput>` is mi's value (`<math>$g</math>`,
+   `<text>$g</text>`, `<sum>$g</sum>`, `<list>$g</list>`). A wrapper of several, or a container
+   (`$p`), is content there: the usual type mismatch. So no linked input lands where a value is
+   read, which `e0100` would refuse.
+
+Today 1 and 2 hold (`extend_references.test.ts` "references of composites ignore
+implicitProp"); 3 holds for `<sum>`, and #2716 is making `<text>$g</text>` follow it and checking
+`<boolean>`, `<number>` and `<label>`.
+
 Tier 3: that both forms are built as a `_ref` value reference is an implementation choice
 (the `_ref` assertions in `extend_parity.test.ts` and `extend_references.test.ts`).
 

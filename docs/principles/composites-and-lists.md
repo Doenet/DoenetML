@@ -250,7 +250,9 @@ A wrapper is a `<group>`, or an item a repeat, select or conditional makes: an i
 or a shown case. Authors see a `<group>` (COLL-1's last bullet); the others they meet only as
 "what you write for an item".
 - **One component:** a tag, an index or a property after the wrapper applies to that component
-  (`<math extend="$g"/>`, `$g[2]`, `$g.x`). "One component" ignores blank text, comments and a
+  (`<math extend="$g"/>`, `$g[2]`, `$g.x`), and so does a bare reference where a value is read
+  (`<math>$g</math>`; proposed, REF-1a). Where content is shown (`<p>$g</p>`), a bare reference
+  shows the wrapper's content again, an input as a linked input, whatever the count. "One component" ignores blank text, comments and a
   `<setup>`, and is decided at load (NAME-2).
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing, with a warning that says to name the component.
