@@ -238,6 +238,8 @@ describe("A tag placed where no parent uses it @group4", () => {
             // each iteration's `$l` names that iteration's legend
             `<repeat for="1 2" valueName="v"><legend name="l"/><graph>$l<point>(1,2)</point></graph></repeat>`,
             `<repeat for="1 2" valueName="v" name="r"><legend/></repeat><graph>$r[1]<point>(1,2)</point></graph>`,
+            // and in a case not shown in that iteration, as outside a repeat
+            `<repeat for="1 2" valueName="v"><legend name="l"/><conditionalContent><case condition="false"><graph>$l<point>(1,2)</point></graph></case></conditionalContent></repeat>`,
         ]) {
             const { errors, warnings } = await load(doenetML);
             expect(errors, doenetML).eqls([]);
@@ -246,10 +248,16 @@ describe("A tag placed where no parent uses it @group4", () => {
     });
 
     it("a property of it read elsewhere doesn't use the tag itself", async () => {
-        const { warnings } = await load(
+        for (const doenetML of [
             `<award name="aw"><when>true</when></award><p>$aw.awarded</p>`,
-        );
-        expect(warnings.map((w) => w.code)).eqls(["doenet-w0107"]);
+            `<repeat for="1" valueName="v"><award name="aw"><when>true</when></award><conditionalContent><case condition="false"><p>$aw.awarded</p></case></conditionalContent></repeat>`,
+        ]) {
+            const { warnings } = await load(doenetML);
+            expect(
+                warnings.map((w) => w.code),
+                doenetML,
+            ).eqls(["doenet-w0107"]);
+        }
     });
 });
 

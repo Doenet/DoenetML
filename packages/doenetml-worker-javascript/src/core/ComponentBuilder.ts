@@ -15,6 +15,7 @@ import type { ComponentIdx } from "@doenet/utils";
 import {
     deriveChildResultsFromDefiningChildren,
     noteReferencedWhole,
+    noteReferencedWholeWithin,
 } from "./ChildMatcher";
 import {
     addChildrenAndRecurseToShadows,
@@ -596,6 +597,12 @@ export async function createChildrenThenComponent({
                 childrenAddressed.add(Number(ind));
                 childrenToRemainSerialized.push(serializedChildren[ind]);
             }
+            // Not made now (a case not shown), but references in them count
+            // (`ChildMatcher.ts`, `definedToBeReferenced`)
+            noteReferencedWholeWithin(
+                childrenToRemainSerialized,
+                core.componentsReferencedWhole,
+            );
 
             const childrenToCreate: any[] = [];
             for (const [ind, child] of serializedChildren.entries() as Iterable<

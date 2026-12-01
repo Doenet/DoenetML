@@ -532,6 +532,18 @@ function definedToBeReferenced({
  */
 export function componentsReferencedWhole(root: any): Set<number> {
     const found = new Set<number>();
+    noteReferencedWholeWithin(root, found);
+    return found;
+}
+
+/**
+ * Add to `found` the components that the serialized `root` references whole,
+ * anywhere in it (as {@link componentsReferencedWhole}). Called also on the
+ * children a component keeps serialized as it is made (a case not shown in
+ * an iteration of a `<repeat>`), whose references name that
+ * iteration's components, so a case not shown counts there too.
+ */
+export function noteReferencedWholeWithin(root: any, found: Set<number>) {
     const walk = (value: any) => {
         if (Array.isArray(value)) {
             for (const item of value) {
@@ -548,7 +560,6 @@ export function componentsReferencedWhole(root: any): Set<number> {
         }
     };
     walk(root);
-    return found;
 }
 
 /**
