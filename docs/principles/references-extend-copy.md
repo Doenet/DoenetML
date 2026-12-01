@@ -683,7 +683,16 @@ input. A tag that does not show its children but reads them
 `<argMin>`, a graphical object such as `<point>`) may not hold one: it is an error at load,
 `doenet-e0100`, at the input, suggesting the input written outside with a name and `$name`
 where its value is wanted. This holds also when the input is the one component of a wrapper
-there (COLL-3). **Known violation:** before #2716 a written input was read as its value in
+there (COLL-3). **It holds at any depth** (decided December 2026, on review of #2716): an input
+must be written where it is shown, so it is `e0100` whenever any tag around it, up to a
+`<setup>`, does not show its children. A wrapper of several holding an input and other content
+(`<tally><group><mathInput/> <math>4</math></group></tally>`), or a `<p>` holding one, is the
+same error under a `<tally>` or a `<math>`, since nothing under them is shown. Under a tag that
+*does* show its items, a wrapper of several is content and is shown, so an input in it is
+valid: `<shuffle><group><mathInput/> text</group> …</shuffle>` shuffles the parts, inputs and
+all; so does a `<list>` of content (D46 part 1 item 12). Only the input written directly as an
+item, or as a wrapper's one component, is an error there, since it would stand for a value.
+**Known violation:** before #2716 a written input was read as its value in
 lists, sorts and the list operators; #2716 makes the lists, sorts and shuffles `e0100` and is
 extending it to every such tag.
 
