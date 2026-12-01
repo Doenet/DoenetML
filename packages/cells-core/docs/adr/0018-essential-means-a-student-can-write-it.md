@@ -479,6 +479,15 @@ Settled after the migration (2026-10-26):
   `Input::cells`, `essential_leaves`'s `writes` and `Op::writes` go;
   `OpSpec::writes` stays the one declaration, which the writable walk
   reads. Phase 6's row for `$a + $b` went with the condition it tested.
+- 2026-12-01 (sweep 5, inputs): a `<math>` of math text with nothing to
+  read (`<math>x</math>`, `<math>(a,b)</math>`) was a constant, while
+  `<math>5</math>` was already a given value; so an input bound to it,
+  a matrix input resizing it, or an `<updateValue>` setting it was
+  dropped. Its expression (`Flow::MathHandle` with no leaves) is now a
+  given value too, in the build and in the template graph alike, and
+  this rule classes it: state when a request can reach it, a constant
+  otherwise. No cost snapshot moved, since no other document writes
+  one.
 
 ## Amendment: one record for every build, 2026-10-29
 
