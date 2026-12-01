@@ -265,6 +265,17 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
         ]);
     });
 
+    it("through a copy with no name, it is named after the nearest copy with one, or its source", async () => {
+        const d = await load(
+            `<select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><group name="g">$s</group><group name="h"><group extend="$s2"/></group><p name="p1">$g.x</p><p name="p2">$g.y</p><p name="p3">$h.x</p>`,
+        );
+        expect(d.diagnostics()).eqls([
+            "doenet-e0094: `$g.x` can't be used: `x` is a `<math>` in one option of `s` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+            "doenet-e0093: `$g.y` can't be used: option 2 of `s` has no `y`, so what it names would change with what is shown. Give it one, or use a name every option has.",
+            "doenet-e0094: `$h.x` can't be used: `x` is a `<math>` in one option of `s2` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+        ]);
+    });
+
     it("a copy picking several of one picking one is still a collection", async () => {
         const d = await load(
             `<select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><select name="s3" copy="$s2"/><p name="p1">$s3.numItems</p><p name="p2">$s3[2]</p>`,

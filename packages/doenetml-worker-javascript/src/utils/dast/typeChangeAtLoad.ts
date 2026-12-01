@@ -2971,7 +2971,12 @@ export function checkTypeChangesAtLoad({
         let node =
             referents.componentsByIdx.get(idx) ??
             referents.copiesByCreatedIdx.get(idx);
-        const copyName = node?.attributes?._createComponentName;
+        // The name of the branches found: the nearest copy's, passing
+        // copies with no name written that add nothing (`$s` of `<group
+        // name="g">$s</group>`), or, when every copy is such, the source's.
+        // `null` when the nearest copy that adds branches or `numToSelect`
+        // has no name.
+        let copyName: SerializedAttribute | null | undefined;
         // the children of each copy on the way, the nearest first
         const added: (SerializedComponent | string)[][] = [];
         let picks: [string, SerializedAttribute] | undefined;
@@ -2995,10 +3000,26 @@ export function checkTypeChangesAtLoad({
             ) {
                 return undefined;
             }
-            added.push(node.children ?? []);
-            picks ??= Object.entries(node.attributes ?? {}).find(
+            const ownPicks = Object.entries(node.attributes ?? {}).find(
                 ([name]) => name === "numToSelect",
             );
+            if (copyName === undefined) {
+                const ownName = node.attributes?._createComponentName;
+                // a name made up for it (`_group2`) is not one written
+                if (ownName && !literalText(ownName)?.startsWith("_")) {
+                    copyName = ownName;
+                } else if (
+                    ownPicks ||
+                    (node.children ?? []).some(
+                        (child) =>
+                            typeof child !== "string" || child.trim() !== "",
+                    )
+                ) {
+                    copyName = null;
+                }
+            }
+            added.push(node.children ?? []);
+            picks ??= ownPicks;
             node =
                 referents.componentsByIdx.get(ref.nodeIdx) ??
                 referents.copiesByCreatedIdx.get(ref.nodeIdx);
@@ -3012,9 +3033,10 @@ export function checkTypeChangesAtLoad({
             .filter(
                 (child) => typeof child !== "string" || child.trim() !== "",
             );
-        // Reached through copies, it is named as the nearest, the name the
-        // reference was written with (`$s2[1]` of `<select name="s2"
-        // extend="$s"/>` is about `s2`), even when the copies add nothing.
+        // Reached through copies, it is named as the nearest named one
+        // (`copyName`), the name the reference was written with (`$s2[1]`
+        // of `<select name="s2" extend="$s"/>` is about `s2`), even when the
+        // copies add nothing.
         if (added.length > 0) {
             const attributes = Object.fromEntries(
                 Object.entries(node.attributes ?? {}).filter(
@@ -3027,7 +3049,7 @@ export function checkTypeChangesAtLoad({
             // named as the copy, whose branches these are
             if (copyName) {
                 attributes.name = copyName;
-            } else {
+            } else if (copyName === null) {
                 delete attributes.name;
             }
             node = {
