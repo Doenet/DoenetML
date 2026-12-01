@@ -497,6 +497,101 @@ describe("Module tag tests @group1", async () => {
         ).eqls([7, 8]);
     });
 
+    it("a module attribute replaces the coordinates written on its default", async () => {
+        // The value passed replaces the default's value, whether its
+        // content or the attributes that give what the content gives
+        // (COMP-13; as a copy's written children do, D78 decision 2).
+        // The other attributes stay.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <module name="m">
+      <moduleAttributes>
+        <point name="A" xs="1 2"/>
+        <point name="B" x="1" y="2"/>
+        <point name="C" coords="(1,2)"/>
+        <point name="D" x="1">(5,6)</point>
+        <point name="E" xs="1 2" displayDigits="1">(5,6)</point>
+        <vector name="F" displacement="(1,2)"/>
+        <vector name="G" xs="1 2"/>
+        <vector name="H" x="1" y="2"/>
+      </moduleAttributes>
+      <point extend="$A" name="a" />
+      <point extend="$B" name="b" />
+      <point extend="$C" name="c" />
+      <point extend="$D" name="d" />
+      <point extend="$E" name="e" />
+      <vector extend="$F" name="f" />
+      <vector extend="$G" name="g" />
+      <vector extend="$H" name="h" />
+    </module>
+
+    <module copy="$m" name="m2" A="(3,4)" B="(3,4)" C="(3,4)" D="(3,4)"
+      E="(3.14,4)" F="(3,4)" G="(3,4)" H="(3,4)" />
+    `,
+        });
+
+        const diagnosticsBefore = getDiagnosticsByType(core).warnings.filter(
+            (d: any) => d.code === "doenet-w0202",
+        );
+        // only the default `E`'s own content, overridden by its `xs`
+        expect(diagnosticsBefore.length).eq(1);
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        const valueOf = async (name: string) => {
+            const sv =
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            return (sv.xs ?? sv.displacement).map((v) => v.tree);
+        };
+        expect(await valueOf("m.a")).eqls([1, 2]);
+        expect(await valueOf("m.b")).eqls([1, 2]);
+        expect(await valueOf("m.c")).eqls([1, 2]);
+        expect(await valueOf("m.d")).eqls([1, 6]);
+        expect(await valueOf("m.e")).eqls([1, 2]);
+        expect(await valueOf("m.f")).eqls([1, 2]);
+        expect(await valueOf("m.g")).eqls([1, 2]);
+        expect(await valueOf("m.h")).eqls([1, 2]);
+        for (const name of ["a", "b", "c", "d", "f", "g", "h"]) {
+            expect(await valueOf(`m2.${name}`), name).eqls([3, 4]);
+        }
+        expect(await valueOf("m2.e")).eqls([3.14, 4]);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m2.e")].stateValues
+                .displayDigits,
+        ).eq(1);
+    });
+
+    it("a module attribute replaces a default whose content is a reference or a tag", async () => {
+        // The sugar makes such content into the default's `coords` (or
+        // `displacement`), which the value passed replaces with the rest of
+        // its content
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <point name="A">(5,6)</point>
+    <module name="m">
+      <moduleAttributes>
+        <point name="P">$A</point>
+        <point name="Q"><math>(1,2)</math></point>
+        <vector name="W">$A</vector>
+      </moduleAttributes>
+      <p name="p">$P $Q $W</p>
+    </module>
+
+    <module copy="$m" name="m2" P="(3,4)" Q="(3,4)" W="(3,4)" />
+    `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m.p")].stateValues.text,
+        ).eq("(5, 6) (1, 2) (5, 6)");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m2.p")].stateValues.text,
+        ).eq("(3, 4) (3, 4) (3, 4)");
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
+
     it("invalid attributes ignored in module", async () => {
         // disabled is already an attribute on all components, so we can't add a custom attribute with that name
         let { core, resolvePathToNodeIdx } = await createTestCore({

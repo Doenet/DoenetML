@@ -4,6 +4,7 @@ import {
     clickPoint,
     focusPoint,
     movePoint,
+    moveVector,
     submitAnswer,
     updateBooleanInputValue,
     updateMathInputValue,
@@ -7508,7 +7509,9 @@ describe("Point tag tests @group4", async () => {
         // which it takes precedence over the source with (#2395), whether
         // the source wrote its coordinates as a child or as `xs`. On an
         // `extend` it is an error at load (D71): an extend of a point is
-        // the same point, and can't be given more.
+        // the same point, and can't be given more. A written `xs` comes
+        // before the content (D67), so `plain`'s content isn't used, with a
+        // warning.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <booleanInput name="show"/>
@@ -7561,7 +7564,7 @@ describe("Point tag tests @group4", async () => {
         expect(await coordsOf(atLoad)).eqls(expected);
         expect(await coordsOf(["R0", "plain", "T0"])).eqls({
             R0: [3, 1],
-            plain: [3, 4],
+            plain: [5, 6],
             T0: [3, 4, 5],
         });
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -7569,7 +7572,9 @@ describe("Point tag tests @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("L0")].stateValues.label,
         ).eq("L");
         const { errors, warnings } = getDiagnosticsByType(core);
-        expect(warnings).eqls([]);
+        expect(warnings.map((e: any) => [e.code, e.position?.start.line])).eqls(
+            [["doenet-w0202", 15]],
+        );
         expect(errors.map((e: any) => [e.code, e.position?.start.line])).eqls([
             ["doenet-e0057", 7],
             ["doenet-e0057", 9],
@@ -7606,5 +7611,71 @@ describe("Point tag tests @group4", async () => {
             ...expected,
             ...Object.fromEntries(later.map((name) => [name, [3, 4]])),
         });
+    });
+
+    // A coordinate `z` adds past those of a short `xs` or content holds its
+    // own value, so a drag keeps what it writes to the middle coordinate,
+    // as for a vector (D67 decision 6).
+    it("a drag keeps a coordinate past those of xs or the content", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<graph>
+  <point name="A" z="7" xs="1" />
+  <point name="B" z="7">(1)</point>
+  <point name="C" z="7"><point>(1)</point></point>
+  <point name="D" z="7"><vector>(1)</vector></point>
+  <vector name="V" z="7" xs="1" />
+  <vector name="W" z="7">(1)</vector>
+</graph>
+  `,
+        });
+
+        const points = ["A", "B", "C", "D"];
+        const vectors = ["V", "W"];
+        const values = async () => {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, any> = {};
+            for (const name of points) {
+                result[name] = stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.xs.map((v) => v.tree);
+            }
+            for (const name of vectors) {
+                result[name] = stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.displacement.map((v) => v.tree);
+            }
+            return result;
+        };
+
+        expect(await values()).eqls(
+            Object.fromEntries(
+                [...points, ...vectors].map((name) => [name, [1, 0, 7]]),
+            ),
+        );
+
+        for (const name of points) {
+            await movePoint({
+                core,
+                componentIdx: await resolvePathToNodeIdx(name),
+                x: -1,
+                y: -2,
+            });
+        }
+        for (const name of vectors) {
+            await moveVector({
+                core,
+                componentIdx: await resolvePathToNodeIdx(name),
+                headcoords: [-1, -2],
+            });
+        }
+        expect(await values()).eqls(
+            Object.fromEntries(
+                [...points, ...vectors].map((name) => [name, [-1, -2, 7]]),
+            ),
+        );
     });
 });

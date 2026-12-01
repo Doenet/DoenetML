@@ -1,14 +1,18 @@
 /**
- * Which coordinates of a `<point>` its content gives (D49, VAL-5).
+ * Which coordinates of a `<point>` or `<vector>` its content gives (D49,
+ * D67, VAL-5).
  *
  * A point's value takes each coordinate from `x`, `y` or `z` first, then
- * from `coords`, then from its content (`Point.unconstrainedXs`), and its
- * number of dimensions is the most of what `z` (3) or `y` (2) and what
- * `coords` or the content give (`Point.numDimensions`). So the content is
- * unused when `coords` is written, or when `x`, `y` and `z` give every
- * coordinate it would fill. A point is missing only when a coordinate it
- * uses names nothing (`Point.contentNamesNothing`), and content the
- * attributes override entirely is a warning at load (`doenet-w0202`).
+ * from `coords` or a written `xs`, then from its content
+ * (`Point.unconstrainedXs`), and its number of dimensions is the most of
+ * what `z` (3) or `y` (2) and what `coords`, `xs` or the content give
+ * (`Point.numDimensions`). A vector takes the same order, with
+ * `displacement` for `coords` (`Vector.displacement`). So the content is
+ * unused when `coords`, `displacement` or `xs` is written, or when `x`, `y`
+ * and `z` give every coordinate it would fill. A point or vector is missing
+ * only when a coordinate it uses names nothing (`contentNamesNothing`), and
+ * content the attributes override entirely is a warning at load
+ * (`doenet-w0202`).
  */
 import { codedDiagnostic } from "./diagnostics";
 import { breakEmbeddedStringByCommas } from "../components/commonsugar/breakstrings";
@@ -77,6 +81,25 @@ export function contentGivesACoordinate(
 }
 
 /**
+ * How many coordinates `children`, content of a `<point>` or `<vector>`
+ * that isn't one tuple, give, where the DoenetML decides it: one, for
+ * content that is only text that can't be a tuple or a vector (`5`, `2x`);
+ * otherwise `undefined`. A reference or a tag (`$Q`, `<math>…</math>`) can
+ * hold a tuple, and text with brackets or commas (`(1,2)+(3,4)`) can be
+ * one once it is simplified, so their number isn't known at load.
+ */
+export function nonTupleContentDimensions(children: any[]): number | undefined {
+    if (!children.every((child) => typeof child === "string")) {
+        return undefined;
+    }
+    const text = children.join("");
+    if (text.trim() === "" || /[()[\]{},<>⟨⟩\\]/.test(text)) {
+        return undefined;
+    }
+    return 1;
+}
+
+/**
  * Whether `children`, the content of a `<point>` or `<vector>`, holds
  * something besides errors and blank strings. Content that is only an error
  * (a tag left unclosed, `<point coords="(4,5)"` before `</graph>`) already
@@ -93,9 +116,9 @@ export function contentHoldsMoreThanErrors(children: any[]): boolean {
 
 /**
  * The warning that the content of a `<point>` or `<vector>` isn't used,
- * since its attributes give its whole value (D49): `reason` `coords` or
- * `displacement`, the attribute that does, or `coordinates`, for `x`, `y`
- * and `z` giving every coordinate the content would.
+ * since its attributes give its whole value (D49, D67): `reason` `coords`,
+ * `displacement` or `xs`, the attribute that does, or `coordinates`, for
+ * `x`, `y` and `z` giving every coordinate the content would.
  */
 export function contentUnusedDiagnostic({
     componentType,
@@ -103,7 +126,7 @@ export function contentUnusedDiagnostic({
     written = [],
 }: {
     componentType: string;
-    reason: "coords" | "displacement" | "coordinates";
+    reason: "coords" | "displacement" | "xs" | "coordinates";
     written?: boolean[];
 }) {
     return codedDiagnostic({
