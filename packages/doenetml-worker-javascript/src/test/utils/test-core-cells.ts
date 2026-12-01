@@ -1285,8 +1285,8 @@ const STATE: Record<string, Record<string, Reader>> = {
         hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     text: {
-        value: (_g, x) => x.cells.text(x.cell("value")!).trim(),
-        text: (_g, x) => x.cells.text(x.cell("value")!).trim(),
+        value: (_g, x) => x.cells.text(x.cell("value")!),
+        text: (_g, x) => x.cells.text(x.cell("value")!),
         hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     // `immediateValue` is the same cell as `value` in the cells core: a
