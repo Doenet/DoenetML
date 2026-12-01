@@ -91,8 +91,8 @@ that the attributes override entirely, as in `<point x="3" y="4">(5,6)</point>{:
 `<point x="3">5</point>{:dn}`, `<point coords="(3,4)">(5,6)</point>{:dn}` or
 `<point xs="3 4">(5,6)</point>{:dn}`, isn't used, and gives a warning. With `x`,
 `y` and `z`, the warning comes only where how many coordinates the content holds can
-be read as written: a tuple such as `(5,6)` or `(5,$n)`, or a single value such as
-`5` or `2x`. Other content, such as a reference, a tag or an expression like
+be read as written: a tuple such as `(5,6)` or `(5,$n)`, or a single value written
+without brackets, braces, commas or a backslash, such as `5` or `2x`. Other content, such as a reference, a tag or an expression like
 `(1,2)+(3,4)`, gives none, since its size is known only once the document runs:
 `<point x="3" y="4">$Q</point>{:dn}` is `(3, 4)` without one.
 A point is missing only when a coordinate it uses names nothing:

@@ -95,7 +95,7 @@ or `z` first, then from `displacement` or `xs`, then from the vector's content:
 `<vector x="3">(5,6)</vector>{:dn}` is `(3, 6)`. Content that `x`, `y` and `z`
 override entirely, as in `<vector x="3" y="4">(5,6)</vector>{:dn}`, isn't used,
 and gives a warning where how many coordinates the content holds can be read as
-written: a tuple such as `(5,6)` or `(5,$n)`, or a single value such as `5` or `2x`.
+written: a tuple such as `(5,6)` or `(5,$n)`, or a single value written without brackets, braces, commas or a backslash, such as `5` or `2x`.
 Other content, such as a reference, a tag or an expression like `(1,2)+(3,4)`, as in
 `<vector x="3" y="4">$Q</vector>{:dn}`, gives none, since its size is known only
 once the document runs.
