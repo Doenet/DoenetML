@@ -602,6 +602,16 @@ describe("A size it can't read as written @group4", () => {
         layout = await layouts();
         expect(layout.sR.widths).eqls([40, 40]);
         expect(layout.gRs.widths).eqls([40, 40]);
+
+        // and as if not written once it can't be read again
+        await updateMathInputValue({
+            latex: "-5",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        layout = await layouts();
+        expect(layout.sR).eqls(layout.s0);
+        expect(layout.gRs).eqls(layout.g0s);
     });
 
     it("the percentage an em is read as is written as a person would write it", async () => {
