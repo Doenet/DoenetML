@@ -354,10 +354,12 @@ const SHOWS_ITEMS = new Set(["list", "sort", "shuffle"]);
  * may hold long content). Some that show their children may not hold an
  * input all the same (REF-1a): a `<label>`, `<title>` or
  * `<shortDescription>` (`NAMES`) names something, often an input, in a few
- * words, so an input in one has no meaning; and a `<choice>` of an
- * inline `<choiceInput>` is shown as text in its menu (a choice of a
- * `<choiceInput>` shown as a list of choices shows an input, and may hold
- * one, `inlineChoiceInput`). The others are an error to write an input in: a
+ * words, so an input in one has no meaning; a `<ref>`'s children are the
+ * text of its link, clicked as a whole, so an input there can't be used;
+ * and a `<choice>` of an inline `<choiceInput>` (or inline `<answer>`) is
+ * shown as text in its menu (a choice of a `<choiceInput>` shown as a list
+ * of choices shows an input, and may hold one, `inlineChoiceInput`). The
+ * others are an error to write an input in: a
  * `<list>` (with or without `type`), a typed list (`<mathList>`, …), a
  * `<sort>` or `<shuffle>`, a list operator (`<tally>`, `<sortIndices>`,
  * `<argMin>`, `<indexOf>`, …), a `<math>`, a `<text>`, a `<point>`, a
@@ -406,7 +408,7 @@ export function inputsWrittenWhereNotShownAtLoad({
         string,
         any
     >;
-    type Reason = "names" | "choice" | "notShown";
+    type Reason = "names" | "choice" | "link" | "notShown";
     function report(
         inputs: { input: SerializedComponent; tag: string }[],
         tag: string,
@@ -467,9 +469,8 @@ export function inputsWrittenWhereNotShownAtLoad({
      * The boolean an `inline` attribute written as text is, as the document
      * reads it (`inline` with no value is true, `"true"` in any case is
      * true, any other text, also `""`, is false), or `undefined` when it is
-     * not written, or written with a reference (on a `<choiceInput>` that is
-     * its own error, `doenet-e0090`; on an `<answer>` it is read as the
-     * document runs).
+     * not written, or written with a reference (on a `<choiceInput>` or an
+     * `<answer>` that is its own error, `doenet-e0090`).
      */
     function literalInline(component: SerializedComponent) {
         const attribute: any = attributeOf(component, "inline");
@@ -481,17 +482,7 @@ export function inputsWrittenWhereNotShownAtLoad({
                 ? (attribute.primitive.value as boolean)
                 : undefined;
         }
-        const children =
-            attribute.type === "component"
-                ? attribute.component?.children
-                : attribute.children;
-        if (attribute.type === "component" && (children ?? []).length === 0) {
-            // `inline` with no value is made `true`; `inline=""` is a
-            // `<boolean>` of nothing, false
-            return typeof attribute.component?.state?.value === "boolean"
-                ? (attribute.component.state.value as boolean)
-                : false;
-        }
+        const children = attribute.children;
         if (
             Array.isArray(children) &&
             children.every((child: unknown) => typeof child === "string")
@@ -504,18 +495,62 @@ export function inputsWrittenWhereNotShownAtLoad({
         }
         return undefined;
     }
+    let referents: ReturnType<typeof documentReferents> | undefined;
+    /**
+     * The component a `copy` or `extend` (`_copy`) names, as written (no
+     * index or property after it), or `undefined`.
+     */
+    function sourceOf(component: SerializedComponent) {
+        if (component.componentType !== "_copy" || !component.extending) {
+            return undefined;
+        }
+        const ref: any = unwrapSource(component.extending as any);
+        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
+            return undefined;
+        }
+        referents ??= documentReferents({
+            serializedComponents,
+            componentInfoObjects,
+        });
+        return (
+            referents.componentsByIdx.get(ref.nodeIdx) ??
+            referents.copiesByCreatedIdx.get(ref.nodeIdx)
+        );
+    }
+    /**
+     * The `inline` written on `component`, a `<choiceInput>` or an
+     * `<answer>`: its own, else, for one made with `copy` or `extend`, its
+     * source's, as written (the attribute is copied; not the `inline` of an
+     * `<answer>` holding the source), or `undefined` when none is written.
+     * One written with a reference is its own error (`doenet-e0090`), and
+     * reads as false here.
+     */
+    function writtenInline(
+        component: SerializedComponent,
+        seen = new Set<SerializedComponent>(),
+    ): boolean | undefined {
+        if (seen.has(component)) {
+            return undefined;
+        }
+        seen.add(component);
+        if (attributeOf(component, "inline") !== undefined) {
+            return literalInline(component) === true;
+        }
+        const source = sourceOf(component);
+        return source === undefined ? undefined : writtenInline(source, seen);
+    }
     /**
      * Whether a `<choice>` held by `holderComponent` (of type `holder`) is a
      * choice of an inline `<choiceInput>`, shown as text in its menu, so it
      * can't show an input (REF-1a, 8612a0a). `inline` is literal on a
-     * `<choiceInput>` (one written with a reference is `doenet-e0090`, and
-     * no more is said here); with none written, the `<choiceInput>` takes
-     * the `inline` of an `<answer>` holding it, as do the choices of an
-     * `<answer>` its sugar makes into one, when that is written as text
-     * (an `<answer>`'s `inline` may be a reference, read as the document
-     * runs; then the choice may hold an input). A choice elsewhere (a
-     * `<setup>`), or of a `copy` of a `<choiceInput>` not writing `inline`
-     * (its source's isn't read here), may hold one.
+     * `<choiceInput>` and on an `<answer>` (one written with a reference is
+     * `doenet-e0090`, and no more is said here), so whether one is inline is
+     * known at load: its own `inline`, else its source's for one made with
+     * `copy` or `extend` (`writtenInline`); with none written, a
+     * `<choiceInput>` takes the `inline` of an `<answer>` holding it, and
+     * the choices of an `<answer>` (which its sugar makes into a
+     * `<choiceInput>`) the `<answer>`'s. A choice elsewhere (a `<setup>`)
+     * may hold an input.
      */
     function inlineChoiceInput(
         holder: string | undefined,
@@ -525,19 +560,20 @@ export function inputsWrittenWhereNotShownAtLoad({
             return false;
         }
         if (holder === "answer") {
-            return literalInline(holderComponent) === true;
+            return writtenInline(holderComponent) === true;
         }
         if (holder !== "choiceInput") {
             return false;
         }
-        if (attributeOf(holderComponent, "inline") !== undefined) {
-            return literalInline(holderComponent) === true;
+        const own = writtenInline(holderComponent);
+        if (own !== undefined) {
+            return own;
         }
         const parent = parentOf.get(holderComponent);
         return (
             parent?.holder === "answer" &&
             parent.holderComponent !== undefined &&
-            literalInline(parent.holderComponent) === true
+            writtenInline(parent.holderComponent) === true
         );
     }
     /** `component` itself, if it is an input written as a tag. */
@@ -590,12 +626,17 @@ export function inputsWrittenWhereNotShownAtLoad({
                     ? "names"
                     : componentInfoObjects.isInheritedComponentType({
                             inheritedComponentType: tag.type,
-                            baseComponentType: "choice",
-                        }) && inlineChoiceInput(holder, holderComponent)
-                      ? "choice"
-                      : !allClasses[tag.type].renderChildren
-                        ? "notShown"
-                        : undefined;
+                            baseComponentType: "ref",
+                        })
+                      ? "link"
+                      : componentInfoObjects.isInheritedComponentType({
+                              inheritedComponentType: tag.type,
+                              baseComponentType: "choice",
+                          }) && inlineChoiceInput(holder, holderComponent)
+                        ? "choice"
+                        : !allClasses[tag.type].renderChildren
+                          ? "notShown"
+                          : undefined;
                 if (SHOWS_ITEMS.has(tag.type)) {
                     // its items: an input, or a wrapper's one component
                     report(
