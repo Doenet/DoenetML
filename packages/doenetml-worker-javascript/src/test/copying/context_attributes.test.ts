@@ -70,6 +70,7 @@ const REFERENCES: [string, string, string][] = [
     ["math", "copy", "$n"],
     ["text", "copy", "$ml[1]"],
     ["math", "copy", "$P"],
+    ["vector", "copy", "$P"],
 ];
 
 // where the references sit, and whether that fixes them
