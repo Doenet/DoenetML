@@ -7662,13 +7662,13 @@ describe("Polygon tag tests @group2", async () => {
     <graph>
       <polygon name="pg" vertices="(0,0) (4,0) (4,4) (0,4)" />
       <point name="blank" x="$mi" y="9">
-        <constraints><constrainTo>$pg</constrainTo></constraints>
+        <constrainTo>$pg</constrainTo>
       </point>
       <point name="symbolic" x="a" y="9">
-        <constraints><constrainTo>$pg</constrainTo></constraints>
+        <constrainTo>$pg</constrainTo>
       </point>
       <point name="numeric" x="2" y="9">
-        <constraints><constrainTo>$pg</constrainTo></constraints>
+        <constrainTo>$pg</constrainTo>
       </point>
     </graph>
     `,

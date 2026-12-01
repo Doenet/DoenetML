@@ -124,6 +124,12 @@ export default class Matrix extends MathComponent {
                 if (!child.doenetAttributes) {
                     child.doenetAttributes = {};
                 }
+                // Those written in the matrix were renamed when the document
+                // loaded, before their attributes were read
+                // (`matrixRowsAtLoad.ts`, #1186).
+                if (["row", "column"].includes(child.authoredComponentType)) {
+                    return true;
+                }
                 if (child.componentType === "column") {
                     child.doenetAttributes.createNameFromComponentType =
                         "column";

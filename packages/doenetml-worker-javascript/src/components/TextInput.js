@@ -175,7 +175,13 @@ export default class Textinput extends Input {
                 },
             }),
             definition({ dependencyValues }) {
-                if (dependencyValues.widthAttr) {
+                // a size it can't read is `null`, and is read as if the
+                // attribute weren't written (`ComponentSize.js`)
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         setValue: {
                             width: dependencyValues.widthAttr.stateValues
@@ -204,7 +210,11 @@ export default class Textinput extends Input {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
-                if (dependencyValues.widthAttr) {
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         success: true,
                         instructions: [

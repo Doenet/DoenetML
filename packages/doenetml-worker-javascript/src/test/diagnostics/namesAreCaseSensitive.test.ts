@@ -428,9 +428,9 @@ describe("Names are case-sensitive (D51) @group4", async () => {
             const { errors, warnings } = await load(
                 `<p name="p"><h name="x">hi</h><h copy="$x" Copy="$x"/></p>`,
             );
-            expect(errors).toHaveLength(0);
-            expect(warnings.map((w) => w.message)).toEqual([
-                "The `Copy` attribute is ignored: a `<h>` has no such attribute. Did you mean `copy`?",
+            expect(warnings).toHaveLength(0);
+            expect(errors.map((e) => e.message)).toEqual([
+                'Invalid attribute "Copy" for a component of type `<h>`. Did you mean "copy"?',
             ]);
         }
     });

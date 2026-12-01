@@ -1611,7 +1611,7 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
         [
             "c",
             "a point constrained to a line through other points",
-            '<point name="P"><constraints><constrainTo>$l</constrainTo></constraints>(1,2)</point><line name="l" through="(1,1) (3,4)"/>',
+            '<point name="P"><constrainTo>$l</constrainTo>(1,2)</point><line name="l" through="(1,1) (3,4)"/>',
         ],
         [
             "2521",
@@ -2104,12 +2104,12 @@ describe("Reference cycles not found at load @group2", async () => {
         ],
         [
             "a point constrained to a line through it",
-            `<point name="P"><constraints><constrainTo>$l</constrainTo></constraints>(1,2)</point><line name="l" through="$P (3,4)"/>`,
+            `<point name="P"><constrainTo>$l</constrainTo>(1,2)</point><line name="l" through="$P (3,4)"/>`,
             "$l",
         ],
         [
             "a point attracted to a polygon through it",
-            `<point name="P"><constraints><attractTo>$g</attractTo></constraints>(1,2)</point><polygon name="g" vertices="$P (3,4) (5,1)"/>`,
+            `<point name="P"><attractTo>$g</attractTo>(1,2)</point><polygon name="g" vertices="$P (3,4) (5,1)"/>`,
             "$g",
         ],
         [

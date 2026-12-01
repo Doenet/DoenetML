@@ -250,10 +250,13 @@ describe("Inputs embedded in displayed math @group1", async () => {
     `,
         });
 
+        // `10em` is 1000%, so is read as 100% (`w0220`, #1788)
         const { warnings } = getDiagnosticsByType(core);
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0125");
-        expect(warnings[0].message).contain("relative width");
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0220",
+            "doenet-w0125",
+        ]);
+        expect(warnings[1].message).contain("relative width");
     });
 
     it("a block choice input warns for its own reason", async () => {

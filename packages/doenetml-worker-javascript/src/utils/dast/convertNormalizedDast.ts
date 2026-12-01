@@ -34,7 +34,7 @@ import { decodeXMLEntities, removeBlankStringChildren } from "./convertUtils";
 import { applySugar } from "./sugar";
 import {
     convertRefsToCopies,
-    warnOfAttributesTheTagDoesNotHave,
+    reportAttributesTheTagDoesNotHave,
 } from "./convertToCopy";
 import { convertCopiesToValueReferences } from "./valueReferences";
 import { convertToListForms } from "./listForms";
@@ -69,6 +69,9 @@ import {
 } from "./reorderedItemsAtLoad";
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
+import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
+import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
+import { renameMatrixRowsAndColumnsAtLoad } from "./matrixRowsAtLoad";
 import {
     markPropertyTypesAtLoad,
     referencesToUndecidedTypes,
@@ -273,7 +276,7 @@ export async function normalizedDastToSerializedComponents(
      * so the parser corrects those on every tag, listed or not; one still
      * in another case here was written beside its spelling
      * (`copy="$a" Copy="$b"`), and is an attribute the tag doesn't have
-     * (`doenet-w0187`, which suggests the spelling). On a class that
+     * (`doenet-e0004`, which suggests the spelling). On a class that
      * accepts any attribute, only when it names the tag it passes them to
      * (`attributesOfNamedType`, `<collect componentType>`); so not on a
      * `<module>`. A value naming a tag is corrected first
@@ -493,10 +496,10 @@ export async function normalizedDastToSerializedComponents(
                         },
                     ]),
             );
-        // An attribute the tag does not have is ignored and warned of, as on
-        // an `extend` or `copy` that names something (`doenet-w0187`, #2332),
-        // whatever the tag is missing as.
-        warnOfAttributesTheTagDoesNotHave({
+        // An attribute the tag does not have is the error `doenet-e0004` at
+        // the attribute, and ignored, as on an `extend` or `copy` that names
+        // something (D76), whatever the tag is missing as.
+        reportAttributesTheTagDoesNotHave({
             component: {
                 componentType,
                 position: node.position,
@@ -910,6 +913,13 @@ export async function normalizedDastToSerializedComponents(
     //     JSON.parse(JSON.stringify([unflattenedDocument])),
     //     nComponents,
     // );
+
+    // A `<row>` or `<column>` in a `<matrix>` is its row or column, before
+    // anything reads its attributes (#1186).
+    renameMatrixRowsAndColumnsAtLoad(
+        [unflattenedDocument],
+        componentInfoObjects,
+    );
 
     const convertToCopyResult = convertRefsToCopies({
         serializedComponents: [unflattenedDocument],
@@ -1995,6 +2005,15 @@ export function expandAllUnflattenedAttributes({
         );
     }
 
+    // A size written as a literal that can't be read as written is warned of
+    // at the attribute, and left out (the default) or read as 100% (#1788).
+    const sizesRead = readComponentSizesAtLoad({
+        unflattenedAttributes,
+        classAttributes,
+    });
+    diagnostics.push(...sizesRead.diagnostics);
+    unflattenedAttributes = sizesRead.attributes;
+
     // Matched exactly (D51). One written in another case was given the
     // component's spelling already, with a warning, for now: by the parser
     // (`attribute-name-case.ts`), or, for one the schema hides, by
@@ -2111,6 +2130,16 @@ export function expandAllUnflattenedAttributes({
             );
         }
     }
+    // An attribute the tag's mode as written doesn't read (`mean` on a
+    // uniform `<sampleRandomNumbers>`) is a warning at the attribute (D76).
+    diagnostics.push(
+        ...attributesIgnoredInModeDiagnostics({
+            unflattenedAttributes,
+            classAttributes,
+            componentType:
+                authoredComponentType ?? componentClass.componentType,
+        }),
+    );
     return { attributes, diagnostics, nComponents };
 }
 
