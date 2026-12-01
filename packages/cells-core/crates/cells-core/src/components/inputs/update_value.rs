@@ -60,17 +60,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         || attrs.triggerWhenObjectsFocused;
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
     // A target that may hold an expression: that expression, as a bound
-    // math input's (its math cell itself, which a request writes).
-    let target_expr = match &attrs.target {
-        Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _))))
-            if ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Math) =>
-        {
-            ctx.operand_expr(source)
-                .map(|id| Source::Flow(Flow::MathHandle(id, Post::None)))
-        }
+    // math input's (its math cell itself, which a request writes). A
+    // point, two cells, only as the tuple of them (ADR 0089), which a
+    // tuple writes coordinate by coordinate.
+    let kind = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };
-    let target = Wire::attr(attr::target, attrs.target).unwrap_or(Wire::absent());
+    let target_expr = match &attrs.target {
+        Some(source) if matches!(kind, Some(ValueKind::Math | ValueKind::Point)) => ctx
+            .operand_expr(source)
+            .map(|id| Source::Flow(Flow::MathHandle(id, Post::None))),
+        _ => None,
+    };
+    let target = match attrs.target {
+        Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
+        target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
+    };
     let post = if attrs.simplify {
         Post::Simplify
     } else {

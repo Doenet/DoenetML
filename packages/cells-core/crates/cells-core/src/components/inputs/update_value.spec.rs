@@ -49,6 +49,19 @@ spec! {
         expect { "y.expr" = "y + y" }
     }
 
+    case "a point is set by a tuple, coordinate by coordinate" {
+        doenet r#"<point name="P">(1,2)</point><point name="Q">(3,4)</point>
+                  <updateValue name="a" target="$P" newValue="(3,7)"><label>a</label></updateValue>
+                  <updateValue name="b" target="$Q.coords" newValue="($P.x + 1, 0)"><label>b</label></updateValue>
+                  <updateValue name="c" target="$Q.x" newValue="2$Q.x"><label>c</label></updateValue>"#;
+        act("a", "trigger")
+        expect { "P.x" = 3, "P.y" = 7 }
+        act("b", "trigger")
+        expect { "Q.x" = 4, "Q.y" = 0 }
+        act("c", "trigger")
+        expect { "Q.x" = 8, "Q.y" = 0 }
+    }
+
     case "math text that reads as an expression sets a number to its value" {
         doenet r#"<number name="n">1</number><number name="m">1</number>
                   <updateValue name="a" target="$n" newValue="1+1" type="number"><label>a</label></updateValue>

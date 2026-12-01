@@ -1,6 +1,7 @@
 a press sets its target to its new value: cells 7 · essential 1 · constant 5 · instrs 1 · components 5
 its new value may be math, or a condition: cells 13 · essential 2 · constant 6 · instrs 5 · components 13
 an expression is set on a math's expression, simplified as asked: cells 10 · essential 2 · constant 4 · instrs 4 · components 7
+a point is set by a tuple, coordinate by coordinate: cells 15 · essential 4 · constant 7 · instrs 4 · components 9
 math text that reads as an expression sets a number to its value: cells 8 · essential 2 · constant 6 · instrs 0 · components 7
 a condition that becomes true presses it, once per rise: cells 16 · essential 7 · constant 5 · instrs 4 · components 6
 one waiting on another is pressed after it, in a tick of its own: cells 10 · essential 2 · constant 6 · instrs 2 · components 8

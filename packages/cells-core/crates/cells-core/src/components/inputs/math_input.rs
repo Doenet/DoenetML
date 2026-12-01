@@ -75,6 +75,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
+    // Bound to a point (or a vector's tail, head or displacement), a
+    // value of two cells: the tuple of them, inside math (ADR 0089), its
+    // expression; typing a tuple writes each coordinate.
+    if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = value
+        && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)
+        && let Some(id) = ctx.operand_expr(&value)
+    {
+        wiring.set_planned(Planned {
+            value: evaluated().into(),
+            expr: Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+        });
+        return Ok(wiring);
+    }
     let text_of = attrs.prefill.unwrap_or(attrs.children);
     let bound = matches!(value, Source::Flow(Flow::Alias(_))) || text_of.references > 0;
     if bound {
