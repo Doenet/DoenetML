@@ -523,7 +523,9 @@ describe("A size it can't read as written @group4", () => {
 <graph name="g0"/><graph name="g1" width="$neg px"/>
 <video name="v0" youtube="x"/><video name="v1" youtube="x" width="$neg px"/>
 <sideBySide name="s0"><p>a</p><p>b</p></sideBySide>
-<sideBySide name="s1" width="$neg %"><p>a</p><p>b</p></sideBySide>`;
+<sideBySide name="s1" width="$neg %"><p>a</p><p>b</p></sideBySide>
+<spreadsheet name="sp0"/><spreadsheet name="sp1" height="$neg px"/>
+<DiscreteSimulationResultList name="d0"/><DiscreteSimulationResultList name="d1" height="$neg px"/>`;
         const { stateOf, warnings, errors } = await load(doenetML);
         expect(errors).eqls([]);
         expect(warnings).eqls([]);
@@ -540,6 +542,14 @@ describe("A size it can't read as written @group4", () => {
         expect((await stateOf("s1")).stateValues.widths).eqls(
             (await stateOf("s0")).stateValues.widths,
         );
+        for (const [d, r] of [
+            ["sp0", "sp1"],
+            ["d0", "d1"],
+        ]) {
+            const dflt = (await stateOf(d)).stateValues.height;
+            expect(dflt, d).not.eq(null);
+            expect((await stateOf(r)).stateValues.height, r).eqls(dflt);
+        }
     });
 
     it("the percentage an em is read as is written as a person would write it", async () => {
