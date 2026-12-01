@@ -462,6 +462,7 @@ impl ComponentType {
                 // The reference it writes, and a value of its type (D54).
                 ("target", Code),
                 ("newValue", ByElement),
+                ("targetExpr", Code),
             ],
             TriggerSet | CallAction => &[],
 

@@ -37,6 +37,27 @@ spec! {
         expect { "n.value" = 4 }
     }
 
+    case "an expression is set on a math's expression, simplified as asked" {
+        doenet r#"<math name="x">x</math><math name="y">y</math>
+                  <updateValue name="t" target="$x" newValue="3$x" simplify><label>t</label></updateValue>
+                  <updateValue name="u" target="$y" newValue="$y + $y"><label>u</label></updateValue>"#;
+        act("t", "trigger")
+        expect { "x.expr" = "3 x" }
+        act("t", "trigger")
+        expect { "x.expr" = "9 x" }
+        act("u", "trigger")
+        expect { "y.expr" = "y + y" }
+    }
+
+    case "math text that reads as an expression sets a number to its value" {
+        doenet r#"<number name="n">1</number><number name="m">1</number>
+                  <updateValue name="a" target="$n" newValue="1+1" type="number"><label>a</label></updateValue>
+                  <updateValue name="b" target="$m" newValue="6/2"><label>b</label></updateValue>"#;
+        act("a", "trigger")
+        act("b", "trigger")
+        expect { "n.value" = 2, "m.value" = 3 }
+    }
+
     case "a condition that becomes true presses it, once per rise" {
         doenet r#"<graph><point name="P">(-1, 2)</point></graph>
                   <number name="n">0</number><number name="np">$n + 1</number>

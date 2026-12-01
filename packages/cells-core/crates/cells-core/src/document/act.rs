@@ -54,6 +54,13 @@ impl ActionView<'_> {
         self.doc.text_value(self.doc.comp_cells(self.comp)[prop])
     }
 
+    /// Whether prop `prop` is a math cell, holding an expression's handle
+    /// rather than a number.
+    pub fn holds_math(&self, prop: usize) -> bool {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        self.doc.value_types[cell.index()] == crate::program::ValueType::Math
+    }
+
     /// A request for `value` on prop `prop` of the component, which must be
     /// one an action may write: marked `written_by_action` or
     /// `interactive` (ADR 0018).
