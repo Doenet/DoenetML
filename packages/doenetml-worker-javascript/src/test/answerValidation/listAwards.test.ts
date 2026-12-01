@@ -448,6 +448,36 @@ describe("List awards @group2", async () => {
         expect((await enter("2,2", 0)).creditAchieved).eq(0);
     });
 
+    it("a select of one whose options are lists, or a reference to a composite holding a list, is a list", async () => {
+        // checked against main's worker: each gives credit 1 for `1, 2`
+        // there too
+        for (const doenetML of [
+            "<select name='s'><option><mathList>1 2</mathList></option></select><answer>$s</answer>",
+            "<select name='s'><option><math>1, 2</math></option></select><answer><award>$s</award></answer>",
+            "<select name='s'><option>1, 2</option><option>1, 2</option></select><answer>$s</answer>",
+            "<group name='g'><mathList>1 2</mathList></group><answer>$g</answer>",
+            "<group name='g'>1, 2</group><answer>$g</answer>",
+            "<boolean name='b'>true</boolean><conditionalContent name='c'><case condition='$b'><mathList>1 2</mathList></case></conditionalContent><answer>$c</answer>",
+            "<select name='s'><option><mathList>1 2</mathList></option></select><group name='g'>$s</group><answer>$g</answer>",
+            "<answer><select><option><math>1, 2</math></option><option><mathList>1 2</mathList></option></select></answer>",
+        ]) {
+            const { stateVariables, answers, inputOf, enter } =
+                await load(doenetML);
+            expect(
+                stateVariables[inputOf(answers[0])].componentType,
+                doenetML,
+            ).eq("_mathListInput");
+            expect((await enter("1,2", 0)).creditAchieved, doenetML).eq(1);
+        }
+        // one option a list and one not: not known at load
+        const { stateVariables, answers, inputOf } = await load(
+            "<select name='s'><option><math>1, 2</math></option><option><math>3</math></option></select><answer>$s</answer>",
+        );
+        expect(stateVariables[inputOf(answers[0])].componentType).eq(
+            "mathInput",
+        );
+    });
+
     it("an answer copy of a list answer adds a list input too", async () => {
         const { stateVariables, answers, inputOf, enter } = await load(
             "<answer name='a'>1, 2</answer><answer copy='$a'/>",

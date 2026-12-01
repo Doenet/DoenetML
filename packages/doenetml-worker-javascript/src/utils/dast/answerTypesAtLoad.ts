@@ -486,11 +486,17 @@ export function decideAnswerTypesAtLoad({
      * value.
      *
      * Also a `<math>` written with a comma outside brackets
-     * (`<math>1, 2</math>`), or a bare reference to one: a math holding a
-     * list, which compared as a list before D81 (#2709 item 1 makes it an
-     * error, suggesting a `<list>`).
+     * (`<math>1, 2</math>`): a math holding a list, which compared as a
+     * list before D81 (#2709 item 1 makes it an error, suggesting a
+     * `<list>`); a `<select>` of one whose every option is a list; and a
+     * bare reference to anything that is one, or to a composite (a
+     * `<group>`, a `<conditionalContent>`) that holds one, read as if
+     * written in its place.
      */
-    function isListComponent(c: SerializedComponent): boolean {
+    function isListComponent(
+        c: SerializedComponent,
+        seen: Set<number> = new Set(),
+    ): boolean {
         if (c.componentType === "_copy") {
             const ref: any = c.extending
                 ? unwrapSource(c.extending as any)
@@ -506,13 +512,42 @@ export function decideAnswerTypesAtLoad({
                 if (namesList(c, false)) {
                     return true;
                 }
+                // what it names, read as if written in its place: a math
+                // with a comma, or a composite (a `<select>` of one, a
+                // `<group>`, a `<conditionalContent>`) holding a list
                 const source = sourceOf(c);
-                return source !== undefined && isMathWithComma(source);
+                if (source === undefined || seen.has(source.componentIdx)) {
+                    return false;
+                }
+                seen.add(source.componentIdx);
+                return isListContent([source], seen);
             }
         }
         return (
             collectionTagAsWritten(c, componentAt, componentInfoObjects) !==
-                undefined || isMathWithComma(c)
+                undefined ||
+            isMathWithComma(c) ||
+            isChoiceOfLists(c, seen)
+        );
+    }
+
+    /**
+     * Whether `c` is a `<select>` of one whose every option holds a list
+     * (`isListContent`): whichever it picks, the answer compares a list.
+     */
+    function isChoiceOfLists(c: SerializedComponent, seen: Set<number>) {
+        if (c.componentType !== "select") {
+            return false;
+        }
+        const options = (c.children ?? []).filter(
+            (child): child is SerializedComponent =>
+                typeof child === "object" && isTag(child, "option"),
+        );
+        return (
+            options.length > 0 &&
+            options.every((option) =>
+                isListContent(option.children ?? [], seen),
+            )
         );
     }
 
@@ -606,14 +641,17 @@ export function decideAnswerTypesAtLoad({
      * brackets (`1, 2`, `x=1, y=2`, `$a, $b`), or one component that is a
      * list (`isListComponent`).
      */
-    function isListContent(content: (SerializedComponent | string)[]) {
+    function isListContent(
+        content: (SerializedComponent | string)[],
+        seen: Set<number> = new Set(),
+    ) {
         // a collection is itself a composite, so it is read before what a
         // `<group>` holds is
         const written = content.filter((c) => !isBlank(c));
         if (
             written.length === 1 &&
             typeof written[0] === "object" &&
-            isListComponent(written[0])
+            isListComponent(written[0], seen)
         ) {
             return true;
         }
@@ -623,7 +661,7 @@ export function decideAnswerTypesAtLoad({
         }
         return (
             expanded.length === 1 &&
-            isListComponent(expanded[0] as SerializedComponent)
+            isListComponent(expanded[0] as SerializedComponent, seen)
         );
     }
 
