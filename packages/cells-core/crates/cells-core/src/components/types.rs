@@ -241,7 +241,7 @@ pub fn is_a(a: ComponentType, b: ComponentType) -> bool {
 }
 
 /// `a` and every type it *is a*, nearest first.
-fn supertypes(a: ComponentType) -> Vec<ComponentType> {
+pub(crate) fn supertypes(a: ComponentType) -> Vec<ComponentType> {
     let mut out = vec![a];
     let mut k = 0;
     while k < out.len() {
@@ -461,6 +461,8 @@ impl ComponentType {
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
             | RepeatForSequence | FunctionIterates | Sequence | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
+            // Settled as a typed list before anything reads its type.
+            UntypedList => ByElement,
 
             // A label has its text to show (D69).
             Label => Named(Typing::of(Content).stands_in(StandsIn::Shows {
@@ -470,6 +472,8 @@ impl ComponentType {
             Document
             | Graph
             | P
+            // A list of components is content holding them (D46 part 2).
+            | ItemList
             | ShortDescription
             | Error
             | Hint
@@ -587,12 +591,14 @@ pub fn join(types: &[ComponentType]) -> Option<ComponentType> {
 
 impl Conversion {
     /// Whether the build can make the conversion after a stand-in: a math
-    /// as a number, which is the value either way.
+    /// as a number, which is the value either way, and a text as a number,
+    /// which the number reads as the number the text writes (a
+    /// `<textInput>`'s).
     pub fn is_built(self) -> bool {
         matches!(
             (self.from, self.to),
             (
-                AuthorType::Tag(ComponentType::Math),
+                AuthorType::Tag(ComponentType::Math | ComponentType::Text),
                 AuthorType::Tag(ComponentType::Number)
             )
         )
@@ -602,9 +608,10 @@ impl Conversion {
     /// build makes the conversion by reading one (ADR 0076, Migration step
     /// 8): a math as a number its value; a point as a vector or a math its
     /// coordinates; a vector as a point or a math its displacement; a math
-    /// as a point or a vector its entries, where it holds two. `None`
-    /// for one the build cannot make yet (a text parsed as a number, a
-    /// number shown as a text), which is refused saying so.
+    /// as a point or a vector its entries, where it holds two; a text as a
+    /// number its text, which the number reads as the number it writes.
+    /// `None` for one the build cannot make yet (a number shown as a
+    /// text), which is refused saying so.
     pub fn built_prop(self, x_type: ComponentType) -> Option<&'static str> {
         use ComponentType as C;
         let (AuthorType::Tag(from), AuthorType::Tag(to)) = (self.from, self.to) else {
@@ -612,6 +619,9 @@ impl Conversion {
         };
         let prop = match (from, to) {
             (C::Math, C::Number) => return x_type.default_prop(),
+            // The text, which the number reads as the number it writes
+            // (`SymKind::TextAsNumber`; REF-5, D69).
+            (C::Text, C::Number) => return x_type.default_prop(),
             (C::Point, C::Vector | C::Math) => "coords",
             (C::Vector, C::Point | C::Math) => "displacement",
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),

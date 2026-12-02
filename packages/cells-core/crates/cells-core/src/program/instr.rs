@@ -243,10 +243,24 @@ pub enum SymKind {
     /// How many rows (or, with `cols`, columns) input 0 has, read as a
     /// matrix input reads a value: a matrix's, a tuple's or vector's as a
     /// column, a transposed one's as a row, else 1 by 1. Its inverse
-    /// writes input 0 resized ([`Engine::resize_matrix`](crate::sym::Engine::resize_matrix)).
+    /// writes input 0 resized ([`Engine::resize_matrix`](crate::sym::Engine::resize_matrix));
+    /// with `remembers`, input 1 is the largest grid the value has had
+    /// (a bound matrix input's, ADR 0094): an entry the resize adds is
+    /// its entry there, and the inverse writes it too, the value merged
+    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)).
     MatrixSize {
         /// Columns rather than rows.
         cols: bool,
+        /// Input 1 is the largest grid, which a resize fills from.
+        remembers: bool,
+    },
+    /// The numerator (or, with `den`, the denominator) of the value input
+    /// 0 holds, as a bound `<fractionInput>`'s box shows it
+    /// ([`Engine::fraction_part`](crate::sym::Engine::fraction_part)).
+    /// Its inverse writes input 0 with that part replaced.
+    FractionPart {
+        /// The denominator rather than the numerator.
+        den: bool,
     },
     // A list over a math value (ADR 0063).
     /// Entry `k` (input 1) of the value input 0 holds, read as a list's
@@ -273,6 +287,13 @@ pub enum SymKind {
     /// data only when it reads as a number (ADR 0067). Reads the strings
     /// and makes none.
     TextNumber,
+    /// The number the text of input 0 (a string id) is, read as math reads
+    /// text (D66 decision 6: `1/2` is 0.5, `pi` is π, no JavaScript
+    /// literals such as `1e3` or `Infinity`), else the missing value: a
+    /// `<number>` of a text, a number list's text entry (REF-5, ADR 0064
+    /// §3; D69: a text that is no number is missing). Reads the strings and
+    /// makes none.
+    TextAsNumber,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -332,9 +353,24 @@ pub enum SymKind {
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
 /// substituted expression: bit 0 simplifies, bit 1 expands, as a
-/// `<function>`'s `simplify` (on unless `none` or `false`) and `expand`.
+/// `<function>`'s `simplify` (on unless `none` or `false`) and `expand`;
+/// bits 2 and 3, when not both clear, a level short of full instead of bit
+/// 0 (1 `numbers`, 2 `numbersPreserveOrder`, 3 `normalizeOrder`; ADR
+/// 0095).
 pub fn substitute_post(code: f64) -> Post {
     let code = if code.is_nan() { 0 } else { code as u32 };
+    let level = match (code >> 2) & 3 {
+        1 => Some(SimplifyLevel::Numbers),
+        2 => Some(SimplifyLevel::NumbersPreserveOrder),
+        3 => Some(SimplifyLevel::NormalizeOrder),
+        _ => None,
+    };
+    if let Some(level) = level {
+        return Post::Level {
+            level,
+            expand: code & 2 != 0,
+        };
+    }
     match (code & 1 != 0, code & 2 != 0) {
         (true, true) => Post::SimplifyExpand,
         (true, false) => Post::Simplify,
@@ -368,6 +404,59 @@ pub fn in_domain(x: f64, d: &[f64], piece: bool) -> bool {
     let above = lo.is_nan() || x > lo || (x == lo && (lo_closed != 0.0 || lo == f64::NEG_INFINITY));
     let below = hi.is_nan() || x < hi || (x == hi && (hi_closed != 0.0 || hi == f64::INFINITY));
     !x.is_nan() && above && below
+}
+
+/// A simplify level short of full, as the current core names them
+/// (`simplify="numbers"`, ADR 0095).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SimplifyLevel {
+    /// Numbers folded, the symbolic structure left (`numbers`).
+    Numbers,
+    /// Numbers folded where they stand, nothing reordered
+    /// (`numbersPreserveOrder`).
+    NumbersPreserveOrder,
+    /// Operands put in the default order, nothing folded
+    /// (`normalizeOrder`).
+    NormalizeOrder,
+}
+
+/// How far a `simplify` or `simplifyOnCompare` value says to simplify.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Simplify {
+    /// Not at all (`none`, `false`).
+    #[default]
+    None,
+    /// Fully (bare, `true`, `full`).
+    Full,
+    /// To a level short of full.
+    Level(SimplifyLevel),
+}
+
+/// A `simplify` or `simplifyOnCompare` value as the current core reads it,
+/// any case; `None` for a value it does not name.
+pub fn simplify_level(text: &str) -> Option<Simplify> {
+    Some(match text.trim().to_ascii_lowercase().as_str() {
+        "none" | "false" => Simplify::None,
+        "" | "true" | "full" => Simplify::Full,
+        "numbers" => Simplify::Level(SimplifyLevel::Numbers),
+        "numberspreserveorder" => Simplify::Level(SimplifyLevel::NumbersPreserveOrder),
+        "normalizeorder" => Simplify::Level(SimplifyLevel::NormalizeOrder),
+        _ => return None,
+    })
+}
+
+impl Post {
+    /// The post of a simplify read by [`simplify_level`] and an expand:
+    /// a level's [`Post::Level`], else as the flags say.
+    pub fn of_level(simplify: Simplify, expand: bool) -> Post {
+        match (simplify, expand) {
+            (Simplify::Level(level), _) => Post::Level { level, expand },
+            (Simplify::Full, true) => Post::SimplifyExpand,
+            (Simplify::Full, false) => Post::Simplify,
+            (Simplify::None, true) => Post::Expand,
+            (Simplify::None, false) => Post::None,
+        }
+    }
 }
 
 /// What a `<math>`, or an operator over math (ADR 0043), does to its
@@ -434,6 +523,29 @@ pub enum Post {
         /// Expanded after.
         expand: bool,
     },
+    /// Expanded as the flag says, then simplified to `level` (a
+    /// `<math simplify="numbers">`, a `simplifyOnCompare="normalizeOrder"`;
+    /// ADR 0095), as the current core's `normalizeMathExpression` does.
+    Level {
+        /// How far it is simplified.
+        level: SimplifyLevel,
+        /// Expanded first.
+        expand: bool,
+    },
+    /// The number it evaluates to when every leaf it was instantiated over
+    /// holds a number, else simplified and expanded as the flags say: a
+    /// `<sum>`'s, a `<product>`'s and their kin's over operands each a
+    /// number as written or a reference (ADR 0095: the operator computes
+    /// over numbers when they are numbers as it runs, whatever ADR 0043's
+    /// static rule typed it). Only an `Instantiate` knows its leaves
+    /// ([`Engine::number_of_numbers`](crate::sym::Engine::number_of_numbers));
+    /// elsewhere it is the simplify and expand.
+    NumberOverNumbers {
+        /// Simplified after, when no number.
+        simplify: bool,
+        /// Expanded after, when no number.
+        expand: bool,
+    },
     /// Its entries, a list by row, made a matrix of `rows` by `cols`
     /// (ADR 0041, decision 8), then simplified as the flag says: a
     /// `<matrix>`'s post.
@@ -445,6 +557,10 @@ pub enum Post {
         /// Simplified after.
         simplify: bool,
     },
+    /// Its numerator over its denominator, the blank when both are blank
+    /// ([`Engine::as_fraction`](crate::sym::Engine::as_fraction)): a
+    /// `<fractionInput>`'s fraction, as the current core's.
+    Fraction,
 }
 
 impl Post {
@@ -483,6 +599,20 @@ impl Post {
                 }
                 h
             }
+            Post::Level { level, expand } => {
+                let h = if expand { engine.expand(h) } else { h };
+                engine.simplify_level(h, level)
+            }
+            Post::NumberOverNumbers { simplify, expand } => {
+                let mut h = h;
+                if simplify {
+                    h = engine.simplify(h);
+                }
+                if expand {
+                    h = engine.expand(h);
+                }
+                h
+            }
             Post::Matrix {
                 rows,
                 cols,
@@ -491,6 +621,7 @@ impl Post {
                 let h = engine.matrix(h, rows, cols);
                 if simplify { engine.simplify(h) } else { h }
             }
+            Post::Fraction => engine.as_fraction(h),
             Post::Reduce {
                 op,
                 population,
@@ -574,7 +705,10 @@ impl SymKind {
                 ..
             } => 1,
             SymKind::Entry | SymKind::ListItem => 1,
-            SymKind::MatrixSize { .. } => 1,
+            SymKind::MatrixSize {
+                remembers: true, ..
+            } => 0b11,
+            SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).
@@ -612,6 +746,7 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextEquals { .. }
                 | SymKind::TextNumber
+                | SymKind::TextAsNumber
                 | SymKind::Letters
                 | SymKind::LetterNumber
         )
@@ -671,6 +806,7 @@ impl SymKind {
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
+                | SymKind::FractionPart { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -815,9 +951,11 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
-            OpSpec::Sym(SymKind::MatrixSize { .. }) => 1,
+            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
+            OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
+            OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
@@ -1051,19 +1189,24 @@ mod arity {
             OpSpec::Sym(SymKind::MergeExtrema),
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
-            OpSpec::Sym(SymKind::MatrixSize { cols: true }),
+            OpSpec::Sym(SymKind::MatrixSize {
+                cols: true,
+                remembers: true,
+            }),
             OpSpec::Sym(SymKind::ListItem),
             OpSpec::Sym(SymKind::ListCount),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
             }),
             OpSpec::Sym(SymKind::TextNumber),
+            OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
+            OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
         ]);
         ops
@@ -1170,12 +1313,14 @@ mod arity {
                     SymKind::TallyDistinct { .. } => 52,
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
+                    SymKind::FractionPart { .. } => 55,
+                    SymKind::TextAsNumber => 56,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 83;
+    const N_TAGS: usize = 85;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -48,8 +48,9 @@ pub(crate) struct ChoiceDef {
     /// Interface names that references use, in the order the reference
     /// plans first name them.
     pub(crate) used: Vec<String>,
-    /// Each used name's position in `used`, by name-table id.
-    pub(crate) used_at: HashMap<NameId, IfaceIdx>,
+    /// Each used name's position in `used`, by its path of name-table
+    /// ids.
+    pub(crate) used_at: HashMap<Box<[NameId]>, IfaceIdx>,
 }
 
 /// What sealing finds of a choice: its branch interface and the interface
@@ -58,7 +59,7 @@ pub(crate) struct ChoiceDef {
 pub(crate) struct ChoiceSeal {
     pub(crate) iface: HashMap<String, (ComponentType, Vec<ElemId>)>,
     pub(crate) used: Vec<String>,
-    pub(crate) used_at: HashMap<NameId, IfaceIdx>,
+    pub(crate) used_at: HashMap<Box<[NameId]>, IfaceIdx>,
 }
 
 impl ChoiceSeal {

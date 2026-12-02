@@ -149,12 +149,11 @@ impl SourceReader<'_> {
                 Step::Item(..) => return Typed::Unknown,
                 Step::Iface(cid, id) => {
                     // Typed over every component of the name (COMP-11).
-                    let name = self.names().text(*id).to_string();
                     let hits: Vec<(TemplateId, ElemId)> = self
                         .choice(*cid)
                         .branches
                         .iter()
-                        .filter_map(|&b| match self.name_at(b, ROOT_SCOPE, &name) {
+                        .filter_map(|&b| match self.names().at_path(b, id) {
                             NameHit::One(x) => Some((b, x)),
                             _ => None,
                         })

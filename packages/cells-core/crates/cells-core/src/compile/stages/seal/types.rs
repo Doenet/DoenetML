@@ -971,10 +971,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                 }
                 Step::Iface(cid, id) => {
-                    let name = self.seal.names.text(*id);
+                    let name = self.seal.names.path_text(id);
                     let iface = &self.seal.choice_seals[cid.index()].iface;
                     let def = &self.seal.choices[cid.index()];
-                    match iface.get(name) {
+                    match iface.get(&name) {
                         Some((_, elems)) => Walk::Elems(
                             def.branches
                                 .iter()
@@ -1280,12 +1280,9 @@ fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
         .is_some_and(|text| !is_number_literal(text.spell(dast).trim()))
 }
 
-/// Whether `text` is a number as written: digits, a point, a sign and an
-/// exponent, and nothing else.
+/// Whether `text` is a finite number as written: a sign, digits and a
+/// point, as the engine reads a number (`number_as_math`), and nothing
+/// else.
 fn is_number_literal(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'))
-        && text.parse::<f64>().is_ok_and(f64::is_finite)
+    crate::compile::ir::expr::number_as_math(text).is_some_and(f64::is_finite)
 }

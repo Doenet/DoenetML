@@ -37,8 +37,12 @@ component! {
         selectedChoice: by_planner,
         // The chosen choice's text, empty for none (ADR 0077).
         selectedValue: by_planner { text },
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094).
+        valueChanged: by_planner { interactive },
     }
     alternate_names {
+        immediateValueChanged: valueChanged,
         // One selected value, or none: the current core's list of them,
         // shown as its one entry.
         selectedValues: selectedValue,
@@ -51,6 +55,7 @@ component! {
         shuffleOrder: On,
         preserveLastChoice: On,
     }
+    params { VALUE_CHANGED }
     // Its choices are built as components, and counted here.
     children: Rendered {
         choices: [Choice],
@@ -135,6 +140,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     wiring.set_sequence("choiceOrder", order);
     wiring.set_planned(Planned {
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         preliminaryIndex: attrs.selectedIndex.unwrap_or(Source::given(0.0)).into(),
         selectedIndex: Source::computed_k(OpSpec::ChoiceIndex, at.preliminaryIndex, n as f64)
             .into(),

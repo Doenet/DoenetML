@@ -41,7 +41,9 @@ component! {
     }
     attributes {
         expand: On,
-        simplify: On,
+        // `full` (bare, `true`), `none` (`false`), or a level short of
+        // full (`numbers`, ADR 0095).
+        simplify: Text,
         createVectors: On,
         createIntervals: On,
         // Read where it is compared (ADR 0041, decision 7): a comparison
@@ -101,6 +103,27 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
     }
 }
 
+/// What a math does to its expression, from its `simplify` as written
+/// (none when not written; a level short of full, ADR 0095) and its
+/// `expand`; a `simplify` the current core does not name is refused.
+pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
+    use crate::program::Simplify;
+    let level = match simplify {
+        None => Simplify::None,
+        Some(text) => crate::program::simplify_level(text).ok_or_else(|| {
+            Error::Unsupported(format!(
+                "simplify=\"{}\": not none, full, numbers, numbersPreserveOrder or normalizeOrder",
+                text.trim()
+            ))
+        })?,
+    };
+    Ok(match level {
+        // Expanded rather than simplified when both are asked, as before.
+        Simplify::Full => post_of(expand, true),
+        level => Post::of_level(level, expand),
+    })
+}
+
 /// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
 /// one written as a tuple holding its entries ([`holds_entries`]).
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
@@ -152,7 +175,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
-            let post = post_of(attrs.expand, attrs.simplify)
+            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?
                 .with_shapes(attrs.createVectors, attrs.createIntervals);
             wiring_of(id, post)
         }

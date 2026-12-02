@@ -304,13 +304,45 @@ be carried back to them:
 
 ## Open
 
-- Whether the path walk before planning can share its result with
-  `plan_ref`, so a path is resolved once.
-- How a place that wants "the same as another place" is ordered when
-  the other place's type itself depends on a third (an award in an
-  answer whose input is a composite).
-- Whether the declarations' export replaces `packages/static-assets`'
-  schema generation or feeds it.
+The three questions this section held were decided by the user
+(2026-12-02):
+
+- **A reference's path is worked out once.** Once outlining is done the
+  names are final (ADR 0030), so `plan_ref_naming` walks each reference
+  from a template and scope once and keeps the walk
+  (`Arenas::freeze_walks`); a later plan of it is a copy, its own
+  `RefId`, since a pass may change one use's plan (a coordinate read of
+  a math's entries). **Done** (2026-12-02): about one walk in seven from
+  planning on was a repeat. Outlining's own walks are not kept: names
+  and types still change while it runs.
+- **"The same as another place" is ordered by a dependency graph.** Once
+  composites are typed (§5), each place that wants another place's type
+  is an edge to that place; the graph is resolved in one topological
+  pass, a cycle is an error that names the chain of places, and so is a
+  place whose chain ends in no type. Settling again until nothing
+  changes stays only as the fallback for a list written in a list
+  (`settle_lists`, `docs/list-plan.md`).
+  **Done** (2026-12-02), `compile/read/same_as.rs`: built once outlining
+  is done, from every place whose want is `Want::SameAs`. Two places
+  exist for the graph alone: `Place::Owner` (an award's answer) and
+  `Place::Inputs` (the one type the inputs written in an element share,
+  through composites, D84 item 8). An answer's content is the same as
+  its inputs and an award's the same as its owner's; a literal `type`
+  ends a chain (TYPE-5), and an attribute that wants a component has its
+  referent's type (an `<updateValue>`'s `target`). One pass follows each
+  chain once (`order`); a cycle is `cells-type-cycle`, naming the chain.
+  A chain that ends at types of no one type (an answer's inputs a
+  `<mathInput>` and a `<booleanInput>`) is an error, `cells-type-several`
+  (decided by the user, 2026-12-02), at the outermost place on it (each
+  award), naming the chain and the types; the planner's default stands
+  in its place. A place with nothing to take a type from (an answer with
+  no input written, which makes its own) is no such chain, and keeps its
+  default.
+  `answer_inputs_kind` reads the graph. No declared relation can form a
+  cycle yet; the pass is checked on a graph of its own. Inputs inside a
+  composite in an answer wait for the core to take a composite there.
+- **Deferred:** the declarations' export and `packages/static-assets`'
+  schema. The schema is eventually replaced by this core's type facts.
 
 ## Migration
 

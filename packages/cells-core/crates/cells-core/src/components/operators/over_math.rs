@@ -139,17 +139,35 @@ pub(crate) fn reduced_value(
 /// `post`, a simplify and expand of an operator over math, after the
 /// reduction `op` of the entries of its one value (ADR 0063).
 pub(crate) fn reduce_post(op: crate::program::Reduction, population: bool, post: Post) -> Post {
-    let (simplify, expand) = match post {
-        Post::Simplify => (true, false),
-        Post::Expand => (false, true),
-        Post::SimplifyExpand => (true, true),
-        _ => (false, false),
-    };
+    let (simplify, expand) = flags(post);
     Post::Reduce {
         op,
         population,
         simplify,
         expand,
+    }
+}
+
+/// `post` of an operator over operands `args` of kind `kind`: where the
+/// type pass may type it symbolic only by what its references hold
+/// (every operand a number as written or a reference's leaf), the number
+/// when they hold numbers as it runs, else `post` (ADR 0095: it is the
+/// job of a `<sum>` to sum the numbers). `forceSymbolic` keeps `post`.
+pub(crate) fn numbers_post(ctx: &PlanCtx<'_, '_>, kind: Kind, args: &[ExprId], post: Post) -> Post {
+    if kind != Kind::ByOperands || !args.iter().all(|&id| ctx.may_be_number(id)) {
+        return post;
+    }
+    let (simplify, expand) = flags(post);
+    Post::NumberOverNumbers { simplify, expand }
+}
+
+/// Whether `post`, a `<math>`'s or an operator's, simplifies and expands.
+fn flags(post: Post) -> (bool, bool) {
+    match post {
+        Post::Simplify => (true, false),
+        Post::Expand => (false, true),
+        Post::SimplifyExpand => (true, true),
+        _ => (false, false),
     }
 }
 

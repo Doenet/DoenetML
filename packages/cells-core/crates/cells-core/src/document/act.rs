@@ -54,6 +54,13 @@ impl ActionView<'_> {
         self.doc.text_value(self.doc.comp_cells(self.comp)[prop])
     }
 
+    /// Whether prop `prop` is a math cell, holding an expression's handle
+    /// rather than a number.
+    pub fn holds_math(&self, prop: usize) -> bool {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        self.doc.value_types[cell.index()] == crate::program::ValueType::Math
+    }
+
     /// A request for `value` on prop `prop` of the component, which must be
     /// one an action may write: marked `written_by_action` or
     /// `interactive` (ADR 0018).
@@ -172,6 +179,38 @@ impl Document {
             fold(&mut out, tick);
             queue.extend(self.follow_ups(&before, &acted));
         }
+        out
+    }
+
+    /// The inputs `requests` change, each as having acted (ADR 0094, a
+    /// student's change of an input is the input's action): the component
+    /// owning a requested cell whose value the request changes, or the
+    /// input that owns it (a matrix input's box, a fraction input's).
+    /// None when nothing waits on an event.
+    pub(super) fn inputs_changed(&self, requests: &[Request]) -> Vec<(CompIdx, Event)> {
+        use crate::components::Needs;
+        if self.pressed.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for r in requests {
+            let have = self.cells[r.cell.index()];
+            if have.to_bits() == r.value.to_bits() || (have.is_nan() && r.value.is_nan()) {
+                continue;
+            }
+            let owner =
+                CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&r.cell));
+            let mut c = owner;
+            while let Some(k) = c {
+                if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
+                    out.push((k, Event::Act));
+                    break;
+                }
+                c = self.parent(k);
+            }
+        }
+        out.sort_unstable_by_key(|&(c, _)| c);
+        out.dedup();
         out
     }
 

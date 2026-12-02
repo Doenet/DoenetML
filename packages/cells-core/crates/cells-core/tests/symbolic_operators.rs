@@ -267,10 +267,11 @@ fn scans_over_math_are_expressions_per_element() {
     assert_eq!(text("diff"), "y - x, z - y");
     assert_eq!(text("prod"), "x, x y, x y z");
     assert_eq!(text("nums"), "30, 75, 87");
-    // A math list's entries are math cells: the operator is symbolic,
-    // as a <sum> of them is (ADR 0043, Consequences).
-    assert_eq!(text("foldSum"), "10 + 20 + 30");
-    assert_eq!(text("numList"), "10, 10 + 20, 10 + 20 + 30");
+    // A math list's entries are math cells, so the type pass types the
+    // operator symbolic (ADR 0043, Consequences); they hold numbers as it
+    // runs, so it gives the numbers (ADR 0095).
+    assert_eq!(text("foldSum"), "60");
+    assert_eq!(text("numList"), "10, 30, 60");
     assert_eq!(text("forced"), "1, 1 + 2, 1 + 2 + 3");
     assert_eq!(text("numeric"), "1, NaN, NaN");
 }

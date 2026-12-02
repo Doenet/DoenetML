@@ -4,7 +4,7 @@
 use super::Planning;
 use super::copies::site_attr;
 use crate::compile::*;
-use crate::components::ListPoints;
+use crate::components::{ListPoints, PropType};
 
 /// Planning, attributes: each prop's source from the element's record, and the
 /// `<math>`s a plan inlines. Run by every planner; reads the record, never
@@ -237,9 +237,10 @@ impl<'a> Planning<'a> {
     /// math list's entry, `$ml[3]`), the number that cell holds, its
     /// expression evaluated ([`Flow::ValueOf`], picked by the type pass as
     /// an operator's value is, ADR 0043), through a hidden port pushed on
-    /// `hidden` after the table; otherwise `source` itself. A reference the
-    /// records show is a number, text, a boolean, a point or a list is
-    /// read as it is.
+    /// `hidden` after the table; a reference to a text, the number its
+    /// text is (`SymKind::TextAsNumber`); otherwise `source` itself. A
+    /// reference the records show is a number, a boolean, a point or a
+    /// list is read as it is.
     pub(super) fn read_as_number(
         &self,
         t: TemplateId,
@@ -256,16 +257,29 @@ impl<'a> Planning<'a> {
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
             return source;
         };
-        let may_be_math = matches!(
-            self.rd.ref_value_kind(&self.ar, t, p),
-            None | Some(ValueKind::Math)
-        );
-        if !shows_number || !may_be_math {
-            return source;
-        }
+        // A prop the type declares a number (an `<integer>`'s value before
+        // it is rounded), though not the one it shows.
+        let declared_number = component_type
+            .prop_defs()
+            .get(pi)
+            .and_then(|def| component_type.prop_type(def.name))
+            .is_some_and(PropType::is_number);
+        let kind = self.rd.ref_value_kind(&self.ar, t, p);
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
-        hidden.push(source);
-        Source::value_of(held, held)
+        match kind {
+            // A text is the number it writes, as math reads it, else
+            // missing (REF-5, D69; ADR 0064 §3).
+            Some(ValueKind::Text) if shows_number || declared_number => {
+                hidden.push(source);
+                let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber);
+                Source::computed(op, vec![held])
+            }
+            None | Some(ValueKind::Math) if shows_number => {
+                hidden.push(source);
+                Source::value_of(held, held)
+            }
+            _ => source,
+        }
     }
 
     /// Children or an attribute read as a value ([`ValueChildren`]), not

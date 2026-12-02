@@ -222,6 +222,27 @@ its own, one per principle code, so the switch is a rename
    boolean among its operands are type mixes; a reference through an
    index or an interface name is typed by the typing stage; and a
    boolean attribute given a number (`hide="$n"`) is a type mix.
+   2026-12-02, the paths those left: a value list's entry of another type
+   (`plan_list_as`, `fit_entry`) is shown as a text in a text list, a type
+   mix where a boolean meets a number or math or a number, math, text or
+   point meets a boolean, and refused where a text would be a number or a
+   math; `<textList>$n hi</textList>` showed `name` (the string id 3),
+   and `<numberList>$b 2</numberList>` `1, 2`. A `hide` display setting
+   given a number or a text is a type mix (`plan_display`, `fit_boolean`;
+   `hide="$t"` failed a debug assertion in the type pass). A `<text>` of a
+   math shows its expression (`text::shown`), `x + 1`, not the `NaN` it is
+   lowered to. Tests: `tests/principles.rs` (`ref_5_a_text_shows_*`,
+   `ref_5_d47_d68_a_list_entry_*`, `d47_d68_hide_*`).
+   2026-12-02, §3's text parse for a number: a `<number>`, an
+   `<integer>`, a number list's entry and `<number extend>` of a text or a
+   `<textInput>` read it as the number it writes, as math reads text (D66
+   decision 6: `1/2` is 0.5, `pi` is π, `1e3` no literal), and a text that
+   is no number as the missing value (D69), in the tick
+   (`SymKind::TextAsNumber`, `Engine::number_of_text`), so a text that
+   changes is read again. Still refused: a text inside math text
+   (`<number>$t + 1</number>`) and a math made from a text, which need a
+   text parsed as an expression. Test:
+   `ref_5_a_number_reads_a_text_as_math_does`.
 5. Done (2026-11-30, ADR 0076 step 6): an answer's type comes from its
    input (D55): `<answer><textInput/>…</answer>` is a text answer
    (`answer_inputs_kind`).

@@ -19,9 +19,10 @@ inverses. `ARCHITECTURE.md` is the map, `GLOSSARY.md` the vocabulary,
 Tags the core understands: `document`, `graph`, `point`, `number`,
 `numberInput`, `booleanInput`, `slider` (numeric mode), `math`, `evaluate` (and a function macro `$$f(x)` in text, ADR 0075),
 `repeatForSequence`, `collect`, `line`, `lineSegment`, `circle`, `polygon`
-(and `triangle`), `pointList`, `numberList`, `mathList`, `textList` and
+(and `triangle`), `list` (settled at load as the typed list of its entry
+type, `docs/list-plan.md`), `pointList`, `numberList`, `mathList`, `textList` and
 `booleanList` (from text, references, element children and nested lists,
-literal `maxNumber` and `mergeMathLists`; each entry a row, ADR 0041; a
+literal `maxNumber`; a math one entry, D81; each entry a row, ADR 0041; a
 `pointList` extending one entry by an index, `extend="$l.points[$n]"`, a
 list of that point or of none, ADR 0074), `p`, `setup`, `stickyGroup`, `mathInput`,
 `function`, `derivative`, `answer` (math, `type="text"` or a lone `text` child,

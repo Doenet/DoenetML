@@ -30,6 +30,9 @@ component! {
         // resolves.
         creditAchieved: credit,
     }
+    // Whether its inputs show and color correctness, which a renderer
+    // reads from the answer (ADR 0094: inputs it reads by `forAnswer` too).
+    presentation { showCorrectness, colorCorrectness }
     actions { submitAnswer: submit }
     machinery: Answer,
 }
