@@ -139,6 +139,19 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("prefill", Is(C::Math)),
     ("defaultEntry", Is(C::Math)),
     ("bound", Is(C::Math)),
+    // Section-wide check work (ADR 0097): a container's and an answer's.
+    ("sectionWideCheckWork", Is(C::Boolean)),
+    ("numSubmissions", Is(C::Integer)),
+    ("maxNumAttempts", Is(C::Number)),
+    ("numAttemptsLeft", Is(C::Number)),
+    ("suppressAnswerSubmitButtons", Is(C::Boolean)),
+    ("createSubmitAllButton", Is(C::Boolean)),
+    ("justSubmitted", Is(C::Boolean)),
+    ("disabled", Is(C::Boolean)),
+    ("delegateCheckWork", Is(C::Boolean)),
+    ("delegateCheckWorkToAncestor", Is(C::Boolean)),
+    ("delegateCheckWorkToInput", Is(C::Boolean)),
+    ("creditAchievedForCheckWork", Is(C::Number)),
 ];
 
 /// The type of `name` in [`COMMON`].
@@ -454,7 +467,6 @@ impl ComponentType {
                 ("response", ByElement),
                 ("correct", ByElement),
                 ("submitted", ByElement),
-                ("numSubmissions", Is(Integer)),
             ],
             Response => &[
                 ("response", ByElement),

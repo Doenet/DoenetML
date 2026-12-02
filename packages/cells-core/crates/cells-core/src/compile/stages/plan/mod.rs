@@ -263,10 +263,7 @@ impl<'a> Planning<'a> {
             }
             // The synthesized root; the other synthesized elements are
             // planned by what owns them and never reach here.
-            ElemShape::Synthetic => {
-                self.plan_synthetic(t, e);
-                Ok(())
-            }
+            ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => self.plan_extend_prop(t, e, p),
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
@@ -481,12 +478,24 @@ impl<'a> Planning<'a> {
     }
 
     /// Plans the synthesized root of a DAST that was not normalized: it has
-    /// no source, so only its aggregates, which every root's props are.
-    fn plan_synthetic(&mut self, t: TemplateId, e: ElemId) {
+    /// no source, so its type's planner plans it from no attribute and no
+    /// child (a document's check work, ADR 0097); with none, only its
+    /// aggregates.
+    fn plan_synthetic(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        if let Planner::Plan(plan) = Self::planner(component_type) {
+            let record = crate::compile::ir::record::Record::default();
+            let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;
+            let (props, list) = wiring.finish();
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.props = props;
+            plan.list = list;
+            return Ok(());
+        }
         let mut props = vec![Source::absent(); component_type.prop_defs().len()];
         mark_aggregates(component_type, &mut props);
         self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
     }
 }
 

@@ -33,7 +33,10 @@ or a `choiceInput` of `choice`s, `shuffleOrder` and `preserveLastChoice`), `cond
 constants, a literal `numToSelect`, `withReplacement` and `sort`; each pick a
 row, ADR 0041; a copy draws what its referent drew, ADR 0059; `type="letters"`
 and `type="math"` from literal parameters, ADR 0074), `hint`, `group`, `label` (its text a value `$P.label` reads, ADR 0075), literal `text`, the sections
-(`section`, `subsection`, `subsubsection`, `problem`, `exercise`, `example`),
+(`section`, `subsection`, `subsubsection`, `problem`, `exercise`, `example`;
+with the document, `p`, `div`, `span`, `ol`, `ul` and `li`, a container
+holds section-wide check work: `sectionWideCheckWork`, `maxNumAttempts`,
+the action `submitAllAnswers`, ADR 0097),
 `functionIterates`, `repeat` (over a function's iterates, a list, a sequence or a sampler, or a literal list in `for` of its `type`, ADR 0074), `clampNumber`,
 `polyline` (a polygon that is not closed; a polyline or polygon whose `vertices` are a repeat's points, ADR 0075), `triggerSet` and `updateValue`, the text and layout containers
 `title`, `ref`, `ul`, `li`, `m`, `md`, `mrow`, `aside` (numbered with the

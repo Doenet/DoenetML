@@ -896,30 +896,15 @@ impl PlanCtx<'_, '_> {
         which: impl Fn(ComponentType) -> bool,
         name: &str,
     ) -> Option<Option<Source>> {
-        let (mut t, mut e, mut hops) = (self.t, self.e, 0u32);
-        loop {
-            let (at, ae, row) = self.p.rd.enclosing_row(t, e)?;
-            hops += u32::from(at != t);
-            (t, e) = (at, ae);
-            let ty = row.component_type;
-            if !which(ty) {
-                continue;
-            }
-            let Some(prop) = RefProp::named(ty, name) else {
-                return Some(None);
-            };
-            let plan = RefPlan {
-                hops,
-                steps: vec![Step::Elem(ae)],
-                prop: Some(prop),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(
-                    format!("(the {name} of the enclosing <{}>)", ty.tag()).into(),
-                ),
-                node: NodeId::NONE,
-            };
-            return Some(Some(Source::reference(self.p.ar.push_ref(plan))));
-        }
+        self.p.ancestor_prop(self.t, self.e, which, name)
+    }
+
+    /// Prop `name` of the nearest ancestor of the element that may hold a
+    /// section-wide check work (its type has `suppressAnswerSubmitButtons`,
+    /// ADR 0097), as [`Self::ancestor_prop`] reads it. None when no
+    /// ancestor may.
+    pub(crate) fn check_work_ancestor(&mut self, name: &str) -> Option<Source> {
+        self.p.check_work_ancestor(self.t, self.e, name)
     }
 
     /// The element's place, from 1, among its parent's children whose
@@ -991,5 +976,58 @@ impl PlanCtx<'_, '_> {
             }
         }
         Some(Some(text))
+    }
+}
+
+/// Planning, the tree around an element: an ancestor's prop, read up the
+/// tree where the element sits.
+impl Planning<'_> {
+    /// Prop `name` of the nearest ancestor of element `e` of template `t`
+    /// whose type `which` accepts ([`PlanCtx::ancestor_prop`]).
+    pub(super) fn ancestor_prop(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        which: impl Fn(ComponentType) -> bool,
+        name: &str,
+    ) -> Option<Option<Source>> {
+        let (mut t, mut e, mut hops) = (t, e, 0u32);
+        loop {
+            let (at, ae, row) = self.rd.enclosing_row(t, e)?;
+            hops += u32::from(at != t);
+            (t, e) = (at, ae);
+            let ty = row.component_type;
+            if !which(ty) {
+                continue;
+            }
+            let Some(prop) = RefProp::named(ty, name) else {
+                return Some(None);
+            };
+            let plan = RefPlan {
+                hops,
+                steps: vec![Step::Elem(ae)],
+                prop: Some(prop),
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(
+                    format!("(the {name} of the enclosing <{}>)", ty.tag()).into(),
+                ),
+                node: NodeId::NONE,
+            };
+            return Some(Some(Source::reference(self.ar.push_ref(plan))));
+        }
+    }
+
+    /// Prop `name` of the nearest ancestor of element `e` of template `t`
+    /// that may hold a section-wide check work
+    /// ([`PlanCtx::check_work_ancestor`]).
+    pub(super) fn check_work_ancestor(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> Option<Source> {
+        let checks =
+            |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
+        self.ancestor_prop(t, e, checks, name).flatten()
     }
 }
