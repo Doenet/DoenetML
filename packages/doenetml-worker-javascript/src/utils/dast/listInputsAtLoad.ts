@@ -161,7 +161,6 @@ const WRITTEN_ONE_SHOWN = ["group", "conditionalContent", "select"];
  * `<conditionalContent>`, a `<select>`) is marked as a reference is: it
  * stands for the one list it shows now, if it does (D85 item 7).
  */
-
 export function markWholeContentReferencesAtLoad({
     serializedComponents,
     componentInfoObjects,

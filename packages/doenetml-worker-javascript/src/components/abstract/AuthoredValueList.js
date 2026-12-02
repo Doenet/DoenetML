@@ -2274,13 +2274,6 @@ export default class AuthoredValueList extends ValueListComponent {
 }
 
 /**
- * The dependency by which a list made by an `extend` of a list through a
- * path not resolved when the extend was planned (`extendListViaComposite`
- * with no `extendsList`) reads `attributeName` (`fixed` or `fixLocation`) of
- * the list its `_copy` names (`extendListSourceIdx`); `undefined`, for the
- * usual sources (`utils/contextAttribute.js`), for any other list.
- */
-/**
  * Whether a component of `componentType`, the one thing a list's whole
  * content gives, is a list a write as a whole can be passed to: a list
  * (`listEntryComponentType`) or a composite (a `<sequence>`, a `<collect>`),
@@ -2301,6 +2294,13 @@ function isOneList(componentType, componentInfoObjects) {
     );
 }
 
+/**
+ * The dependency by which a list made by an `extend` of a list through a
+ * path not resolved when the extend was planned (`extendListViaComposite`
+ * with no `extendsList`) reads `attributeName` (`fixed` or `fixLocation`) of
+ * the list its `_copy` names (`extendListSourceIdx`); `undefined`, for the
+ * usual sources (`utils/contextAttribute.js`), for any other list.
+ */
 function extendedListContextDependency(attributeName) {
     return (component, stateValues) => {
         if (
