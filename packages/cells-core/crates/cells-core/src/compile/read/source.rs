@@ -136,6 +136,15 @@ impl SourceReader<'_> {
             .collect()
     }
 
+    /// How many `$ref` children element `e` of template `t` has.
+    pub(in crate::compile) fn macro_children(&self, t: TemplateId, e: ElemId) -> usize {
+        self.outlined(t).elems[e.index()]
+            .children
+            .iter()
+            .filter(|c| matches!(c, Child::Macro(_)))
+            .count()
+    }
+
     /// The text and `$ref` nodes of an element, blanks left out.
     pub(in crate::compile) fn content_nodes(&self, el: NodeId) -> Vec<NodeId> {
         let d = self.dast;

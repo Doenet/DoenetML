@@ -58,6 +58,13 @@ impl<'a> Boxes<'a> {
         self.here.insert(node);
     }
 
+    /// Records `node` as boxed here with no error of its own: an element
+    /// holding one of the parser's error nodes, whose diagnostic is that
+    /// node's (ADR 0096). Nothing under it is checked further.
+    pub(in crate::compile) fn record_quiet(&mut self, node: NodeId) {
+        self.here.insert(node);
+    }
+
     /// A failure no element can carry: kept, the first of them, for the
     /// compile to end with once the stage is done.
     pub(in crate::compile) fn fail(&mut self, error: Error, node: Option<NodeId>) {

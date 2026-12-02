@@ -294,6 +294,14 @@ pub enum SymKind {
     /// §3; D69: a text that is no number is missing). Reads the strings and
     /// makes none.
     TextAsNumber,
+    /// The expression the text of input 0 (a string id) is, read as math
+    /// reads text, as a handle; the blank expression for text that is no
+    /// math, and the missing value for a missing text: a text inside math
+    /// (`<math>$t + 1</math>`), a math made from a text, a math list's text
+    /// entry (REF-5, ADR 0064 §3). Reads the strings and makes none; the
+    /// engine keeps one handle per expression, so a text read again makes
+    /// no new one.
+    TextAsMath,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -747,6 +755,7 @@ impl SymKind {
                 | SymKind::TextEquals { .. }
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
+                | SymKind::TextAsMath
                 | SymKind::Letters
                 | SymKind::LetterNumber
         )
@@ -807,6 +816,7 @@ impl SymKind {
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
                 | SymKind::FractionPart { .. }
+                | SymKind::TextAsMath
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -956,6 +966,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
+            OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
@@ -1199,6 +1210,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextAsNumber),
+            OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
@@ -1269,11 +1281,11 @@ mod arity {
                 VecOp::BinCounts { .. } => 74,
                 VecOp::Constrain { .. } => 76,
                 VecOp::Span => 79,
-                // After the symbolic operators to 84 (ADR 0091).
-                VecOp::RegularVertex => 85,
-                VecOp::RegularSizes => 86,
-                VecOp::RegularRadius { .. } => 87,
-                VecOp::BezierControl { .. } => 88,
+                // After the symbolic operators to 85 (ADR 0091).
+                VecOp::RegularVertex => 86,
+                VecOp::RegularSizes => 87,
+                VecOp::RegularRadius { .. } => 88,
+                VecOp::BezierControl { .. } => 89,
             },
             OpSpec::Sym(k) => {
                 28 + match k {
@@ -1327,12 +1339,13 @@ mod arity {
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
                     SymKind::TextAsNumber => 56,
+                    SymKind::TextAsMath => 57,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 89;
+    const N_TAGS: usize = 90;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

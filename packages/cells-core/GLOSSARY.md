@@ -548,7 +548,7 @@ repeat is a scope. A name inside a repeat template exists once per scope, so
 `p` in iteration 3 is `$r[3].p`. A bare `$p` resolves from the referencing
 component's scope outward. Scope ids are stable for the life of a document.
 
-**Point list** — A `<pointList>`: a static sequence of its own points
+**Point list** — A `<list type="point">` (once `<pointList>`): a static sequence of its own points
 (pieces `(1,2)`, references, authored points, other point lists' points),
 each entry a row; or one that extends a list prop of points (a line's
 `points`, a polygon's `vertices`): one point per item, each aliasing the

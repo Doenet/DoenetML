@@ -17,7 +17,7 @@ fn text(doc: &Document, name: &str) -> String {
 #[test]
 fn an_input_bound_to_a_math_list_entry_writes_an_expression() {
     let mut doc = load(
-        r#"<mathList name="ml">x y+1</mathList>
+        r#"<list name="ml">x y+1</list>
            <mathInput name="mi" bindValueTo="$ml[1]"/>
            <mathInput name="mj">$ml[2]</mathInput>"#,
     )

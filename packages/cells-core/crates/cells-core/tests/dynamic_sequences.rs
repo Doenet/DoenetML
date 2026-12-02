@@ -86,7 +86,7 @@ fn a_tally_with_no_categories_is_a_capped_list_of_numbers() {
     // distinct values, its rows past it hidden, its text stopping at it.
     let mut doc = load(
         r#"<numberInput name="a" value="0"><label>a</label></numberInput>
-           <textList name="w">apple fig apple pear fig apple</textList>
+           <list type="text" name="w">apple fig apple pear fig apple</list>
            <p name="words"><tally type="text">$w</tally></p>
            <p name="p"><tally name="t">$a 1 1</tally></p>"#,
     )
@@ -213,7 +213,7 @@ fn an_index_into_a_props_value_is_inside_its_handle() {
 fn a_math_input_in_a_list_is_one_entry() {
     let mut doc = load(
         r#"<mathInput name="mi" prefill="x + 1"/>
-           <p name="p"><mathList name="l">$mi</mathList></p>
+           <p name="p"><list name="l">$mi</list></p>
            <mathInput name="w" bindValueTo="$l[1]"/>"#,
     )
     .unwrap();
@@ -231,9 +231,9 @@ fn a_math_input_in_a_list_is_one_entry() {
 fn a_point_list_over_a_functions_extrema_has_a_point_each() {
     let doc = load(
         r#"<function name="f">x^4-8x^2+8</function>
-           <p name="mn"><pointList name="l" extend="$f.minima"/></p>
-           <p name="gmin"><pointList name="g" extend="$f.globalMinimum"/></p>
-           <p name="gmax"><pointList name="h" extend="$f.globalMaximum"/></p>"#,
+           <p name="mn"><list type="point" name="l" extend="$f.minima"/></p>
+           <p name="gmin"><list type="point" name="g" extend="$f.globalMinimum"/></p>
+           <p name="gmax"><list type="point" name="h" extend="$f.globalMaximum"/></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "mn"), "(-2, -8), (2, -8)");
@@ -250,7 +250,7 @@ fn a_point_list_over_a_functions_extrema_has_a_point_each() {
 fn a_clone_of_a_list_over_a_value_is_refused() {
     let doc = load(
         r#"<function name="f">x^4-8x^2+8</function>
-           <section name="s"><p name="p"><pointList name="l" extend="$f.minima"/></p></section>
+           <section name="s"><p name="p"><list type="point" name="l" extend="$f.minima"/></p></section>
            <section name="s2" extend="$s"/>"#,
     )
     .unwrap();
@@ -274,7 +274,7 @@ fn an_operator_over_a_math_value_reduces_its_entries() {
            <sum name="s">$mi</sum><mean name="m">$mi</mean><count name="c">$mi</count>
            <max name="mx">$mi</max><median name="md">$mi</median>
            <variance name="va" population>$mi</variance>
-           <mathList name="l">$mi</mathList><count name="cl">$l</count>"#,
+           <list name="l">$mi</list><count name="cl">$l</count>"#,
     )
     .unwrap();
     assert_eq!(v(&doc, "s", "value"), 6.0);

@@ -21,6 +21,7 @@ pub(crate) mod formatted;
 pub(crate) mod function_operators;
 pub(crate) mod interval;
 pub(crate) mod interval_list;
+pub(crate) mod item_list;
 pub(crate) mod list;
 pub mod math;
 pub(crate) mod piecewise_function;
@@ -71,7 +72,7 @@ macro_rules! value_list {
             component! {
                 $(#[$doc])*
                 tags: [$tag $(, $alt)*],
-                flags: [copyable],
+                flags: [copyable, internal],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
                 // its one child (ADR 0073).
@@ -268,9 +269,9 @@ fn entry_wire(
 /// in a text list; a type mix, the missing value with a warning, where a
 /// boolean meets a number or a math (D47) or a number, a math, a text or
 /// a point meets a boolean (D47, D68); in a number list, a text the
-/// number it writes (`SymKind::TextAsNumber`); refused where a text is
-/// read as a math, until a text is parsed as one (ADR 0064 §3). `None`
-/// for an entry of the list's type, or one the records don't type.
+/// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
+/// list's type, for a text in a math list, whose entry reads it as the
+/// expression it writes, and for one the records don't type.
 fn fit_entry(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -293,13 +294,9 @@ fn fit_entry(
             let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);
             Some(Source::computed(op, vec![held]))
         }
-        (EntryKind::Math, ValueKind::Text) => {
-            return Err(crate::error::Error::Unsupported(format!(
-                "a text value ({}) used as a math in <{}>",
-                ctx.ref_shown(p),
-                ctx.component_type().tag()
-            )));
-        }
+        // A text in a math list is the expression it writes, which the
+        // entry's math reads as a text leaf (`SymKind::TextAsMath`).
+        (EntryKind::Math, ValueKind::Text) => None,
         (EntryKind::Boolean, ValueKind::Boolean) => None,
         (EntryKind::Boolean, other) => {
             let message = ctx.not_a_boolean(p, other);

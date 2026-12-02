@@ -232,7 +232,7 @@ impl Func {
     }
 
     /// Whether `n` arguments are allowed: `min` and `max` take two or more.
-    fn takes(self, n: usize) -> bool {
+    pub(crate) fn takes(self, n: usize) -> bool {
         match self {
             Func::Min | Func::Max => n >= 2,
             Func::Clamp => n == 3,
@@ -279,10 +279,10 @@ impl Func {
     }
 
     /// The value over number arguments, as the operators compute it.
-    fn eval(self, args: &[f64]) -> f64 {
+    pub(crate) fn eval(self, args: &[f64]) -> f64 {
         let x = args[0];
         match self {
-            Func::Round => args[0].round(),
+            Func::Round => crate::program::round_to_decimals(args[0], 0.0),
             Func::Floor => args[0].floor(),
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
@@ -517,12 +517,20 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
 /// the current core's `evaluate_to_constant` does: `e`, and infinity. A
 /// symbolic math keeps it as the symbol it is (`pi` is a number token
 /// already).
+///
+/// It also reads the names the engine evaluates a closed expression with
+/// (math-expressions' `mathjs_constant`, the scope the JavaScript library
+/// evaluated in): `E`, `LN2`, `SQRT2` and the like, so `1E-3 + 2` is
+/// `1·E − 3 + 2`, as the engine reads it.
 pub(crate) fn named_constant(name: &str) -> Option<f64> {
     match name {
         "e" => Some(std::f64::consts::E),
         "\u{3c0}" => Some(std::f64::consts::PI),
         "infinity" | "Infinity" => Some(f64::INFINITY),
-        _ => None,
+        // The engine's parser splits `PI` into `P·I`, so text never names
+        // that one.
+        "PI" => None,
+        _ => math_expressions::expr::sym::mathjs_constant(name).filter(|v| !v.is_nan()),
     }
 }
 
@@ -577,6 +585,46 @@ impl Token {
     }
 }
 
+/// The value of math text that is one number as the engine reads it: an
+/// optional sign and a decimal literal, and nothing else. Not Rust's `f64`
+/// parsing, which also reads `1e-3`, `1E-3`, `inf` and `NaN`: math text
+/// that is not a number here is read as math. DoenetML reads no scientific
+/// notation (`parseScientificNotation` is off by default), so `1e-3` is
+/// `1·e − 3` and `1E-3` is `1·E − 3`, `E` being Euler's number too
+/// ([`named_constant`]).
+///
+/// Infinity alone, with an optional sign, is infinite (`Infinity`,
+/// `-infinity`, `∞`), as the engine reads it. No other named constant is
+/// a literal: a literal is read before what the text is for is known, and
+/// `e` may be a letter (a letter sequence's `to="e"`).
+pub(crate) fn number_as_math(text: &str) -> Option<f64> {
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if matches!(unsigned, "infinity" | "Infinity" | "\u{221e}") {
+        let inf = f64::INFINITY;
+        return Some(if text.starts_with('-') { -inf } else { inf });
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = usize::from(matches!(chars.first(), Some('+' | '-')));
+    let mantissa = i;
+    while chars.get(i).is_some_and(char::is_ascii_digit) {
+        i += 1;
+    }
+    let whole = i > mantissa;
+    if chars.get(i) == Some(&'.') {
+        i += 1;
+        let fraction = i;
+        while chars.get(i).is_some_and(char::is_ascii_digit) {
+            i += 1;
+        }
+        if !whole && i == fraction {
+            return None;
+        }
+    } else if !whole {
+        return None;
+    }
+    (i == chars.len()).then(|| text.parse().ok()).flatten()
+}
+
 /// Tokenize one run of text. Identifiers are maximal letter runs (`pi` is a
 /// constant, `x`, `ab` are symbols); numbers are decimal literals.
 pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
@@ -592,17 +640,6 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
             let start = i;
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
                 i += 1;
-            }
-            if i < chars.len()
-                && (chars[i] == 'e' || chars[i] == 'E')
-                && chars
-                    .get(i + 1)
-                    .is_some_and(|d| d.is_ascii_digit() || *d == '-' || *d == '+')
-            {
-                i += 2;
-                while i < chars.len() && chars[i].is_ascii_digit() {
-                    i += 1;
-                }
             }
             let s: String = chars[start..i].iter().collect();
             out.push(Token::Num(
@@ -1039,3 +1076,7 @@ pub(crate) fn function_variables(text: Option<String>) -> Vec<String> {
         vars
     }
 }
+
+#[cfg(test)]
+#[path = "expr.spec.rs"]
+mod spec;

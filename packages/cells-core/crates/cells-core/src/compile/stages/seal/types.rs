@@ -531,8 +531,10 @@ impl<'s, 'a> Types<'s, 'a> {
             return false;
         }
         // A math cell that stands for no prop's expression (an entry of a
-        // math list, ADR 0041) is its own.
-        if cells.types[0] == PortType::Math {
+        // math list, ADR 0041) is its own; a text is the expression it
+        // writes, which the build parses in the tick (`SymKind::TextAsMath`,
+        // REF-5, ADR 0064 §3), so the math is symbolic.
+        if matches!(cells.types[0], PortType::Math | PortType::Text) {
             return true;
         }
         cells.at.iter().any(|&(ct, ce, pi)| {
@@ -544,8 +546,10 @@ impl<'s, 'a> Types<'s, 'a> {
 
     /// The leaves of math text `id` of element `e`, checked as the build
     /// binds them: each names one cell, or, in symbolic math (`shaped`),
-    /// a value of several, whose shape is recorded (ADR 0089); and none is
-    /// text.
+    /// a value of several, whose shape is recorded (ADR 0089); and no
+    /// value of several holds a text. One text is the expression it
+    /// writes in symbolic math (`math_leaf`), and the number it writes in
+    /// math lowered to numbers; a build reads it either way in the tick.
     fn check_leaves(
         &mut self,
         t: TemplateId,
@@ -584,7 +588,11 @@ impl<'s, 'a> Types<'s, 'a> {
                     self.leaf_shapes.insert(p, shape);
                     cells.types.contains(&PortType::Text)
                 }
-                None => self.one_cell(t, e, p, ArityOf::MathLeaf)? == PortType::Text,
+                // One text is the expression or the number it writes.
+                None => {
+                    self.one_cell(t, e, p, ArityOf::MathLeaf)?;
+                    false
+                }
             };
             if text {
                 return Err(self.fail(
@@ -1280,12 +1288,9 @@ fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
         .is_some_and(|text| !is_number_literal(text.spell(dast).trim()))
 }
 
-/// Whether `text` is a number as written: digits, a point, a sign and an
-/// exponent, and nothing else.
+/// Whether `text` is a finite number as written: a sign, digits and a
+/// point, as the engine reads a number (`number_as_math`), and nothing
+/// else.
 fn is_number_literal(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'))
-        && text.parse::<f64>().is_ok_and(f64::is_finite)
+    crate::compile::ir::expr::number_as_math(text).is_some_and(f64::is_finite)
 }

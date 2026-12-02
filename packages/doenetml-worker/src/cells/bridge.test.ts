@@ -46,10 +46,10 @@ describe("flat DAST", () => {
     }
 
     it("draws each entry of a value list by its own renderer, separated by commas (ADR 0041)", async () => {
-        const bridge = await load(`<p><numberList>1 2.5 3</numberList></p>
-<p><textList>a b</textList></p>
-<p><booleanList>true false</booleanList></p>
-<p><numberList asList="false">1 2</numberList></p>`);
+        const bridge = await load(`<p><list type="number">1 2.5 3</list></p>
+<p><list type="text">a b</list></p>
+<p><list type="boolean">true false</list></p>
+<p><list type="number" asList="false">1 2</list></p>`);
         expect(paragraphs(bridge.flatDast())).toEqual([
             ["<number>1", ", ", "<number>2.5", ", ", "<number>3"],
             ["<text>a", ", ", "<text>b"],
@@ -60,9 +60,9 @@ describe("flat DAST", () => {
 
     it("draws a math list's entries as maths, an authored entry as itself (ADR 0041)", async () => {
         const bridge =
-            await load(`<p><mathList name="ml">x y+1 <number>3</number></mathList></p>
+            await load(`<p><list type="math" name="ml">x y+1 <number>3</number></list></p>
 <p>$ml[2]</p>
-<p><numberList><number name="a">5</number> 6</numberList></p>`);
+<p><list type="number"><number name="a">5</number> 6</list></p>`);
         expect(paragraphs(bridge.flatDast())).toEqual([
             ["<math>x", ", ", "<math>y + 1", ", ", "<math>3"],
             ["<math>y + 1"],
@@ -72,7 +72,7 @@ describe("flat DAST", () => {
 
     it("draws an interval list's entries as maths (ADR 0041)", async () => {
         const bridge = await load(
-            `<p><intervalList>(1, 2) [3, 4]</intervalList></p>`,
+            `<p><list type="interval">(1, 2) [3, 4]</list></p>`,
         );
         expect(paragraphs(bridge.flatDast())).toEqual([
             [
@@ -116,7 +116,7 @@ describe("flat DAST", () => {
 
     it("draws a point list's entries as points, in a graph one by one (ADR 0041)", async () => {
         const bridge = await load(`<point name="P">(9,10)</point>
-<graph><pointList name="pl"><point name="A">(1,2)</point> (3,4) $P</pointList></graph>
+<graph><list type="point" name="pl"><point name="A">(1,2)</point> (3,4) $P</list></graph>
 <p>$pl</p>`);
         const root = bridge.flatDast();
         const [graph] = byName(root, "graph");
@@ -370,12 +370,13 @@ describe("values and lists", () => {
 
 describe("missing values", () => {
     it("shows a reference that names nothing, and what is made from it, as a blank, and keeps NaN for a computation", async () => {
-        const bridge = await load(`<setup><numberList name="l">1 2</numberList>
-<booleanList name="bl">true</booleanList></setup>
+        const bridge =
+            await load(`<setup><list type="number" name="l">1 2</list>
+<list type="boolean" name="bl">true</list></setup>
 <p><number>$l[5]</number> <number>$l[5] + 3</number> <number>0/0</number></p>
 <p><text extend="$nope"/> <boolean>$bl[3]</boolean> <boolean>$l[5] > 0</boolean></p>
 <p><math>x + $nope</math> <point>($l[5], 1)</point> <math>1 + $l[5]</math> <math>floor($l[5] + 1)</math></p>
-<p><numberList>$l[5] 2</numberList></p>`);
+<p><list type="number">$l[5] 2</list></p>`);
         const root = bridge.flatDast();
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
@@ -487,7 +488,7 @@ describe("renderer actions", () => {
 
     it("moves an entry of a point list to its source, and a click on it presses what names it (ADR 0041)", async () => {
         const bridge = await load(`<point name="P">(9,10)</point>
-<graph><pointList name="pl">(1,2) $P</pointList></graph>
+<graph><list type="point" name="pl">(1,2) $P</list></graph>
 <number name="n">0</number>
 <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$pl[1]"/>
 <p><number>$P.x</number> <number>$pl[1].x</number> <number>$n</number></p>`);
@@ -935,7 +936,7 @@ describe("step 3 components", () => {
     // expression there, a number included (ADR 0041).
     it("types an expression into an input bound to a math list's entry or a subset", async () => {
         const { props, send, changed } = await open(`
-<mathList name="ml">x y</mathList>
+<list name="ml">x y</list>
 <mathInput name="mi" bindValueTo="$ml[1]"/>
 <mathInput name="m0" prefill="(0, 1) union [1, 2]"/>
 <subsetOfReals name="s">$m0</subsetOfReals>
@@ -1902,7 +1903,7 @@ describe("random selections, sequences, reordering and list operators", () => {
 <p><sort>pear apple fig</sort></p>
 <p><sort type="math">z b a</sort></p>
 <p><sort asList="false" type="math">z b a</sort></p>
-<p><textList name="tl">kiwi plum</textList></p>
+<p><list type="text" name="tl">kiwi plum</list></p>
 <p><text>$tl</text></p>`);
         expect(texts()).toEqual([
             "apple, fig, pear",
@@ -2310,8 +2311,8 @@ describe("number display settings", () => {
 
     it("draw a list's entries rounded by the list's settings, an entry's own first, and leave out a hidden list", async () => {
         const bridge = await load(
-            `<p><numberList displayDecimals="1">3.14159 <number displayDigits="6">2.718281828</number> 1.23456</numberList></p>
-<p><numberList hide>7 8</numberList>after</p>`,
+            `<p><list type="number" displayDecimals="1">3.14159 <number displayDigits="6">2.718281828</number> 1.23456</list></p>
+<p><list type="number" hide>7 8</list>after</p>`,
         );
         const root = bridge.flatDast();
         expect(
@@ -2385,9 +2386,9 @@ describe("a cascade (ADR 0062)", () => {
 describe("a list over a math value (ADR 0063, D81)", () => {
     it("draws a math input as one entry, and a list prop an entry per entry", async () => {
         const bridge = await load(`<mathInput name="mi" prefill="1, x, 3"/>
-<p><mathList>$mi</mathList></p>
+<p><list>$mi</list></p>
 <p><sum>$mi</sum></p>
-<graph><function name="f">x^4-8x^2+8</function><pointList extend="$f.minima"/></graph>`);
+<graph><function name="f">x^4-8x^2+8</function><list type="point" extend="$f.minima"/></graph>`);
         let root = bridge.flatDast();
         // Each paragraph's drawn values, in order.
         const drawn = () => {
@@ -2449,7 +2450,7 @@ describe("sequences of letters and math, a literal repeat, a point list of an en
 
     it("draws a point list of the entry an index names, none past the list, rebuilt as it moves", async () => {
         const bridge = await load(`<mathInput name="n" prefill="2"/>
-<graph><line name="l" through="(2,-3) (3,4)"/><pointList extend="$l.points[$n]"/></graph>`);
+<graph><line name="l" through="(2,-3) (3,4)"/><list type="point" extend="$l.points[$n]"/></graph>`);
         let root = bridge.flatDast();
         // The line's two points are its own; the list's is a third.
         expect(byName(root, "point")).toHaveLength(1);

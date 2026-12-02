@@ -216,13 +216,13 @@ fn an_interval_is_a_math_of_intervals() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// `<intervalList>` (ADR 0041, step 2): a math list whose pairs are
+/// `<list type="interval">` (ADR 0041, step 2): a math list whose pairs are
 /// intervals, written in text, by reference or as children.
 #[test]
 fn an_interval_list_holds_intervals() {
     let doc = loads(
         r#"<interval name="i">[0, 1)</interval>
-           <p name="p"><intervalList name="l">(1, 2) [3, 4] $i <interval>(5, 6]</interval></intervalList></p>"#,
+           <p name="p"><list type="interval" name="l">(1, 2) [3, 4] $i <interval>(5, 6]</interval></list></p>"#,
     );
     assert_eq!(text(&doc, "p"), "(1, 2), [3, 4], [0, 1), (5, 6]");
     assert_eq!(doc.value("l", "numComponents"), Some(4.0));

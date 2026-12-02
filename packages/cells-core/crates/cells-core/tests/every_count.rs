@@ -248,7 +248,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         "point-list",
         r#"<graph>
           <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
-          <pointList name="l" extend="$pg.vertices"/>
+          <list type="point" name="l" extend="$pg.vertices"/>
           <point name="q">($l[2].x, 3)</point>
         </graph>"#,
     ),
@@ -270,9 +270,9 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         "list-points",
         r#"<graph>
           <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
-          <pointList name="l" extend="$pg.vertices"/>
+          <list type="point" name="l" extend="$pg.vertices"/>
           <point name="q" extend="$l[3]"/>
-          <pointList name="m" extend="$l"/>
+          <list type="point" name="m" extend="$l"/>
         </graph>
         <number name="j">$q.y</number>"#,
     ),
@@ -399,12 +399,12 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         // write through an entry, inside a repeat whose count a cell sets.
         "value-lists",
         r#"<numberInput name="k" value="1"/>
-        <numberList name="nl">1 $k 3</numberList>
-        <textList name="tl">a b</textList>
-        <booleanList name="bl">true $b</booleanList><booleanInput name="b"/>
+        <list type="number" name="nl">1 $k 3</list>
+        <list type="text" name="tl">a b</list>
+        <list type="boolean" name="bl">true $b</list><booleanInput name="b"/>
         <mathInput name="mi" bindValueTo="$nl[1]"/>
         <repeatForSequence name="r" length="$k" indexName="i">
-          <numberList name="m">$nl[$i] $nl[$k] $nl[9]</numberList>
+          <list type="number" name="m">$nl[$i] $nl[$k] $nl[9]</list>
           <p>$tl[$i] $bl[$k] $m</p>
         </repeatForSequence>
         <number name="c">$r[$k].m[2] + $nl[$k]</number>"#,
@@ -416,11 +416,11 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         // operator one operand per entry.
         "nested-value-lists",
         r#"<numberInput name="k" value="1"/>
-        <numberList name="nl">1 $k <number>3</number> 1+1</numberList>
-        <mathList name="ml">x <math>y</math> $nl</mathList>
+        <list type="number" name="nl">1 $k <number>3</number> 1+1</list>
+        <list name="ml">x <math>y</math> $nl</list>
         <repeatForSequence name="r" length="$k" indexName="i">
-          <numberList name="m" maxNumber="4">$nl $i <numberList>7 8</numberList></numberList>
-          <mathList name="q">$ml[$i] $ml</mathList>
+          <list type="number" name="m" maxNumber="4">$nl $i <list type="number">7 8</list></list>
+          <list name="q">$ml[$i] $ml</list>
           <sum name="s">$m $nl[9]</sum>
           <p>$q $m</p>
         </repeatForSequence>
@@ -434,7 +434,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         "operators-over-math",
         r#"<numberInput name="k" value="1"/>
         <mathInput name="mi" prefill="x"/>
-        <numberList name="nl">1 $k</numberList>
+        <list type="number" name="nl">1 $k</list>
         <sum name="s" simplify>$mi 2x $k <math>y</math> $nl</sum>
         <variance name="v">$mi $k</variance>
         <abs name="a">$mi</abs><round name="rd" numDecimals="1">$s</round>
@@ -456,7 +456,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         // list's entries and a structural sequence's numbers.
         "structural-sequences",
         r#"<numberInput name="k" value="2"/>
-        <numberList name="l">5 $k 7</numberList>
+        <list type="number" name="l">5 $k 7</list>
         <repeat name="f" for="$l" valueName="u" indexName="j">
           <number name="d">$u + $j + $s[$j]</number>
         </repeat>
@@ -476,11 +476,11 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         // repeat whose count a cell sets, and an operator over the value.
         "lists-over-values",
         r#"<mathInput name="mi" prefill="1, x, 3"/><numberInput name="k" value="2"/>
-        <mathList name="ml">$mi</mathList><numberList name="nl">$mi</numberList>
+        <list name="ml">$mi</list><list type="number" name="nl">$mi</list>
         <function name="f">x^4-8x^2+$k</function>
-        <graph><pointList name="pl" extend="$f.minima"/><point extend="$pl[1]"/></graph>
+        <graph><list type="point" name="pl" extend="$f.minima"/><point extend="$pl[1]"/></graph>
         <repeatForSequence name="r" length="$k" indexName="i">
-          <mathList name="il">$mi</mathList>
+          <list name="il">$mi</list>
         </repeatForSequence>
         <p><sum>$mi</sum> <count>$ml</count> $ml</p>
         <number name="a">$nl[$k] + $r[1].il[$k]</number>

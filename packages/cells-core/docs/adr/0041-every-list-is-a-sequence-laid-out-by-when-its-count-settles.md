@@ -94,7 +94,7 @@ together they pin:
   entry past the current end is kept.
 
 This core already holds the pieces for all of this: a prop "maps to one
-cell or an ordered list of cells" (`CONTEXT.md`), a tuple is one cell per
+cell or an ordered list of cells" (`GLOSSARY.md`), a tuple is one cell per
 entry, a list prop of points has the length the author gave (ADR 0016), a
 repeat's count is a structural cell and a rebuild keeps essential values by
 (scope, template slot) (ADR 0004), an index past a count is the shared
@@ -877,5 +877,5 @@ otherwise.
      repeat counts, where the current core iterates the iterations of
      its body. A sort's entries of texts or numbers are rows of their
      kind (`EntryKind::Text`, `Number`), not math values.
-7. **Glossary.** `CONTEXT.md` gains *sequence*, *entry*, *capped list* and
+7. **Glossary.** `GLOSSARY.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.

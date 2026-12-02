@@ -53,6 +53,10 @@ const GAP_CODES = new Set([
     "cells-internal",
 ]);
 
+/** The cells core's code for one of the parser's error nodes that names
+ * no code of its own (`Diagnostic::parse`). */
+const PARSE_ERROR_UNCODED = "cells-parse-error";
+
 /** The registry message's blanks, read from the cells core's sentence for
  * a code whose sentence carries them (`cells-core/src/error.rs`). */
 const ARGS_FROM_MESSAGE: Record<
@@ -165,19 +169,6 @@ function dastNodes(root: any): any[] {
     return out;
 }
 
-/** The parser's error nodes under `n`: the current core reports each. */
-function parserErrors(n: any, out: any[] = []): any[] {
-    if (!n || typeof n !== "object") return out;
-    if (Array.isArray(n)) {
-        for (const c of n) parserErrors(c, out);
-        return out;
-    }
-    if (n.type === "error") out.push(n);
-    if (n.attributes) parserErrors(Object.values(n.attributes), out);
-    if (n.children) parserErrors(n.children, out);
-    return out;
-}
-
 /** Whether DAST object `n` is `target` or holds it. */
 function contains(n: any, target: any): boolean {
     if (n === target) return true;
@@ -269,38 +260,49 @@ export class CellsDiagnostics {
         return tag !== undefined && javascriptClass(tag) !== undefined;
     }
 
+    /** Diagnostic `d` as the current core's record of it. */
+    _record(d: CellsDiagnostic): DiagnosticRecord {
+        const invalid = invalidAttribute(d, this._node(d.node));
+        if (invalid) d = { ...d, code: "doenet-e0004", args: invalid };
+        const args =
+            d.args && Object.keys(d.args).length > 0
+                ? d.args
+                : (ARGS_FROM_MESSAGE[d.code]?.(d.message) ?? undefined);
+        const message =
+            args && d.code.startsWith("doenet-")
+                ? formatEnglishDiagnostic(d.code as any, args)
+                : d.message;
+        const record: any = { type: d.kind, message };
+        // What the parser reported with no code the current core
+        // reports with none (`diagnosticCodeFrom`).
+        if (d.code !== PARSE_ERROR_UNCODED) record.code = d.code;
+        if (d.level !== undefined) record.level = d.level;
+        if (args) record.args = args;
+        let position = this._node(d.node)?.position;
+        // The current core points an accessibility finding at its
+        // element's opening tag only (`Core.addDiagnostic`).
+        if (d.kind === "accessibility")
+            position = narrowPositionToOpeningTag(position, this.source);
+        if (position) record.position = position;
+        return record as DiagnosticRecord;
+    }
+
+    /** The record of the error the element at DAST node `node` was built
+     * as (an `_error`), when that error is one the current core makes too
+     * (not a gap of the cells core's); null otherwise. */
+    errorRecord(node: number): DiagnosticRecord | null {
+        const d = this._list().find(
+            (d) => d.kind === "error" && d.node === node,
+        );
+        if (!d || this._isGap(d)) return null;
+        return this._record(d);
+    }
+
     /** `core.core.diagnostics`. */
     records(): DiagnosticRecord[] {
         const list = this._list();
         for (const d of list) if (this._isGap(d)) throw this._gap(d);
-        // The cells core does not report what the parser marked as an error.
-        const parsed = parserErrors(this.dast);
-        if (parsed.length > 0)
-            throw this.gap(
-                `diagnostic of the parser's error nodes: ${parsed[0].message}`,
-            );
-        const records = list.map((d) => {
-            const invalid = invalidAttribute(d, this._node(d.node));
-            if (invalid) d = { ...d, code: "doenet-e0004", args: invalid };
-            const args =
-                d.args && Object.keys(d.args).length > 0
-                    ? d.args
-                    : (ARGS_FROM_MESSAGE[d.code]?.(d.message) ?? undefined);
-            const message =
-                args && d.code.startsWith("doenet-")
-                    ? formatEnglishDiagnostic(d.code as any, args)
-                    : d.message;
-            const record: any = { type: d.kind, message, code: d.code };
-            if (d.level !== undefined) record.level = d.level;
-            if (args) record.args = args;
-            let position = this._node(d.node)?.position;
-            // The current core points an accessibility finding at its
-            // element's opening tag only (`Core.addDiagnostic`).
-            if (d.kind === "accessibility")
-                position = narrowPositionToOpeningTag(position, this.source);
-            if (position) record.position = position;
-            return record as DiagnosticRecord;
-        });
+        const records = list.map((d) => this._record(d));
         // In document order, as the current core mostly finds them; the
         // cells core lists them by node, which numbers an element after
         // its contents.
@@ -310,6 +312,29 @@ export class CellsDiagnostics {
             .map((r, i) => [r, i] as const)
             .sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1])
             .map(([r]) => r);
+    }
+
+    /** Whether the `_error` at DAST node `node` is what the current core
+     * makes of the parser's error nodes too (ADR 0096): one of them, of
+     * severity error, or an element holding one that the core boxed for
+     * it, with no error of its own. Such an `_error` is no gap. */
+    fromParser(node: number): boolean {
+        const n = this._node(node);
+        if (n?.type === "error") return true;
+        if (n?.type !== "element") return false;
+        if (this._list().some((d) => d.kind === "error" && d.node === node))
+            return false;
+        const holds = (x: any): boolean => {
+            if (!x || typeof x !== "object") return false;
+            if (Array.isArray(x)) return x.some(holds);
+            if (x.type === "error")
+                return (x.error_type ?? "error") === "error";
+            return (
+                holds(x.children) ||
+                (x.attributes ? holds(Object.values(x.attributes)) : false)
+            );
+        };
+        return holds(n.children) || holds(Object.values(n.attributes ?? {}));
     }
 
     /** The error the cells core built the element at DAST node `node` as

@@ -43,6 +43,12 @@ impl Outlining<'_> {
             match results[k].take().expect("each list settled") {
                 Ok(s) => {
                     self.list_hint(t, e);
+                    // A list that reads as one reference is over a value or
+                    // not by what it names, as the typed list it settled as
+                    // (ADR 0063).
+                    if self.may_be_over_value(node, s.ty) {
+                        self.over_values.push((t, e));
+                    }
                     if let Some(written) = s.unknown_type {
                         let error = Error::ListTypeUnknown(written);
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));
@@ -147,10 +153,11 @@ impl Outlining<'_> {
         };
         let mut items = Vec::new();
         for c in &el.children {
-            if let Child::Elem(c) = c
-                && let Some(x) = rd.elem_author_type(t, *c).and_then(entry)
-            {
-                items.push(x);
+            if let Child::Elem(c) = c {
+                // A composite of several is one item, of its own tag (a
+                // group kept whole, D46 part 2).
+                let own = rd.outlined(t).elems[c.index()].component_type;
+                items.push(rd.elem_author_type(t, *c).and_then(entry).unwrap_or(own));
             }
         }
         for &p in refs {

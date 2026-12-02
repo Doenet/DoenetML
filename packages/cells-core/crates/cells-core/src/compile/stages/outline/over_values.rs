@@ -26,7 +26,8 @@ impl Outlining<'_> {
         let mut extend = false;
         for a in d.attrs(el) {
             match d.attr_name(a) {
-                "name" => {}
+                // A `<list>`'s `type` says what it settled as.
+                "name" | "type" => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }

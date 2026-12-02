@@ -260,7 +260,7 @@ fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
 fn val_5_missing_propagates_and_is_not_nan() {
     use cells_core::program::is_missing;
     let doc = load(
-        r#"<numberList name="l">1 2</numberList><booleanList name="bl">true</booleanList>
+        r#"<list type="number" name="l">1 2</list><list type="boolean" name="bl">true</list>
            <number name="sum">$l[5] + 3</number>
            <number name="nan">0/0</number>
            <boolean name="and">$bl[3] and true</boolean>
@@ -283,7 +283,7 @@ fn val_5_missing_propagates_and_is_not_nan() {
 #[test]
 fn val_5_a_missing_value_earns_no_credit() {
     let mut doc = load(
-        r#"<numberList name="l">1</numberList>
+        r#"<list type="number" name="l">1</list>
            <answer name="a"><award><when>$l[5] = $l[5]</when></award></answer>"#,
     )
     .unwrap();
@@ -297,7 +297,7 @@ fn val_5_a_missing_value_earns_no_credit() {
 #[test]
 fn val_5_a_lowered_math_shows_the_blank_in_its_expression() {
     let mut doc = load(
-        r#"<numberList name="l">1 2</numberList><numberInput name="k" value="7"/>
+        r#"<list type="number" name="l">1 2</list><numberInput name="k" value="7"/>
            <p name="a"><math>$l[5]+1</math></p>
            <p name="b"><math>1 + $l[5]</math></p>
            <p name="c"><math>2 $l[$k] - 3</math></p>
@@ -458,10 +458,10 @@ fn ref_5_d47_d68_a_list_entry_of_another_type() {
     let doc = load(
         r#"<number name="n">3</number><boolean name="b">true</boolean><math name="m">x</math>
            <text name="t">true</text>
-           <textList name="tl">$n $b $m <number>4</number> hi</textList>
-           <numberList name="nl">$b <boolean>false</boolean> 2</numberList>
-           <mathList name="ml">$b 2</mathList>
-           <booleanList name="bl">true $n $t <text>true</text> $b</booleanList>"#,
+           <list type="text" name="tl">$n $b $m <number>4</number> hi</list>
+           <list type="number" name="nl">$b <boolean>false</boolean> 2</list>
+           <list type="math" name="ml">$b 2</list>
+           <list type="boolean" name="bl">true $n $t <text>true</text> $b</list>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "tl"), "3, true, x, 4, hi");
@@ -469,14 +469,40 @@ fn ref_5_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(text(&doc, "ml"), "＿, 2");
     assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
     assert_eq!(warned(&doc, "cells-type-mix"), 6);
-    for src in [
-        r#"<text name="t">7</text><mathList name="l">$t 4</mathList>"#,
-        r#"<mathList name="l"><text>7</text> 4</mathList>"#,
-    ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
-        assert!(message.contains("a text value"), "{src}: {message}");
-    }
+}
+
+/// REF-5, ADR 0064 §3: a math reads a text as the expression it writes,
+/// in every form (inside math text, made from a text, a math list's
+/// entry), and as the text changes; a text that is no math is the blank.
+/// Math lowered to numbers reads it as the number it writes.
+#[test]
+fn ref_5_a_math_reads_a_text_as_the_expression_it_writes() {
+    let mut doc = load(
+        r#"<text name="t">x^2</text><text name="sum">2+3</text><text name="bad">)(</text>
+           <p name="inside"><math>$t + 1</math></p>
+           <math name="made" extend="$t"/><p name="shown">$made</p>
+           <math name="m5">$sum</math><number name="n5">$m5</number>
+           <p name="list"><list type="math">$t <text>y</text> 1</list></p>
+           <p name="blank"><math>$bad + 1</math></p>
+           <number name="lowered">$sum + 1</number>
+           <textInput name="ti" prefill="a"/><p name="typed"><math>2$ti</math></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "inside"), "x² + 1");
+    assert_eq!(text(&doc, "shown"), "x²");
+    assert_eq!(v(&doc, "n5", "value"), 5.0);
+    assert_eq!(text(&doc, "list"), "x², y, 1");
+    assert_eq!(text(&doc, "blank"), "＿ + 1");
+    assert_eq!(v(&doc, "lowered", "value"), 6.0);
+    assert_eq!(text(&doc, "typed"), "2 a");
+    let id = doc.intern("b+c");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(text(&doc, "typed"), "2 (b + c)");
 }
 
 /// REF-5, D66 decision 6, D69: a number reads a text as the number it
@@ -492,7 +518,7 @@ fn ref_5_a_number_reads_a_text_as_math_does() {
            <number name="npi">$pi</number><number name="nhello">$hello</number>
            <number name="nlit">$lit</number><number name="nblank">$blank</number>
            <integer name="i">$half</integer><number name="e" extend="$half"/>
-           <numberList name="l">$seven <text>2/4</text> $hello 1</numberList>
+           <list type="number" name="l">$seven <text>2/4</text> $hello 1</list>
            <textInput name="ti" prefill="3"/><number name="nti">$ti</number>
            <number name="eti" extend="$ti"/>"#,
     )

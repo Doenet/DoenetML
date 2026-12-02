@@ -145,11 +145,22 @@ impl Engine {
         }
     }
 
+    /// The expression `text` is, read as math reads text, stored once
+    /// (the engine keeps one handle per expression): a text inside math
+    /// (REF-5, ADR 0064 §3). Text that is no math is the blank expression,
+    /// shown as `＿`, as an unparsable `<mathInput>` is.
+    pub fn math_of_text(&mut self, text: &str) -> Handle {
+        let e = self.convert_text(text).unwrap_or(Expr::Blank);
+        self.push(e)
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
         }
-        self.parser.convert(text).map_err(|e| e.to_string())
+        self.parser
+            .convert(&super::workarounds::regroup_powers(text))
+            .map_err(|e| e.to_string())
     }
 
     /// Parse math text into a builder tree without storing it; `cellN<i>`
@@ -355,7 +366,7 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(me::LatexToAstOptions::default());
+            let mut p = me::LatexToAst::new(latex_options());
             me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
@@ -1024,9 +1035,9 @@ impl Engine {
                 b.insert(name.to_string(), x);
                 let mut v = [real(me::evaluate_fast_f64(e, &b))];
                 self.real_where_nan(h, name, &[x], &mut v);
-                v[0]
+                or_f64(v[0], &self.exprs[h.index()], var)
             }
-            None => real(me::evaluate_to_constant(e)),
+            None => or_f64(real(me::evaluate_to_constant(e)), e, None),
         }
     }
 
@@ -1188,15 +1199,28 @@ fn parser() -> TextToAst {
 }
 
 /// The math text parser's options: the engine's, with DoenetML's applied
-/// functions.
+/// functions, and no scientific notation, as DoenetML's
+/// `parseScientificNotation` is off by default (`2E+3` is `2·E + 3`).
 pub(crate) fn text_options() -> TextToAstOptions {
-    let mut opts = TextToAstOptions::default();
+    let mut opts = TextToAstOptions {
+        parse_scientific_notation: false,
+        ..Default::default()
+    };
     for f in DOENET_APPLIED {
         if !opts.applied_function_symbols.iter().any(|g| g == f) {
             opts.applied_function_symbols.push(f.to_string());
         }
     }
     opts
+}
+
+/// The LaTeX parser's options: the engine's, with no scientific notation,
+/// as [`text_options`].
+pub(crate) fn latex_options() -> me::LatexToAstOptions {
+    me::LatexToAstOptions {
+        parse_scientific_notation: false,
+        ..Default::default()
+    }
 }
 
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
@@ -1225,7 +1249,9 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
         Tree::Sym(s) if s == BLANK => Expr::Blank,
         Tree::Sym(s) => Expr::sym(s),
         // Checked to parse when it was written (`parse_tree`).
-        Tree::Written(text) => parser.convert(text).unwrap_or(Expr::Blank),
+        Tree::Written(text) => parser
+            .convert(&super::workarounds::regroup_powers(text))
+            .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
             if !leaves.contains(&(cell, *math)) {
@@ -1410,6 +1436,17 @@ pub(crate) fn number(v: f64) -> Expr {
         Expr::Const(me::MathConst::NegInf)
     } else {
         Expr::Num(Number::from_f64(v))
+    }
+}
+
+/// The engine's value `v` of `e`, or, where it has none, `e` as `f64`
+/// arithmetic (`workarounds::evaluate_f64`): the engine has no value at an
+/// infinity or a pole.
+fn or_f64(v: f64, e: &Expr, var: Option<(&str, f64)>) -> f64 {
+    if v.is_nan() {
+        super::workarounds::evaluate_f64(e, var)
+    } else {
+        v
     }
 }
 

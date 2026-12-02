@@ -473,6 +473,8 @@ impl ComponentType {
             Document
             | Graph
             | P
+            // A list of components is content holding them (D46 part 2).
+            | ItemList
             | ShortDescription
             | Error
             | Hint
@@ -599,6 +601,9 @@ impl Conversion {
             (
                 AuthorType::Tag(ComponentType::Math | ComponentType::Text),
                 AuthorType::Tag(ComponentType::Number)
+            ) | (
+                AuthorType::Tag(ComponentType::Text),
+                AuthorType::Tag(ComponentType::Math)
             )
         )
     }
@@ -620,7 +625,7 @@ impl Conversion {
             (C::Math, C::Number) => return x_type.default_prop(),
             // The text, which the number reads as the number it writes
             // (`SymKind::TextAsNumber`; REF-5, D69).
-            (C::Text, C::Number) => return x_type.default_prop(),
+            (C::Text, C::Number | C::Math) => return x_type.default_prop(),
             (C::Point, C::Vector | C::Math) => "coords",
             (C::Vector, C::Point | C::Math) => "displacement",
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),

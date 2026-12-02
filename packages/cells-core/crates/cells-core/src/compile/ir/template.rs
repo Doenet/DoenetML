@@ -252,7 +252,7 @@ crate::index::index_type! {
     /// A position in a template's slot space: an element's slot offset
     /// ([`Sealed::slot_off`]) plus the port's position among its slots. With
     /// its scope it names an essential value across builds (see
-    /// `CONTEXT.md`, essential key).
+    /// `GLOSSARY.md`, essential key).
     pub struct TemplateSlot;
 }
 

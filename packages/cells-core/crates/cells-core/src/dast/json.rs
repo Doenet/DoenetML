@@ -158,6 +158,13 @@ impl Item for Node {
                 // (name, children) per attribute
                 let mut attrs: Vec<(StrId, Vec<NodeId>)> = Vec::new();
                 let mut kids: Vec<NodeId> = Vec::new();
+                // An error node's sentence, `error_type`, code and the
+                // values of its blanks (ADR 0096).
+                let mut error = false;
+                let mut message: Option<String> = None;
+                let mut error_type: Option<String> = None;
+                let mut code: Option<String> = None;
+                let mut args: Vec<(String, String)> = Vec::new();
                 while let Some(key) = m.next_key::<Cow<str>>()? {
                     match key.as_ref() {
                         "type" => {
@@ -168,6 +175,10 @@ impl Item for Node {
                                 "macro" => NodeKind::Macro,
                                 "function" => {
                                     function = true;
+                                    NodeKind::Other
+                                }
+                                "error" => {
+                                    error = true;
                                     NodeKind::Other
                                 }
                                 _ => NodeKind::Other,
@@ -188,6 +199,24 @@ impl Item for Node {
                         }
                         "attributes" => attrs = m.next_value_seed(Seed(&mut *b, Attrs))?,
                         "children" => kids = m.next_value_seed(Seed(&mut *b, NODES))?,
+                        "message" => message = m.next_value::<Option<String>>()?,
+                        "error_type" => error_type = m.next_value::<Option<String>>()?,
+                        "code" => code = m.next_value::<Option<String>>()?,
+                        "args" => {
+                            let map: Option<serde_json::Map<String, serde_json::Value>> =
+                                m.next_value()?;
+                            args = map
+                                .into_iter()
+                                .flatten()
+                                .map(|(k, v)| {
+                                    let v = match v {
+                                        serde_json::Value::String(s) => s,
+                                        v => v.to_string(),
+                                    };
+                                    (k, v)
+                                })
+                                .collect();
+                        }
                         _ => {
                             m.next_value::<de::IgnoredAny>()?;
                         }
@@ -206,6 +235,15 @@ impl Item for Node {
                     NodeKind::Other if function => function_macro(b, path, input),
                     NodeKind::Other => b.leaf(NodeKind::Other, StrId::new(0)),
                 };
+                if error {
+                    b.parse_error(super::ParseError {
+                        node: id,
+                        severity: super::Severity::of(error_type.as_deref()),
+                        code,
+                        message: message.unwrap_or_default(),
+                        args,
+                    });
+                }
                 Ok(id)
             }
         }

@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1 and 2 done, step 3 begun (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1, 2 and 7 done, steps 3 to 6 begun (2026-12-02). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -90,11 +90,56 @@ Each step leaves the suite passing.
    out) and `doenet-w0213`.
 4. **Lists of objects and content** (D46 part 2, D83): a `<list>` of
    components with no typed list is a collection of them.
+   **Done** (2026-12-02), in part. A `<list>` whose items have no typed
+   list (lines, `<p>`s, a group kept whole, which counts as content)
+   settles as `ComponentType::ItemList` (`components/values/item_list.rs`,
+   role `ItemList`): shown as a `<group>` is, its tag the renderer's;
+   `numItems` its count of items; `$l[k]` with a literal `k` its `k`-th
+   element child, `cells-no-entry` past them (D75). Content beside a
+   value is `doenet-e0076`. Not yet: an index only the run decides, an
+   item written as a reference (`<list>$a1 $a2</list>`), a list of
+   components in a list flattened (COLL-4), a `<sort>` or `<shuffle>` of
+   one, and D83's `type` naming any tag.
+
 5. **Writes (D85):** a list target set as a whole; another count only
    where the entries are the list's own.
+   **Done** (2026-12-02), in part. `<updateValue target="$l">` reads
+   `newValue` as a list (its text split as a list's, or another list's
+   entries) and plans both as tuples (`list_tuple`), so the tuple's
+   inverse writes each entry, through what an entry reads, when the
+   counts agree, and nothing when they don't (the request is dropped).
+   `target="$l[2]"` was already one entry. Not yet: another count where
+   the entries are the list's own (a list's count is static in the core,
+   ADR 0041, so this needs a structural count), `doenet-w0223` at the
+   click, `<mathInput list>` (D85 item 5), and items 6 to 9.
+
 6. **An answer's responses as a record (D84)**, when the core has
    `currentResponses`.
+   **Done** (2026-12-02), in part. `$a.submittedResponses.mi` and
+   `$a.currentResponses.mi` reach the response the answer records for
+   the input the field names, resolved from the answer as a reference
+   is (`response_at`): the `response` it made for an input its whens
+   read, else its own response when it reads its one input itself.
+   `$a.submittedResponse` (and the record alone) names its one response;
+   of several, `doenet-e0102`. A field naming none is `doenet-e0101`; an
+   index after the record is refused. Not yet: a field that is a path
+   (`sec1.m`, `r[2].mi`), a response for every input written in the
+   answer (D84 item 8; today only those its whens read, or its one
+   input), and the submitted event naming each source (item 6).
+
 7. **The typed tags go** when `main` removes them.
+   **Done** (2026-12-02, by the user's decision, ahead of `main`, which
+   still loads them at `bec101e`). The typed lists are internal types a
+   `<list>` settles as: their tags (`mathList`, `tupleList`,
+   `numberList`, `textList`, `booleanList`, `pointList`,
+   `intervalList`) are `doenet-e0002`, naming the `<list>` to write
+   (`list::retired`). A `<list>` takes `asList` itself, and one that
+   reads as one reference with `type` beside its name is still settled
+   over a value (ADR 0063). Every test, spec, golden document and fixture
+   was rewritten to `<list>` (a `<mathList>` holding a boolean, a text or
+   a number among its items now writes `type="math"`, since `<list>` types
+   itself by them, D46 part 1, item 2). The renderers still see the
+   typed lists' names (`mathList`, …), which the contracts key on.
 
 ## Earlier open items, against the principles
 

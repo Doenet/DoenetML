@@ -17,7 +17,7 @@ component! {
     /// `extend="$shape.points"`, its children are points aliasing the
     /// shape's (`extend_value: List`).
     tags: ["pointList"],
-    flags: [copyable, located],
+    flags: [copyable, located, internal],
     over_value: OverValuePointList,
     // Extending a repeat's points, a point list over them (ADR 0091).
     over_iterations: PointListOverIterations,

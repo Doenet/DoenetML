@@ -166,7 +166,7 @@ before, load and tick:
 4. **Hoist per-instance work into compile**: math parsed once, plan value
    types, prop lookups by name.
 5. **Move the files** to the layout above; update ARCHITECTURE.md and
-   CONTEXT.md.
+   GLOSSARY.md.
 
 ## Progress
 

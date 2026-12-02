@@ -1,6 +1,6 @@
 # Architecture
 
-This is the map of the cells core. `CONTEXT.md` defines the vocabulary and
+This is the map of the cells core. `GLOSSARY.md` defines the vocabulary and
 `docs/adr/` records why things are the way they are. Unless a path says
 otherwise, it is relative to `crates/cells-core/src/`.
 

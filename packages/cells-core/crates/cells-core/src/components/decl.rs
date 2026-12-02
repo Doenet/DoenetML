@@ -459,6 +459,9 @@ pub enum Role {
     /// The input an answer makes of the `<choice>`s written in it, which
     /// it holds (ADR 0088).
     ImplicitChoiceInput,
+    /// A `<list>` of objects or content (D46 part 2): its items are its
+    /// element children, which a literal index reaches.
+    ItemList,
 }
 
 impl Role {
@@ -484,6 +487,7 @@ impl Role {
         Role::ImplicitTextInput,
         Role::ImplicitBooleanInput,
         Role::ImplicitChoiceInput,
+        Role::ItemList,
     ];
 }
 

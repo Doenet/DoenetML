@@ -33,12 +33,6 @@ impl<'a> SourceReader<'a> {
         prop_is_text(component_type, prop)
     }
 
-    /// Whether planned ref `p`, planned from template `t`, reads a text
-    /// value.
-    pub(in crate::compile) fn ref_is_text(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
-        self.ref_value_kind(ar, t, p) == Some(ValueKind::Text)
-    }
-
     /// What planned ref `p`, planned from template `t`, reads: the typing
     /// stage's type of it (ADR 0076 §8), as planning reads values. `None`
     /// where the templates do not tell (an iteration of several
@@ -355,14 +349,15 @@ pub(crate) enum ValueKind {
 }
 
 /// A literal value: `true`, `false` (in any case, as every keyword in an
-/// attribute's value is; NAME-0, D51) or a number.
+/// attribute's value is; NAME-0, D51) or a number as math text reads one
+/// (`number_as_math`: `0.001` is a number; `1e-3` is math, `1·e − 3`).
 pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
     if text.eq_ignore_ascii_case("true") {
         Some(Source::given(1.0))
     } else if text.eq_ignore_ascii_case("false") {
         Some(Source::given(0.0))
     } else {
-        text.parse::<f64>().ok().map(Source::given)
+        crate::compile::ir::expr::number_as_math(text).map(Source::given)
     }
 }
 

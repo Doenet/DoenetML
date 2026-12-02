@@ -202,6 +202,17 @@ impl SourceReader<'_> {
                     _ => read,
                 }
             }
+            // What an answer's input decides (D55): a text answer's
+            // response is a text.
+            Some(PropType::ByElement)
+                if ty.def().machinery == Some(crate::components::Machinery::Answer)
+                    && let Some(c) = cur
+                    && self
+                        .answer_is_text(t, c, self.elem(t, c).node)
+                        .unwrap_or(false) =>
+            {
+                Some(PropType::Is(Role::TextValue.ty()))
+            }
             other => other,
         };
         let Some(mut read) = read else {
@@ -269,7 +280,7 @@ mod tests {
 
     #[test]
     fn a_name_its_prop_and_an_entry() {
-        let src = r#"<point name="P">(1,2)</point><numberList name="l">1 2</numberList>
+        let src = r#"<point name="P">(1,2)</point><list type="number" name="l">1 2</list>
             <math name="m">x+1</math><boolean name="b">true</boolean>
             <p>$P $P.x $l $l[2] $m $b $P[1] $nothing</p>"#;
         assert_eq!(

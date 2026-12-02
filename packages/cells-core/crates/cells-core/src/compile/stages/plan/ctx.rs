@@ -678,6 +678,19 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn(node, code, message)
     }
 
+    /// [`Self::warn`], with the values that fill the coded message's
+    /// blanks, by name.
+    pub(crate) fn warn_with(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = self.node();
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_with(node, code, message, args)
+    }
+
     /// Says the math text planned from here on binds `names` (a
     /// `<function>`'s variables; `None` for names given by reference), or
     /// with `None` nothing; returns what it bound before. An evaluation
@@ -804,6 +817,12 @@ impl<'a> PlanCtx<'_, 'a> {
             })
             .map(Inner)
             .collect()
+    }
+
+    /// How many items a list of components holds: its element and `$ref`
+    /// children (D46 part 2).
+    pub(crate) fn item_count(&self) -> usize {
+        self.p.rd.elem_children(self.t, self.e).len() + self.p.rd.macro_children(self.t, self.e)
     }
 
     // The inputs the element owns (ADR 0045).

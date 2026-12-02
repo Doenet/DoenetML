@@ -219,7 +219,7 @@ fn a_point_constrained_to_a_parametric_curve_or_a_spline_is_refused() {
 #[test]
 fn an_extend_of_itself_loads() {
     for doc in [
-        r#"<mathList name="a" extend="$a">1</mathList>"#,
+        r#"<list name="a" extend="$a">1</list>"#,
         r#"<point name="P" extend="$P"/><booleanInput bindValueTo="$P.fixed"/>"#,
     ] {
         let _ = cells_core::testing::test_utils::load(doc);

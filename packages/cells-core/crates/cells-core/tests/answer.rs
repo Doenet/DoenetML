@@ -285,25 +285,32 @@ fn a_math_of_a_choice_answers_submitted_is_a_number() {
     assert_eq!(doc.value("mm", "value"), Some(2.0));
 }
 
-// A text answer's response is a string id: refused inside math and as an
-// operator's input, as `$t` of a `<text>` is, never computed with.
+// A text answer's response is a text, never its string id: in math the
+// number it writes (none for `hello`), and in a condition a text, which
+// ordered against a number can never hold (D58), as `$t` of a `<text>` is.
 #[test]
-fn a_text_answers_response_is_not_a_number() {
+fn a_text_answers_response_is_read_as_a_text() {
     let doc = load(
         r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
 <number name="n">$a.response + 1</number>
 <boolean name="b">$a.response > 3</boolean>"#,
     )
     .unwrap();
-    let errors: Vec<&str> = doc
-        .diagnostics()
-        .iter()
-        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
-        .map(|d| d.message.as_str())
-        .collect();
-    assert_eq!(
-        errors,
-        ["unsupported: a text value ($a.response) inside math"; 2]
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error)
+    );
+    assert!(cells_core::program::is_missing(
+        doc.value("n", "value").unwrap()
+    ));
+    assert!(cells_core::program::is_missing(
+        doc.value("b", "value").unwrap()
+    ));
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-type-mix-order")
     );
 }
 
@@ -568,5 +575,59 @@ fn inputs_of_several_types_are_an_error_naming_the_chain() {
             && errors[0].contains("(<boolean>, <math>)"),
         "{}",
         errors[0]
+    );
+}
+
+/// An answer's responses are a record reached by name (D84): a field is
+/// the path to the input from the answer; the singular names the one
+/// response of an answer that has one; a field naming none is
+/// `doenet-e0101`, the singular of several `doenet-e0102`, and an index
+/// after the record is refused.
+#[test]
+fn an_answers_responses_are_reached_by_name() {
+    let text = |doc: &Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+             <award><when>$m1 = 1 and $m2 = 2</when></award></answer>
+           <answer name="b"><mathInput name="mb"/><award>x</award></answer>
+           <math name="r1">$a.submittedResponses.m1</math>
+           <math name="r2">$a.currentResponses.m2</math>
+           <math name="rb">$b.submittedResponse</math>
+           <math name="rbf">$b.submittedResponses.mb</math>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "m1", "1");
+    type_into(&mut doc, "m2", "2");
+    assert_eq!(text(&doc, "r2"), "2");
+    assert_eq!(text(&doc, "r1"), "＿");
+    submit(&mut doc, "a");
+    assert_eq!(text(&doc, "r1"), "1");
+    type_into(&mut doc, "mb", "x");
+    submit(&mut doc, "b");
+    assert_eq!(text(&doc, "rb"), "x");
+    assert_eq!(text(&doc, "rbf"), "x");
+    let codes = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    let two = r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+             <award><when>$m1 = 1 and $m2 = 2</when></award></answer>"#;
+    assert!(
+        codes(&format!(r#"{two}<math>$a.submittedResponse</math>"#))
+            .contains(&"doenet-e0102".to_string())
+    );
+    assert!(
+        codes(&format!(
+            r#"{two}<math name="z">1</math><math>$a.submittedResponses.z</math>"#
+        ))
+        .contains(&"doenet-e0101".to_string())
+    );
+    assert!(
+        codes(&format!(r#"{two}<math>$a.submittedResponses[1]</math>"#))
+            .contains(&"cells-banned".to_string())
     );
 }
