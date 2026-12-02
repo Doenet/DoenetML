@@ -2637,8 +2637,9 @@ for (const type of ["callAction", "updateValue", "triggerSet"]) {
 
 /** The state an `_error` carries to its renderer (`Error.js`), read off
  * the record of the error it was built as: an element the cells core
- * boxed for an error the current core makes too (ADR 0096). It has no
- * children, so no child error repeats its message. */
+ * boxed for an error the current core makes too (ADR 0096). Only a box
+ * made for a parser error keeps its children, and such a box has a record
+ * of its own only for an unknown tag, whose message no child repeats. */
 const ERROR_STATE: Record<string, (r: DiagnosticRecord) => unknown> = {
     message: (r) => r.message,
     code: (r) => r.code ?? null,
@@ -3189,8 +3190,13 @@ export async function createTestCoreCells({
         for (const k of next) {
             if (table.componentType(k) === "_error") {
                 // What the parser marked as an error stands as one in
-                // the current core too (ADR 0096).
-                if (diagnostics.fromParser(table.node(k))) continue;
+                // the current core too (ADR 0096), and an element boxed
+                // for one keeps its children, which may show another.
+                if (diagnostics.fromParser(table.node(k))) {
+                    const e = errorShownBy(k, seen);
+                    if (e !== null) return e;
+                    continue;
+                }
                 return k;
             }
             const e = errorShownBy(k, seen);
