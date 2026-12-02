@@ -653,7 +653,7 @@ function addFirstWrites(into, result) {
 }
 
 /** Whether `a` and `b` are one entry or constant code. */
-export function sameCode(a, b) {
+function sameCode(a, b) {
     return a.entry !== undefined
         ? a.entry === b.entry
         : a.constant !== undefined && a.constant === b.constant;
