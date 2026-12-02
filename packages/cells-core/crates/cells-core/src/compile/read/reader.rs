@@ -18,7 +18,7 @@ pub(in crate::compile) struct SourceReader<'a> {
     /// The source being compiled.
     pub(in crate::compile) dast: &'a Dast,
     /// What outlining settled, or has settled so far.
-    settled: &'a Settled,
+    pub(super) settled: &'a Settled,
 }
 
 /// What every stage reads and none changes once outlining is done: the
