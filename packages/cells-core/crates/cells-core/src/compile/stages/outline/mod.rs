@@ -309,6 +309,30 @@ impl<'a> Outlining<'a> {
         e
     }
 
+    /// Push element `el`, which holds one of the parser's error nodes and
+    /// cannot show it, as a box that keeps its children (ADR 0096): an
+    /// `_error` with the element's name, no props, and its children
+    /// outlined as any element's, under its name, keeping the blank text
+    /// the element's own type keeps. They are planned and built as usual,
+    /// as the current core's `_error` keeps and renders the children of
+    /// what it replaced.
+    fn push_parse_box(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> ElemId {
+        let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
+        let e = ElemId::from_index(self.outlined(t).elems.len());
+        let _ = self.push_elem(t, el, Role::Refused.ty(), name, name_scope);
+        self.drop_unregistered_name(t, e);
+        let receiver = self.blank_receiver;
+        self.blank_receiver = blank_text::keeps_blank_text(&self.author_tag(el));
+        let keep = self.keeps_blank(el);
+        let d = self.dast;
+        let kids = self.add_children(t, Some(e), e, d.children(el), keep);
+        self.blank_receiver = receiver;
+        self.outlined_mut(t).elems[e.index()].children = kids;
+        self.boxes
+            .make_box_keeping_children(&self.settled.templates, &mut self.tables, t, e);
+        e
+    }
+
     /// Leaves `e` its name only when the name table holds the name for it:
     /// a box made for a duplicate name carries none.
     fn drop_unregistered_name(&mut self, t: TemplateId, e: ElemId) {
@@ -363,8 +387,8 @@ impl<'a> Outlining<'a> {
         }
         // An element holding one of the parser's error nodes that cannot
         // show it among its contents is an `_error` itself, as in the
-        // current core; the error node's diagnostic is the one reported
-        // (ADR 0096).
+        // current core, keeping its children; the error node's diagnostic
+        // is the one reported (ADR 0096).
         if self.parse_holders.contains(&el)
             && !blank_text::shows_child_errors(&self.author_tag(el))
             && !blank_text::stands_as_children(self.dast.str(el))
@@ -377,7 +401,7 @@ impl<'a> Outlining<'a> {
             } else {
                 self.boxes.record_quiet(el);
             }
-            return self.push_error_elem(t, el, name_scope);
+            return self.push_parse_box(t, el, name_scope);
         }
         let n = self.outlined(t).elems.len();
         // The blank text its children keep reaches it, or, for one that

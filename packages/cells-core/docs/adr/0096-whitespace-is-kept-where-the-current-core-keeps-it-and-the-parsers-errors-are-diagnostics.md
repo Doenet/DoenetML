@@ -4,7 +4,9 @@ Status: proposed 2026-12-02. A user decision from sweep 5 (whitespace with
 a newline between inline components is kept, as the current core keeps
 it), and sweep 5's diagnostics triage. Follows ADR 0013 (diagnostics are a
 product of one build), ADR 0014 (errors depend only on the source) and
-ADR 0027 (a failure is boxed where it happens).
+ADR 0027 (a failure is boxed where it happens). Amended 2026-12-02 by a
+later user decision: a box made for a parser error keeps its children and
+shows them (decision 3).
 
 ## Context
 
@@ -83,14 +85,31 @@ document loaded as if the markup were fine.
    branches) is never boxed for it, nor is anything above it: the
    current core keeps a composite's contents unbuilt until it expands
    them, and then moves an error among them up to the nearest ancestor
-   that shows it, boxing nothing. Such a box
-   keeps its name, has no children, and reports nothing of its own: the
-   error node's diagnostic is the finding. A box whose tag no type has is
-   reported as an unknown tag all the same (`<bad>`, which has no closing
-   tag). This departs, for the parser's errors only, from ADR 0027's
-   "box the innermost failing element": an element whose markup did not
-   parse is not one the author finished writing, and the current core
-   hides it the same way.
+   that shows it, boxing nothing. Such a box keeps its name and reports
+   nothing of its own: the error node's diagnostic is the finding. A box
+   whose tag no type has is reported as an unknown tag all the same
+   (`<bad>`, which has no closing tag). This departs, for the parser's
+   errors only, from ADR 0027's "box the innermost failing element": an
+   element whose markup did not parse is not one the author finished
+   writing, and the current core turns it into an `_error` the same way.
+   - **The box keeps its children** (amended, the user's decision), as
+     the current core's `_error` keeps the children of what it replaced
+     and renders them. Outlining makes the box (`push_parse_box`) and
+     outlines the element's children under it as any element's: under
+     its name, keeping the blank text the element's own type keeps; an
+     error node among them stands as an `_error`, and an element among
+     them that holds one and cannot show it is a box of the same kind.
+     The box's row holds them (`BoxState::Boxed { keeps: true }`,
+     `Boxes::make_box_keeping_children`), so they are planned, linked
+     and built as usual, and the `$ref` children among them are planned
+     (`Tables::hides_contents` is false for it). The box itself has no
+     props, no body and no attributes, as the current core's `_error`
+     drops the attributes: a reference to it still reads as undefined.
+     The bridge sends it as the `error` node with those children
+     (`children`); the cells viewer and the prototype show them after
+     its message, and a box with no error of its own shows no message,
+     as the current core's `showMessage` is false when a child error
+     says the same.
 
 4. **A blank `<shortDescription>` or `<label>` counts for nothing in the
    accessibility lint**, as the current core reads the text of the last
@@ -111,11 +130,20 @@ document loaded as if the markup were fine.
   as text nodes; a renderer shows them as spaces.
 - The bridge shows an ancestor boxed for a parser error with no message
   of its own (`error`): its diagnostic is at the error node inside it.
-- The current core's `_error` keeps its children and renders them; a
-  cells box has none (ADR 0027). So a `<graph>` whose closing tag is
-  malformed loses its points here and keeps them there
-  (`ray.test.ts`, "ray with no arguments, through/endpoint/direction
-  copied", `</grap`).
+- A box made for a parser error keeps its children (amended): a
+  `<graph>` whose closing tag is malformed keeps its points, which a
+  student drags as before (`ray.test.ts`, "ray with no arguments,
+  through/endpoint/direction copied", `</grap`, passes), and a `<math>`
+  with no closing tag shows its text.
+- Every other box keeps ADR 0027's rule: nothing under it is built. The
+  current core keeps the children of an `_error` of any cause made from
+  the source (`expandUnflattenedToSerializedComponents` recurses into the
+  children whatever the conversion): an unknown tag's (`doenet-e0002`)
+  and an invalid attribute's (`doenet-e0004`, which the cells core
+  reports as `cells-unsupported-attribute` and boxes while planning). So
+  `errors.test.ts`' "More parsing errors" still fails: its `<p h="abc"`
+  is boxed for the attribute `h`, and the section inside it is lost. That
+  change is left to a decision.
 - Not done: the current core's rule that an `_error` of any cause turns
   each ancestor that cannot show it into one too. The cells core's own
   boxes stay where they fail (ADR 0027).

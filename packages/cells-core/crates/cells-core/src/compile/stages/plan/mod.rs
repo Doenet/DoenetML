@@ -163,13 +163,14 @@ impl<'a> Planning<'a> {
         }
         for (t, id) in ref_children {
             let RefChild { node: m, owner, .. } = self.rd.ref_children(t)[id.index()];
-            // Content of a box is not planned.
+            // Content of a box is not planned, unless the box keeps its
+            // children (ADR 0096).
             let dead = match owner {
-                Some(e) => self.tables[t.index()].is_box(e),
+                Some(e) => self.tables[t.index()].hides_contents(e),
                 None => self
                     .rd
                     .template_parent(t)
-                    .is_some_and(|(pt, pe)| self.tables[pt.index()].is_box(pe)),
+                    .is_some_and(|(pt, pe)| self.tables[pt.index()].hides_contents(pe)),
             };
             if dead {
                 continue;

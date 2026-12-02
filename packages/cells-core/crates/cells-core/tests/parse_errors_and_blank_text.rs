@@ -1,8 +1,10 @@
 //! ADR 0096: what the parser marked as an error, a warning or an info is in
 //! the diagnostics, an error standing as an `_error` (and boxing each
-//! ancestor that cannot show it, as the current core does); and the
-//! whitespace among an element's children is kept where the current core
-//! keeps it.
+//! ancestor that cannot show it, which keeps its children, as the current
+//! core does); and the whitespace among an element's children is kept where
+//! the current core keeps it.
+
+mod common;
 
 use cells_core::components::ComponentType;
 use cells_core::testing::test_utils::load;
@@ -90,6 +92,67 @@ fn a_mismatched_closing_tag_boxes_the_element_that_cannot_show_it() {
     assert_ne!(
         doc.component_type(doc.resolve_path("good").unwrap()),
         ComponentType::Error
+    );
+}
+
+#[test]
+fn a_box_made_for_a_parser_error_keeps_its_children() {
+    // `</grap` is no closing tag: the graph holds the parser's error and
+    // cannot show it, so it is an `_error`, which keeps its points, as
+    // the current core's does. They are planned and built as usual.
+    let mut doc = load(
+        "<graph><ray name=\"ray1\" /></graph>\n\
+         <graph name=\"g\">\n\
+           <point extend=\"$ray1.endpoint\" name=\"endpoint\" />\n\
+           <point extend=\"$ray1.through\" name=\"through\" />\n\
+           <vector extend=\"$ray1.direction\" name=\"direction\" />\n\
+         </grap\n",
+    )
+    .unwrap();
+    let g = doc.resolve_path("g").unwrap();
+    assert_eq!(doc.component_type(g), ComponentType::Error);
+    let kids: Vec<ComponentType> = doc
+        .children(g)
+        .filter_map(|ch| match ch {
+            cells_core::Child::Component(k) => Some(doc.component_type(k)),
+            _ => None,
+        })
+        .collect();
+    // The parser's error nodes stand as `_error`s among them.
+    assert_eq!(
+        kids.iter()
+            .filter(|&&k| k != ComponentType::Error)
+            .copied()
+            .collect::<Vec<_>>(),
+        [
+            ComponentType::Point,
+            ComponentType::Point,
+            ComponentType::Vector
+        ]
+    );
+    // The box reports nothing of its own: the parser's errors are the
+    // findings.
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .all(|d| d.code.starts_with("doenet-e")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::move_point(&mut doc, "through", 3.0, 4.0);
+    assert_eq!(common::v(&doc, "ray1", "throughX"), 3.0);
+    assert_eq!(common::v(&doc, "through", "y"), 4.0);
+}
+
+#[test]
+fn a_math_boxed_for_a_parser_error_keeps_its_text() {
+    let doc = load("<p name=\"p\"><math name=\"m1\">y\n</p>").unwrap();
+    let m = doc.resolve_path("m1").unwrap();
+    assert_eq!(doc.component_type(m), ComponentType::Error);
+    assert!(
+        doc.children(m)
+            .any(|ch| matches!(ch, cells_core::Child::Text(t) if t.trim() == "y")),
     );
 }
 
