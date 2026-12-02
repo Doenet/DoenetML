@@ -349,7 +349,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(await text("ppl")).eq("(1, 2), (3, 4)");
         expect(await text("a")).eq("1");
         const entryFixed =
-            "some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are: an update sets every entry or none.";
+            "some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.";
         expect(diagnostics()).eqls(
             Array(4).fill({ type: "warning", code: "doenet-w0223" }),
         );

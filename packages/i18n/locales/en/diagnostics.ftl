@@ -2854,9 +2854,8 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # `<sequence>`, `<collect>`, `<sort>` or `<shuffle>`), which takes no value.
 # It is `entryFixed` when some of the entries the list takes from elsewhere
 # can't be written (a fixed component, an entry of a `<sequence>`, a point
-# fixed in place), so the others aren't written either: the update sets
-# every entry or none. All but the numbers are DoenetML, which stays in
-# English.
+# fixed in place), so the others aren't written either. All but the
+# numbers are DoenetML, which stays in English.
 update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
         [count] { $sourcesCount ->
             [0] its entries come from elsewhere
@@ -2868,7 +2867,7 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
         } (`maxNumber`), and the new value has { $numEntries }.
         [fixed] it is fixed.
         [contentFixed] its content is another list, which is fixed.
-        [entryFixed] some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are: an update sets every entry or none.
+        [entryFixed] some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.
        *[computed] its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.
     }
 
