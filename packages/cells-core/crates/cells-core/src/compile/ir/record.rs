@@ -820,6 +820,11 @@ impl Reader<'_> {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
                 }
+                // Left out of a `<list>`, with a warning outlining gave.
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(owner))
+                        .is_some_and(crate::components::values::list::is_list)
+                        && crate::components::values::list::leaves_out(d.str(n)) => {}
                 NodeKind::Element if depth <= 0 => {
                     end(&mut frags, &mut piece, &mut pieces);
                     // A math is one value (D81): one written with a comma

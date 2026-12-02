@@ -822,7 +822,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// How many items a list of components holds: its element and `$ref`
     /// children (D46 part 2).
     pub(crate) fn item_count(&self) -> usize {
-        self.p.rd.elem_children(self.t, self.e).len() + self.p.rd.macro_children(self.t, self.e)
+        self.p.rd.list_items(self.t, self.e).len()
     }
 
     // The inputs the element owns (ADR 0045).

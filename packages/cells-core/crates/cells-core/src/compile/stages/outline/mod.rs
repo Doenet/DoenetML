@@ -579,6 +579,23 @@ impl<'a> Outlining<'a> {
                     .iter()
                     .copied()
                     .filter(|&n| d.kind(n) == NodeKind::Element)
+                    .filter(|&n| {
+                        // An `<li>` written directly in a `<list>` is left
+                        // out, with a warning (D46 part 1, item 4).
+                        let out = crate::components::values::list::is_list(component_type)
+                            && crate::components::values::list::leaves_out(d.str(n));
+                        if out {
+                            self.ar.warn(
+                                n,
+                                "doenet-w0212",
+                                &format!(
+                                    "an <{}> in a <list> is left out: it belongs in a <ul> or an <ol>",
+                                    d.str(n)
+                                ),
+                            );
+                        }
+                        !out
+                    })
                     .collect();
                 if !elements.is_empty() {
                     let kids = self.add_children(t, Some(e), child_scope, &elements, false);

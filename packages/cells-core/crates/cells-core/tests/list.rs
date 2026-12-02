@@ -209,3 +209,62 @@ fn a_typed_lists_tag_names_the_list_to_write() {
         assert!(d.message.contains(written), "{tag}: {}", d.message);
     }
 }
+
+/// An `<li>` written directly in a `<list>` is left out, with
+/// `doenet-w0212` (D46 part 1, item 4): it belongs in a `<ul>` or `<ol>`.
+#[test]
+fn an_li_in_a_list_is_left_out() {
+    let doc = load(r#"<p name="p"><list name="l">1 <li>x</li> 2</list></p>"#).unwrap();
+    assert_eq!(text(&doc, "p"), "1, 2");
+    assert_eq!(
+        codes(r#"<list name="l">1 <li>x</li> 2</list>"#),
+        ["doenet-w0212"]
+    );
+    assert_eq!(
+        text(
+            &load(r#"<div name="d"><list><p>a</p><li>x</li></list></div>"#).unwrap(),
+            "d"
+        ),
+        "a"
+    );
+}
+
+/// A list of components holds items written as references, shown as
+/// copies and reached through `$l[k]` to what they name; a list of
+/// components in it is flattened into its items (COLL-4); an index only
+/// the run decides picks among them as it changes; and `type` may name
+/// any object or content tag (D83), its items then of it.
+#[test]
+fn a_list_of_components_takes_references_nesting_and_a_dynamic_index() {
+    let mut doc = load(
+        r#"<graph>
+             <circle name="c1" center="(0,0)" radius="1"/><circle name="c2" center="(2,0)" radius="3"/>
+             <list name="refs">$c1 $c2</list>
+             <list name="l"><line through="(0,0) (1,1)"/>
+               <list><line through="(0,1) (1,3)"/><line through="(0,1) (1,4)"/></list></list>
+             <list name="flat"><line through="(0,0) (1,1)"/><line through="(0,1) (1,3)"/></list>
+           </graph>
+           <number name="r2">$refs[2].radius</number><number name="nr">$refs.numItems</number>
+           <number name="s3">$l[3].slope</number><number name="nl">$l.numItems</number>
+           <numberInput name="k" value="2"/><number name="sk">$flat[$k].slope</number>
+           <list name="empty" type="line"/><number name="ne">$empty.numItems</number>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "r2", "value"), 3.0);
+    assert_eq!(v(&doc, "nr", "value"), 2.0);
+    assert_eq!(v(&doc, "s3", "value"), 3.0);
+    assert_eq!(v(&doc, "nl", "value"), 3.0);
+    assert_eq!(v(&doc, "sk", "value"), 2.0);
+    set(&mut doc, "k", "value", 1.0);
+    assert_eq!(v(&doc, "sk", "value"), 1.0);
+    set(&mut doc, "k", "value", 5.0);
+    assert!(v(&doc, "sk", "value").is_nan());
+    assert_eq!(v(&doc, "ne", "value"), 0.0);
+    // `type` naming no object or content: an error, ignored; items not of
+    // the type named: `doenet-e0076`.
+    assert!(codes(r#"<list name="l" type="group"/>"#).contains(&"doenet-e0099".to_string()));
+    assert!(
+        codes(r#"<list name="l" type="line"><p>a</p></list>"#)
+            .contains(&"doenet-e0076".to_string())
+    );
+}

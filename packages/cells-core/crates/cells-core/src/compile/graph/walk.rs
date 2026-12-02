@@ -199,7 +199,7 @@ impl<'c> Stamp<'c> {
                         self.needs_index(count, ip, t);
                         (items.into_iter().map(At::Comp).collect(), follows)
                     }
-                    Step::Item(Collection::ListPoints, ip) => {
+                    Step::Item(Collection::ListPoints | Collection::Items, ip) => {
                         let points: Vec<At> = self.children(c).into_iter().map(At::Comp).collect();
                         self.needs_index(Count::Fixed(points.len() as u32), ip, t);
                         (points, false)

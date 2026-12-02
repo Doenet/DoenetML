@@ -1268,6 +1268,9 @@ pub enum Collection {
     /// The picks of a load-time select, each an option's template stamped
     /// once; a reference's `Item` into them (`$s[k]`).
     Picks,
+    /// The items of a list of components (D46 part 2): its children, by
+    /// an index only the run decides (`$l[$k]`).
+    Items,
     /// A matrix input's boxes (ADR 0045), by row: the item of each item of
     /// its iterations, each standing for the expression its type's default
     /// prop stands for.

@@ -62,6 +62,22 @@ pub(crate) fn retired(tag: &str) -> Option<&'static str> {
     RETIRED.iter().find(|(t, _)| *t == tag).map(|&(_, w)| w)
 }
 
+/// Whether a child of tag `tag` written directly in a `<list>` is left
+/// out, with `doenet-w0212`: an `<li>`, which belongs in a `<ul>` or an
+/// `<ol>` (D46 part 1, item 4).
+pub(crate) fn leaves_out(tag: &str) -> bool {
+    tag == "li"
+}
+
+/// Whether elements of type `ty` are `<list>`s, whose children
+/// [`leaves_out`] says.
+pub(crate) fn is_list(ty: ComponentType) -> bool {
+    matches!(
+        ty.def().settle,
+        Some(crate::components::Settle::ListByEntry(_))
+    )
+}
+
 /// What a `<list>` settles as.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Settled {
@@ -92,7 +108,24 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
             }
-            None => out.unknown_type = Some(w.to_string()),
+            // Any other tag of an object or of content (D83): a list of
+            // those components; its items must be of it.
+            None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
+                Some(ty) => {
+                    if let Some(&other) = items
+                        .iter()
+                        .find(|&&i| !crate::components::types::is_a(i, ty))
+                    {
+                        return Err(Error::ListKindsMix {
+                            tag: "list".into(),
+                            kinds: format!("{}, {}", ty.tag(), other.tag()),
+                        });
+                    }
+                    out.ty = ComponentType::ItemList;
+                    return Ok(out);
+                }
+                None => out.unknown_type = Some(w.to_string()),
+            },
         }
     }
     if items.is_empty() {
@@ -120,6 +153,16 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     // of those components (D46 part 2).
     out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
     Ok(out)
+}
+
+/// Whether `type="tag"` of type `ty` makes a list of those components
+/// (D83): an object or content, not an input, a composite or a value.
+fn holds_components_of(ty: ComponentType) -> bool {
+    use crate::components::types::TypeKind;
+    ty.response().is_none()
+        && ty
+            .typing()
+            .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
 }
 
 /// The typed list whose entries are of type `entry`, or of a type it is

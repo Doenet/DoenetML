@@ -143,7 +143,7 @@ impl<'c> Builder<'c> {
                         };
                         items.iter().map(|&i| Resolved::Comp(i)).collect()
                     }
-                    Step::Item(Collection::ListPoints, _) => {
+                    Step::Item(Collection::ListPoints | Collection::Items, _) => {
                         let (s, n) = (
                             self.components.child_start[c.index()] as usize,
                             self.components.child_count[c.index()] as usize,

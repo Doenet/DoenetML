@@ -137,6 +137,9 @@ impl SourceReader<'_> {
                     ty = Some(*component_type);
                 }
                 Step::Item(Collection::ListPoints, _) => ty = Some(Role::ListPoint.ty()),
+                Step::Item(Collection::Items, _) => {
+                    ty = cur.and_then(|c| self.item_type(t, c));
+                }
                 Step::Item(Collection::Picks, _) => {
                     let Some(Body::Choice(cid)) =
                         cur.map(|c| &self.outlined(t).elems[c.index()].body)
