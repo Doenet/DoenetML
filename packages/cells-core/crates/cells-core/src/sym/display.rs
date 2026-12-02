@@ -139,6 +139,63 @@ fn number(v: f64) -> Expr {
     }
 }
 
+/// `text` with each subscript and superscript of digits (and `+`, `-`
+/// and spaces in parentheses) written in its Unicode form, as the current
+/// core's `superSubscriptsToUnicode`: `x_1` is `x₁`, `x^(2+3)` is
+/// `x²⁺³`; a number followed by a decimal point is left as written.
+pub(crate) fn super_subscripts_to_unicode(text: &str) -> String {
+    const SUB: [char; 10] = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+    const SUP: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+    let map = |c: char, sup: bool| -> Option<char> {
+        match c {
+            '0'..='9' => {
+                let d = c as usize - '0' as usize;
+                Some(if sup { SUP[d] } else { SUB[d] })
+            }
+            '+' => Some(if sup { '⁺' } else { '₊' }),
+            '-' => Some(if sup { '⁻' } else { '₋' }),
+            _ => None,
+        }
+    };
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '_' || c == '^' {
+            let sup = c == '^';
+            // Digits not followed by a decimal point.
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j > i + 1 && chars.get(j) != Some(&'.') {
+                out.extend(chars[i + 1..j].iter().filter_map(|&d| map(d, sup)));
+                i = j;
+                continue;
+            }
+            // Digits, signs and spaces in parentheses.
+            if chars.get(i + 1) == Some(&'(')
+                && let Some(len) = chars[i + 2..].iter().position(|&d| d == ')')
+            {
+                let inner = &chars[i + 2..i + 2 + len];
+                if !inner.is_empty()
+                    && inner
+                        .iter()
+                        .all(|&d| d.is_ascii_digit() || matches!(d, ' ' | '+' | '-'))
+                {
+                    out.extend(inner.iter().filter_map(|&d| map(d, sup)));
+                    i += 3 + len;
+                    continue;
+                }
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,5 +253,15 @@ mod tests {
     #[test]
     fn small_numbers_show_as_zero() {
         assert_eq!(clean(Display::default().number_latex(1e-15)), "0");
+    }
+
+    #[test]
+    fn subscripts_and_superscripts_are_unicode_as_the_current_core_writes_them() {
+        assert_eq!(
+            super_subscripts_to_unicode("2 x_1 y_23 + z_456 - a_(7 + 8 - 90)"),
+            "2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀"
+        );
+        assert_eq!(super_subscripts_to_unicode("u v^2 + x^(-1)"), "u v² + x⁻¹");
+        assert_eq!(super_subscripts_to_unicode("x^2.5 + y^a"), "x^2.5 + y^a");
     }
 }

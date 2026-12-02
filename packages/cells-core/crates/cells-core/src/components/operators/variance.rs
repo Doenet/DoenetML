@@ -93,7 +93,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             } else {
                 let twice = [args.as_slice(), args.as_slice()].concat();
                 let id = ctx.operator_expr(&twice, |texts| spelled(reduction, population, texts));
-                kind.expr(Some(id), post)
+                kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
             }
         }
         _ => Wire::absent(),

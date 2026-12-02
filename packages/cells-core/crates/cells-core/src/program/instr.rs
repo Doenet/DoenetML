@@ -353,9 +353,24 @@ pub enum SymKind {
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
 /// substituted expression: bit 0 simplifies, bit 1 expands, as a
-/// `<function>`'s `simplify` (on unless `none` or `false`) and `expand`.
+/// `<function>`'s `simplify` (on unless `none` or `false`) and `expand`;
+/// bits 2 and 3, when not both clear, a level short of full instead of bit
+/// 0 (1 `numbers`, 2 `numbersPreserveOrder`, 3 `normalizeOrder`; ADR
+/// 0095).
 pub fn substitute_post(code: f64) -> Post {
     let code = if code.is_nan() { 0 } else { code as u32 };
+    let level = match (code >> 2) & 3 {
+        1 => Some(SimplifyLevel::Numbers),
+        2 => Some(SimplifyLevel::NumbersPreserveOrder),
+        3 => Some(SimplifyLevel::NormalizeOrder),
+        _ => None,
+    };
+    if let Some(level) = level {
+        return Post::Level {
+            level,
+            expand: code & 2 != 0,
+        };
+    }
     match (code & 1 != 0, code & 2 != 0) {
         (true, true) => Post::SimplifyExpand,
         (true, false) => Post::Simplify,
@@ -389,6 +404,59 @@ pub fn in_domain(x: f64, d: &[f64], piece: bool) -> bool {
     let above = lo.is_nan() || x > lo || (x == lo && (lo_closed != 0.0 || lo == f64::NEG_INFINITY));
     let below = hi.is_nan() || x < hi || (x == hi && (hi_closed != 0.0 || hi == f64::INFINITY));
     !x.is_nan() && above && below
+}
+
+/// A simplify level short of full, as the current core names them
+/// (`simplify="numbers"`, ADR 0095).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SimplifyLevel {
+    /// Numbers folded, the symbolic structure left (`numbers`).
+    Numbers,
+    /// Numbers folded where they stand, nothing reordered
+    /// (`numbersPreserveOrder`).
+    NumbersPreserveOrder,
+    /// Operands put in the default order, nothing folded
+    /// (`normalizeOrder`).
+    NormalizeOrder,
+}
+
+/// How far a `simplify` or `simplifyOnCompare` value says to simplify.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Simplify {
+    /// Not at all (`none`, `false`).
+    #[default]
+    None,
+    /// Fully (bare, `true`, `full`).
+    Full,
+    /// To a level short of full.
+    Level(SimplifyLevel),
+}
+
+/// A `simplify` or `simplifyOnCompare` value as the current core reads it,
+/// any case; `None` for a value it does not name.
+pub fn simplify_level(text: &str) -> Option<Simplify> {
+    Some(match text.trim().to_ascii_lowercase().as_str() {
+        "none" | "false" => Simplify::None,
+        "" | "true" | "full" => Simplify::Full,
+        "numbers" => Simplify::Level(SimplifyLevel::Numbers),
+        "numberspreserveorder" => Simplify::Level(SimplifyLevel::NumbersPreserveOrder),
+        "normalizeorder" => Simplify::Level(SimplifyLevel::NormalizeOrder),
+        _ => return None,
+    })
+}
+
+impl Post {
+    /// The post of a simplify read by [`simplify_level`] and an expand:
+    /// a level's [`Post::Level`], else as the flags say.
+    pub fn of_level(simplify: Simplify, expand: bool) -> Post {
+        match (simplify, expand) {
+            (Simplify::Level(level), _) => Post::Level { level, expand },
+            (Simplify::Full, true) => Post::SimplifyExpand,
+            (Simplify::Full, false) => Post::Simplify,
+            (Simplify::None, true) => Post::Expand,
+            (Simplify::None, false) => Post::None,
+        }
+    }
 }
 
 /// What a `<math>`, or an operator over math (ADR 0043), does to its
@@ -455,6 +523,29 @@ pub enum Post {
         /// Expanded after.
         expand: bool,
     },
+    /// Expanded as the flag says, then simplified to `level` (a
+    /// `<math simplify="numbers">`, a `simplifyOnCompare="normalizeOrder"`;
+    /// ADR 0095), as the current core's `normalizeMathExpression` does.
+    Level {
+        /// How far it is simplified.
+        level: SimplifyLevel,
+        /// Expanded first.
+        expand: bool,
+    },
+    /// The number it evaluates to when every leaf it was instantiated over
+    /// holds a number, else simplified and expanded as the flags say: a
+    /// `<sum>`'s, a `<product>`'s and their kin's over operands each a
+    /// number as written or a reference (ADR 0095: the operator computes
+    /// over numbers when they are numbers as it runs, whatever ADR 0043's
+    /// static rule typed it). Only an `Instantiate` knows its leaves
+    /// ([`Engine::number_of_numbers`](crate::sym::Engine::number_of_numbers));
+    /// elsewhere it is the simplify and expand.
+    NumberOverNumbers {
+        /// Simplified after, when no number.
+        simplify: bool,
+        /// Expanded after, when no number.
+        expand: bool,
+    },
     /// Its entries, a list by row, made a matrix of `rows` by `cols`
     /// (ADR 0041, decision 8), then simplified as the flag says: a
     /// `<matrix>`'s post.
@@ -500,6 +591,20 @@ impl Post {
                 expand,
             } => {
                 let mut h = engine.normalize_shapes(h, vectors, intervals);
+                if simplify {
+                    h = engine.simplify(h);
+                }
+                if expand {
+                    h = engine.expand(h);
+                }
+                h
+            }
+            Post::Level { level, expand } => {
+                let h = if expand { engine.expand(h) } else { h };
+                engine.simplify_level(h, level)
+            }
+            Post::NumberOverNumbers { simplify, expand } => {
+                let mut h = h;
                 if simplify {
                     h = engine.simplify(h);
                 }

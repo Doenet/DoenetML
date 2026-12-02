@@ -17,8 +17,8 @@ mod vector;
 pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
-    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, SymEntry, SymIdx, SymKind, TapeIdx, VecIdx,
-    in_domain, substitute_post,
+    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx,
+    SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -569,7 +569,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::InstantiateBlank { .. } if !is_missing(v(0)) => out[0] = f64::NAN,
         SymKind::Instantiate { template, post } | SymKind::InstantiateBlank { template, post } => {
             let h = engine.instantiate(template, cells);
-            out[0] = post.apply(engine, h).to_value();
+            let h = match post {
+                // Over numbers, the number (ADR 0095).
+                Post::NumberOverNumbers { .. } => engine
+                    .number_of_numbers(template, h, cells)
+                    .unwrap_or_else(|| post.apply(engine, h)),
+                _ => post.apply(engine, h),
+            };
+            out[0] = h.to_value();
         }
         // A missing or blank expression evaluates to the missing value: a
         // number cannot hold a blank (D40, ADR 0046).
