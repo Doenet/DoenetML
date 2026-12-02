@@ -145,6 +145,26 @@ shows the case its own conditions select, as `cc` does.
 A copy of a property, such as `<math copy="$P.x"/>{:dn}`, has no DoenetML to
 write again, so it holds the value the property had when the copy was made.
 
+#### Changing `fixed` through a reference
+
+An input bound to a reference's `fixed`, or an `<updateValue>{:dn}` that
+targets it, changes it this way:
+
+- an `extend` shares `x`'s `fixed`, so changing it changes `x`'s, and it can
+  be turned on and off again, also when it makes another type
+  (`<number extend="$x"/>{:dn}`). It shares `x`'s `fixLocation` the same way.
+  A component inside an extend of a container does the same with what it
+  extends;
+- a `copy` has its own `fixed`, so changing it changes only the copy;
+- a reference with `fixed` written on it changes only that;
+- a reference to a property (`<math extend="$m.value"/>{:dn}`,
+  `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`, or
+  `<math extend="$mi"/>{:dn}`, as a reference to an input is its value), or to
+  an entry of a list (`<math extend="$ml[1]"/>{:dn}`, `$ml[1].fixed{:dn}`)
+  can't change it: the input snaps back. The
+  entries of a `<sequence>{:dn}` are fixed, and a reference to one can't unfix
+  it.
+
 <Callout type="info">
 **DoenetML naming convention:**
 * Can only contain numbers, letters, and underscores
