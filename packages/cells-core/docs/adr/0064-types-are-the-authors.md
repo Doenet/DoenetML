@@ -222,8 +222,9 @@ its own, one per principle code, so the switch is a rename
    boolean among its operands are type mixes; a reference through an
    index or an interface name is typed by the typing stage; and a
    boolean attribute given a number (`hide="$n"`) is a type mix.
-5. Open: an answer's type comes from its input (D55):
-   `<answer><textInput/>…</answer>` is refused without `type="text"`.
+5. Done (2026-11-30, ADR 0076 step 6): an answer's type comes from its
+   input (D55): `<answer><textInput/>…</answer>` is a text answer
+   (`answer_inputs_kind`).
 3. Begun (2026-11-24): an input made from a value
    (`<mathInput extend="$m"/>`) is refused, `cells-input-from-value`
    (`e0062`), suggesting `bindValueTo` and `prefill`
