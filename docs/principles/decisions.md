@@ -4218,6 +4218,15 @@ and `doenet-e0102` (the singular with several responses, or a retired positional
 right after the record is `w0188` at error level; the submitted event names each source.
 Leftovers #2756.
 
+**Decided December 2026 (#2756 items 1, 2):**
+8. **Every input written in the answer is one of its responses**, wherever a composite inside the
+   answer shows it (a `<repeat>`, a case), its field the path to it (`$a.submittedResponses.r[2].ri`).
+   The count can change as the document runs, which a record reached by name allows. Breaking:
+   it changes which inputs an answer records.
+9. **`selectMultiple` is literal, decided at load**, as `inline` and `<mathInput list>` are: it
+   decides whether a `<choiceInput>`'s value is one value or a list (TYPE-1, TYPE-5). A reference
+   there is `e0090`; the converter (#2457) reports one.
+
 ## D85. A list is set as a whole, by an action or a bound input (decided, December 2026; #2689)
 
 1. **A list target is the list, set as a whole** (#2689 item 1). `<updateValue target="$l">`
