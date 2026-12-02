@@ -641,9 +641,10 @@ grid, variant names) is split the same way:
   `$a $b` is two angles whether or not a list is beside it, not their product. A single angle
   is written without spaces (`pi/4`) or as an `<angle>` or `<math>` child. (#2724 wrapped the
   text in one `<math>`, which D81 makes an error with commas.) **Done by #2733:** an entry that
-  is no angle is dropped with `doenet-w0222`, naming it (a condition diagnostic). Open (#2747):
-  its level for a value from an input, an empty entry, a `<number>` child, and naming a text as
-  written.
+  is no angle is dropped with `doenet-w0222`, naming it (a condition diagnostic). **Decided** (December
+  2026, #2747 item 1): it is an info when the angle comes from a value that can change (an
+  input, a case, a random choice) and a warning when it is written (DIAG-2). Left (#2747): an
+  empty entry, a `<number>` child, naming a text as written.
 
 **Kept as is (D40; #2168):** whether a space separates a reference from text beside it changes
 the entries (`2$a` is one entry, `2 $a` two). The editor hints at it: `doenet-i0059`, a Hint in

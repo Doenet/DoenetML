@@ -4221,6 +4221,9 @@ Issue: #2721.
 8. **Past `maxNumber`, an edit snaps back** (decided December 2026, on review of #2733): typing
    four items into a list with `maxNumber="3"` keeps the old value, rather than keeping the first
    three or storing one the list doesn't show (item 6's "never half").
+9. **A `<mathInput list>` bound to one math sees a list of one entry** (decided December 2026,
+   #2747 item 7): a math is one value (D81) and one entry (D46.9), so the input shows it, an
+   entry of one item is written into it, and another count snaps back (item 3). No diagnostic.
 
 Implementation: PR 73 (#2689); **#2733** did items 2, 3, 5, 7 and 8 for a bound `<mathInput list>`;
 #2734 for item 6.
