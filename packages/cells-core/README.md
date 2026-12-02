@@ -2,7 +2,7 @@
 
 A DoenetML core organized around a flat list of `f64` cells: components and
 props name cells, and the dependency graph is a list of operators with
-inverses. `ARCHITECTURE.md` is the map, `CONTEXT.md` the vocabulary,
+inverses. `ARCHITECTURE.md` is the map, `GLOSSARY.md` the vocabulary,
 `docs/adr/` the decisions, and `npm run doc` the types, linked.
 
 - `crates/cells-core`: the core, with math-expressions-rs as its symbolic

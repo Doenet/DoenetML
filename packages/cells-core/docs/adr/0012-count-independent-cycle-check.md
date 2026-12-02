@@ -117,7 +117,7 @@ once, since rebuilds change counts but never templates.
 - Dynamic indices (`$r[$k]`) remain rejected at compile time. Admitting
   them would make every loop through such an edge a cycle, since its
   offset is unknown; that is a decision for when they are wanted.
-- `CONTEXT.md`: a cycle is rejected at load time for every iteration
+- `GLOSSARY.md`: a cycle is rejected at load time for every iteration
   count, never only the count at load.
 
 ## Outcome
