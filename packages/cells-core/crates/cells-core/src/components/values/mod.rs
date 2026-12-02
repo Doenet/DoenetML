@@ -61,7 +61,7 @@ mod text_list_spec;
 macro_rules! value_list {
     (
         $(#[$doc:meta])*
-        $module:ident: $tag:literal, $names:ident, $item:ident of $kind:ident
+        $module:ident: $tag:literal $(| $alt:literal)*, $names:ident, $item:ident of $kind:ident
         $(, over_value: $over:ident)?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
@@ -70,7 +70,7 @@ macro_rules! value_list {
 
             component! {
                 $(#[$doc])*
-                tags: [$tag],
+                tags: [$tag $(, $alt)*],
                 flags: [copyable],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
@@ -129,8 +129,9 @@ value_list! {
 
 value_list! {
     /// `<mathList>`: its entries are expressions, `maths` (`math1`, ...),
-    /// each piece of text one a write may change.
-    math_list: "mathList", maths, math of Math,
+    /// each piece of text one a write may change. A `<tupleList>` is one
+    /// (D46 part 1, item 11).
+    math_list: "mathList" | "tupleList", maths, math of Math,
     over_value: OverValueMathList,
 }
 
