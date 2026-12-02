@@ -182,6 +182,38 @@ impl Document {
         out
     }
 
+    /// The inputs `requests` change, each as having acted (ADR 0094, a
+    /// student's change of an input is the input's action): the component
+    /// owning a requested cell whose value the request changes, or the
+    /// input that owns it (a matrix input's box, a fraction input's).
+    /// None when nothing waits on an event.
+    pub(super) fn inputs_changed(&self, requests: &[Request]) -> Vec<(CompIdx, Event)> {
+        use crate::components::Needs;
+        if self.pressed.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for r in requests {
+            let have = self.cells[r.cell.index()];
+            if have.to_bits() == r.value.to_bits() || (have.is_nan() && r.value.is_nan()) {
+                continue;
+            }
+            let owner =
+                CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&r.cell));
+            let mut c = owner;
+            while let Some(k) = c {
+                if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
+                    out.push((k, Event::Act));
+                    break;
+                }
+                c = self.parent(k);
+            }
+        }
+        out.sort_unstable_by_key(|&(c, _)| c);
+        out.dedup();
+        out
+    }
+
     /// A component's key across rebuilds.
     fn key(&self, c: CompIdx) -> Key {
         let scope = self.components.scope[c.index()];

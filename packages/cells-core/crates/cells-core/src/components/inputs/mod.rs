@@ -100,11 +100,18 @@ pub mod boolean_input {
         default_prop: value,
         props {
             value: children { attribute: prefill, bind: bindValueTo, interactive, rendered },
+            // Whether a student changed it: the bridge writes 1 with a
+            // student's write (ADR 0094).
+            valueChanged: by_planner { interactive },
+        }
+        alternate_names {
+            immediateValueChanged: valueChanged,
         }
         attributes {
             prefill: Value,
             bindValueTo: Ref,
         }
+        params { VALUE_CHANGED }
         children: Value,
         planner: Plan(plan),
     }
@@ -137,7 +144,10 @@ pub mod boolean_input {
             }
         };
         let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
-        wiring.set_planned(Planned { value });
+        wiring.set_planned(Planned {
+            value,
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        });
         Ok(wiring)
     }
 }

@@ -459,6 +459,7 @@ impl<'a> Planning<'a> {
                     })?;
                 self.tables[t.index()].plans[bi.index()].props = boolean_input::Props {
                     value: Source::given(0.0),
+                    valueChanged: Source::given(0.0),
                 }
                 .into_vec();
                 bi
@@ -764,6 +765,7 @@ impl<'a> Planning<'a> {
                 OpSpec::Sym(SymKind::Count),
                 vec![math_input::Props::PORTS.expr],
             ),
+            valueChanged: Source::given(0.0),
         }
         .into_vec();
         Ok(mi)
@@ -878,6 +880,7 @@ impl<'a> Planning<'a> {
         let empty = self.ar.intern_literal(self.rd.dast, "");
         self.tables[t.index()].plans[ti.index()].props = text_input::Props {
             value: Source::Leaf(Leaf::GivenText(Some(empty))),
+            valueChanged: Source::given(0.0),
         }
         .into_vec();
         Ok(ti)

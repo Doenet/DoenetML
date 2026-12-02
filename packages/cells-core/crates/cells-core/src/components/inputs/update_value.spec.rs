@@ -106,6 +106,19 @@ spec! {
         expect { "n.value" = 2, "m.value" = 5 }
     }
 
+    case "a student's change of an input it waits on presses it (ADR 0094)" {
+        doenet r#"<booleanInput name="bi"><label>b</label></booleanInput>
+                  <number name="n">1</number><number name="np">$n + 1</number>
+                  <updateValue name="uv" target="$n" newValue="$np" triggerWith="$bi"/>"#;
+        request { "bi.value" = 1 }
+        expect { "n.value" = 2 }
+        // The same value again changes nothing: no press.
+        request { "bi.value" = 1 }
+        expect { "n.value" = 2 }
+        request { "bi.value" = 0 }
+        expect { "n.value" = 3 }
+    }
+
     case "a condition given, it waits on nothing else" {
         doenet r#"<number name="n">1</number><number name="np">$n + 1</number>
                   <number name="m">1</number><number name="mp">$m + 1</number>

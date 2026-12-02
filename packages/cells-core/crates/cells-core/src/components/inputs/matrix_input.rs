@@ -37,11 +37,15 @@ component! {
         numColumns: by_planner { interactive, rendered },
         prefill: by_planner { expr_of: prefill },
         defaultEntry: by_planner { expr_of: defaultEntry },
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094).
+        valueChanged: by_planner { interactive },
     }
     combined_props {
         matrixSize: [numRows, numColumns],
     }
     alternate_names {
+        immediateValueChanged: valueChanged,
         immediateValue: value,
     }
     presentation { showSizeControls, minComponentWidth }
@@ -52,6 +56,7 @@ component! {
         defaultEntry: Content,
         format: Text,
     }
+    params { VALUE_CHANGED }
     children: None,
     planner: Plan(plan),
 }
@@ -85,11 +90,15 @@ pub(crate) mod bound {
             numRows: by_planner { interactive, rendered },
             numColumns: by_planner { interactive, rendered },
             bound: by_planner { expr_of: bound },
+            // Whether a student changed it: the bridge writes 1 with a
+            // student's write (ADR 0094).
+            valueChanged: by_planner { interactive },
         }
         combined_props {
             matrixSize: [numRows, numColumns],
         }
         alternate_names {
+            immediateValueChanged: valueChanged,
             immediateValue: value,
         }
         presentation { showSizeControls, minComponentWidth }
@@ -101,6 +110,7 @@ pub(crate) mod bound {
             defaultEntry: Written,
             format: Written,
         }
+        params { VALUE_CHANGED }
         children: None,
         planner: Plan(plan),
     }
@@ -118,6 +128,7 @@ pub(crate) mod bound {
         let size = |cols| Wire::computed(OpSpec::Sym(SymKind::MatrixSize { cols }), vec![at.bound]);
         let mut wiring = ElemWiring::of(ctx.component_type());
         wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
             expr: Source::aggregate(super::grid(at.numRows, at.numColumns)).into(),
             numRows: size(false),
@@ -228,6 +239,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_rows = size(attrs.numRows, attr::numRows, prefill_size.0);
     let num_columns = size(attrs.numColumns, attr::numColumns, prefill_size.1);
     wiring.set_planned(Planned {
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
         expr: Source::aggregate(grid(at.numRows, at.numColumns)).into(),
         numRows: num_rows,

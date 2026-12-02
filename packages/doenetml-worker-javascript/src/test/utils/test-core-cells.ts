@@ -27,7 +27,10 @@ import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "../../CoreWo
 // path, as `test-core.ts` reads `doenetml/src/flags`: the worker's
 // package exports only its `dist/`.
 import { CellsTable, NONE } from "../../../../doenetml-worker/src/cells/table";
-import { resolveRendererAction } from "../../../../doenetml-worker/src/cells/actions";
+import {
+    resolveRendererAction,
+    withValueChanged,
+} from "../../../../doenetml-worker/src/cells/actions";
 import { CellsBridge } from "../../../../doenetml-worker/src/cells/bridge";
 import {
     LIST_LIKE,
@@ -2384,6 +2387,22 @@ for (const type of ["booleanInput", "textInput", "mathInput", "slider"]) {
             inputShortDescription(x.cells.table, x.idx),
     };
 }
+// Whether a student changed an input (ADR 0094); typing commits in the
+// cells core, so its immediate value changed when its value did.
+for (const type of [
+    "booleanInput",
+    "textInput",
+    "mathInput",
+    "choiceInput",
+    "matrixInput",
+    "fractionInput",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        valueChanged: (g) => g("valueChanged") === 1,
+        immediateValueChanged: (g) => g("valueChanged") === 1,
+    };
+}
 // A button's label, as the bridge shows it.
 for (const type of ["callAction", "updateValue", "triggerSet"]) {
     STATE[type] = {
@@ -3115,6 +3134,15 @@ export async function createTestCoreCells({
                 table.reload();
                 return;
             }
+            // A student's write to an input marks it changed (ADR 0094),
+            // as the bridge sends it.
+            const inputRequest = (pairs: [number, number][]) => {
+                const e = withValueChanged(table, componentIdx, {
+                    kind: "request",
+                    pairs,
+                });
+                request(e.kind === "request" ? e.pairs : pairs);
+            };
             switch (actionName) {
                 case "movePoint":
                     // A point its `draggable` forbids to drag stays, as the
@@ -3270,7 +3298,7 @@ export async function createTestCoreCells({
                         // and its id requested on the value cell.
                         const text = rawValues.get(componentIdx) ?? "";
                         const cell = propCells(componentIdx, "value")[0];
-                        request([[cell, core.intern(text)]]);
+                        inputRequest([[cell, core.intern(text)]]);
                         return;
                     }
                     const latex = rawValues.get(componentIdx) ?? "";
@@ -3312,10 +3340,10 @@ export async function createTestCoreCells({
                                 handle = NaN;
                             }
                         }
-                        request([[expr, handle]]);
+                        inputRequest([[expr, handle]]);
                         return;
                     }
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "value")[0],
                             latexToNumber(latex),
@@ -3324,7 +3352,7 @@ export async function createTestCoreCells({
                     return;
                 }
                 case "updateBoolean":
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "value")[0],
                             args.boolean ? 1 : 0,
@@ -3333,7 +3361,7 @@ export async function createTestCoreCells({
                     return;
                 case "updateSelectedIndices":
                     // A place as shown (ADR 0053); none chooses none.
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "selectedIndex")[0],
                             Number(args.selectedIndices?.[0] ?? 0),

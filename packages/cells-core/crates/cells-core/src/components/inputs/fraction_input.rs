@@ -32,12 +32,19 @@ component! {
         expr: by_planner { expr_of: expr },
         numerator: by_planner { expr_of: numerator },
         denominator: by_planner { expr_of: denominator },
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094).
+        valueChanged: by_planner { interactive },
+    }
+    alternate_names {
+        immediateValueChanged: valueChanged,
     }
     attributes {
         prefillNumerator: Content,
         prefillDenominator: Content,
         bindValueTo: Ref,
     }
+    params { VALUE_CHANGED }
     inner {
         numerator: FractionInputPart,
         denominator: FractionInputPart,
@@ -103,6 +110,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     wiring.set_planned(Planned {
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![ports.expr]).into(),
         expr: expr.into(),
         numerator: num.port(at.expr).into(),

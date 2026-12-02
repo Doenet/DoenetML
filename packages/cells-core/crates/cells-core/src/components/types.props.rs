@@ -417,15 +417,18 @@ impl ComponentType {
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
             ],
-            BooleanInput => &[("value", Is(Boolean))],
-            TextInput => &[("value", Is(Text))],
-            MathInput | MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
+            // Whether a student changed it (ADR 0094).
+            BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
+            TextInput => &[("value", Is(Text)), ("valueChanged", Is(Boolean))],
+            MathInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
+            MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[
                 ("value", Is(Math)),
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
+                ("valueChanged", Is(Boolean)),
             ],
-            MatrixInput | BoundMatrixInput => &[("value", Is(Math))],
+            MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
@@ -434,6 +437,7 @@ impl ComponentType {
                 ("selectedIndex", Is(Integer)),
                 ("selectedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
+                ("valueChanged", Is(Boolean)),
             ],
             Choice => &[("selected", Is(Boolean))],
             Angle => &[

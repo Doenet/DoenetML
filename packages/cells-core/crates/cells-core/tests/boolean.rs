@@ -56,6 +56,25 @@ fn a_reference_child_binds_an_input() {
     assert_eq!(b(&doc, "bd"), 1.0);
 }
 
+/// An input's `valueChanged` (ADR 0094) is its own state, 0 until the
+/// bridge writes 1 with a student's write; a bound input has its own.
+#[test]
+fn value_changed_is_an_inputs_own_state() {
+    let mut doc = load(
+        r#"<booleanInput name="a"/><booleanInput name="b" bindValueTo="$a"/>
+        <boolean extend="$a.valueChanged" name="ac"/>
+        <boolean extend="$b.immediateValueChanged" name="bc"/>"#,
+    )
+    .unwrap();
+    assert_eq!((b(&doc, "ac"), b(&doc, "bc")), (0.0, 0.0));
+    assert!(doc.is_essential(doc.cell("a", "valueChanged").unwrap()));
+    doc.request(&[
+        req(&doc, "a", "value", 1.0),
+        req(&doc, "a", "valueChanged", 1.0),
+    ]);
+    assert_eq!((b(&doc, "ac"), b(&doc, "bc")), (1.0, 0.0));
+}
+
 /// An empty boolean is false; an input bound to it makes it state.
 #[test]
 fn empty_boolean_is_false_and_state_an_input_writes() {
