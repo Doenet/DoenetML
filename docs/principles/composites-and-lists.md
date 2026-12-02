@@ -139,7 +139,7 @@ was built" assertions.
 `src/test/conformance/` runs every source of several things (18, with 3, 2, 1 and 0 items, a
 reference to each and an index into each) against every behavior below, each cell asserting what
 the principles say. A gap still open is an `it.fails` group that names its principle; the fix
-that closes one removes it from `gapOf`. Open gaps: a list in a math (PR F, #2709), an index past
+that closes one removes it from `gapOf`. Gap 1, a list in a math, closed by #2733 (248 cells). Open gaps: an index past
 the end and a reference proved to name nothing (#2674), a sort or shuffle typed at load (#2712),
 and #2732 (a list a property makes, an empty sort or shuffle in brackets, a group from a list
 entry, a tuple as one function argument).

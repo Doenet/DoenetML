@@ -4095,9 +4095,19 @@ two types for one thing, and special cases in every list, operator and answer.
    from="$g"/>` gives one item per math. (`<list extend="$g"/>` and `<list>$g</list>` hold the
    group as one item, D46 part 1 item 12.)
 
-Implementation: #2708 (PR 69) did items 1–2 inside lists and item 5's functions. The rest: #2709
-(a comma in any math, `<mathInput list>`, operators; PR 81), #2710 (list awards; PR 82); converter
-rules on #2457.
+Implementation: #2708 (PR 69) did items 1–2 inside lists and item 5's functions. **#2733** (PR 81
+part 1, #2709 items 2–3): a list in a math outside brackets is `w0203` at load whatever its count
+(`<sequence length="1"/> + 1` too), in a `<math>`, a math attribute and the math a `<mathInput>`
+wraps; `<mathInput list>` (literal; its value a list of maths, written back by D85); a plain
+`<mathInput>` refuses an entry with a comma outside brackets (`doenet-i0066`, an info, since the
+reader caused it) and bound to a list is `w0203`. **#2740** (PR 82, closing #2710): an answer
+whose award is a list, by what is written (a comma outside brackets, a collection, a reference
+to one, whatever its count), adds a `<mathInput list>`; a plain input written there beside a list
+award is `doenet-w0221`; the reader's list is one response (D84 item 1). **Lists and systems of
+equations are compared in order by default** (decided with the user, December 2026; supersedes
+#2710's "unordered by default"): `unorderedCompare` or `unordered` makes them multisets, and
+`matchPartial` gives per-entry credit, also for another count. Left: a comma in any math
+(#2709 item 1, PR H), and #2747. Converter rules on #2457.
 
 ## D82. Brackets around a list (decided, November 2026, on review of #2708)
 
@@ -4212,5 +4222,6 @@ Issue: #2721.
    four items into a list with `maxNumber="3"` keeps the old value, rather than keeping the first
    three or storing one the list doesn't show (item 6's "never half").
 
-Implementation: PR 73 (#2689); #2733 (PR 81) for the input; #2734 for item 6.
+Implementation: PR 73 (#2689); **#2733** did items 2, 3, 5, 7 and 8 for a bound `<mathInput list>`;
+#2734 for item 6.
 

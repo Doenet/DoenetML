@@ -640,7 +640,10 @@ grid, variant names) is split the same way:
   December 2026, on review of #2733): `pi/4 3pi/4` and `0, pi/2, pi` are lists of angles, and
   `$a $b` is two angles whether or not a list is beside it, not their product. A single angle
   is written without spaces (`pi/4`) or as an `<angle>` or `<math>` child. (#2724 wrapped the
-  text in one `<math>`, which D81 makes an error with commas.)
+  text in one `<math>`, which D81 makes an error with commas.) **Done by #2733:** an entry that
+  is no angle is dropped with `doenet-w0222`, naming it (a condition diagnostic). Open (#2747):
+  its level for a value from an input, an empty entry, a `<number>` child, and naming a text as
+  written.
 
 **Kept as is (D40; #2168):** whether a space separates a reference from text beside it changes
 the entries (`2$a` is one entry, `2 $a` two). The editor hints at it: `doenet-i0059`, a Hint in
