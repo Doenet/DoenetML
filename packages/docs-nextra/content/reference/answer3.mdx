@@ -163,7 +163,7 @@ point <m>B</m> to the third quadrant.</p>
 input or component it comes from, written after `currentResponses`. In the first answer,
 `$ans1.currentResponses.input2` is the second number entered. Where two inputs share a name,
 write the path that reaches the one you mean, as a reference would (`$ans.currentResponses.sec1.m`),
-and for an input a `<repeat>{:dn}` makes, the iteration's path (`$ans.currentResponses.r[2].mi`).
+and for an input a `<repeat>{:dn}` makes, which is a response when `<considerAsResponses>{:dn}` names it, the iteration's path (`$ans.currentResponses.r[2].mi`).
 A response without a name can't be reached this way when there are others: give its input a
 name. An index right after the record (`currentResponses[2]`) is an error.
 

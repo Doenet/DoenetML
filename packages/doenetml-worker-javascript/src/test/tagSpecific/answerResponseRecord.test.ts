@@ -404,6 +404,73 @@ describe("An answer's responses are a record reached by name (D84) @group4", () 
         expect(fields[1]).eqls(["p", "q"]);
     });
 
+    it("a state saved before responses were a record loads", async () => {
+        // Saved before D84: a `<choiceInput selectMultiple>` was one
+        // response per selection, and a `<mathInput list>` one math (here
+        // of one entry, `x`). Each is now one response holding a list, and
+        // a saved value that isn't a list is read as a list of it.
+        const choiceDoenetML = `
+<answer name="a">
+  <choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice><choice>r</choice></choiceInput>
+</answer>
+<p name="p0">$a.submittedResponse</p>
+<p name="p1">$a.submittedResponses</p>
+`;
+        const choiceState = JSON.stringify({
+            __componentTypes: {
+                "/~a/~ci": "choiceInput",
+                "/~a": "answer",
+                "/~a/~ci/0": "choice",
+                "/~a/~ci/1": "choice",
+                "/~a/~ci/2": "choice",
+            },
+            "/~a/~ci": { valueChanged: true, allSelectedIndices: [1, 2] },
+            "/~a": {
+                justSubmitted: true,
+                creditAchieved: 0,
+                responseHasBeenSubmitted: true,
+                numSubmittedResponses: 2,
+                submittedResponses: { 0: "p", 1: "q", mergeObject: true },
+                numSubmissions: 1,
+            },
+        });
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: choiceDoenetML,
+            initialState: choiceState,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "p0")).eq("p");
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "p0")).eq("p, q");
+        expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("p, q");
+
+        const listDoenetML = `
+<answer name="a">
+  <mathInput name="mi" list />
+  <award><when>$mi = x</when></award>
+</answer>
+<p name="p0">$a.submittedResponse</p>
+`;
+        const listState = JSON.stringify({
+            __componentTypes: { "/~a/~mi": "_mathListInput", "/~a": "answer" },
+            "/~a": {
+                justSubmitted: true,
+                creditAchieved: 0,
+                responseHasBeenSubmitted: true,
+                numSubmittedResponses: 1,
+                submittedResponses: { 0: "x", mergeObject: true },
+                numSubmissions: 1,
+            },
+        });
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: listDoenetML,
+            initialState: listState,
+        }));
+        expect(await textOf(core, resolvePathToNodeIdx, "p0")).eq("x");
+    });
+
     it("the submitted event gives the path of each response's source", async () => {
         const events: Record<string, any>[] = [];
         const { core, resolvePathToNodeIdx } = await createTestCore({

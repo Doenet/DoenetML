@@ -122294,12 +122294,12 @@
                     "name": "numResponses",
                     "type": "number",
                     "isArray": false,
-                    "description": "The number of current (unsubmitted) response values from this answer's inputs."
+                    "description": "The number of current (unsubmitted) responses from this answer's inputs."
                 },
                 {
                     "name": "currentResponses",
                     "isArray": true,
-                    "description": "The current (unsubmitted) response values from this answer's inputs.",
+                    "description": "The current (unsubmitted) responses from this answer's inputs: a record, whose fields are reached by the path, from the answer, to each response's source (`$a.currentResponses.mi`, `$a.currentResponses.sec1.m`).",
                     "numDimensions": 1,
                     "indexedArrayDescription": [
                         {
@@ -122312,12 +122312,12 @@
                     "name": "numSubmittedResponses",
                     "type": "number",
                     "isArray": false,
-                    "description": "The number of response values from the most recent submission."
+                    "description": "The number of responses from the most recent submission."
                 },
                 {
                     "name": "submittedResponses",
                     "isArray": true,
-                    "description": "The response values from the most recent submission.",
+                    "description": "The responses from the most recent submission: a record, whose fields are reached as those of `currentResponses` (`$a.submittedResponses.mi`).",
                     "numDimensions": 1,
                     "indexedArrayDescription": [
                         {
@@ -122349,12 +122349,12 @@
                 {
                     "name": "currentResponse",
                     "isArray": false,
-                    "description": "The current (unsubmitted) response value from the answer's first input."
+                    "description": "The current (unsubmitted) response, of an answer that has one response."
                 },
                 {
                     "name": "submittedResponse",
                     "isArray": false,
-                    "description": "The first response value from the most recent submission."
+                    "description": "The response from the most recent submission, of an answer that has one response."
                 }
             ]
         },

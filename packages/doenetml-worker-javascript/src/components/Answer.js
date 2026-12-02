@@ -78,11 +78,18 @@ function responseOfItsType(value, { arrayKey, component }, variableName) {
         component.componentInfoObjects.allComponentClasses[componentType]
             ?.listEntryComponentType;
     if (entryType !== undefined) {
-        return Array.isArray(value)
-            ? value.map((entry) =>
-                  valueOfType(entry, entryType, component.componentInfoObjects),
-              )
-            : value;
+        // A value that isn't a list (one saved before D84, when a
+        // `<choiceInput selectMultiple>` was several responses and a
+        // `<mathInput list>` one math) is a list of that one value, so
+        // the document loads.
+        const entries = Array.isArray(value)
+            ? value
+            : value === undefined || value === null
+              ? []
+              : [value];
+        return entries.map((entry) =>
+            valueOfType(entry, entryType, component.componentInfoObjects),
+        );
     }
     return valueOfType(value, componentType, component.componentInfoObjects);
 }
@@ -2379,7 +2386,7 @@ export default class Answer extends InlineComponent {
 
         stateVariableDefinitions.currentResponses = {
             description:
-                "The current (unsubmitted) responses from this answer's inputs: a record, whose fields are reached by the name of each response's input (`$a.currentResponses.mi`).",
+                "The current (unsubmitted) responses from this answer's inputs: a record, whose fields are reached by the path, from the answer, to each response's source (`$a.currentResponses.mi`, `$a.currentResponses.sec1.m`).",
             public: true,
             // the types decided when the document loads (TYPE-2, TYPE-4,
             // `propertyTypesAtLoad.ts`)
@@ -2427,12 +2434,12 @@ export default class Answer extends InlineComponent {
             isAlias: true,
             targetVariableName: "currentResponse1",
             description:
-                "The current (unsubmitted) response value from the answer's first input.",
+                "The current (unsubmitted) response, of an answer that has one response.",
         };
 
         stateVariableDefinitions.numSubmittedResponses = {
             description:
-                "The number of response values from the most recent submission.",
+                "The number of responses from the most recent submission.",
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "number",
@@ -2459,7 +2466,8 @@ export default class Answer extends InlineComponent {
         };
 
         stateVariableDefinitions.submittedResponses = {
-            description: "The response values from the most recent submission.",
+            description:
+                "The responses from the most recent submission: a record, whose fields are reached as those of `currentResponses` (`$a.submittedResponses.mi`).",
             public: true,
             // the types decided when the document loads (TYPE-2, TYPE-4,
             // `propertyTypesAtLoad.ts`)
