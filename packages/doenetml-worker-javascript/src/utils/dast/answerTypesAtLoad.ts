@@ -491,12 +491,10 @@ export function decideAnswerTypesAtLoad({
      * `<list>`); a `<select>` of one whose every option is a list; and a
      * bare reference to anything that is one, or to a composite (a
      * `<group>`, a `<conditionalContent>`) that holds one, read as if
-     * written in its place.
+     * written in its place; so is a copy with nothing of its own
+     * (`<math copy="$m"/>`).
      */
-    function isListComponent(
-        c: SerializedComponent,
-        seen: Set<number> = new Set(),
-    ): boolean {
+    function isListComponent(c: SerializedComponent): boolean {
         if (c.componentType === "_copy") {
             const ref: any = c.extending
                 ? unwrapSource(c.extending as any)
@@ -512,30 +510,55 @@ export function decideAnswerTypesAtLoad({
                 if (namesList(c, false)) {
                     return true;
                 }
-                // what it names, read as if written in its place: a math
-                // with a comma, or a composite (a `<select>` of one, a
-                // `<group>`, a `<conditionalContent>`) holding a list
-                const source = sourceOf(c);
-                if (source === undefined || seen.has(source.componentIdx)) {
-                    return false;
-                }
-                seen.add(source.componentIdx);
-                return isListContent([source], seen);
+                return isSourceList(c);
             }
         }
-        return (
+        if (
             collectionTagAsWritten(c, componentAt, componentInfoObjects) !==
                 undefined ||
             isMathWithComma(c) ||
-            isChoiceOfLists(c, seen)
+            isChoiceOfLists(c)
+        ) {
+            return true;
+        }
+        // a copy with no content of its own (`<math copy="$m"/>`,
+        // `<group copy="$g"/>`) shows what it copies
+        return (
+            c.componentType === "_copy" &&
+            (c.children ?? []).every((child) => isBlank(child)) &&
+            isSourceList(c)
         );
     }
+
+    /**
+     * Whether what the reference or copy `c` names, read as if written in
+     * its place, is a list (`isListContent`): a math with a comma, or a
+     * composite (a `<select>` of one, a `<group>`, a `<conditionalContent>`)
+     * holding one. Remembered per source, so a source named twice (two
+     * options naming one math) reads the same both times; a source in a
+     * cycle of references reads as not a list (the cycle is an error).
+     */
+    function isSourceList(c: SerializedComponent): boolean {
+        const source = sourceOf(c);
+        if (source === undefined) {
+            return false;
+        }
+        const known = listSources.get(source.componentIdx);
+        if (known !== undefined) {
+            return known;
+        }
+        listSources.set(source.componentIdx, false);
+        const isList = isListContent([source]);
+        listSources.set(source.componentIdx, isList);
+        return isList;
+    }
+    const listSources = new Map<number, boolean>();
 
     /**
      * Whether `c` is a `<select>` of one whose every option holds a list
      * (`isListContent`): whichever it picks, the answer compares a list.
      */
-    function isChoiceOfLists(c: SerializedComponent, seen: Set<number>) {
+    function isChoiceOfLists(c: SerializedComponent) {
         if (c.componentType !== "select") {
             return false;
         }
@@ -545,9 +568,7 @@ export function decideAnswerTypesAtLoad({
         );
         return (
             options.length > 0 &&
-            options.every((option) =>
-                isListContent(option.children ?? [], seen),
-            )
+            options.every((option) => isListContent(option.children ?? []))
         );
     }
 
@@ -641,17 +662,14 @@ export function decideAnswerTypesAtLoad({
      * brackets (`1, 2`, `x=1, y=2`, `$a, $b`), or one component that is a
      * list (`isListComponent`).
      */
-    function isListContent(
-        content: (SerializedComponent | string)[],
-        seen: Set<number> = new Set(),
-    ) {
+    function isListContent(content: (SerializedComponent | string)[]) {
         // a collection is itself a composite, so it is read before what a
         // `<group>` holds is
         const written = content.filter((c) => !isBlank(c));
         if (
             written.length === 1 &&
             typeof written[0] === "object" &&
-            isListComponent(written[0], seen)
+            isListComponent(written[0])
         ) {
             return true;
         }
@@ -661,7 +679,7 @@ export function decideAnswerTypesAtLoad({
         }
         return (
             expanded.length === 1 &&
-            isListComponent(expanded[0] as SerializedComponent, seen)
+            isListComponent(expanded[0] as SerializedComponent)
         );
     }
 

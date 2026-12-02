@@ -460,6 +460,13 @@ describe("List awards @group2", async () => {
             "<boolean name='b'>true</boolean><conditionalContent name='c'><case condition='$b'><mathList>1 2</mathList></case></conditionalContent><answer>$c</answer>",
             "<select name='s'><option><mathList>1 2</mathList></option></select><group name='g'>$s</group><answer>$g</answer>",
             "<answer><select><option><math>1, 2</math></option><option><mathList>1 2</mathList></option></select></answer>",
+            // one source named twice reads the same both times
+            "<math name='m'>1, 2</math><select name='s'><option>$m</option><option>$m</option></select><answer>$s</answer>",
+            "<math name='m'>1, 2</math><group name='p'>$m</group><answer><select><option>$m</option><option>$p</option></select></answer>",
+            // a copy with nothing of its own shows what it copies
+            "<math name='m'>1, 2</math><math copy='$m' name='c'/><answer>$c</answer>",
+            "<math name='m'>1, 2</math><answer><award><math copy='$m'/></award></answer>",
+            "<group name='g'><math>1, 2</math></group><group copy='$g' name='c'/><answer>$c</answer>",
         ]) {
             const { stateVariables, answers, inputOf, enter } =
                 await load(doenetML);
@@ -476,6 +483,11 @@ describe("List awards @group2", async () => {
         expect(stateVariables[inputOf(answers[0])].componentType).eq(
             "mathInput",
         );
+        // references in a cycle: the cycle's error, and the read ends
+        const cycle = await load(
+            "<group name='g'>$h</group><group name='h'>$g</group><answer><award>$g</award></answer>",
+        );
+        expect(cycle.codes()).toContain("doenet-e0005");
     });
 
     it("an answer copy of a list answer adds a list input too", async () => {
