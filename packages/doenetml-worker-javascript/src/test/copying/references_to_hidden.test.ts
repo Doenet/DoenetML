@@ -173,7 +173,7 @@ describe("A reference to a hidden component @group3", async () => {
         );
     });
 
-    it("inside a repeat's template, and in a choice's text", async () => {
+    it("inside a repeat's template, in a choice's text, and leading a list item", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <booleanInput name="h" prefill="true" />
@@ -182,6 +182,7 @@ describe("A reference to a hidden component @group3", async () => {
 <p name="p2">[$r[1].g] [$r[1]]</p>
 <text name="t" hide="$h">hi</text>
 <choiceInput name="ci"><choice name="c">a $t b</choice></choiceInput>
+<ol><li name="li">$t more</li></ol>
 `,
         });
 
@@ -197,6 +198,12 @@ describe("A reference to a hidden component @group3", async () => {
             // A reference is left out of a choice's text when it is not
             // drawn in the choice, as in a paragraph.
             expect((await sv("c")).text).eq(hidden ? "a  b" : "a hi b");
+            // and it does not lead a list item while it is not drawn
+            expect(
+                (await sv("li")).childrenToRenderInlineForListItem.map(
+                    (child: any) => child.componentType,
+                ),
+            ).eqls(hidden ? [] : ["text"]);
         }
 
         await check(true);

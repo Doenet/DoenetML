@@ -153,6 +153,8 @@ describe("The label of a hidden object @group2", async () => {
   <point name="Q" hide><label hide>B</label>(3,4)</point>
   <point name="Qc" copy="$Q" hide="false" />
 </graph>
+<label name="lh" hide>Hi <text>there</text></label>
+<p name="plh">$lh.text</p>
 `,
         });
 
@@ -163,6 +165,10 @@ describe("The label of a hidden object @group2", async () => {
                     .label,
             ).eq("");
         }
+        // the hidden label's own value still holds its children (VAL-1)
+        expect(
+            stateVariables[await resolvePathToNodeIdx("plh")].stateValues.text,
+        ).eq("Hi there");
     });
 
     it("a reference to a label in loose text of a section makes no cycle", async () => {
