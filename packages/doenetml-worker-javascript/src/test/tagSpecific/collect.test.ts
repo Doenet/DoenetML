@@ -3719,9 +3719,10 @@ describe("Collect tag tests @group4", async () => {
     });
     it("gives its replacements ids that a rebuild reproduces", async () => {
         // Saved reader state is keyed by `stateId`, and without one of its own
-        // a `<collect>` replacement falls back to its `componentIdx`, which is
-        // reassigned on every build (Doenet/DoenetML#1944). `draggable`, which
-        // it passes to the copies it makes, keeps it the composite.
+        // a `<collect>` replacement falls back to its `componentIdx`, a
+        // position in the build that moves whenever anything built ahead of
+        // the `<collect>` does (Doenet/DoenetML#1944). `draggable`, which it
+        // passes to the copies it makes, keeps it the composite.
         const doenetML = `
     <graph name="g">
       <point name="A">(1,2)</point>
@@ -3749,7 +3750,8 @@ describe("Collect tag tests @group4", async () => {
         expect(stateIds.length).eq(2);
         for (const stateId of stateIds) {
             // Minted by the composite, off its own document-derived id — not
-            // the component index, which is reassigned on every build.
+            // the component index, a position in the build that moves
+            // whenever anything built ahead of the composite does.
             expect(
                 stateId,
                 `a collect replacement fell back to its component index: ${stateId}`,
