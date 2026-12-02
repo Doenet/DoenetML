@@ -2722,6 +2722,24 @@ function readCopyAsCopyWithState(o: any): any {
 }
 
 /** A latex string typed into a mathInput, as the number the cells core stores. */
+/** Whether `latex` is a number as written (`4`, `-2.5`, `\\infty`), not
+ * math that only evaluates to one (`3+1`). */
+function latexIsNumber(latex: string): boolean {
+    if (Number.isNaN(latexToNumber(latex))) return false;
+    try {
+        const tree = me.fromLatex(latex.trim()).tree;
+        return (
+            typeof tree === "number" ||
+            (Array.isArray(tree) &&
+                tree.length === 2 &&
+                tree[0] === "-" &&
+                typeof tree[1] === "number")
+        );
+    } catch {
+        return false;
+    }
+}
+
 function latexToNumber(latex: string): number {
     const text = latex.trim();
     if (text === "") return NaN;
@@ -3287,10 +3305,12 @@ export async function createTestCoreCells({
                     // A matrix input's box always writes the expression
                     // typed, as the bridge's math input does (`e` is the
                     // symbol it reads as, not a number).
+                    // A number as typed, not math that evaluates to one
+                    // (`3+1` is kept as written, as the current core keeps
+                    // it).
                     const numeric =
                         componentType !== "_matrixComponentInput" &&
-                        (!Number.isNaN(latexToNumber(latex)) ||
-                            latex.trim() === "");
+                        (latexIsNumber(latex) || latex.trim() === "");
                     if (
                         holdsMath &&
                         !(
