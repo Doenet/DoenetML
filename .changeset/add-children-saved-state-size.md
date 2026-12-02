@@ -11,6 +11,6 @@ Each `addChildren` saved the components it added in full, so a `<callAction>` th
 
 Now each distinct set of added components is saved once, and each click adds only a small index to the saved state. Values captured when the children were added, such as those of a `copyWithState`, are still restored as they were. Deleting children with `deleteChildren` also drops the saved components no remaining group uses.
 
-Saved state written by an earlier version still restores. Saved state written by this version is not read correctly by an earlier one: the added children are missing there.
+Saved state written by an earlier version still restores. Saved state written by this version is not read correctly by an earlier one: the added children are missing there, and further `addChildren` clicks add nothing.
 
 Closes #2760.

@@ -772,7 +772,7 @@ describe("saved state of children added by addChildren (#2760) @group4", () => {
         expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
     });
 
-    it("a group of 100 components costs as little as a group of one", async () => {
+    it("each added group of 101 components costs a few bytes", async () => {
         const points = [...Array(100).keys()]
             .map((i) => `<point>(${i}, $n)</point>`)
             .join("");
