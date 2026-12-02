@@ -30,7 +30,14 @@
  * when empty (`<list/>` is a list of maths, D46): an empty list adds no
  * items, but takes part in the type of a list holding it with its type
  * (`<list>$tl <math>1</math></list>` of an empty `<textList>` is
- * `doenet-e0076`).
+ * `doenet-e0076`). A `<list>` with no `type` and nothing written in it,
+ * written directly as an item of a `<list>` or typed list, takes that
+ * list's type instead (D46 part 1 item 16's amendment, #2735), also
+ * through other such lists, waiting for it as above: `<list>$a $b <list
+ * name="l2"/></list>` of texts makes `l2` a list of texts, to append to.
+ * Not through a reference (`$l2`, TYPE-1), where `doenet-e0076` suggests
+ * writing `type` on it, nor in other surroundings (an operator, a
+ * `<sort>`, an attribute).
  * (The pass may not yet read an input whose value the sugar decides: a
  * `<choiceInput>` holding a response of an `<answer>` whose input the sugar
  * makes is unread here, with `doenet-w0213`.)
@@ -87,6 +94,11 @@ import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { splitListEntries } from "../../components/commonsugar/lists";
 import { textToAst } from "../math";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
+
+/** The type of each typed list tag (`textList` is `text`). */
+const TYPE_OF_LIST_TAG: ReadonlyMap<string, string> = new Map(
+    Object.entries(LIST_TYPES).map(([type, tag]) => [tag, type]),
+);
 
 /** The attributes of every tag, which no class lists. */
 const ATTRIBUTES_OF_EVERY_TAG = ["name", "extend", "copy", "copyWithState"];
@@ -152,6 +164,19 @@ export function decideListTypesAtLoad({
         "deciding" | "deferred" | "done"
     >();
     const waitsFor = new Map<SerializedComponent, SerializedComponent[]>();
+    /**
+     * The `<list>`s with no `type` that hold nothing written, for the
+     * suggestion of `doenet-e0076` on a list naming one (#2735).
+     */
+    const emptyUntyped = new Set<SerializedComponent>();
+    /**
+     * The first item of each `<list>` kept a collection, whose kind an
+     * empty `<list>` written in it takes (#2735).
+     */
+    const collectionItem = new Map<
+        SerializedComponent,
+        Parameters<typeof reader.typeOf>[0]
+    >();
     /** The components whose lists, and the lists they name, are decided. */
     const walked = new Set<SerializedComponent>();
     /**
@@ -698,17 +723,23 @@ export function decideListTypesAtLoad({
      * which are left out), else it is an item of another type, `e0076`; an
      * attribute other than those every component has and `asList` is
      * `e0004` (D76); and content is shown one item after another (`asList`
-     * false, unless written, D46 part 1 item 12).
+     * false, unless written, D46 part 1 item 12). With no `found`, an
+     * empty `<list>` taking the kind of the collection it is written in,
+     * whose first item is `kindOf`: it keeps that kind
+     * (`doenetAttributes.emptyCollectionOf`), so that it takes part in
+     * every type check with it, as an empty typed list does (D46 part 1
+     * item 16).
      */
     function decideCollection(
         list: SerializedComponent,
-        found: { item: Parameters<typeof reader.typeOf>[0]; key: string },
+        found?: { item: Parameters<typeof reader.typeOf>[0]; key: string },
+        kindOf?: Parameters<typeof reader.typeOf>[0],
     ) {
         const text = (list.children ?? []).find(
             (child): child is string =>
                 typeof child === "string" && !/^[\s,]*$/.test(child),
         );
-        if (text !== undefined) {
+        if (text !== undefined && found !== undefined) {
             makeError(
                 list,
                 new DiagnosticError({
@@ -762,7 +793,29 @@ export function decideListTypesAtLoad({
         list.children = (list.children ?? []).filter(
             (child) => typeof child !== "string",
         );
-        if (found.key === "content" && list.attributes?.asList === undefined) {
+        if (found !== undefined) {
+            collectionItem.set(list, found.item);
+        } else if (kindOf !== undefined) {
+            // its kind, without what the item holds or where it is
+            list.doenetAttributes = {
+                ...(list.doenetAttributes ?? {}),
+                emptyCollectionOf:
+                    kindOf.kind === "one"
+                        ? {
+                              kind: "one",
+                              tag: kindOf.tag,
+                              propertyTypes: kindOf.propertyTypes,
+                          }
+                        : {
+                              kind: "several",
+                              tag: kindOf.tag,
+                              count: kindOf.count,
+                              how: kindOf.how,
+                              children: [],
+                          },
+            };
+        }
+        if (found?.key === "content" && list.attributes?.asList === undefined) {
             list.attributes = {
                 ...list.attributes,
                 asList: {
@@ -855,6 +908,144 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * Whether `list`, a `<list>`, holds nothing written: no `extend` or
+     * `copy`, and children only blanks or `<list>`s with no `type` that
+     * hold nothing written (`<list><list/></list>`, #2735).
+     */
+    function holdsNothingWritten(list: SerializedComponent): boolean {
+        return (
+            list.extending === undefined &&
+            (list.children ?? []).every((child) =>
+                typeof child === "string"
+                    ? child.trim() === ""
+                    : child.componentType === "list" &&
+                      attributeOf(child, "type") === undefined &&
+                      holdsNothingWritten(child),
+            )
+        );
+    }
+
+    /**
+     * The `<list>` or typed list `component` is written in directly as an
+     * item (a child, not an attribute), if any.
+     */
+    function enclosingList(component: SerializedComponent) {
+        const parent = parentByIdx.get(component.componentIdx);
+        return parent &&
+            (parent.componentType === "list" ||
+                TYPE_OF_LIST_TAG.has(parent.componentType)) &&
+            (parent.children ?? []).includes(component)
+            ? parent
+            : undefined;
+    }
+
+    /**
+     * The type `list`, a `<list>` with no `type` that holds nothing written,
+     * takes from the `<list>` or typed list it is written in as an item
+     * (D46 part 1 item 16's amendment, #2735), through other such lists
+     * (`<textList><list><list/></list></textList>` is all text): that
+     * list's type, once decided; `collection` when that list is a
+     * collection of objects or content (`<list><atom/><list/></list>`), so
+     * that it is an empty one too. With `mayWait`, `waits` the list to
+     * wait for while it is being decided. `undefined` when it takes none:
+     * not written in such a list (only through a reference, TYPE-1, or in
+     * an operator, a `<sort>`, an attribute), every list in the chain so (a
+     * list of maths, as before), or that list an error.
+     */
+    function typeFromEnclosingList(
+        list: SerializedComponent,
+        mayWait: boolean,
+    ):
+        | { type: string }
+        | { collection: Parameters<typeof reader.typeOf>[0] }
+        | { waits: SerializedComponent[] }
+        | undefined {
+        if (!holdsNothingWritten(list)) {
+            return undefined;
+        }
+        let enclosing = enclosingList(list);
+        while (
+            enclosing &&
+            enclosing.componentType === "list" &&
+            attributeOf(enclosing, "type") === undefined &&
+            holdsNothingWritten(enclosing)
+        ) {
+            enclosing = enclosingList(enclosing);
+        }
+        if (enclosing === undefined) {
+            return undefined;
+        }
+        if (
+            enclosing.componentType === "list" &&
+            decided.get(enclosing) !== "deciding"
+        ) {
+            // reached first through a reference, or waiting itself
+            decide(enclosing);
+        }
+        const type = TYPE_OF_LIST_TAG.get(enclosing.componentType);
+        if (type !== undefined) {
+            return { type };
+        }
+        if (enclosing.componentType === "list") {
+            const item = collectionItem.get(enclosing);
+            if (decided.get(enclosing) === "done" && item !== undefined) {
+                return { collection: item };
+            }
+            if (mayWait) {
+                return { waits: [enclosing] };
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * Whether `item`, of the items `childItems` of a list, is a reference to
+     * a whole `<list>` written elsewhere with no `type` and nothing in it
+     * (`$l2`), which is a list of maths: a list holding it doesn't type it
+     * (TYPE-1), so `doenet-e0076` suggests writing `type` on it (#2735).
+     * Returns the fluent arguments, `wrap` `type`, to suggest the type of
+     * `other`, the item of another type; else `undefined`.
+     */
+    function emptyListSuggestion(
+        item: unknown,
+        other: Parameters<typeof reader.typeOf>[0],
+        childItems: { child: SerializedComponent; items: unknown[] }[],
+    ) {
+        const from = childItems.find(({ items }) => items.includes(item));
+        const child = from?.child;
+        if (child?.componentType !== "_copy" || !child.extending) {
+            return undefined;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
+            return undefined;
+        }
+        const target = componentsByIdx.get(ref.nodeIdx);
+        if (!target || !emptyUntyped.has(target)) {
+            return undefined;
+        }
+        const otherKey = reader.typeOf(other);
+        const otherType =
+            otherKey === undefined
+                ? undefined
+                : listTypeOf(otherKey, other.kind === "one" ? [other.tag] : []);
+        const written =
+            ref.originalPath === undefined
+                ? ""
+                : doenetMLReferenceAsWritten(ref.originalPath, sources);
+        const emptyType = TYPE_OF_LIST_TAG.get(target.componentType);
+        if (otherType === undefined || written === "" || !emptyType) {
+            return undefined;
+        }
+        return {
+            wrap: "type",
+            emptyRef: written,
+            emptyTag: emptyType,
+            suggestedType: otherType,
+        };
+    }
+
+    /**
      * Decide the type of `list`, whose lists are decided (see above), and
      * make it the typed list of it, or its error. With `mayWait`, a list
      * whose items are only text and items of lists being decided that hold
@@ -892,6 +1083,25 @@ export function decideListTypesAtLoad({
                             (typeAttribute as any).sourceDoc ?? list.sourceDoc,
                     }),
                 );
+            }
+        }
+
+        if (typeAttribute === undefined) {
+            const taken = typeFromEnclosingList(list, mayWait);
+            if (taken !== undefined && "waits" in taken) {
+                return taken.waits;
+            }
+            if (taken === undefined && holdsNothingWritten(list)) {
+                // a list of maths, not of the type of a list it is in
+                emptyUntyped.add(list);
+            }
+            if (taken !== undefined && "collection" in taken) {
+                decideCollection(list, undefined, taken.collection);
+                return;
+            }
+            if (taken !== undefined) {
+                // it holds no items, so none is of another type
+                written = taken.type;
             }
         }
 
@@ -933,6 +1143,11 @@ export function decideListTypesAtLoad({
                             suggestType: "no",
                             wrap: "no",
                             mTag: "m",
+                            ...emptyListSuggestion(
+                                other.item,
+                                { kind: "one", tag: written } as any,
+                                childItems,
+                            ),
                         },
                     }),
                 );
@@ -959,6 +1174,16 @@ export function decideListTypesAtLoad({
                             suggestType: "no",
                             wrap: "no",
                             mTag: "m",
+                            ...(emptyListSuggestion(
+                                second.item,
+                                first.item,
+                                childItems,
+                            ) ??
+                                emptyListSuggestion(
+                                    first.item,
+                                    second.item,
+                                    childItems,
+                                )),
                         },
                     }),
                 );
