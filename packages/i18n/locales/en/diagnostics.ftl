@@ -69,6 +69,21 @@ constrain-to-without-nearest-point = Cannot constrain to a `<{ $component }>` as
 
 constrain-to-interior-without-nearest-point = Cannot constrain to interior of a `<{ $component }>` as it doesn't have a nearestPoint state variable.
 
+# Angles of a `<constrainToAngles>` or `<attractToAngles>` ($componentType)
+# with no numerical value, which are dropped. $dropped is an "and" list of
+# them, each in backticks, as written (DoenetML, so in English). $reason is
+# `text` when they are pieces of the text the angles are written as, split
+# by commas, or by spaces when there is no comma (`3 pi / 4` is 3, `pi`,
+# `/` and 4), and `value` when they are values, such as a referenced math
+# `t`. `3pi/4`, `45deg` and `pi/4` are DoenetML and stay as they are.
+angle-not-a-number = { $droppedCount ->
+        [one] { $dropped } is not a number, so the `<{ $componentType }>` ignores it.
+       *[other] { $dropped } are not numbers, so the `<{ $componentType }>` ignores them.
+    } { $reason ->
+        [text] Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.
+       *[value] An angle is a number of radians, such as `pi/4`, or an `<angle>`.
+    }
+
 ## `<choiceInput>`
 
 # Translators: `labelPosition` is an attribute name and stays in English.

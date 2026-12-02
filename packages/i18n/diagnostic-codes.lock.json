@@ -375,5 +375,6 @@
     "doenet-w0217": "attribute-ignored-in-mode",
     "doenet-w0218": "component-size-unreadable",
     "doenet-w0219": "component-size-em-is-percentage",
-    "doenet-w0220": "component-size-past-all-the-space"
+    "doenet-w0220": "component-size-past-all-the-space",
+    "doenet-w0222": "angle-not-a-number"
 }
