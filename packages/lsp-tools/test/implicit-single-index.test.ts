@@ -181,6 +181,28 @@ async function referenceLabels(source: string): Promise<string[]> {
                 expect(labels).not.toContain("numItems");
             });
 
+            it("of a copy or extend of a select picking one, writing no numToSelect, and a copy of that", async () => {
+                // it picks one as its source does (#2698 item 2)
+                for (const how of ["copy", "extend"]) {
+                    const labels = await propertyLabels(
+                        `<select name="s"><option><text name="t">a</text></option></select><select name="s2" ${how}="$s"/>\n$s2.`,
+                    );
+                    expect(labels, how).toContain("hide");
+                    expect(labels, how).not.toContain("numItems");
+                }
+                const labels = await propertyLabels(
+                    `<select name="s"><option><text name="t">a</text></option></select><select name="s2" copy="$s"/><select name="s3" extend="$s2"/>\n$s3.`,
+                );
+                expect(labels).not.toContain("numItems");
+            });
+
+            it("but not of a copy of a select picking several, writing no numToSelect", async () => {
+                const source = `<select name="s" numToSelect="2"><option><text name="t">a</text></option><option><text name="t">b</text></option></select><select name="s2" copy="$s"/>\n$s2.`;
+                expect(await propertyLabels(source)).toContain("numItems");
+                // nor are the names in its picks offered without an index
+                expect(await referenceLabels(source)).not.toContain("t");
+            });
+
             it("but not of a select picking several", async () => {
                 const labels = await propertyLabels(
                     `<select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>\n$s.`,

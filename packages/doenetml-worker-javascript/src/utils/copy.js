@@ -1075,6 +1075,35 @@ function contextOfListEntrySource(listEntrySource) {
 }
 
 /**
+ * An unlinked copy is its source's DoenetML pasted where it sits (CPY-1), so
+ * it takes the `fixed` and `fixLocation` written on its source as its own
+ * (CTX-9), as one of the same type does (`serialize`). Made as another type,
+ * that DoenetML is `wrapped`, the component `wrapper` holds: the attributes
+ * written there move to `wrapper`, which `wrapped` then reads as its parent.
+ * An attribute written on `wrapper` itself stays, and decides.
+ */
+function takeWrittenContextAttributes({ wrapper, wrapped }) {
+    if (
+        typeof wrapped !== "object" ||
+        wrapped.downstreamDependencies ||
+        !wrapped.attributes
+    ) {
+        return;
+    }
+    for (const attributeName of CONTEXT_ATTRIBUTES) {
+        const attribute = wrapped.attributes[attributeName];
+        if (attribute === undefined || wrapper.attributes?.[attributeName]) {
+            continue;
+        }
+        wrapper.attributes = {
+            ...wrapper.attributes,
+            [attributeName]: attribute,
+        };
+        delete wrapped.attributes[attributeName];
+    }
+}
+
+/**
  * Makes `wrapper`, a new component of the type an `extend` or `copy` was
  * written as, hold `wrapped`, the replacement made from its source, so that
  * its value is the source's converted to that type (D26, REF-5). Most types
@@ -1129,6 +1158,9 @@ function wrapAsWrittenType({
     // `<selectFromSequence>`) is fixed as its entries are (`entriesFixed`),
     // as the entry `$a[1]` was.
     const typeChangedFrom = linkedSourceOf(wrapped, componentInfoObjects);
+    if (!typeChangedFrom) {
+        takeWrittenContextAttributes({ wrapper, wrapped });
+    }
     if (typeChangedFrom) {
         wrapper.doenetAttributes.typeChangedFrom = typeChangedFrom;
         // Made from a list entry whose source is fixed on its own (`<text

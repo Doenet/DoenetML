@@ -97,6 +97,9 @@ from another and then changes on its own, use `copy` or `copyWithState`.
   `through` points, leaves `x`'s content.
   Children written inside a copy of a container, such as a `<p>{:dn}` or a
   `<section>{:dn}`, are added after `x`'s.
+  A copy written as another tag still takes the `fixed` and `fixLocation`
+  written on `x`: `<text copy="$x"/>{:dn}` of a `<math name="x" fixed>{:dn}`
+  is fixed.
   It starts as written content does: an input starts at its
   `prefill`, a point where it was written, whatever the reader has done to `x`.
   A random component inside it, such as a `<select>{:dn}`, makes its own random

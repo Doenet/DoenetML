@@ -1517,11 +1517,12 @@ export class RefResolutionDependency extends Dependency {
     /**
      * For an index after a `<group>` that holds nothing now only because the
      * one reference it holds (`holderReference`, `<group>$cc</group>`) names
-     * what shows nothing now (a `<conditionalContent>` with no case shown),
-     * report what the index after that reports (`$cc[1]`, D73): `w0104`, an
-     * info while what the reference names can change (DIAG-2), and, for a
-     * tag, nothing here, as the tag says so itself (`doenet-i0054`). Returns
-     * whether it reported (or left it to the tag).
+     * what shows nothing now (a `<conditionalContent>` with no case shown,
+     * or a one-pick `<select>` that made no pick), report what the index
+     * after that reports (`$cc[1]`, D73; `$s[1]`): `w0104`, or for the
+     * select `w0181`, an info while what the reference names can change
+     * (DIAG-2), and, for a tag, nothing here, as the tag says so itself
+     * (`doenet-i0054`). Returns whether it reported (or left it to the tag).
      */
     reportHolderShowsNothing(composite: any, childIndex: any): boolean {
         if ((childIndex.count ?? 0) !== 0) {
@@ -1530,10 +1531,10 @@ export class RefResolutionDependency extends Dependency {
         const container =
             this.dependencyHandler._components[childIndex.containerIdx];
         const held = holderReference(container);
-        if (
-            !held ||
-            !namesConditionalContent(held, this.dependencyHandler._components)
-        ) {
+        const shown =
+            held &&
+            oneShownThingNamed(held, this.dependencyHandler._components);
+        if (!shown) {
             return false;
         }
         if (this.isScalarTag(composite)) {
@@ -1544,6 +1545,33 @@ export class RefResolutionDependency extends Dependency {
             this.refResolutionOf(composite).originalPath,
             core.allDoenetMLs,
         );
+        if (shown.componentType !== "conditionalContent") {
+            // as `$s[1]` reports it (`reportIndexPastComposite`)
+            this.reportNamesNothing(
+                composite,
+                codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0181",
+                    args: {
+                        reference,
+                        component: shown.componentType,
+                        kind: instanceKindOf(shown.componentType),
+                        count: numInstances(shown),
+                    },
+                    position: composite.position,
+                    sourceDoc: composite.sourceDoc,
+                }),
+                !this.indexFromValue(composite) &&
+                    !numReplacementsCanChange(
+                        shadowedOriginal(
+                            shown,
+                            this.dependencyHandler._components,
+                        ),
+                        changeContext(core),
+                    ),
+            );
+            return true;
+        }
         this.reportNamesNothing(
             composite,
             codedDiagnostic({
@@ -2323,35 +2351,39 @@ function listCopiesOf(list: any): any[] {
 }
 
 /**
- * Whether `reference`, a reference a `<group>` holds as its whole content
- * (`holderReference`), names a whole `<conditionalContent>`, directly or
- * through a group whose whole content is such a reference in turn
- * (`<group name="h">$g</group>`, `g` holding `$cc`). An index after such a
- * group, when it holds nothing, reports what one after the
- * conditionalContent does (`reportHolderShowsNothing`); one after a group
- * holding anything else that holds nothing (`$e` of an empty group) reports
- * that the group holds no components, as an index after that does.
+ * The whole `<conditionalContent>` or one-pick `<select>` (`showsOneThing`)
+ * that `reference`, a reference a `<group>` holds as its whole content
+ * (`holderReference`), names, directly or through a group whose whole
+ * content is such a reference in turn (`<group name="h">$g</group>`, `g`
+ * holding `$cc`), or `undefined`. An index after such a group, when it holds
+ * nothing, reports what one after the conditionalContent or select does
+ * (`reportHolderShowsNothing`); one after a group holding anything else that
+ * holds nothing (`$e` of an empty group) reports that the group holds no
+ * components, as an index after that does.
  */
-function namesConditionalContent(
+function oneShownThingNamed(
     reference: any,
     components: Record<number, any>,
     seen: Set<number> = new Set(),
-): boolean {
+): any {
     const resolution = refResolutionAt(reference);
     if (
         !resolution ||
         resolution.unresolvedPath !== null ||
         seen.has(resolution.nodeIdx)
     ) {
-        return false;
+        return undefined;
     }
     seen.add(resolution.nodeIdx);
     const referent = components[resolution.nodeIdx];
-    if (referent?.componentType === "conditionalContent") {
-        return true;
+    if (
+        referent?.componentType === "conditionalContent" ||
+        (referent?.componentType === "select" && showsOneThing(referent))
+    ) {
+        return referent;
     }
     const held = holderReference(referent);
-    return (
-        held !== undefined && namesConditionalContent(held, components, seen)
-    );
+    return held === undefined
+        ? undefined
+        : oneShownThingNamed(held, components, seen);
 }

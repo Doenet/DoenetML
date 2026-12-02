@@ -289,7 +289,7 @@ export function describeDeclaredModuleAttribute(
  * sectioning parent are subtle enough that bracket support is its own
  * follow-up rather than a freebie of multi-segment lookup).
  */
-function readBareReferencePath(
+export function readBareReferencePath(
     moduleElement: DastElement,
     attributeName: string,
 ): string[] | undefined {
