@@ -183,7 +183,7 @@ The kinds, precisely (Tier 2):
   case or pick of several it names nothing. It has no `numItems`. **Done by #2679** (closing
   #2673). A select written with `extend`, or with `copy` and no `numToSelect`, of a one-pick
   select picks one too, and a copy writing `numToSelect="1"` is read as one at load (done by
-  #2698, closing #2682). **Left** (#2700): the editor still offers `numItems` after such a copy.
+  #2698, closing #2682). The editor follows the source too (done by #2739).
 - **Wrappers:** `<group>`, an iteration, a pick and a shown case. A wrapper is not indexable
   itself (COLL-3).
 

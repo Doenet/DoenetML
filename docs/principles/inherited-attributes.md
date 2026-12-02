@@ -242,6 +242,11 @@ Evidence:
 - `T/copying/context_attributes.test.ts:441`, `:525`, `:563`, `:594`;
 - #2240.
 
+**Fixed by #2739:** a copy written as another type (`<text copy="$m"/>` of a `<math fixed>`,
+`<vector copy="$P"/>` of a `<point fixLocation>`, also through a composite) takes its source's
+written `fixed` and `fixLocation`, as the `extend` form does (CTX-7). An attribute written on the
+copy still decides.
+
 Exceptions:
 - `labelIsName` is never pasted (`labels.test.ts:355`).
 - A reader's write to a *literal* attribute such as `hide` **is** carried into a later copy,
