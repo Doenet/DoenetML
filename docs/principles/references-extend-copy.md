@@ -1329,8 +1329,13 @@ spot:
   `5`. A `<label>` or description replaces only the source's (REF-4a). **Done by #2705**
   (closing #2677). **Left** (#2707): a child the copy doesn't take (`<point/>` on a `<number>`
   copy, a `<label>` on a `<text>` copy) still replaces, or joins, the content with no warning;
-  **open** (#2707 item 1): whether tags holding a set of like things (`<styleDefinitions>`,
-  `<annotations>`, `<constraintUnion>`, …) add children like containers;
+  **a tag whose children are a set of like things it holds adds children on a copy**, as a
+  container does (decided December 2026, #2707 item 1): `<styleDefinitions>`,
+  `<feedbackDefinitions>`, `<annotations>`, `<considerAsResponses>`, `<constraintUnion>`, and
+  `<answer>`, `<choiceInput>`, `<triggerSet>`, marked by a class flag (`holdsItems`) in place of
+  today's hand-written exceptions. A set of definitions or actions is many things, as a
+  container's children are, so adding the written ones is the same rule. The flag doesn't change
+  the tag's D46 kind; what an `extend` takes stays as D71 says;
 - the link to x itself is cut, so later changes to x do not reach the copy, and the copy's
   changes do not reach x.
 

@@ -4060,8 +4060,12 @@ Unchanged: a group from a group, a `<module>`, an iteration, a pick, a one-pick 
    `<math extend="$t"/>` makes. It is missing with `i0053` only when that math is not a measure
    (a tuple, a list, a set).
 
-Implementation: items 2 and 3 **done by #2705** (closing #2677); open: which tags' copies add children
-(#2707 item 1, for a decision); item 1 **done by #2683** (closing #2676), leftovers
+Implementation: items 2 and 3 **done by #2705** (closing #2677). **Decided December 2026 (#2707
+item 1):** a tag whose children are a set of like things it holds (definitions, annotations,
+responses, constraints, awards, choices, actions) adds children on a copy, as a container does,
+marked by a class flag (`holdsItems`) that replaces the hand-written exceptions for `<answer>`,
+`<choiceInput>` and `<triggerSet>`; it doesn't change the tag's D46 kind, and an `extend` follows
+D71; item 1 **done by #2683** (closing #2676), leftovers
 in #2686 (through a copy of a section, `$cc[1].r`); D74 through an iteration or a copy done by #2698.
 
 ## D79. An index into a list reads one entry, not the whole list (decided, November 2026; revises #2513's edge)
