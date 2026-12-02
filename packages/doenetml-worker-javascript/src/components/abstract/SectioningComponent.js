@@ -459,12 +459,13 @@ export class SectioningComponent extends BlockComponent {
                     variableNames: ["enumeration"],
                 },
             }),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 if (dependencyValues.isListItem) {
                     const listItemNumber = numberInSequence({
                         sequence: LIST_ITEM_SEQUENCE,
                         dependencyValues,
                         componentType,
+                        componentInfoObjects,
                     });
                     return {
                         setValue: {
@@ -1750,7 +1751,9 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
         // `<example>`, …), which advances its counter in a sequence.
         const componentType = this.componentType;
 
-        // A numbered division is an item among the divisions beside it.
+        // A numbered division is an item among the divisions beside it: a
+        // section among the sections, a titled block among the blocks
+        // (`DIVISION_SEQUENCE.counterOf`).
         Object.assign(
             stateVariableDefinitions,
             returnSequenceItemDefinitions(DIVISION_SEQUENCE, componentType),
@@ -1800,7 +1803,7 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                         : DIVISION_SEQUENCE,
                 ),
             }),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 let enumeration = [];
                 if (dependencyValues.isListItem) {
                     enumeration.push(
@@ -1808,6 +1811,7 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                             sequence: LIST_ITEM_SEQUENCE,
                             dependencyValues,
                             componentType,
+                            componentInfoObjects,
                         }),
                     );
                 } else {
@@ -1825,6 +1829,7 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                             sequence: DIVISION_SEQUENCE,
                             dependencyValues,
                             componentType,
+                            componentInfoObjects,
                         }),
                     );
                 }

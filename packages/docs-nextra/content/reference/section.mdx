@@ -47,7 +47,14 @@ the other sectioning components (such as `<subsection>{:dn}`, `<paragraphs>{:dn}
 
 
 Within a DoenetML document, default titles for sectional components are 
-auto-numbered. Each sectional component is on the same counter.
+auto-numbered. Sections are numbered among themselves: a `<section>{:dn}`
+(with [`<subsection>{:dn}`](subsection) and [`<subsubsection>{:dn}`](subsubsection)),
+[`<paragraphs>{:dn}`](paragraphs) and [`<problems>{:dn}`](problems). The titled
+blocks, such as [`<aside>{:dn}`](aside), [`<definition>{:dn}`](definition),
+[`<example>{:dn}`](example), [`<theorem>{:dn}`](theorem) and
+[`<problem>{:dn}`](problem), share a second counter within their section. So
+an aside, a section, an aside and a section are Aside 1, Section 1, Aside 2
+and Section 2.
 
 A [`<div>{:dn}`](div) or a [`<cascade>{:dn}`](cascade) does not start a
 count of its own, and neither does an [`<introduction>{:dn}`](introduction),
