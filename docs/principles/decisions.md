@@ -3006,6 +3006,13 @@ and that `<list>` would be content, not a collection.
    no numerical value are ordered by their text, so `<sort>b a c</sort>` is still `a, b, c`.
    Words need `type="text"`, as in a `<list>` (`<sort>banana apple</sort>` as maths shows
    `a p p l e`). The converter (#2457) writes `type="text"` where 0.7 read the pieces as texts.
+   **How maths compare** (decided December 2026, on review of #2765), pair by pair, for ordering
+   and equality alike, so no item changes how two others compare: two values that both have a
+   numerical value compare by value (a `<number>` and a `<math>` alike, D44: `1/2` equals `0.5`
+   and comes before `1`); when only one has, it comes first and they differ; when neither has,
+   they compare by their text, as the author sees it (not math-expressions' sort key, which
+   orders terms within an expression). Ties keep their written order. A tally's `categories`
+   keep the items' type.
 
 9. **A math is one entry; several values are a `<list>`** (revised November 2026, on review of
    #2708; it first said a math whose value is a list is always merged). `mergeMathLists` is
