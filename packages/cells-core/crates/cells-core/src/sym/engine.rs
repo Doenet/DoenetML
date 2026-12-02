@@ -149,7 +149,9 @@ impl Engine {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
         }
-        self.parser.convert(text).map_err(|e| e.to_string())
+        self.parser
+            .convert(&super::workarounds::regroup_powers(text))
+            .map_err(|e| e.to_string())
     }
 
     /// Parse math text into a builder tree without storing it; `cellN<i>`
@@ -1024,9 +1026,9 @@ impl Engine {
                 b.insert(name.to_string(), x);
                 let mut v = [real(me::evaluate_fast_f64(e, &b))];
                 self.real_where_nan(h, name, &[x], &mut v);
-                v[0]
+                or_f64(v[0], &self.exprs[h.index()], var)
             }
-            None => real(me::evaluate_to_constant(e)),
+            None => or_f64(real(me::evaluate_to_constant(e)), e, None),
         }
     }
 
@@ -1236,7 +1238,9 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
         Tree::Sym(s) if s == BLANK => Expr::Blank,
         Tree::Sym(s) => Expr::sym(s),
         // Checked to parse when it was written (`parse_tree`).
-        Tree::Written(text) => parser.convert(text).unwrap_or(Expr::Blank),
+        Tree::Written(text) => parser
+            .convert(&super::workarounds::regroup_powers(text))
+            .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
             if !leaves.contains(&(cell, *math)) {
@@ -1421,6 +1425,17 @@ pub(crate) fn number(v: f64) -> Expr {
         Expr::Const(me::MathConst::NegInf)
     } else {
         Expr::Num(Number::from_f64(v))
+    }
+}
+
+/// The engine's value `v` of `e`, or, where it has none, `e` as `f64`
+/// arithmetic (`workarounds::evaluate_f64`): the engine has no value at an
+/// infinity or a pole.
+fn or_f64(v: f64, e: &Expr, var: Option<(&str, f64)>) -> f64 {
+    if v.is_nan() {
+        super::workarounds::evaluate_f64(e, var)
+    } else {
+        v
     }
 }
 
