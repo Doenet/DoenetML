@@ -715,17 +715,18 @@ export function decideListTypesAtLoad({
      * which are left out), else it is an item of another type, `e0076`; an
      * attribute other than those every component has and `asList` is
      * `e0004` (D76); and content is shown one item after another (`asList`
-     * false, unless written, D46 part 1 item 12).
+     * false, unless written, D46 part 1 item 12). With no `found`, an
+     * empty `<list>` taking the kind of the collection it is written in.
      */
     function decideCollection(
         list: SerializedComponent,
-        found: { item: Parameters<typeof reader.typeOf>[0]; key: string },
+        found?: { item: Parameters<typeof reader.typeOf>[0]; key: string },
     ) {
         const text = (list.children ?? []).find(
             (child): child is string =>
                 typeof child === "string" && !/^[\s,]*$/.test(child),
         );
-        if (text !== undefined) {
+        if (text !== undefined && found !== undefined) {
             makeError(
                 list,
                 new DiagnosticError({
@@ -779,7 +780,7 @@ export function decideListTypesAtLoad({
         list.children = (list.children ?? []).filter(
             (child) => typeof child !== "string",
         );
-        if (found.key === "content" && list.attributes?.asList === undefined) {
+        if (found?.key === "content" && list.attributes?.asList === undefined) {
             list.attributes = {
                 ...list.attributes,
                 asList: {
@@ -908,16 +909,22 @@ export function decideListTypesAtLoad({
      * takes from the `<list>` or typed list it is written in as an item
      * (D46 part 1 item 16's amendment, #2735), through other such lists
      * (`<textList><list><list/></list></textList>` is all text): that
-     * list's type, once decided. With `mayWait`, `waits` the list to wait
-     * for while it is being decided. `undefined` when it takes none: not
-     * written in such a list (only through a reference, TYPE-1, or in an
-     * operator, a `<sort>`, an attribute), every list in the chain so (a
-     * list of maths, as before), or that list a collection or an error.
+     * list's type, once decided; `collection` when that list is a
+     * collection of objects or content (`<list><atom/><list/></list>`), so
+     * that it is an empty one too. With `mayWait`, `waits` the list to
+     * wait for while it is being decided. `undefined` when it takes none:
+     * not written in such a list (only through a reference, TYPE-1, or in
+     * an operator, a `<sort>`, an attribute), every list in the chain so (a
+     * list of maths, as before), or that list an error.
      */
     function typeFromEnclosingList(
         list: SerializedComponent,
         mayWait: boolean,
-    ): { type: string } | { waits: SerializedComponent[] } | undefined {
+    ):
+        | { type: string }
+        | { collection: true }
+        | { waits: SerializedComponent[] }
+        | undefined {
         if (!holdsNothingWritten(list)) {
             return undefined;
         }
@@ -944,12 +951,13 @@ export function decideListTypesAtLoad({
         if (type !== undefined) {
             return { type };
         }
-        if (
-            mayWait &&
-            enclosing.componentType === "list" &&
-            decided.get(enclosing) !== "done"
-        ) {
-            return { waits: [enclosing] };
+        if (enclosing.componentType === "list") {
+            if (decided.get(enclosing) === "done") {
+                return { collection: true };
+            }
+            if (mayWait) {
+                return { waits: [enclosing] };
+            }
         }
         return undefined;
     }
@@ -1049,6 +1057,10 @@ export function decideListTypesAtLoad({
             const taken = typeFromEnclosingList(list, mayWait);
             if (taken !== undefined && "waits" in taken) {
                 return taken.waits;
+            }
+            if (taken !== undefined && "collection" in taken) {
+                decideCollection(list);
+                return;
             }
             if (taken !== undefined) {
                 // it holds no items, so none is of another type

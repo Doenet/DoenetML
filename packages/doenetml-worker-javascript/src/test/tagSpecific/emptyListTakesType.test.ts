@@ -45,36 +45,169 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         return records.map((record) => record.code);
     }
 
-    it("probe", async () => {
-        const W = (x: any) => process.stderr.write(JSON.stringify(x) + "\n");
-        for (const doenetML of [
-            `<mathList name="l2">1 2</mathList><updateValue name="u" target="$l2" newValue="$l2 4"/><p name="p">$l2</p>`,
-            `<mathList name="l2"/><updateValue name="u" target="$l2" newValue="$l2 4"/><p name="p">$l2</p>`,
-            `<textList name="l2">a b</textList><updateValue name="u" target="$l2" newValue="$l2 z" type="text"/><p name="p">$l2</p>`,
-            `<textList name="l2">a b</textList><updateValue name="u" target="$l2" newValue="$l2 z"/><p name="p">$l2</p>`,
-            `<list name="l2" type="text"/><updateValue name="u" target="$l2" newValue="$l2 z"/><p name="p">$l2</p>`,
-        ]) {
-            const { core, resolvePathToNodeIdx, textOf, diagnostics } =
-                await load(doenetML);
-            W([
-                doenetML,
-                diagnostics.errors.map((e) => e.code),
-                diagnostics.warnings.map((e) => e.code + e.message),
-            ]);
-            try {
-                await updateValue({
-                    componentIdx: await resolvePathToNodeIdx("u"),
-                    core,
-                });
-                W([await textOf("p")]);
-                await updateValue({
-                    componentIdx: await resolvePathToNodeIdx("u"),
-                    core,
-                });
-                W([await textOf("p")]);
-            } catch (e) {
-                W(String(e));
-            }
+    it("an empty <list> among references to texts is a list of texts, also after a reload", async () => {
+        const doenetML = `
+    <text name="a">x</text><text name="b">y</text>
+    <p name="p"><list name="l">$a $b <list name="l2"/></list></p>
+    `;
+        const { core, typeOf, textOf, diagnostics, scoreState } =
+            await load(doenetML);
+        expect(await typeOf("l")).eq("textList");
+        expect(await typeOf("l2")).eq("textList");
+        expect(await textOf("p")).eq("x, y");
+        expect(codes(diagnostics.errors)).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls([]);
+
+        await core.saveImmediately();
+        const reloaded = await load(doenetML, scoreState.state);
+        expect(await reloaded.typeOf("l2")).eq("textList");
+        expect(await reloaded.textOf("p")).eq("x, y");
+    });
+
+    // An `<updateValue>` that appends to `$l2` (D85 item 3's idiom) needs
+    // `<updateValue>` to set a list as a whole (D85 item 1, #2689), which
+    // isn't done yet: today an empty list as its target is
+    // `doenet-w0043` ("cannot find target"), with or without this rule, and
+    // a list with entries isn't appended to.
+    it.skip("an <updateValue> appends to the empty <list>, live and after a reload (#2689)", async () => {
+        const doenetML = `
+    <text name="a">x</text><text name="b">y</text>
+    <p name="p"><list name="l">$a $b <list name="l2"/></list></p>
+    <updateValue name="u" target="$l2" newValue="$l2 z"/>
+    `;
+        const { core, resolvePathToNodeIdx, textOf, scoreState } =
+            await load(doenetML);
+        await updateValue({
+            componentIdx: await resolvePathToNodeIdx("u"),
+            core,
+        });
+        expect(await textOf("p")).eq("x, y, z");
+
+        await core.saveImmediately();
+        const reloaded = await load(doenetML, scoreState.state);
+        expect(await reloaded.textOf("p")).eq("x, y, z");
+    });
+
+    it("an empty <list> takes the type of a typed list or a <list> with type, also two deep", async () => {
+        const { typeOf, textOf, diagnostics } = await load(`
+    <p name="p1"><textList name="t">a b <list name="t1"/></textList></p>
+    <p name="p2"><numberList name="n">1 2 <list name="n1"><list name="n2"/></list></numberList></p>
+    <p name="p3"><booleanList name="b">true <list name="b1"/></booleanList></p>
+    <p name="p4"><pointList name="q">(1,2) <list name="q1"><list name="q2"> </list></list></pointList></p>
+    <p name="p5"><list name="lt" type="text"><list name="lt1"/></list></p>
+    <p name="p6"><list name="lb" type="boolean"><list name="lb1"><list name="lb2"/></list></list></p>
+    `);
+        expect(await typeOf("t1")).eq("textList");
+        expect(await typeOf("n1")).eq("numberList");
+        expect(await typeOf("n2")).eq("numberList");
+        expect(await typeOf("b1")).eq("booleanList");
+        expect(await typeOf("q1")).eq("pointList");
+        expect(await typeOf("q2")).eq("pointList");
+        expect(await typeOf("lt")).eq("textList");
+        expect(await typeOf("lt1")).eq("textList");
+        expect(await typeOf("lb")).eq("booleanList");
+        expect(await typeOf("lb1")).eq("booleanList");
+        expect(await typeOf("lb2")).eq("booleanList");
+        expect(await textOf("p1")).eq("a, b");
+        expect(await textOf("p2")).eq("1, 2");
+        expect(await textOf("p3")).eq("true");
+        expect(codes(diagnostics.errors)).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls([]);
+    });
+
+    it("an empty <list> takes the type of a <list> of texts it is in, also two deep and reached first through a reference", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <text name="a">x</text>
+    <list name="first">$k2</list>
+    <list name="k">$a <list name="k1"><list name="k2"/></list></list>
+    `);
+        expect(await typeOf("k")).eq("textList");
+        expect(await typeOf("k1")).eq("textList");
+        expect(await typeOf("k2")).eq("textList");
+        expect(await typeOf("first")).eq("textList");
+        expect(codes(diagnostics.errors)).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls([]);
+    });
+
+    it("when every list in the chain is empty and untyped, they are lists of maths", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <list name="m"><list name="m1"/></list>
+    <list name="n"><list name="n1"><list name="n2"/></list></list>
+    <list name="e"/>
+    `);
+        for (const name of ["m", "m1", "n", "n1", "n2", "e"]) {
+            expect(await typeOf(name)).eq("mathList");
         }
+        expect(codes(diagnostics.errors)).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls([]);
+    });
+
+    it("not through a reference: e0076 suggests writing type on the empty <list>", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <text name="a">x</text><text name="b">y</text>
+    <list name="l">$a $b $e</list>
+    <list name="lt" type="text">$a $e</list>
+    <list name="e"/>
+    `);
+        expect(await typeOf("e")).eq("mathList");
+        expect(await typeOf("l")).eq("_error");
+        expect(await typeOf("lt")).eq("_error");
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0076",
+            "doenet-e0076",
+        ]);
+        expect(diagnostics.errors[0].message).eq(
+            '`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
+        );
+        expect(diagnostics.errors[1].message).eq(
+            '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
+        );
+    });
+
+    it("a written type always wins, and a list with content decides by its content", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <text name="a">x</text>
+    <list name="l" type="text"><list name="l1" type="math"/></list>
+    <list name="k">$a <list name="k1" type="math"/></list>
+    <list name="s">$a <list name="s1"><sequence length="0"/></list></list>
+    `);
+        expect(await typeOf("l")).eq("_error");
+        expect(await typeOf("k")).eq("_error");
+        expect(await typeOf("s")).eq("_error");
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0076",
+            "doenet-e0076",
+            "doenet-e0076",
+        ]);
+        expect(diagnostics.errors[0].message).eq(
+            '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own.',
+        );
+        expect(diagnostics.errors[1].message).eq(
+            "`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own.",
+        );
+    });
+
+    it("an empty <list> in a list of objects is an empty list of objects", async () => {
+        const { typeOf, textOf, diagnostics } = await load(`
+    <p name="p"><list name="l"><atom symbol="N"/><list name="l1"/></list></p>
+    `);
+        expect(await typeOf("l")).eq("list");
+        expect(await typeOf("l1")).eq("list");
+        expect(await textOf("p")).eq("N");
+        expect(codes(diagnostics.errors)).eqls([]);
+        expect(codes(diagnostics.warnings)).eqls([]);
+    });
+
+    it("not in other surroundings: a <sort>, a <math>, a <tally>", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <text name="a">x</text>
+    <sort name="s"><list name="s1"/></sort>
+    <math name="m"><list name="m1"/></math>
+    <tally name="t"><list name="t1"/></tally>
+    `);
+        expect(await typeOf("s1")).eq("mathList");
+        expect(await typeOf("m1")).eq("mathList");
+        expect(await typeOf("t1")).eq("mathList");
+        expect(codes(diagnostics.errors)).eqls([]);
     });
 });
