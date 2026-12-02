@@ -1019,9 +1019,11 @@ impl Engine {
         display.latex(&self.exprs[h.index()])
     }
 
-    /// `h` as text, rounded and written as `display` asks.
+    /// `h` as text, rounded and written as `display` asks, numbers as
+    /// subscripts and superscripts in their Unicode forms (`x₁`, `x²`), as
+    /// the current core writes a math's `text` (ADR 0095).
     pub fn display_text(&self, h: Handle, display: &super::Display) -> String {
-        display.text(&self.exprs[h.index()])
+        super::display::super_subscripts_to_unicode(&display.text(&self.exprs[h.index()]))
     }
 
     /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.

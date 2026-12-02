@@ -85,6 +85,13 @@ gives that this core did not (`(-8)^(1/3)`, `1/x` at 0).
    formula, where it rode only the formula, so a point constrained to
    an interpolated function had no `y`.
 
+6. **A math's text writes numeric subscripts and superscripts in their
+   Unicode forms** (`x₁`, `x²`, `a₇₊₈₋₉₀`), as the current core's
+   `superSubscriptsToUnicode` does for a math's `text`
+   (`Engine::display_text`, `sym::display::super_subscripts_to_unicode`).
+   A `<mathInput>`'s text keeps them as typed (`z^2`), as the current
+   core's does.
+
 ## Consequences
 
 - A `<sum>` over a math list of numbers (`<sum>$ml</sum>`) shows the

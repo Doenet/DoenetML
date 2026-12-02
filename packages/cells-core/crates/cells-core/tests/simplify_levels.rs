@@ -23,17 +23,14 @@ fn a_math_simplifies_to_its_level() {
            <math name="normal" simplify="normalizeorder">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math>"#,
     )
     .unwrap();
-    assert_eq!(
-        text(&doc, "none"),
-        "1 x^2 - 3 + 0 x^2 + 4 - 2 x^2 - 3 + 5 x^2"
-    );
-    assert_eq!(text(&doc, "full"), "4 x^2 - 2");
-    assert_eq!(text(&doc, "numbers"), "-2 x^2 + x^2 + 5 x^2 - 2");
+    assert_eq!(text(&doc, "none"), "1 x² - 3 + 0 x² + 4 - 2 x² - 3 + 5 x²");
+    assert_eq!(text(&doc, "full"), "4 x² - 2");
+    assert_eq!(text(&doc, "numbers"), "-2 x² + x² + 5 x² - 2");
     // As the current core shows them (math.test.ts, "simplify math").
-    assert_eq!(text(&doc, "ordered"), "x^2 + 1 - 2 x^2 - 3 + 5 x^2");
+    assert_eq!(text(&doc, "ordered"), "x² + 1 - 2 x² - 3 + 5 x²");
     assert_eq!(
         text(&doc, "normal"),
-        "-2 x^2 + 0 x^2 + 1 x^2 + 5 x^2 - 3 - 3 + 4"
+        "-2 x² + 0 x² + 1 x² + 5 x² - 3 - 3 + 4"
     );
     assert_eq!(reference::check(&doc), None);
 }

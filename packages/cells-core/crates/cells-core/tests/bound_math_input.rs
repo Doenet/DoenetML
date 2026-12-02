@@ -25,11 +25,11 @@ fn an_input_bound_to_a_math_list_entry_writes_an_expression() {
     assert_eq!(text(&doc, "mi"), "x");
     assert_eq!(text(&doc, "mj"), "y + 1");
     type_into(&mut doc, "mi", "z^2");
-    assert_eq!(text(&doc, "ml"), "z^2, y + 1");
+    assert_eq!(text(&doc, "ml"), "z², y + 1");
     assert_eq!(text(&doc, "mi"), "z^2");
     // A number typed is an expression too, not a handle's index.
     type_into(&mut doc, "mj", "5");
-    assert_eq!(text(&doc, "ml"), "z^2, 5");
+    assert_eq!(text(&doc, "ml"), "z², 5");
     assert_eq!(text(&doc, "mj"), "5");
     assert_eq!(reference::check(&doc), None);
 }
@@ -47,7 +47,7 @@ fn an_input_bound_to_a_symbolic_math_shows_and_writes_its_expression() {
     assert_eq!(text(&doc, "mi"), "(0, 1)");
     assert_eq!(text(&doc, "mc"), "x + 1");
     type_into(&mut doc, "mi", "z^2");
-    assert_eq!(text(&doc, "a"), "z^2");
+    assert_eq!(text(&doc, "a"), "z²");
     assert_eq!(text(&doc, "mi0"), "z^2");
     assert_eq!(reference::check(&doc), None);
 }
