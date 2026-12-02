@@ -320,6 +320,7 @@ export type MessageKey =
     | "attract-to-without-nearest-point"
     | "constrain-to-without-nearest-point"
     | "constrain-to-interior-without-nearest-point"
+    | "angle-not-a-number"
     | "choice-input-label-position-ignored"
     | "choice-input-indices-count-mismatch"
     | "pretzel-indices-count-mismatch"
@@ -514,6 +515,7 @@ export type MessageKey =
     | "input-written-where-not-shown"
     | "list-in-brackets-empty"
     | "list-text-entry-holds-comma"
+    | "math-input-entered-list"
     | "list-reference-joins-entry"
     | "extend-attribute-changes-content"
     | "extend-children-change-content"
@@ -672,6 +674,7 @@ export type MessageKey =
     | "update-value-type-disagrees-with-target"
     | "update-value-targets-of-several-types"
     | "award-content-type-mix"
+    | "award-list-compared-with-one-value"
     | "award-content-several-inputs"
     | "award-content-for-answer-input"
     | "answer-label-not-on-input"
@@ -1068,6 +1071,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attract-to-without-nearest-point",
     "constrain-to-without-nearest-point",
     "constrain-to-interior-without-nearest-point",
+    "angle-not-a-number",
     "choice-input-label-position-ignored",
     "choice-input-indices-count-mismatch",
     "pretzel-indices-count-mismatch",
@@ -1262,6 +1266,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "input-written-where-not-shown",
     "list-in-brackets-empty",
     "list-text-entry-holds-comma",
+    "math-input-entered-list",
     "list-reference-joins-entry",
     "extend-attribute-changes-content",
     "extend-children-change-content",
@@ -1420,6 +1425,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "update-value-type-disagrees-with-target",
     "update-value-targets-of-several-types",
     "award-content-type-mix",
+    "award-list-compared-with-one-value",
     "award-content-several-inputs",
     "award-content-for-answer-input",
     "answer-label-not-on-input",

@@ -624,7 +624,7 @@ describe("TextList tag tests @group3", async () => {
             doenetML: `
     <textList name="tl"><text>1</text> <text>abc</text><text>3x</text></textList>
 
-    <p>Text list as math: <math name="m">$tl</math></p>
+    <p>Text list as math: <math name="m">($tl)</math></p>
     <p>Text list as text: <text name="t">$tl</text></p>
 
     `,
@@ -634,7 +634,7 @@ describe("TextList tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
-        ).eqls(["list", 1, ["*", "a", "b", "c"], ["*", 3, "x"]]);
+        ).eqls(["tuple", 1, ["*", "a", "b", "c"], ["*", 3, "x"]]);
         expect(
             stateVariables[await resolvePathToNodeIdx("t")].stateValues.value,
         ).eq("1, abc, 3x");

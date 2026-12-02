@@ -291,10 +291,11 @@ describe("A list in brackets @group3", async () => {
         expect(emptyListInfos(reloaded.diagnostics, doenetML)).eqls([]);
     });
 
-    it("a list written in the math with no comma beside it gives nothing when empty", async () => {
-        // Not in brackets of its own: `5`, the empty sequence and `1` are
-        // the one coordinate, as `point.test.ts` "sugar coords with
-        // defining gap" has it for a point.
+    it("a list written in the math beside other values is a mismatch, also in brackets", async () => {
+        // Not an item of the brackets: `5`, the empty sequence and `1` are
+        // multiplied, so the sequence is a list outside brackets, a type
+        // mismatch for every count (D81 item 5, PR F decisions): a blank with
+        // `doenet-w0203`, not left out.
         const { core, resolvePathToNodeIdx, diagnostics } = await load(`
     <math name="m">(<math>5</math><sequence length="0" /><math>1</math>, 4)</math>
     `);
@@ -302,10 +303,13 @@ describe("A list in brackets @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
-        ).eqls(["tuple", ["*", 5, 1], 4]);
+        ).eqls(["tuple", ["*", 5, "＿", 1], 4]);
         expect(
             diagnostics.infos.filter((info) => info.code === "doenet-i0064"),
         ).eqls([]);
+        expect(diagnostics.warnings.map((warning) => warning.code)).eqls([
+            "doenet-w0203",
+        ]);
     });
 
     it("an empty list beside others and inside other operations", async () => {
@@ -363,7 +367,7 @@ describe("A list in brackets @group3", async () => {
     <point name="S">(1, $l, $e, 2)</point>
     <math name="Pm">$P</math>
     <math name="Px">$P.x</math>
-    <math name="Pxs">$P.xs</math>
+    <math name="Pxs">($P.xs)</math>
     <number name="Pn">$P.numDimensions</number>
     `,
         initialState?: any,
@@ -409,7 +413,9 @@ describe("A list in brackets @group3", async () => {
             S: [1, ...items, 2],
             Pm: P.length === 1 ? 7 : ["vector", ...P],
             Px: P[0],
-            Pxs: P.length === 1 ? 7 : ["list", ...P],
+            // a list in brackets is its items there (D82); a bare list in a
+            // math is a mismatch (D81 item 5)
+            Pxs: P.length === 1 ? 7 : ["tuple", ...P],
             Pn: P.length,
         };
     }
@@ -469,7 +475,7 @@ describe("A list in brackets @group3", async () => {
     <point name="S">(1, ${ref}, $e, 2)</point>
     <math name="Pm">$P</math>
     <math name="Px">$P.x</math>
-    <math name="Pxs">$P.xs</math>
+    <math name="Pxs">($P.xs)</math>
     <number name="Pn">$P.numDimensions</number>
     `;
             let loaded = await pointsAround("", doenetML);
@@ -512,7 +518,7 @@ describe("A list in brackets @group3", async () => {
       <point name="Q">($e, 7)</point>
       <point name="R">($s, 7)</point>
     </graph>
-    <math name="lm">$l</math>
+    <math name="lm">($l)</math>
     `);
         async function xs(name: string) {
             const stateVariables = await core.returnAllStateVariables(
@@ -540,7 +546,7 @@ describe("A list in brackets @group3", async () => {
             core,
         });
         expect(await xs("P")).eqls([3, 4, 7]);
-        expect(await lm()).eqls(["list", 3, 4]);
+        expect(await lm()).eqls(["tuple", 3, 4]);
 
         // the empty list takes nothing: the point is `(7)`
         await movePoint({
@@ -611,7 +617,7 @@ describe("A list in brackets @group3", async () => {
       <number name="M">$e + 1</number>
     </p>
     <group name="g2">
-      <math name="X">$e + x</math>
+      <math name="X">($e) + x</math>
       <mathInput name="mi" bindValueTo="$X" />
     </group>
     `;
@@ -632,7 +638,7 @@ describe("A list in brackets @group3", async () => {
         expect((await sv("cA")).value.tree).eq(7);
         expect((await sv("cP")).value.tree).eq(7);
         expect((await sv("s.A")).value.tree).eq(7);
-        // outside brackets, the blank an empty list is at top level
+        // outside brackets, a list is a mismatch, a blank (D81 item 5)
         for (const prefix of ["top.", "r2[1].", "s."]) {
             expect((await sv(`${prefix}N`)).value.tree, prefix).eqls([
                 "+",
@@ -641,7 +647,7 @@ describe("A list in brackets @group3", async () => {
             ]);
             expect((await sv(`${prefix}M`)).value, prefix).eqls(NaN);
         }
-        expect(emptyListInfos(diagnostics, doenetML)).eqls(["$e"]);
+        expect(emptyListInfos(diagnostics, doenetML)).eqls(["$e", "$e"]);
 
         // typing over `＿ + x` is refused there too, as at top level
         await updateMathInputValue({
@@ -659,7 +665,8 @@ describe("A list in brackets @group3", async () => {
         // In a copy (`$p`, `<math extend>` in a repeat), the written list is
         // the replacement of the `_copy` that copies the `<p>`, not a
         // reference: it is read as where it is written, beside other
-        // children or in brackets, and its info is at the list.
+        // children or in brackets, and its info is at the list. Outside
+        // brackets it is a mismatch, decided at load where it is written.
         const doenetML = `
     <mathList name="e" />
     <p name="p">
@@ -678,10 +685,12 @@ describe("A list in brackets @group3", async () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         const text = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues.text;
+        // a list outside brackets is a mismatch, a blank, for every count
+        // (D81 item 5, PR F decisions)
         const expected = {
-            A: "+1",
-            B: "x y",
-            C: "＿, 1, 2",
+            A: "＿ + 1",
+            B: "x ＿ y",
+            C: "＿, ＿",
             D: "7",
             E: "＿ + 1",
             F: "＿",
@@ -690,7 +699,7 @@ describe("A list in brackets @group3", async () => {
             expect(await text(`p.${name}`), name).eq(value);
             expect(await text(`p2.${name}`), `p2.${name}`).eq(value);
         }
-        expect(await text("r[1].A")).eq("+1");
+        expect(await text("r[1].A")).eq("＿ + 1");
         expect(emptyListInfos(diagnostics, doenetML)).eqls([
             `<sequence length="0" />`,
         ]);
@@ -741,7 +750,7 @@ describe("A list in brackets @group3", async () => {
     <mathInput name="bi" bindValueTo="$b" />
     <math name="c">($l, $m)</math>
     <mathInput name="ci" bindValueTo="$c" />
-    <math name="mm">$m</math>
+    <math name="mm">($m)</math>
     <math name="e">{$l}</math>
     <mathInput name="ei" bindValueTo="$e" />
     <math name="w">(<sequence length="0" />, $l, x)</math>
@@ -771,7 +780,7 @@ describe("A list in brackets @group3", async () => {
 
         await type("ci", "(c, d)");
         expect(await tree("c")).eqls(["tuple", "c", "d"]);
-        expect(await tree("mm")).eqls(["list", "c", "d"]);
+        expect(await tree("mm")).eqls(["tuple", "c", "d"]);
 
         // three items for the two shown: refused, the input snaps back
         await type("ci", "(e, f, g)");

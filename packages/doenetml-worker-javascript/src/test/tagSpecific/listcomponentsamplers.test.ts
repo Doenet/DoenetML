@@ -43,7 +43,7 @@ describe("Samplers and sequences as list components @group4", async () => {
     <p name="pn">$n</p>
     <p name="pm">$m</p>
     <p name="pl">$l</p>
-    <math name="mathN">$n</math>
+    <math name="mathN">($n)</math>
     <math name="mathM">$m + 1</math>
     <text name="textL">$l</text>
     <p name="sumN"><sum>$n</sum></p>
@@ -74,8 +74,10 @@ describe("Samplers and sequences as list components @group4", async () => {
             pn: "2, 3, 4, 5",
             pm: "x, x + y, x + 2 y",
             pl: "b, c, d",
-            mathN: "2, 3, 4, 5",
-            mathM: "(x, x + y, x + 2 y) + 1",
+            // in brackets, a list is its items (D82); outside them a type
+            // mismatch (D81 item 5)
+            mathN: "(2, 3, 4, 5)",
+            mathM: "＿ + 1",
             textL: "b, c, d",
             sumN: "14",
             countL: "3",

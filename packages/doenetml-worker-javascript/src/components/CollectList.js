@@ -76,6 +76,9 @@ function collectListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
+        // It takes no write as a whole (D85 item 3).
+        static listTakesWholeWrite = false;
+
         // Its `entryDisplaySettings` and `entryPresentation` are read from
         // what it collects, as a whole (below), and so are its `entryFixed`
         // and `entryFixLocation`, as a list of points holds them.

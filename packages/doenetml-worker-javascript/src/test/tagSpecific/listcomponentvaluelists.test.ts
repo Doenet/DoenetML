@@ -49,7 +49,7 @@ describe("Value lists as list components @group4", async () => {
     <p name="ptl">$tl</p>
     <p name="pbl">$bl</p>
     <p name="pil">$il</p>
-    <math name="mathNl">$nl</math>
+    <math name="mathNl">($nl)</math>
     <math name="mathMl">$ml + 1</math>
     <text name="textTl">$tl</text>
     <p name="sumNl"><sum>$nl</sum></p>
@@ -97,8 +97,10 @@ describe("Value lists as list components @group4", async () => {
             ptl: "a, b, c",
             pbl: "true, false, true",
             pil: "(1, 2), [3, 4]",
-            mathNl: "1, 2.5, 3",
-            mathMl: "(x, y + 1, (a, b)) + 1",
+            // in brackets, a list is its items (D82); outside them a type
+            // mismatch (D81 item 5)
+            mathNl: "(1, 2.5, 3)",
+            mathMl: "＿ + 1",
             textTl: "a, b, c",
             sumNl: "6.5",
             countTl: "3",
@@ -113,7 +115,10 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a list of one is a single value", async () => {
+    // A list of one is still many things (COLL-1): a single value in a text,
+    // a boolean, an attribute and an index, and in a math outside brackets a
+    // type mismatch, a blank (D81 item 5, PR F decisions of #2509).
+    it("a list of one is a single value, but not in a math", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <numberList name="one">7</numberList>
@@ -142,9 +147,9 @@ describe("Value lists as list components @group4", async () => {
                 "index",
             ]),
         ).eqls({
-            m: "2 * 7",
-            n: "8",
-            m2: "x²",
+            m: "2 ＿",
+            n: "NaN",
+            m2: "＿²",
             t: "hello there",
             b: "true",
             dd: "1.234568",

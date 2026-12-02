@@ -4,6 +4,18 @@
  */
 
 /**
+ * What stands for the one component it holds or shows (a `replacement`
+ * dependency's `throughOneShown`, D85 item 7): a `<group>` (COLL-3) and the one-shown-things (D72).
+ */
+export const ONE_SHOWN_WRAPPERS = [
+    "group",
+    "conditionalContent",
+    "case",
+    "select",
+    "option",
+];
+
+/**
  * The components a wrapper holds, as an author counts them (COLL-3): what
  * it made, but not what it withholds, blank text or a `<setup>` (also the
  * one a repeat adds for its names). Text that is not blank counts.
