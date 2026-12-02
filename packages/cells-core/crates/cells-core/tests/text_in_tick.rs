@@ -186,3 +186,29 @@ fn as_list_false_shows_no_separator() {
     assert_eq!(text(&doc, "a"), "a, b, z");
     assert_eq!(text(&doc, "b"), "abz");
 }
+
+/// An `<updateValue type="text">`'s new value of text and references is
+/// them joined in the tick (ADR 0053), as a label's text is; a literal is
+/// that text, and blank is the empty text.
+#[test]
+fn an_update_value_of_text_joins_its_new_value() {
+    let mut doc = load(
+        r#"<text name="hello"></text><text name="t">x</text>
+           <updateValue name="uv" target="$hello" newValue="$hello hello" type="text"/>
+           <updateValue name="bye" target="$t" newValue="bye" type="text"/>
+           <updateValue name="blank" target="$t" newValue="" type="text"/>"#,
+    )
+    .unwrap();
+    let press = |doc: &mut Document, name: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "trigger", &[]);
+    };
+    press(&mut doc, "uv");
+    press(&mut doc, "uv");
+    assert_eq!(text(&doc, "hello"), " hello hello");
+    press(&mut doc, "bye");
+    assert_eq!(text(&doc, "t"), "bye");
+    press(&mut doc, "blank");
+    assert_eq!(text(&doc, "t"), "");
+    assert_eq!(reference::check(&doc), None);
+}

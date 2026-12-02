@@ -4,7 +4,7 @@ a displacement and a tail: the head follows: cells 15 · essential 8 · constant
 a displacement and a head: the tail follows: cells 15 · essential 8 · constant 3 · instrs 1 · components 3
 a head and a tail: the displacement follows, and moves the head: cells 14 · essential 8 · constant 4 · instrs 2 · components 4
 a head alone: from the origin: cells 13 · essential 8 · constant 3 · instrs 2 · components 3
-the magnitude scales the vector from its tail: cells 17 · essential 8 · constant 4 · instrs 3 · components 4
+the magnitude scales the vector from its tail: cells 18 · essential 9 · constant 4 · instrs 3 · components 4
 points from points: a drag moves them: cells 14 · essential 8 · constant 4 · instrs 2 · components 5
 all three: the head is ignored: cells 15 · essential 8 · constant 3 · instrs 1 · components 3
 a copy that gives a tail shares the displacement: cells 21 · essential 10 · constant 3 · instrs 2 · components 4

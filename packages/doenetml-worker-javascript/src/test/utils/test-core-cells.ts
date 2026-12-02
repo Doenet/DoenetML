@@ -27,7 +27,10 @@ import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "../../CoreWo
 // path, as `test-core.ts` reads `doenetml/src/flags`: the worker's
 // package exports only its `dist/`.
 import { CellsTable, NONE } from "../../../../doenetml-worker/src/cells/table";
-import { resolveRendererAction } from "../../../../doenetml-worker/src/cells/actions";
+import {
+    resolveRendererAction,
+    withValueChanged,
+} from "../../../../doenetml-worker/src/cells/actions";
 import { CellsBridge } from "../../../../doenetml-worker/src/cells/bridge";
 import {
     LIST_LIKE,
@@ -1294,8 +1297,8 @@ const STATE: Record<string, Record<string, Reader>> = {
         hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     text: {
-        value: (_g, x) => x.cells.text(x.cell("value")!).trim(),
-        text: (_g, x) => x.cells.text(x.cell("value")!).trim(),
+        value: (_g, x) => x.cells.text(x.cell("value")!),
+        text: (_g, x) => x.cells.text(x.cell("value")!),
         hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     // `immediateValue` is the same cell as `value` in the cells core: a
@@ -1613,11 +1616,7 @@ const STATE: Record<string, Record<string, Reader>> = {
             return Number.isInteger(k) && k >= 1 ? [k] : [];
         },
         choiceOrder: (_g, x) => choiceOrderOf(x),
-        // The chosen choice's text (ADR 0077): the one value, or none.
-        selectedValues: (g, x) =>
-            g("selectedChoice") >= 1
-                ? [x.cells.text(x.cell("selectedValue")!)]
-                : [],
+        // The chosen choice's text (ADR 0077), or none.
         selectedValue: (g, x) =>
             g("selectedChoice") >= 1
                 ? x.cells.text(x.cell("selectedValue")!)
@@ -2388,6 +2387,99 @@ for (const type of ["booleanInput", "textInput", "mathInput", "slider"]) {
             inputShortDescription(x.cells.table, x.idx),
     };
 }
+// Whether a student changed an input (ADR 0094); typing commits in the
+// cells core, so its immediate value changed when its value did.
+for (const type of [
+    "booleanInput",
+    "textInput",
+    "mathInput",
+    "choiceInput",
+    "matrixInput",
+    "fractionInput",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        valueChanged: (g) => g("valueChanged") === 1,
+        immediateValueChanged: (g) => g("valueChanged") === 1,
+    };
+}
+/** The answer that reads input `c` (its child, or one its `forAnswer`
+ * names, ADR 0094), or null. */
+function answerReading(x: Ctx): number | null {
+    const t = x.cells.table;
+    const stack = [t.root()];
+    while (stack.length) {
+        const c = stack.pop()!;
+        if (
+            t.tag(c) === "answer" &&
+            Array.from(x.cells.core.answer_inputs(c) as Uint32Array).includes(
+                x.idx,
+            )
+        )
+            return c;
+        for (const ch of t.children(c))
+            if ("component" in ch) stack.push(ch.component);
+    }
+    return null;
+}
+/** What an input shows of the answer that reads it, as the current core
+ * passes it down: the answer's credit, whether it was just submitted, and
+ * whether it shows and colors correctness. */
+function inputAnswerReader(
+    read: (x: Ctx, answer: number) => unknown,
+    name: string,
+): Reader {
+    return (_g, x) => {
+        const a = answerReading(x);
+        if (a === null)
+            throw new CellsCoreGap(`\`${name}\` of an input no answer reads`);
+        return read(x, a);
+    };
+}
+const answerShowsCorrectness = (x: Ctx, a: number): boolean => {
+    for (let c: number | null = a; c !== null; c = x.cells.table.parent(c)) {
+        const v = attrFlag(x.cells, c, "showCorrectness");
+        if (v !== undefined) return v;
+    }
+    return !(attrFlag(x.cells, a, "handGraded") ?? false);
+};
+for (const type of [
+    "booleanInput",
+    "textInput",
+    "mathInput",
+    "choiceInput",
+    "matrixInput",
+    "fractionInput",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        creditAchieved: inputAnswerReader((x, a) => {
+            const c = x.cells.value(x.cells.propCells(a, "credit")[0]);
+            return Number.isNaN(c) ? 0 : c;
+        }, "creditAchieved"),
+        justSubmitted: inputAnswerReader(
+            (x, a) => justSubmitted.get(a) === responsesKey(x.cells, a),
+            "justSubmitted",
+        ),
+        showCorrectness: inputAnswerReader(
+            answerShowsCorrectness,
+            "showCorrectness",
+        ),
+        colorCorrectness: inputAnswerReader(
+            (x, a) =>
+                (attrFlag(x.cells, a, "colorCorrectness") ?? true) &&
+                answerShowsCorrectness(x, a),
+            "colorCorrectness",
+        ),
+    };
+}
+// A button's label, as the bridge shows it.
+for (const type of ["callAction", "updateValue", "triggerSet"]) {
+    STATE[type] = {
+        ...STATE[type],
+        label: (_g, x) => label(x.cells.table, x.idx),
+    };
+}
 
 /** State variables a type does not have, as the current core's does not:
  * a test asking whether one is there finds it is not. */
@@ -3112,6 +3204,15 @@ export async function createTestCoreCells({
                 table.reload();
                 return;
             }
+            // A student's write to an input marks it changed (ADR 0094),
+            // as the bridge sends it.
+            const inputRequest = (pairs: [number, number][]) => {
+                const e = withValueChanged(table, componentIdx, {
+                    kind: "request",
+                    pairs,
+                });
+                request(e.kind === "request" ? e.pairs : pairs);
+            };
             switch (actionName) {
                 case "movePoint":
                     // A point its `draggable` forbids to drag stays, as the
@@ -3267,7 +3368,7 @@ export async function createTestCoreCells({
                         // and its id requested on the value cell.
                         const text = rawValues.get(componentIdx) ?? "";
                         const cell = propCells(componentIdx, "value")[0];
-                        request([[cell, core.intern(text)]]);
+                        inputRequest([[cell, core.intern(text)]]);
                         return;
                     }
                     const latex = rawValues.get(componentIdx) ?? "";
@@ -3309,10 +3410,10 @@ export async function createTestCoreCells({
                                 handle = NaN;
                             }
                         }
-                        request([[expr, handle]]);
+                        inputRequest([[expr, handle]]);
                         return;
                     }
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "value")[0],
                             latexToNumber(latex),
@@ -3321,7 +3422,7 @@ export async function createTestCoreCells({
                     return;
                 }
                 case "updateBoolean":
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "value")[0],
                             args.boolean ? 1 : 0,
@@ -3330,7 +3431,7 @@ export async function createTestCoreCells({
                     return;
                 case "updateSelectedIndices":
                     // A place as shown (ADR 0053); none chooses none.
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "selectedIndex")[0],
                             Number(args.selectedIndices?.[0] ?? 0),

@@ -531,5 +531,29 @@ export function resolveRendererAction(
         table.cell(component, "anchorX") !== undefined
             ? moveAnchor
             : undefined);
-    return resolver ? resolver(table, component, args) : null;
+    if (!resolver) return null;
+    return withValueChanged(table, component, resolver(table, component, args));
+}
+
+/** A student's write to an input marks it changed (ADR 0094): the
+ * `valueChanged` of the input written, or of the input that owns the box
+ * written (a matrix input's, a fraction input's), is requested 1 along
+ * with the value. */
+export function withValueChanged(
+    table: CellsTable,
+    component: number,
+    effect: Effect,
+): Effect {
+    if (effect.kind !== "request") return effect;
+    for (
+        let c: number | null = component, up = 0;
+        c !== null && up < 3;
+        c = table.parent(c), up++
+    ) {
+        const cell = table.cell(c, "valueChanged");
+        if (cell !== undefined) {
+            return { kind: "request", pairs: [...effect.pairs, [cell, 1]] };
+        }
+    }
+    return effect;
 }

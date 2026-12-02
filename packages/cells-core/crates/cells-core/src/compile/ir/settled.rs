@@ -110,6 +110,10 @@ pub(in crate::compile) struct Settled {
     /// By (template, answer), the `response` outlining made for each input
     /// its whens read.
     pub(in crate::compile) answer_responses: HashMap<(TemplateId, ElemId), Vec<(InputKey, ElemId)>>,
+    /// By (template, answer), the inputs outside it that name it with
+    /// `forAnswer` (ADR 0094), in document order, each with a reference to
+    /// it from the answer: its inputs, a response each.
+    pub(in crate::compile) for_answer: HashMap<(TemplateId, ElemId), Vec<(InputKey, RefId)>>,
 }
 
 /// A recorded cross-element read: the reader, and the reference to what it

@@ -52,6 +52,38 @@ fn an_input_bound_to_a_symbolic_math_shows_and_writes_its_expression() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// Bound to a point, a value of two cells, the input's expression is the
+/// tuple of them (ADR 0089), and typing a tuple writes each coordinate; a
+/// `<math>` of math text alone is state its input writes (ADR 0018).
+#[test]
+fn an_input_bound_to_a_point_writes_its_coordinates() {
+    let mut doc = load(
+        r#"<point name="P">(1,2)</point>
+           <graph><circle name="c" center="(3,4)" radius="2"/></graph>
+           <mathInput name="mi" bindValueTo="$P"/>
+           <mathInput name="cc" bindValueTo="$c.center"/>
+           <math name="m">x+1</math>
+           <mathInput name="mm" bindValueTo="$m"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "mi"), "(1, 2)");
+    assert_eq!(text(&doc, "cc"), "(3, 4)");
+    type_into(&mut doc, "mi", "(5, 6)");
+    assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "y")), (5.0, 6.0));
+    assert_eq!(text(&doc, "mi"), "(5, 6)");
+    type_into(&mut doc, "cc", "(7, -8)");
+    assert_eq!(
+        (v(&doc, "c", "centerX"), v(&doc, "c", "centerY")),
+        (7.0, -8.0)
+    );
+    // Not a tuple of two: nothing changes.
+    type_into(&mut doc, "mi", "(1, 2, 3)");
+    assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "y")), (5.0, 6.0));
+    type_into(&mut doc, "mm", "y^2");
+    assert_eq!(text(&doc, "m"), "y^2");
+    assert_eq!(reference::check(&doc), None);
+}
+
 #[test]
 fn an_input_bound_to_a_number_stays_numeric() {
     let mut doc = load(

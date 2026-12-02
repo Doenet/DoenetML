@@ -1,4 +1,4 @@
-over boolean inputs, and a literal among them: cells 13 · essential 2 · constant 3 · instrs 8 · components 13
+over boolean inputs, and a literal among them: cells 15 · essential 4 · constant 3 · instrs 8 · components 13
 literals, whatever their case, and numbers true only at 1: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 of no operands, and of one or several implications: cells 6 · essential 0 · constant 6 · instrs 0 · components 8
 a missing operand makes the value missing: cells 8 · essential 0 · constant 6 · instrs 2 · components 5
