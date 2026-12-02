@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { entriesOrReplacements } from "../utils/list-entries";
 import { createTestCore } from "../utils/test-core";
-import { callAction } from "../utils/actions";
+import { callAction, updateValue } from "../utils/actions";
+import {
+    serializedComponentsReplacer,
+    serializedComponentsReviver,
+} from "@doenet/utils";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -638,4 +642,315 @@ describe("addChildren for non-graph parents @group4", () => {
             ).eq(1);
         },
     );
+});
+
+/**
+ * The saved `dynamicChildren` value of the one `<_dynamicChildren>` in a saved
+ * core state, found by its component type since its state id is internal.
+ */
+function savedDynamicChildren(coreState: string) {
+    const parsed = JSON.parse(coreState, serializedComponentsReviver);
+    const stateIds = Object.entries(parsed.__componentTypes)
+        .filter(([, type]) => type === "_dynamicChildren")
+        .map(([stateId]) => stateId);
+    expect(stateIds).toHaveLength(1);
+    return {
+        parsed,
+        stateId: stateIds[0],
+        value: parsed[stateIds[0]].dynamicChildren,
+    };
+}
+
+// Each `addChildren` used to save the added components in full, so a saved
+// state grew by the whole serialized group on every click, with no bound
+// (Doenet/DoenetML#2760).
+describe("saved state of children added by addChildren (#2760) @group4", () => {
+    const flipDoenetML = `
+    <number name="numFlips">0</number>
+    <number name="numHeads">0</number>
+    <number name="lastFlip">1</number>
+    <updateValue name="flip" target="$numFlips" newValue="$numFlips+1" />
+    <updateValue name="head" target="$numHeads" newValue="$numHeads+1" />
+    <graph name="fracGraph" />
+    <callAction name="record" actionName="addChildren" target="$fracGraph">
+      <number name="n" copyWithState="$numFlips" hide />
+      <number name="w" copyWithState="$numHeads" hide />
+      <number name="r" copyWithState="$lastFlip" hide />
+      <lineSegment fixed endpoints="($n-1, ($w-$r)/($n-1)) ($n, $w/$n)" />
+    </callAction>
+    `;
+
+    async function flipAndRecord({
+        core,
+        resolvePathToNodeIdx,
+        heads,
+    }: {
+        core: any;
+        resolvePathToNodeIdx: (name: string) => Promise<number>;
+        heads: boolean;
+    }) {
+        await updateValue({
+            componentIdx: await resolvePathToNodeIdx("flip"),
+            core,
+        });
+        if (heads) {
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("head"),
+                core,
+            });
+        }
+        await callAction({
+            componentIdx: await resolvePathToNodeIdx("record"),
+            core,
+        });
+    }
+
+    /** The values of the added `<number>`s, three per group, in order. */
+    async function addedNumbers(
+        core: any,
+        resolvePathToNodeIdx: (name: string) => Promise<number>,
+    ) {
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        return stateVariables[
+            await resolvePathToNodeIdx("fracGraph")
+        ].activeChildren
+            .map((child: any) => stateVariables[child.componentIdx])
+            .filter((child: any) => child.componentType === "number")
+            .map((child: any) => child.stateValues.value);
+    }
+
+    it("each added group costs a few bytes, and restores with the values it was added with", async () => {
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML: flipDoenetML,
+        });
+
+        await flipAndRecord({ core, resolvePathToNodeIdx, heads: true });
+        await core.saveImmediately();
+        const sizeAfterOne = JSON.stringify(
+            savedDynamicChildren(scoreState.state).value,
+            serializedComponentsReplacer,
+        ).length;
+
+        const heads = [
+            false,
+            true,
+            true,
+            false,
+            false,
+            true,
+            false,
+            true,
+            true,
+        ];
+        for (const h of heads) {
+            await flipAndRecord({ core, resolvePathToNodeIdx, heads: h });
+        }
+        await core.saveImmediately();
+        const { value } = savedDynamicChildren(scoreState.state);
+        const sizeAfterTen = JSON.stringify(
+            value,
+            serializedComponentsReplacer,
+        ).length;
+
+        // One copy of the callAction's children, however many groups.
+        expect(value.sources).toHaveLength(1);
+        expect(value.groups).eqls(Array(10).fill(0));
+        expect((sizeAfterTen - sizeAfterOne) / 9).toBeLessThan(10);
+
+        let numHeads = 0;
+        const expected: number[] = [];
+        for (const [i, h] of [true, ...heads].entries()) {
+            numHeads += h ? 1 : 0;
+            expected.push(i + 1, numHeads, 1);
+        }
+        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
+
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: flipDoenetML,
+            initialState: scoreState.state,
+        }));
+        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
+    });
+
+    it("a group of 100 components costs as little as a group of one", async () => {
+        const points = [...Array(100).keys()]
+            .map((i) => `<point>(${i}, $n)</point>`)
+            .join("");
+        const doenetML = `
+    <number name="numFlips">0</number>
+    <updateValue name="flip" target="$numFlips" newValue="$numFlips+1" />
+    <graph name="g" />
+    <callAction name="record" actionName="addChildren" target="$g">
+      <number name="n" copyWithState="$numFlips" hide />
+      ${points}
+    </callAction>
+    `;
+        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
+            {
+                doenetML,
+            },
+        );
+
+        async function click() {
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("flip"),
+                core,
+            });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("record"),
+                core,
+            });
+        }
+
+        await click();
+        await core.saveImmediately();
+        const sizeAfterOne = JSON.stringify(
+            savedDynamicChildren(scoreState.state).value,
+            serializedComponentsReplacer,
+        ).length;
+        for (let i = 0; i < 4; i++) {
+            await click();
+        }
+        await core.saveImmediately();
+        const sizeAfterFive = JSON.stringify(
+            savedDynamicChildren(scoreState.state).value,
+            serializedComponentsReplacer,
+        ).length;
+
+        expect((sizeAfterFive - sizeAfterOne) / 4).toBeLessThan(10);
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("g")].activeChildren,
+        ).toHaveLength(5 * 101);
+    });
+
+    it("stores each distinct source once, and deleting groups drops sources no group uses", async () => {
+        const doenetML = `
+    <graph name="g" />
+    <callAction name="addA" actionName="addChildren" target="$g">
+      <point>(1,2)</point>
+    </callAction>
+    <callAction name="addB" actionName="addChildren" target="$g">
+      <point>(3,4)</point><point>(5,6)</point>
+    </callAction>
+    <callAction name="del" actionName="deleteChildren" target="$g" number="2" />
+    `;
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+
+        async function points() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[
+                await resolvePathToNodeIdx("g")
+            ].activeChildren.map((child: any) =>
+                stateVariables[child.componentIdx].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            );
+        }
+
+        for (const name of ["addA", "addB", "addA", "addB"]) {
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        await core.saveImmediately();
+        let { value } = savedDynamicChildren(scoreState.state);
+        expect(value.sources).toHaveLength(2);
+        expect(value.groups).eqls([0, 1, 0, 1]);
+
+        // Deleting the last two groups and then the next leaves only a group
+        // made from `addA`, so `addB`'s children are no longer saved.
+        await callAction({
+            componentIdx: await resolvePathToNodeIdx("del"),
+            core,
+        });
+        await core.requestAction({
+            componentIdx: await resolvePathToNodeIdx("g"),
+            actionName: "deleteChildren",
+            args: { number: 1 },
+        });
+        expect(await points()).eqls([[1, 2]]);
+        await core.saveImmediately();
+        ({ value } = savedDynamicChildren(scoreState.state));
+        expect(value.sources).toHaveLength(1);
+        expect(value.groups).eqls([0]);
+
+        await callAction({
+            componentIdx: await resolvePathToNodeIdx("addB"),
+            core,
+        });
+        expect(await points()).eqls([
+            [1, 2],
+            [3, 4],
+            [5, 6],
+        ]);
+        await core.saveImmediately();
+
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        expect(await points()).eqls([
+            [1, 2],
+            [3, 4],
+            [5, 6],
+        ]);
+    });
+
+    it("restores a state saved in the earlier format, one serialized group per added group", async () => {
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML: flipDoenetML,
+        });
+        for (const heads of [true, false, true]) {
+            await flipAndRecord({ core, resolvePathToNodeIdx, heads });
+        }
+        const expected = [1, 1, 1, 2, 1, 1, 3, 2, 1];
+        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
+        await core.saveImmediately();
+
+        // Rewrite the saved value as the earlier format stored it.
+        const { parsed, stateId, value } = savedDynamicChildren(
+            scoreState.state,
+        );
+        parsed[stateId].dynamicChildren = value.groups.map((ind: number) => ({
+            type: "serialized",
+            componentType: "group",
+            componentIdx: 0,
+            attributes: {},
+            doenetAttributes: {},
+            state: {},
+            children: value.sources[ind],
+        }));
+        const legacyState = JSON.stringify(
+            parsed,
+            serializedComponentsReplacer,
+        );
+
+        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML: flipDoenetML,
+            initialState: legacyState,
+        }));
+        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
+
+        // A group added after the restore is saved in the new format, with
+        // the earlier groups folded into one source.
+        await flipAndRecord({ core, resolvePathToNodeIdx, heads: false });
+        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls([
+            ...expected,
+            4,
+            2,
+            1,
+        ]);
+        await core.saveImmediately();
+        const saved = savedDynamicChildren(scoreState.state).value;
+        expect(saved.sources).toHaveLength(1);
+        expect(saved.groups).eqls([0, 0, 0, 0]);
+    });
 });
