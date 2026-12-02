@@ -134,13 +134,13 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
   <point name="Q" x="1" y="3"><constrainToAngles>0, $a</constrainToAngles></point>
   <point name="R" x="1" y="3"><constrainToAngles><angle>0</angle><angle>pi/3</angle></constrainToAngles></point>
   <point name="S" x="1" y="3"><constrainToAngles><number>0</number><math>pi/3</math></constrainToAngles></point>
-  <point name="T" x="1" y="3"><constrainToAngles><math>0, pi/3</math></constrainToAngles></point>
+  <point name="T" x="1" y="3"><constrainToAngles><mathList>0, pi/3</mathList></constrainToAngles></point>
   <point name="U" x="1" y="3"><constrainToAngles><angle>0</angle><angle degrees="60"/></constrainToAngles></point>
 </graph>
 `,
         });
 
-        // a `<math>` that is a list is one angle per entry; an `<angle>` in
+        // a list is one angle per entry; an `<angle>` in
         // degrees is its radians
         for (const name of ["P", "Q", "R", "S", "T", "U"]) {
             const { x, y } = await getXY(core, resolvePathToNodeIdx, name);
@@ -156,14 +156,14 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         // spaces, so `$a $b` and `pi/4 3pi/4` are two angles, and a single
         // angle is written without spaces (`3pi/4`, `45deg`,
         // `$a+pi/4`); `3 pi / 4` is the angles 3, π and 4 (`/` is no
-        // number, dropped with `doenet-w0222`); a reference to a math that
-        // is a list is one angle per entry
+        // number, dropped with `doenet-w0222`); a reference to a list is
+        // one angle per entry (a `<math>` holding one would be `doenet-e0098`)
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <list name="l">0 pi</list>
 <math name="a">pi/3</math>
 <math name="b">pi/2</math>
-<math name="al">pi/4, pi/2</math>
+<mathList name="al">pi/4, pi/2</mathList>
 <graph>
   <point name="P"><constrainToAngles name="unspaced">3pi/4</constrainToAngles></point>
   <point name="Q"><attractToAngles name="degrees">45deg</attractToAngles></point>
@@ -188,7 +188,7 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
             ["list", [0, Math.PI]],
             ["refs", [Math.PI / 3, 0, Math.PI]],
             ["sum", [Math.PI / 3 + Math.PI / 4]],
-            // a reference to a math that is a list: one angle per entry
+            // a reference to a list: one angle per entry
             ["mathOfTwo", [Math.PI / 4, Math.PI / 2]],
             ["bySpaces", [Math.PI / 4, (3 * Math.PI) / 4]],
             ["byCommas", [0, Math.PI / 2, Math.PI]],
@@ -250,7 +250,7 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
 <math name="b">pi/2</math>
 <mathInput name="mi">t</mathInput>
 <math name="tm">$mi</math>
-<math name="al">pi/4, t</math>
+<mathList name="al">pi/4, t</mathList>
 <graph>
 ${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} name="${name}">${inner}</${tag}></point>`).join("\n")}
 </graph>

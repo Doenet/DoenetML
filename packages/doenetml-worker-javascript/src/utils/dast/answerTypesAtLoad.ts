@@ -1088,6 +1088,13 @@ export function decideAnswerTypesAtLoad({
                     ) {
                         continue;
                     }
+                    // the math the sugar makes of it holds the comma, which
+                    // this warning reports (one cause, one diagnostic:
+                    // `mathCommasAtLoad` leaves it)
+                    at.doenetAttributes = {
+                        ...at.doenetAttributes,
+                        listComparedWithOneValue: true,
+                    };
                     diagnostics.push({
                         ...codedDiagnostic({
                             type: "warning",

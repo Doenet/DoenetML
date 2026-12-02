@@ -583,10 +583,12 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
         expect(await d.text("r")).eq("2");
     });
 
-    it("from a math that is a vector, a list or an interval is missing with an info", async () => {
+    // (a `<math>` written `1,2` is `doenet-e0098` since a math is one value,
+    // D81; the tuple stands in for it)
+    it("from a math that is a vector, a tuple or an interval is missing with an info", async () => {
         const d = await load(`
 <math name="m1">⟨1,2⟩</math>
-<math name="m2">1,2</math>
+<math name="m2">(1,2)</math>
 <math name="m3">(1,2]</math>
 <angle name="a1" extend="$m1"/>
 <angle name="a2" extend="$m2"/>

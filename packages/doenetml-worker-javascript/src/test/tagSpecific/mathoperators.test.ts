@@ -3258,7 +3258,8 @@ describe("Math operator tests @group2", async () => {
             doenetML: `
       <p><math name="math1">{1,2,3,2,1}</math></p>
       <p><math name="math2">(1,2,3,2,1)</math></p>
-      <p><math name="math3">1,2,3,2,1</math></p>
+      <!-- a math holding a list is computed (a written one is doenet-e0098) -->
+      <p><convertSetToList name="math3">{1,2,3,1}</convertSetToList></p>
 
       <p><convertSetToList name="convertSetToList1">$math1</convertSetToList></p>
       <p><convertSetToList name="convertSetToList2">$math2</convertSetToList></p>
@@ -3284,7 +3285,7 @@ describe("Math operator tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("math3")].stateValues
                 .value.tree,
-        ).eqls(["list", 1, 2, 3, 2, 1]);
+        ).eqls(["list", 1, 2, 3]);
         expect(
             stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
                 .stateValues.value.tree,
@@ -3296,7 +3297,7 @@ describe("Math operator tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("convertSetToList3")]
                 .stateValues.value.tree,
-        ).eqls(["list", 1, 2, 3, 2, 1]);
+        ).eqls(["list", 1, 2, 3]);
         expect(
             stateVariables[await resolvePathToNodeIdx("r1")].stateValues.value
                 .tree,
@@ -3308,7 +3309,7 @@ describe("Math operator tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("r3")].stateValues.value
                 .tree,
-        ).eqls(["list", 1, 2, 3, 2, 1]);
+        ).eqls(["list", 1, 2, 3]);
         expect(
             stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
                 .stateValues.unordered,

@@ -266,7 +266,8 @@ describe("Value lists as list components @group4", async () => {
             doenetML: `
     <mathList name="outer">a <mathList>b c</mathList> d</mathList>
     <numberList name="outerN">1 <numberList>2 3</numberList> 4</numberList>
-    <math name="lm">1, 2, 3</math>
+    <!-- a math whose value is a list is computed (a written one is doenet-e0098) -->
+    <convertSetToList name="lm">{1, 2, 3}</convertSetToList>
     <mathList name="alone">$lm</mathList>
     <mathList name="with">$lm 4</mathList>
     <numberList name="aloneN">$lm</numberList>
@@ -276,7 +277,6 @@ describe("Value lists as list components @group4", async () => {
     <p name="pwith">$with</p>
     <p name="index">$outer[3] $outerN[3] $alone[1] $with[2]</p>
     <p name="counts"><count>$outer</count> <count>$alone</count> <count>$with</count> <count>$aloneN</count></p>
-    <mathInput name="mi" bindValueTo="$alone[1]" />
     <mathInput name="mi2" bindValueTo="$outer[2]" />
     `,
         });
@@ -310,11 +310,6 @@ describe("Value lists as list components @group4", async () => {
         ).eqls([NaN]);
 
         await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await updateMathInputValue({
             latex: "e",
             componentIdx: await resolvePathToNodeIdx("mi2"),
             core,
@@ -322,9 +317,9 @@ describe("Value lists as list components @group4", async () => {
         await check({
             pouter: "a, e, c, d",
             pouterN: "1, 2, 3, 4",
-            palone: "7",
-            pwith: "7, 4",
-            index: "c 3 7 4",
+            palone: "1, 2, 3",
+            pwith: "1, 2, 3, 4",
+            index: "c 3 1, 2, 3 4",
             counts: "4 1 2 1",
         });
     });

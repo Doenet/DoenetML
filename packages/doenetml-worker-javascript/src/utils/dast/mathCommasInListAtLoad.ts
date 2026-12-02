@@ -300,6 +300,15 @@ export function mathCommasAtLoad({
         host:
             { component: SerializedComponent; attribute?: string } | undefined,
     ) {
+        // a list compared with an answer's plain `<mathInput>` is reported
+        // already (`doenet-w0221`, `answerTypesAtLoad.ts`), and the math the
+        // award's sugar makes of it is what that compares
+        if (
+            afterSugar &&
+            component.doenetAttributes?.listComparedWithOneValue
+        ) {
+            return;
+        }
         if (
             component.componentType === "math" &&
             !(owner && owner.componentType === LIST_INPUT_TYPE) &&

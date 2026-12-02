@@ -797,9 +797,11 @@ describe("MathList tag tests @group3", async () => {
 
     // a math whose value is a list is one entry (option D)
     it("maxNumber, with a math whose value is a list as one entry", async () => {
+        // a math whose value is a list is computed: a written one would be
+        // `doenet-e0098` (D81)
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <math name="m">a,b,c,d,e</math>
+    <convertSetToList name="m">{a,b,c,d,e}</convertSetToList>
     <p name="p1"><mathList maxNumber="3" name="ml">
       $m x y z
     </mathList></p>

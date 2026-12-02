@@ -554,12 +554,14 @@ describe("A list placing an entry by the counts of the children before it @group
     // A math is one value, so a math whose value is a list (`2, 3`) is one
     // entry, never merged into several (option D), and a value written to
     // that entry goes to the math whole.
+    // (A written `<math>` can't hold a list, `doenet-e0098`, D81: a math
+    // whose value is a list is computed, here by an operator, which takes
+    // no write.)
     it("a math whose value is a list is one entry, among other children", async () => {
-        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
-            `<math name="m">2, 3</math>
+        const { texts, errors } = await textsOf(
+            `<convertSetToList name="m">{2, 3}</convertSetToList>
 <mathList name="l"><math>1</math>$m<math simplify>$l[1]+5</math></mathList>
-<p name="p">$l</p><p name="q">$l[3]</p><p name="r">$l[2]</p><p name="n">$l.numComponents</p>
-<mathInput name="mi" bindValueTo="$l[2]"/>`,
+<p name="p">$l</p><p name="q">$l[3]</p><p name="r">$l[2]</p><p name="n">$l.numComponents</p>`,
             ["p", "q", "r", "n"],
         );
         expect(errors).eqls([]);
@@ -569,17 +571,6 @@ describe("A list placing an entry by the counts of the children before it @group
             r: "2, 3",
             n: "3",
         });
-        await updateMathInputValue({
-            latex: "9",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await texts()).eqls({ p: "1, 9, 6", q: "6", r: "9", n: "3" });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
-                .tree,
-        ).eq(9);
     });
 
     // A math input given `1, 2` holds one value that is a list, which is one
