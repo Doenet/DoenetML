@@ -1001,16 +1001,12 @@ export default class AuthoredValueList extends ValueListComponent {
             definition: () => ({ setValue: { textPieceParseSettings: {} } }),
         };
 
-        // The value each piece of the list's text is parsed as.
-        stateVariableDefinitions.textPieceValues = {
+        // Each piece of the list's text, as written.
+        stateVariableDefinitions.textPieces = {
             returnDependencies: () => ({
                 stringChildren: {
                     dependencyType: "child",
                     childGroups: ["strings"],
-                },
-                settings: {
-                    dependencyType: "stateVariable",
-                    variableName: "textPieceParseSettings",
                 },
                 listSplitting: {
                     dependencyType: "stateVariable",
@@ -1026,7 +1022,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                const textPieceValues = [];
+                const textPieces = [];
                 const splittingOf = stringSplittings(
                     dependencyValues,
                     dependencyValues.stringChildren,
@@ -1035,20 +1031,39 @@ export default class AuthoredValueList extends ValueListComponent {
                     childInd,
                     text,
                 ] of dependencyValues.stringChildren.entries()) {
-                    for (const piece of listClass.splitTextIntoPieces(
-                        text,
-                        splittingOf(childInd),
-                    ) ?? []) {
-                        textPieceValues.push(
-                            listClass.parseTextPiece(
-                                piece,
-                                dependencyValues.settings,
-                            ),
-                        );
-                    }
+                    textPieces.push(
+                        ...(listClass.splitTextIntoPieces(
+                            text,
+                            splittingOf(childInd),
+                        ) ?? []),
+                    );
                 }
-                return { setValue: { textPieceValues } };
+                return { setValue: { textPieces } };
             },
+        };
+
+        // The value each piece of the list's text is parsed as.
+        stateVariableDefinitions.textPieceValues = {
+            returnDependencies: () => ({
+                textPieces: {
+                    dependencyType: "stateVariable",
+                    variableName: "textPieces",
+                },
+                settings: {
+                    dependencyType: "stateVariable",
+                    variableName: "textPieceParseSettings",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    textPieceValues: dependencyValues.textPieces.map((piece) =>
+                        listClass.parseTextPiece(
+                            piece,
+                            dependencyValues.settings,
+                        ),
+                    ),
+                },
+            }),
         };
 
         // Where a value written to each piece of text is kept: for a piece

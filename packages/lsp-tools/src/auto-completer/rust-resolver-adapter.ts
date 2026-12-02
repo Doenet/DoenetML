@@ -1,7 +1,14 @@
 import type { DastElement, DastNodes } from "@doenet/parser";
 import type { DoenetSourceObject } from "../doenet-source-object";
 import { isRepeatLikeElement } from "./repeat-elements";
-import { hasImplicitIndex } from "./select-family";
+import {
+    hasImplicitIndex,
+    hasImplicitSingleIndex,
+    isWrittenAsCopyOrExtend as isWrittenWithCopyAttribute,
+    SELECT_FAMILY_COUNT_ATTRIBUTE,
+} from "./select-family";
+import { findAttributeKey } from "./dast-attribute-utils";
+import { readBareReferencePath } from "./module-attributes";
 import {
     branchContainerKind,
     branchDeclarations,
@@ -371,6 +378,12 @@ export class RustResolverAdapter {
     readonly _dastElementToRustIndex: Map<DastElement, number> = new Map();
     _sourceRevision = 0;
     readonly _visibleDescendantNamesCache: Map<string, string[]> = new Map();
+    /**
+     * For each select-family element written with `copy`, `copyWithState`
+     * or `extend` and no count attribute, whether it picks one, as its
+     * source does (`copyPicksOne`), found when the source is synced.
+     */
+    readonly _copyPicksOne: Map<DastElement, boolean> = new Map();
     /** `getBranchSharedNames`'s result, for the source it was computed on. */
     _branchSharedNames: { source: string; names: string[] } | null = null;
 
@@ -476,6 +489,7 @@ export class RustResolverAdapter {
                 : null;
             this._buildMappings(flatDast, normalizedNodes);
             this._enabled = true;
+            await this._findCopyPicks();
         } catch (e) {
             console.warn("RustResolverAdapter: failed to sync source:", e);
             this._disableAdapterState();
@@ -496,6 +510,99 @@ export class RustResolverAdapter {
         this._enabled = false;
         this._rustIndexToDastElement.clear();
         this._dastElementToRustIndex.clear();
+        this._copyPicksOne.clear();
+    }
+
+    /**
+     * Whether `element`, a select-family element written with `copy`,
+     * `copyWithState` or `extend` and no count attribute, picks one, as its
+     * source does; `undefined` for any other element, or before a sync.
+     * Passed to the select-family rules (`CopyPicksOne`).
+     */
+    copyPicksOne(element: DastElement): boolean | undefined {
+        return this._copyPicksOne.get(element);
+    }
+
+    /**
+     * Fill `_copyPicksOne` for the source just synced, as the worker decides
+     * it at load (`copyPicksOne` in `namesAfterCollectionsAtLoad.ts`): a copy
+     * with no count attribute picks one when the bare reference it is written
+     * with names an element of the same tag that picks one, as written
+     * (`hasImplicitSingleIndex`) or, a copy in turn, as its source does. A
+     * reference that names nothing, or something else, picks none. Called
+     * from `_syncSource`, so it resolves with the core directly.
+     */
+    async _findCopyPicks(): Promise<void> {
+        this._copyPicksOne.clear();
+        const sources = new Map<DastElement, DastElement | null>();
+        for (const [element, origin] of this._dastElementToRustIndex) {
+            const countAttribute = SELECT_FAMILY_COUNT_ATTRIBUTE[element.name];
+            if (
+                !Object.prototype.hasOwnProperty.call(
+                    SELECT_FAMILY_COUNT_ATTRIBUTE,
+                    element.name,
+                ) ||
+                findAttributeKey(element, countAttribute) !== undefined ||
+                !isWrittenWithCopyAttribute(element)
+            ) {
+                continue;
+            }
+            const names =
+                readBareReferencePath(element, "copy") ??
+                readBareReferencePath(element, "copyWithState") ??
+                readBareReferencePath(element, "extend");
+            let source: DastElement | null = null;
+            if (names) {
+                try {
+                    const resolution = await this._core!.resolvePath({
+                        path: {
+                            path: names.map((name) => ({
+                                type: "flatPathPart" as const,
+                                name,
+                                index: [],
+                            })),
+                        },
+                        origin,
+                        skipParentSearch: false,
+                    });
+                    if (
+                        !resolution.unresolvedPath ||
+                        resolution.unresolvedPath.length === 0
+                    ) {
+                        source =
+                            this._rustIndexToDastElement.get(
+                                resolution.nodeIdx,
+                            ) ?? null;
+                    }
+                } catch {
+                    // names nothing: picks none
+                }
+            }
+            sources.set(element, source);
+        }
+        const picksOne = (
+            element: DastElement,
+            seen: Set<DastElement>,
+        ): boolean => {
+            const known = this._copyPicksOne.get(element);
+            if (known !== undefined) {
+                return known;
+            }
+            if (seen.has(element)) {
+                return false;
+            }
+            seen.add(element);
+            const source = sources.get(element);
+            if (!source || source.name !== element.name) {
+                return false;
+            }
+            return sources.has(source)
+                ? picksOne(source, seen)
+                : hasImplicitSingleIndex(source);
+        };
+        for (const element of sources.keys()) {
+            this._copyPicksOne.set(element, picksOne(element, new Set()));
+        }
     }
 
     /**
@@ -1144,7 +1251,10 @@ export class RustResolverAdapter {
             // that as if the pick were reached (an authored index, D72,
             // reaches into the pick instead: see below).
             const resolvedPartHasEffectiveIndex =
-                resolvedPartHasIndex || hasImplicitIndex(resolvedNode);
+                resolvedPartHasIndex ||
+                hasImplicitIndex(resolvedNode, (element) =>
+                    this.copyPicksOne(element),
+                );
 
             // When the resolved element takes an index, descendants
             // are only accessible via $name[n].member — suppress them
@@ -1407,7 +1517,10 @@ export class RustResolverAdapter {
             if (!pathNode) continue;
             const segmentHasIndex = pathPartHasIndex[pathPartIndex] ?? false;
             const segmentHasEffectiveIndex =
-                segmentHasIndex || hasImplicitIndex(pathNode);
+                segmentHasIndex ||
+                hasImplicitIndex(pathNode, (element) =>
+                    this.copyPicksOne(element),
+                );
             const takesIndex = this._componentTakesIndex(pathNode.name);
             if (
                 takesIndex &&

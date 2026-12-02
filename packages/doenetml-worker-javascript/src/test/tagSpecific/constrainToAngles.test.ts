@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
-import { movePoint } from "../utils/actions";
+import { movePoint, updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 
@@ -156,8 +156,8 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         // spaces, so `$a $b` and `pi/4 3pi/4` are two angles, and a single
         // angle is written without spaces (`3pi/4`, `45deg`,
         // `$a+pi/4`); `3 pi / 4` is the angles 3, π and 4 (`/` is no
-        // number); a reference to a math that is a list is one angle per
-        // entry
+        // number, dropped with `doenet-w0222`); a reference to a math that
+        // is a list is one angle per entry
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <list name="l">0 pi</list>
@@ -205,8 +205,103 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         expect(
             (core as any).core.diagnostics
                 .filter((d: any) => d.type !== "accessibility")
-                .map((d: any) => d.code),
-        ).eqls([]);
+                .map((d: any) => [d.code, d.position?.start.line]),
+            // `spaced`, line 16: `/`
+        ).eqls([["doenet-w0222", 16]]);
+    });
+
+    it("what is no angle is dropped with a warning naming it", async () => {
+        // An angle with no numerical value is dropped with `doenet-w0222`
+        // (decided on review of #2733): a piece of text (`/` of `3 pi /
+        // 4`, which is 3, π and 4, split by spaces), suggesting how to
+        // write one angle, and a value (a reference to a math `t`). Not
+        // for a blank already reported (`$l + 1`, `doenet-w0203`), nor
+        // for spellings that give only angles. Withdrawn once the value
+        // is a number.
+        const cases: [string, string, string[]][] = [
+            ["spaced", "3 pi / 4", ["text", "`/`"]],
+            ["degrees", "45 deg", ["text", "`deg`"]],
+            ["sum", "$a + pi/4", ["text", "`+`"]],
+            ["symbol", "t", ["text", "`t`"]],
+            ["commaSymbol", "pi/4, t", ["text", "`t`"]],
+            ["two", "pi/4 3 deg t", ["text", "`deg` and `t`"]],
+            ["refSymbol", "$tm", ["value", "`t`"]],
+            ["refSymbolSum", "$tm + 1, 0", ["value", "`t + 1`"]],
+            ["mathOfTwo", "$al", ["value", "`t`"]],
+            ["listOfSymbols", "$sl", ["value", "`a`"]],
+            ["mathChild", "<math>t</math>", ["value", "`t`"]],
+            ["textAndRef", "$tm deg", ["text", "`deg`", "value", "`t`"]],
+            ["unspaced", "3pi/4", []],
+            ["unspacedDegrees", "45deg", []],
+            ["unspacedSum", "$a+pi/4", []],
+            ["twoMaths", "$a $b", []],
+            ["listAndText", "$l, pi/4", []],
+            ["angle", "<angle>pi/4</angle>", []],
+            ["angleDegrees", "<angle>45 deg</angle>", []],
+            ["commaKeepsSpaces", "3 pi / 4, 0", []],
+            ["listOperand", "$l, $l + 1", []],
+        ];
+        for (const tag of ["constrainToAngles", "attractToAngles"]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<list name="l">0 pi</list>
+<list name="sl">a pi</list>
+<math name="a">pi/3</math>
+<math name="b">pi/2</math>
+<mathInput name="mi">t</mathInput>
+<math name="tm">$mi</math>
+<math name="al">pi/4, t</math>
+<graph>
+${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} name="${name}">${inner}</${tag}></point>`).join("\n")}
+</graph>
+`,
+            });
+            const warningsAt = (name: string) =>
+                (core as any).core.diagnostics
+                    .filter(
+                        (d: any) =>
+                            d.code === "doenet-w0222" &&
+                            d.position?.start.line ===
+                                cases.findIndex(([n]) => n === name) + 10,
+                    )
+                    .flatMap((d: any) => {
+                        expect(d.args.componentType).eq(tag);
+                        expect(d.type).eq("warning");
+                        return [
+                            d.args.reason,
+                            d.args.dropped.list.join(" and "),
+                        ];
+                    });
+            await core.returnAllStateVariables(false, true);
+            for (const [name, , expected] of cases) {
+                expect(warningsAt(name), `${tag} ${name}`).eqls(expected);
+            }
+            const spaced = (core as any).core.diagnostics.find(
+                (d: any) =>
+                    d.code === "doenet-w0222" && d.args.reason === "text",
+            );
+            expect(spaced.message).eq(
+                `\`/\` is not a number, so the \`<${tag}>\` ignores it. Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as \`3pi/4\` or \`45deg\`, separate angles with commas, or write an angle as an \`<angle>\` or a \`<math>\`.`,
+            );
+            // the referenced math becomes a number: its warnings are withdrawn
+            await updateMathInputValue({
+                latex: "\\pi/6",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const angles =
+                stateVariables[await resolvePathToNodeIdx("refSymbol")]
+                    .stateValues.angles;
+            expect(angles.length).eq(1);
+            expect(angles[0]).closeTo(Math.PI / 6, 1e-12);
+            expect(warningsAt("refSymbol"), tag).eqls([]);
+            expect(warningsAt("refSymbolSum"), tag).eqls([]);
+            expect(warningsAt("textAndRef"), tag).eqls(["text", "`deg`"]);
+        }
     });
 
     it("a list among other angles gives its items as angles", async () => {

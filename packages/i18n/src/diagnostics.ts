@@ -321,6 +321,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0219": "component-size-em-is-percentage",
     "doenet-w0220": "component-size-past-all-the-space",
     "doenet-w0221": "award-list-compared-with-one-value",
+    "doenet-w0222": "angle-not-a-number",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

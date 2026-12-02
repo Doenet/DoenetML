@@ -2,6 +2,7 @@ import ConstraintComponent from "./abstract/ConstraintComponent";
 import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
 import me from "math-expressions";
 import { findFiniteNumericalValue } from "../utils/math";
+import { codedDiagnostic } from "../utils/diagnostics";
 
 /**
  * Moves a 2D position to the nearest of a set of angles about a center,
@@ -75,6 +76,8 @@ export default class ConstrainToAngles extends ConstraintComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        const componentType = this.componentType;
+
         stateVariableDefinitions.angles = {
             returnDependencies: () => ({
                 angleChildren: {
@@ -85,14 +88,24 @@ export default class ConstrainToAngles extends ConstraintComponent {
                 angleListChildren: {
                     dependencyType: "child",
                     childGroups: ["angleLists"],
-                    variableNames: ["maths"],
+                    variableNames: ["maths", "entryStructure", "textPieces"],
                 },
             }),
             definition({ dependencyValues }) {
                 let angles = [];
+                // What has no numerical value, so is no angle and is
+                // dropped, with `doenet-w0222` (decided on review of
+                // #2733): pieces of text (the `/` of `3 pi / 4`, meant as
+                // `3pi/4`), and values (a reference to a math `t`). Not an
+                // empty piece (`pi/4,,pi/2`). A value with a blank
+                // in it is not named: it was reported where the blank came
+                // from (a list as an operand, `doenet-w0203`), or is a
+                // reference to nothing.
+                const droppedText = [];
+                const droppedValues = [];
                 // a math that is a list (`0, pi/2`) is one angle per entry; a
                 // number, or an angle's radians, is one angle
-                const addAnglesOf = (value) => {
+                const addAnglesOf = (value, { text } = {}) => {
                     let tree = value?.tree;
                     let operands =
                         Array.isArray(tree) && tree[0] === "list"
@@ -102,6 +115,15 @@ export default class ConstrainToAngles extends ConstraintComponent {
                         let angle = findFiniteNumericalValue(operand);
                         if (Number.isFinite(angle)) {
                             angles.push(angle);
+                        } else if (text !== undefined) {
+                            if (text.trim() !== "") {
+                                droppedText.push(text.trim());
+                            }
+                        } else if (
+                            operand instanceof me.class &&
+                            !containsBlank(operand.tree)
+                        ) {
+                            droppedValues.push(operand.toString());
                         }
                     }
                 };
@@ -110,14 +132,47 @@ export default class ConstrainToAngles extends ConstraintComponent {
                 // for a math that is a list (`$a` of `<math
                 // name="a">0, pi/2</math>`)
                 for (let child of dependencyValues.angleListChildren) {
-                    for (let value of child.stateValues.maths) {
-                        addAnglesOf(value);
-                    }
+                    const { maths, entryStructure, textPieces } =
+                        child.stateValues;
+                    maths.forEach((value, ind) => {
+                        const pieceInd = entryStructure?.[ind]?.pieceInd;
+                        addAnglesOf(value, {
+                            text:
+                                pieceInd === undefined
+                                    ? undefined
+                                    : textPieces?.[pieceInd],
+                        });
+                    });
                 }
                 for (let child of dependencyValues.angleChildren) {
                     addAnglesOf(child.stateValues.value);
                 }
-                return { setValue: { angles } };
+
+                // decided again each time, so withdrawn once every angle
+                // has a value (a referenced math changes)
+                const conditionDiagnostics = [];
+                for (const [reason, dropped] of [
+                    ["text", droppedText],
+                    ["value", droppedValues],
+                ]) {
+                    if (dropped.length > 0) {
+                        conditionDiagnostics.push(
+                            codedDiagnostic({
+                                type: "warning",
+                                code: "doenet-w0222",
+                                args: {
+                                    componentType,
+                                    reason,
+                                    dropped: {
+                                        list: dropped.map((x) => `\`${x}\``),
+                                        type: "conjunction",
+                                    },
+                                },
+                            }),
+                        );
+                    }
+                }
+                return { setValue: { angles }, conditionDiagnostics };
             },
         };
 
@@ -233,4 +288,9 @@ export function constrainToNearestAngle({
         constrained: true,
         variables: { x1: newX1, x2: newX2 },
     };
+}
+
+/** Whether the math tree `tree` has a blank (`＿`) in it. */
+function containsBlank(tree) {
+    return Array.isArray(tree) ? tree.some(containsBlank) : tree === "＿";
 }
