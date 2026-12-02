@@ -798,16 +798,6 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
         ) {
             return "D82: an empty composite in brackets is a blank";
         }
-        // D46 part 1: a `<list>` reads its items' types at load. A `<sort>`
-        // or `<shuffle>` isn't typed by `listTypesAtLoad`, so a text beside
-        // one is taken with no `e0076`. One load-time description (#2712
-        // item 2, PR E) would type it.
-        if (
-            row === "beside another type in a <list> (e0076)" &&
-            ["<sort>", "<shuffle>"].includes(source.label)
-        ) {
-            return "D46: a sort or shuffle is not typed at load";
-        }
         // COLL-2, D46.3: a list-valued property is a list: `numItems` is its
         // own, and a property after it names nothing with `w0200`. Today both
         // are `i0018` ("could not find prop"), and so is `$P.xs[1].text`, a
@@ -858,16 +848,6 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
             ["<collect>", "<sort>", "<shuffle>"].includes(source.label)
         ) {
             return "D77: a group from an entry of a composite";
-        }
-        // D46 part 1: a `<list>` reads its items' types at load. An index
-        // into a `<sort>` or `<shuffle>` of maths isn't typed, so the list is
-        // `w0213` (a list of maths by default). One load-time description of
-        // a collection (#2712 item 2, PR E) would type it.
-        if (
-            row === "flattened in a <list>" &&
-            ["<sort>", "<shuffle>"].includes(source.label)
-        ) {
-            return "D46: an index into a sort or shuffle is not typed at load";
         }
     }
     return null;
