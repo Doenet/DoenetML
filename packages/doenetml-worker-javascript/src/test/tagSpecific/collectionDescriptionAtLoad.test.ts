@@ -107,4 +107,25 @@ describe("one description of a collection at load @group4", () => {
         expect(errors[0].message).not.toContain("`3`");
         expect(errors[0].message).not.toContain("`type`");
     });
+
+    it("an index in a repeat's for is one of the items (COLL-5)", async () => {
+        // the value is a boolean, as for the whole `$sh`, not a blank math
+        const typed = await load(`
+<shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shuffle>
+<repeat name="r" for="$sh[2] $sh[1]" valueName="v"><p><list>$v</list></p></repeat>`);
+        expect(typed.diagnostics).toEqual([]);
+        expect(await typed.textOf("r[1].v")).toBe("true");
+
+        // beside a text, or with a `type` it isn't, it is the error the
+        // whole `$so` already is
+        for (const repeat of [
+            `<repeat for="$so[2] $t" valueName="v"><p>$v</p></repeat>`,
+            `<repeat type="text" for="$so[2]" valueName="v"><p>$v</p></repeat>`,
+        ]) {
+            const mixed = await load(`
+<text name="t">hi</text><sort name="so">3 1 2</sort>
+${repeat}`);
+            expect(mixed.diagnostics, repeat).toEqual(["doenet-e0081"]);
+        }
+    });
 });
