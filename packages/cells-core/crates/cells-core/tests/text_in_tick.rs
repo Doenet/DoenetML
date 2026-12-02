@@ -5,7 +5,7 @@
 mod common;
 use cells_core::Document;
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_error};
 use common::*;
 
 fn text(doc: &Document, name: &str) -> String {
@@ -104,20 +104,33 @@ fn a_sort_of_texts_is_alphabetical() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// COLL-4: a sort's items have one type, decided at load, a number and a
+/// math one (D44). Texts beside numbers and maths are `doenet-e0076`, no
+/// longer compared as text, as the current core's `compareExtractedValues`
+/// did.
 #[test]
-fn a_sort_of_texts_numbers_and_maths_compares_text() {
-    let doc = load(
+fn a_sort_of_texts_numbers_and_maths_is_a_type_mix() {
+    let (code, message) = load_error(
         r#"<p name="p"><sort>
              <text>b</text> <number>3</number> <math>5</math>
              <textList>1 z 15 orange</textList> <math>x</math> <number>222</number>
              <mathList>8 u</mathList> <numberList>99 765</numberList>
            </sort></p>"#,
+    );
+    assert_eq!(code, "doenet-e0076");
+    assert_eq!(
+        message,
+        "a <sort> of items of more than one type: text, number"
+    );
+    // The numbers and maths alone sort by value.
+    let doc = load(
+        r#"<p name="p"><sort>
+             <number>3</number> <math>5</math> <number>222</number>
+             <mathList>8 1/2</mathList> <numberList>99 765</numberList>
+           </sort></p>"#,
     )
     .unwrap();
-    assert_eq!(
-        text(&doc, "p"),
-        "1, 15, 222, 3, 5, 765, 8, 99, b, orange, u, x, z"
-    );
+    assert_eq!(text(&doc, "p"), "1/2, 3, 5, 8, 99, 222, 765");
     assert_eq!(reference::check(&doc), None);
 }
 

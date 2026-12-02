@@ -188,9 +188,15 @@ pub enum Error {
     /// 0076 §4): the chain.
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
-    /// A `<list>` whose items share no type (`doenet-e0076`).
-    #[error("a <list> of items of more than one type: {0}")]
-    ListKindsMix(String),
+    /// A `<list>`, `<sort>` or `<shuffle>` whose items share no type
+    /// (`doenet-e0076`, COLL-4).
+    #[error("a <{tag}> of items of more than one type: {kinds}")]
+    ListKindsMix {
+        /// The element's tag.
+        tag: String,
+        /// The types its items have, as named for an author.
+        kinds: String,
+    },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
     ListTypeUnknown(String),

@@ -234,15 +234,17 @@ mod tests {
     /// resolves every node on it to the cycle, and is reported once.
     #[test]
     fn a_chain_ends_at_a_type_and_a_cycle_is_named() {
-        // 1 -> 2 -> 3 (a number); 4 -> 5 -> 6 -> 4; 7 -> 5 (into the
+        // 1 -> 2 -> 3 (a type); 4 -> 5 -> 6 -> 4; 7 -> 5 (into the
         // cycle); 8 (no type).
+        // Any type does: the pass never reads it.
+        let some = ComponentType::ALL[0];
         let mut asked = Vec::new();
         let (out, cycles) = order(vec![1, 4, 7, 8, 2], |n: u32| {
             asked.push(n);
             match n {
                 1 => Edge::To(2),
                 2 => Edge::To(3),
-                3 => Edge::Leaf(Some(ComponentType::Number)),
+                3 => Edge::Leaf(Some(some)),
                 4 => Edge::To(5),
                 5 => Edge::To(6),
                 6 => Edge::To(4),
@@ -250,7 +252,7 @@ mod tests {
                 _ => Edge::Leaf(None),
             }
         });
-        let number = Resolved::Is(ComponentType::Number);
+        let number = Resolved::Is(some);
         assert_eq!(
             (out[&1].clone(), out[&2].clone(), out[&3].clone()),
             (number.clone(), number.clone(), number)

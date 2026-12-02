@@ -497,6 +497,52 @@ fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
     assert_eq!(warned(&doc, "cells-type-mix"), 2);
 }
 
+/// COLL-4: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
+/// load, a number and a math one (D44): a mix is `doenet-e0076`. Bare
+/// text beside components is read as their type; with `type` written, the
+/// pieces have that type and count.
+#[test]
+fn coll_4_a_sort_or_shuffle_takes_one_type() {
+    for (src, kinds) in [
+        (
+            r#"<sort><text>b</text><number>1</number></sort>"#,
+            "text, number",
+        ),
+        (
+            r#"<shuffle><text>b</text><boolean>true</boolean></shuffle>"#,
+            "text, boolean",
+        ),
+        (
+            r#"<number name="n">2</number><boolean name="b">true</boolean><sort>$n $b</sort>"#,
+            "number, boolean",
+        ),
+        (
+            r#"<point name="P">(1,2)</point><sort>$P <number>1</number></sort>"#,
+            "point, number",
+        ),
+        (
+            r#"<sort type="number">3 <text>b</text></sort>"#,
+            "number, text",
+        ),
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "doenet-e0076", "{src}");
+        assert!(message.ends_with(kinds), "{src}: {message}");
+    }
+    let doc = load(
+        r#"<number name="n">2</number><boolean name="b">true</boolean><math name="m">pi</math>
+           <p name="nm"><sort><number>4</number> $m 1</sort></p>
+           <p name="texts"><sort><text>b</text> a 1</sort></p>
+           <p name="maths"><sort>$n x 1</sort></p>
+           <p name="bools"><sort>$b false</sort></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "nm"), "1, π, 4");
+    assert_eq!(text(&doc, "texts"), "1, a, b");
+    assert_eq!(text(&doc, "maths"), "1, 2, x");
+    assert_eq!(text(&doc, "bools"), "false, true");
+}
+
 /// D58: a text ordered against a number can never hold: missing, with a
 /// warning of its own. `=` compares texts as before.
 #[test]
