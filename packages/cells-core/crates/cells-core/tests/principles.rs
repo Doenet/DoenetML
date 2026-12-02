@@ -320,19 +320,15 @@ fn val_5_a_lowered_math_shows_the_blank_in_its_expression() {
     assert_eq!(text(&doc, "c"), "1");
 }
 
-/// TYPE, VAL-3: a text read where a number or a boolean is wanted never
-/// reads its string id as the number; until the tick can convert text, it
-/// is refused.
+/// TYPE, VAL-3: a text read where a number is wanted never reads its
+/// string id as the number: it is the number the text writes, or missing
+/// (`ref_5_a_number_reads_a_text_as_math_does`).
 #[test]
 fn type_a_text_is_never_read_as_its_string_id() {
-    for src in [
-        r#"<text name="t">hi</text><number name="n">$t</number>"#,
-        r#"<text name="t">3</text><number name="n">$t</number>"#,
-    ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
-        assert!(message.contains("text value"), "{src}: {message}");
-    }
+    let doc = load(r#"<text name="t">hi</text><number name="n">$t</number>"#).unwrap();
+    assert!(missing(&doc, "n", "value"));
+    let doc = load(r#"<text name="t">3</text><number name="n">$t</number>"#).unwrap();
+    assert_eq!(v(&doc, "n", "value"), 3.0);
 }
 
 /// D36, TYPE: a tuple with a free symbol is a math, not a point whose
@@ -474,14 +470,55 @@ fn ref_5_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
     assert_eq!(warned(&doc, "cells-type-mix"), 6);
     for src in [
-        r#"<text name="t">7</text><numberList name="l">$t 4</numberList>"#,
-        r#"<numberList name="l"><text>7</text> 4</numberList>"#,
+        r#"<text name="t">7</text><mathList name="l">$t 4</mathList>"#,
         r#"<mathList name="l"><text>7</text> 4</mathList>"#,
     ] {
         let (code, message) = load_error(src);
         assert_eq!(code, "cells-unsupported", "{src}");
         assert!(message.contains("a text value"), "{src}: {message}");
     }
+}
+
+/// REF-5, D66 decision 6, D69: a number reads a text as the number it
+/// writes, as math reads text (`1/2` is 0.5, `pi` π, no JavaScript
+/// literal such as `1e3`), and a text that is no number as the missing
+/// value; in every form, and as the text changes.
+#[test]
+fn ref_5_a_number_reads_a_text_as_math_does() {
+    let mut doc = load(
+        r#"<text name="seven">7</text><text name="half">1/2</text><text name="pi">pi</text>
+           <text name="hello">hello</text><text name="lit">1e3</text><text name="blank"></text>
+           <number name="n7">$seven</number><number name="nhalf">$half</number>
+           <number name="npi">$pi</number><number name="nhello">$hello</number>
+           <number name="nlit">$lit</number><number name="nblank">$blank</number>
+           <integer name="i">$half</integer><number name="e" extend="$half"/>
+           <numberList name="l">$seven <text>2/4</text> $hello 1</numberList>
+           <textInput name="ti" prefill="3"/><number name="nti">$ti</number>
+           <number name="eti" extend="$ti"/>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "n7", "value"), 7.0);
+    assert_eq!(v(&doc, "nhalf", "value"), 0.5);
+    assert_close!(v(&doc, "npi", "value"), std::f64::consts::PI);
+    for name in ["nhello", "nlit", "nblank"] {
+        assert!(missing(&doc, name, "value"), "{name}");
+    }
+    assert_eq!(v(&doc, "i", "value"), 1.0);
+    assert_eq!(v(&doc, "e", "value"), 0.5);
+    assert_eq!(text(&doc, "l"), "7, 0.5, ＿, 1");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(v(&doc, "nti", "value"), 3.0);
+    let id = doc.intern("2/5");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(v(&doc, "nti", "value"), 0.4);
+    assert_eq!(v(&doc, "eti", "value"), 0.4);
+    let id = doc.intern("x");
+    set(&mut doc, "ti", "value", id);
+    assert!(missing(&doc, "nti", "value"));
 }
 
 /// D47 decision 4, D68: `hide` is true or false, so a number or a text
