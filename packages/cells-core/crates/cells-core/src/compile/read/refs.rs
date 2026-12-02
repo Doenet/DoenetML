@@ -335,7 +335,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// What `name` names of element `e` of template `t` when it names its
-    /// iterations' items ([`ComponentDef::items_named`], ADR 0091): all of
+    /// iterations' items ([`crate::components::ComponentDef::items_named`], ADR 0091): all of
     /// them (`vertices`, None), or the one numbered (`vertex2`, Some(2));
     /// nothing for a name its type has a prop of, or for a type with no
     /// such names.
