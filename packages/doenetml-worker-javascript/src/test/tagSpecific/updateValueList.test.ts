@@ -205,7 +205,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
             { type: "warning", code: "doenet-w0223" },
         ]);
         const advice =
-            'Give the new value 2 entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.';
+            'Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.';
         expect(loaded.messages("doenet-w0223")).eqls([
             `This \`<updateValue>\` can't set \`$refs\`: its entries come from \`$a\` and \`$b\`, so it can't change how many it has (2), and the new value has 3. ${advice}`,
             `This \`<updateValue>\` can't set \`$mix\`: its entries come from \`$a\`, so it can't change how many it has (2), and the new value has 1. ${advice}`,
@@ -307,6 +307,22 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(diagnostics()).eqls([{ type: "warning", code: "doenet-w0223" }]);
         expect(messages("doenet-w0223")).eqls([
             "This `<updateValue>` can't set `$m`: it holds at most 2 entries (`maxNumber`), and the new value has 3.",
+        ]);
+    });
+
+    it("the warning says entry, not entries, for one", async () => {
+        const { click, messages } = await load(`
+    <numberList name="m" maxNumber="1" />
+    <math name="a">1</math>
+    <list name="l">$a</list>
+    <updateValue name="two" target="$m" newValue="7 8" />
+    <updateValue name="lTwo" target="$l" newValue="7 8" />
+    `);
+        await click("two");
+        await click("lTwo");
+        expect(messages("doenet-w0223")).eqls([
+            "This `<updateValue>` can't set `$m`: it holds at most 1 entry (`maxNumber`), and the new value has 2.",
+            "This `<updateValue>` can't set `$l`: its entries come from `$a`, so it can't change how many it has (1), and the new value has 2. Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name=\"more\"/>`) and set that list.",
         ]);
     });
 

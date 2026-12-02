@@ -2856,8 +2856,11 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
         [count] { $sourcesCount ->
             [0] its entries come from elsewhere
            *[other] its entries come from { $sources }
-        }, so it can't change how many it has ({ $count }), and the new value has { $numEntries }. Give the new value { $count } entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.
-        [maxNumber] it holds at most { $maxNumber } entries (`maxNumber`), and the new value has { $numEntries }.
+        }, so it can't change how many it has ({ $count }), and the new value has { $numEntries }. Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.
+        [maxNumber] it holds at most { $maxNumber } { $maxNumber ->
+            [one] entry
+           *[other] entries
+        } (`maxNumber`), and the new value has { $numEntries }.
         [fixed] it is fixed.
        *[computed] its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.
     }
