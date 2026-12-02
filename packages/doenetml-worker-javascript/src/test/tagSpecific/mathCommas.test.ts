@@ -380,4 +380,23 @@ describe("A comma in an authored math @group3", async () => {
             expect(answer.stateValues.inputChildren.length, name).eq(1);
         }
     });
+
+    // A reference to a point or vector shown as the error is missing
+    // (DIAG-5): typed as a `<point>`, it would be one at the origin, drawn
+    // in a graph
+    it("a bare reference to a point or vector shown as the error shows nothing", async () => {
+        const { sv, codes } = await load(`
+<p><point name="P">1, 2</point> <vector name="v">1, 2</vector></p>
+<p name="q">$P</p>
+<graph name="g">$P $v</graph>
+`);
+        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+        expect((await sv("q")).stateValues.text).eq("＿");
+        const graph = await sv("g");
+        const children = graph.activeChildren.map(
+            (child: any) => child.componentType,
+        );
+        expect(children).not.toContain("point");
+        expect(children).not.toContain("vector");
+    });
 });

@@ -206,6 +206,13 @@ function writtenContent(
 }
 
 /**
+ * The types of tag that `mathCommasAtLoad` may make the error in its place
+ * whose copy of the error is a blank (＿): a bare reference to one is typed
+ * as a copy of it (`typeReferencesToTagsShownAsError`).
+ */
+const BLANK_WHEN_COPIED = new Set(["math", "number", "integer", "interval"]);
+
+/**
  * A math is one value (D81 item 1), so a top-level comma in any math the
  * author wrote is an error at load (`doenet-e0098`), decided from the text
  * (TYPE-1), not only in a list (above). Commas inside brackets (a tuple, an
@@ -328,7 +335,9 @@ export function mathCommasAtLoad({
                 : undefined);
         if (shown && showsChildError(shown.parent)) {
             const target = shown.component;
-            shownAsError.set(target.componentIdx, target.componentType);
+            if (BLANK_WHEN_COPIED.has(target.componentType)) {
+                shownAsError.set(target.componentIdx, target.componentType);
+            }
             const error = new DiagnosticError({
                 code: "doenet-e0098",
                 args: allArgs,
@@ -444,7 +453,10 @@ export function mathCommasAtLoad({
         }
     }
 
-    /** The type of each tag written made the error in its place. */
+    /**
+     * The type of each tag written made the error in its place, of a type
+     * whose copy of the error is a blank (`BLANK_WHEN_COPIED`).
+     */
     const shownAsError = new Map<number, string>();
 
     /**
@@ -454,7 +466,9 @@ export function mathCommasAtLoad({
      * shows (＿), the error being reported once, where it is written
      * (DIAG-5). So an answer reading it (`<answer>$m</answer>`, or a
      * `<select>` of options holding it) still gets its plain input rather
-     * than none.
+     * than none. Not a `<point>` or `<vector>`: a copy of the error would
+     * be one at the origin, drawn in a graph, so a reference to one stays
+     * missing (it shows nothing).
      */
     function typeReferencesToTagsShownAsError() {
         if (shownAsError.size === 0) {
