@@ -132,7 +132,7 @@ export default class ConstrainToAngles extends ConstraintComponent {
                 // empty piece (`pi/4,,pi/2`). A value with a blank
                 // in it is not named: it was reported where the blank came
                 // from (a list as an operand, `doenet-w0203`), or is a
-                // reference to nothing.
+                // reference to nothing or to an empty math.
                 const droppedText = [];
                 const droppedValues = [];
                 // a math that is a list (`0, pi/2`) is one angle per entry; a
