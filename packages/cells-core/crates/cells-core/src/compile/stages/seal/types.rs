@@ -971,10 +971,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                 }
                 Step::Iface(cid, id) => {
-                    let name = self.seal.names.text(*id);
+                    let name = self.seal.names.path_text(id);
                     let iface = &self.seal.choice_seals[cid.index()].iface;
                     let def = &self.seal.choices[cid.index()];
-                    match iface.get(name) {
+                    match iface.get(&name) {
                         Some((_, elems)) => Walk::Elems(
                             def.branches
                                 .iter()

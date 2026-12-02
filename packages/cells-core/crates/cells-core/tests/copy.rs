@@ -571,7 +571,9 @@ const GROUP_SNAPSHOT: &str = r#"<booleanInput name="show"><label>show</label></b
     <case condition="$show"><group name="h" COPY="$gr"/></case>
     <else><group name="h"><point name="P" x="0" y="0"/><point name="Q" x="0" y="0"/></group></else>
   </conditionalContent>
-</graph>"#;
+</graph>
+<number name="px">$cc.h.P.x</number>
+<number name="qx">$cc.h.Q.x</number>"#;
 
 /// A group copied into a case, from outside it (CPY-2's snapshot idiom):
 /// a copy with state shows the group as the reader left it when the case
@@ -589,15 +591,15 @@ fn a_group_copied_into_a_case_is_a_snapshot() {
         no_errors(&doc);
         move_point(&mut doc, "gr.P", 5.0, 5.0);
         set(&mut doc, "show", "value", 1.0);
-        assert_eq!(v(&doc, "cc.h.P", "x"), at_open, "{kind}");
-        assert_eq!(v(&doc, "cc.h.Q", "x"), at_open, "{kind}: Q reads its P");
+        assert_eq!(v(&doc, "px", "value"), at_open, "{kind}");
+        assert_eq!(v(&doc, "qx", "value"), at_open, "{kind}: Q reads its P");
         move_point(&mut doc, "gr.P", 7.0, 7.0);
-        assert_eq!(v(&doc, "cc.h.P", "x"), after_move, "{kind}");
-        assert_eq!(v(&doc, "cc.h.Q", "x"), after_move, "{kind}");
+        assert_eq!(v(&doc, "px", "value"), after_move, "{kind}");
+        assert_eq!(v(&doc, "qx", "value"), after_move, "{kind}");
         if kind != "extend" {
             // The copy's P moves its own Q, not the group's.
             move_point(&mut doc, "cc.h.P", -1.0, -1.0);
-            assert_eq!(v(&doc, "cc.h.Q", "x"), -1.0, "{kind}");
+            assert_eq!(v(&doc, "qx", "value"), -1.0, "{kind}");
             assert_eq!(
                 (v(&doc, "gr.P", "x"), v(&doc, "gr.Q", "x")),
                 (7.0, 7.0),
@@ -619,7 +621,7 @@ fn a_group_snapshot_survives_a_reload() {
     let mut again = load(&src).unwrap();
     again.restore_state(&saved).unwrap();
     assert_eq!(
-        (v(&again, "gr.P", "x"), v(&again, "cc.h.P", "x")),
+        (v(&again, "gr.P", "x"), v(&again, "px", "value")),
         (7.0, 5.0)
     );
 }

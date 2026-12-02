@@ -118,7 +118,7 @@ impl<'c> Builder<'c> {
                     other => other,
                 }
             }
-            Step::Iface(cid, u) => self.resolve_iface(*cid, *u, cur).0,
+            Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),
