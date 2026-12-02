@@ -1849,8 +1849,14 @@ export default class Copy extends CompositeComponent {
         // - A reference to part of the composite (`$r[1]`, `$s.t`) or to a
         //   property of it is not hidden by this, as an entry referenced on
         //   its own is not hidden by its list's `hide` (D29 rule 4).
-        // - A reference to such a copy (`$g2` of `<group extend="$g"
-        //   name="g2"/>` that made a `_copy`) carries the copy's.
+        // - A named reference of the composite's own type (`<group
+        //   name="g2" extend="$g"/>`) shadows the composite's `hide`, so
+        //   `$g2` reads `g2`'s `hide` here and is hidden too. A name does not
+        //   resolve to a `_copy` itself, so `$x2` of `<group name="x2"
+        //   extend="$s"/>` for a hidden `<select>` reads the created group's
+        //   `hide` (false), not the `_copy`'s `referentHide`, and is shown:
+        //   a known gap. The `_copy` case below is kept for safety; no
+        //   test reaches it.
         stateVariableDefinitions.referentHide = {
             stateVariablesDeterminingDependencies: [
                 "extendedComponent",
