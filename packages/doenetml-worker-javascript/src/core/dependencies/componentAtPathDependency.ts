@@ -143,9 +143,9 @@ export class ComponentAtPathDependency extends Dependency {
         );
         for (const idx of this.componentsAwaited ?? []) {
             // synchronous in effect: it only edits the update triggers
-            this.deleteUpdateTriggerForMissingComponent(idx).catch((err) => {
-                throw err;
-            });
+            this.deleteUpdateTriggerForMissingComponent(idx).catch((err) =>
+                console.error(err),
+            );
         }
     }
 }
