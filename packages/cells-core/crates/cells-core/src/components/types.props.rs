@@ -638,9 +638,8 @@ impl ComponentType {
             Intersection => &[],
             Sequence | NumberList | TextList | BooleanList | MathList | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
-            | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn => {
-                &[]
-            }
+            | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
+            | UntypedList => &[],
             SortIndices | BinCounts => &[],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],

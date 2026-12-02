@@ -1,6 +1,6 @@
 # A list over a math value is settled late, by its referent
 
-Status: proposed 2026-11-24. The user's decision for ADR 0041 step 5's
+Status: proposed 2026-11-24; superseded in part by D81 (`docs/list-plan.md`, step 2, 2026-12-02): a math and a math input are one entry of a list, so only a list over a prop holding several values (a function's extrema) is settled over it. The user's decision for ADR 0041 step 5's
 open item ("a list or an operator reading `$mi` as its entries"): a list
 whose content is one reference to a math value is settled once names
 resolve, by the referent's type: structural (repeat-like, ADR 0041 step
