@@ -278,7 +278,7 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(me::LatexToAstOptions::default());
+            let mut p = me::LatexToAst::new(latex_options());
             me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
@@ -976,15 +976,26 @@ fn parser() -> TextToAst {
 }
 
 /// The math text parser's options: the engine's, with DoenetML's applied
-/// functions.
+/// functions, and no scientific notation, as DoenetML's
+/// `parseScientificNotation` is off by default (`2E+3` is `2·E + 3`).
 pub(crate) fn text_options() -> TextToAstOptions {
     let mut opts = TextToAstOptions::default();
+    opts.parse_scientific_notation = false;
     for f in DOENET_APPLIED {
         if !opts.applied_function_symbols.iter().any(|g| g == f) {
             opts.applied_function_symbols.push(f.to_string());
         }
     }
     opts
+}
+
+/// The LaTeX parser's options: the engine's, with no scientific notation,
+/// as [`text_options`].
+pub(crate) fn latex_options() -> me::LatexToAstOptions {
+    me::LatexToAstOptions {
+        parse_scientific_notation: false,
+        ..Default::default()
+    }
 }
 
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
