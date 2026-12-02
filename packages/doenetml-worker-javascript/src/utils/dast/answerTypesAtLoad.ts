@@ -492,8 +492,11 @@ export function decideAnswerTypesAtLoad({
      *
      * Also a `<math>` written with a comma outside brackets
      * (`<math>1, 2</math>`): a math holding a list, which compared as a
-     * list before D81 (#2709 item 1 makes it an error, suggesting a
-     * `<list>`); a `<select>` of one whose every option is a list; and a
+     * list before D81. It is an error now (`doenet-e0098`, suggesting a
+     * `<list>`; `mathCommasInListAtLoad.ts`, which runs after this and
+     * makes the math a blank), and the answer is still a list answer, so
+     * the reader gets the input that takes what the author meant; a
+     * `<select>` of one whose every option is a list; and a
      * bare reference to anything that is one, or to a composite (a
      * `<group>`, a `<conditionalContent>`) that holds one, read as if
      * written in its place; so is a copy with nothing of its own

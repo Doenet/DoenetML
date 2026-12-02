@@ -346,9 +346,11 @@ export function mathCommasAtLoad({
      * would be on the tag written plainly.
      */
     function judgeCopyAttributes(copy: SerializedComponent) {
-        const created = literalText(
-            copy.attributes?._createComponentOfType as any,
-        );
+        const createdAttribute = copy.attributes?._createComponentOfType;
+        const created =
+            createdAttribute === undefined
+                ? undefined
+                : literalText(createdAttribute as any);
         const componentClass =
             created === undefined
                 ? undefined
