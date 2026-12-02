@@ -487,6 +487,69 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(diagnostics()).eqls([]);
     });
 
+    it("an index past the end of what the target has now changes nothing, and says so", async () => {
+        // ACT-2a: never silent. An info, since a list a reader can set
+        // (here, as a whole) can come to have the entry (DIAG-2).
+        const { text, click, diagnostics } = await load(`
+    <numberList name="scores"/>
+    <updateValue name="add" target="$scores" newValue="$scores 5" />
+    <updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1" />
+    <numberList name="two">1 2</numberList>
+    <updateValue name="third" target="$two[3]" newValue="7" />
+    <point name="P">(1, 2)</point>
+    <updateValue name="pz" target="$P.xs[3]" newValue="7" />
+    <p name="p">$scores</p>
+    <p name="ptwo">$two</p>
+    <p name="pP">$P</p>
+    `);
+        await click("first");
+        expect(await text("p")).eq("");
+        await click("third");
+        expect(await text("ptwo")).eq("1, 2");
+        await click("pz");
+        expect(await text("pP")).eq("(1, 2)");
+        expect(diagnostics()).eqls(
+            Array(3).fill({ type: "info", code: "doenet-w0043" }),
+        );
+
+        // once the entry is there, it is set
+        await click("add");
+        await click("first");
+        expect(await text("p")).eq("6");
+        expect(diagnostics().length).eq(3);
+    });
+
+    it("a refusal for a fixed that comes from a value is an info", async () => {
+        // DIAG-2: `fixed="$bi"` is decided by the input, not the DoenetML;
+        // the same written `fixed` is a warning (above)
+        const { click, diagnostics } = await load(`
+    <booleanInput name="bi" prefill="true" />
+    <numberList name="l1" fixed="$bi">1 2</numberList>
+    <math name="a">1</math>
+    <math name="b" fixed="$bi">2</math>
+    <list name="l2">$a $b</list>
+    <group fixed="$bi"><numberList name="l3">1 2</numberList></group>
+    <numberList name="inner" fixed="$bi">1 2</numberList>
+    <numberList name="l4">$inner</numberList>
+    <point name="Q" fixLocation="$bi">(1, 2)</point>
+    <pointList name="l5">(3, 4) $Q</pointList>
+    <numberList name="w" fixed>1 2</numberList>
+    <updateValue name="u1" target="$l1" newValue="5 6" />
+    <updateValue name="u2" target="$l2" newValue="5 6" />
+    <updateValue name="u3" target="$l3" newValue="5 6" />
+    <updateValue name="u4" target="$l4" newValue="5 6" />
+    <updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)" />
+    <updateValue name="uw" target="$w" newValue="5 6" />
+    `);
+        for (const name of ["u1", "u2", "u3", "u4", "u5", "uw"]) {
+            await click(name);
+        }
+        expect(diagnostics()).eqls([
+            ...Array(5).fill({ type: "info", code: "doenet-w0223" }),
+            { type: "warning", code: "doenet-w0223" },
+        ]);
+    });
+
     it("a bound mathInput list follows the update", async () => {
         const { text, sv, click, type, diagnostics } = await load(`
     <numberList name="myList" />

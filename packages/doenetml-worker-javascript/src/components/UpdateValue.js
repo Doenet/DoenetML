@@ -18,7 +18,12 @@ import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { suggestionArgs } from "../utils/dast/nameCase";
-import { levelFromSource } from "../utils/decidedByDoenetML";
+import {
+    canChange,
+    levelFromSource,
+    partsDecidedByDoenetML,
+    pathHasIndexThatCanChange,
+} from "../utils/decidedByDoenetML";
 import {
     compositeTargetsDependency,
     pathOfTarget,
@@ -782,6 +787,7 @@ export default class UpdateValue extends InlineComponent {
 
         let updateInstructions = [];
         const listRules = await this.stateValues.wholeListTargetRules;
+        const unresolvedPath = await this.stateValues.unresolvedPath;
 
         for (let target of targets) {
             if (!shownTargets.includes(target.componentIdx)) {
@@ -794,6 +800,7 @@ export default class UpdateValue extends InlineComponent {
                 // or refuses, saying why (ACT-2a: never silent)
                 value = Array.isArray(newValue) ? newValue : [newValue];
                 const refused = await this.wholeListRefusal({
+                    listIdx: target.componentIdx,
                     rule: listRules[target.componentIdx],
                     numEntries: value.length,
                 });
@@ -802,6 +809,17 @@ export default class UpdateValue extends InlineComponent {
                 }
             }
             if (stateVariable === undefined) {
+                continue;
+            }
+            if (
+                target.stateValues[stateVariable] === undefined &&
+                unresolvedPath?.length > 0
+            ) {
+                // an index past what the target has now (any entry of an
+                // empty list, `$l[3]` of a list of two, `$P.xs[3]` of a
+                // point in the plane): no entry to set (ACT-2a: never
+                // silent)
+                await this.reportIndexPastEnd(target);
                 continue;
             }
 
@@ -848,14 +866,19 @@ export default class UpdateValue extends InlineComponent {
      * when it does (`doenet-w0223`; ACT-2a: an update that can't be applied
      * is reported, never silent). It is a warning when the DoenetML decides
      * it: a fixed or computed list, or a count `newValue` gets from literal
-     * text. A count from references can change, so then it is an info
-     * (DIAG-2).
+     * text. A count from references can change, and so can `fixed` written
+     * from a value (`fixed="$bi"`), so then it is an info (DIAG-2).
      */
-    async wholeListRefusal({ rule, numEntries }) {
+    async wholeListRefusal({ listIdx, rule, numEntries }) {
         let args;
         let decided = true;
         if (rule === null || rule.takes === "none") {
             args = { reason: rule?.reason ?? "computed" };
+            if (FIXED_REASONS.has(args.reason)) {
+                // `fixed="$bi"`: fixed now, by a value (DIAG-2)
+                const ctx = this.coreFunctions.changeContext();
+                decided = !fixedCanChange(ctx.components[listIdx], ctx);
+            }
         } else if (rule.takes === "same" && numEntries !== rule.count) {
             args = {
                 reason: "count",
@@ -892,6 +915,37 @@ export default class UpdateValue extends InlineComponent {
             }),
         );
         return true;
+    }
+
+    /**
+     * Report that `target`, with an index in the path after it, has no entry
+     * there now (`doenet-w0043`; ACT-2a: an update that can't be applied is
+     * reported, never silent): any entry of an empty list, `$l[3]` of a list
+     * of two, `$P.xs[3]` of a point in the plane. Raised when the update
+     * runs, as `doenet-w0223` is. An info when the target or the index can
+     * change (DIAG-2): a reader's write counts (`canChange` through a
+     * reference), so any target a reader can write to (a list an
+     * `<updateValue>` sets as a whole, or this one's own target), or
+     * `$l[$i]` with `i` an input. A warning when neither can, as a fixed
+     * target.
+     */
+    async reportIndexPastEnd(target) {
+        const ctx = this.coreFunctions.changeContext();
+        const decided =
+            !canChange(ctx.components[target.componentIdx], ctx, true) &&
+            !pathHasIndexThatCanChange(
+                await this.stateValues.targetOriginalPath,
+                ctx,
+            );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0043",
+                args: { source: "updateValue" },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
     }
 
     async updateValueIfTriggerNewlyTrue({
@@ -950,4 +1004,62 @@ function isWholeList(target, unresolvedPath, componentInfoObjects) {
         componentInfoObjects.allComponentClasses[target.componentType]
             ?.listEntryComponentType !== undefined
     );
+}
+
+/** The reasons a list refuses a write because something is fixed. */
+const FIXED_REASONS = new Set(["fixed", "contentFixed", "entryFixed"]);
+
+/**
+ * Whether a `fixed` or `fixLocation` that can make `list` refuse a write as
+ * a whole (D85) can change (`fixed="$bi"`), so the refusal is decided by a
+ * value, not the DoenetML (DIAG-2). It reads the attributes a component
+ * takes them from (`contextAttribute.js`): its own, and those of what it sits
+ * in or stands for (its parent, the composite that made it, what it adapts,
+ * copies or references, the list it extends), in turn, for the list and for
+ * each component in it, whose entries come from them. It errs toward can
+ * change, as `readerWritable` does: any of them that can counts, whether or
+ * not it is the one that refuses.
+ */
+function fixedCanChange(list, ctx) {
+    const attributeNames = ["fixed", "fixLocation"];
+    const seen = new Set();
+    // what `component` takes `fixed` from, it included
+    function fixedFromCanChange(component) {
+        if (
+            typeof component !== "object" ||
+            component === null ||
+            seen.has(component.componentIdx)
+        ) {
+            return false;
+        }
+        seen.add(component.componentIdx);
+        if (!partsDecidedByDoenetML({ component, attributeNames, ctx })) {
+            return true;
+        }
+        return [
+            component.ancestors?.[0]?.componentIdx,
+            component.replacementOf?.componentIdx,
+            component.adaptedFrom?.componentIdx,
+            component.shadows?.componentIdx,
+            component.refResolution?.nodeIdx,
+            component.doenetAttributes?.extendsList,
+        ].some(
+            (idx) =>
+                typeof idx === "number" &&
+                fixedFromCanChange(ctx.components[idx]),
+        );
+    }
+    // the component, and the components in it
+    function inCanChange(component) {
+        if (typeof component !== "object" || component === null) {
+            return false;
+        }
+        return (
+            fixedFromCanChange(component) ||
+            (component.activeChildren ?? []).some(inCanChange) ||
+            (Array.isArray(component.replacements) &&
+                component.replacements.some(inCanChange))
+        );
+    }
+    return inCanChange(list);
 }
