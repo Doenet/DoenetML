@@ -243,6 +243,12 @@ type BranchDeclaration =
           branch: "case" | "else" | "option";
           ordinal: number;
           name: string;
+          /**
+           * When `name` is a property after collections of different tags
+           * (`collectionTags`), the name it is after and the tag that name
+           * has in the branch that lacks the property
+           */
+          propertyOf?: { holder: string; holderType: string };
       }
     | {
           status: "types";
@@ -254,6 +260,20 @@ type BranchDeclaration =
           types: string[];
           name: string;
           property?: boolean;
+          /**
+           * When every branch declares a collection whose item type is
+           * known, and those differ (the D74 amendment): the first item type
+           * and another, which the message names in place of the tags
+           */
+          itemTypes?: {
+              firstItemType: string;
+              secondItemType: string;
+              collectionTags: {
+                  tag: string;
+                  branch: "case" | "else" | "option";
+                  ordinal: number;
+              }[];
+          };
           /**
            * Whether the container is reached through an iteration or a copy
            * on the way (`branchNameOf`), whose types `decide` does not read
@@ -2820,9 +2840,23 @@ export function checkTypeChangesAtLoad({
                     declaration.itemType !== undefined &&
                     typeKey(declaration) === typeKey(knownDeclarations[0]),
             );
+        // Collections whose item types are each known and differ (a
+        // `<repeat>` of maths and one of texts) differ whatever their tags
+        // (the D74 amendment): the message names their item types.
+        const itemTypesDiffer =
+            knownDeclarations.length === declarations.length &&
+            knownDeclarations.length > 1 &&
+            knownDeclarations.every(
+                (declaration) => declaration.itemType !== undefined,
+            ) &&
+            knownDeclarations.some(
+                (declaration) =>
+                    declaration.itemType !== knownDeclarations[0].itemType,
+            );
         const differs = collectionsAlike
             ? undefined
-            : knownTypes.find((type) => type !== knownTypes[0]);
+            : (knownTypes.find((type) => type !== knownTypes[0]) ??
+              (itemTypesDiffer ? knownTypes[0] : undefined));
         const canBeAbsent =
             (kind === "case" && !parts.some(({ isElse }) => isElse)) ||
             parts.length === 0 ||
@@ -2833,6 +2867,30 @@ export function checkTypeChangesAtLoad({
             const named = names
                 .slice(0, property ? maxReach : names.length)
                 .filter((name) => name !== INDEX);
+            let ordinal = 0;
+            const itemTypes = itemTypesDiffer
+                ? {
+                      firstItemType: knownDeclarations[0].itemType!,
+                      secondItemType: knownDeclarations.find(
+                          (declaration) =>
+                              declaration.itemType !==
+                              knownDeclarations[0].itemType,
+                      )!.itemType!,
+                      // for a property after them, which is compared by
+                      // their tags (`branchNameOf`)
+                      collectionTags: declarations.map(({ type }, ind) => {
+                          const isElse = kind === "case" && parts[ind].isElse;
+                          if (!isElse) {
+                              ordinal++;
+                          }
+                          return {
+                              tag: type!,
+                              branch: isElse ? ("else" as const) : kind,
+                              ordinal: isElse ? 1 : ordinal,
+                          };
+                      }),
+                  }
+                : undefined;
             return {
                 status: "types",
                 container,
@@ -2842,6 +2900,7 @@ export function checkTypeChangesAtLoad({
                 types: [...new Set(knownTypes)],
                 name: named[named.length - 1],
                 ...(property && { property: true }),
+                ...(itemTypes && { itemTypes }),
                 canBeAbsent,
             };
         }
@@ -2910,7 +2969,12 @@ export function checkTypeChangesAtLoad({
         let node =
             referents.componentsByIdx.get(idx) ??
             referents.copiesByCreatedIdx.get(idx);
-        const copyName = node?.attributes?._createComponentName;
+        // The name of the branches found: the nearest copy's, passing
+        // copies with no name written that add nothing (`$s` of `<group
+        // name="g">$s</group>`), or, when every copy is such, the source's.
+        // `null` when the nearest copy that adds branches or `numToSelect`
+        // has no name.
+        let copyName: SerializedAttribute | null | undefined;
         // the children of each copy on the way, the nearest first
         const added: (SerializedComponent | string)[][] = [];
         let picks: [string, SerializedAttribute] | undefined;
@@ -2934,10 +2998,26 @@ export function checkTypeChangesAtLoad({
             ) {
                 return undefined;
             }
-            added.push(node.children ?? []);
-            picks ??= Object.entries(node.attributes ?? {}).find(
+            const ownPicks = Object.entries(node.attributes ?? {}).find(
                 ([name]) => name === "numToSelect",
             );
+            if (copyName === undefined) {
+                const ownName = node.attributes?._createComponentName;
+                // a name made up for it (`_group2`) is not one written
+                if (ownName && !literalText(ownName)?.startsWith("_")) {
+                    copyName = ownName;
+                } else if (
+                    ownPicks ||
+                    (node.children ?? []).some(
+                        (child) =>
+                            typeof child !== "string" || child.trim() !== "",
+                    )
+                ) {
+                    copyName = null;
+                }
+            }
+            added.push(node.children ?? []);
+            picks ??= ownPicks;
             node =
                 referents.componentsByIdx.get(ref.nodeIdx) ??
                 referents.copiesByCreatedIdx.get(ref.nodeIdx);
@@ -2951,7 +3031,11 @@ export function checkTypeChangesAtLoad({
             .filter(
                 (child) => typeof child !== "string" || child.trim() !== "",
             );
-        if (ownChildren.length > 0 || picks) {
+        // Reached through copies, it is named as the nearest named one
+        // (`copyName`), the name the reference was written with (`$s2[1]`
+        // of `<select name="s2" extend="$s"/>` is about `s2`), even when the
+        // copies add nothing.
+        if (added.length > 0) {
             const attributes = Object.fromEntries(
                 Object.entries(node.attributes ?? {}).filter(
                     ([name]) => !picks || name !== "numToSelect",
@@ -2963,7 +3047,7 @@ export function checkTypeChangesAtLoad({
             // named as the copy, whose branches these are
             if (copyName) {
                 attributes.name = copyName;
-            } else {
+            } else if (copyName === null) {
                 delete attributes.name;
             }
             node = {
@@ -3136,7 +3220,7 @@ export function checkTypeChangesAtLoad({
         }
         const namePath = path.slice(isIndexIntoPicks(path) ? 1 : 0);
         const names = namesOf(namePath);
-        const declared = branchDeclaration(
+        let declared: BranchDeclaration = branchDeclaration(
             container,
             names,
             new Set(),
@@ -3144,6 +3228,24 @@ export function checkTypeChangesAtLoad({
         );
         const followed = names.filter((name) => name !== INDEX).length;
         const property = namePath[followed]?.name;
+        if (
+            declared.status === "types" &&
+            declared.itemTypes &&
+            typeof property === "string" &&
+            property !== "" &&
+            (namePath[followed - 1]?.index ?? []).length === 0
+        ) {
+            // A property after collections of item types that differ is of
+            // each collection, not of its items (`$cc.x.numItems`): it is
+            // compared by their tags, below, as for collections of one item
+            // type. One after an index (`$cc.x[1].value`) is of an item,
+            // whose type differs (`doenet-e0094`, as for `$cc.x[1]`).
+            declared = {
+                status: "ok",
+                canBeAbsent: declared.canBeAbsent,
+                collectionTags: declared.itemTypes.collectionTags,
+            };
+        }
         if (
             declared.status === "ok" &&
             declared.collectionTags &&
@@ -3168,13 +3270,20 @@ export function checkTypeChangesAtLoad({
             );
             const lacking = has.indexOf(false);
             if (lacking >= 0 && has.includes(true)) {
-                const { branch, ordinal } = declared.collectionTags[lacking];
+                const { branch, ordinal, tag } =
+                    declared.collectionTags[lacking];
                 return {
                     status: "missing",
                     container,
                     branch,
                     ordinal,
                     name: property,
+                    propertyOf: {
+                        holder: names.filter((name) => name !== INDEX)[
+                            followed - 1
+                        ],
+                        holderType: tag,
+                    },
                 } as BranchDeclaration;
             }
         }
@@ -3310,6 +3419,15 @@ export function checkTypeChangesAtLoad({
                 code: "doenet-e0093",
                 args: {
                     name,
+                    // a property only some branches' tags have: the tag
+                    // that lacks it, not the branch, is what to change
+                    ...(declared.propertyOf
+                        ? {
+                              kind: "property",
+                              holder: declared.propertyOf.holder,
+                              holderType: declared.propertyOf.holderType,
+                          }
+                        : { kind: "name" }),
                     ...(place?.part
                         ? {
                               branch: place.part.branch,
@@ -3338,6 +3456,13 @@ export function checkTypeChangesAtLoad({
                 secondType: declared.secondType,
                 container,
                 hasName,
+                ...(declared.itemTypes
+                    ? {
+                          kind: "items",
+                          firstItemType: declared.itemTypes.firstItemType,
+                          secondItemType: declared.itemTypes.secondItemType,
+                      }
+                    : { kind: "tags" }),
             },
         };
     }
@@ -3704,6 +3829,9 @@ export function checkTypeChangesAtLoad({
             }
             if (
                 declared.status === "types" &&
+                // (of collections whose item types differ, `types` are the
+                // collections' tags, not what the tag is made from)
+                !declared.itemTypes &&
                 typesAs(new Set(declared.types), tagType(copy)).length === 1
             ) {
                 // A property (`$x.value`) of components that each already
@@ -6162,8 +6290,21 @@ export function checkTypeChangesAtLoad({
         sources,
         branches: {
             containerAt: (idx, indexed) => branchContainerAt(idx, indexed),
-            declares: (container, names, indexed) =>
-                branchDeclaration(container, names, new Set(), indexed).status,
+            declares: (container, names, indexed) => {
+                const declared = branchDeclaration(
+                    container,
+                    names,
+                    new Set(),
+                    indexed,
+                );
+                // Collections of item types that differ are each a
+                // collection: a property after them is of each, compared by
+                // their tags (`branchNameOf`), as for collections of one
+                // item type (the D74 amendment).
+                return declared.status === "types" && declared.itemTypes
+                    ? "ok"
+                    : declared.status;
+            },
             named: (container, names) => visibleNamed(container, names),
             parts: (container) => {
                 const kind = branchKind(container, true);

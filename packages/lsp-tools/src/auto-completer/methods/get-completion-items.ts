@@ -1187,7 +1187,17 @@ export async function getCompletionItems(
         // `determineVisibleNames` rather than collapsing it into
         // `resolvedPartHasIndex` so the shorthand offers descendants AND keeps
         // the composite's own properties (e.g. `$s.numToSelect`) accessible.
-        const implicitSingleIndex = hasImplicitIndex(resolvedNode);
+        // A select written with `copy` or `extend` and no `numToSelect`
+        // picks as many as its source, which the resolver adapter follows.
+        const adapter = this._rustResolverAdapter;
+        const copyPicksOne = (element: DastElement) =>
+            typeof adapter?.copyPicksOne === "function"
+                ? adapter.copyPicksOne(element)
+                : undefined;
+        const implicitSingleIndex = hasImplicitIndex(
+            resolvedNode,
+            copyPicksOne,
+        );
 
         // When the resolved element does NOT take an index but the user
         // wrote one (e.g. $sec[1].), the access is invalid — return nothing.
@@ -1211,7 +1221,10 @@ export async function getCompletionItems(
         // A one-shown-thing has no `numItems` (D72): `$s.numItems` of a
         // one-pick select names nothing, though its schema, shared with a
         // select of several, lists it.
-        if (!resolvedPartHasIndex && isOneShownThing(resolvedNode)) {
+        if (
+            !resolvedPartHasIndex &&
+            isOneShownThing(resolvedNode, copyPicksOne)
+        ) {
             hiddenMemberNames.add("numItems");
         }
         const filteredPropertyNames = propertyNames.filter(
