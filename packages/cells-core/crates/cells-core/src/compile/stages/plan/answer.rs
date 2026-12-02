@@ -137,7 +137,22 @@ impl<'a> Planning<'a> {
         let ports = answer::Props::PORTS;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
         let response_attr = d.attr(el, "response");
+        // Its `forAnswer` inputs (ADR 0094), a response each, first.
+        let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
+        for &(key, p) in self.rd.for_answer(t, e) {
+            let Some((_, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+                continue;
+            };
+            let r = self.outlined_response(t, e, key)?;
+            self.plan_response(t, r, p, input_type);
+            responses.push((key, r));
+        }
         let mut response = match (needs_input, response_attr, inputs.as_slice()) {
+            // An award with no `<when>` compares its first `forAnswer`
+            // input's response.
+            (true, None, []) if let Some(&(_, r)) = responses.first() => {
+                Source::alias(Arg::Elem(r, response::Props::PORTS.response))
+            }
             (true, Some(a), []) => self.rd.plan_value(
                 &mut self.ar,
                 t,
@@ -187,6 +202,15 @@ impl<'a> Planning<'a> {
             Source::sym_expr(id, Post::None)
         };
         let mut submitted = Source::Leaf(Leaf::GivenMath(None));
+        // Comparing a `forAnswer` input's response, it is that response,
+        // submitted copy and all: one response, not two.
+        if needs_input
+            && response_attr.is_none()
+            && inputs.is_empty()
+            && let Some(&(_, r)) = responses.first()
+        {
+            submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
+        }
         let weight = self.plan_weight(t, e, el)?;
 
         if forms.is_empty() {
@@ -204,7 +228,6 @@ impl<'a> Planning<'a> {
         }
 
         // Awards. Inputs the whens reference get a `response` child each.
-        let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
         for form in &forms {
             self.plan_award(t, e, el, form, &mut responses)?;
         }
@@ -587,10 +610,12 @@ impl<'a> Planning<'a> {
                         Some(p) => p,
                         None => self.rd.plan_ref(&mut self.ar, t, w, m)?,
                     };
+                    // With `forAnswer` inputs (ADR 0094), a reference is a
+                    // response only where outlining made one.
                     if let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p)
                         && !responses.iter().any(|(k, _)| *k == key)
+                        && let Some(r) = self.rd.answer_response(t, answer_e, key)
                     {
-                        let r = self.outlined_response(t, answer_e, key)?;
                         self.plan_response(t, r, p, input_type);
                         responses.push((key, r));
                     }

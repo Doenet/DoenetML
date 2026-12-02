@@ -2403,6 +2403,76 @@ for (const type of [
         immediateValueChanged: (g) => g("valueChanged") === 1,
     };
 }
+/** The answer that reads input `c` (its child, or one its `forAnswer`
+ * names, ADR 0094), or null. */
+function answerReading(x: Ctx): number | null {
+    const t = x.cells.table;
+    const stack = [t.root()];
+    while (stack.length) {
+        const c = stack.pop()!;
+        if (
+            t.tag(c) === "answer" &&
+            Array.from(x.cells.core.answer_inputs(c) as Uint32Array).includes(
+                x.idx,
+            )
+        )
+            return c;
+        for (const ch of t.children(c))
+            if ("component" in ch) stack.push(ch.component);
+    }
+    return null;
+}
+/** What an input shows of the answer that reads it, as the current core
+ * passes it down: the answer's credit, whether it was just submitted, and
+ * whether it shows and colors correctness. */
+function inputAnswerReader(
+    read: (x: Ctx, answer: number) => unknown,
+    name: string,
+): Reader {
+    return (_g, x) => {
+        const a = answerReading(x);
+        if (a === null)
+            throw new CellsCoreGap(`\`${name}\` of an input no answer reads`);
+        return read(x, a);
+    };
+}
+const answerShowsCorrectness = (x: Ctx, a: number): boolean => {
+    for (let c: number | null = a; c !== null; c = x.cells.table.parent(c)) {
+        const v = attrFlag(x.cells, c, "showCorrectness");
+        if (v !== undefined) return v;
+    }
+    return !(attrFlag(x.cells, a, "handGraded") ?? false);
+};
+for (const type of [
+    "booleanInput",
+    "textInput",
+    "mathInput",
+    "choiceInput",
+    "matrixInput",
+    "fractionInput",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        creditAchieved: inputAnswerReader((x, a) => {
+            const c = x.cells.value(x.cells.propCells(a, "credit")[0]);
+            return Number.isNaN(c) ? 0 : c;
+        }, "creditAchieved"),
+        justSubmitted: inputAnswerReader(
+            (x, a) => justSubmitted.get(a) === responsesKey(x.cells, a),
+            "justSubmitted",
+        ),
+        showCorrectness: inputAnswerReader(
+            answerShowsCorrectness,
+            "showCorrectness",
+        ),
+        colorCorrectness: inputAnswerReader(
+            (x, a) =>
+                (attrFlag(x.cells, a, "colorCorrectness") ?? true) &&
+                answerShowsCorrectness(x, a),
+            "colorCorrectness",
+        ),
+    };
+}
 // A button's label, as the bridge shows it.
 for (const type of ["callAction", "updateValue", "triggerSet"]) {
     STATE[type] = {
