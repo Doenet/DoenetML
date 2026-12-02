@@ -683,7 +683,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let entries: Vec<f64> = inputs[2..].iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.grid(size(v(0)), size(v(1)), &entries).to_value();
         }
-        SymKind::MatrixSize { cols } => {
+        SymKind::MatrixSize { cols, .. } => {
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = f64::from(if cols { c } else { r });
         }

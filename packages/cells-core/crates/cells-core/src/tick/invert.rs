@@ -491,12 +491,18 @@ impl RequestEngine<'_> {
                         SymKind::MatrixSize { .. }
                     ) =>
                 {
-                    let SymKind::MatrixSize { cols } = self.program.syms[s.index()].kind else {
+                    let SymKind::MatrixSize { cols, remembers } = self.program.syms[s.index()].kind
+                    else {
                         unreachable!("matched above")
                     };
                     let d = desired[0].unwrap();
-                    let input = self.program.operands_at(start, 1)[0];
-                    let cur = self.cells[input.index()];
+                    let inputs = self.program.operands_at(start, 1 + usize::from(remembers));
+                    let cur = self.cells[inputs[0].index()];
+                    // The largest grid it has had (ADR 0094), when it keeps one.
+                    let memory = remembers
+                        .then(|| self.cells[inputs[1].index()])
+                        .filter(|m| !m.is_nan())
+                        .map(Handle::from_value);
                     let engine = &mut *self.sym.engine;
                     let h = if cur.is_nan() {
                         engine.parse("").expect("the blank expression")
@@ -506,7 +512,14 @@ impl RequestEngine<'_> {
                     if d.is_finite() && d >= 0.0 && d.fract() == 0.0 {
                         let (r, c) = engine.matrix_size(h);
                         let (r, c) = if cols { (r, d as u32) } else { (d as u32, c) };
-                        produced.write(input, engine.resize_matrix(h, r, c).to_value());
+                        if remembers {
+                            let merged = engine.remember_grid(memory, h);
+                            let resized = engine.resize_matrix_from(h, r, c, Some(merged));
+                            produced.write(inputs[0], resized.to_value());
+                            produced.write(inputs[1], merged.to_value());
+                        } else {
+                            produced.write(inputs[0], engine.resize_matrix(h, r, c).to_value());
+                        }
                         true
                     } else {
                         false

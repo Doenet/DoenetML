@@ -315,46 +315,83 @@ impl Engine {
     /// for, a transposed one while one row is; anything else becomes a
     /// matrix, as the current core's matrix input resizes a bound value.
     pub fn resize_matrix(&mut self, h: Handle, rows: u32, cols: u32) -> Handle {
+        self.resize_matrix_from(h, rows, cols, None)
+    }
+
+    /// `h` made `rows` by `cols` as [`Engine::resize_matrix`] makes it, an
+    /// entry the resize adds taken from `memory` at its row and column
+    /// where it has one (a bound matrix input's largest grid, ADR 0094),
+    /// else blank.
+    pub fn resize_matrix_from(
+        &mut self,
+        h: Handle,
+        rows: u32,
+        cols: u32,
+        memory: Option<Handle>,
+    ) -> Handle {
         let e = self.exprs[h.index()].clone();
-        let resized = |xs: Vec<Expr>, n: u32| -> Vec<Expr> {
+        let memory = memory.map(|m| self.exprs[m.index()].clone());
+        let fill = |r: u32, c: u32| {
+            memory
+                .as_ref()
+                .and_then(|m| grid_entry(m, r, c))
+                .unwrap_or(Expr::Blank)
+        };
+        let resized = |xs: Vec<Expr>, n: u32, at: &dyn Fn(u32) -> Expr| -> Vec<Expr> {
             let mut xs = xs;
-            xs.resize(n as usize, Expr::Blank);
+            let have = xs.len() as u32;
+            xs.truncate(n as usize);
+            xs.extend((have..n).map(at));
             xs
         };
         let out = match e {
             Expr::Seq(kind, xs) if is_vector(kind) && cols == 1 => {
-                Expr::Seq(kind, resized(xs, rows))
+                Expr::Seq(kind, resized(xs, rows, &|r| fill(r, 0)))
             }
             Expr::Pow(base, t) if is_transpose(&base, &t) && rows == 1 => match *base {
-                Expr::Seq(kind, xs) => Expr::Pow(Box::new(Expr::Seq(kind, resized(xs, cols))), t),
+                Expr::Seq(kind, xs) => Expr::Pow(
+                    Box::new(Expr::Seq(kind, resized(xs, cols, &|c| fill(0, c)))),
+                    t,
+                ),
                 _ => unreachable!("a transpose of a vector"),
             },
             Expr::Prime(base)
                 if rows == 1 && matches!(&*base, Expr::Seq(k, _) if is_vector(*k)) =>
             {
                 match *base {
-                    Expr::Seq(kind, xs) => {
-                        Expr::Prime(Box::new(Expr::Seq(kind, resized(xs, cols))))
-                    }
+                    Expr::Seq(kind, xs) => Expr::Prime(Box::new(Expr::Seq(
+                        kind,
+                        resized(xs, cols, &|c| fill(0, c)),
+                    ))),
                     _ => unreachable!("a transpose of a vector"),
                 }
             }
             e => {
                 let old = e.clone();
                 let m = me::Mat::generate(rows, cols, |r, c| {
-                    match grid_of(&old) {
-                        Grid::Matrix(m) => m.get(r, c).cloned(),
-                        Grid::Column(xs) if c == 0 => xs.get(r as usize).cloned(),
-                        Grid::Row(xs) if r == 0 => xs.get(c as usize).cloned(),
-                        Grid::One(x) if r == 0 && c == 0 => Some(x.clone()),
-                        _ => None,
-                    }
-                    .unwrap_or(Expr::Blank)
+                    grid_entry(&old, r, c).unwrap_or_else(|| fill(r, c))
                 });
                 Expr::Matrix(m)
             }
         };
         self.push(out)
+    }
+
+    /// The largest grid a bound matrix input has had (ADR 0094): `h`
+    /// read as a grid ([`Engine::matrix_size`]) over `memory`, the grid
+    /// before, as large as both, each entry `h`'s where it has one, else
+    /// `memory`'s, else blank.
+    pub fn remember_grid(&mut self, memory: Option<Handle>, h: Handle) -> Handle {
+        let (r1, c1) = self.matrix_size(h);
+        let (r0, c0) = memory.map_or((0, 0), |m| self.matrix_size(m));
+        let now = self.exprs[h.index()].clone();
+        let before = memory.map(|m| self.exprs[m.index()].clone());
+        let m = me::Mat::generate(r0.max(r1), c0.max(c1), |r, c| {
+            grid_entry(&now, r, c)
+                .or_else(|| before.as_ref().and_then(|b| grid_entry(b, r, c)))
+                .unwrap_or(Expr::Blank)
+        });
+        self.push(Expr::Matrix(m))
     }
 
     /// The cell each entry of a matrix's template is, by row, when the
@@ -1223,6 +1260,18 @@ fn grid_of(e: &Expr) -> Grid<'_> {
             _ => Grid::One(e),
         },
         _ => Grid::One(e),
+    }
+}
+
+/// Entry (`r`, `c`), from 0, of `e` read as a grid ([`grid_of`]); none
+/// past its size.
+fn grid_entry(e: &Expr, r: u32, c: u32) -> Option<Expr> {
+    match grid_of(e) {
+        Grid::Matrix(m) => m.get(r, c).cloned(),
+        Grid::Column(xs) if c == 0 => xs.get(r as usize).cloned(),
+        Grid::Row(xs) if r == 0 => xs.get(c as usize).cloned(),
+        Grid::One(x) if r == 0 && c == 0 => Some(x.clone()),
+        _ => None,
     }
 }
 

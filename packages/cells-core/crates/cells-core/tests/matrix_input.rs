@@ -238,6 +238,32 @@ fn bound_to_math_text_a_resize_writes_it() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// Bound, a matrix input remembers its largest grid (ADR 0094): what a
+/// shrink cut off comes back when it grows again, as the current core's
+/// boxes keep what was typed into them.
+#[test]
+fn bound_it_remembers_its_largest_grid() {
+    let mut doc = load_unpruned(
+        r#"<mathInput name="m" prefill="(a,b)"/>
+           <matrixInput name="mi" bindValueTo="$m"/>"#,
+    )
+    .unwrap();
+    resize(&mut doc, "mi", "numRows", 3.0);
+    type_into(&mut doc, "mi", 2, 0, "q");
+    assert_eq!(text(&doc, "m", "expr"), "(a, b, q)");
+    resize(&mut doc, "mi", "numRows", 2.0);
+    assert_eq!(text(&doc, "m", "expr"), "(a, b)");
+    resize(&mut doc, "mi", "numColumns", 2.0);
+    assert_eq!(text(&doc, "m", "expr"), "[[a, ＿], [b, ＿]]");
+    type_into(&mut doc, "mi", 0, 1, "c");
+    resize(&mut doc, "mi", "numColumns", 1.0);
+    resize(&mut doc, "mi", "numRows", 3.0);
+    assert_eq!(text(&doc, "m", "expr"), "[[a], [b], [q]]");
+    resize(&mut doc, "mi", "numColumns", 2.0);
+    assert_eq!(text(&doc, "m", "expr"), "[[a, c], [b, ＿], [q, ＿]]");
+    assert_eq!(reference::check(&doc), None);
+}
+
 /// As an answer's input, its matrix is the response.
 #[test]
 fn as_an_answer_input() {

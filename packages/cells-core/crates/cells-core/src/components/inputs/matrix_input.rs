@@ -110,7 +110,7 @@ pub(crate) mod bound {
             defaultEntry: Written,
             format: Written,
         }
-        params { VALUE_CHANGED }
+        params { VALUE_CHANGED, MEMORY }
         children: None,
         planner: Plan(plan),
     }
@@ -125,8 +125,20 @@ pub(crate) mod bound {
         let id = ctx
             .operand_expr(&Source::reference(p))
             .expect("a reference has an expression");
-        let size = |cols| Wire::computed(OpSpec::Sym(SymKind::MatrixSize { cols }), vec![at.bound]);
         let mut wiring = ElemWiring::of(ctx.component_type());
+        // The largest grid it has had (ADR 0094): a student's state, which
+        // a resize fills the entries it adds from, as the current core's
+        // boxes keep what was typed into them.
+        let memory = wiring.hidden_wire(Wire::given_math(GivenId::Param(param::MEMORY), None));
+        let size = |cols| {
+            Wire::computed(
+                OpSpec::Sym(SymKind::MatrixSize {
+                    cols,
+                    remembers: true,
+                }),
+                vec![at.bound, memory],
+            )
+        };
         wiring.set_planned(Planned {
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),

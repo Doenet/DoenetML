@@ -243,10 +243,16 @@ pub enum SymKind {
     /// How many rows (or, with `cols`, columns) input 0 has, read as a
     /// matrix input reads a value: a matrix's, a tuple's or vector's as a
     /// column, a transposed one's as a row, else 1 by 1. Its inverse
-    /// writes input 0 resized ([`Engine::resize_matrix`](crate::sym::Engine::resize_matrix)).
+    /// writes input 0 resized ([`Engine::resize_matrix`](crate::sym::Engine::resize_matrix));
+    /// with `remembers`, input 1 is the largest grid the value has had
+    /// (a bound matrix input's, ADR 0094): an entry the resize adds is
+    /// its entry there, and the inverse writes it too, the value merged
+    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)).
     MatrixSize {
         /// Columns rather than rows.
         cols: bool,
+        /// Input 1 is the largest grid, which a resize fills from.
+        remembers: bool,
     },
     /// The numerator (or, with `den`, the denominator) of the value input
     /// 0 holds, as a bound `<fractionInput>`'s box shows it
@@ -587,6 +593,9 @@ impl SymKind {
                 ..
             } => 1,
             SymKind::Entry | SymKind::ListItem => 1,
+            SymKind::MatrixSize {
+                remembers: true, ..
+            } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } => u64::MAX,
@@ -829,7 +838,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
-            OpSpec::Sym(SymKind::MatrixSize { .. } | SymKind::FractionPart { .. }) => 1,
+            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
+            OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -1065,7 +1075,10 @@ mod arity {
             OpSpec::Sym(SymKind::MergeExtrema),
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
-            OpSpec::Sym(SymKind::MatrixSize { cols: true }),
+            OpSpec::Sym(SymKind::MatrixSize {
+                cols: true,
+                remembers: true,
+            }),
             OpSpec::Sym(SymKind::ListItem),
             OpSpec::Sym(SymKind::ListCount),
             OpSpec::Sym(SymKind::TextEquals {
