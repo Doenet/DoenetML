@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1 and 2 done (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1 and 2 done, step 3 begun (2026-12-02). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -66,8 +66,9 @@ Each step leaves the suite passing.
    Another letter case of a `type` is `doenet-w0197`. Every typed list
    counts with `numItems` too. A list's text with a comma outside
    brackets is split at those commas only (`x + 1, y` is two entries).
-   Not yet: `<tupleList>` and `<vectorList>` (no vector list in the core;
-   `type="vector"` is unsupported), `$P.xs` (no such prop in the core).
+   `<tupleList>` is a math list (a second tag of `<mathList>`). Not yet:
+   `<vectorList>` (no vector list in the core; `type="vector"` is
+   unsupported), `$P.xs` (no such prop in the core).
 2. **A math is one entry (D81, D46.9).** A math child or a reference to a
    math in a list is one entry: no merging, ADR 0063's over-a-math-value
    case retired (a list over a `<mathInput list>`'s value or a list prop
@@ -83,6 +84,10 @@ Each step leaves the suite passing.
 3. **The hints and the warnings:** `doenet-i0062` (words read as
    products), `doenet-i0063` (tuples in a graph), `doenet-w0212` (an `<li>`
    in a `<list>`), `doenet-w0213` (an untyped list the load can't read).
+   **Begun** (2026-12-02): the two hints (`list::hint`, given by
+   `settle_lists` for a `<list>` with no `type` written as text alone).
+   Open: `doenet-w0212` (an `<li>` in a `<list>` is boxed today, not left
+   out) and `doenet-w0213`.
 4. **Lists of objects and content** (D46 part 2, D83): a `<list>` of
    components with no typed list is a collection of them.
 5. **Writes (D85):** a list target set as a whole; another count only

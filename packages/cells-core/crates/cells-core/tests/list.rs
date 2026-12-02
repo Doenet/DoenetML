@@ -98,3 +98,32 @@ fn items_of_more_than_one_type_are_an_error() {
     let src = r#"<list name="l"><point>(1,2)</point><text>b</text></list>"#;
     assert!(codes(src).iter().any(|c| c == "doenet-e0076"));
 }
+
+/// A list of maths written as text alone that reads unlike it looks gets
+/// a hint, an info (D46 part 1, item 5).
+#[test]
+fn words_and_tuples_in_a_graph_get_a_hint() {
+    assert_eq!(
+        codes(r#"<list name="l">red, green, blue</list>"#),
+        ["doenet-i0062"]
+    );
+    assert!(codes(r#"<list name="l">x, y, z</list>"#).is_empty());
+    assert!(codes(r#"<list name="l" type="text">red green</list>"#).is_empty());
+    // (A graph with no description has an accessibility note too.)
+    assert!(
+        codes(r#"<graph><list name="l">(1,2) (3,4)</list></graph>"#)
+            .contains(&"doenet-i0063".to_string())
+    );
+    assert!(codes(r#"<list name="l">(1,2) (3,4)</list>"#).is_empty());
+}
+
+/// A `<tupleList>` is a math list (D46 part 1, item 11).
+#[test]
+fn a_tuple_list_is_a_math_list() {
+    let doc = load(r#"<p name="p"><tupleList name="l">(1,2) (3,4)</tupleList></p>"#).unwrap();
+    assert_eq!(
+        ty(r#"<tupleList name="l">(1,2)</tupleList>"#),
+        ComponentType::MathList
+    );
+    assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
+}

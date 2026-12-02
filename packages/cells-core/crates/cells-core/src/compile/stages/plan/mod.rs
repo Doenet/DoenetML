@@ -174,22 +174,26 @@ impl<'a> Planning<'a> {
             if dead {
                 continue;
             }
-            // A copy's `$ref` child is planned where its original sits,
-            // naming the clones of what it names in the copied part (ADR
-            // 0056).
-            let origin = self.clones.ref_child_origin(t, id).map(|(from, maps)| {
-                let owner = self.rd.ref_children(t)[from.index()].owner;
-                let maps: Vec<HashMap<ElemId, ElemId>> = maps.into_iter().cloned().collect();
-                (owner, remap::Remap::new(maps))
-            });
-            let owner = origin.as_ref().map_or(owner, |(o, _)| *o);
+            // A copy's `$ref` child, and one cloned from another
+            // template, is planned where its original sits, naming the
+            // clones of what it names in the copied part (ADR 0056) and
+            // reading the rest through the copy's path.
+            let origin = self
+                .clones
+                .ref_child_origin(t, id)
+                .map(|((ft, from), maps)| {
+                    let owner = self.rd.ref_children(ft)[from.index()].owner;
+                    let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
+                    (ft, owner, remap::Remap::new(*self.rd, maps, false))
+                });
+            let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
             let scope = match owner {
-                Some(e) => self.rd.child_scope(t, e),
+                Some(e) => self.rd.child_scope(pt, e),
                 None => ROOT_SCOPE,
             };
-            let planned = self.rd.plan_ref(&mut self.ar, t, scope, m);
+            let planned = self.rd.plan_ref(&mut self.ar, pt, scope, m);
             let planned = match origin {
-                Some((_, mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
+                Some((.., mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
                 None => planned,
             };
             let plan = match planned {
@@ -220,7 +224,7 @@ impl<'a> Planning<'a> {
             && row.copy.unlinked()
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
-            let maps = maps.into_iter().cloned().collect();
+            let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
             self.plan_unlinked_clone(t, e, w, maps);
             return;
         }

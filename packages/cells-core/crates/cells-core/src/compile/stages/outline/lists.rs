@@ -42,6 +42,7 @@ impl Outlining<'_> {
             let node = self.outlined(t).elems[e.index()].node;
             match results[k].take().expect("each list settled") {
                 Ok(s) => {
+                    self.list_hint(t, e);
                     if let Some(written) = s.unknown_type {
                         let error = Error::ListTypeUnknown(written);
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));
@@ -63,6 +64,64 @@ impl Outlining<'_> {
                     self.boxes
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
+            }
+        }
+    }
+
+    /// The hint for `<list>` `e` of template `t`, an info, where it has no
+    /// `type` and its content is text alone ([`list::hint`]): words that
+    /// math reads as products, or tuples in a graph, which draws none.
+    fn list_hint(&mut self, t: TemplateId, e: ElemId) {
+        use crate::components::values::list::{self, Hint};
+        let d = self.dast;
+        let node = self.outlined(t).elems[e.index()].node;
+        if d.attr_peek(node, "type").is_some() || d.attr_peek(node, "extend").is_some() {
+            return;
+        }
+        let mut text = String::new();
+        for &c in d.children(node) {
+            if d.kind(c) != NodeKind::Text {
+                return;
+            }
+            text.push_str(d.str(c));
+        }
+        match list::hint(&text) {
+            Some(Hint::Words(w)) => self.ar.warn(
+                node,
+                "doenet-i0062",
+                &format!(
+                    "`{w}` in a list of maths is a product of letters: for words, write `type=\"text\"`"
+                ),
+            ),
+            Some(Hint::Tuples(p)) if self.under_graph(t, e) => self.ar.warn(
+                node,
+                "doenet-i0063",
+                &format!(
+                    "a list of maths such as `{p}` draws nothing in a graph: for points, write `type=\"point\"`"
+                ),
+            ),
+            _ => return,
+        };
+    }
+
+    /// Whether a graph is above element `e` of template `t`, in its
+    /// template or above it.
+    fn under_graph(&self, mut t: TemplateId, mut e: ElemId) -> bool {
+        loop {
+            let up = self.outlined(t).elems[e.index()].name_scope;
+            if up != ROOT_SCOPE {
+                e = up;
+            } else if let Some((pt, pe)) = self.outlined(t).parent {
+                (t, e) = (pt, pe);
+            } else {
+                return false;
+            }
+            if self.outlined(t).elems[e.index()]
+                .component_type
+                .graph_bounds()
+                .is_some()
+            {
+                return true;
             }
         }
     }
