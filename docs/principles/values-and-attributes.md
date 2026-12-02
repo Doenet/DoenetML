@@ -636,12 +636,25 @@ grid, variant names) is split the same way:
 - **only written text counts.** A comma in a reference's or component's value never chooses
   commas, and in an operator each reference is an operand of its own (`<sum>$a$b$c</sum>` adds
   three).
+- **An entry that can't be a value on its own is a warning** (decided December 2026, #2747):
+  in a list of maths or numbers split by spaces, an entry that is only an operator (`/`, `+`,
+  `=`) or otherwise half an expression gives a warning at load, at the entry, saying the spaces
+  split one expression into several entries and suggesting writing it without spaces (`3/4`),
+  separating entries with commas, or a `<math>` child. The entry stays as it is (`＿/＿`, `NaN`,
+  `+`). This covers every such list: `<list>`, the typed lists, an operator's operands, a
+  `for`, an attribute made as a list (`xs`), a select's options, and `<constrainToAngles>`. A
+  list of texts is exempt, as a lone `+` is valid text. **Known violation:** today only
+  `<constrainToAngles>` says anything (`w0222`); `<mathList>3 / 4</mathList>` is `3, ＿/＿, 4`
+  and `<numberList>3 / 4</numberList>` `3, NaN, 4`, silently. The entries are not rejoined: how
+  spaces split a list stays simple (D40), with the editor's hint `i0059`.
 - **Several angles in `<constrainToAngles>` or `<attractToAngles>`** are such a list (decided
   December 2026, on review of #2733): `pi/4 3pi/4` and `0, pi/2, pi` are lists of angles, and
   `$a $b` is two angles whether or not a list is beside it, not their product. A single angle
   is written without spaces (`pi/4`) or as an `<angle>` or `<math>` child. (#2724 wrapped the
   text in one `<math>`, which D81 makes an error with commas.) **Done by #2733:** an entry that
-  is no angle is dropped with `doenet-w0222`, naming it (a condition diagnostic). **Decided** (December
+  is no angle is dropped with `doenet-w0222`, naming it (a condition diagnostic). For a written
+  piece that can't be a value on its own, the list-wide warning above replaces it; `w0222`
+  stays for a value that is no angle. **Decided** (December
   2026, #2747 item 1): it is an info when the angle comes from a value that can change (an
   input, a case, a random choice) and a warning when it is written (DIAG-2). Left (#2747): an
   empty entry, a `<number>` child, naming a text as written.
