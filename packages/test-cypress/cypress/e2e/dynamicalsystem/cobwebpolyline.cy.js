@@ -68,22 +68,22 @@ describe("CobwebPolyline Tag Tests", { tags: ["@group2"] }, function () {
         <when>true</when>
       </award>
       <considerAsResponses>
-        $cobwebApplet.cobwebPolyline.numIterateValues
-        <and>
+        <number name="numIterates">$cobwebApplet.cobwebPolyline.numIterateValues</number>
+        <and name="allCorrect">
           $cobwebApplet.cobwebPolyline.correctVertices
         </and>
         $cobwebApplet.cobwebPolyline.vertices
       </considerAsResponses>
     </answer>
   </p>
-  <feedback condition="$(correctCobwebbing.submittedResponse1) = 1" name="startFeedback">
+  <feedback condition="$correctCobwebbing.submittedResponses.numIterates = 1" name="startFeedback">
     To start cobwebbing, click the "Add line" button and move the point at the end of the line.
   </feedback>
-  <feedback condition="$(correctCobwebbing.submittedResponse2) = false" name="incorrectFeedback">
+  <feedback condition="$correctCobwebbing.submittedResponses.allCorrect = false" name="incorrectFeedback">
     At least one point on cobweb plot is incorrect.
   </feedback>
   <feedback
-    condition="$(correctCobwebbing.submittedResponse2) = true and $(correctCobwebbing.submittedResponse1) > 1 and $(correctCobwebbing.submittedResponse1) <= $numIterationsRequired"
+    condition="$correctCobwebbing.submittedResponses.allCorrect = true and $correctCobwebbing.submittedResponses.numIterates > 1 and $correctCobwebbing.submittedResponses.numIterates <= $numIterationsRequired"
     name="insufficientFeedback"> For full credit, calculate at least $numIterationsRequired iterates
     (i.e., to <m>x_{$numIterationsRequired}</m>). </feedback>
 

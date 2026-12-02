@@ -44,6 +44,33 @@ function dropPathIndices(path: any[]): any[] {
 }
 
 /**
+ * The unresolved path a reference reads, `unresolvedPath` as the resolver
+ * gives it: for a field of an `<answer>`'s record of responses
+ * (`$a.submittedResponses.mi`, D84), decided when the document loaded to be
+ * the answer's field slot `responseSlot` (`responseRecordAtLoad.ts`), the
+ * path to that slot (`_submittedResponseFields[k]`), which the answer reads
+ * by resolving the field's path from itself.
+ */
+function responseSlotPath(refResolution: any, unresolvedPath: any) {
+    const slot = refResolution?.responseSlot as
+        { record: string; variable: string; slot: number } | undefined;
+    if (
+        !slot ||
+        !Array.isArray(unresolvedPath) ||
+        unresolvedPath[0]?.name !== slot.record
+    ) {
+        return unresolvedPath;
+    }
+    return [
+        {
+            ...unresolvedPath[0],
+            name: slot.variable,
+            index: [{ value: [String(slot.slot)] }],
+        },
+    ];
+}
+
+/**
  * Whether `component`, written between the brackets of a reference's path,
  * gives the index: an `integer`, or a value reference presenting as one
  * (`$i` of `$l[$i]`, `utils/dast/valueReferences.ts`).
@@ -1092,7 +1119,10 @@ export class RefResolutionDependency extends Dependency {
         }
 
         this.extendIdx = refResolution.nodeIdx;
-        this.unresolvedPath = refResolution.unresolvedPath;
+        this.unresolvedPath = responseSlotPath(
+            this.refResolutionOf(composite),
+            refResolution.unresolvedPath,
+        );
 
         // console.log({ refResolution });
 

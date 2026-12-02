@@ -797,6 +797,7 @@ export const EditorViewer = React.forwardRef<
                             const responseElement = formatResponse(
                                 response,
                                 componentTypes,
+                                result.responseSources,
                             );
 
                             setResponses((was) => {

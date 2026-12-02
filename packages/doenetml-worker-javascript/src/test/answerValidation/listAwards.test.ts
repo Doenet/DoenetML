@@ -553,9 +553,12 @@ describe("List awards @group2", async () => {
         let answer = await loaded.enter("2, 1");
         expect(answer.creditAchieved).eq(0.5);
         expect(answer.numSubmittedResponses).eq(1);
-        expect(answer.submittedResponses.map((r: any) => r.tree)).eqls([
-            ["list", 2, 1],
-        ]);
+        // a list of maths, a `<list type="math">` (D81 item 3, D84)
+        expect(
+            answer.submittedResponses.map((r: any) =>
+                r.map((entry: any) => entry.tree),
+            ),
+        ).eqls([[2, 1]]);
         let sv = await loaded.core.returnAllStateVariables(false, true);
         expect(sv[await loaded.resolvePathToNodeIdx("p")].stateValues.text).eq(
             "2, 1",
@@ -565,9 +568,11 @@ describe("List awards @group2", async () => {
         sv = await loaded.core.returnAllStateVariables(false, true);
         const a = sv[loaded.answers[0]].stateValues;
         expect(a.creditAchieved).eq(0.5);
-        expect(a.submittedResponses.map((r: any) => r.tree)).eqls([
-            ["list", 2, 1],
-        ]);
+        expect(
+            a.submittedResponses.map((r: any) =>
+                r.map((entry: any) => entry.tree),
+            ),
+        ).eqls([[2, 1]]);
         expect(sv[loaded.inputOf(loaded.answers[0])].stateValues.text).eq(
             "2, 1",
         );

@@ -20,7 +20,8 @@
  * | `<tally>`'s `categories` | its `type` with `categories` written (text by default), else a number when every value is a number by its tag, else a text |
  * | `<markers>`' `markers` | a text when any is a `<text>`, else a number |
  * | a selectable type's `value`, `values` | its `type`, else a number |
- * | `<answer>`'s `currentResponses`, `submittedResponses` | each response's: its input's type, or its component's tag (an empty text with no `value` or `values`), also when it may be missing (D52 decision 1); a property made into points or vectors as what wraps it (D52 decision 2); the type of each entry when their number and order are known, else the one type they share; else not decided (`answerResponseTypes`) |
+ * | `<answer>`'s `currentResponses`, `submittedResponses` | each response's: its input's type, or its component's tag (an empty text with no `value` or `values`), also when it may be missing (D52 decision 1); a component with several values as one list of their type (`mathList` for a `<mathInput list>`, D84); a property made into points or vectors as what wraps it (D52 decision 2); the type of each entry when their number and order are known, else the one type they share; else not decided (`answerResponseTypes`) |
+ * | `<answer>`'s field slots (`_currentResponseFields`, `_submittedResponseFields`, D84) | each the type of the response its path reaches, decided by `responseRecordAtLoad.ts` |
  *
  * What is decided is marked on the component
  * (`doenetAttributes.propertyTypes`, by variable name), and on a tag made
@@ -48,12 +49,12 @@ import type { ComponentInfoObjects } from "../componentInfoObjects";
 import { documentReferents } from "./valueReferences";
 import { itemReader } from "./reorderedItemsAtLoad";
 import { unwrapSource } from "./convertNormalizedDast";
-import { attributeOf, literalText } from "./choiceErrorsAtLoad";
+import { attributeOf, literalBoolean, literalText } from "./choiceErrorsAtLoad";
 import { sequenceEntryComponentType } from "../sequence";
 import { kindOfComponentType } from "../componentKinds";
 import { codedDiagnostic } from "../diagnostics";
 import { errorComponentState } from "./errors";
-import { listEntryCountAtLoad } from "./listEntryCountAtLoad";
+import { LIST_INPUT } from "./listInputsAtLoad";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { typeHasProperty } from "./typeChangeAtLoad";
 
@@ -76,7 +77,12 @@ const DECIDED_HERE: Record<string, string[]> = {
     markers: ["markers"],
     _componentWithSelectableType: ["value"],
     _componentListWithSelectableType: ["values"],
-    answer: ["currentResponses", "submittedResponses"],
+    answer: [
+        "currentResponses",
+        "submittedResponses",
+        "_currentResponseFields",
+        "_submittedResponseFields",
+    ],
 };
 
 /**
@@ -112,7 +118,28 @@ export type PropertyType =
  * (`answerResponseTypes`): its type, `undefined` when not known, and how
  * many entries it gives, `undefined` when that is not known (a list).
  */
-type Response = { type: string | undefined; count: number | undefined };
+type Response = {
+    type: string | undefined;
+    count: number | undefined;
+    /**
+     * The node of the response's source, when it is one written component
+     * (D84): an input, a component marked a response, or what a reference
+     * to a whole component (`$mi`) names. `undefined` when the response has
+     * no such source (a property, `$P.x`, or text) or it isn't known.
+     */
+    source?: number;
+};
+
+/**
+ * What an `<answer>`'s responses are, read from what is written
+ * (`answerResponseInfo`): each response, in order, when known, and the
+ * fewest there can be (`minCount`), counting only those made whatever the
+ * document does, for the singular `submittedResponse` (D84).
+ */
+export type AnswerResponseInfo = {
+    responses: Response[];
+    minCount: number;
+};
 
 /**
  * What decides the types of the properties of the components of
@@ -587,6 +614,56 @@ export function propertyTypeReader({
     }
 
     /**
+     * The node of the source of the response `component` is recorded as
+     * (D84): a reference to a whole component (`$mi`) names it, and any
+     * other component written as one is its own; a reference to a
+     * property (`$P.x`) has none.
+     */
+    function sourceOf(component: SerializedComponent): number | undefined {
+        if (
+            component.componentType === "_copy" &&
+            tagOf(component) === undefined
+        ) {
+            const ref = refOf(component);
+            return ref &&
+                ref.nodeIdx >= 0 &&
+                (ref.unresolvedPath ?? []).length === 0
+                ? ref.nodeIdx
+                : undefined;
+        }
+        return component.componentIdx;
+    }
+
+    /**
+     * Whether the `<choiceInput>` `node` is written to select several
+     * (`selectMultiple`): `undefined` when that isn't known, written as a
+     * reference.
+     */
+    function selectsMultiple(node: SerializedComponent): boolean | undefined {
+        const attribute: any = written(node)?.attribute("selectMultiple");
+        if (attribute === undefined) {
+            return false;
+        }
+        const boolean = literalBoolean(attribute);
+        if (boolean !== undefined) {
+            return boolean;
+        }
+        if (
+            attribute.type !== "primitive" &&
+            Array.isArray(attribute.children) &&
+            attribute.children.length === 0
+        ) {
+            return true;
+        }
+        const text = literalText(attribute)?.trim().toLowerCase();
+        return text === "true" || text === ""
+            ? true
+            : text === "false"
+              ? false
+              : undefined;
+    }
+
+    /**
      * The response a component `component` written as one is recorded as
      * (`Answer.js`'s `currentResponses`): an input as its value's type, a
      * reference (`$mi`, a value reference) as what it reads, a list as its
@@ -600,7 +677,10 @@ export function propertyTypeReader({
         component: SerializedComponent | string,
         inAward = false,
     ): Response {
-        return responseRead(component, inAward);
+        const response = responseRead(component, inAward);
+        return typeof component === "string"
+            ? response
+            : { ...response, source: sourceOf(component) };
     }
 
     /**
@@ -713,27 +793,30 @@ export function propertyTypeReader({
         }
         const entry = allClasses[tag]?.listEntryComponentType;
         if (entry !== undefined) {
-            // its entries, as many as are written when that is decided at
-            // load (`<pointList>(1,2) (3,4)</pointList>`), else any number
-            const written =
-                node && node.componentType === tag
-                    ? listEntryCountAtLoad(node, componentInfoObjects, (idx) =>
-                          componentsByIdx.get(idx),
-                      )
-                    : undefined;
-            return {
-                type: entry,
-                count: written?.kind === "written" ? written.count : undefined,
-            };
+            // one response holding the list (D84), of the list's tag
+            return { type: tag, count: 1 };
         }
         if (inherits(tag, "choiceInput")) {
             const type = node
                 ? propertyTypesOf(node).selectedValues
                 : undefined;
+            // a `<choiceInput selectMultiple>` is one response holding a
+            // list of what is selected (D84), a `<list>` of its type
+            const several = node ? selectsMultiple(node) : false;
             return {
-                type: typeof type === "string" ? type : undefined,
+                type:
+                    typeof type !== "string" || several === undefined
+                        ? undefined
+                        : several
+                          ? `${type}List`
+                          : type,
                 count: 1,
             };
+        }
+        if (inherits(tag, LIST_INPUT)) {
+            // a `<mathInput list>` is one response holding a list of maths
+            // (D81 item 3, D84)
+            return { type: "mathList", count: 1 };
         }
         const inputType = Object.entries(INPUT_RESPONSE_TYPES).find(([input]) =>
             inherits(tag!, input),
@@ -778,9 +861,17 @@ export function propertyTypeReader({
             return decided;
         }
         const info: any = componentInfoObjects.publicStateVariableInfo[tag];
-        const declared =
-            info?.stateVariableDescriptions?.[variable]?.createComponentOfType;
-        return typeof declared === "string" ? declared : undefined;
+        const description = info?.stateVariableDescriptions?.[variable];
+        const declared = description?.createComponentOfType;
+        if (typeof declared !== "string") {
+            return undefined;
+        }
+        // a value that is a list of entries (a `<mathInput list>`'s
+        // `items`) is one list, a `<list>` of their type (D81 item 3, D84)
+        if (description.isArray && allClasses[`${declared}List`]) {
+            return `${declared}List`;
+        }
+        return declared;
     }
 
     /**
@@ -1258,6 +1349,58 @@ export function propertyTypeReader({
         node: SerializedComponent,
         children: (SerializedComponent | string)[],
     ): string | string[] | undefined {
+        const info = answerResponseInfo(node, children);
+        if (info === undefined) {
+            return undefined;
+        }
+        const { responses: chosen, orderKnown } = info;
+        if (chosen.length === 0) {
+            return [];
+        }
+        if (chosen.some((r) => r.type === undefined)) {
+            return undefined;
+        }
+        const types = [...new Set(chosen.map((r) => r.type!))];
+        if (types.length === 1) {
+            return types[0];
+        }
+        if (orderKnown && chosen.every((r) => r.count !== undefined)) {
+            // each response's entries, as many as it gives
+            return chosen.flatMap((r) => Array(r.count!).fill(r.type!));
+        }
+        return undefined;
+    }
+
+    const responseInfos = new Map<
+        number,
+        (AnswerResponseInfo & { orderKnown: boolean }) | undefined | null
+    >();
+
+    /**
+     * What the `<answer>` `node`'s responses are, read as
+     * `answerResponseTypes` reads them: the responses, in order, whether
+     * their order is known, and the fewest there can be. `undefined` when
+     * not decided (an answer copying another written with children, an
+     * award copied in ways not read here).
+     */
+    function answerResponseInfo(
+        node: SerializedComponent,
+        children: (SerializedComponent | string)[],
+    ): (AnswerResponseInfo & { orderKnown: boolean }) | undefined {
+        const idx = node.componentIdx;
+        if (responseInfos.has(idx)) {
+            return responseInfos.get(idx) ?? undefined;
+        }
+        responseInfos.set(idx, null);
+        const info = readAnswerResponseInfo(node, children);
+        responseInfos.set(idx, info);
+        return info;
+    }
+
+    function readAnswerResponseInfo(
+        node: SerializedComponent,
+        children: (SerializedComponent | string)[],
+    ): (AnswerResponseInfo & { orderKnown: boolean }) | undefined {
         const ownChildren = (node.children ?? []).filter(
             (child) => typeof child !== "string" || child.trim() !== "",
         );
@@ -1275,8 +1418,9 @@ export function propertyTypeReader({
                     ? (componentsByIdx.get(ref.nodeIdx) ??
                       copiesByCreatedIdx.get(ref.nodeIdx))
                     : undefined;
-            return source
-                ? propertyTypesOf(source).currentResponses
+            const sourceWritten = source && written(source);
+            return source && sourceWritten
+                ? answerResponseInfo(source, sourceWritten.children)
                 : undefined;
         }
         let anyAwardCopied = false;
@@ -1370,28 +1514,20 @@ export function propertyTypeReader({
             }
         }
 
-        const chosen =
-            responses.length > 0 || uncertain.length > 0
-                ? [...responses, ...uncertain]
-                : potential;
-        if (chosen.length === 0) {
+        const usePotential = responses.length === 0 && uncertain.length === 0;
+        const chosen = usePotential ? potential : [...responses, ...uncertain];
+        if (chosen.length === 0 && anyAwardCopied) {
             // No responses, as written: none to give a type. One that copies
             // an award, whose references may be marked responses in ways not
             // read here, is not decided.
-            return anyAwardCopied ? undefined : [];
-        }
-        if (chosen.some((r) => r.type === undefined)) {
             return undefined;
         }
-        const types = [...new Set(chosen.map((r) => r.type!))];
-        if (types.length === 1) {
-            return types[0];
-        }
-        if (orderKnown && chosen.every((r) => r.count !== undefined)) {
-            // each response's entries, as many as it gives
-            return chosen.flatMap((r) => Array(r.count!).fill(r.type!));
-        }
-        return undefined;
+        // made whatever the document does: not the input its sugar may skip
+        const minCount = (usePotential ? potential : responses).reduce(
+            (sum, r) => sum + (r.count ?? 0),
+            0,
+        );
+        return { responses: chosen, minCount, orderKnown };
     }
 
     /**
@@ -1438,6 +1574,18 @@ export function propertyTypeReader({
                     // what was submitted is of the types the DoenetML gives,
                     // never those saved (TYPE-4)
                     result.submittedResponses = types;
+                }
+                // Each field slot of its record of responses
+                // (`responseRecordAtLoad.ts`, D84) has the type of the
+                // response it reaches, decided there; a slot whose type
+                // isn't decided is read by no reference (`doenet-e0091`).
+                const fields = node.doenetAttributes?.responseFields;
+                if (Array.isArray(fields) && fields.length > 0) {
+                    const slotTypes = fields.map(
+                        (field: { type?: string }) => field.type,
+                    ) as string[];
+                    result._currentResponseFields = slotTypes;
+                    result._submittedResponseFields = slotTypes;
                 }
             }
         }
@@ -1691,6 +1839,7 @@ export function propertyTypeReader({
         decidingClass,
         responseRead,
         inputsForAnswer,
+        answerResponseInfo,
     };
 }
 
@@ -1818,7 +1967,12 @@ export function markPropertyTypesAtLoad({
  * or another.
  */
 function undecidedWhat(variableName: string) {
-    return ["currentResponses", "submittedResponses"].includes(variableName)
+    return [
+        "currentResponses",
+        "submittedResponses",
+        "_currentResponseFields",
+        "_submittedResponseFields",
+    ].includes(variableName)
         ? "responses"
         : variableName === "selectedValues"
           ? "choices"
