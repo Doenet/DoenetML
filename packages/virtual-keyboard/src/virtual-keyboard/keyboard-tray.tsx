@@ -99,6 +99,7 @@ export function KeyboardTray({
     const closeLabel = t("keyboard-close", undefined, "Close Keyboard");
 
     const containerRef = React.useRef<HTMLDivElement>(null);
+    const toggleRef = React.useRef<HTMLButtonElement>(null);
 
     /*
      * Open onto the top of the keyboard. The container below is a scroll port
@@ -117,6 +118,24 @@ export function KeyboardTray({
             containerRef.current.scrollTop = 0;
         }
     }, [open]);
+
+    /*
+     * Closing makes the keyboard container inert, and a browser does not
+     * leave focus inside an inert subtree: Chromium sends a `focusout` and
+     * moves focus to the page body a frame later, so a keyboard user loses
+     * the visible focus and their place. So when the focus is in the
+     * container, hand it to the open/close tab first, which stays reachable
+     * and sits where the reader was. Focus is in there after the reader
+     * tabbed onto a key or the Close button; a pointer press does not move it
+     * (see the root's `onPointerDown`), so a mouse click on the tab or on
+     * Close with focus still on a key gets the same hand-off.
+     */
+    const closeTray = () => {
+        if (containerRef.current?.contains(document.activeElement)) {
+            toggleRef.current?.focus();
+        }
+        onOpenChange(false);
+    };
 
     return createPortal(
         <div
@@ -142,16 +161,34 @@ export function KeyboardTray({
         >
             <button
                 className="open-keyboard-button"
-                onClick={() => onOpenChange(!open)}
+                ref={toggleRef}
+                onClick={() => {
+                    if (open) {
+                        closeTray();
+                    } else {
+                        onOpenChange(true);
+                    }
+                }}
                 title={open ? closeLabel : openLabel}
                 aria-label={open ? closeLabel : openLabel}
             >
                 <KeyboardIcon />
             </button>
-            <div className="keyboard-container" ref={containerRef}>
+            {/*
+             * A closed tray is only slid below the fold (`keyboard-tray.css`),
+             * so without `inert` its close button and every key stayed in the
+             * Tab order: a keyboard user tabbed through several dozen controls
+             * nobody could see (WCAG 2.4.7, 2.4.11). The open/close tab above
+             * is outside this container and stays reachable.
+             */}
+            <div
+                className="keyboard-container"
+                ref={containerRef}
+                inert={!open}
+            >
                 <button
                     className="close-keyboard-button"
-                    onClick={() => onOpenChange(false)}
+                    onClick={closeTray}
                     title={closeLabel}
                     aria-label={closeLabel}
                 >
