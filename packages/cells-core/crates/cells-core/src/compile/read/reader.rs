@@ -72,6 +72,21 @@ pub(in crate::compile) struct Arenas {
     /// with the type it named it on: a spelling is nearly always used on
     /// one type, so this is an array read. A cache.
     prop_sels: Vec<Option<(ComponentType, Option<PropSel>)>>,
+    /// Each reference's walked path, by the template and scope it is
+    /// planned from and its macro node, once outlining is done and the
+    /// names are final ([`Arenas::freeze_walks`]): a path is worked out
+    /// once, and each use gets its own copy of the plan, which a later
+    /// pass may change for that use. `None` while outlining, whose names
+    /// still grow.
+    pub(in crate::compile) walks: Option<HashMap<(TemplateId, ElemId, NodeId), Result<RefPlan>>>,
+}
+
+impl Arenas {
+    /// From now on the names are final: each reference's path is walked
+    /// once, and a later plan of it is a copy.
+    pub(in crate::compile) fn freeze_walks(&mut self) {
+        self.walks.get_or_insert_with(HashMap::new);
+    }
 }
 
 /// The rows of outlining's tables, as every stage but planning reads them.

@@ -163,7 +163,7 @@ impl Error {
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
-            ListKindsMix(_) => "doenet-e0076",
+            ListKindsMix { .. } => "doenet-e0076",
             MathListInList(_) => "doenet-e0098",
             ListTypeUnknown(_) => "doenet-e0099",
             OtherRelease { .. } => "cells-other-release",

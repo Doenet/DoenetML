@@ -338,6 +338,8 @@ impl Compiler {
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
         let variants = variants::analyze(dast, &settled);
+        // The names are final: a reference's path is walked once from here.
+        ar.freeze_walks();
         // From here on, every stage reads what outlining settled and none
         // changes it: the element set is outlining's (ADR 0030, ADR 0031),
         // and planning and linking make none.
