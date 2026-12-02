@@ -3863,9 +3863,12 @@ missing in a branch, an error (D74, D75). Collections of different item types (m
 stay `e0094`. Implementation: **done by #2698** (closing #2682), also through an iteration or a copy.
 **#2739** (closing #2700) compares collections of the same tag by item type too (a `<repeat>` of
 maths and one of texts is `e0094`, naming the item types), so a property of the collection
-itself (`$cc.x.numItems`) is no error whatever the tags; the editor follows. **Left** (#2745): an
-item type the load can't read (recommended: a warning at load, no run-time comparison), names
-inside the items, nested collections, and the tag form agreeing with the bare one.
+itself (`$cc.x.numItems`) is no error whatever the tags; the editor follows. **Decided (December 2026, #2745
+item 1):** when the every-branch rule needs a collection's item type and the load can't read
+it, it is a **warning at load**, at the reference, saying the item type can't be checked to be
+the same in every case and suggesting `componentType` (a `<collect>`) or `type` (a repeat), as
+`w0213` does for a list; no `e0094` from comparing tags instead (D75.3), and no run-time
+comparison (DIAG-6, DIAG-7). **Left** (#2745): that warning, names inside the items, nested collections, and the tag form agreeing with the bare one.
 
 ## D75. A reference the DoenetML proves can never give anything is an error (decided, November 2026)
 
