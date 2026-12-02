@@ -75,8 +75,8 @@ means wrong under the principles at D67 too.
 **Rows 1 to 5 are fixed** by ADR 0064's migration, most of it merged
 after `a3aec1b`, and its 2026-12-02 step, which reached a value list's
 entries, a `hide` given a number or a text (it failed a debug assertion),
-and a `<text>` of a math (`NaN`). Left of row 3: a sort of a text and a
-number is `1, b`, where COLL-4 wants `e0076`.
+and a `<text>` of a math (`NaN`). Row 3's mix, a sort of a text and a
+number, is `doenet-e0076` since (COLL-4).
 
 | # | Written | Shows | The principles want | Where |
 |---|---|---|---|---|
@@ -155,9 +155,9 @@ Diagnostics that tell an author nothing: a one-pick `<select>` of a
 Sizes are estimates: S is under about 50 lines, M a few files.
 
 1. **Type the value ports (§2.1 to §2.5).** Done by ADR 0064's
-   migration, without `PortType::Bool`, which ADR 0064 §4 still plans.
-   Left: a `<sort>` of mixed types as `e0076` (COLL-4), and a text parsed
-   as a number (ADR 0064 §3), refused until then.
+   migration, without `PortType::Bool`, which ADR 0064 §4 still plans,
+   and a `<sort>` or `<shuffle>` of mixed types is `e0076` (COLL-4).
+   Left: a text parsed as a number (ADR 0064 §3), refused until then.
 2. **`$$f(…)` (S to refuse, M to honor).** Read the DAST `function` node.
    Until it is evaluated, refuse it with a location.
 3. **A literal index that names nothing (S; §2.11).** Report `$l[0]` and

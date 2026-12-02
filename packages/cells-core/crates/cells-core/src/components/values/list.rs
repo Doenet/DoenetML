@@ -80,7 +80,10 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     let entry = crate::components::types::join(items).ok_or_else(|| {
         let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
         tags.dedup();
-        Error::ListKindsMix(tags.join(", "))
+        Error::ListKindsMix {
+            tag: "list".into(),
+            kinds: tags.join(", "),
+        }
     })?;
     out.ty = of_entry(entry)
         .ok_or_else(|| Error::Unsupported(format!("a <list> of <{}>s", entry.tag())))?;
