@@ -172,4 +172,39 @@ describe("A reference to a hidden component @group3", async () => {
             "[] [] []",
         );
     });
+
+    it("inside a repeat's template, and in a choice's text", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<booleanInput name="h" prefill="true" />
+<group name="outer" hide><text>o</text></group>
+<p name="p1"><repeat for="1 2" valueName="v" name="r"><group name="g" hide><text>a$v</text></group>[$g][$outer]</repeat></p>
+<p name="p2">[$r[1].g] [$r[1]]</p>
+<text name="t" hide="$h">hi</text>
+<choiceInput name="ci"><choice name="c">a $t b</choice></choiceInput>
+`,
+        });
+
+        async function check(hidden: boolean) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await sv("p1")).text).eq("[][], [][]");
+            expect((await sv("p2")).text).eq("[] [[][]]");
+            // A reference is left out of a choice's text when it is not
+            // drawn in the choice, as in a paragraph.
+            expect((await sv("c")).text).eq(hidden ? "a  b" : "a hi b");
+        }
+
+        await check(true);
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("h"),
+            core,
+        });
+        await check(false);
+    });
 });
