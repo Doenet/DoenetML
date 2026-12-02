@@ -169,6 +169,14 @@ export function decideListTypesAtLoad({
      * suggestion of `doenet-e0076` on a list naming one (#2735).
      */
     const emptyUntyped = new Set<SerializedComponent>();
+    /**
+     * The first item of each `<list>` kept a collection, whose kind an
+     * empty `<list>` written in it takes (#2735).
+     */
+    const collectionItem = new Map<
+        SerializedComponent,
+        Parameters<typeof reader.typeOf>[0]
+    >();
     /** The components whose lists, and the lists they name, are decided. */
     const walked = new Set<SerializedComponent>();
     /**
@@ -716,11 +724,16 @@ export function decideListTypesAtLoad({
      * attribute other than those every component has and `asList` is
      * `e0004` (D76); and content is shown one item after another (`asList`
      * false, unless written, D46 part 1 item 12). With no `found`, an
-     * empty `<list>` taking the kind of the collection it is written in.
+     * empty `<list>` taking the kind of the collection it is written in,
+     * whose first item is `kindOf`: it keeps that kind
+     * (`doenetAttributes.emptyCollectionOf`), so that it takes part in
+     * every type check with it, as an empty typed list does (D46 part 1
+     * item 16).
      */
     function decideCollection(
         list: SerializedComponent,
         found?: { item: Parameters<typeof reader.typeOf>[0]; key: string },
+        kindOf?: Parameters<typeof reader.typeOf>[0],
     ) {
         const text = (list.children ?? []).find(
             (child): child is string =>
@@ -780,6 +793,28 @@ export function decideListTypesAtLoad({
         list.children = (list.children ?? []).filter(
             (child) => typeof child !== "string",
         );
+        if (found !== undefined) {
+            collectionItem.set(list, found.item);
+        } else if (kindOf !== undefined) {
+            // its kind, without what the item holds or where it is
+            list.doenetAttributes = {
+                ...(list.doenetAttributes ?? {}),
+                emptyCollectionOf:
+                    kindOf.kind === "one"
+                        ? {
+                              kind: "one",
+                              tag: kindOf.tag,
+                              propertyTypes: kindOf.propertyTypes,
+                          }
+                        : {
+                              kind: "several",
+                              tag: kindOf.tag,
+                              count: kindOf.count,
+                              how: kindOf.how,
+                              children: [],
+                          },
+            };
+        }
         if (found?.key === "content" && list.attributes?.asList === undefined) {
             list.attributes = {
                 ...list.attributes,
@@ -922,7 +957,7 @@ export function decideListTypesAtLoad({
         mayWait: boolean,
     ):
         | { type: string }
-        | { collection: true }
+        | { collection: Parameters<typeof reader.typeOf>[0] }
         | { waits: SerializedComponent[] }
         | undefined {
         if (!holdsNothingWritten(list)) {
@@ -952,8 +987,9 @@ export function decideListTypesAtLoad({
             return { type };
         }
         if (enclosing.componentType === "list") {
-            if (decided.get(enclosing) === "done") {
-                return { collection: true };
+            const item = collectionItem.get(enclosing);
+            if (decided.get(enclosing) === "done" && item !== undefined) {
+                return { collection: item };
             }
             if (mayWait) {
                 return { waits: [enclosing] };
@@ -1051,15 +1087,16 @@ export function decideListTypesAtLoad({
         }
 
         if (typeAttribute === undefined) {
-            if (holdsNothingWritten(list)) {
-                emptyUntyped.add(list);
-            }
             const taken = typeFromEnclosingList(list, mayWait);
             if (taken !== undefined && "waits" in taken) {
                 return taken.waits;
             }
+            if (taken === undefined && holdsNothingWritten(list)) {
+                // a list of maths, not of the type of a list it is in
+                emptyUntyped.add(list);
+            }
             if (taken !== undefined && "collection" in taken) {
-                decideCollection(list);
+                decideCollection(list, undefined, taken.collection);
                 return;
             }
             if (taken !== undefined) {

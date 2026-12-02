@@ -1198,8 +1198,13 @@ export function itemReader({
         if (type === "list") {
             // a `<list>` of objects or content (one of values is made a
             // typed list when the document loads, before this is read),
-            // flattened into its items
-            return itemsOfChildren(component.children ?? [], seen);
+            // flattened into its items; an empty one written in such a
+            // collection is of its kind (#2735), as an empty typed list is
+            // of its type (every list has a type, D46)
+            const emptyOf = component.doenetAttributes?.emptyCollectionOf;
+            return emptyOf
+                ? { items: [emptyOf as Item], unknown: false }
+                : itemsOfChildren(component.children ?? [], seen);
         }
         if (type === "group") {
             return wrapperItems(

@@ -164,6 +164,20 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         );
     });
 
+    it("no suggestion for a reference to an empty <list> that took the type of the list it is in", async () => {
+        const { typeOf, diagnostics } = await load(`
+    <text name="a">x</text>
+    <list name="l">$a <list name="l2"/></list>
+    <list name="o">$l2 <math>1</math></list>
+    `);
+        expect(await typeOf("l2")).eq("textList");
+        expect(await typeOf("o")).eq("_error");
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0076"]);
+        expect(diagnostics.errors[0].message).eq(
+            "`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own.",
+        );
+    });
+
     it("a written type always wins, and a list with content decides by its content", async () => {
         const { typeOf, diagnostics } = await load(`
     <text name="a">x</text>
@@ -187,14 +201,36 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         );
     });
 
-    it("an empty <list> in a list of objects is an empty list of objects", async () => {
+    it("an empty <list> in a list of objects is an empty list of objects, of their type where it is named", async () => {
         const { typeOf, textOf, diagnostics } = await load(`
     <p name="p"><list name="l"><atom symbol="N"/><list name="l1"/></list></p>
+    <p name="pa"><list name="a">$l1 <atom symbol="H"/></list></p>
+    <list name="m">$l1 <math>1</math></list>
+    <sort name="s">$l1 <math>1</math></sort>
+    <list name="c"><p>hi</p><list name="c1"/></list>
+    <list name="n">$c1 <math>1</math></list>
     `);
         expect(await typeOf("l")).eq("list");
         expect(await typeOf("l1")).eq("list");
         expect(await textOf("p")).eq("N");
-        expect(codes(diagnostics.errors)).eqls([]);
+        expect(await typeOf("a")).eq("list");
+        expect(await textOf("pa")).eq("H");
+        expect(await typeOf("m")).eq("_error");
+        expect(await typeOf("c1")).eq("list");
+        expect(await typeOf("n")).eq("_error");
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0076",
+            "doenet-e0076",
+            "doenet-e0076",
+        ]);
+        expect(diagnostics.errors[0].message).eq(
+            "`<list>` takes items of one type, but it has a `<atom>` and a `<math>`. Give each type a `<list>` of its own.",
+        );
+        // (the `<list>`s are checked before the `<sort>`)
+        expect(diagnostics.errors[1].message).contain("a `<p>` and a `<math>`");
+        expect(diagnostics.errors[2].message).eq(
+            "`<sort>` takes items of one type, but it has a `<atom>` and a `<math>`. Give each type a `<sort>` of its own.",
+        );
         expect(codes(diagnostics.warnings)).eqls([]);
     });
 
