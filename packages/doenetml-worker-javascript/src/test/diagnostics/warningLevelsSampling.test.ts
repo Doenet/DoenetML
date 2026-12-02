@@ -274,7 +274,9 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
         // can change says nothing here: what can change is which
         // replacements or entries it gives. An index past an entry's
         // coordinates is read through one entry (`$ml2[1].xs[5]`): a
-        // property after a list is the list's own (D59).
+        // property after a list is the list's own (D59). An empty list
+        // (`$ml`, line 8) is a target, the list itself, set as a whole
+        // (D85), so it is not reported.
         const { diagnostics, refresh } = await setup(`
 <conditionalContent name="cc">
   <case condition="false"><math>1</math></case>
@@ -301,7 +303,6 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
         expect(diagnostics("doenet-w0043")).eqls([
             { type: "warning", line: 5 },
             { type: "warning", line: 6 },
-            { type: "warning", line: 8 },
             { type: "warning", line: 10 },
             { type: "info", line: 13 },
             { type: "warning", line: 15 },

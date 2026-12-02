@@ -3457,13 +3457,13 @@ describe("UpdateValue tag tests @group1", async () => {
         await check_coords([5, 6], [7, 8], [10]);
     });
 
-    it("update every entry of a list; a property after a list names nothing (D59)", async () => {
+    it("set a list as a whole; a property after a list names nothing (D59)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <numberList name="nl">1 2</numberList>
     <textList name="tl">a b</textList>
     <pointList name="pl">(1,2) (3,4)</pointList>
-    <updateValue name="uvNumbers" target="$nl" newValue="5" type="number" />
+    <updateValue name="uvNumbers" target="$nl" newValue="5 6" type="number" />
     <updateValue name="uvTexts" target="$tl" newValue="z" type="text" />
     <updateValue name="uvX" target="$pl.x" newValue="7" />
     <updateValue name="uvOne" target="$nl[2]" newValue="9" type="number" />
@@ -3487,14 +3487,16 @@ describe("UpdateValue tag tests @group1", async () => {
                 .text;
         }
 
-        // `$pl.x` was every entry's x (D41); it names nothing now
+        // A list is set as a whole, of any count (D85; each entry was set
+        // to the value, D41). `$pl.x` was every entry's x (D41); it names
+        // nothing now.
         for (const name of ["uvNumbers", "uvTexts", "uvX"]) {
             await updateValue({
                 componentIdx: await resolvePathToNodeIdx(name),
                 core,
             });
         }
-        expect(await text()).eq("5, 5 | z, z | (1, 2), (3, 4)");
+        expect(await text()).eq("5, 6 | z | (1, 2), (3, 4)");
 
         // an index picks one entry
         for (const name of ["uvOne", "uvOneX"]) {
@@ -3503,7 +3505,7 @@ describe("UpdateValue tag tests @group1", async () => {
                 core,
             });
         }
-        expect(await text()).eq("5, 9 | z, z | (1, 2), (7, 4)");
+        expect(await text()).eq("5, 9 | z | (1, 2), (7, 4)");
 
         // an index on a property after a list, or a collect, names nothing
         // too; after an index into the items, it is that item's
@@ -3513,7 +3515,7 @@ describe("UpdateValue tag tests @group1", async () => {
                 core,
             });
         }
-        expect(await text()).eq("5, 9 | z, z | (1, 2), (7, 4)");
+        expect(await text()).eq("5, 9 | z | (1, 2), (7, 4)");
         expect(await text("pAB")).eq("(1, 6) (3, 4)");
 
         expect(
@@ -3525,12 +3527,13 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eqls(["doenet-w0200", "doenet-w0200", "doenet-w0200"]);
     });
 
-    it("reset every entry of a math list to blank", async () => {
+    it("set a math list to blank entries", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="ml">() 3 () x+1</mathList>
     <updateValue name="uvOne" target="$ml[1]" newValue="5" />
-    <updateValue name="uvReset" target="$ml" newValue="()" />
+    <updateValue name="uvReset" target="$ml" newValue="() () () ()" />
+    <updateValue name="uvOneBlank" target="$ml" newValue="()" />
     `,
         });
 
@@ -3552,12 +3555,17 @@ describe("UpdateValue tag tests @group1", async () => {
         });
         expect(await trees()).eqls([5, 3, "＿", ["+", "x", 1]]);
 
-        // the list keeps its length, with every entry blank
+        // the list is set as a whole (D85): four blank entries, then one
         await updateValue({
             componentIdx: await resolvePathToNodeIdx("uvReset"),
             core,
         });
         expect(await trees()).eqls(["＿", "＿", "＿", "＿"]);
+        await updateValue({
+            componentIdx: await resolvePathToNodeIdx("uvOneBlank"),
+            core,
+        });
+        expect(await trees()).eqls(["＿"]);
     });
 
     it("updateValue warnings with invalid targets", async () => {
@@ -4320,20 +4328,23 @@ describe("UpdateValue tag tests @group1", async () => {
                 r
                     .resolvePathToNodeIdx(name)
                     .then((idx: number) => r.stateVariables[idx].stateValues);
-            expect((await lists("bl")).booleans).eqls([true, true]);
+            // a list is set as a whole (D85): `true` is one entry
+            expect((await lists("bl")).booleans).eqls([true]);
             expect((await lists("tl")).texts).eqls(["a", "c d"]);
             expect(r.errors).eqls([]);
         });
 
         it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
-            // what a `<collect>` holds is not known when the document loads
+            // what a `<collect>` holds is not known when the document
+            // loads; an item of it is a target (the whole collect takes no
+            // value, D85: `updateValueList.test.ts`)
             const r = await run(
                 `
     <p name="p"><math name="m">1</math><text name="t">a</text></p>
     <collect name="cm" from="$p" componentType="math"/>
     <collect name="ct" from="$p" componentType="text"/>
-    <updateValue name="u1" target="$cm" newValue="x+1"/>
-    <updateValue name="u2" target="$ct" newValue="b c" type="text"/>
+    <updateValue name="u1" target="$cm[1]" newValue="x+1"/>
+    <updateValue name="u2" target="$ct[1]" newValue="b c" type="text"/>
     `,
                 ["u1", "u2"],
                 ["m", "t"],

@@ -2896,6 +2896,37 @@ update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typ
 # DoenetML, which stays in English.
 update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{ $reference }`, may be a `<{ $firstTag }>` or a `<{ $secondTag }>`, but `newValue` is one value, read as one type, so this `<updateValue>` changes nothing. Give what the `target` names one type in every case or option.
 
+# An `<updateValue>` whose `target` is a list sets the list as a whole (D85,
+# #2689), and the list can't take the value, so nothing changes. $reference
+# is the `target` as written (with its `$`). $reason is `count` when the
+# list's entries come from elsewhere, so their number is fixed at $count
+# (and the new value has $numEntries): $sources lists what they come from,
+# as written (references such as `$a`, or tags such as `<math>`), and is
+# empty when that is not known here. It is `maxNumber` when the new value
+# has $numEntries entries, more than the list's `maxNumber`, $maxNumber.
+# It is `fixed` for a fixed list, `contentFixed` for a list whose whole
+# content is another list that is fixed (`<list>$fixedList</list>`), and
+# `computed` for a list whose entries are computed from other values (a
+# `<sequence>`, `<collect>`, `<sort>` or `<shuffle>`), which takes no value.
+# It is `entryFixed` when some of the entries the list takes from elsewhere
+# can't be written (a fixed component, an entry of a `<sequence>`, a point
+# fixed in place), so the others aren't written either. All but the
+# numbers are DoenetML, which stays in English.
+update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
+        [count] { $sourcesCount ->
+            [0] its entries come from elsewhere
+           *[other] its entries come from { $sources }
+        }, so it can't change how many it has ({ $count }), and the new value has { $numEntries }. Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.
+        [maxNumber] it holds at most { $maxNumber } { $maxNumber ->
+            [one] entry
+           *[other] entries
+        } (`maxNumber`), and the new value has { $numEntries }.
+        [fixed] it is fixed.
+        [contentFixed] its content is another list, which is fixed.
+        [entryFixed] some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.
+       *[computed] its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.
+    }
+
 # The content of an `<award>` (or written in the `<answer>`) is of another type
 # than the input it is compared with (ANS-4, D55), so it never earns credit.
 # $contentType is the content's tag, $type the type it gives (`math`, `text`

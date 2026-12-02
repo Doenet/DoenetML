@@ -64,12 +64,9 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         expect(await reloaded.textOf("p")).eq("x, y");
     });
 
-    // An `<updateValue>` that appends to `$l2` (D85 item 3's idiom) needs
-    // `<updateValue>` to set a list as a whole (D85 item 1, #2689), which
-    // isn't done yet: today an empty list as its target is
-    // `doenet-w0043` ("cannot find target"), with or without this rule, and
-    // a list with entries isn't appended to.
-    it.skip("an <updateValue> appends to the empty <list>, live and after a reload (#2689)", async () => {
+    // D85 item 3's idiom: an `<updateValue>` appends to `$l2`, a list of
+    // texts by this rule (D85 item 1, #2689).
+    it("an <updateValue> appends to the empty <list>, live and after a reload (#2689)", async () => {
         const doenetML = `
     <text name="a">x</text><text name="b">y</text>
     <p name="p"><list name="l">$a $b <list name="l2"/></list></p>
