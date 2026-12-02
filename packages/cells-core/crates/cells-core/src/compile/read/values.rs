@@ -33,12 +33,6 @@ impl<'a> SourceReader<'a> {
         prop_is_text(component_type, prop)
     }
 
-    /// Whether planned ref `p`, planned from template `t`, reads a text
-    /// value.
-    pub(in crate::compile) fn ref_is_text(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
-        self.ref_value_kind(ar, t, p) == Some(ValueKind::Text)
-    }
-
     /// What planned ref `p`, planned from template `t`, reads: the typing
     /// stage's type of it (ADR 0076 §8), as planning reads values. `None`
     /// where the templates do not tell (an iteration of several

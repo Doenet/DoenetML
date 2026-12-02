@@ -232,7 +232,7 @@ impl Func {
     }
 
     /// Whether `n` arguments are allowed: `min` and `max` take two or more.
-    fn takes(self, n: usize) -> bool {
+    pub(crate) fn takes(self, n: usize) -> bool {
         match self {
             Func::Min | Func::Max => n >= 2,
             Func::Clamp => n == 3,
@@ -279,10 +279,10 @@ impl Func {
     }
 
     /// The value over number arguments, as the operators compute it.
-    fn eval(self, args: &[f64]) -> f64 {
+    pub(crate) fn eval(self, args: &[f64]) -> f64 {
         let x = args[0];
         match self {
-            Func::Round => args[0].round(),
+            Func::Round => crate::program::round_to_decimals(args[0], 0.0),
             Func::Floor => args[0].floor(),
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),

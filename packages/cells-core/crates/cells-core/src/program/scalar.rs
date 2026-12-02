@@ -102,7 +102,7 @@ fn small_to_zero(a: f64, t: f64) -> f64 {
 /// ...), halves away from zero, through the number's shortest decimal
 /// spelling, as the math engine's `round_numbers_to_decimals`: `0.5555` to
 /// three places is `0.556`. `d` is truncated to an integer.
-pub(super) fn round_to_decimals(a: f64, d: f64) -> f64 {
+pub(crate) fn round_to_decimals(a: f64, d: f64) -> f64 {
     if !a.is_finite() {
         return a;
     }
@@ -265,6 +265,15 @@ scalar_ops! {
         eval: js_round(a),
         projection |d| d.is_finite().then(|| (A, js_round(d))),
         range: a.monotone(js_round),
+    }
+    /// `a` rounded to a whole number as math rounds it (`round(x)` in math
+    /// text): halves away from zero, as the math engine rounds
+    /// (`round_to_decimals` to no places), where [`Op::Round`] rounds them
+    /// up as `Math.round` does.
+    RoundMath(a) {
+        eval: round_to_decimals(a, 0.0),
+        projection |d| d.is_finite().then(|| (A, round_to_decimals(d, 0.0))),
+        range: a.monotone(|x| round_to_decimals(x, 0.0)),
     }
     /// `a` rounded down.
     Floor(a) {

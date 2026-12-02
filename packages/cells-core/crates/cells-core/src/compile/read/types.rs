@@ -202,6 +202,17 @@ impl SourceReader<'_> {
                     _ => read,
                 }
             }
+            // What an answer's input decides (D55): a text answer's
+            // response is a text.
+            Some(PropType::ByElement)
+                if ty.def().machinery == Some(crate::components::Machinery::Answer)
+                    && let Some(c) = cur
+                    && self
+                        .answer_is_text(t, c, self.elem(t, c).node)
+                        .unwrap_or(false) =>
+            {
+                Some(PropType::Is(Role::TextValue.ty()))
+            }
             other => other,
         };
         let Some(mut read) = read else {
