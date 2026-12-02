@@ -69,16 +69,14 @@ fn choice_index(a: f64, n: f64) -> f64 {
     if a.fract() == 0.0 && a >= 1.0 && a <= n {
         a
     } else {
-        0.0
+        MISSING
     }
 }
 
-/// What `choice_index` gives over `a` and `n`: 0, or an `a` from 1 to `n`.
-fn choice_index_range(a: Range, n: Range) -> Range {
-    match (a, n) {
-        (Range::Span(_, ahi), Range::Span(_, nhi)) => Range::span(0.0, ahi.min(nhi).max(0.0)),
-        _ => Range::Top,
-    }
+/// What `choice_index` gives over `a` and `n`: an `a` from 1 to `n`, or
+/// the missing value, which no span holds.
+fn choice_index_range(_a: Range, _n: Range) -> Range {
+    Range::Top
 }
 
 /// `a` rounded by `f` (`floor` or `ceil`), except that a value within a
@@ -141,6 +139,15 @@ pub(super) fn modulo(a: f64, b: f64) -> f64 {
         q.floor()
     };
     a - b * q
+}
+
+/// `a` to the power `b`, as the current core evaluates math text
+/// (`evaluate_to_constant`): an indeterminate form (`0^0`, `∞^0`, `1^∞`)
+/// is NaN where `f64::powf` gives 1 (ADR 0083).
+pub(crate) fn math_pow(a: f64, b: f64) -> f64 {
+    let indeterminate =
+        (b == 0.0 && (a == 0.0 || a.is_infinite())) || (a.abs() == 1.0 && b.is_infinite());
+    if indeterminate { f64::NAN } else { a.powf(b) }
 }
 
 /// The sign of `a`: -1, 0 or 1, and NaN for NaN (unlike `f64::signum`,
@@ -249,9 +256,10 @@ scalar_ops! {
         projection |d| d.is_finite().then(|| (A, d.floor())),
         range: a.monotone(f64::floor),
     }
-    /// `a` when it is a whole number from 1 to `n`, else 0: a choice
-    /// index, 0 meaning none is chosen. A request outside that set
-    /// (NaN, a fraction, out of range) chooses none.
+    /// `a` when it is a whole number from 1 to `n`, else the missing
+    /// value: a choice index, missing while none is chosen (ADR 0046, ADR
+    /// 0088). A request outside that set (0, NaN, a fraction, out of
+    /// range) chooses none.
     ChoiceIndex(a, n) {
         missing: reads,
         eval: choice_index(a, n),
@@ -268,7 +276,7 @@ scalar_ops! {
     }
     /// `a` to the power `b`.
     Pow(a, b) {
-        eval: a.powf(b),
+        eval: math_pow(a, b),
         drops,
     }
     /// The square root of `a`, NaN below 0: a regular polygon's
@@ -285,6 +293,14 @@ scalar_ops! {
         eval: a,
         exact |d| Some((A, d)),
         range: a,
+    }
+    /// `a`, shown where a request cannot reach back to it: an operand as a
+    /// `<sort>`'s entry shows it, whose place a write would move, so a
+    /// request on the entry is dropped (ADR 0053).
+    Shown(a) {
+        missing: reads,
+        eval: a,
+        drops,
     }
     /// `a < b`, for conditions: 1 or 0, and 0 when either side is NaN. A
     /// request cannot change a condition.
@@ -381,6 +397,95 @@ scalar_ops! {
         eval: bit(a.is_finite()),
         drops,
         range: Range::UNIT,
+    }
+    // The functions numeric math text calls (ADR 0083), as `f64`
+    // computes them. A request through one is dropped, as through `Pow`.
+    /// The cube root of `a`, negative below 0.
+    Cbrt(a) {
+        eval: a.cbrt(),
+        drops,
+        range: a.monotone(f64::cbrt),
+    }
+    /// `a` rounded up.
+    Ceil(a) {
+        eval: a.ceil(),
+        drops,
+        range: a.monotone(f64::ceil),
+    }
+    /// `e` to the power `a`.
+    Exp(a) {
+        eval: a.exp(),
+        drops,
+    }
+    /// The natural logarithm of `a` (`log`, `ln`), NaN below 0.
+    Ln(a) {
+        eval: a.ln(),
+        drops,
+    }
+    /// The base-10 logarithm of `a`, NaN below 0.
+    Log10(a) {
+        eval: a.log10(),
+        drops,
+    }
+    /// The sine of `a`, in radians.
+    Sin(a) {
+        eval: a.sin(),
+        drops,
+    }
+    /// The cosine of `a`, in radians.
+    Cos(a) {
+        eval: a.cos(),
+        drops,
+    }
+    /// The tangent of `a`, in radians.
+    Tan(a) {
+        eval: a.tan(),
+        drops,
+    }
+    /// The arcsine of `a`, NaN outside `[-1, 1]`.
+    Asin(a) {
+        eval: a.asin(),
+        drops,
+    }
+    /// The arccosine of `a`, NaN outside `[-1, 1]`.
+    Acos(a) {
+        eval: a.acos(),
+        drops,
+    }
+    /// The arctangent of `a`.
+    Atan(a) {
+        eval: a.atan(),
+        drops,
+    }
+    /// The hyperbolic sine of `a`.
+    Sinh(a) {
+        eval: a.sinh(),
+        drops,
+    }
+    /// The hyperbolic cosine of `a`.
+    Cosh(a) {
+        eval: a.cosh(),
+        drops,
+    }
+    /// The hyperbolic tangent of `a`.
+    Tanh(a) {
+        eval: a.tanh(),
+        drops,
+    }
+    /// The inverse hyperbolic sine of `a`.
+    Asinh(a) {
+        eval: a.asinh(),
+        drops,
+    }
+    /// The inverse hyperbolic cosine of `a`, NaN below 1.
+    Acosh(a) {
+        eval: a.acosh(),
+        drops,
+    }
+    /// The inverse hyperbolic tangent of `a`, NaN outside `[-1, 1]`.
+    Atanh(a) {
+        eval: a.atanh(),
+        drops,
     }
 }
 

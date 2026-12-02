@@ -68,7 +68,7 @@ fn what_a_renderer_reads_is_an_output() {
         ("m", &["value", "expr"]),
         ("bo", &["value"]),
         ("tx", &["value"]),
-        ("tu", &["n", "x1", "x8"]),
+        ("tu", &["expr", "value", "entries"]),
         ("ni", &["value"]),
         ("b", &["value"]),
         ("mi", &["value", "expr"]),

@@ -108,7 +108,6 @@ const EXPECTED_READS = [
     "clampNumber.value",
     "math.expr",
     "math.value",
-    "tuple.x8",
     "text.value",
     "evaluate.value",
     "numberInput.value",

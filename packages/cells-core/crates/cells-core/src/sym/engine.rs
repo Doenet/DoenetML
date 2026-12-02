@@ -12,6 +12,7 @@ use me::{EqOptions, Expr, LatexOpts, Number, TextOpts, TextToAst, TextToAstOptio
 
 use super::compare::CompareOpts;
 use super::{Handle, Leaf, Shape, Tree};
+use crate::program::Reduction;
 
 /// The symbolic engine: every math expression a document holds, by handle, and
 /// the operations on them.
@@ -84,12 +85,23 @@ impl Engine {
         h
     }
 
+    /// The expression `h` names, for an operation of the engine kept in a
+    /// module of its own (`sym::extrema`).
+    pub(crate) fn expr(&self, h: Handle) -> &Expr {
+        &self.exprs[h.index()]
+    }
+
+    /// Store `e` (`push`), for such an operation.
+    pub(crate) fn store(&mut self, e: Expr) -> Handle {
+        self.push(e)
+    }
+
     /// Bring a builder tree in. Cell leaves are kept as leaves, by number:
     /// only a tree whose leaves are cells makes a template `instantiate`
     /// can fill.
     pub fn import<L: Leaf>(&mut self, tree: &Tree<L>) -> Handle {
         let mut leaves = Vec::new();
-        let e = convert(tree, &mut leaves);
+        let e = convert(tree, &mut leaves, &mut self.parser);
         let h = self.push(e);
         if !leaves.is_empty() {
             self.leaves.insert(h, leaves);
@@ -115,14 +127,41 @@ impl Engine {
     /// symbols become leaves. Fails on what a tree cannot say (a relation,
     /// a function of several arguments).
     pub fn parse_tree<L: Leaf>(&mut self, text: &str) -> Result<Tree<L>, String> {
+        let e = self.convert_text(text)?;
+        self.tree_of(e, text)
+    }
+
+    /// The builder tree of parsed text `e` (spelled `text`, for an error).
+    pub(crate) fn tree_of<L: Leaf>(&mut self, e: Expr, text: &str) -> Result<Tree<L>, String> {
         // Sums and products flat: a math of many terms parses as a deep
         // chain, which every walk of the tree would recurse through.
-        let e = me::expr::flatten(self.convert_text(text)?);
+        let e = me::expr::flatten(e);
         to_tree(&e).ok_or_else(|| {
             format!(
                 "'{text}' is not supported in a math cell (a relation or multi-argument function)"
             )
         })
+    }
+
+    /// Parse constant math text into a builder tree, as
+    /// [`Engine::parse_tree`] does, or, for constant text a tree cannot say
+    /// (a relation, `x > 1`), the text as written ([`Tree::Written`]).
+    pub fn parse_given<L: Leaf>(&mut self, text: &str) -> Result<Tree<L>, String> {
+        let tree = self.parse_tree(text);
+        if tree.is_err() && self.is_written(text) {
+            return Ok(Tree::Written(text.to_string()));
+        }
+        tree
+    }
+
+    /// Whether `text` is constant math only the engine reads, as written:
+    /// it parses whole (no blank filled in for a missing operand), with no
+    /// cell leaf, to what no builder tree says (a relation, `x > 1`).
+    pub fn is_written(&mut self, text: &str) -> bool {
+        match self.convert_text(text) {
+            Ok(e) => !has_blank(&e) && cell_leaves(&e).is_empty() && to_tree::<u32>(&e).is_none(),
+            Err(_) => false,
+        }
     }
 
     /// Store the number `v`.
@@ -162,6 +201,11 @@ impl Engine {
     /// Parse math text with no cell leaves to a stored expression.
     pub fn parse_constant(&mut self, text: &str) -> Result<Handle, String> {
         let e = self.convert_text(text)?;
+        self.constant_of(e, text)
+    }
+
+    /// Parsed constant text `e` (spelled `text`, for an error) stored.
+    pub(crate) fn constant_of(&mut self, e: Expr, text: &str) -> Result<Handle, String> {
         if !cell_leaves(&e).is_empty() {
             return Err(format!(
                 "'{text}' is not supported in a math cell with references (a relation, tuple or multi-argument function)"
@@ -185,6 +229,391 @@ impl Engine {
         h
     }
 
+    /// Part `part` of the subset of the reals `h` names, in variable `var`
+    /// (`x` for none), its pairs read as intervals; written as intervals
+    /// and points, or as inequalities (`<subsetOfReals>`, `sym::subset`).
+    pub fn subset(
+        &mut self,
+        h: Handle,
+        var: Option<Handle>,
+        part: super::SubsetPart,
+        inequalities: bool,
+    ) -> Handle {
+        let var = match var {
+            Some(v) if !matches!(self.exprs[v.index()], Expr::Blank) => {
+                self.exprs[v.index()].clone()
+            }
+            _ => Expr::sym("x"),
+        };
+        let e = me::to_intervals(&self.exprs[h.index()]);
+        let s = super::subset::Subset::read(&e, &var);
+        let out = s.part(part, &var, inequalities);
+        self.push(out)
+    }
+
+    /// The matrix of `rows` by `cols` whose entries, by row, are `h`'s:
+    /// the entries of a list, or `h` alone for one entry; none for no
+    /// entry. The blank expression when they do not fill it.
+    pub fn matrix(&mut self, h: Handle, rows: u32, cols: u32) -> Handle {
+        let entries = match &self.exprs[h.index()] {
+            _ if rows == 0 || cols == 0 => Vec::new(),
+            Expr::Seq(me::expr::SeqKind::List, xs) if xs.len() > 1 => xs.clone(),
+            e => vec![e.clone()],
+        };
+        let (rows, cols) = if entries.is_empty() {
+            (0, 0)
+        } else {
+            (rows, cols)
+        };
+        let e = me::Mat::new(rows, cols, entries)
+            .map(Expr::Matrix)
+            .unwrap_or(Expr::Blank);
+        self.push(e)
+    }
+
+    /// Parse LaTeX (`format="latex"`) into a builder tree without storing
+    /// it, as [`Engine::parse_tree`] parses text. Empty LaTeX is the blank
+    /// expression.
+    pub fn parse_latex_tree<L: Leaf>(&mut self, latex: &str) -> Result<Tree<L>, String> {
+        let e = if latex.trim().is_empty() {
+            Expr::Blank
+        } else {
+            let mut p = me::LatexToAst::new(me::LatexToAstOptions::default());
+            me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
+        };
+        to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
+    }
+
+    /// The size `h` has read as a matrix input reads a value (ADR 0041,
+    /// decision 8): a matrix's own, a tuple's or vector's `n` by 1, the
+    /// transpose of one (`(a, b)^T`, `(a, b)'`) 1 by `n`, anything else 1
+    /// by 1.
+    pub fn matrix_size(&self, h: Handle) -> (u32, u32) {
+        match grid_of(&self.exprs[h.index()]) {
+            Grid::Matrix(m) => (m.rows(), m.cols()),
+            Grid::Column(xs) => (xs.len() as u32, 1),
+            Grid::Row(xs) => (1, xs.len() as u32),
+            Grid::One(_) => (1, 1),
+        }
+    }
+
+    /// Entry (`row`, `col`), from 1, of `h` read as [`Engine::matrix_size`]
+    /// reads it; none past its size.
+    pub fn matrix_entry(&mut self, h: Handle, row: u32, col: u32) -> Option<Handle> {
+        let e = match grid_of(&self.exprs[h.index()]) {
+            Grid::Matrix(m) => m.get(row.wrapping_sub(1), col.wrapping_sub(1)).cloned(),
+            Grid::Column(xs) if col == 1 => xs.get(row.wrapping_sub(1) as usize).cloned(),
+            Grid::Row(xs) if row == 1 => xs.get(col.wrapping_sub(1) as usize).cloned(),
+            Grid::One(e) if row == 1 && col == 1 => Some(e.clone()),
+            _ => None,
+        }?;
+        Some(self.push(e))
+    }
+
+    /// `h` made `rows` by `cols`: its entries kept where both fit, the
+    /// rest blank. A tuple or vector stays one while one column is asked
+    /// for, a transposed one while one row is; anything else becomes a
+    /// matrix, as the current core's matrix input resizes a bound value.
+    pub fn resize_matrix(&mut self, h: Handle, rows: u32, cols: u32) -> Handle {
+        let e = self.exprs[h.index()].clone();
+        let resized = |xs: Vec<Expr>, n: u32| -> Vec<Expr> {
+            let mut xs = xs;
+            xs.resize(n as usize, Expr::Blank);
+            xs
+        };
+        let out = match e {
+            Expr::Seq(kind, xs) if is_vector(kind) && cols == 1 => {
+                Expr::Seq(kind, resized(xs, rows))
+            }
+            Expr::Pow(base, t) if is_transpose(&base, &t) && rows == 1 => match *base {
+                Expr::Seq(kind, xs) => Expr::Pow(Box::new(Expr::Seq(kind, resized(xs, cols))), t),
+                _ => unreachable!("a transpose of a vector"),
+            },
+            Expr::Prime(base)
+                if rows == 1 && matches!(&*base, Expr::Seq(k, _) if is_vector(*k)) =>
+            {
+                match *base {
+                    Expr::Seq(kind, xs) => {
+                        Expr::Prime(Box::new(Expr::Seq(kind, resized(xs, cols))))
+                    }
+                    _ => unreachable!("a transpose of a vector"),
+                }
+            }
+            e => {
+                let old = e.clone();
+                let m = me::Mat::generate(rows, cols, |r, c| {
+                    match grid_of(&old) {
+                        Grid::Matrix(m) => m.get(r, c).cloned(),
+                        Grid::Column(xs) if c == 0 => xs.get(r as usize).cloned(),
+                        Grid::Row(xs) if r == 0 => xs.get(c as usize).cloned(),
+                        Grid::One(x) if r == 0 && c == 0 => Some(x.clone()),
+                        _ => None,
+                    }
+                    .unwrap_or(Expr::Blank)
+                });
+                Expr::Matrix(m)
+            }
+        };
+        self.push(out)
+    }
+
+    /// The cell each entry of a matrix's template is, by row, when the
+    /// entry is one cell leaf alone, as (cell, is math): the entries a
+    /// `<matrix>` instantiates ([`Post::Matrix`](crate::program::Post::Matrix)).
+    pub fn template_entry_cells(&self, template: Handle) -> Vec<Option<(u32, bool)>> {
+        let one = |e: &Expr| match e {
+            Expr::Sym(s) => leaf_of(&s.name()),
+            _ => None,
+        };
+        match &self.exprs[template.index()] {
+            Expr::Seq(me::expr::SeqKind::List, xs) if xs.len() > 1 => xs.iter().map(one).collect(),
+            e => vec![one(e)],
+        }
+    }
+
+    /// The entries of `h`, by row, when it is a `rows` by `cols` matrix.
+    pub fn matrix_entries(&mut self, h: Handle, rows: u32, cols: u32) -> Option<Vec<Handle>> {
+        let Expr::Matrix(m) = &self.exprs[h.index()] else {
+            return None;
+        };
+        if (m.rows(), m.cols()) != (rows, cols) {
+            return None;
+        }
+        let xs = m.entries().to_vec();
+        Some(xs.into_iter().map(|e| self.push(e)).collect())
+    }
+
+    /// The `rows` by `cols` matrix whose entries, by row, are the
+    /// expressions `entries` hold (a math cell's handle each; NaN the
+    /// blank): a matrix input's value (ADR 0045). The blank expression when
+    /// they do not fill it.
+    pub fn grid(&mut self, rows: u32, cols: u32, entries: &[f64]) -> Handle {
+        let xs: Vec<Expr> = entries
+            .iter()
+            .map(|&v| {
+                if v.is_nan() {
+                    Expr::Blank
+                } else {
+                    self.exprs[Handle::from_value(v).index()].clone()
+                }
+            })
+            .collect();
+        let e = me::Mat::new(rows, cols, xs)
+            .map(Expr::Matrix)
+            .unwrap_or(Expr::Blank);
+        self.push(e)
+    }
+
+    /// The entries of the value `e` (ADR 0041, decision 8): a list's,
+    /// tuple's, vector's or array's; a scalar is its one entry, the blank
+    /// expression none.
+    fn entries_of(e: &Expr) -> Option<&[Expr]> {
+        use me::expr::SeqKind;
+        match e {
+            Expr::Seq(
+                SeqKind::List
+                | SeqKind::Tuple
+                | SeqKind::Vector
+                | SeqKind::AltVector
+                | SeqKind::Array,
+                xs,
+            ) => Some(xs),
+            _ => None,
+        }
+    }
+
+    /// How many entries `h` holds: a list's, tuple's, vector's or
+    /// array's; 1 for a scalar or the blank expression, as the current
+    /// core counts a math's dimensions.
+    pub fn count(&self, h: Handle) -> usize {
+        Self::entries_of(&self.exprs[h.index()]).map_or(1, <[_]>::len)
+    }
+
+    /// The position (0-based) entry `k` (1-based) of `n` names: none for
+    /// an index that is no integer from 1 to `n` (ADR 0041, decision 3).
+    fn entry_at(k: f64, n: usize) -> Option<usize> {
+        (k.fract() == 0.0 && k >= 1.0 && k <= n as f64).then(|| k as usize - 1)
+    }
+
+    /// Entry `k` (1-based) of the value `h` holds, a projection inside
+    /// the handle (ADR 0041, decision 2): a scalar's first entry is
+    /// itself; none past the count or for an index that is no integer. A
+    /// matrix is read by rows, row `k` a tuple of its entries, and a
+    /// vector transposed (`(a, b)^T`, `(a, b)'`) as its one row, so `[i][j]`
+    /// is entry (i, j) of a matrix, as a matrix input reads a value (ADR
+    /// 0060).
+    pub fn entry(&mut self, h: Handle, k: f64) -> Option<Handle> {
+        let e = &self.exprs[h.index()];
+        if matches!(e, Expr::Blank) {
+            return None;
+        }
+        if let Some(rows) = rows_of(e) {
+            let x = rows.get(Self::entry_at(k, rows.len())?)?.clone();
+            return Some(self.push(x));
+        }
+        match Self::entries_of(e) {
+            Some(xs) => {
+                let x = xs[Self::entry_at(k, xs.len())?].clone();
+                Some(self.push(x))
+            }
+            None => Self::entry_at(k, 1).map(|_| h),
+        }
+    }
+
+    /// `h` with entry `k` (1-based) replaced by `d`, its head kept; a
+    /// scalar's first entry is `d` itself. None for an index that names
+    /// no entry. A matrix's row `k` takes `d`'s entries, as many as its
+    /// columns (one alone for one column); a transposed vector's one row
+    /// takes them all, still transposed (ADR 0060).
+    pub fn with_entry(&mut self, h: Handle, k: f64, d: Handle) -> Option<Handle> {
+        let e = &self.exprs[h.index()];
+        if matches!(e, Expr::Blank) {
+            return None;
+        }
+        let dx = &self.exprs[d.index()];
+        let d_entries = || match Self::entries_of(dx) {
+            Some(xs) => xs.to_vec(),
+            None => vec![dx.clone()],
+        };
+        let out = match e {
+            Expr::Matrix(m) => {
+                let i = Self::entry_at(k, m.rows() as usize)?;
+                let row = d_entries();
+                if row.len() != m.cols() as usize {
+                    return None;
+                }
+                let cols = m.cols() as usize;
+                let mut xs = m.entries().to_vec();
+                xs[i * cols..(i + 1) * cols].clone_from_slice(&row);
+                Expr::Matrix(me::Mat::new(m.rows(), m.cols(), xs)?)
+            }
+            Expr::Pow(base, t) if is_transpose(base, t) => {
+                Self::entry_at(k, 1)?;
+                let Expr::Seq(kind, _) = &**base else {
+                    return None;
+                };
+                Expr::Pow(Box::new(Expr::Seq(*kind, d_entries())), t.clone())
+            }
+            Expr::Prime(base) if matches!(&**base, Expr::Seq(kind, _) if is_vector(*kind)) => {
+                Self::entry_at(k, 1)?;
+                let Expr::Seq(kind, _) = &**base else {
+                    return None;
+                };
+                Expr::Prime(Box::new(Expr::Seq(*kind, d_entries())))
+            }
+            Expr::Seq(kind, xs) => {
+                Self::entries_of(e)?;
+                let i = Self::entry_at(k, xs.len())?;
+                let mut xs = xs.clone();
+                xs[i] = dx.clone();
+                Expr::Seq(*kind, xs)
+            }
+            _ => return Self::entry_at(k, 1).map(|_| d),
+        };
+        Some(self.push(out))
+    }
+
+    /// The items of `e` read as a list's entries (ADR 0063, ADR 0041
+    /// decision 5's `mergeMathLists`): a list's items; none for anything
+    /// else, which is one entry, itself.
+    fn list_items(e: &Expr) -> Option<&[Expr]> {
+        match e {
+            Expr::Seq(me::expr::SeqKind::List, xs) => Some(xs),
+            _ => None,
+        }
+    }
+
+    /// How many entries `h` holds read as a list's (ADR 0063): a list's
+    /// items, else 1 (a tuple, a point, a scalar, the blank expression).
+    pub fn list_count(&self, h: Handle) -> usize {
+        Self::list_items(&self.exprs[h.index()]).map_or(1, <[_]>::len)
+    }
+
+    /// Entry `k` (1-based) of `h` read as a list's (ADR 0063): a list's
+    /// item, else `h` itself as entry 1; none past the count or for an
+    /// index that is no integer.
+    pub fn list_item(&mut self, h: Handle, k: f64) -> Option<Handle> {
+        match Self::list_items(&self.exprs[h.index()]) {
+            Some(xs) => {
+                let x = xs[Self::entry_at(k, xs.len())?].clone();
+                Some(self.push(x))
+            }
+            None => Self::entry_at(k, 1).map(|_| h),
+        }
+    }
+
+    /// `h` with entry `k` (1-based), read as a list's, replaced by `d`:
+    /// the list with that item replaced, or `d` itself for entry 1 of
+    /// what is no list. None for an index that names no entry.
+    pub fn with_list_item(&mut self, h: Handle, k: f64, d: Handle) -> Option<Handle> {
+        let dx = self.exprs[d.index()].clone();
+        match &self.exprs[h.index()] {
+            Expr::Seq(me::expr::SeqKind::List, xs) => {
+                let i = Self::entry_at(k, xs.len())?;
+                let mut xs = xs.clone();
+                xs[i] = dx;
+                Some(self.push(Expr::Seq(me::expr::SeqKind::List, xs)))
+            }
+            _ => Self::entry_at(k, 1).map(|_| d),
+        }
+    }
+
+    /// The reduction `op` of the entries of `h`, read as a list's (ADR
+    /// 0063), as an operator over those entries spells it (ADR 0043): a
+    /// sum, a product, the mean as the sum over the count, a call of the
+    /// function (`min`, `max`, `gcd`, `lcm`, `median`), `mod` of exactly
+    /// two, and the variance (a `population`'s, else a sample's) or its
+    /// square root. The blank expression for none, or for `mod` of any
+    /// other number.
+    pub fn reduce_entries(&mut self, h: Handle, op: Reduction, population: bool) -> Handle {
+        let xs: Vec<Expr> = match Self::list_items(&self.exprs[h.index()]) {
+            Some(xs) => xs.to_vec(),
+            None => vec![self.exprs[h.index()].clone()],
+        };
+        let n = xs.len();
+        if n == 0 {
+            return self.push(Expr::Blank);
+        }
+        let call = |f: &str, xs: Vec<Expr>| Expr::Apply(Box::new(Expr::sym(f)), xs);
+        let sum = |xs: Vec<Expr>| match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => x,
+            Err(xs) => Expr::Add(xs),
+        };
+        let e = match op {
+            Reduction::Sum => sum(xs),
+            Reduction::Product if n == 1 => xs.into_iter().next().expect("one entry"),
+            Reduction::Product => Expr::Mul(xs),
+            Reduction::Mean => Expr::Div(Box::new(sum(xs)), Box::new(number(n as f64))),
+            Reduction::Min => call("min", xs),
+            Reduction::Max => call("max", xs),
+            Reduction::Gcd => call("gcd", xs),
+            Reduction::Lcm => call("lcm", xs),
+            Reduction::Median => call("median", xs),
+            Reduction::Mod if n == 2 => call("mod", xs),
+            Reduction::Variance | Reduction::StandardDeviation => {
+                let squares = sum(xs
+                    .iter()
+                    .map(|x| Expr::Pow(Box::new(x.clone()), Box::new(number(2.0))))
+                    .collect());
+                let total = Expr::Pow(Box::new(sum(xs)), Box::new(number(2.0)));
+                let spread = Expr::Div(
+                    Box::new(minus(
+                        squares,
+                        Expr::Div(Box::new(total), Box::new(number(n as f64))),
+                    )),
+                    Box::new(number(if population { n } else { n - 1 } as f64)),
+                );
+                if op == Reduction::StandardDeviation {
+                    apply("sqrt", spread)
+                } else {
+                    spread
+                }
+            }
+            _ => Expr::Blank,
+        };
+        self.push(e)
+    }
+
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
         let e = me::simplify(&self.exprs[h.index()]);
@@ -195,6 +624,127 @@ impl Engine {
     pub fn expand(&mut self, h: Handle) -> Handle {
         let e = me::expand(&self.exprs[h.index()]);
         self.push(e)
+    }
+
+    /// `h` with the symbol `var` replaced by `with`'s expression: a
+    /// function evaluated symbolically (ADR 0081).
+    pub fn substitute(&mut self, h: Handle, var: &str, with: Handle) -> Handle {
+        let mut subs = HashMap::with_capacity(1);
+        subs.insert(var.to_string(), self.exprs[with.index()].clone());
+        let e = me::substitute(&self.exprs[h.index()], &subs);
+        self.push(e)
+    }
+
+    /// The names of the symbols `h` is, a function's variables (ADR
+    /// 0081): one symbol, or a tuple or vector of them; none for anything
+    /// else.
+    pub fn symbols(&self, h: Handle) -> Option<Vec<String>> {
+        // A subscripted one (`x_1`) by its flat name, as the current core
+        // reads a variable.
+        let name = |x: &Expr| match me::subscripts_to_strings(x) {
+            Expr::Sym(s) => Some(s.name()),
+            _ => None,
+        };
+        let e = &self.exprs[h.index()];
+        match Self::entries_of(e) {
+            Some(xs) => xs.iter().map(name).collect(),
+            None => name(e).map(|n| vec![n]),
+        }
+    }
+
+    /// The entries of the value `h` holds, each stored: a list's, tuple's
+    /// or vector's; none for a scalar.
+    pub fn entries(&mut self, h: Handle) -> Option<Vec<Handle>> {
+        let xs = Self::entries_of(&self.exprs[h.index()])?.to_vec();
+        Some(xs.into_iter().map(|x| self.push(x)).collect())
+    }
+
+    /// `h` with each symbol of `names` replaced by the expression of the
+    /// handle at its place in `with`, all at once (ADR 0081), a tuple it
+    /// gives made a vector, as the current core gives a function's
+    /// several outputs.
+    pub fn substitute_all(&mut self, h: Handle, names: &[String], with: &[Handle]) -> Handle {
+        let subs: HashMap<String, Expr> = names
+            .iter()
+            .zip(with)
+            .map(|(n, w)| (n.clone(), self.exprs[w.index()].clone()))
+            .collect();
+        // Its subscripted symbols by their flat names, as the variables
+        // are (`symbols`), and back.
+        let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
+        let e = me::strings_to_subscripts(&me::substitute(&flat, &subs));
+        self.push(as_vector(e))
+    }
+
+    /// `h` evaluated with each symbol of `names` bound to the number at
+    /// its place in `values` (ADR 0081): a number, or a vector of numbers
+    /// when `h` is a tuple or vector, each entry evaluated; NaN where it
+    /// has no real value.
+    pub fn evaluate_all(&mut self, h: Handle, names: &[String], values: &[f64]) -> Handle {
+        let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
+        let at = |e: &Expr| {
+            if has_blank(e) {
+                f64::NAN
+            } else {
+                real(me::evaluate_fast_f64(e, &b))
+            }
+        };
+        let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
+        let e = match Self::entries_of(&flat) {
+            Some(xs) => Expr::Seq(
+                me::expr::SeqKind::Vector,
+                xs.iter().map(|x| number(at(x))).collect(),
+            ),
+            None => number(at(&flat)),
+        };
+        self.push(e)
+    }
+
+    /// The tuple of the numbers `vs` (ADR 0081: a function's domains).
+    pub fn pack(&mut self, vs: &[f64]) -> Handle {
+        let e = Expr::Seq(
+            me::expr::SeqKind::Tuple,
+            vs.iter().map(|&v| number(v)).collect(),
+        );
+        self.push(e)
+    }
+
+    /// The tuple of the expressions `hs`, in order: a `<math>` written as
+    /// a tuple, of its entries (ADR 0064 §1).
+    pub fn tuple(&mut self, hs: &[Handle]) -> Handle {
+        let e = Expr::Seq(
+            me::expr::SeqKind::Tuple,
+            hs.iter().map(|h| self.exprs[h.index()].clone()).collect(),
+        );
+        self.push(e)
+    }
+
+    /// The numbers the tuple `h` holds ([`Engine::pack`]): an entry that
+    /// is no number NaN; none for no tuple.
+    pub fn numbers(&self, h: Handle) -> Option<Vec<f64>> {
+        let Expr::Seq(me::expr::SeqKind::Tuple, xs) = &self.exprs[h.index()] else {
+            return None;
+        };
+        Some(
+            xs.iter()
+                .map(|x| match x {
+                    Expr::Num(n) => n.to_f64(),
+                    Expr::Const(me::MathConst::Inf) => f64::INFINITY,
+                    Expr::Const(me::MathConst::NegInf) => f64::NEG_INFINITY,
+                    _ => f64::NAN,
+                })
+                .collect(),
+        )
+    }
+
+    /// The blank expression, `＿`.
+    pub fn blank(&mut self) -> Handle {
+        self.push(Expr::Blank)
+    }
+
+    /// Whether `h` is or holds the blank expression.
+    pub fn is_blank(&self, h: Handle) -> bool {
+        has_blank(&self.exprs[h.index()])
     }
 
     /// The derivative of `h` with respect to `var`.
@@ -337,6 +887,18 @@ impl Engine {
         )
     }
 
+    /// How equal the two entries of the pair `h` is are (`Post::ComparePair`),
+    /// as a stored number from 0 to 1; 0 for anything but a pair.
+    pub fn compare_pair(&mut self, h: Handle, opts: CompareOpts) -> Handle {
+        let v = match &self.exprs[h.index()] {
+            Expr::Seq(me::expr::SeqKind::Tuple, xs) if xs.len() == 2 => {
+                super::compare::check_equality(&xs[0], &xs[1], opts, &self.eq)
+            }
+            _ => 0.0,
+        };
+        self.num(v)
+    }
+
     /// The expression as a builder tree, cell leaves included as the `L`
     /// the caller knows them to be. `None` when it uses something a tree
     /// cannot say (sets, relations, a function of several arguments).
@@ -368,6 +930,21 @@ impl Engine {
         me::to_latex(&self.exprs[h.index()], &LatexOpts::default())
     }
 
+    /// `h` as LaTeX, rounded and written as `display` asks.
+    pub fn display_latex(&self, h: Handle, display: &super::Display) -> String {
+        display.latex(&self.exprs[h.index()])
+    }
+
+    /// `h` as text, rounded and written as `display` asks.
+    pub fn display_text(&self, h: Handle, display: &super::Display) -> String {
+        display.text(&self.exprs[h.index()])
+    }
+
+    /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.
+    pub fn display_ast_json(&self, h: Handle, display: &super::Display) -> String {
+        me::expr::serde::to_js(&display.round(&self.exprs[h.index()])).to_string()
+    }
+
     /// Number of stored expressions.
     pub fn len(&self) -> usize {
         self.exprs.len()
@@ -395,13 +972,19 @@ const DOENET_APPLIED: &[&str] = &[
 
 /// The math text parser: the engine's, with DoenetML's applied functions.
 fn parser() -> TextToAst {
+    TextToAst::new(text_options())
+}
+
+/// The math text parser's options: the engine's, with DoenetML's applied
+/// functions.
+pub(crate) fn text_options() -> TextToAstOptions {
     let mut opts = TextToAstOptions::default();
     for f in DOENET_APPLIED {
         if !opts.applied_function_symbols.iter().any(|g| g == f) {
             opts.applied_function_symbols.push(f.to_string());
         }
     }
-    TextToAst::new(opts)
+    opts
 }
 
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
@@ -424,11 +1007,13 @@ pub(crate) fn leaf_name(cell: u32, math: bool) -> String {
 
 /// A builder tree as an expression, its cell leaves (cell, is math)
 /// appended to `leaves` in first-seen order.
-fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>) -> Expr {
+fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut TextToAst) -> Expr {
     match t {
         Tree::Num(v) => number(*v),
         Tree::Sym(s) if s == BLANK => Expr::Blank,
         Tree::Sym(s) => Expr::sym(s),
+        // Checked to parse when it was written (`parse_tree`).
+        Tree::Written(text) => parser.convert(text).unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
             if !leaves.contains(&(cell, *math)) {
@@ -436,21 +1021,30 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>) -> Expr {
             }
             Expr::sym(&leaf_name(cell, *math))
         }
-        Tree::Add(ts) => Expr::Add(ts.iter().map(|t| convert(t, leaves)).collect()),
-        Tree::Mul(ts) => Expr::Mul(ts.iter().map(|t| convert(t, leaves)).collect()),
+        Tree::Add(ts) => Expr::Add(ts.iter().map(|t| convert(t, leaves, parser)).collect()),
+        Tree::Mul(ts) => Expr::Mul(ts.iter().map(|t| convert(t, leaves, parser)).collect()),
         Tree::Sub(a, b) => Expr::Add(vec![
-            convert(a, leaves),
-            Expr::Neg(Box::new(convert(b, leaves))),
+            convert(a, leaves, parser),
+            Expr::Neg(Box::new(convert(b, leaves, parser))),
         ]),
-        Tree::Div(a, b) => Expr::Div(Box::new(convert(a, leaves)), Box::new(convert(b, leaves))),
-        Tree::Neg(x) => Expr::Neg(Box::new(convert(x, leaves))),
-        Tree::Pow(a, b) => Expr::Pow(Box::new(convert(a, leaves)), Box::new(convert(b, leaves))),
-        Tree::Apply(f, x) => Expr::Apply(Box::new(Expr::sym(f)), vec![convert(x, leaves)]),
+        Tree::Div(a, b) => Expr::Div(
+            Box::new(convert(a, leaves, parser)),
+            Box::new(convert(b, leaves, parser)),
+        ),
+        Tree::Neg(x) => Expr::Neg(Box::new(convert(x, leaves, parser))),
+        Tree::Pow(a, b) => Expr::Pow(
+            Box::new(convert(a, leaves, parser)),
+            Box::new(convert(b, leaves, parser)),
+        ),
+        Tree::Apply(f, x) => Expr::Apply(Box::new(Expr::sym(f)), vec![convert(x, leaves, parser)]),
         Tree::Call(f, xs) => Expr::Apply(
             Box::new(Expr::sym(f)),
-            xs.iter().map(|x| convert(x, leaves)).collect(),
+            xs.iter().map(|x| convert(x, leaves, parser)).collect(),
         ),
-        Tree::Shape(head, ts) => shape_expr(*head, ts.iter().map(|t| convert(t, leaves)).collect()),
+        Tree::Shape(head, ts) => shape_expr(
+            *head,
+            ts.iter().map(|t| convert(t, leaves, parser)).collect(),
+        ),
     }
 }
 
@@ -485,7 +1079,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
 /// function of the tree alone, held by no engine. A cell leaf prints by
 /// its number (`cellN3`).
 pub(crate) fn template_text<L: Leaf>(tree: &Tree<L>) -> String {
-    me::to_text(&convert(tree, &mut Vec::new()), &TextOpts::default())
+    me::to_text(
+        &convert(tree, &mut Vec::new(), &mut parser()),
+        &TextOpts::default(),
+    )
 }
 
 /// The cell leaf a symbol names, if it is one.
@@ -522,7 +1119,67 @@ fn minus(a: Expr, b: Expr) -> Expr {
 
 /// A number as the engine spells it: the infinities are constants, since a
 /// float infinity does not evaluate.
-fn number(v: f64) -> Expr {
+/// The rows of a value read by rows ([`Engine::entry`]): a matrix's,
+/// each a tuple, or a transposed vector's one, the vector; none for any
+/// other value.
+fn rows_of(e: &Expr) -> Option<Vec<Expr>> {
+    use me::expr::SeqKind;
+    match grid_of(e) {
+        Grid::Matrix(m) => Some(
+            (0..m.rows())
+                .map(|r| {
+                    let c = m.cols() as usize;
+                    let row = m.entries()[r as usize * c..(r as usize + 1) * c].to_vec();
+                    Expr::Seq(SeqKind::Tuple, row)
+                })
+                .collect(),
+        ),
+        Grid::Row(_) => match e {
+            Expr::Pow(base, _) | Expr::Prime(base) => Some(vec![(**base).clone()]),
+            _ => None,
+        },
+        Grid::Column(_) | Grid::One(_) => None,
+    }
+}
+
+/// A value as a matrix input reads it ([`Engine::matrix_size`]).
+enum Grid<'e> {
+    Matrix(&'e me::Mat),
+    Column(&'e [Expr]),
+    Row(&'e [Expr]),
+    One(&'e Expr),
+}
+
+fn grid_of(e: &Expr) -> Grid<'_> {
+    match e {
+        Expr::Matrix(m) => Grid::Matrix(m),
+        Expr::Seq(kind, xs) if is_vector(*kind) => Grid::Column(xs),
+        Expr::Pow(base, t) if is_transpose(base, t) => match &**base {
+            Expr::Seq(_, xs) => Grid::Row(xs),
+            _ => Grid::One(e),
+        },
+        Expr::Prime(base) => match &**base {
+            Expr::Seq(kind, xs) if is_vector(*kind) => Grid::Row(xs),
+            _ => Grid::One(e),
+        },
+        _ => Grid::One(e),
+    }
+}
+
+/// A tuple, vector or angle-bracket vector: what a matrix input reads as a
+/// column (the current core's `vectorOperators`).
+fn is_vector(kind: me::expr::SeqKind) -> bool {
+    use me::expr::SeqKind;
+    matches!(kind, SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector)
+}
+
+/// Whether `base^t` is a vector transposed (`(a, b)^T`).
+fn is_transpose(base: &Expr, t: &Expr) -> bool {
+    matches!(base, Expr::Seq(kind, _) if is_vector(*kind))
+        && matches!(t, Expr::Sym(s) if s.name() == "T")
+}
+
+pub(crate) fn number(v: f64) -> Expr {
     if v == f64::INFINITY {
         Expr::Const(me::MathConst::Inf)
     } else if v == f64::NEG_INFINITY {
@@ -539,8 +1196,16 @@ fn real(c: Option<num_complex::Complex64>) -> f64 {
     }
 }
 
+/// `e`, a tuple made a vector.
+fn as_vector(e: Expr) -> Expr {
+    match e {
+        Expr::Seq(me::expr::SeqKind::Tuple, xs) => Expr::Seq(me::expr::SeqKind::Vector, xs),
+        e => e,
+    }
+}
+
 /// Whether `e` holds the blank expression anywhere.
-fn has_blank(e: &Expr) -> bool {
+pub(crate) fn has_blank(e: &Expr) -> bool {
     matches!(e, Expr::Blank) || e.children().into_iter().any(has_blank)
 }
 

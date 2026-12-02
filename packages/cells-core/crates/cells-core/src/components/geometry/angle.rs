@@ -13,7 +13,7 @@ use crate::components::define::*;
 use crate::components::operators::over_math::{self, Kind};
 use crate::dast::NodeId;
 use crate::error::{Error, Result};
-use crate::program::{Post, Reflex, VecOp};
+use crate::program::{Figure, Post, Reflex, VecOp};
 use std::f64::consts::PI;
 
 component! {
@@ -38,19 +38,27 @@ component! {
         y1: by_planner { rendered },
         x2: by_planner { rendered },
         y2: by_planner { rendered },
+        // The third point: the third `through` point, else the point a
+        // unit from the vertex at the measure from the first ray, as the
+        // current core's `points` has it.
+        x3: by_planner,
+        y3: by_planner,
+    }
+    combined_props {
+        points: [x1, y1, x2, y2, x3, y3],
     }
     alternate_names {
         value: radians,
         angle: radians,
     }
     // How a renderer shows and draws it.
-    presentation { inDegrees, radius, emphasizeRightAngle }
+    presentation { inDegrees, radius, emphasizeRightAngle, fillOpacity, fillPatternOpacity, fillStyle }
     attributes {
         through: Points,
         radians: Math,
         degrees: Math,
         chooseReflexAngle: Text,
-        betweenLines: Written,
+        betweenLines: Entries,
     }
     children: Math,
     planner: Plan(plan),
@@ -83,9 +91,6 @@ fn measure(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
-    if attrs.betweenLines {
-        return Err(Error::Unsupported("<angle betweenLines>".into()));
-    }
     let reflex = match attrs
         .chooseReflexAngle
         .as_deref()
@@ -97,14 +102,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => Reflex::Never,
     };
     let mut wiring = ElemWiring::of(ComponentType::Angle);
-    // The first point and the vertex, when `through` gives them.
+    let lines = between_lines(ctx, &mut wiring, &attrs.betweenLines)?;
+    // The first point and the vertex, when `through` gives them; the
+    // vertex is the origin when it gives one point, as in the current core.
     let [x1, y1, x2, y2] = match attrs.through.as_slice() {
+        _ if lines.is_some() => {
+            let [x1, y1, x2, y2] = lines.as_ref().unwrap().points;
+            [x1, y1, x2, y2].map(Wire::own)
+        }
         [p1, v, ..] => {
             let [x1, y1] = Wire::point(p1, attr::through, 0);
             let [x2, y2] = Wire::point(v, attr::through, 1);
             [x1, y1, x2, y2]
         }
-        _ => [1.0, 0.0, 0.0, 0.0].map(Wire::constant),
+        [p1] => {
+            let [x1, y1] = Wire::point(p1, attr::through, 0);
+            [x1, y1, Wire::constant(0.0), Wire::constant(0.0)]
+        }
+        [] => [1.0, 0.0, 0.0, 0.0].map(Wire::constant),
+    };
+    // The third point, when `through` gives it, whatever gives the measure.
+    let third = match attrs.through.as_slice() {
+        _ if lines.is_some() => lines.as_ref().unwrap().third,
+        [_, _, p3, ..] => Some(wiring.hidden_point_of(p3, attr::through, 2)),
+        _ => None,
     };
     // The measure's unit, its number and its expression; or a number in
     // radians.
@@ -117,9 +138,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if let Some(nodes) = &attrs.children {
         let (n, e) = measure(ctx, nodes, GivenId::Children(0))?;
         (false, n, e)
-    } else if let [_, _, p3, ..] = attrs.through.as_slice() {
+    } else if let Some(p3) = third {
         let mut args = vec![at.x1, at.y1, at.x2, at.y2];
-        args.extend(wiring.hidden_point_of(p3, attr::through, 2));
+        args.extend(p3);
         let [radians] = ElemWiring::vector([at.radians], VecOp::AngleAt { reflex }, args);
         (false, radians, None)
     } else {
@@ -166,7 +187,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             other_expr,
         )
     };
-    wiring.set_public(Props {
+    let [x3, y3] = third.map(|p| p.map(Wire::own)).unwrap_or_else(|| {
+        ElemWiring::vector(
+            [at.x3, at.y3],
+            VecOp::Turn,
+            vec![at.x1, at.y1, at.x2, at.y2, at.radians],
+        )
+    });
+    wiring.set_planned(Planned {
+        x3,
+        y3,
         radians,
         degrees,
         radiansExpr: radians_expr,
@@ -177,6 +207,120 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         y2,
     });
     Ok(wiring)
+}
+
+/// What `betweenLines` makes of an angle's points, as the current core
+/// makes them: the first point and the vertex, and the third point when it
+/// is given.
+struct BetweenLines {
+    points: [Port; 4],
+    third: Option<[Port; 2]>,
+}
+
+/// The points `betweenLines` gives, None without it. Between two lines
+/// the vertex is where they meet, and the first and third points are a
+/// step along each line from it; along one line the vertex is its point
+/// nearest the origin and the first point a unit along it, the measure
+/// turning the third from it. More lines define no angle (an info, as in
+/// the current core): every point is missing.
+fn between_lines(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListPiece],
+) -> Result<Option<BetweenLines>> {
+    if pieces.is_empty() {
+        return Ok(None);
+    }
+    let lines = pieces
+        .iter()
+        .map(|piece| match piece {
+            ListPiece::Reference(p) => {
+                let ports = ["x1", "y1", "x2", "y2"]
+                    .into_iter()
+                    .map(|prop| Ok(wiring.hidden(Source::reference(ctx.with_prop(*p, prop)?))))
+                    .collect::<Result<Vec<Port>>>()?;
+                Ok([ports[0], ports[1], ports[2], ports[3]])
+            }
+            _ => Err(Error::Unsupported(
+                "an angle's `betweenLines` that is not references to lines".into(),
+            )),
+        })
+        .collect::<Result<Vec<[Port; 4]>>>()?;
+    // A line's step from its first point to its second, from `at`.
+    let step = |wiring: &mut ElemWiring, at: [Port; 2], [a1, a2, b1, b2]: [Port; 4]| -> [Port; 2] {
+        let dx = wiring.hidden(Source::computed(OpSpec::Sub, vec![b1, a1]));
+        let dy = wiring.hidden(Source::computed(OpSpec::Sub, vec![b2, a2]));
+        [
+            wiring.hidden(Source::computed(OpSpec::Add, vec![at[0], dx])),
+            wiring.hidden(Source::computed(OpSpec::Add, vec![at[1], dy])),
+        ]
+    };
+    Ok(Some(match lines.as_slice() {
+        [line] => {
+            // The point nearest the origin from the line's coefficients,
+            // `-(a c, b c) / (a² + b²)`, as the current core's
+            // `nearestPoint` computes it, so a line `y = 2x + 1` meets it
+            // at (-0.4, 0.2) exactly (ADR 0083).
+            let ListPiece::Reference(p) = &pieces[0] else {
+                unreachable!("a line is a reference")
+            };
+            let [a, b, c] = ["coeffvar1", "coeffvar2", "coeff0"]
+                .map(|prop| ctx.with_prop(*p, prop).map(Source::reference));
+            let [a, b, c] = [wiring.hidden(a?), wiring.hidden(b?), wiring.hidden(c?)];
+            let op = |wiring: &mut ElemWiring, op, args| wiring.hidden(Source::computed(op, args));
+            let aa = op(wiring, OpSpec::Mul, vec![a, a]);
+            let bb = op(wiring, OpSpec::Mul, vec![b, b]);
+            let denom = op(wiring, OpSpec::Add, vec![aa, bb]);
+            let ac = op(wiring, OpSpec::Mul, vec![a, c]);
+            let bc = op(wiring, OpSpec::Mul, vec![b, c]);
+            let x = op(wiring, OpSpec::Div, vec![ac, denom]);
+            let y = op(wiring, OpSpec::Div, vec![bc, denom]);
+            let v = [
+                op(wiring, OpSpec::Negate, vec![x]),
+                op(wiring, OpSpec::Negate, vec![y]),
+            ];
+            let toward = step(wiring, [v[0], v[1]], *line);
+            // A unit from the vertex toward that step: the turn of nothing.
+            let first = wiring.hidden_vector_args(
+                VecOp::Turn,
+                vec![
+                    Arg::Own(toward[0]),
+                    Arg::Own(toward[1]),
+                    Arg::Own(v[0]),
+                    Arg::Own(v[1]),
+                    Arg::Const(0.0),
+                ],
+            );
+            BetweenLines {
+                points: [first[0], first[1], v[0], v[1]],
+                third: None,
+            }
+        }
+        [l1, l2] => {
+            let line = Figure::Line { segment: false };
+            let mut args: Vec<Port> = l1.to_vec();
+            args.extend(l2);
+            let meet = wiring.hidden_vector(VecOp::Intersect { a: line, b: line }, args);
+            let vertex = [meet[0], meet[1]];
+            let first = step(wiring, vertex, *l1);
+            let third = step(wiring, vertex, *l2);
+            BetweenLines {
+                points: [first[0], first[1], vertex[0], vertex[1]],
+                third: Some(third),
+            }
+        }
+        more => {
+            let warned = ctx.warn(
+                "doenet-i0017",
+                &format!("Cannot define an angle between {} lines.", more.len()),
+            );
+            let none = wiring.hidden(Source::undefined(warned));
+            BetweenLines {
+                points: [none; 4],
+                third: Some([none, none]),
+            }
+        }
+    }))
 }
 
 #[cfg(all(test, feature = "testing"))]

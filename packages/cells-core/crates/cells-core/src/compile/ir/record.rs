@@ -18,6 +18,8 @@ pub(crate) enum AttrValue {
     Points(Vec<GivenPoint>),
     /// `Scalars`: a source per item.
     Scalars(Vec<Source>),
+    /// `Entries`: the pieces of a list.
+    Entries(Vec<ListPiece>),
     Bool(bool),
     Number(f64),
     /// `Literal`: the number, or the error reading it met, for the
@@ -202,6 +204,14 @@ impl Record {
         }
     }
 
+    /// The pieces of a list written in an attribute, none when absent.
+    pub(crate) fn entries(&self, attr: Attr) -> Vec<ListPiece> {
+        match self.get(attr) {
+            AttrValue::Entries(pieces) => pieces.clone(),
+            _ => Vec::new(),
+        }
+    }
+
     /// A 0/1 flag: its source, `default` when absent.
     pub(crate) fn flag(&self, attr: Attr, default: bool) -> Source {
         match self.get(attr) {
@@ -343,6 +353,51 @@ impl Record {
         self
     }
 
+    /// The record with attribute `i` (its position among the type's
+    /// declarations) given `value` where the element wrote none: an extend
+    /// of a prop read as that attribute (ADR 0073).
+    pub(crate) fn given_attr(mut self, i: usize, value: AttrValue) -> Record {
+        if self.values.len() <= i {
+            self.values.resize(i + 1, AttrValue::Absent);
+            self.own.resize(i + 1, false);
+        }
+        if matches!(self.values[i], AttrValue::Absent) {
+            self.values[i] = value;
+        }
+        self
+    }
+
+    /// The record with reference `p` as its one child where the element
+    /// wrote no content, read as a type that reads its children as a list
+    /// (`List`) or as a value (`Value`) reads one: an extend of a prop
+    /// read as the children (ADR 0073). None for a type that reads them
+    /// otherwise.
+    pub(crate) fn given_child_reference(mut self, p: RefId, kind: ChildrenKind) -> Option<Record> {
+        if !matches!(self.children.content, Content::Absent) {
+            return Some(self);
+        }
+        self.children.content = match kind {
+            ChildrenKind::List => Content::List(vec![ListPiece::Reference(p)]),
+            ChildrenKind::Value => Content::Value(ValueChildren {
+                nodes: Box::new([]),
+                value: ChildValue::Reference(p),
+                element: None,
+                references: 1,
+            }),
+            _ => return None,
+        };
+        Some(self)
+    }
+
+    /// The record with `pieces` as its children, read as a list's, where
+    /// the element wrote no content (ADR 0073).
+    pub(crate) fn given_children(mut self, pieces: Vec<ListPiece>) -> Record {
+        if matches!(self.children.content, Content::Absent) {
+            self.children.content = Content::List(pieces);
+        }
+        self
+    }
+
     /// Every reference and math text the record holds rewritten, for a
     /// record read from another template.
     pub(in crate::compile) fn rebase(&mut self, rw: &mut Rebaser<'_, '_>) {
@@ -361,6 +416,21 @@ impl Record {
                     }
                 }
                 AttrValue::Ref(p) => rw.reference(p),
+                AttrValue::Entries(pieces) => {
+                    for piece in pieces {
+                        match piece {
+                            ListPiece::Reference(p) | ListPiece::Element(p) => rw.reference(p),
+                            ListPiece::Math(frags) => {
+                                for frag in frags {
+                                    if let PieceFrag::Ref(p) = frag {
+                                        rw.reference(p);
+                                    }
+                                }
+                            }
+                            ListPiece::Text(_) => {}
+                        }
+                    }
+                }
                 AttrValue::Content(v) => match &mut v.value {
                     ChildValue::Reference(p) => rw.reference(p),
                     // Math text names nodes planned where the referent
@@ -377,7 +447,7 @@ impl Record {
     }
 }
 
-fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
+pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
     match s {
         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => rw.reference(p),
         Source::Flow(Flow::Op(_, args)) => {
@@ -388,9 +458,18 @@ fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
             }
         }
         Source::Flow(
-            Flow::Math(id) | Flow::MathHandle(id, _) | Flow::MathValue(id) | Flow::SymExpr(id, _),
+            Flow::Math(id)
+            | Flow::MathHandle(id, _)
+            | Flow::MathValue(id)
+            | Flow::SymExpr(id, _)
+            | Flow::MathEntry(id),
         ) => rw.expr(id),
         Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))) => rw.reference(p),
+        Source::Leaf(Leaf::Scope(ScopeConst::SeedEntry(p, q))) => {
+            rw.reference(p);
+            rw.reference(q);
+        }
+        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, _)))) => rw.reference(p),
         _ => {}
     }
 }
@@ -425,6 +504,12 @@ impl Reader<'_> {
             name_scope: scope,
             ..
         } = self.outlined(t).elems[e.index()];
+        // The `<choiceInput>` an answer's `<choice>`s are sugar for reads
+        // the answer's attributes and children as its own (ADR 0088).
+        if node == NodeId::NONE && planned_as.plays(Role::ImplicitChoiceInput) {
+            let answer = self.outlined(t).elems[scope.index()].node;
+            return self.parse_node_record(ar, t, scope, answer, planned_as);
+        }
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
             return Ok(Record {
@@ -461,25 +546,7 @@ impl Reader<'_> {
             record.own.push(!matches!(value, AttrValue::Absent));
             record.values.push(value);
         }
-        // A list's `mergeMathLists` (ADR 0041, decision 5's corollary):
-        // a literal flag, none when absent. One a cell sets would split
-        // the children by a value, which makes the count structural (step
-        // 4): refused rather than read as false (VAL-7).
-        let merge = match decls
-            .iter()
-            .position(|d| d.name == "mergeMathLists")
-            .map(|i| &record.values[i])
-        {
-            Some(AttrValue::LiteralFlag(Some(v))) => Some(*v),
-            Some(AttrValue::LiteralFlag(None)) => {
-                return Err(Error::Banned(
-                    "'mergeMathLists' must be written as a literal value, not with a reference"
-                        .into(),
-                ));
-            }
-            _ => None,
-        };
-        record.children = self.parse_children(ar, t, scope, node, &def.children, merge)?;
+        record.children = self.parse_children(ar, t, scope, node, &def.children)?;
         Ok(record)
     }
 
@@ -495,7 +562,6 @@ impl Reader<'_> {
         scope: ElemId,
         node: NodeId,
         decl: &ChildrenDecl,
-        merge: Option<bool>,
     ) -> Result<Children> {
         let mut children = Children {
             content: Content::Absent,
@@ -550,7 +616,7 @@ impl Reader<'_> {
                 Content::Value(self.parse_value_children(ar, t, scope, content)?)
             }
             ChildrenKind::List => {
-                Content::List(self.parse_list_children(ar, t, scope, node, &content, merge)?)
+                Content::List(self.parse_list_children(ar, t, scope, node, &content)?)
             }
         };
         Ok(children)
@@ -581,54 +647,48 @@ impl Reader<'_> {
                 Error::Unsupported(format!("<{tag}> among the {}", names.join(" or ")))
             })?;
         let record = self.parse_node_record(ar, t, scope, n, component_type)?;
+        // A member is no component, so no reference reaches it by name: the
+        // name the normalizer gives an unnamed element for compatibility
+        // (`_function1`) is accepted, an author's is not (ADR 0092).
+        if let Some(a) = self.dast.attr_peek(n, "name")
+            && let [text] = self.dast.attr_children(a)
+            && self.dast.kind(*text) == NodeKind::Text
+            && self.dast.str(*text).starts_with('_')
+        {
+            self.dast.attr(n, "name");
+        }
         Ok(Member {
             component_type,
             record,
         })
     }
 
-    /// Content nodes read as a list's entries ([`ListPiece`]): text split
-    /// at the spaces outside any bracket pair (`(1, 2) [3, 4]` is two),
-    /// each reference outside brackets one piece, planned here, where it
-    /// was written, one inside brackets part of its piece's math text, and
-    /// each element child, outlined as a component of the list, a piece
-    /// read through a plan naming it. A `<math>` child of literal text
-    /// that is a list (`1,2,3`) is split into a piece per item, its
-    /// entries the list's own (`mergeMathLists`): when it is the list's
-    /// one child and `merge` is not false, and every such child when
-    /// `merge` is true.
-    fn parse_list_children(
+    /// An attribute's nodes read as a list's entries ([`ListPiece`]):
+    /// split at the spaces outside any bracket pair, a piece that is one
+    /// reference alone a reference, one of text alone text, and one
+    /// mixing them math text (`exclude="$a $b-$a 7"` is three).
+    fn parse_attr_entries(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
-        owner: NodeId,
         nodes: &[NodeId],
-        merge: Option<bool>,
     ) -> Result<Vec<ListPiece>> {
         let d = self.dast;
-        let merge_all = merge == Some(true);
-        let merge_one = merge != Some(false);
-        let only_child = nodes.len() == 1;
         let mut pieces = Vec::new();
-        // The piece being read: its references inside brackets with the
-        // text before each, and the text after the last.
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
         fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
-            if frags.is_empty() {
-                let text = piece.trim();
-                if !text.is_empty() {
-                    pieces.push(ListPiece::Text(text.to_string()));
-                }
-            } else {
-                if !piece.is_empty() {
-                    frags.push(PieceFrag::Text(std::mem::take(piece)));
-                }
-                pieces.push(ListPiece::Math(std::mem::take(frags)));
+            if !piece.is_empty() {
+                frags.push(PieceFrag::Text(std::mem::take(piece)));
             }
-            piece.clear();
+            match std::mem::take(frags).as_slice() {
+                [] => {}
+                [PieceFrag::Ref(p)] => pieces.push(ListPiece::Reference(*p)),
+                [PieceFrag::Text(text)] => pieces.push(ListPiece::Text(text.clone())),
+                more => pieces.push(ListPiece::Math(more.to_vec())),
+            }
         }
         for &n in nodes {
             match d.kind(n) {
@@ -646,7 +706,113 @@ impl Reader<'_> {
                         }
                     }
                 }
-                NodeKind::Macro if depth <= 0 => {
+                NodeKind::Macro => {
+                    if !piece.is_empty() {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                }
+                // An element written in the value (`$$f(<math>3</math>)`,
+                // whose arguments are its `<evaluate>`'s `input`) is
+                // refused, as one inside math is, rather than dropped.
+                NodeKind::Element => {
+                    return Err(Error::Unsupported(format!(
+                        "a <{}> inside an attribute's value: name it and write its value as a reference",
+                        d.str(n)
+                    )));
+                }
+                _ => {}
+            }
+        }
+        end(&mut frags, &mut piece, &mut pieces);
+        Ok(pieces)
+    }
+
+    /// Content nodes read as a list's entries ([`ListPiece`]): text split
+    /// at the commas outside any bracket pair where there is one (`x + 1,
+    /// y` is two), else at the spaces outside them (`(1, 2) [3, 4]` is
+    /// two); a reference alone between separators one piece, planned
+    /// here, where it was written, one beside text part of its piece's
+    /// math text, and each element child, outlined as a component of the
+    /// list, a piece read through a plan naming it. A `<math>` child is one
+    /// value (D81): one written with a comma outside brackets is
+    /// `doenet-e0098`.
+    fn parse_list_children(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        owner: NodeId,
+        nodes: &[NodeId],
+    ) -> Result<Vec<ListPiece>> {
+        let d = self.dast;
+        let mut pieces = Vec::new();
+        // The piece being read: its references inside brackets with the
+        // text before each, and the text after the last.
+        let mut frags: Vec<PieceFrag> = Vec::new();
+        let mut piece = String::new();
+        let mut depth = 0i32;
+        // A comma outside brackets separates the entries, and then only a
+        // comma does (`x + 1, y` is two); else the spaces do.
+        let commas = {
+            let mut depth = 0i32;
+            nodes
+                .iter()
+                .filter(|&&n| d.kind(n) == NodeKind::Text)
+                .flat_map(|&n| d.str(n).chars())
+                .any(|c| {
+                    match c {
+                        '(' | '[' | '{' => depth += 1,
+                        ')' | ']' | '}' => depth -= 1,
+                        _ => {}
+                    }
+                    c == ',' && depth <= 0
+                })
+        };
+        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
+            if frags.is_empty() {
+                let text = piece.trim();
+                if !text.is_empty() {
+                    pieces.push(ListPiece::Text(text.to_string()));
+                }
+            } else if let [PieceFrag::Ref(p)] = frags[..]
+                && piece.trim().is_empty()
+            {
+                // A reference alone between commas.
+                pieces.push(ListPiece::Reference(p));
+                frags.clear();
+            } else if frags.iter().all(|f| match f {
+                PieceFrag::Text(t) => t.trim().is_empty(),
+                PieceFrag::Ref(_) => false,
+            }) && piece.trim().is_empty()
+            {
+                frags.clear();
+            } else {
+                if !piece.is_empty() {
+                    frags.push(PieceFrag::Text(std::mem::take(piece)));
+                }
+                pieces.push(ListPiece::Math(std::mem::take(frags)));
+            }
+            piece.clear();
+        }
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    for c in d.str(n).chars() {
+                        match c {
+                            '(' | '[' | '{' => depth += 1,
+                            ')' | ']' | '}' => depth -= 1,
+                            _ => {}
+                        }
+                        let at_top = depth <= 0;
+                        if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
+                            end(&mut frags, &mut piece, &mut pieces);
+                        } else {
+                            piece.push(c);
+                        }
+                    }
+                }
+                NodeKind::Macro if depth <= 0 && !commas => {
                     end(&mut frags, &mut piece, &mut pieces);
                     pieces.push(ListPiece::Reference(self.plan_ref(ar, t, scope, n)?));
                 }
@@ -656,15 +822,13 @@ impl Reader<'_> {
                 }
                 NodeKind::Element if depth <= 0 => {
                     end(&mut frags, &mut piece, &mut pieces);
-                    let split = (merge_all || (merge_one && only_child))
-                        .then(|| self.literal_math_items(n))
-                        .flatten();
-                    match split {
-                        Some(items) => {
-                            pieces.extend(items.into_iter().map(ListPiece::Text));
-                        }
-                        None => pieces.push(ListPiece::Element(self.plan_child_elem(ar, t, n)?)),
+                    // A math is one value (D81): one written with a comma
+                    // outside brackets is several, which the list itself
+                    // is written as.
+                    if let Some(items) = self.literal_math_items(n) {
+                        return Err(Error::MathListInList(items.join(", ")));
                     }
+                    pieces.push(ListPiece::Element(self.plan_child_elem(ar, t, n)?));
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
@@ -781,6 +945,35 @@ impl Reader<'_> {
         })
     }
 
+    /// `source`, a reference given to attribute `decl`, where its type fits
+    /// what the attribute wants; else the missing value, with a type-mix
+    /// warning where it is written (D47, ADR 0076 §4): `hide="$n"` of a
+    /// number.
+    fn fitted(&self, ar: &mut Arenas, t: TemplateId, decl: &AttrDecl, source: Source) -> Source {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
+        let Typed::Is(have) = self.ref_type(ar, t, p) else {
+            return source;
+        };
+        if decl.kind.wants_alone().fit(have) != Some(crate::components::Fit::Mismatch) {
+            return source;
+        }
+        let node = ar.refs[p.index()].node;
+        let shown = self.dast.macro_display(node);
+        let test = if have.allows(ValueKind::Text) {
+            format!("${shown} = true")
+        } else {
+            format!("${shown} != 0")
+        };
+        let message = format!(
+            "`${shown}` is {}, not true or false, and '{}' wants true or false. To test it, write a comparison such as `{test}`",
+            have.described(),
+            decl.name
+        );
+        ar.type_mix(node, &message)
+    }
+
     /// Attribute `decl` of `node`, planned from `scope`.
     fn parse_attr(
         &self,
@@ -843,9 +1036,15 @@ impl Reader<'_> {
                 AttrValue::Points(self.plan_point_list(ar, t, scope, node, a)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
+            AttrKind::Entries => {
+                AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)
+            }
             AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
-                // A reference is bound.
-                Some(_) => self.plan_scalar(ar, t, scope, d.attr_children(a))?,
+                // A reference is bound, where it fits (ADR 0076 §4).
+                Some(_) => {
+                    let source = self.plan_scalar(ar, t, scope, d.attr_children(a))?;
+                    self.fitted(ar, t, decl, source)
+                }
                 // A literal: a bare attribute is true.
                 None => Source::given(if self.attr_flag(node, decl.name) {
                     1.0

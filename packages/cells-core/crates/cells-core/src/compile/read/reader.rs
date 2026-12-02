@@ -4,18 +4,36 @@
 
 use crate::compile::*;
 
-/// What every stage reads and none changes once outlining is done: the
-/// DAST and what outlining settled (its rows, the choices, the name
-/// table). The readers in `refs`, `source`, `values`, `maths`, `points`,
-/// `rebase`, `answer`, `record` and `names` are its methods; one that also
-/// writes takes the [`Arenas`] it writes. Outlining, which is still making
-/// what it settles, makes one from its own state between its writes.
+/// The readers every stage runs: the DAST and what outlining settled (the
+/// choices, the name table), read-only. The readers in `refs`, `source`,
+/// `values`, `maths`, `points`, `rebase`, `answer` and `names` are its
+/// methods; one that also writes takes the [`Arenas`] it writes.
+///
+/// It hands out no row of outlining's tables: the readers reach a row
+/// among themselves, and a stage reaches one through [`Reader`], which
+/// every stage but planning holds. Planning holds this, and reaches a row
+/// by the relation the read is (`stages/plan/rows.rs`, ADR 0050).
 #[derive(Clone, Copy)]
-pub(in crate::compile) struct Reader<'a> {
+pub(in crate::compile) struct SourceReader<'a> {
     /// The source being compiled.
     pub(in crate::compile) dast: &'a Dast,
     /// What outlining settled, or has settled so far.
     settled: &'a Settled,
+}
+
+/// What every stage reads and none changes once outlining is done: the
+/// readers ([`SourceReader`], which it derefs to) and outlining's rows.
+/// Outlining, which is still making what it settles, makes one from its
+/// own state between its writes.
+#[derive(Clone, Copy)]
+pub(in crate::compile) struct Reader<'a>(SourceReader<'a>);
+
+impl<'a> std::ops::Deref for Reader<'a> {
+    type Target = SourceReader<'a>;
+
+    fn deref(&self) -> &SourceReader<'a> {
+        &self.0
+    }
 }
 
 /// What the stages append to, which only grows while the compile runs: the
@@ -36,6 +54,17 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// Whether a boolean may be read inside the math being planned: in a
+    /// condition, where it is one, and in a `<number convertBoolean>`,
+    /// where the author asked for 1 or 0 (D47). Elsewhere it is a type mix
+    /// (ADR 0064, decision 4).
+    pub(in crate::compile) booleans_in_math: bool,
+    /// The names the math text being planned binds (ADR 0088): a
+    /// `<function>`'s formula binds its variables, which a free symbol of
+    /// a formula an evaluation inlines there must not be. `None` where the
+    /// text binds nothing, `Some(None)` where it binds names the compile
+    /// does not know (variables given by reference).
+    pub(in crate::compile) formula_binds: Option<Option<Vec<String>>>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,
@@ -45,16 +74,42 @@ pub(in crate::compile) struct Arenas {
     prop_sels: Vec<Option<(ComponentType, Option<PropSel>)>>,
 }
 
-/// The read-only context: what outlining settled, as every reader reads it.
+/// The rows of outlining's tables, as every stage but planning reads them.
 impl<'a> Reader<'a> {
     /// A reader of `dast` and of what outlining settled of it.
     pub(in crate::compile) fn new(dast: &'a Dast, settled: &'a Settled) -> Self {
-        Reader { dast, settled }
+        Reader(SourceReader { dast, settled })
     }
 
     /// What outlining settled.
     pub(in crate::compile) fn settled(&self) -> &'a Settled {
-        self.settled
+        self.0.settled
+    }
+
+    /// Outlining's part of template `t`.
+    pub(in crate::compile) fn outlined(&self, t: TemplateId) -> &'a Outlined {
+        self.0.outlined(t)
+    }
+
+    /// Element `e` of template `t` as outlining made it.
+    pub(in crate::compile) fn elem(&self, t: TemplateId, e: ElemId) -> &'a Elem {
+        self.0.elem(t, e)
+    }
+}
+
+/// The rows, for the readers alone; and what outlining settled beside
+/// them, as every reader and every stage reads it.
+impl<'a> SourceReader<'a> {
+    /// Outlining's part of template `t`: for the readers. A stage reads it
+    /// through [`Reader::outlined`].
+    pub(in crate::compile::read) fn outlined(&self, t: TemplateId) -> &'a Outlined {
+        &self.settled.templates[t.index()]
+    }
+
+    /// Element `e` of template `t` as outlining made it: for the readers.
+    /// A stage reads it through [`Reader::elem`].
+    pub(in crate::compile::read) fn elem(&self, t: TemplateId, e: ElemId) -> &'a Elem {
+        &self.outlined(t).elems[e.index()]
     }
 
     /// The name table.
@@ -67,14 +122,21 @@ impl<'a> Reader<'a> {
         self.settled.submitted.get(&m).copied()
     }
 
-    /// Outlining's part of template `t`.
-    pub(in crate::compile) fn outlined(&self, t: TemplateId) -> &'a Outlined {
-        &self.settled.templates[t.index()]
+    /// The reference outlining planned for `$ref` `m` in an answer's when.
+    pub(in crate::compile) fn when_ref(&self, m: NodeId) -> Option<RefId> {
+        self.settled.when_refs.get(&m).copied()
     }
 
-    /// Element `e` of template `t` as outlining made it.
-    pub(in crate::compile) fn elem(&self, t: TemplateId, e: ElemId) -> &'a Elem {
-        &self.outlined(t).elems[e.index()]
+    /// The `response` outlining made in answer `e` of template `t` for
+    /// the input `key` names.
+    pub(in crate::compile) fn answer_response(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        key: InputKey,
+    ) -> Option<ElemId> {
+        let responses = self.settled.answer_responses.get(&(t, e))?;
+        responses.iter().find(|(k, _)| *k == key).map(|&(_, r)| r)
     }
 
     /// Choice `cid` as outlining made it.
@@ -96,6 +158,28 @@ impl Arenas {
     pub(in crate::compile) fn push_ref(&mut self, plan: RefPlan) -> RefId {
         self.refs.push(plan);
         RefId::from_index(self.refs.len() - 1)
+    }
+
+    /// A type mix at `node` (D47, D68; ADR 0064, decision 4): warned where
+    /// it is written, and planned as the missing value in its place.
+    pub(in crate::compile) fn type_mix(&mut self, node: NodeId, message: &str) -> Source {
+        self.warn(node, "cells-type-mix", message);
+        Source::constant(crate::program::MISSING)
+    }
+
+    /// Reference `p`, replaced by one that names nothing: a type mix in
+    /// math text, read as the missing value wherever it stands.
+    pub(in crate::compile) fn mix_ref(&mut self, p: RefId, message: &str) -> RefId {
+        let node = self.refs[p.index()].node;
+        self.warn(node, "cells-type-mix", message);
+        self.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Nothing],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Written,
+            node,
+        })
     }
 
     /// Plan `p`, to change: a prop named on it after it was planned.
@@ -164,7 +248,13 @@ impl Arenas {
     ) -> Warned {
         // A node planned twice (an extend's attribute, read again by its
         // planner) warns once.
-        let d = Diagnostic::warning(code, Some(node), message.into());
+        // A code of the current core's infos (`doenet-i…`) is reported as
+        // one (an angle between three lines, ADR 0080).
+        let d = if code.starts_with("doenet-i") {
+            Diagnostic::info(code, Some(node), message.into())
+        } else {
+            Diagnostic::warning(code, Some(node), message.into())
+        };
         if !self
             .warnings
             .iter()

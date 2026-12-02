@@ -41,6 +41,9 @@ enum DeclaredSource {
     ByPlanner,
     Aggregate(Aggregate),
     Anchor(u8),
+    ListLen,
+    Display,
+    Hold,
 }
 
 /// A prop with nothing set: what every prop starts from.
@@ -52,6 +55,7 @@ const BLANK: PropDef = PropDef {
     bind: None,
     ref_prop: None,
     text: false,
+    boolean: false,
     interactive: false,
     written_by_action: false,
     rendered: false,
@@ -108,6 +112,12 @@ pub(super) const fn by_planner(name: &'static str) -> Prop {
     prop_from(name, f64::NAN, DeclaredSource::ByPlanner)
 }
 
+/// How many entries the element's list holds ([`PropFrom::ListLen`]): wired
+/// by the wiring, not the planner.
+pub(super) const fn list_len(name: &'static str) -> Prop {
+    prop_from(name, f64::NAN, DeclaredSource::ListLen)
+}
+
 /// Coordinate `coord` of where a value is drawn in a graph, its `anchor`
 /// ([`PropFrom::Anchor`]): an input a drag writes and an output a graph
 /// draws, so `interactive` and `rendered`; 0 without the attribute.
@@ -115,6 +125,33 @@ pub(super) const fn anchor(name: &'static str, coord: u8) -> Prop {
     assert!(coord < 2, "an anchor has two coordinates");
     let mut p = prop_from(name, 0.0, DeclaredSource::Anchor(coord));
     p.def.interactive = true;
+    p.def.rendered = true;
+    p
+}
+
+/// A flag that holds the element ([`PropFrom::Hold`], ADR 0087), which
+/// every type has, last in its table: a 0/1 cell shown as a boolean.
+const fn hold_flag(name: &'static str) -> Prop {
+    let mut p = prop_from(name, 0.0, DeclaredSource::Hold);
+    p.def.boolean = true;
+    p
+}
+
+/// The props every table ends with, in order: the flags that hold the
+/// element ([`super::HOLD_PROPS`]).
+pub(super) const HOLD_FLAGS: [Prop; 2] = [
+    hold_flag(super::HOLD_PROPS[0]),
+    hold_flag(super::HOLD_PROPS[1]),
+];
+
+/// The table of a type that declares no props: the flags alone.
+pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
+
+/// A number display setting of the same name ([`PropFrom::Display`]): an
+/// output the renderer reads, so `rendered`; not given without the
+/// attribute.
+pub(super) const fn display(name: &'static str) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
     p.def.rendered = true;
     p
 }
@@ -132,7 +169,8 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
             ) | (
                 AggOp::Count,
                 Collection::SectionsThrough | Collection::Gathered
-            )
+            ) | (AggOp::ProgressCredit, Collection::ScoredItems)
+                | (AggOp::Completed, Collection::Steps)
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -164,6 +202,12 @@ impl Prop {
     /// The prop holds text, a string id, whatever gives it.
     pub(super) const fn text(mut self) -> Self {
         self.def.text = true;
+        self
+    }
+    /// The prop holds a boolean, 1 or 0, and shows as `true` or `false`
+    /// (a `<choice>`'s `selected`, ADR 0077).
+    pub(super) const fn boolean(mut self) -> Self {
+        self.def.boolean = true;
         self
     }
     /// A renderer may request this prop: a student's action writes it.
@@ -237,7 +281,10 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
             DeclaredSource::Children => PropFrom::Children,
             DeclaredSource::ByPlanner => PropFrom::ByPlanner,
             DeclaredSource::Aggregate(a) => PropFrom::Aggregate(a),
+            DeclaredSource::ListLen => PropFrom::ListLen,
             DeclaredSource::Anchor(coord) => PropFrom::Anchor { coord },
+            DeclaredSource::Display => PropFrom::Display,
+            DeclaredSource::Hold => PropFrom::Hold,
             DeclaredSource::AttributeOr(or) => PropFrom::AttributeOr {
                 alias: at(&out, or) as u8,
             },
@@ -300,6 +347,11 @@ pub(super) const fn definition(
             owned: false,
             not_extendable: false,
             located: false,
+            style_scope: false,
+            style_holder: false,
+            style_definition: false,
+            style_palette: false,
+            collapsible: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -311,23 +363,34 @@ pub(super) const fn definition(
         machinery: None,
         owner: None,
         rewrite: None,
+        structural: None,
+        over_value: None,
+        over_iterations: None,
+        child_types: &[],
         settle: None,
         extend_value: None,
         actions: &[],
         triggers: None,
         numbered: None,
         counted: None,
+        numbering: None,
         inner: &[],
+        item: None,
+        static_count: None,
+        counted_entries: None,
         submit: None,
         roles: &[],
         structure_kind: None,
+        gate: None,
         response: None,
         text: None,
         encloses: None,
         needs: None,
+        list_item: None,
         scored: None,
         constrain_target: None,
         params: &[],
+        variant: None,
     }
 }
 
@@ -366,6 +429,13 @@ impl ComponentDef {
         self
     }
     /// The roles the type plays for the core ([`super::Role`]).
+    /// A type with no props at all, not even the flags that hold an
+    /// element (ADR 0087): the refused box, which stands for what could
+    /// not be built.
+    pub(super) const fn bare(mut self) -> Self {
+        self.props = &[];
+        self
+    }
     pub(super) const fn roles(mut self, roles: &'static [super::Role]) -> Self {
         self.roles = roles;
         self
@@ -398,6 +468,12 @@ impl ComponentDef {
         self.needs = Some(needs);
         self
     }
+    /// The part the type plays in where a list item's number lines up
+    /// ([`super::ListItemRole`]).
+    pub(super) const fn list_item(mut self, role: super::ListItemRole) -> Self {
+        self.list_item = Some(role);
+        self
+    }
     /// What the type is to scoring ([`super::Scored`]).
     pub(super) const fn scored(mut self, scored: super::Scored) -> Self {
         self.scored = Some(scored);
@@ -406,6 +482,32 @@ impl ComponentDef {
     /// An element of the type carrying `attr` is a `to` instead.
     pub(super) const fn rewrite(mut self, attr: &'static str, to: super::ComponentType) -> Self {
         self.rewrite = Some((attr, to));
+        self
+    }
+    /// What a child of each tag is under it ([`super::ComponentDef::child_types`]).
+    pub(super) const fn child_types(
+        mut self,
+        child_types: &'static [(&'static str, super::ComponentType)],
+    ) -> Self {
+        self.child_types = child_types;
+        self
+    }
+    /// The type of an element whose count follows a value
+    /// ([`super::Structural`], ADR 0041).
+    pub(super) const fn structural(mut self, structural: super::Structural) -> Self {
+        self.structural = Some(structural);
+        self
+    }
+    /// The type of an element whose content is one reference to a math
+    /// value (ADR 0063).
+    pub(super) const fn over_value(mut self, ty: super::ComponentType) -> Self {
+        self.over_value = Some(ty);
+        self
+    }
+    /// The type of an element whose points attribute names a structural
+    /// sequence of points (ADR 0075).
+    pub(super) const fn over_iterations(mut self, ty: super::ComponentType) -> Self {
+        self.over_iterations = Some(ty);
         self
     }
     /// What outlining settles of an element of the type ([`super::Settle`]).
@@ -433,9 +535,52 @@ impl ComponentDef {
         self.numbered = Some(numbered);
         self
     }
+    /// The divisions' sequence passes through it ([`super::Numbering`]):
+    /// a flag, `flags: [container, passes_divisions]`.
+    pub(super) const fn passes_divisions(mut self) -> Self {
+        self.numbering = Some(super::Numbering::PassesDivisions);
+        self
+    }
+    /// Both sequences pass through it ([`super::Numbering`]): a flag,
+    /// `flags: [container, passes_both]`.
+    pub(super) const fn passes_both(mut self) -> Self {
+        self.numbering = Some(super::Numbering::PassesBoth);
+        self
+    }
+    /// A sectioning component with no number ([`super::Numbering`]): a
+    /// flag, `flags: [container, unnumbered_division]`.
+    pub(super) const fn unnumbered_division(mut self) -> Self {
+        self.numbering = Some(super::Numbering::Unnumbered);
+        self
+    }
     /// The inputs it owns ([`super::InnerInput`], ADR 0045).
     pub(super) const fn inner(mut self, inner: &'static [super::InnerInput]) -> Self {
         self.inner = inner;
+        self
+    }
+    /// The component it makes per iteration ([`super::ItemDecl`], ADR 0040).
+    pub(super) const fn item(mut self, item: super::ItemDecl) -> Self {
+        self.item = Some(item);
+        self
+    }
+    /// How it counts its entries from what its record names
+    /// ([`super::ComponentDef::counted_entries`]).
+    pub(super) const fn counted_entries(mut self, counted: super::decl::CountedEntries) -> Self {
+        self.counted_entries = Some(counted);
+        self
+    }
+    /// How many entries its record makes ([`super::ComponentDef::static_count`]).
+    pub(super) const fn static_count(
+        mut self,
+        count: fn(&crate::compile::api::Record) -> Option<usize>,
+    ) -> Self {
+        self.static_count = Some(count);
+        self
+    }
+    /// The gate it sets on each of its children ([`super::StepGate`], ADR
+    /// 0062).
+    pub(super) const fn gate(mut self, gate: super::StepGate) -> Self {
+        self.gate = Some(gate);
         self
     }
     /// The counter it takes a number from ([`super::Counted`]).
@@ -456,6 +601,26 @@ impl ComponentDef {
         self.flags.located = true;
         self
     }
+    pub(super) const fn style_scope(mut self) -> Self {
+        self.flags.style_scope = true;
+        self
+    }
+    pub(super) const fn style_holder(mut self) -> Self {
+        self.flags.style_holder = true;
+        self
+    }
+    pub(super) const fn style_definition(mut self) -> Self {
+        self.flags.style_definition = true;
+        self
+    }
+    pub(super) const fn style_palette(mut self) -> Self {
+        self.flags.style_palette = true;
+        self
+    }
+    pub(super) const fn collapsible(mut self) -> Self {
+        self.flags.collapsible = true;
+        self
+    }
     /// Where a component of the type is drawn.
     pub(super) const fn renders(mut self, renders: super::Renders) -> Self {
         self.renders = renders;
@@ -465,6 +630,24 @@ impl ComponentDef {
     /// `<function>`'s).
     pub(super) const fn with_tags(mut self, tags: &'static [&'static str]) -> Self {
         self.tags = tags;
+        self
+    }
+    /// The same definition under other tags, as the variant `of` it: what
+    /// the planner the two share reads to tell them apart
+    /// ([`ComponentType::variant`](super::ComponentType::variant)), so it
+    /// matches on no type. `<product>` is `<sum>`'s with
+    /// `Reduction::Product`.
+    pub(super) const fn variant<V: std::any::Any + Send + Sync>(
+        self,
+        tags: &'static [&'static str],
+        of: &'static V,
+    ) -> Self {
+        self.with_tags(tags).variant_of(of)
+    }
+    /// What the type is among those sharing its definition; a block's
+    /// `variant: ..` calls this.
+    pub(super) const fn variant_of(mut self, of: &'static super::Variant) -> Self {
+        self.variant = Some(of);
         self
     }
     /// A list whose entries are `less` fewer than its children's
@@ -505,7 +688,7 @@ impl ComponentDef {
         self.combined_props = combined_props;
         self
     }
-    pub(super) const fn list(mut self, list: super::ListProp) -> Self {
+    pub(crate) const fn list(mut self, list: super::ListProp) -> Self {
         self.list = Some(list);
         self
     }
@@ -617,6 +800,31 @@ pub(crate) const fn find(defs: &[PropDef], name: &str) -> Option<usize> {
 
 /// The position of the prop `name` in `defs`, for a type's named
 /// positions. A name not in the table fails to compile.
+/// A type's second public sequence over its own ports with no list of
+/// entries before it (`sequence: name`, ADR 0053): a list of no cells an
+/// entry, whose one named sequence (`names`, of one name) is one cell an
+/// entry, as many as the element's planner makes (a `<choiceInput>`'s
+/// `choiceOrder`). It has no rows and is no text of the element.
+pub(crate) const fn sequence_only(names: &'static [&'static str]) -> super::ListProp {
+    super::ListProp {
+        names: &[],
+        item: names[0],
+        points: super::ListPoints::Given {
+            coords: &[],
+            alternate_name: None,
+            attribute: None,
+            max: None,
+            max_by: None,
+            from_children: None,
+            entry: super::EntryKind::Number,
+        },
+        interactive: false,
+        rendered: true,
+        sequences: names,
+        live: None,
+    }
+}
+
 pub(crate) const fn at(defs: &[PropDef], name: &str) -> usize {
     match find(defs, name) {
         Some(i) => i,
@@ -653,6 +861,12 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// table lacks fails to compile. The sections come in the order below;
 /// only `tags`, `props` and `planner` are required.
 ///
+/// `variant: v`, after `tags`, says what the type is among the types that
+/// share its definition, each of the others made by
+/// `DEFINITION.variant(&["tag"], &v)`: a value of a type the planner they
+/// share chooses and reads back (`ctx.component_type().variant::<V>()`),
+/// so it matches on no type.
+///
 /// `reads_as: T` says a bare reference to a component of this type is a
 /// `T` holding its value, not a copy (`$mi` of a `<mathInput>` is a
 /// `<math>`); its props alias the referent's of the same name.
@@ -676,15 +890,16 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// Skip`, `scored: Item(credit, weight)` or `scored: Aggregates(weight,
 /// flag)` says what the type is to scoring ([`super::Scored`]). `rewrite
 /// { rendered: ConditionalContent }` makes an element carrying the
-/// attribute one of that type instead. `settle: Collects(Point,
-/// vertices)`, `CollectsByAttr(componentType, from)` or `FromMathText(f)`
+/// attribute one of that type instead. `settle: CollectsByAttr(componentType,
+/// from)` or `FromMathText(f)`
 /// says what outlining settles of an element ([`super::Settle`]). `extend_value: Scalar(value)`,
-/// `Point(f)`, `Expr(f)` or `List` says what `extend="$x.prop"` makes of
-/// the value ([`super::ExtendValue`]). `triggers { when: p }` says the
+/// `Point(f)`, `Expr(f)`, `List`, `Attr(name)` or `Children` says what
+/// `extend="$x.prop"` makes of the value ([`super::ExtendValue`]). `triggers { when: p }` says the
 /// rise of the 0/1 prop `p` presses it ([`super::Triggers`], ADR 0042),
 /// and `numbered:
 /// Titled(include, label, f)` how a number and title read
-/// ([`super::Numbered`]); `counted: Figures(number)` or `counted:
+/// ([`super::Numbered`]), `Titled(include, label, f, item, asList)` with
+/// the props saying it is a list item and its children are (ADR 0054); `counted: Figures(number)` or `counted:
 /// Footnotes` the document-wide counter it takes a number from, and the
 /// prop saying whether it does ([`super::Counted`], ADR 0044). `submit: Copies(response, submitted)` says
 /// what an answer's response is, for what reads one ([`super::Submit`]).
@@ -696,11 +911,14 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// option `expr_of: expr` or `expr_when: submitted` says the prop stands
 /// for an expression ([`super::ExprOf`]).
 ///
-/// `Props<T>` has one field per prop of the table, in table order: a
-/// planner fills `Props<Wire>` as a struct literal, so a prop left
-/// unplanned does not compile; `Props::PORTS` holds every prop's port, by
-/// which a planner names it in its wiring; `Props::<usize>::AT` holds
-/// every prop's position.
+/// `Planned` has one field per prop the planner plans, in table order:
+/// every prop but a `computed`, an `aggregate`, an `anchor`, a `display`
+/// or a `list_len` one, which the table gives itself. A planner fills it as a struct literal
+/// (`wiring.set_planned(Planned { .. })`), so a prop left unplanned does
+/// not compile, and one the table gives is not the planner's to write.
+/// `Props<T>` has one field per prop of the table: `Props::PORTS` holds
+/// every prop's port, by which a planner names it in its wiring, and
+/// `Props::<usize>::AT` every prop's position.
 ///
 /// `params { .. }` names the parameters the planner introduces that no
 /// attribute gives: named given leaves with a default (a line's distance
@@ -717,7 +935,9 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 ///
 /// `attributes { .. }` declares the attributes the type's planner reads,
 /// each with its kind: `center: Point`, `radius: Scalar`,
-/// `through: Points(3)`, `hide: Flag(false)`, `rigid: Bool(false)`,
+/// `through: Points(3)`, `hide: Flag(false)`, `verticesDraggable: OptFlag`
+/// (a flag, none when absent, for a planner to default to another),
+/// `rigid: Bool(false)`,
 /// `minShrink: Number(0.1)`, `rotateAround: Text`, `equation: Math`,
 /// `function: Ref`. The planner reads them typed, as the struct `Attrs`
 /// (`Attrs::of(ctx.record())`). A module `attr` holds one
@@ -726,13 +946,26 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// misspelling does not compile.
 ///
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
-/// `attr(default)`, `attr_or(other)`, `computed(op, [args])` or
-/// `aggregate(op, collection)`, where an arg is a prop or a literal in
+/// `attr(default)`, `attr_or(other)`, `computed(op, [args])`,
+/// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
+/// entries its list holds), where an arg is a prop or a literal in
 /// parentheses (`[radius, (2.0)]`), optionally followed by `{ attribute:
 /// a, bind: b, ref_prop: p, text, interactive, written_by_action,
 /// rendered, score, read_by_action, sampled: p }`, each as the [`Prop`]
 /// builder of that name. A list ending `interactive: true` or `rendered:
 /// true` marks every point so.
+///
+/// A table ending `..anchor` has, last, the two props of where a value is
+/// drawn in a graph, `anchorX: anchor(0)` and `anchorY: anchor(1)`
+/// ([`PropFrom::Anchor`]).
+///
+/// `value: Number`, `value: Boolean`, `value: Text` or `value: Math(expr)`,
+/// where `text:` would be, says the type holds one value, in its prop
+/// `value`: it shows in text as that kind (`text: Number(value)`, `text:
+/// Math(expr, value)`), `extend="$x.prop"` makes its value of a scalar
+/// (`extend_value: Scalar(value)`), and a bare reference reads it
+/// (`default_prop: value`). A type that is one of the three and not the
+/// others writes them out.
 ///
 /// `renders: Never` or `renders: InGraph`, after `flags`, says where a
 /// component of the type is drawn ([`super::Renders`]); by default
@@ -760,12 +993,14 @@ macro_rules! component {
     (
         $(#[$doc:meta])*
         tags: [$($tag:literal),+ $(,)?],
+        $(variant: $variant:expr,)?
         $(flags: [$($flag:ident),* $(,)?],)?
         $(renders: $renders:ident,)?
         $(reads_as: $ras:ident,)?
         $(roles: [$($role:ident),* $(,)?],)?
         $(structure: $stkind:ident $({ $($stfield:ident : $stprop:ident),* $(,)? })?,)?
         $(needs: $needs:ident,)?
+        $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
         $(rewrite { $rwattr:ident : $rwto:ident $(,)? })?
         $(settle: $sekind:ident ($($searg:tt)+),)?
@@ -783,13 +1018,21 @@ macro_rules! component {
     ) => {
         $(#[$doc])*
         pub(crate) const DEFINITION: $crate::components::ComponentDef =
-            $crate::components::define::definition(&[$($tag),+], &[])
+            $crate::components::define::definition(
+                &[$($tag),+],
+                $crate::components::define::ONLY_HOLD_FLAGS,
+            )
+                $(.variant_of({
+                    const VARIANT: &$crate::components::Variant = &$variant;
+                    VARIANT
+                }))?
                 $($(.$flag())*)?
                 $(.renders($crate::components::Renders::$renders))?
                 $(.reads_as($crate::components::ComponentType::$ras))?
                 $(.roles(&[$($crate::components::Role::$role),*]))?
                 $(.structure_kind($crate::components::define::component!(@structure $stkind $({ $($stfield : $stprop),* })?)))?
                 $(.needs($crate::components::Needs::$needs))?
+                $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
                 $(.rewrite(stringify!($rwattr), $crate::components::ComponentType::$rwto))?
                 $(.settle($crate::components::define::component!(@settle $sekind($($searg)+))))?
@@ -817,17 +1060,30 @@ macro_rules! component {
     (
         $(#[$doc:meta])*
         tags: [$($tag:literal),+ $(,)?],
+        $(variant: $variant:expr,)?
         $(flags: [$($flag:ident),* $(,)?],)?
         $(renders: $renders:ident,)?
         $(reads_as: $ras:ident,)?
         $(roles: [$($role:ident),* $(,)?],)?
         $(structure: $stkind:ident $({ $($stfield:ident : $stprop:ident),* $(,)? })?,)?
+        $(gate: Step($gcomp:ident, $gall:ident, $gfut:ident) {
+            skip: [$($gskip:ident),* $(,)?],
+            message: $gmsg:ident,
+            headed: [$($ghead:ident),* $(,)?] $(,)?
+        },)?
+        $(item: $itty:ident ($itfn:path),)?
         $(response: $rkind:ident ($rprop:ident),)?
+        $(value: $vkind:ident $(($($vprop:ident),+ $(,)?))?,)?
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
         $(encloses: $ekind:ident ($($eprop:ident),+ $(,)?),)?
         $(needs: $needs:ident,)?
+        $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
         $(rewrite { $rwattr:ident : $rwto:ident $(,)? })?
+        $(structural { when: [$($stwhen:ident),+ $(,)?], is: $stis:ident $(,)? })?
+        $(over_value: $ovis:ident,)?
+        $(over_iterations: $oiis:ident,)?
+        $(child_types { $($cttag:ident : $ctty:ident),+ $(,)? })?
         $(settle: $sekind:ident ($($searg:tt)+),)?
         $(extend_value: $evkind:ident $(($($evarg:tt)+))?,)?
         $(triggers { when: $twhen:ident $(,)? })?
@@ -835,8 +1091,10 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(default_prop: $default:ident,)?
+        $(sequence: $seqname:ident,)?
         props {
-            $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),+ $(,)?
+            $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),* $(,)?
+            $(.. $anch:ident)?
         }
         $(combined_props { $($cname:ident : [$($cpart:ident),+ $(,)?]),* $(,)? })?
         $(list {
@@ -846,13 +1104,17 @@ macro_rules! component {
                 $(, max_by: $lvmax:ident)?
                 $(, entries: $lventries:ident $(less $lvless:literal)?)?
                 $(, interactive: $lvinteractive:literal)?
-                $(, rendered: $lvrendered:literal)? $(,)?)?
+                $(, rendered: $lvrendered:literal)?
+                $(, live: $lvlive:ident)?
+                $(, sequences: [$($lvseq:ident),+ $(,)?])? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
                 $(, rendered: $lprendered:literal)? $(,)?)?
             $(entry_coords: [$ex:ident, $ey:ident], max_by: $emax:ident, entries: children
                 $(, interactive: $einteractive:literal)?
                 $(, rendered: $erendered:literal)? $(,)?)?
+            $(capped: [$qx:ident, $qy:ident], live: $qlive:ident
+                $(, rendered: $qrendered:literal)? $(,)?)?
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
@@ -862,14 +1124,18 @@ macro_rules! component {
         $(presentation { $($prname:ident),* $(,)? })?
         $(sticky: $sticky:expr,)?
         $(constrain_target {
-            $(ports: [$($ctport:ident),+ $(,)?], op: $ctop:ident)?
+            $(ports: [$($ctport:ident),+ $(,)?], shape: $ctop:ident)?
             $(graph: $ctgraph:ident)?
-            $(function: $ctfunction:ident)? $(,)?
+            $(function: $ctfunction:ident)?
+            $(by_element: $ctby:ident)?
+            $(polygon: $ctclosed:literal $(, vertices: $ctcount:literal)?)? $(,)?
         })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(params { $($param:ident),* $(,)? })?
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
+        $(static_count: $scfn:path,)?
+        $(counted_entries { pieces: $cepieces:path, count: $cecount:path $(,)? })?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
         $(machinery: $mach:ident,)?
         $(owner: $owner:ident,)?
@@ -878,21 +1144,62 @@ macro_rules! component {
         $(#[$doc])*
         pub(crate) const DEFINITION: $crate::components::ComponentDef =
             $crate::components::define::definition(&[$($tag),+], PROPS)
+                $(.variant_of({
+                    const VARIANT: &$crate::components::Variant = &$variant;
+                    VARIANT
+                }))?
                 $($(.$flag())*)?
                 $(.renders($crate::components::Renders::$renders))?
                 $(.reads_as($crate::components::ComponentType::$ras))?
                 $(.roles(&[$($crate::components::Role::$role),*]))?
                 $(.structure_kind($crate::components::define::component!(@structure $stkind $({ $($stfield : $stprop),* })?)))?
+                $(.gate($crate::components::StepGate {
+                    completed: $crate::components::define::at(PROPS, stringify!($gcomp)),
+                    all: $crate::components::define::at(PROPS, stringify!($gall)),
+                    future: $crate::components::define::at(PROPS, stringify!($gfut)),
+                    skip: &[$($crate::components::ComponentType::$gskip),*],
+                    message: $crate::components::ComponentType::$gmsg,
+                    headed: &[$($crate::components::ComponentType::$ghead),*],
+                }))?
+                $(.item($crate::components::ItemDecl {
+                    ty: $crate::components::ComponentType::$itty,
+                    wire: {
+                        fn wire(
+                            ctx: &mut $crate::compile::api::ItemCtx<'_>,
+                        ) -> Vec<($crate::compile::api::Port, $crate::compile::api::Wire)> {
+                            $itfn(ctx).into_iter().collect()
+                        }
+                        wire
+                    },
+                }))?
                 $(.response($crate::components::ResponseKind::$rkind(
                     $crate::components::define::at(PROPS, stringify!($rprop)),
                 )))?
+                $(
+                    .text($crate::components::TextKind::$vkind(
+                        $($($crate::components::define::at(PROPS, stringify!($vprop)),)+)?
+                        $crate::components::define::at(PROPS, "value"),
+                    ))
+                    .extend_value($crate::components::ExtendValue::Scalar(
+                        $crate::components::define::at(PROPS, "value"),
+                    ))
+                    .default_prop("value")
+                )?
                 $(.text($crate::components::TextKind::$tkind(
                     $($crate::components::define::at(PROPS, stringify!($tprop))),+
                 )))?
                 $(.encloses($crate::components::define::component!(@encloses $ekind($($eprop),+))))?
                 $(.needs($crate::components::Needs::$needs))?
+                $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
                 $(.rewrite(stringify!($rwattr), $crate::components::ComponentType::$rwto))?
+                $(.structural($crate::components::Structural {
+                    when: &[$(stringify!($stwhen)),+],
+                    is: $crate::components::ComponentType::$stis,
+                }))?
+                $(.over_value($crate::components::ComponentType::$ovis))?
+                $(.over_iterations($crate::components::ComponentType::$oiis))?
+                $(.child_types(&[$((stringify!($cttag), $crate::components::ComponentType::$ctty)),+]))?
                 $(.settle($crate::components::define::component!(@settle $sekind($($searg)+))))?
                 $(.extend_value($crate::components::define::component!(@extend_value $evkind $(($($evarg)+))?)))?
                 $(.triggers($crate::components::Triggers {
@@ -902,6 +1209,7 @@ macro_rules! component {
                 $(.counted($crate::components::define::component!(@counted $cokind [PROPS] $([$cowhen])?)))?
                 $(.submit($crate::components::define::component!(@submit $sbkind($($sbarg)+))))?
                 $(.default_prop(stringify!($default)))?
+                $(.list($crate::components::define::sequence_only(&[stringify!($seqname)])))?
                 $(.combined_props(&[$((stringify!($cname), &[$(stringify!($cpart)),+])),*]))?
                 $(.list($crate::components::ListProp {
                     names: &[$(stringify!($lname)),+],
@@ -911,9 +1219,12 @@ macro_rules! component {
                         $(given [$lx, $ly] [$($lalt)?] [$lattr] [$($lmax)?])?
                         $(values [$lv $lvkind] [$($lvmax)?] [$($lventries $($lvless)?)?])?
                         $(entry_points [$ex, $ey] [$emax])?
+                        $(capped [$qx, $qy])?
                     ),
                     interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)?),
-                    rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)?),
+                    rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)? $($($qrendered)?)?),
+                    sequences: &[$($($(stringify!($lvseq)),+)?)?],
+                    live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
@@ -922,6 +1233,8 @@ macro_rules! component {
                     $([$($ctport),+] $ctop)?
                     $(graph $ctgraph)?
                     $(function $ctfunction)?
+                    $(by_element $ctby)?
+                    $(polygon $ctclosed $($ctcount)?)?
                 )))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
@@ -935,6 +1248,11 @@ macro_rules! component {
                     name: stringify!($iname),
                     ty: $crate::components::ComponentType::$ity,
                 }),*]))?
+                $(.static_count($scfn))?
+                $(.counted_entries($crate::components::CountedEntries {
+                    pieces: $cepieces,
+                    count: $cecount,
+                }))?
                 $(.machinery($crate::components::Machinery::$mach))?
                 $(.owner($crate::components::ComponentType::$owner))?
                 .planner($crate::components::define::component!(@planner $($pkind $(($pfn))?)?));
@@ -942,8 +1260,15 @@ macro_rules! component {
         const PROPS: &[$crate::components::PropDef] = &$crate::components::define::props([
             $(
                 $crate::components::define::component!(@prop $kind $pname $(($($karg)*))?)
-                    $($(.$opt($(stringify!($oval))?))*)?
-            ),+
+                    $($(.$opt($(stringify!($oval))?))*)?,
+            )*
+            $(
+                $crate::components::define::component!(@anchor $anch anchorX 0),
+                $crate::components::define::component!(@anchor $anch anchorY 1),
+            )?
+            // The flags that hold it, which every type has (ADR 0087).
+            $crate::components::define::HOLD_FLAGS[0],
+            $crate::components::define::HOLD_FLAGS[1],
         ]);
 
         $(
@@ -963,26 +1288,50 @@ macro_rules! component {
         #[allow(non_snake_case, dead_code)]
         #[derive(Debug, Clone)]
         pub(crate) struct Props<T> {
-            $(pub(crate) $pname: T,)+
+            $(pub(crate) $pname: T,)*
+            $(
+                #[doc = concat!("The x-coordinate of its ", stringify!($anch), ".")]
+                pub(crate) anchorX: T,
+                #[doc = concat!("The y-coordinate of its ", stringify!($anch), ".")]
+                pub(crate) anchorY: T,
+            )?
         }
 
         #[allow(dead_code)]
-        impl<T> Props<T> {
-            /// The props in table order.
+        impl<T: $crate::compile::api::Absent> Props<T> {
+            /// The props in table order, then the flags that hold the
+            /// element absent, for the compile to plan (ADR 0087).
             pub(crate) fn into_vec(self) -> Vec<T> {
-                vec![$(self.$pname),+]
+                vec![
+                    $(self.$pname,)*
+                    $(
+                        $crate::components::define::component!(@with $anch self.anchorX),
+                        $crate::components::define::component!(@with $anch self.anchorY),
+                    )?
+                    T::absent(),
+                    T::absent(),
+                ]
             }
         }
 
+        /// The table's declared props, without the hold flags every table
+        /// ends with (ADR 0087), which no planner writes.
         #[allow(dead_code)]
-        const PROPS_LEN: usize = PROPS.len();
+        const PROPS_LEN: usize = PROPS.len() - $crate::components::define::HOLD_FLAGS.len();
 
         /// The props in table order, with no allocation.
         impl<T> IntoIterator for Props<T> {
             type Item = T;
             type IntoIter = std::array::IntoIter<T, PROPS_LEN>;
             fn into_iter(self) -> Self::IntoIter {
-                [$(self.$pname),+].into_iter()
+                [
+                    $(self.$pname,)*
+                    $(
+                        $crate::components::define::component!(@with $anch self.anchorX),
+                        $crate::components::define::component!(@with $anch self.anchorY),
+                    )?
+                ]
+                .into_iter()
             }
         }
 
@@ -990,7 +1339,15 @@ macro_rules! component {
         impl Props<usize> {
             /// Each prop's position in the table.
             pub(crate) const AT: Props<usize> = Props {
-                $($pname: $crate::components::define::at(PROPS, stringify!($pname)),)+
+                $($pname: $crate::components::define::at(PROPS, stringify!($pname)),)*
+                $(
+                    anchorX: $crate::components::define::component!(
+                        @with $anch $crate::components::define::at(PROPS, "anchorX")
+                    ),
+                    anchorY: $crate::components::define::component!(
+                        @with $anch $crate::components::define::at(PROPS, "anchorY")
+                    ),
+                )?
             };
         }
 
@@ -1001,9 +1358,23 @@ macro_rules! component {
             pub(crate) const PORTS: Props<$crate::compile::api::Port> = Props {
                 $($pname: $crate::compile::api::Port::table(
                     $crate::components::define::at(PROPS, stringify!($pname))
-                ),)+
+                ),)*
+                $(
+                    anchorX: $crate::components::define::component!(
+                        @with $anch $crate::compile::api::Port::table(
+                            $crate::components::define::at(PROPS, "anchorX")
+                        )
+                    ),
+                    anchorY: $crate::components::define::component!(
+                        @with $anch $crate::compile::api::Port::table(
+                            $crate::components::define::at(PROPS, "anchorY")
+                        )
+                    ),
+                )?
             };
         }
+
+        $crate::components::define::component!(@planned [] $($kind $pname)*);
 
         $crate::components::define::component!(@record
             [$($($aname : $akind $(($($akarg)*))?),*)?]
@@ -1030,6 +1401,59 @@ macro_rules! component {
             );
         )+)*)?
     };
+    // `Planned`: a field per prop the table does not give itself. A
+    // `computed`, `aggregate`, `anchor` or `list_len` prop is passed over;
+    // any other is kept, in table order.
+    (@planned [$($acc:ident)*] computed $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] aggregate $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] anchor $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] display $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] list_len $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] $kind:ident $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)* $name] $($rest)*);
+    };
+    (@planned [$($name:ident)*]) => {
+        /// What a planner of this type plans: one wire per prop the table
+        /// does not give itself. A `computed` or `aggregate` prop is
+        /// wired as the table says, an `anchor` from the element's
+        /// `anchor` and a `list_len` from the list, so none is a field
+        /// ([`ElemWiring::set_planned`](crate::compile::api::ElemWiring::set_planned)).
+        #[allow(non_snake_case, dead_code)]
+        #[derive(Debug, Clone)]
+        pub(crate) struct Planned {
+            $(pub(crate) $name: $crate::compile::api::Wire,)*
+        }
+
+        /// Each planned wire with its port, in table order.
+        impl IntoIterator for Planned {
+            type Item = ($crate::compile::api::Port, $crate::compile::api::Wire);
+            type IntoIter = std::vec::IntoIter<Self::Item>;
+            fn into_iter(self) -> Self::IntoIter {
+                vec![$((Props::PORTS.$name, self.$name)),*].into_iter()
+            }
+        }
+    };
+    // `..anchor`, ending a table: the anchor's two props, and an
+    // expression there only with it.
+    (@anchor anchor $name:ident $coord:literal) => {
+        $crate::components::define::anchor(stringify!($name), $coord)
+    };
+    (@anchor $other:ident $name:ident $coord:literal) => {
+        compile_error!(concat!(
+            "component!: a table ends `..anchor`, not `..", stringify!($other), "`"
+        ))
+    };
+    (@with $anch:ident $e:expr) => { $e };
     // What a submit does.
     (@submit Copies($response:ident, $submitted:ident)) => {
         $crate::components::Submit {
@@ -1060,6 +1484,17 @@ macro_rules! component {
             include_parent: $crate::components::define::at(PROPS, stringify!($include)),
             label: $crate::components::define::at(PROPS, stringify!($label)),
             title: $title,
+            list_item: None,
+            as_list: None,
+        }
+    };
+    (@numbered Titled($include:ident, $label:ident, $title:path, $item:ident, $aslist:ident)) => {
+        $crate::components::Numbered {
+            include_parent: $crate::components::define::at(PROPS, stringify!($include)),
+            label: $crate::components::define::at(PROPS, stringify!($label)),
+            title: $title,
+            list_item: Some($crate::components::define::at(PROPS, stringify!($item))),
+            as_list: Some($crate::components::define::at(PROPS, stringify!($aslist))),
         }
     };
     // What `extend="$x.prop"` makes of the value.
@@ -1075,15 +1510,18 @@ macro_rules! component {
     (@extend_value List) => {
         $crate::components::ExtendValue::List
     };
+    (@extend_value Attr($attr:ident)) => {
+        $crate::components::ExtendValue::Attr(stringify!($attr))
+    };
+    (@extend_value Children) => {
+        $crate::components::ExtendValue::Children
+    };
     // What outlining settles of an element of the type.
     (@settle FromMathText($f:path)) => {
         $crate::components::Settle::FromMathText($f)
     };
-    (@settle Collects($to:ident, $from:ident)) => {
-        $crate::components::Settle::Collects(
-            $crate::components::ComponentType::$to,
-            stringify!($from),
-        )
+    (@settle ListByEntry($f:path)) => {
+        $crate::components::Settle::ListByEntry($f)
     };
     (@settle CollectsByAttr($attr:ident, $from:ident)) => {
         $crate::components::Settle::CollectsByAttr(stringify!($attr), stringify!($from))
@@ -1216,7 +1654,7 @@ macro_rules! component {
         )+
         $crate::components::ConstrainTarget::Project {
             props: &[$(stringify!($port)),+],
-            op: $crate::program::VecOp::$op,
+            shape: $crate::program::Target::$op,
         }
     }};
     (@constrain_target graph $expr:ident) => {{
@@ -1224,7 +1662,7 @@ macro_rules! component {
             $crate::components::define::has(PROPS, stringify!($expr)),
             concat!("component!: constrain_target names `", stringify!($expr), "`, which is not a prop"),
         );
-        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: false }
+        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: false, flipped: false }
     }};
     (@constrain_target function $expr:ident) => {{
         const _: () = assert!(
@@ -1242,8 +1680,19 @@ macro_rules! component {
                 k += 1;
             }
         };
-        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: true }
+        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: true, flipped: false }
     }};
+    (@constrain_target by_element $f:ident) => {{
+        $crate::components::ConstrainTarget::ByElement($crate::components::ByElementTarget($f))
+    }};
+    (@constrain_target polygon $closed:literal $($count:literal)?) => {{
+        $crate::components::ConstrainTarget::Polygon {
+            closed: $closed,
+            vertices: $crate::components::define::component!(@opt_count $($count)?),
+        }
+    }};
+    (@opt_count) => { None };
+    (@opt_count $count:literal) => { Some($count) };
     (@children) => { $crate::components::ChildrenDecl::RENDERED };
     (@children $ckind:ident $([$($gname:ident : [$($gty:ident),*]),*])?) => {
         $crate::components::ChildrenDecl {
@@ -1276,8 +1725,10 @@ macro_rules! component {
     (@kind Point) => { $crate::components::AttrKind::Point };
     (@kind Points) => { $crate::components::AttrKind::Points { max: None } };
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
+    (@kind Entries) => { $crate::components::AttrKind::Entries };
     (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max) } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
+    (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
     (@kind Number($d:expr)) => { $crate::components::AttrKind::Number { default: $d } };
     (@kind Literal($d:expr)) => { $crate::components::AttrKind::Literal { default: $d } };
@@ -1293,7 +1744,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Math, Ref"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Math, Ref"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -1301,7 +1752,9 @@ macro_rules! component {
     (@field Point) => { Option<$crate::compile::api::PointAttr> };
     (@field Points $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
     (@field Scalars) => { Vec<$crate::compile::api::Source> };
+    (@field Entries) => { Vec<$crate::compile::api::ListPiece> };
     (@field Flag($d:expr)) => { $crate::compile::api::Source };
+    (@field OptFlag) => { Option<$crate::compile::api::Source> };
     (@field Bool($d:expr)) => { bool };
     (@field Number($d:expr)) => { f64 };
     (@field Literal($d:expr)) => { $crate::error::Result<f64> };
@@ -1319,7 +1772,9 @@ macro_rules! component {
     (@get Point, $r:ident, $a:expr) => { $r.point($a) };
     (@get Points $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
     (@get Scalars, $r:ident, $a:expr) => { $r.scalars($a) };
+    (@get Entries, $r:ident, $a:expr) => { $r.entries($a) };
     (@get Flag($d:expr), $r:ident, $a:expr) => { $r.flag($a, $d) };
+    (@get OptFlag, $r:ident, $a:expr) => { $r.scalar($a) };
     (@get Bool($d:expr), $r:ident, $a:expr) => { $r.bool($a, $d) };
     (@get Number($d:expr), $r:ident, $a:expr) => { $r.number($a, $d) };
     (@get Literal($d:expr), $r:ident, $a:expr) => { $r.literal($a, $d) };
@@ -1359,6 +1814,17 @@ macro_rules! component {
             entry: $crate::components::EntryKind::Point,
         }
     };
+    (@list_points capped [$x:ident, $y:ident]) => {
+        $crate::components::ListPoints::Given {
+            coords: &[stringify!($x), stringify!($y)],
+            alternate_name: None,
+            attribute: None,
+            max: None,
+            max_by: None,
+            from_children: None,
+            entry: $crate::components::EntryKind::Point,
+        }
+    };
     (@list_points values [$v:ident $kind:ident] [$($vmax:ident)?] [$($entries:tt)*]) => {
         $crate::components::ListPoints::Given {
             coords: &[stringify!($v)],
@@ -1375,6 +1841,8 @@ macro_rules! component {
             "component!: a list needs `points: [[x1, y1], ..]` (points that are the table's props) or `coords: [x, y], attribute: a` (as many points as an element gives in its attribute `a`, which `attributes { .. }` declares; optionally `max: n`), either optionally ending `interactive: true` and then `rendered: true`"
         )
     };
+    (@name) => { None };
+    (@name $name:ident) => { Some(stringify!($name)) };
     (@flag) => { false };
     (@flag $flag:literal) => { $flag };
     (@entries) => { None };
@@ -1387,6 +1855,8 @@ macro_rules! component {
     (@alternate_name) => { None };
     (@alternate_name $name:ident) => { Some(stringify!($name)) };
     (@prop by_planner $name:ident) => { $crate::components::define::by_planner(stringify!($name)) };
+    (@prop list_len $name:ident) => { $crate::components::define::list_len(stringify!($name)) };
+    (@prop display $name:ident) => { $crate::components::define::display(stringify!($name)) };
     (@prop children $name:ident) => { $crate::components::define::children(stringify!($name)) };
     (@prop attr $name:ident ($default:expr)) => {
         $crate::components::define::attr(stringify!($name), $default)
@@ -1427,7 +1897,7 @@ macro_rules! component {
     (@prop $other:ident $name:ident $($rest:tt)*) => {
         compile_error!(concat!(
             "component!: prop `", stringify!($name), "` has source `", stringify!($other),
-            "`; a source is by_planner, children, attr(default), attr_or(other), computed(op, [args]), aggregate(op, collection) or anchor(coord)"
+            "`; a source is by_planner, children, attr(default), attr_or(other), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
         ))
     };
 }

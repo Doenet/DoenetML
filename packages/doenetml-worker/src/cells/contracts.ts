@@ -8,7 +8,13 @@
  * element is recomputed when one changes) and, in development and tests,
  * checks it is an output (ADR 0019).
  */
-import { CellsTable } from "./table";
+import { CellsTable, NONE } from "./table";
+import {
+    cellLayout,
+    rowLayout,
+    sideBySideLayout,
+    tabularLayout,
+} from "./layout";
 
 /** The blank expression the other cores show for an empty math. */
 const BLANK = "＿";
@@ -107,6 +113,17 @@ export class Reads {
             : this.cellText(cell, decimals);
     }
 
+    /** A number's `value` as text, rounded and written by its
+     * number-display settings, as the current core writes a number's
+     * `text` (ADR 0071); the blank when it is missing. */
+    numberText(c: number): string {
+        if (this.missing(c, "value")) return BLANK;
+        return this.table.core.number_display_text(
+            this.num(c, "value"),
+            displaySettings(this.table, c, (cell) => this.cell(cell)),
+        );
+    }
+
     /** LaTeX of the expression a math cell holds, from the core's own
      * engine; the blank expression when its handle is NaN. */
     exprLatex(c: number, name: string): string {
@@ -115,6 +132,19 @@ export class Reads {
             return BLANK;
         }
         return this.table.core.expr_latex(cell);
+    }
+
+    /** How the cascade above `c` shows it (ADR 0062): 0 shown, 1 a
+     * held-back step that keeps its heading and hides what it holds, 2
+     * hidden. The cells the core read are recorded, so a step revealed
+     * recomputes the element. Asked only of a component a cascade may
+     * govern: a step, a message, a message inside a step. */
+    revealed(c: number): number {
+        if (!governedByCascade(this.table, c)) return 0;
+        for (const cell of this.table.core.reveal_reads(c) as Uint32Array) {
+            this.cell(cell);
+        }
+        return this.table.core.revealed(c);
     }
 
     /** The number `c` takes from its document-wide counter (a figure's,
@@ -129,19 +159,26 @@ export class Reads {
     }
 
     /** LaTeX of a math component's value: the number its lowered chain
-     * computes, or the expression its math cell holds (ADR 0005). */
+     * computes, or the expression its math cell holds (ADR 0005), rounded
+     * and written by its number-display settings, as the current core
+     * writes a math's `latex`. */
     mathLatex(c: number): string {
-        if (
-            this.missing(c, "value") &&
-            this.table.cell(c, "expr") === undefined
-        ) {
-            return BLANK;
-        }
+        const display = displaySettings(this.table, c, (cell) =>
+            this.cell(cell),
+        );
+        const missing = this.missing(c, "value");
         const value = this.num(c, "value");
-        if (!Number.isNaN(value) || this.table.cell(c, "expr") === undefined) {
-            return numberLatex(value);
+        // The expression as written when its cell holds one (`6/2`, ADR
+        // 0043), as the current core shows it.
+        const exprCell = this.table.cell(c, "expr");
+        if (exprCell !== undefined && !Number.isNaN(this.cell(exprCell))) {
+            return this.table.core.display_latex(exprCell, display);
         }
-        return this.exprLatex(c, "expr");
+        if (missing) return BLANK;
+        if (Number.isNaN(value) && exprCell !== undefined) return BLANK;
+        return Number.isFinite(value)
+            ? this.table.core.number_display_latex(value, display)
+            : numberLatex(value);
     }
 
     /** LaTeX of a value that is a number or, when the core made it one, an
@@ -155,6 +192,36 @@ export class Reads {
         }
         return numberLatex(this.num(c, prop));
     }
+}
+
+/** Whether `c` is hidden by its `hide`: the nearest of it and its
+ * referents whose `hide` cell is given (not NaN) says, so an extend of a
+ * hidden value is hidden unless it says `hide="false"` (ADR 0071). The
+ * cells are read through `read`, so a change redraws. */
+export function hiddenByHide(
+    table: CellsTable,
+    c: number,
+    read: ReadCell = (cell) => table.value(cell),
+): boolean {
+    for (let k: number | null = c; k !== null; k = table.referent(k)) {
+        const cell = table.cell(k, "hide");
+        if (cell === undefined) return false;
+        const v = read(cell);
+        if (!Number.isNaN(v)) return v !== 0;
+    }
+    return false;
+}
+
+/** Whether a cascade may govern how `c` is shown (ADR 0062): it is a
+ * message, or a cascade is the nearest ancestor that stands as more than
+ * its children, or the one around it. */
+export function governedByCascade(table: CellsTable, c: number): boolean {
+    if (table.componentType(c) === "cascadeMessage") return true;
+    let p = table.parent(c);
+    while (p !== null && TRANSPARENT.has(table.componentType(p))) {
+        p = table.parent(p);
+    }
+    return p !== null && table.componentType(p) === "cascade";
 }
 
 export type Role =
@@ -205,42 +272,269 @@ export function numberLatex(v: number): string {
     return String(v);
 }
 
-/** The `<label>` children of `c`: the core makes each a group. */
+/** Reads a cell's value, recording the read where the caller records
+ * them. */
+type ReadCell = (cell: number) => number;
+
+/** Display setting `name` as `k` writes it, a number, or null when `k`
+ * writes none or it is no number. When `k`'s type has a cell for it (ADR
+ * 0058), that cell: the literal or the value a reference names, which a
+ * tick may change, and not given (NaN) where `k` writes none (a reference
+ * is no literal attribute, so the cell is what says `k` writes it). Else
+ * the literal attribute, a flag reading as `ifTrue` when present and not
+ * `false`, as 0 when `false`. */
+function ownSetting(
+    table: CellsTable,
+    k: number,
+    name: string,
+    read: ReadCell,
+    ifTrue = 1,
+): number | null {
+    const cell = table.cell(k, name);
+    if (cell !== undefined) {
+        const v = read(cell);
+        return Number.isNaN(v) ? null : v;
+    }
+    const text = table.attr(k, name);
+    if (text === null) return null;
+    const t = text.trim().toLowerCase();
+    if (t === "" || t === "true") return ifTrue;
+    if (t === "false") return 0;
+    const v = Number(t);
+    return Number.isNaN(v) ? null : v;
+}
+
+/** Where `c`'s display settings are looked for, nearest first: `c` and
+ * its referents, then, for an entry of a list (a row, ADR 0041), the list
+ * and its referents, so the list's settings fill in what the entry does
+ * not write (ADR 0071), as the core's text reads them. */
+function settingsChain(table: CellsTable, c: number): number[] {
+    const chain: number[] = [];
+    for (let k: number | null = c; k !== null; k = table.referent(k)) {
+        chain.push(k);
+    }
+    const list = table.core.entry_list(c);
+    if (list !== undefined && list !== null) {
+        for (let k: number | null = list; k !== null; k = table.referent(k)) {
+            chain.push(k);
+        }
+    }
+    return chain;
+}
+
+/** Display setting `name` of the nearest of `c`'s settings chain writing
+ * it ([`ownSetting`], [`settingsChain`]); `fallback` when none does. */
+function settingThrough(
+    table: CellsTable,
+    c: number,
+    name: string,
+    fallback: number,
+    read: ReadCell,
+    ifTrue = 1,
+): number {
+    for (const k of settingsChain(table, c)) {
+        const v = ownSetting(table, k, name, read, ifTrue);
+        if (v !== null) return v;
+    }
+    return fallback;
+}
+
+/** The number-display settings of `c`, as the six numbers the core's
+ * `display_latex` takes: `displayDigits`, `displayDecimals`,
+ * `displaySmallAsZero`, `padZeros`, `avoidScientificNotation` and
+ * `displayBlanks`, resolved as the current core resolves them
+ * (`utils/numberDisplay.js`). Digits and decimals come from the nearest of
+ * `c`'s settings chain (`settingsChain`) that gives either: there, the one it does not give
+ * is off (digits 0, decimals none), so `<math extend="$m"
+ * displayDigits="5"/>` rounds by digits alone; with neither anywhere, 3
+ * digits and at least 2 decimals. A setting given by a reference
+ * (`displayDigits="$n"`) is the value its cell holds (ADR 0058), read
+ * through `read`, so a change of it redraws. */
+export function displaySettings(
+    table: CellsTable,
+    c: number,
+    read: ReadCell = (cell) => table.value(cell),
+): Float64Array {
+    let digits = 3;
+    let decimals = 2;
+    for (const k of settingsChain(table, c)) {
+        const ownDigits = ownSetting(table, k, "displayDigits", read);
+        const ownDecimals = ownSetting(table, k, "displayDecimals", read);
+        if (ownDigits !== null || ownDecimals !== null) {
+            digits = ownDigits ?? 0;
+            decimals = ownDecimals ?? -Infinity;
+            break;
+        }
+    }
+    return Float64Array.from([
+        digits,
+        decimals,
+        settingThrough(table, c, "displaySmallAsZero", 1e-14, read, 1e-14),
+        settingThrough(table, c, "padZeros", 0, read),
+        settingThrough(table, c, "avoidScientificNotation", 0, read),
+        settingThrough(table, c, "displayBlanks", 1, read),
+    ]);
+}
+
+/** LaTeX of a point's coordinates, rounded and written by its
+ * number-display settings as the current core writes a point's `latex`;
+ * a missing coordinate is the blank. */
+export function pointLatex(r: Reads, c: number): string {
+    const cells = ["x", "y"].map((name) => r.table.cell(c, name));
+    if (cells.some((cell) => cell === undefined)) return BLANK;
+    if (cells.some((cell) => r.missingCell(cell!))) {
+        const entry = (cell: number) =>
+            r.table.isMissing(cell) ? BLANK : numberLatex(r.cell(cell));
+        return `\\left( ${cells.map((cell) => entry(cell!)).join(", ")} \\right)`;
+    }
+    for (const cell of cells) r.cell(cell!);
+    return r.table.core.coords_latex(
+        Uint32Array.from(cells as number[]),
+        displaySettings(r.table, c, (cell) => r.cell(cell)),
+    );
+}
+
+/** The `<label>` children of `c`, each a label component standing as its
+ * children (ADR 0075). */
 function labelChildren(table: CellsTable, c: number): number[] {
-    return childrenOfType(table, c, "group");
+    return childrenOfType(table, c, "label");
 }
 
 /** A label: the text of the last `<label>` child (of several, the last
  * one written is used, so one added inside an extend replaces the
  * referent's), else the `label` attribute, else the referent's label when
  * `c` is a reference (ADR 0024). */
-function label(table: CellsTable, c: number): string {
+export function label(table: CellsTable, c: number): string {
     const children = labelChildren(table, c);
     if (children.length) {
-        return table.core.component_text(children[children.length - 1]);
+        const last = children[children.length - 1];
+        return hiddenByHide(table, last) ? "" : labelValue(table, last);
     }
     const attr = table.attr(c, "label");
     if (attr !== null) return attr;
+    const isName = table.attr(c, "labelIsName");
+    if (isName !== null && isName.trim().toLowerCase() !== "false") {
+        return nameAsLabel(table, c);
+    }
     const referent = table.referent(c);
-    return referent === null ? "" : label(table, referent);
+    if (referent !== null) return label(table, referent);
+    // The input an answer makes (no source of its own) shows the answer's
+    // label (ADR 0077).
+    const parent = table.parent(c);
+    if (
+        table.node(c) === NONE &&
+        parent !== null &&
+        table.componentType(parent) === "answer"
+    ) {
+        return label(table, parent);
+    }
+    return "";
+}
+
+/** The text of a `<label>` component, as the current core's label's
+ * `value` joins its children: text as written, a math or math notation
+ * (`<m>`, `<me>`, `<md>`) as its LaTeX between `\\(` and `\\)`, a label
+ * inside as its own, anything else as its text; a hidden one as nothing. */
+export function labelValue(table: CellsTable, c: number): string {
+    const r = new Reads(table, (k) => k, null);
+    return table
+        .children(c)
+        .map((child) => {
+            if ("text" in child) return child.text;
+            const k = child.component;
+            if (hiddenByHide(table, k)) return "";
+            const type = table.componentType(k);
+            if (type === "label") return labelValue(table, k);
+            if (type === "m" || type === "me" || type === "md") {
+                return `\\(${mdLatex(r, k)}\\)`;
+            }
+            if (type === "math") return `\\(${r.mathLatex(k)}\\)`;
+            return table.core.component_text(k);
+        })
+        .join("")
+        .trim();
+}
+
+/** Whether a label's text holds LaTeX, between `\\(` and `\\)`, as the
+ * current core's label's `hasLatex` reads its value. */
+export function labelHasLatex(text: string): boolean {
+    return /\\\(.*\\\)/.test(text);
+}
+
+/** A label made from a name (`labelIsName`), as the current core makes
+ * it: its own name, else the name of what it references; words split at
+ * `_` and `-`, or at the capitals of a camel-case or Pascal-case name. */
+function nameAsLabel(table: CellsTable, c: number): string {
+    let name = "";
+    for (let k: number | null = c; k !== null; k = table.referent(k)) {
+        // The core keeps names apart from the literal attributes.
+        const id = table.cols.name[k];
+        const own = id === NONE ? table.attr(k, "name") : table.string(id);
+        if (own) {
+            name = own.trim();
+            break;
+        }
+    }
+    if (name === "" || name.startsWith("_")) return "";
+    if (/[_-]/.test(name)) return name.replace(/[_-]/g, " ");
+    if (/^[a-z]/.test(name) && /[A-Z]/.test(name)) {
+        return name.replace(/([A-Z])/g, " $1").toLowerCase();
+    }
+    if (/^[A-Z]/.test(name) && /[a-z]/.test(name)) {
+        return name.replace(/([A-Z])/g, " $1").slice(1);
+    }
+    return name;
 }
 
 /** The fields every input renderer declares from its literal attributes:
  * document text, not state. */
 function inputPresentation(table: CellsTable, c: number) {
     const position = table.attr(c, "labelPosition")?.toLowerCase();
+    const text = label(table, c);
     return {
-        label: label(table, c),
-        labelHasLatex: false,
+        label: text,
+        labelHasLatex: labelHasLatex(text),
         labelPosition: position === "start" ? "start" : "end",
-        shortDescription: table.attr(c, "shortDescription") ?? "",
+        shortDescription: inputShortDescription(table, c),
     };
 }
 
+/** An input's short description: its `shortDescription` attribute, or,
+ * for the input an answer makes (no source of its own), the answer's
+ * short description, as its label is the answer's (ADR 0077, ADR 0088). */
+export function inputShortDescription(table: CellsTable, c: number): string {
+    const own = table.attr(c, "shortDescription");
+    if (own !== null) return own;
+    const parent = table.parent(c);
+    if (
+        table.node(c) === NONE &&
+        parent !== null &&
+        table.componentType(parent) === "answer"
+    ) {
+        return shortDescription(table, parent);
+    }
+    return "";
+}
+
+/** A choice input's `choiceOrder` (ADR 0053): its cells after its table's,
+ * one per choice, each the position among its choices of the one shown
+ * there; the choices in order when it has none. */
+function choiceOrder(r: Reads, c: number, n: number): number[] {
+    const cells = r.table.listCells(c);
+    return cells.length === n
+        ? cells.map((cell) => r.cell(cell))
+        : Array.from({ length: n }, (_, i) => i + 1);
+}
+
 /** LaTeX of what a cell of a math list's entry holds: its expression (the
- * blank one for none), or the number an entry aliasing one holds. */
+ * blank one for none), or the number an entry aliasing one holds; a
+ * sort's text entry (ADR 0053) as text. */
 function heldLatex(r: Reads, cell: number): string {
     const v = r.cell(cell);
+    if (r.table.core.cell_holds(cell) === "text") {
+        if (r.missingCell(cell)) return BLANK;
+        return `\\text{${Number.isNaN(v) ? "" : r.table.string(v)}}`;
+    }
     if (r.table.core.cell_holds(cell) !== "math") return numberLatex(v);
     return Number.isNaN(v) ? BLANK : r.table.core.expr_latex(cell);
 }
@@ -252,7 +546,7 @@ function flag(table: CellsTable, c: number, name: string): boolean {
 
 /** A section's tag and the word its title shows, by its `label` cell: the
  * core's `SECTION_TAGS`, in order. */
-const SECTION_KINDS: [tag: string, word: string][] = [
+export const SECTION_KINDS: [tag: string, word: string][] = [
     ["section", "Section"],
     ["subsection", "Section"],
     ["subsubsection", "Section"],
@@ -275,22 +569,36 @@ const SECTION_KINDS: [tag: string, word: string][] = [
 /** Divisions drawn boxed unless `boxed="false"`, as in the current core. */
 const BOXED_BY_DEFAULT = new Set(["objectives"]);
 
+/** Whether a division of tag `tag` is drawn boxed: its own `boxed`, else
+ * a cascade's `boxAll` when it is one of the cascade's steps (ADR 0062),
+ * else its tag's default, as in the current core. */
+export function sectionBoxed(table: CellsTable, c: number, tag: string) {
+    if (table.attr(c, "boxed") !== null) return flag(table, c, "boxed");
+    let p = table.parent(c);
+    while (p !== null && TRANSPARENT.has(table.componentType(p))) {
+        p = table.parent(p);
+    }
+    if (p !== null && table.componentType(p) === "cascade") {
+        if (flag(table, p, "boxAll")) return true;
+    }
+    return BOXED_BY_DEFAULT.has(tag);
+}
+
 /** The types numbered among their sibling divisions: the core's types
  * that declare `numbered`. */
 const NUMBERED_TYPES = new Set(["section", "aside"]);
 
-/** A section's full number ("2.1"): its own, after its nearest section
- * ancestor's when it includes it. */
+/** A section's full number ("2.1"), as the core composes it: its own,
+ * after its nearest section ancestor's when it includes it and is no list
+ * item (ADR 0054). The `number` cells of it and its numbered ancestors are
+ * read, so a count that changes recomputes it. */
 function sectionNumber(r: Reads, c: number): string {
-    const own = r.num(c, "number");
-    if (r.num(c, "includeParentNumber") !== 0) {
-        for (let p = r.table.parent(c); p !== null; p = r.table.parent(p)) {
-            if (NUMBERED_TYPES.has(r.table.componentType(p))) {
-                return `${sectionNumber(r, p)}.${own}`;
-            }
+    for (let p: number | null = c; p !== null; p = r.table.parent(p)) {
+        if (NUMBERED_TYPES.has(r.table.componentType(p))) {
+            r.num(p, "number");
         }
     }
-    return String(own);
+    return r.table.core.section_number(c) ?? String(r.num(c, "number"));
 }
 
 function sectionDepth(table: CellsTable, c: number): number {
@@ -332,7 +640,6 @@ const NUMBER_TYPES = new Set([
     "number",
     "clampNumber",
     "evaluate",
-    "sequenceValue",
     "numberInput",
     "slider",
     // The numeric operators.
@@ -365,7 +672,12 @@ const NUMBER_TYPES = new Set([
 /** A component's value as LaTeX, where math notation refers to it. */
 function valueLatex(r: Reads, c: number): string {
     const type = r.table.componentType(c);
-    if (type === "math" || type === "mathInput" || type === "interval") {
+    if (
+        type === "math" ||
+        type === "mathInput" ||
+        type === "interval" ||
+        type === "subsetOfReals"
+    ) {
         return r.mathLatex(c);
     }
     if (NUMBER_TYPES.has(type)) {
@@ -387,14 +699,29 @@ function valueLatex(r: Reads, c: number): string {
 }
 
 /** The LaTeX of math notation's children (`<m>`, `<mrow>`): text as written,
- * and a component it refers to as its value. */
-function childrenLatex(r: Reads, c: number): string {
+ * and a component it refers to as its value, each trimmed and the
+ * nonblank ones joined by spaces, as the current core joins them
+ * (`createInputStringFromChildren` with `createDisplayedMathString`). */
+export function childrenLatex(r: Reads, c: number): string {
     return r.table
         .children(c)
         .map((child) =>
-            "text" in child ? child.text : valueLatex(r, child.component),
+            ("text" in child
+                ? child.text
+                : valueLatex(r, child.component)
+            ).trim(),
         )
-        .join("");
+        .filter((piece) => piece !== "")
+        .join(" ");
+}
+
+/** The LaTeX of an `<md>`: each row's, after `\\notag `, joined by `\\\\`,
+ * as the current core composes the rows of an unnumbered display. One
+ * with no `<mrow>` (an `<me>`) is its children's, as an `<m>`'s. */
+export function mdLatex(r: Reads, c: number): string {
+    const rows = childrenOfType(r.table, c, "mrow");
+    if (rows.length === 0) return childrenLatex(r, c);
+    return rows.map((row) => `\\notag ${childrenLatex(r, row)}`).join("\\\\");
 }
 
 /** The child components of `c` with this type, in order. */
@@ -410,7 +737,7 @@ function childrenOfType(table: CellsTable, c: number, type: string): number[] {
 }
 
 /** The points under `c`, through components that stand as their children
- * (a polyline's vertices are copies of the points it gathered). */
+ * (a shape's vertices over a repeat's points, ADR 0075). */
 function pointsUnder(table: CellsTable, c: number): number[] {
     return table.children(c).flatMap((child) => {
         if (!("component" in child)) return [];
@@ -420,6 +747,25 @@ function pointsUnder(table: CellsTable, c: number): number[] {
     });
 }
 
+/** The cells of a shape's vertices, `[xCell, yCell]` each: its list's
+ * (ADR 0016), or, for one over a repeat's points (ADR 0075), the points
+ * of its iterations. */
+export function vertexCells(table: CellsTable, c: number): [number, number][] {
+    const cells = table.listCells(c);
+    if (cells.length > 0) {
+        const out: [number, number][] = [];
+        for (let i = 0; i + 1 < cells.length; i += 2) {
+            out.push([cells[i], cells[i + 1]]);
+        }
+        return out;
+    }
+    return pointsUnder(table, c).flatMap((p) => {
+        const x = table.cell(p, "x");
+        const y = table.cell(p, "y");
+        return x === undefined || y === undefined ? [] : [[x, y]];
+    }) as [number, number][];
+}
+
 /** Pairs of a list of cells (`x1, y1, x2, y2, ...`) as points. */
 function pairs(r: Reads, cells: number[]): [number, number][] {
     const out: [number, number][] = [];
@@ -427,24 +773,6 @@ function pairs(r: Reads, cells: number[]): [number, number][] {
         out.push([r.cell(cells[i]), r.cell(cells[i + 1])]);
     }
     return out;
-}
-
-/** Sizes given as `widths="40% 30%"`. */
-function sizes(table: CellsTable, c: number, name: string): string[] {
-    return (table.attr(c, name) ?? "").trim().split(/\s+/).filter(Boolean);
-}
-
-/** A side-by-side's widths: its own, else those of the `<sbsGroup>` it
- * sits in, through components that stand as their children. */
-function sideBySideWidths(table: CellsTable, c: number): string[] {
-    const own = sizes(table, c, "widths");
-    if (own.length) return own;
-    for (let p = table.parent(c); p !== null; p = table.parent(p)) {
-        const type = table.componentType(p);
-        if (type === "sbsGroup") return sizes(table, p, "widths");
-        if (!TRANSPARENT.has(type)) break;
-    }
-    return [];
 }
 
 /** A formatted number with its integer digits in groups of three,
@@ -565,14 +893,43 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     const y = r.num(c, "y");
     // A missing coordinate is NaN in a graph, which the renderer does not
     // draw, and the blank in text (VAL-5, ADR 0046).
-    const latex = (name: string, v: number) =>
-        r.missing(c, name) ? BLANK : numberLatex(v);
-    return inGraph
-        ? { x: mathObject(x), y: mathObject(y) }
-        : {
-              coordsLatex: `\\left( ${latex("x", x)}, ${latex("y", y)} \\right)`,
-          };
+    if (!inGraph) return { coordsLatex: pointLatex(r, c) };
+    // Whether a drag may move it (ADR 0070), a 0/1 cell: sent when it may
+    // not (0), the renderer's default being that it may. A list's row has
+    // none of its own (the missing value): it may.
+    const fixedInPlace =
+        r.table.cell(c, "draggable") !== undefined &&
+        r.num(c, "draggable") === 0;
+    return {
+        x: mathObject(x),
+        y: mathObject(y),
+        ...(fixedInPlace ? { draggable: false } : {}),
+    };
 }
+
+/** A polygon's, a polyline's, a triangle's, a rectangle's and a regular
+ * polygon's props, drawn only in a graph: its vertices (its list's, or
+ * the points of the repeat it is over, ADR 0075), and what a drag may
+ * move (ADR 0070), which the bridge's actions check. The points of a
+ * repeat it is over are its children, which it draws itself. */
+const POLYGON: Contract = {
+    props: (r, c, inGraph) =>
+        inGraph
+            ? {
+                  numericalVertices: vertexCells(r.table, c).map(([x, y]) => [
+                      r.cell(x),
+                      r.cell(y),
+                  ]),
+                  draggable: r.bool(c, "draggable"),
+                  verticesDraggable: r.bool(c, "verticesDraggable"),
+                  // A presentation attribute, as written, sent when set.
+                  ...(flagOr(r.table, c, "filled", false)
+                      ? { filled: true }
+                      : {}),
+              }
+            : {},
+    noChildren: true,
+};
 
 /** A line's props: two points it passes through. */
 function lineProps(r: Reads, c: number) {
@@ -684,13 +1041,7 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => ({ value: r.text(c, "value") }),
     },
     number: {
-        props: (r, c) => ({
-            text: r.numText(
-                c,
-                "value",
-                r.table.attrThrough(c, "displayDecimals"),
-            ),
-        }),
+        props: (r, c) => ({ text: r.numberText(c) }),
     },
     boolean: {
         props: (r, c) => ({ value: r.boolValue(c, "value") }),
@@ -711,9 +1062,7 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => {
             const rows = childrenOfType(r.table, c, "mrow");
             return {
-                latex: rows.length
-                    ? rows.map((row) => childrenLatex(r, row)).join("\\\\")
-                    : childrenLatex(r, c),
+                latex: mdLatex(r, c),
                 renderMode: rows.length > 1 ? "align" : "display",
             };
         },
@@ -723,16 +1072,6 @@ export const CONTRACTS: Record<string, Contract> = {
     evaluate: MATH_VALUE,
     function: CURVE,
     derivative: CURVE,
-    sequenceValue: {
-        name: () => "number",
-        props: (r, c) => ({
-            text: r.numText(
-                c,
-                "value",
-                r.table.attrThrough(c, "displayDecimals"),
-            ),
-        }),
-    },
     tuple: {
         props: (r, c) => {
             const n = r.num(c, "n");
@@ -770,29 +1109,21 @@ export const CONTRACTS: Record<string, Contract> = {
                 [r.num(c, "x1"), r.num(c, "y1")],
                 [r.num(c, "x2"), r.num(c, "y2")],
             ],
+            draggable: r.bool(c, "draggable"),
+            endpointsDraggable: r.bool(c, "endpointsDraggable"),
         }),
     }),
     circle: inGraphOnly({
         props: (r, c) => ({
             numericalCenter: [r.num(c, "cx"), r.num(c, "cy")],
             numericalRadius: r.num(c, "radius"),
+            // A presentation attribute, as written, sent when set.
+            ...(flagOr(r.table, c, "filled", false) ? { filled: true } : {}),
         }),
     }),
-    polygon: inGraphOnly({
-        props: (r, c) => ({
-            numericalVertices: pairs(r, r.table.listCells(c)),
-        }),
-    }),
-    // Its vertices are the points it gathered, which it draws itself.
-    polyline: inGraphOnly({
-        props: (r, c) => ({
-            numericalVertices: pointsUnder(r.table, c).map((p) => [
-                r.num(p, "x"),
-                r.num(p, "y"),
-            ]),
-        }),
-        noChildren: true,
-    }),
+    polygon: POLYGON,
+    // A polygon that is not closed (ADR 0075).
+    polyline: POLYGON,
     // Its labels, in order, beside the graph's curves in order. Their
     // colors are the renderer's: Doenet's styles are not ported.
     legend: {
@@ -877,7 +1208,12 @@ export const CONTRACTS: Record<string, Contract> = {
                         ? [selected]
                         : [],
                 selectMultiple: false,
-                choiceOrder: Array.from({ length: n }, (_, i) => i + 1),
+                inline: flag(r.table, c, "inline"),
+                // Its `choiceOrder`, the cells after its table's (ADR
+                // 0053): the choices' positions as shown, drawn at load
+                // with `shuffleOrder`. `selectedIndices` are places as
+                // shown.
+                choiceOrder: choiceOrder(r, c, n),
                 choicesDisabled: new Array(n).fill(false),
                 choicesHidden: new Array(n).fill(false),
             };
@@ -906,7 +1242,6 @@ export const CONTRACTS: Record<string, Contract> = {
                 "section",
                 "Section",
             ];
-            const boxed = r.table.attr(c, "boxed");
             return {
                 title: title === null ? null : r.idOf(title),
                 titlePrefix: "",
@@ -919,12 +1254,8 @@ export const CONTRACTS: Record<string, Contract> = {
                     local_ident: number,
                     preferred_form: "Global",
                 },
-                collapsible: false,
-                boxed:
-                    boxed === null
-                        ? BOXED_BY_DEFAULT.has(tag)
-                        : flag(r.table, c, "boxed"),
-                open: true,
+                ...openState(r, c),
+                boxed: sectionBoxed(r.table, c, tag),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -948,9 +1279,8 @@ export const CONTRACTS: Record<string, Contract> = {
                     local_ident: number,
                     preferred_form: "Global",
                 },
-                collapsible: true,
+                ...openState(r, c),
                 boxed: true,
-                open: flag(r.table, c, "startOpen"),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -965,30 +1295,52 @@ export const CONTRACTS: Record<string, Contract> = {
             return { url: to && /^https?:/.test(to) ? to : null };
         },
     },
-    // Widths in percent of the row; a width given otherwise shares what is
-    // left.
+    // Its panels' widths, margins, gap and alignments, in percent of the
+    // row, resolved from the attributes as written, its own or its
+    // `<sbsGroup>`'s (ADR 0089).
     sideBySide: {
-        props: (r, c) => ({
-            widths: sideBySideWidths(r.table, c).map((w) =>
-                w.endsWith("%") ? Number(w.slice(0, -1)) : NaN,
-            ),
-        }),
+        props: (r, c) => {
+            const { widths, margins, gapWidth, valigns } = sideBySideLayout(
+                r.table,
+                c,
+            );
+            return { widths, margins, gapWidth, valigns };
+        },
     },
     stack: {},
-    tabular: {},
+    // Its size, top border and columns; what its cells inherit of its
+    // alignment and borders reaches them (ADR 0089).
+    tabular: {
+        props: (r, c) => {
+            const { width, height, topBorder, numColumns, columnSpecs } =
+                tabularLayout(r.table, c);
+            return { width, height, topBorder, numColumns, columnSpecs };
+        },
+    },
     // A spreadsheet shows as a table.
     spreadsheet: { name: () => "tabular" },
     row: {
-        props: () => ({ startBorder: "none", valign: "top" }),
+        props: (r, c) => {
+            const { startBorder, valign } = rowLayout(r.table, c);
+            // The renderer's name for the middle.
+            return {
+                startBorder,
+                valign: valign === "middle" ? "center" : valign,
+            };
+        },
     },
     cell: {
-        props: () => ({
-            bottomBorder: "none",
-            endBorder: "none",
-            colspan: 1,
-            halign: "start",
-            header: false,
-        }),
+        props: (r, c) => {
+            const { bottomBorder, endBorder, colSpan, halign, inHeader } =
+                cellLayout(r.table, c);
+            return {
+                bottomBorder,
+                endBorder,
+                colspan: colSpan,
+                halign,
+                header: inHeader,
+            };
+        },
     },
     ul: {
         props: (r, c) => ({ listDepth: listDepth(r.table, c, "Ul") }),
@@ -1041,6 +1393,8 @@ export const CONTRACTS: Record<string, Contract> = {
     br: { noChildren: true },
     hr: { noChildren: true },
     div: {},
+    // A page (ADR 0058): on screen a block around its children.
+    page: { name: () => "div" },
     pre: {},
     blockQuote: {},
     // Document-structure blocks beside the numbered divisions.
@@ -1060,9 +1414,8 @@ export const CONTRACTS: Record<string, Contract> = {
                     local_ident: "",
                     preferred_form: "Global",
                 },
-                collapsible: true,
+                ...openState(r, c),
                 boxed: flag(r.table, c, "boxed"),
-                open: flag(r.table, c, "startOpen"),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -1170,29 +1523,20 @@ export const CONTRACTS: Record<string, Contract> = {
                     renderMode: "inline",
                 };
             }
-            const draggable = flagOr(r.table, c, "draggable", true);
+            // What a drag may move (ADR 0070), 0/1 cells.
             return {
                 numericalEndpoints: [
                     [r.num(c, "tailX"), r.num(c, "tailY")],
                     [r.num(c, "headX"), r.num(c, "headY")],
                 ],
-                headDraggable: flagOr(r.table, c, "headDraggable", draggable),
-                tailDraggable: flagOr(r.table, c, "tailDraggable", draggable),
+                draggable: r.bool(c, "draggable"),
+                headDraggable: r.bool(c, "headDraggable"),
+                tailDraggable: r.bool(c, "tailDraggable"),
             };
         },
     },
-    rectangle: {
-        props: (r, c, inGraph) =>
-            inGraph
-                ? { numericalVertices: pairs(r, r.table.listCells(c)) }
-                : {},
-    },
-    regularPolygon: {
-        props: (r, c, inGraph) =>
-            inGraph
-                ? { numericalVertices: pairs(r, r.table.listCells(c)) }
-                : {},
-    },
+    rectangle: POLYGON,
+    regularPolygon: POLYGON,
     // In a graph an arc at its vertex, from the ray through its first
     // point, turning counterclockwise by its measure. In text its measure,
     // in radians or, with `inDegrees`, in degrees: the expression when the
@@ -1292,19 +1636,13 @@ export const CONTRACTS: Record<string, Contract> = {
     // drawn as a polygon of its three vertices only in a graph.
     clampFunction: CURVE,
     wrapFunctionPeriodic: CURVE,
-    triangle: {
-        props: (r, c, inGraph) =>
-            inGraph
-                ? { numericalVertices: pairs(r, r.table.listCells(c)) }
-                : {},
-    },
+    triangle: POLYGON,
     // Derived geometry, each drawn by the renderer of the shape it is: a
-    // best-fit line as a line; an intersection as a point, left out while
-    // it is hidden (no crossing); a parabola as a function's curve. An
+    // best-fit line as a line; a parabola as a function's curve (an
+    // intersection stands as its rows, each a point, ADR 0041). An
     // equilibrium point or line and an endpoint also send their flag as
     // the current core's renderers read it (`open`, `dashed`).
     bestFitLine: lineContract(),
-    intersection: { name: () => "point", props: pointProps },
     parabola: CURVE,
     equilibriumPoint: flaggedPoint((r, c) => !r.bool(c, "stable")),
     endpoint: flaggedPoint((r, c) => r.bool(c, "open")),
@@ -1364,10 +1702,25 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
         noChildren: true,
     },
+    // A sort's or a shuffle's row holds what its operands do (ADR 0053):
+    // a text one is drawn as a text.
     mathValue: {
-        name: () => "math",
+        name: (table, c) => {
+            const cell = table.cell(c, "value");
+            return cell !== undefined && table.core.cell_holds(cell) === "text"
+                ? "text"
+                : "math";
+        },
         props: (r, c) => {
             const cell = r.table.cell(c, "value");
+            if (
+                cell !== undefined &&
+                r.table.core.cell_holds(cell) === "text"
+            ) {
+                return {
+                    value: r.missingCell(cell) ? BLANK : r.text(c, "value"),
+                };
+            }
             return {
                 latex: cell === undefined ? BLANK : heldLatex(r, cell),
                 renderMode: "inline",
@@ -1380,7 +1733,220 @@ export const CONTRACTS: Record<string, Contract> = {
         name: () => "math",
         props: (r, c) => ({ latex: r.mathLatex(c), renderMode: "inline" }),
     },
+    // A subset of the reals is a math, drawn as one.
+    subsetOfReals: {
+        name: () => "math",
+        props: (r, c) => ({ latex: r.mathLatex(c), renderMode: "inline" }),
+    },
+    // A matrix (ADR 0041, decision 8) is a math, drawn as one; its rows
+    // and columns (ADR 0055) are what it is made of, never drawn.
+    matrix: {
+        name: () => "math",
+        props: (r, c) => ({ latex: r.mathLatex(c), renderMode: "inline" }),
+        noChildren: true,
+    },
+    // A matrix input (ADR 0045): its label and size, and as its children
+    // its rows, each a span of its boxes, math inputs, which the renderer
+    // lays out as a grid; its size controls when `showSizeControls`.
+    matrixInput: {
+        props: (r, c) => ({
+            ...inputPresentation(r.table, c),
+            numRows: r.num(c, "numRows"),
+            numColumns: r.num(c, "numColumns"),
+            showSizeControls: flag(r.table, c, "showSizeControls"),
+        }),
+        excludeChild: (table, _c, child) =>
+            table.componentType(child) !== "_matrixInputRow",
+    },
+    _matrixInputRow: { name: () => "span" },
+    // A matrix input's box: a math input, drawn as one.
+    _matrixComponentInput: {
+        name: () => "mathInput",
+        props: (r, c, inGraph) => CONTRACTS.mathInput.props!(r, c, inGraph),
+    },
+    // A cascade (ADR 0062): on screen a block around the steps it shows,
+    // its `<title>` not drawn; a message a block, when shown.
+    cascade: {
+        name: () => "div",
+        excludeChild: (table, _c, child) =>
+            table.componentType(child) === "title",
+    },
+    cascadeMessage: { name: () => "div" },
+    // Summary statistics (ADR 0067): the statistics `statisticsShown`
+    // masks in, in the core's order, each by its name as the current core
+    // keys them, as text rounded by its number-display settings (ADR
+    // 0071); its operands are never drawn.
+    summaryStatistics: {
+        props: (r, c) => {
+            const shown = r.num(c, "statisticsShown");
+            const settings = displaySettings(r.table, c, (cell) =>
+                r.cell(cell),
+            );
+            const summaryStatistics: Record<string, string> = {};
+            STATISTICS.forEach((name, k) => {
+                if (!Number.isInteger(shown) || !((shown >> k) & 1)) return;
+                summaryStatistics[name] = r.missing(c, name)
+                    ? BLANK
+                    : r.table.core.number_display_text(
+                          r.num(c, name),
+                          settings,
+                      );
+            });
+            return { summaryStatistics };
+        },
+        noChildren: true,
+    },
+    // An image and a video laid out in the flow (ADR 0078): their width
+    // in pixels, from the size the core settled, and their settings.
+    image: {
+        props: (r, c) => ({
+            ...mediaLayout(r, c),
+            decorative: r.bool(c, "decorative"),
+            rotate: r.num(c, "rotate"),
+            source: r.text(c, "source"),
+            aspectRatio: Number.isNaN(r.num(c, "aspectRatio"))
+                ? null
+                : r.num(c, "aspectRatio"),
+        }),
+    },
+    video: {
+        props: (r, c) => ({
+            ...mediaLayout(r, c),
+            youtube: r.text(c, "youtube") || null,
+            source: r.text(c, "source") || null,
+            aspectRatio: 16 / 9,
+            state: "initializing",
+            time: 0,
+        }),
+    },
 };
+
+// Whether a click on a text, a number or an image presses something, as
+// the core says (ADR 0092): the renderer then shows it as clickable and
+// sends its click. Fixed by the build, so it reads no cell.
+for (const type of ["text", "number", "image"]) {
+    const contract = CONTRACTS[type];
+    const props = contract.props;
+    CONTRACTS[type] = {
+        ...contract,
+        props: (r, c, inGraph) => ({
+            ...(props ? props(r, c, inGraph) : {}),
+            clickTarget: r.table.core.click_target(c) as boolean,
+        }),
+    };
+}
+
+/** A field's function (ADR 0092), as the current core's `fDefinitions`
+ * hand it to the renderer: per output, its formula in its variables, the
+ * output it picks of a vector-valued one, and the domain of a function of
+ * one input; none while it has no function. */
+export function fieldDefinitions(r: Reads, c: number): unknown[] {
+    if (!r.bool(c, "haveFunction")) return [];
+    const tree = (name: string) => {
+        const cell = r.table.cell(c, name);
+        if (cell === undefined || Number.isNaN(r.cell(cell))) return null;
+        return JSON.parse(r.table.core.expr_ast(cell));
+    };
+    const formula = tree("expr");
+    const vars = tree("variablesExpr");
+    if (formula === null || vars === null) return [];
+    const variables =
+        Array.isArray(vars) && (vars[0] === "tuple" || vars[0] === "vector")
+            ? vars.slice(1)
+            : [vars];
+    const numInputs = r.num(c, "numInputs");
+    const numOutputs = r.num(c, "numOutputs");
+    const [lo, hi] = [r.num(c, "domainMin"), r.num(c, "domainMax")];
+    const domain =
+        numInputs === 1 && (Number.isFinite(lo) || Number.isFinite(hi))
+            ? [
+                  [
+                      "interval",
+                      ["tuple", lo, hi],
+                      [
+                          "tuple",
+                          r.bool(c, "domainMinClosed"),
+                          r.bool(c, "domainMaxClosed"),
+                      ],
+                  ],
+              ]
+            : null;
+    return Array.from({ length: numOutputs }, (_, component) => ({
+        functionType: "formula",
+        formula,
+        variables,
+        numInputs,
+        numOutputs,
+        domain,
+        component,
+    }));
+}
+
+/** A slope field and a vector field (ADR 0092): their function and their
+ * lattice, drawn only in a graph. */
+const FIELD: Contract = inGraphOnly({
+    props: (r, c) => ({
+        haveFunction: r.bool(c, "haveFunction"),
+        fDefinitions: fieldDefinitions(r, c),
+        dx: r.num(c, "dx"),
+        dy: r.num(c, "dy"),
+        xoffset: r.num(c, "xoffset"),
+        yoffset: r.num(c, "yoffset"),
+        markLength: r.num(c, "markLength"),
+        maxMarks: r.num(c, "maxMarks"),
+        normalize: r.bool(c, "normalize"),
+    }),
+    noChildren: true,
+});
+CONTRACTS.slopeField = FIELD;
+CONTRACTS.vectorField = FIELD;
+
+/** What an image and a video draw their box by (ADR 0078). */
+function mediaLayout(r: Reads, c: number) {
+    return {
+        width: { size: r.num(c, "width"), isAbsolute: true },
+        horizontalAlign: r.text(c, "horizontalAlign"),
+        displayMode: r.text(c, "displayMode"),
+        shortDescription: shortDescription(r.table, c),
+        hidden: false,
+    };
+}
+
+/** A short description: the text of the last `<shortDescription>` child,
+ * else the `shortDescription` attribute. */
+function shortDescription(table: CellsTable, c: number): string {
+    const children = childrenOfType(table, c, "shortDescription");
+    if (children.length) {
+        return table.core.component_text(children[children.length - 1]);
+    }
+    return table.attr(c, "shortDescription") ?? "";
+}
+
+/** A summary statistics' statistics, in the order its `statisticsShown`
+ * mask names them (bit `k` the `k`th): its props, by the names the current
+ * core keys them by. */
+const STATISTICS = [
+    "mean",
+    "stdev",
+    "variance",
+    "stderr",
+    "count",
+    "minimum",
+    "quartile1",
+    "median",
+    "quartile3",
+    "maximum",
+    "range",
+    "sum",
+];
+
+/** Whether a division may be collapsed, and whether it is open: its own
+ * state, which a reader changes (`revealSection`, `closeSection`), while
+ * it is collapsible, else always (ADR 0084). */
+function openState(r: Reads, c: number) {
+    const collapsible = r.bool(c, "collapsible");
+    return { collapsible, open: !collapsible || r.bool(c, "openState") };
+}
 
 /** A literal on/off attribute, `fallback` when it is absent. */
 function flagOr(
@@ -1399,6 +1965,8 @@ export const TRANSPARENT = new Set([
     "repeatForSequence",
     "collect",
     "group",
+    // A component's label, drawn as a group's children (ADR 0075).
+    "label",
     "pointList",
     "stickyGroup",
     "conditionalContent",
@@ -1425,6 +1993,17 @@ export const TRANSPARENT = new Set([
     "sampleRandomNumbers",
     "selectPrimeNumbers",
     "samplePrimeNumbers",
+    "intervalList",
+    "selectFromSequence",
+    // A capped list (ADR 0041, decision 2): its rows past its live
+    // length are hidden.
+    "intersection",
+    // A multivariate sample, one number per category (ADR 0067).
+    "sampleMultivariateRandomNumber",
+    // The positions of a sort's operands, and counts (ADR 0078): numbers.
+    "sortIndices",
+    "tally",
+    "binCounts",
 ]);
 
 /** Component types that show what they produce as a list, items
@@ -1455,6 +2034,17 @@ export const LIST_LIKE = new Set([
     "sampleRandomNumbers",
     "selectPrimeNumbers",
     "samplePrimeNumbers",
+    "intervalList",
+    "selectFromSequence",
+    // A capped list (ADR 0041, decision 2): its rows past its live
+    // length are hidden.
+    "intersection",
+    // A multivariate sample, one number per category (ADR 0067).
+    "sampleMultivariateRandomNumber",
+    // The positions of a sort's operands, and counts (ADR 0078): numbers.
+    "sortIndices",
+    "tally",
+    "binCounts",
 ]);
 
 /** List-like types whose items are the children of one scope (an
@@ -1491,6 +2081,7 @@ export const BLOCKS = new Set([
     "pretext",
     "article",
     "book",
+    "page",
 ]);
 
 /** Component types with no view of their own. */
@@ -1499,7 +2090,6 @@ export const OMITTED = new Set([
     "when",
     "response",
     "functionIterates",
-    "selectFromSequence",
     "setup",
     "label",
     "shortDescription",
@@ -1507,4 +2097,12 @@ export const OMITTED = new Set([
     // `<xLabel>` and `<yLabel>`: the prototype's graph draws no axis
     // labels.
     "xLabel",
+    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
+    "col",
+    // What style numbers mean, settled at load (ADR 0084).
+    "styleDefinition",
+    "styleDefinitions",
+    "stylePalette",
+    // A document's variant settings, read at load (ADR 0085).
+    "variantControl",
 ]);

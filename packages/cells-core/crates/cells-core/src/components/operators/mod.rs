@@ -32,13 +32,19 @@ pub(crate) mod over_math;
 pub(crate) mod round;
 pub(crate) mod variance;
 
+pub(crate) mod summary_statistics;
+
+pub(crate) mod bin_counts;
 pub(crate) mod index_of;
 pub(crate) mod scan;
 pub(crate) mod sort;
+pub(crate) mod sort_indices;
+pub(crate) mod tally;
 
 use crate::compile::api::{
     ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
 };
+use crate::components::ComponentDef;
 use crate::error::{Error, Result};
 use crate::limits::MAX_VEC_IN;
 
@@ -84,7 +90,8 @@ pub(crate) enum PieceKind {
 /// hidden port per entry they contribute ([`PlanCtx::list_entries`]: one
 /// per entry of a list a reference or an element child names, decision
 /// 5), a text piece a number (or a boolean) and a reference an alias of
-/// what it names, in order. A literal is `given` (state a request may
+/// what it names (a math cell's number, [`PlanCtx::entry_number`], unless
+/// booleans are read), in order. A literal is `given` (state a request may
 /// write) when `given`, else a constant. Text that is no literal, and math
 /// with a reference inside its brackets, is, for an operator over math
 /// ([`PieceKind::Math`]), math (`6/2`, `x`): lowered when it is numeric,
@@ -109,6 +116,19 @@ pub(crate) fn operands(
         .into_iter()
         .map(|piece| {
             let wire = match piece {
+                // A boolean is no number (D47, ADR 0076 §4): a type mix,
+                // the missing value in its place.
+                ListEntry::Ref(p)
+                    if !matches!(kind, PieceKind::Boolean)
+                        && ctx.ref_kind(p) == Some(crate::compile::api::ValueKind::Boolean) =>
+                {
+                    let message = ctx.boolean_as_number(p);
+                    ctx.type_mix(Some(p), &message).into()
+                }
+                // A math cell is read as the number it holds.
+                ListEntry::Ref(p) if !matches!(kind, PieceKind::Boolean) => {
+                    ctx.entry_number(wiring, p).into()
+                }
                 ListEntry::Ref(p) => Source::reference(p).into(),
                 ListEntry::Math(id) if matches!(kind, PieceKind::Math) => Source::math(id).into(),
                 ListEntry::Math(_) => {
@@ -167,35 +187,9 @@ pub(crate) fn value_operand(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren)
     })
 }
 
-/// The planner of a one-input operator over math whose public ports are
-/// `operand`, `expr` and `value` ([`over_math::plan_one_input`]): `$op`
-/// over numbers, the engine's `$post` over math.
-macro_rules! one_input_plan {
-    ($op:expr, $post:expr) => {
-        fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-            let at = Props::PORTS;
-            let children = Attrs::of(ctx.record()).children;
-            over_math::plan_one_input(
-                ctx,
-                &children,
-                [at.operand, at.expr],
-                |x| Wire::computed($op, vec![x]),
-                Some($post),
-                |w, [operand, expr, value]| {
-                    w.set_public(Props {
-                        operand,
-                        expr,
-                        value,
-                        // Planned after this, from the `anchor` (`plan_anchor`).
-                        anchorX: Wire::absent(),
-                        anchorY: Wire::absent(),
-                    })
-                },
-            )
-        }
-    };
-}
-
+/// `<abs>`, `<sign>`, `<floor>` and `<ceil>`, which share their table: an
+/// operator of one input over numbers, the engine's over math
+/// ([`over_math::plan_one_input`]).
 pub(crate) mod abs {
     use super::*;
 
@@ -205,100 +199,58 @@ pub(crate) mod abs {
         /// evaluates to a number (ADR 0043). A request on a number writes
         /// the asked value, or 0 for a negative one, to them.
         tags: ["abs"],
+        variant: OneInput(OpSpec::Abs, Post::Abs),
         flags: [copyable],
-        text: Math(expr, value),
-        extend_value: Scalar(value),
-        default_prop: value,
+        value: Math(expr),
         props {
             operand: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            ..anchor
         }
         children: Value,
         planner: Plan(plan),
     }
 
-    one_input_plan!(OpSpec::Abs, Post::Abs);
-}
+    /// `<sign>x</sign>`: -1, 0 or 1 by the sign of its children, and
+    /// over math `sign(..)` of them unless it evaluates to a number. A
+    /// request cannot change it, as in the current core.
+    pub(crate) const SIGN: ComponentDef =
+        DEFINITION.variant(&["sign"], &OneInput(OpSpec::Sign, Post::Sign));
+    /// `<floor>x</floor>`: its children rounded down, and over math
+    /// `floor(..)` of them unless it evaluates to a number. A request
+    /// on a number writes the asked value rounded down to them.
+    pub(crate) const FLOOR: ComponentDef =
+        DEFINITION.variant(&["floor"], &OneInput(OpSpec::SnapFloor, Post::Floor));
+    /// `<ceil>x</ceil>`: its children rounded up, and over math
+    /// `ceil(..)` of them unless it evaluates to a number. A request on
+    /// a number writes the asked value rounded up to them.
+    pub(crate) const CEIL: ComponentDef =
+        DEFINITION.variant(&["ceil"], &OneInput(OpSpec::SnapCeil, Post::Ceil));
 
-pub(crate) mod sign {
-    use super::*;
+    /// What a type of this table applies to its input: the operator over
+    /// a number, and the engine's over math.
+    pub(crate) struct OneInput(OpSpec, Post);
 
-    component! {
-        /// `<sign>x</sign>`: -1, 0 or 1 by the sign of its children, and
-        /// over math `sign(..)` of them unless it evaluates to a number. A
-        /// request cannot change it, as in the current core.
-        tags: ["sign"],
-        flags: [copyable],
-        text: Math(expr, value),
-        extend_value: Scalar(value),
-        default_prop: value,
-        props {
-            operand: by_planner,
-            expr: by_planner { rendered, expr_of: expr },
-            value: by_planner { rendered, expr_of: expr },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
-        }
-        children: Value,
-        planner: Plan(plan),
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let &OneInput(op, post) = ctx.component_type().variant();
+        let at = Props::PORTS;
+        let children = Attrs::of(ctx.record()).children;
+        over_math::plan_one_input(
+            ctx,
+            &children,
+            [at.operand, at.expr],
+            |x| Wire::computed(op, vec![x]),
+            Some(post),
+            |w, [operand, expr, value]| {
+                w.set_planned(Planned {
+                    operand,
+                    expr,
+                    value,
+                })
+            },
+        )
     }
-
-    one_input_plan!(OpSpec::Sign, Post::Sign);
-}
-
-pub(crate) mod floor {
-    use super::*;
-
-    component! {
-        /// `<floor>x</floor>`: its children rounded down, and over math
-        /// `floor(..)` of them unless it evaluates to a number. A request
-        /// on a number writes the asked value rounded down to them.
-        tags: ["floor"],
-        flags: [copyable],
-        text: Math(expr, value),
-        extend_value: Scalar(value),
-        default_prop: value,
-        props {
-            operand: by_planner,
-            expr: by_planner { rendered, expr_of: expr },
-            value: by_planner { rendered, expr_of: expr },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
-        }
-        children: Value,
-        planner: Plan(plan),
-    }
-
-    one_input_plan!(OpSpec::SnapFloor, Post::Floor);
-}
-
-pub(crate) mod ceil {
-    use super::*;
-
-    component! {
-        /// `<ceil>x</ceil>`: its children rounded up, and over math
-        /// `ceil(..)` of them unless it evaluates to a number. A request on
-        /// a number writes the asked value rounded up to them.
-        tags: ["ceil"],
-        flags: [copyable],
-        text: Math(expr, value),
-        extend_value: Scalar(value),
-        default_prop: value,
-        props {
-            operand: by_planner,
-            expr: by_planner { rendered, expr_of: expr },
-            value: by_planner { rendered, expr_of: expr },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
-        }
-        children: Value,
-        planner: Plan(plan),
-    }
-
-    one_input_plan!(OpSpec::SnapCeil, Post::Ceil);
 }
 
 pub(crate) mod set_small_to_zero {
@@ -312,16 +264,13 @@ pub(crate) mod set_small_to_zero {
         /// the asked value so treated to them.
         tags: ["setSmallToZero"],
         flags: [copyable],
-        text: Math(expr, value),
-        extend_value: Scalar(value),
-        default_prop: value,
+        value: Math(expr),
         props {
             operand: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             threshold: by_planner,
             value: by_planner { rendered, expr_of: expr },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            ..anchor
         }
         attributes {
             threshold: Scalar,
@@ -352,14 +301,11 @@ pub(crate) mod set_small_to_zero {
             |x| Wire::computed(OpSpec::SmallToZero, vec![x, at.threshold]),
             post,
             |w, [operand, expr, value]| {
-                w.set_public(Props {
+                w.set_planned(Planned {
                     operand,
                     expr,
                     threshold,
                     value,
-                    // Planned after this, from the `anchor` (`plan_anchor`).
-                    anchorX: Wire::absent(),
-                    anchorY: Wire::absent(),
                 })
             },
         )
@@ -375,16 +321,13 @@ pub(crate) mod wrap_number_periodic {
         /// bounds. A request writes the asked value wrapped to them.
         tags: ["wrapNumberPeriodic"],
         flags: [copyable],
-        text: Number(value),
-        extend_value: Scalar(value),
-        default_prop: value,
+        value: Number,
         props {
             operand: children,
             lowerValue: attr(0.0),
             upperValue: attr(1.0),
             value: computed(OpSpec::Vec(VecOp::Wrap), [operand, lowerValue, upperValue]) { rendered },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            ..anchor
         }
         children: Value,
         planner: Props,
@@ -399,9 +342,7 @@ pub(crate) mod is_integer {
         /// integer, within roundoff.
         tags: ["isInteger"],
         flags: [copyable],
-        text: Boolean(value),
-        extend_value: Scalar(value),
-        default_prop: value,
+        value: Boolean,
         props {
             operand: children,
             value: computed(OpSpec::IsInteger, [operand]) { rendered },
@@ -419,9 +360,7 @@ pub(crate) mod is_number {
         /// number.
         tags: ["isNumber"],
         flags: [copyable],
-        text: Boolean(value),
-        extend_value: Scalar(value),
-        default_prop: value,
+        value: Boolean,
         props {
             operand: children,
             value: computed(OpSpec::IsFinite, [operand]) { rendered },

@@ -184,6 +184,9 @@ pub(crate) struct TemplateOp {
     pub(crate) expr: ExprId,
     pub(crate) post: Post,
     pub(crate) math: Vec<bool>,
+    /// Per reference leaf of the text, in order: `None` when it binds one
+    /// leaf, else its shape and how many leaves it binds (ADR 0089).
+    pub(crate) shaped: Vec<Option<(crate::compile::ir::expr::LeafShape, u32)>>,
     /// A lowered math's expression, made only while its value, the
     /// operator's first input before the leaves, is missing (ADR 0046).
     pub(crate) blank: bool,
@@ -208,11 +211,11 @@ pub(super) fn math_handle(
     match origin {
         MathOrigin::Tree(tree) => engine.import(tree),
         MathOrigin::Constant(expr, post) => {
-            let text = c.plans.sym_text[expr].spell(c.dast);
-            let h = match engine.parse_tree::<RefId>(&text) {
+            let sym = &c.plans.sym_text[expr];
+            let h = match sym.parse_tree::<RefId>(c.dast, engine) {
                 Ok(tree) => engine.import(&tree),
-                Err(_) => engine
-                    .parse_constant(&text)
+                Err(_) => sym
+                    .parse_constant(c.dast, engine)
                     .expect("a constant math text parses"),
             };
             post.apply(engine, h)
@@ -308,6 +311,9 @@ pub(crate) struct TemplateGraph {
     /// Each given math node seeded from another's value when first built
     /// (a prefill), with that node.
     pub(crate) seeds: Vec<(GraphNode, GraphNode)>,
+    /// The seeded nodes that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(crate) copied_seeds: HashSet<GraphNode>,
     /// The binary operators lowered from the author's math, in the order
     /// lowered, which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -342,6 +348,9 @@ pub(crate) struct TemplateGraph {
     /// Each copy of a list type that took its referent's ports, with how
     /// many are public.
     pub(crate) list_copies: FxMap<(TemplateId, ElemId), usize>,
+    /// The kind of the entries of each copy, of either kind, of an
+    /// element that decides its entries (ADR 0053): its referent's.
+    pub(crate) own_entries: FxMap<Comp, EntryKind>,
     /// Every component the stamping makes, in the order it makes them
     /// (the abstract build's, so a message shows a component as that
     /// build did): what define's walks and the refuse warnings read of
@@ -380,6 +389,20 @@ pub(crate) struct GraphComp {
     pub(crate) parent: u32,
     /// The element it is, if it is one.
     pub(crate) elem: Option<(TemplateId, ElemId)>,
+    /// The kind of its entries, when it decides them (ADR 0053).
+    pub(crate) own_entry: Option<EntryKind>,
+}
+
+impl GraphComp {
+    /// The layout of its list (ADR 0053).
+    pub(crate) fn shape(&self) -> ListShape {
+        ListShape::new(self.component_type, self.own_entry)
+    }
+
+    /// The name of its public port `pi`.
+    pub(crate) fn prop_name(&self, pi: usize) -> Option<std::borrow::Cow<'static, str>> {
+        self.shape().prop_name(self.n_public as usize, pi)
+    }
 }
 
 impl TemplateGraph {
@@ -497,6 +520,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         point_lists: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
+        step_gates: FxMap::default(),
         consts: std::collections::HashMap::new(),
         missing: None,
         x: Arena::default(),
@@ -546,6 +570,9 @@ pub(super) struct Stamp<'c> {
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
     pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    /// Each step of a type with a step gate (ADR 0062): the component
+    /// whose step it is, and its gate, as a build has them.
+    pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.
@@ -780,7 +807,9 @@ impl<'c> Stamp<'c> {
                 let (rendered, in_sticky) = placed.get(&c).copied().unwrap_or_default();
                 let n_public = self.n_public(c);
                 GraphComp {
+                    own_entry: self.shape(c).own,
                     component_type: self.component_type(c),
+
                     base: if n_public == 0 {
                         GraphNode::NONE
                     } else {
@@ -934,6 +963,13 @@ impl<'c> Stamp<'c> {
             if reactive {
                 let n = Role::Case.ty().prop_defs().len();
                 let case = self.make(Role::Case.ty(), t, n, MadeKind::Case);
+                // The flags that hold it: nothing holds a made case (ADR
+                // 0087).
+                for k in 0..crate::components::HOLD_PROPS.len() {
+                    let at = Role::Case.ty().hold_prop(k).expect("a case has props");
+                    let flag = self.slot(Comp::Made(case), at);
+                    self.set(flag, Def::Const(Some(0.0)));
+                }
                 // `active`: whether the choice is this case's position.
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active = self.slot(Comp::Made(case), active);
@@ -987,8 +1023,12 @@ impl<'c> Stamp<'c> {
             .map(|&m| self.n_public(m))
             .max()
             .unwrap_or(component_type.prop_defs().len());
+        let first = members.first().copied();
         let w = self.make(component_type, t, n, MadeKind::StandIn { members });
         self.g.made[w as usize].owner = Some(owner);
+        if let Some(first) = first.filter(|&m| self.component_type(m) == component_type) {
+            self.copy_shape(Comp::Made(w), first);
+        }
         w
     }
 
@@ -1108,7 +1148,7 @@ impl<'c> Stamp<'c> {
         if self.g.list_copies.contains_key(&(t, e)) {
             return;
         }
-        self.share_math = !c.plans.expr_class.is_empty() && matches!(plan.hold, Hold::Off);
+        self.share_math = !c.plans.expr_class.is_empty() && plan.hold.is_off();
         for (pi, src) in plan.props.iter().enumerate() {
             let from = self.g.port(t, e, pi);
             // What the cell holds is the port's type (ADR 0032).
@@ -1171,6 +1211,22 @@ impl<'c> Stamp<'c> {
                 Leaf::Scope(ScopeConst::Seed(p)) => {
                     let target = self.one_cell(*p, t, e, pi).0;
                     self.g.seeds.push((from, target));
+                    Def::Given(Some(f64::NAN))
+                }
+                // One stamped box stands for every entry: it reads both.
+                Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
+                    let matrix = self.one_cell(*p, t, e, pi).0;
+                    let fallback = self.one_cell(*q, t, e, pi).0;
+                    self.g.seeds.push((from, matrix));
+                    self.g.seeds.push((from, fallback));
+                    Def::Given(Some(f64::NAN))
+                }
+                // A copy with state's seed (ADR 0056): read when built,
+                // never by a tick.
+                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
+                    let (target, _) = self.arg_node(t, e, pi, *arg);
+                    self.g.seeds.push((from, target));
+                    self.g.copied_seeds.insert(from);
                     Def::Given(Some(f64::NAN))
                 }
             },
@@ -1239,6 +1295,19 @@ impl<'c> Stamp<'c> {
                     }
                 }
                 Flow::SymExpr(id, post) => self.sym_source(*id, *post, t),
+                // A tuple's entry: as the build places it.
+                Flow::MathEntry(id) => {
+                    if self.port_type(t, e, pi) == PortType::Math {
+                        self.sym_source(*id, Post::None, t)
+                    } else {
+                        let id = self.instantiate(*id, t);
+                        if self.x.is_numeric(id) {
+                            Def::Alias(self.lower(id, t))
+                        } else {
+                            Def::Const(Some(f64::NAN))
+                        }
+                    }
+                }
                 Flow::ValueOf(expr, numeric) => {
                     if self.port_type(t, e, expr.index()) == PortType::Math {
                         let expr = self.g.port(t, e, expr.index());
@@ -1246,6 +1315,22 @@ impl<'c> Stamp<'c> {
                     } else {
                         Def::Alias(self.g.port(t, e, numeric.index()))
                     }
+                }
+                Flow::HeldOf(expr, numeric) => {
+                    let held = if self.port_type(t, e, expr.index()) == PortType::Math {
+                        expr
+                    } else {
+                        numeric
+                    };
+                    Def::Alias(self.g.port(t, e, held.index()))
+                }
+                Flow::HeldBy(by, math, numeric) => {
+                    let held = if self.port_type(t, e, by.index()) == PortType::Math {
+                        math
+                    } else {
+                        numeric
+                    };
+                    Def::Alias(self.g.port(t, e, held.index()))
                 }
                 Flow::Aggregate(_) => unreachable!("an aggregate is wired from the tree"),
             },
@@ -1256,10 +1341,26 @@ impl<'c> Stamp<'c> {
     /// as node `from`: a reference's read keeps its label; the missing
     /// value for a reference with no referent.
     fn arg(&mut self, t: TemplateId, e: ElemId, pi: usize, from: GraphNode, arg: Arg) -> GraphNode {
+        let (target, label) = self.arg_node(t, e, pi, arg);
+        if let Some(label) = label {
+            self.label(from, target, &label);
+        }
+        target
+    }
+
+    /// The node argument `arg` of port `pi` of element `e` names, and the
+    /// label of a read of it through a reference.
+    fn arg_node(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        pi: usize,
+        arg: Arg,
+    ) -> (GraphNode, Option<Label>) {
         let (target, label) = match arg {
-            Arg::Own(port) => return self.g.port(t, e, port.index()),
-            Arg::Elem(x, port) => return self.g.port(t, x, port.index()),
-            Arg::Const(k) => return self.constant(k),
+            Arg::Own(port) => return (self.g.port(t, e, port.index()), None),
+            Arg::Elem(x, port) => return (self.g.port(t, x, port.index()), None),
+            Arg::Const(k) => return (self.constant(k), None),
             Arg::Ref(p, Sel::Whole) => {
                 let (node, label) = self.one_cell(p, t, e, pi);
                 (Some(node), label)
@@ -1298,8 +1399,7 @@ impl<'c> Stamp<'c> {
             }
         };
         let target = self.or_missing(target);
-        self.label(from, target, &label);
-        target
+        (target, Some(label))
     }
 
     /// The one node plan `p` names from template `t`, read by port `pi` of
@@ -1309,11 +1409,8 @@ impl<'c> Stamp<'c> {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
         if nodes.len() != 1 {
             let component_type = self.c.plans.templates[t.index()].row(e).component_type;
-            let prop = component_type
-                .prop_defs()
-                .get(pi)
-                .map(|d| d.name)
-                .unwrap_or("args");
+            let props = &self.c.plans.templates[t.index()].plan(e).props;
+            let prop = port_name(component_type, props, pi);
             self.fail(Error::ArityMismatch {
                 component_type: component_type.tag().into(),
                 prop: prop.into(),
@@ -1361,6 +1458,24 @@ impl<'c> Stamp<'c> {
         match c {
             Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).component_type,
             Comp::Made(m) => self.g.made[m as usize].component_type,
+        }
+    }
+
+    /// The layout of component `c`'s list: its type's, with the entries
+    /// it decides, or its referent's when it copies one (ADR 0053).
+    pub(super) fn shape(&self, c: Comp) -> ListShape {
+        let own = self.g.own_entries.get(&c).copied().or_else(|| match c {
+            Comp::Elem(t, e) => self.c.plans.templates[t.index()].plan(e).list.own_entry(),
+            Comp::Made(_) => None,
+        });
+        ListShape::new(self.component_type(c), own)
+    }
+
+    /// Copy `referent`'s own entries, if it decides them, to `c`, which
+    /// takes its ports.
+    pub(super) fn copy_shape(&mut self, c: Comp, referent: Comp) {
+        if let Some(own) = self.shape(referent).own {
+            self.g.own_entries.insert(c, own);
         }
     }
 
@@ -1525,8 +1640,10 @@ impl<'c> Stamp<'c> {
                 MadeKind::Alias => alias(self),
                 MadeKind::Case => PortType::Num,
             },
-            // A choose holds what its branches hold (ADR 0041).
+            // A choose holds what its branches hold (ADR 0041); an entry
+            // inside a math handle is math.
             None => match &self.g.defs[n.index()] {
+                Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Entry)), _) => PortType::Math,
                 Def::Op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })), inputs) => {
                     let mut kind = PortType::Num;
                     for &input in &inputs[1..] {
@@ -1577,7 +1694,6 @@ impl<'c> Stamp<'c> {
     /// missing (a point past the list's end); None as a whole for a table
     /// list, which names no slots.
     pub(super) fn sel_slots(&self, c: Comp, sel: PropSel) -> Option<Vec<Option<GraphNode>>> {
-        let component_type = self.component_type(c);
         let at = match sel {
             PropSel::Parts { .. } => {
                 return Some(
@@ -1591,15 +1707,20 @@ impl<'c> Stamp<'c> {
             PropSel::At(at) => at,
         };
         let n = self.n_public(c);
-        let coord = |k: usize, j: usize| component_type.list_slot(n, k, j).map(|i| self.slot(c, i));
-        let w = component_type.list_width();
+        let shape = self.shape(c);
+        let coord = |k: usize, j: usize| shape.list_slot(n, k, j).map(|i| self.slot(c, i));
+        let w = shape.width();
         Some(match at {
             PropAt::Position(i) => vec![Some(self.slot(c, i))],
             PropAt::Item(k) => (0..w).map(|j| coord(k, j)).collect(),
             PropAt::Coord(k, j) => vec![coord(k, j)],
-            PropAt::List => (1..=component_type.list_len(n))
+            PropAt::List => (1..=shape.list_len(n))
                 .flat_map(|k| (0..w).map(move |j| (k, j)))
                 .map(|(k, j)| coord(k, j))
+                .collect(),
+            PropAt::Sequence(s) => shape
+                .sequence_slots(n, s)
+                .map(|i| Some(self.slot(c, i)))
                 .collect(),
         })
     }

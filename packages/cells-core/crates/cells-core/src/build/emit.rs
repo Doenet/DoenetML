@@ -311,7 +311,7 @@ impl Emit<'_> {
                 holds.insert(cell, slot_to_cell[f.index()]);
             }
         }
-        self.seed_cells(
+        let late_seeds = self.seed_cells(
             &mut cells,
             &mut essential_defaults,
             n_const,
@@ -319,6 +319,20 @@ impl Emit<'_> {
             &slot_cells,
             dead_cell,
         );
+
+        let copy_seeds = self
+            .x
+            .copy_makes
+            .iter()
+            .filter(|&&(_, s, _)| Some(slot_to_cell[s.index()]) != dead_cell)
+            .map(|&(c, s, from)| {
+                (
+                    c,
+                    slot_to_cell[s.index()],
+                    slot_to_cell[slot_cells.seed_source(&self.x, from).index()],
+                )
+            })
+            .collect();
 
         let mut instrs = Vec::with_capacity(derived_defs.len());
         let mut operands = Operands::default();
@@ -386,6 +400,15 @@ impl Emit<'_> {
             if let OpSpec::Sym(kind) = spec {
                 if kind.makes_math() {
                     value_types[slot_to_cell[s].index()] = ValueType::Math;
+                }
+                if kind.makes_text() {
+                    value_types[slot_to_cell[s].index()] = ValueType::Text;
+                }
+                // A text-reading operator, and a tuple, is told what each
+                // input holds (ADR 0053, ADR 0064 §1), which its cell's
+                // value does not say.
+                if kind.reads_kinds() {
+                    spec = OpSpec::Sym(kind.typed(bound.iter().map(|c| value_types[c.index()])));
                 }
                 let input = self.x.op_inputs[start.index()];
                 // A derivative of a constant shape is taken once, here; the tick
@@ -462,6 +485,9 @@ impl Emit<'_> {
                 instrs.push(instr);
             }
         }
+        // The strings every later build appends to its own table, which a
+        // folded join adds to (ADR 0053), so a string it makes keeps its id.
+        let mut runtime_strings = self.x.session.runtime_strings.clone();
         // Run the folded instructions once, in an order of their own: each
         // reads only constants and the folds before it, so their outputs
         // are constants from here on (ADR 0028).
@@ -477,10 +503,29 @@ impl Emit<'_> {
                 })?;
             once.tapes = tapes.clone();
             let mut state = crate::program::SymState::new(&once);
+            // The table the document will have: the build's own strings,
+            // then those added since load.
+            let mut strings = self.x.compiled.dast.strings.clone();
+            for s in self
+                .x
+                .compiled
+                .plans
+                .extra_strings
+                .iter()
+                .chain(&runtime_strings)
+            {
+                strings.push(s);
+            }
+            let mut interned = None;
             once.run_all(
                 &mut crate::program::SymRun {
                     state: &mut state,
                     engine: self.x.engine,
+                    texts: Some(crate::program::Texts {
+                        strings: &mut strings,
+                        interned: &mut interned,
+                        added: &mut runtime_strings,
+                    }),
                 },
                 &mut cells,
             );
@@ -558,6 +603,7 @@ impl Emit<'_> {
         // the value store is shared, since the build only read it.
         let session = Session {
             seed: self.x.session.seed,
+            variant: self.x.session.variant.clone(),
             #[cfg(feature = "testing")]
             sample_with_engine: self.x.session.sample_with_engine,
             scopes: self.x.scopes,
@@ -565,7 +611,8 @@ impl Emit<'_> {
             counts: self.x.session.counts.clone(),
             parked,
             touched,
-            runtime_strings: self.x.session.runtime_strings.clone(),
+            made: self.x.session.made.clone(),
+            runtime_strings,
             pool,
             last_build: (self.x.components.component_type.len(), self.x.sources.len()),
         };
@@ -574,6 +621,8 @@ impl Emit<'_> {
             essential_keys,
             essential_defaults,
             repeats: self.x.repeats,
+            copy_seeds,
+            late_seeds,
             #[cfg(feature = "testing")]
             walked_essential_slots,
             #[cfg(feature = "testing")]
@@ -724,9 +773,10 @@ impl Emit<'_> {
         slot_to_cell: &[CellIdx],
         slot_cells: &SlotCells,
         dead_cell: Option<CellIdx>,
-    ) {
+    ) -> Vec<(CellIdx, CellIdx)> {
+        let mut late = Vec::new();
         if self.x.seeds.is_empty() {
-            return;
+            return late;
         }
         // Which seed sources hold math, from the few cells that are sources.
         let sources: HashSet<CellIdx> = self
@@ -743,18 +793,44 @@ impl Emit<'_> {
             .map(|&(s, _)| slot_to_cell[s.index()])
             .filter(|c| sources.contains(c))
             .collect();
-        for &(s, from) in &self.x.seeds {
+        for (k, &(s, from)) in self.x.seeds.iter().enumerate() {
             let (scope, tslot, _) = self.x.slots().essential_key(s);
             let carried = !self.x.reseed && self.x.session.carried(scope, tslot).is_some();
             let src = slot_to_cell[slot_cells.seed_source(&self.x, from).index()];
             if dead_cell == Some(slot_to_cell[s.index()]) {
                 continue;
             }
-            let v = cells[src.index()];
-            let seed = if math_cells.contains(&src) || v.is_nan() {
-                v
-            } else {
-                self.x.engine.import(&Tree::<CellIdx>::Num(v)).to_value()
+            let as_math = |engine: &mut crate::sym::Engine, src: CellIdx| {
+                let v = cells[src.index()];
+                if math_cells.contains(&src) || v.is_nan() {
+                    v
+                } else {
+                    engine.import(&Tree::<CellIdx>::Num(v)).to_value()
+                }
+            };
+            // A matrix input's box (ADR 0045): its entry of the first
+            // seed's matrix, else the second seed, which follows it.
+            let seed = match self.x.seed_entries.get(&s) {
+                // A copy with state's (ADR 0056): its source's value as it is.
+                _ if self.x.copied_seeds.contains(&s) => cells[src.index()],
+                Some(_) if k > 0 && self.x.seeds[k - 1].0 == s => continue,
+                Some(&(row, col)) => {
+                    let other = self.x.seeds[k + 1].1;
+                    let other = slot_to_cell[slot_cells.seed_source(&self.x, other).index()];
+                    let m = cells[src.index()];
+                    let entry = (!m.is_nan() && math_cells.contains(&src))
+                        .then(|| {
+                            self.x
+                                .engine
+                                .matrix_entry(crate::sym::Handle::from_value(m), row, col)
+                        })
+                        .flatten();
+                    match entry {
+                        Some(h) => h.to_value(),
+                        None => as_math(self.x.engine, other),
+                    }
+                }
+                None => as_math(self.x.engine, src),
             };
             // The seed is an essential cell's default whether or not a
             // carried value replaces it (`Structure::essential_defaults`);
@@ -769,7 +845,14 @@ impl Emit<'_> {
             if !carried || !essential {
                 cells[cell] = seed;
             }
+            // A copy's seed takes its source's value again once the build
+            // has computed it, which a computed source has only then (ADR
+            // 0056, decision 4).
+            if self.x.copied_seeds.contains(&s) && (!carried || !essential) {
+                late.push((CellIdx::from_index(cell), src));
+            }
         }
+        late
     }
 
     /// The instructions this build folds, by defining slot: an operator
@@ -849,7 +932,7 @@ fn rebind(t: &Tree<SlotId>, slot_to_cell: &[CellIdx]) -> Tree<CellIdx> {
 fn has_math_leaf<L>(t: &Tree<L>) -> bool {
     match t {
         Tree::Cell { math, .. } => *math,
-        Tree::Num(_) | Tree::Sym(_) => false,
+        Tree::Num(_) | Tree::Sym(_) | Tree::Written(_) => false,
         Tree::Add(ts) | Tree::Mul(ts) | Tree::Call(_, ts) | Tree::Shape(_, ts) => {
             ts.iter().any(has_math_leaf)
         }

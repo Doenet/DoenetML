@@ -18,9 +18,13 @@ use crate::tick::eval::{DirtyClosure, Recompute};
 use crate::tick::{Request, TickOutcome};
 
 mod act;
+mod cascade;
+mod copies;
 mod counters;
+mod display;
 mod functions;
 mod interactive;
+mod list_items;
 mod load;
 mod outputs;
 mod paths;
@@ -28,9 +32,13 @@ mod request;
 mod sections;
 mod state;
 mod sticky;
-mod table;
+mod styles;
+pub(crate) mod table;
+mod variants;
 
 pub use act::ActionView;
+pub use cascade::Revealed;
+pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
 pub use table::{Child, ComponentTable};
@@ -136,6 +144,10 @@ pub struct Loaded {
     pub(crate) version: u64,
     /// The compile's diagnostics.
     pub(crate) diagnostics: Arc<Vec<crate::diagnostics::Diagnostic>>,
+    /// The document's variant components and variants (ADR 0085).
+    pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The style table of each scope (ADR 0084).
+    pub(crate) styles: Arc<crate::style::StyleTables>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -209,11 +221,17 @@ impl Built {
         cell.index() < self.n_const
     }
 
-    /// Recompute all derived cells from the essential cells, in `engine`.
-    pub(crate) fn recompute(&mut self, engine: &mut crate::sym::Engine) {
+    /// Recompute all derived cells from the essential cells, in `engine`;
+    /// a string a join makes is added to `added`, the session's (ADR 0053).
+    pub(crate) fn recompute(&mut self, engine: &mut crate::sym::Engine, added: &mut Vec<String>) {
         let mut sym = SymRun {
             state: &mut self.sym,
             engine,
+            texts: Some(crate::program::Texts {
+                strings: &mut self.strings,
+                interned: &mut self.interned,
+                added,
+            }),
         };
         self.program.run_all(&mut sym, &mut self.cells);
     }
@@ -229,6 +247,8 @@ impl Loaded {
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
             diagnostics: compiled.diagnostics.clone(),
+            variants: compiled.plans.variants.clone(),
+            styles: compiled.styles.clone(),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
     }
@@ -259,24 +279,12 @@ impl Document {
     /// request on a text cell (a `<textInput>`'s). Interns the text if the
     /// table does not have it yet; equal text gets equal ids.
     pub fn intern(&mut self, text: &str) -> f64 {
-        let strings = &mut self.built.strings;
-        let ids = self.built.interned.get_or_insert_with(|| {
-            let mut ids = HashMap::new();
-            for i in StrId::below(strings.len()).rev() {
-                ids.insert(strings.get(i).to_string(), i);
-            }
-            ids
-        });
-        let id = match ids.get(text) {
-            Some(&id) => id,
-            None => {
-                let id = strings.push(text);
-                ids.insert(text.to_string(), id);
-                self.session.runtime_strings.push(text.to_string());
-                id
-            }
-        };
-        id.to_value()
+        crate::program::Texts {
+            strings: &mut self.built.strings,
+            interned: &mut self.built.interned,
+            added: &mut self.session.runtime_strings,
+        }
+        .intern(text)
     }
 
     /// The expression a math cell holds, as text; empty when blank, `＿` when
@@ -315,6 +323,51 @@ impl Document {
         }
     }
 
+    /// LaTeX of the expression a math cell holds, rounded and written as
+    /// `display` asks (a math's `displayDigits`, `padZeros`, ...), as the
+    /// current core writes a math's `latex`; empty for a NaN handle. A
+    /// number is [`Display::number_latex`](crate::sym::Display::number_latex)'s.
+    pub fn display_latex(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_latex(Handle::from_value(h), display)
+        }
+    }
+
+    /// Text of the expression a math cell holds, rounded and written as
+    /// `display` asks, as the current core writes a math's `text`; the
+    /// blank for a missing value, empty for a NaN handle.
+    pub fn display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if crate::program::is_missing(h) {
+            crate::document::table::BLANK.into()
+        } else if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_text(Handle::from_value(h), display)
+        }
+    }
+
+    /// The expression a math cell holds, rounded as `display` asks, as the
+    /// JavaScript math tree in JSON: a math's `valueForDisplay`. Empty for
+    /// a NaN handle.
+    pub fn display_ast(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_ast_json(Handle::from_value(h), display)
+        }
+    }
+
     /// A `<mathInput>` holds any math value, infinity included (a prop
     /// marked `infinite`); every other request site rejects an infinite
     /// ask.
@@ -343,7 +396,8 @@ impl Document {
 
     /// Recompute all derived cells from the essential cells.
     pub fn recompute(&mut self) {
-        self.built.recompute(&mut self.math.engine);
+        self.built
+            .recompute(&mut self.math.engine, &mut self.session.runtime_strings);
     }
 
     /// Write an essential cell and recompute. Panics if `cell` is derived.

@@ -29,6 +29,9 @@ export const look = {
         name: "",
         ...stroke(LINE_COLOR),
         layer: LAYER_OFFSETS.line,
+        // Shaded only when filled (`setFilled`).
+        fillColor: LINE_COLOR,
+        highlightFillColor: LINE_COLOR,
         fillOpacity: 0,
         highlightFillOpacity: 0,
     }),
@@ -59,6 +62,15 @@ export const look = {
         highlightFillColor: LINE_COLOR,
         highlightFillOpacity: 0.2,
         fixed: true,
+    }),
+
+    /** A polygon that is not closed (a polyline that is a shape): its
+     * sides as a line, nothing filled, dragged by its sides. */
+    openPolygon: () => ({
+        ...look.polygon(),
+        fillOpacity: 0,
+        highlightFillOpacity: 0,
+        hasInnerPoints: false,
     }),
 
     /** A point that defines a shape, drawn as a small handle. */

@@ -39,7 +39,9 @@ component! {
         interactive: true,
     }
     // A point constrained to a line is projected onto it.
-    constrain_target { ports: [x1, y1, x2, y2], op: ProjectLine }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth }
+    constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
         through: Points,
         slope: Scalar,
@@ -116,7 +118,22 @@ pub(super) fn plan_as(
     if let Some(equation) = equation {
         // Equation mode: coefficients are the state, points follow.
         let (vx, vy) = variables(&attrs);
-        let [a, b, c] = match ctx.linear_equation(&equation, &vx, &vy)? {
+        let read = match ctx.equation_value(&equation, &vx, &vy)? {
+            // An equation that is a math value (`$mathInput`): its
+            // coefficients read in the tick (ADR 0083).
+            Some(sources) => {
+                let args = sources.map(|s| wiring.hidden(s)).to_vec();
+                let head = wiring.hidden(Source::computed(
+                    OpSpec::Sym(crate::program::SymKind::LineCoeffs),
+                    args,
+                ));
+                let b = wiring.hidden(Source::Flow(Flow::VecOut(head, 1)));
+                let c = wiring.hidden(Source::Flow(Flow::VecOut(head, 2)));
+                Some([Source::own(head), Source::own(b), Source::own(c)])
+            }
+            None => ctx.linear_equation(&equation, &vx, &vy)?,
+        };
+        let [a, b, c] = match read {
             Some(coeffs) => coeffs,
             // A symbolic or nonlinear equation is not a line here.
             None => {

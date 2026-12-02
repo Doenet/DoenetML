@@ -3,11 +3,46 @@
 
 use super::define::*;
 
+/// Containers that are only that, as a list: each entry a type in a module
+/// of its own, `name: ["tag", ..];`, a rendered container planned from its
+/// table, with its other flags after `with` (`with [passes_divisions]`)
+/// and what else its block says between braces (`{ structure:
+/// Transparent, presentation { widths } }`, the sections of
+/// [`component!`](crate::components::define::component) that come after
+/// `flags`, in its order). The entry's doc comment is its definition's.
+macro_rules! containers {
+    ($(
+        $(#[$doc:meta])*
+        $module:ident: [$($tag:literal),+ $(,)?]
+            $(with [$($flag:ident),+ $(,)?])?
+            $({ $($more:tt)* })?;
+    )*) => {$(
+        pub(crate) mod $module {
+            use $crate::components::define::*;
+
+            component! {
+                $(#[$doc])*
+                tags: [$($tag),+],
+                flags: [container $($(, $flag)+)?],
+                $($($more)*)?
+                planner: Props,
+            }
+        }
+    )*};
+}
+
+pub(crate) mod image;
 pub(crate) mod layout;
 pub(crate) mod markup;
+pub(crate) mod media;
 pub mod section;
+pub(crate) mod video;
 
 pub(crate) mod blocks;
+pub(crate) mod cascade;
+pub mod graph;
+pub(crate) mod label;
+pub(crate) mod style;
 
 pub use section::SECTION_TAGS;
 
@@ -19,6 +54,7 @@ pub mod document {
         /// The root. `creditAchieved` and `percentCreditAchieved` are
         /// aggregates over the scored items.
         tags: ["document"],
+        flags: [style_scope],
         roles: [Root],
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
@@ -33,58 +69,21 @@ pub mod document {
     pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
-/// `<graph>`: the container shapes are drawn in, and its visible ranges.
-pub mod graph {
-    use super::*;
-
-    component! {
-        /// `<graph>`: its x and y range.
-        tags: ["graph"],
-        flags: [container],
-        encloses: Graph(xmin, xmax, ymin, ymax),
-        needs: Description,
+containers! {
+    /// `<p>`: a rendered container; `hide` is its only prop, planned as a
+    /// display setting is (ADR 0071).
+    p: ["p"] {
+        list_item: Baseline,
         props {
-            // Pan and zoom request all four.
-            xmin: attr(-10.0) { interactive, rendered },
-            xmax: attr(10.0) { interactive, rendered },
-            ymin: attr(-10.0) { interactive, rendered },
-            ymax: attr(10.0) { interactive, rendered },
+            hide: display,
         }
-        planner: Props,
-    }
+    };
 
-    /// The position of `xmin`: the left edge of the visible x-range.
-    pub const XMIN: usize = Props::AT.xmin;
-    /// The position of `xmax`: the right edge of the visible x-range.
-    pub const XMAX: usize = Props::AT.xmax;
-    /// The position of `ymin`: the bottom of the visible y-range.
-    pub const YMIN: usize = Props::AT.ymin;
-    /// The position of `ymax`: the top of the visible y-range.
-    pub const YMAX: usize = Props::AT.ymax;
-}
-
-pub(crate) mod p {
-    use super::*;
-
-    component! {
-        /// `<p>`: a rendered container with no props of its own.
-        tags: ["p"],
-        flags: [container],
-        planner: Props,
-    }
-}
-
-pub(crate) mod short_description {
-    use super::*;
-
-    component! {
-        /// `<shortDescription>`: the accessible description of its parent (a
-        /// graph, an input); text, not rendered in place.
-        tags: ["shortDescription"],
-        flags: [container],
+    /// `<shortDescription>`: the accessible description of its parent (a
+    /// graph, an input); text, not rendered in place.
+    short_description: ["shortDescription"] {
         renders: Never,
-        planner: Props,
-    }
+    };
 }
 
 pub(crate) mod error {
@@ -95,53 +94,34 @@ pub(crate) mod error {
         /// document: no props; its DAST node names its diagnostic. Made by
         /// the build, never by a tag.
         tags: ["_error"],
-        flags: [internal, owned],
+        flags: [internal, owned, bare],
         roles: [Refused],
     }
 }
 
-pub(crate) mod hint {
-    use super::*;
-
-    component! {
-        /// `<hint>`: a container the reader opens; `open` is its own state (0
-        /// or 1).
-        tags: ["hint"],
-        flags: [container],
+containers! {
+    /// `<hint>`: a container the reader opens; `open` is its own state (0
+    /// or 1).
+    hint: ["hint"] {
         props {
             open: attr(0.0) { interactive, rendered },
         }
-        planner: Props,
-    }
-}
+    };
 
-pub(crate) mod setup {
-    use super::*;
-
-    component! {
-        /// `<setup>`: an unrendered container.
-        tags: ["setup"],
-        flags: [container],
+    /// `<setup>`: an unrendered container.
+    setup: ["setup"] with [style_holder] {
         renders: Never,
         scored: Skip,
-        planner: Props,
-    }
-}
+    };
 
-pub(crate) mod group {
-    use super::*;
-
-    component! {
-        /// `<group>`: a rendered container with no props of its own. The
-        /// prototype renders `<label>` the same way.
-        tags: ["group", "label"],
-        flags: [container],
+    /// `<group>`: a rendered container with no props of its own. The
+    /// prototype renders `<label>` (`label.rs`) the same way.
+    group: ["group"] {
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.
         rewrite { rendered: ConditionalContent }
         presentation { asList }
-        planner: Props,
-    }
+    };
 }
 
 /// `<stickyGroup>`: members that snap to one another when dragged.
@@ -174,174 +154,97 @@ pub mod sticky_group {
 // spreadsheet's height) is presentation, read by the renderer from the
 // element's attributes (`Document::attr_text`), not state.
 
-pub(crate) mod title {
-    use super::*;
+containers! {
+    /// `<title>`: the heading of the document or of the section it sits in.
+    title: ["title"] {
+        list_item: Title,
+    };
 
-    component! {
-        /// `<title>`: the heading of the document or of the section it sits in.
-        tags: ["title"],
-        flags: [container],
-        planner: Props,
-    }
-}
-
-pub(crate) mod reference {
-    use super::*;
-
-    component! {
-        /// `<ref to="...">`: a link around its content. The renderer reads
-        /// `to`.
-        tags: ["ref"],
-        flags: [container],
+    /// `<ref to="...">`: a link around its content. The renderer reads
+    /// `to`.
+    reference: ["ref"] {
         presentation { to }
-        planner: Props,
-    }
-}
+    };
 
-pub(crate) mod list {
-    use super::*;
+    /// `<ul>`.
+    list: ["ul"] {
+        // The marker the renderer draws (`<ol>` shares the definition).
+        presentation { marker }
+    };
 
-    component! {
-        /// `<ul>`.
-        tags: ["ul"],
-        flags: [container],
-        planner: Props,
-    }
-}
+    /// `<li>`.
+    list_item: ["li"] {
+        list_item: Item,
+    };
 
-pub(crate) mod list_item {
-    use super::*;
-
-    component! {
-        /// `<li>`.
-        tags: ["li"],
-        flags: [container],
-        planner: Props,
-    }
-}
-
-pub(crate) mod inline_math {
-    use super::*;
-
-    component! {
-        /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
-        /// shows the referent's value.
-        tags: ["m"],
-        flags: [container],
+    /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
+    /// shows the referent's value.
+    inline_math: ["m"] {
         props {
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
+            ..anchor
         }
-        planner: Props,
-    }
-}
+    };
 
-pub(crate) mod display_math {
-    use super::*;
-
-    component! {
-        /// `<md>` and `<me>`: displayed math notation, one line per `<mrow>`.
-        tags: ["md", "me"],
-        flags: [container],
+    /// `<md>` and `<me>`: displayed math notation, one line per `<mrow>`.
+    display_math: ["md", "me"] {
         props {
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
+            ..anchor
         }
-        planner: Props,
-    }
-}
+    };
 
-pub(crate) mod math_row {
-    use super::*;
-
-    component! {
-        /// `<mrow>`: one line of an `<md>`, LaTeX like an `<m>`.
-        tags: ["mrow"],
-        flags: [container],
-        planner: Props,
-    }
+    /// `<mrow>`: one line of an `<md>`, LaTeX like an `<m>`.
+    math_row: ["mrow"];
 }
 
 pub(crate) mod aside;
 
-pub(crate) mod side_by_side {
-    use super::*;
+containers! {
+    /// `<sideBySide>`: its children in columns, `widths` wide, between
+    /// `margins`, aligned by `valigns`: presentation the renderer resolves
+    /// from the attributes as written (ADR 0089), with an `<sbsGroup>`'s.
+    side_by_side: ["sideBySide"] {
+        list_item: Panels,
+        presentation { width, widths, margins, valign, valigns }
+    };
 
-    component! {
-        /// `<sideBySide>`: its children in columns, `widths` wide.
-        tags: ["sideBySide"],
-        flags: [container],
-        presentation { widths }
-        planner: Props,
-    }
-}
+    /// `<stack>`: its children one above the other.
+    stack: ["stack"];
 
-pub(crate) mod stack {
-    use super::*;
+    /// `<tabular>`: a table of `<row>`s, after its `<col>`s. Its size,
+    /// alignment and borders are presentation, as written (ADR 0089); a
+    /// cell's alignment and borders fall back on its row's, its column's
+    /// and the tabular's.
+    tabular: ["tabular"] {
+        list_item: Top,
+        presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
+    };
 
-    component! {
-        /// `<stack>`: its children one above the other.
-        tags: ["stack"],
-        flags: [container],
-        planner: Props,
-    }
-}
-
-pub(crate) mod tabular {
-    use super::*;
-
-    component! {
-        /// `<tabular>`: a table of `<row>`s.
-        tags: ["tabular"],
-        flags: [container],
-        planner: Props,
-    }
-}
-
-pub(crate) mod spreadsheet {
-    use super::*;
-
-    component! {
-        /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
-        /// values and does not edit them.
-        tags: ["spreadsheet"],
-        flags: [container],
+    /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
+    /// values and does not edit them.
+    spreadsheet: ["spreadsheet"] {
+        list_item: Top,
         presentation { height }
-        planner: Props,
-    }
-}
+    };
 
-pub(crate) mod row {
-    use super::*;
+    /// `<row>` of a tabular or spreadsheet: its alignment and borders, and
+    /// whether it is a header, are presentation, as written (ADR 0089).
+    row: ["row"] {
+        presentation { header, halign, valign, startBorder, bottomBorder }
+    };
 
-    component! {
-        /// `<row>` of a tabular or spreadsheet.
-        tags: ["row"],
-        flags: [container],
-        planner: Props,
-    }
-}
+    /// `<cell>` of a row: its alignment, borders and span are
+    /// presentation, as written (ADR 0089).
+    cell: ["cell"] {
+        presentation { halign, bottomBorder, endBorder, colSpan }
+    };
 
-pub(crate) mod cell {
-    use super::*;
-
-    component! {
-        /// `<cell>` of a row.
-        tags: ["cell"],
-        flags: [container],
-        planner: Props,
-    }
-}
-
-pub(crate) mod legend {
-    use super::*;
-
-    component! {
-        /// `<legend>` of a graph: one `<label>` per curve, in the order the
-        /// graph's curves appear.
-        tags: ["legend"],
-        flags: [container],
+    /// `<legend>` of a graph: one `<label>` per curve, in the order the
+    /// graph's curves appear.
+    legend: ["legend"] {
         renders: InGraph,
-        planner: Props,
-    }
+    };
 }

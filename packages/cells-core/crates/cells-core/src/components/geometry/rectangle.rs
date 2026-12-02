@@ -16,7 +16,7 @@ component! {
     flags: [copyable, located],
     renders: InGraph,
     props {
-        numVertices: by_planner { rendered },
+        numVertices: list_len { rendered },
         // The midpoint of the opposite corners; a request on it translates
         // the rectangle.
         cx: by_planner,
@@ -25,6 +25,9 @@ component! {
         height: by_planner,
         area: computed(OpSpec::Mul, [width, height]),
         perimeter: by_planner,
+        // Whether a whole drag, and a vertex's, may move it (ADR 0070).
+        draggable: by_planner { rendered },
+        verticesDraggable: by_planner { rendered },
     }
     combined_props {
         center: [cx, cy],
@@ -44,11 +47,17 @@ component! {
         centerX1: cx,
         centerX2: cy,
     }
+    // A point constrained to it is moved onto its nearest edge (ADR 0080).
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    constrain_target { polygon: true, vertices: 4 }
     attributes {
         vertices: Points,
         center: Point,
         width: Scalar,
         height: Scalar,
+        draggable: Flag(true),
+        verticesDraggable: OptFlag,
     }
     params {
         // The first vertex when neither it nor the center is given.
@@ -69,9 +78,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let center = attrs.center.map(PointAttr::point).transpose()?;
     let mut wiring = ElemWiring::with_list(ComponentType::Rectangle, 4);
     let size = |wiring: &mut ElemWiring| -> [Port; 2] {
-        let side = |source: Option<Source>, a: Attr| match source {
-            Some(s) => Wire::scalar(s, GivenId::Attr(a, 0)),
-            None => Wire::given_by(a, 1.0),
+        let side = |source: Option<Source>, a: Attr| {
+            Wire::attr(a, source).unwrap_or_else(|| Wire::given_by(a, 1.0))
         };
         [
             wiring.hidden_wire(side(attrs.width.clone(), attr::width)),
@@ -82,7 +90,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let corners: [Port; 4] = if let [v1, v3, ..] = vertices.as_slice() {
         let [px, py] = wiring.hidden_point_of(v1, attr::vertices, 0);
         let [qx, qy] = wiring.hidden_point_of(v3, attr::vertices, 1);
-        [px, py, qx, qy]
+        // One group, so a whole drag against a constrained corner moves
+        // the other with it, as the current core's movePolygon does.
+        let by = PairBy::Points;
+        let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, vec![px, py, qx, qy]);
+        [ports[0], ports[1], ports[2], ports[3]]
     } else {
         let (p, by) = match (vertices.first(), &center) {
             (Some(v), Some(c)) => {
@@ -112,22 +124,38 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ([px, py, w, h], PairBy::Offset)
             }
         };
-        let ports = wiring.hidden_vector(VecOp::Pair { by }, p.to_vec());
-        [ports[0], ports[1], ports[2], ports[3]]
+        if by == PairBy::Mirror {
+            let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, p.to_vec());
+            [ports[0], ports[1], ports[2], ports[3]]
+        } else {
+            // A point and a size: each axis apart, so that one size may
+            // read the other (`height="$R.width"`) without a loop.
+            let [px, py, w, h] = p;
+            let x = wiring.hidden_vector(VecOp::Pair { by, dim: 1 }, vec![px, w]);
+            let y = wiring.hidden_vector(VecOp::Pair { by, dim: 1 }, vec![py, h]);
+            [x[0], y[0], x[1], y[1]]
+        }
     };
     let [px, py, qx, qy] = corners;
     let [cx, cy] = ElemWiring::vector([at.cx, at.cy], VecOp::Centroid { n: 2 }, corners.to_vec());
     let [width] = ElemWiring::vector([at.width], VecOp::Extent, vec![px, qx]);
     let [height] = ElemWiring::vector([at.height], VecOp::Extent, vec![py, qy]);
+    let [draggable, vertices_draggable] = super::drag::flags(
+        attrs.draggable.clone(),
+        attr::draggable,
+        attrs.verticesDraggable.clone(),
+        attr::verticesDraggable,
+        at.draggable,
+    );
     let half_perimeter = wiring.hidden(Source::computed(OpSpec::Add, vec![at.width, at.height]));
-    wiring.set_public(Props {
-        numVertices: Wire::constant(4.0),
+    wiring.set_planned(Planned {
         cx,
         cy,
         width,
         height,
-        area: Wire::from_table(ComponentType::Rectangle, at.area),
         perimeter: Source::computed_k(OpSpec::Mul, half_perimeter, 2.0).into(),
+        draggable,
+        verticesDraggable: vertices_draggable,
     });
     let corner = |x: Port, y: Port| [Wire::own(x), Wire::own(y)];
     wiring.set_list(vec![

@@ -4,6 +4,7 @@
 //! operator over slots).
 
 use super::*;
+use crate::compile::variants::Desired;
 use crate::components::{Collection, PropAt, PropSel};
 
 mod aggregate;
@@ -11,6 +12,7 @@ mod choice;
 mod math;
 mod resolve;
 mod rows;
+mod variants;
 
 // ---------------------------------------------------------------------------
 // Expansion state
@@ -66,6 +68,11 @@ impl PlannedOp {
     pub(in crate::build) fn writes(&self) -> u64 {
         match self {
             PlannedOp::Spec(spec) => spec.writes(),
+            // A `<matrix>`'s template writes its entries (ADR 0060).
+            PlannedOp::Template {
+                post: Post::Matrix { .. },
+                ..
+            } => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }
@@ -195,6 +202,16 @@ pub(in crate::build) struct Builder<'c> {
     /// Essential math slots seeded from another slot's value when first
     /// built: (slot, source slot).
     pub(in crate::build) seeds: Vec<(SlotId, SlotId)>,
+    /// A seeded box of a matrix input (ADR 0045), by slot: the entry
+    /// (row, column), from 1, of the matrix its first seed holds that it
+    /// takes, its second seed when the matrix has none there.
+    pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
+    /// The seeded slots that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    /// Each seeded slot of a copy with state (ADR 0056): its component,
+    /// the slot and its source slot.
+    pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
     pub(in crate::build) arena: Arena<SlotId>,
     pub(in crate::build) root: CompIdx,
     /// How many iterations each repeat is stamped with.
@@ -203,9 +220,12 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) slot_scope: Vec<ScopeId>,
     /// Per scope, the repeat component whose iteration it is, or NONE.
     pub(in crate::build) scope_repeat: Vec<CompIdx>,
-    /// Collects (a polyline is one) whose count reads the counts of the
+    /// Collects whose count reads the counts of the
     /// repeats they gather from.
     pub(in crate::build) follows_counts: HashSet<CompIdx>,
+    /// Each step of a type with a [`StepGate`](crate::components::StepGate)
+    /// (ADR 0062): the component whose step it is, and its gate.
+    pub(in crate::build) step_gates: HashMap<CompIdx, (CompIdx, SlotId)>,
     /// The slots of the counted values (ADR 0028), as the ports'
     /// attributes say.
     pub(in crate::build) counted_slots: Vec<SlotId>,
@@ -221,6 +241,12 @@ pub(in crate::build) struct Builder<'c> {
     /// The node of the element whose expansion or resolution failed; none
     /// when the failure has no element.
     pub(in crate::build) failed_node: Option<NodeId>,
+    /// What the document's variant picks, by the choice's scope and
+    /// element (ADR 0085).
+    pub(in crate::build) desired: HashMap<(ScopeId, TemplateId, ElemId), Desired>,
+    /// The variant index the document's variant gives a section with a
+    /// control, by its scope and element.
+    pub(in crate::build) section_index: HashMap<(ScopeId, TemplateId, ElemId), u64>,
 }
 
 /// What expand made, which the stages after it (define, emit) read: the
@@ -264,6 +290,16 @@ pub(in crate::build) struct Expanded<'c> {
     /// Essential math slots seeded from another slot's value when first
     /// built: (slot, source slot).
     pub(in crate::build) seeds: Vec<(SlotId, SlotId)>,
+    /// A seeded box of a matrix input (ADR 0045), by slot: the entry
+    /// (row, column), from 1, of the matrix its first seed holds that it
+    /// takes, its second seed when the matrix has none there.
+    pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
+    /// The seeded slots that are a copy with state's (ADR 0056): each takes
+    /// its source's value as it is, of its own type.
+    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    /// Each seeded slot of a copy with state (ADR 0056): its component,
+    /// the slot and its source slot.
+    pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
     pub(in crate::build) root: CompIdx,
     /// The scope each slot was made in.
     pub(in crate::build) slot_scope: Vec<ScopeId>,
@@ -330,6 +366,9 @@ impl<'c> Builder<'c> {
             consts,
             holds,
             seeds,
+            seed_entries,
+            copied_seeds,
+            copy_makes,
             root,
             slot_scope,
             counted_slots,
@@ -357,6 +396,9 @@ impl<'c> Builder<'c> {
             consts,
             holds,
             seeds,
+            seed_entries,
+            copied_seeds,
+            copy_makes,
             root,
             slot_scope,
             counted_slots,
@@ -432,8 +474,11 @@ impl Slots<'_> {
             return format!("(anonymous slot {slot})");
         }
         let pi = slot.index() - self.slot_base[comp.index()].index();
-        let component_type = self.components.component_type[comp.index()];
-        match component_type.prop_name(self.n_public(comp), pi) {
+        match self
+            .components
+            .shape(comp)
+            .prop_name(self.n_public(comp), pi)
+        {
             Some(name) => format!("{}.{name}", self.comp_label(comp)),
             None => format!("{}.(hidden slot {pi})", self.comp_label(comp)),
         }
@@ -546,6 +591,7 @@ impl<'c> Builder<'c> {
                 scope: Vec::with_capacity(guess),
                 referent: Vec::with_capacity(guess),
                 links: Vec::new(),
+                own_entries: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
             n_public: Vec::with_capacity(guess),
@@ -569,18 +615,24 @@ impl<'c> Builder<'c> {
             consts: HashMap::new(),
             holds: Vec::new(),
             seeds: Vec::new(),
+            seed_entries: HashMap::new(),
+            copied_seeds: HashSet::new(),
+            copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
             slot_scope: Vec::with_capacity(slots),
             scope_repeat: Vec::new(),
             follows_counts: HashSet::new(),
+            step_gates: HashMap::new(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,
             instantiated: HashMap::new(),
             lowered: HashMap::new(),
             failed_node: None,
+            desired: HashMap::new(),
+            section_index: HashMap::new(),
         }
     }
 
@@ -623,7 +675,6 @@ impl<'c> Builder<'c> {
         comp: CompIdx,
         sel: PropSel,
     ) -> Option<Vec<SlotId>> {
-        let component_type = self.components.component_type[comp.index()];
         let at = match sel {
             PropSel::Parts { .. } => {
                 return Some(
@@ -637,18 +688,23 @@ impl<'c> Builder<'c> {
             PropSel::At(at) => at,
         };
         let n = self.slots().n_public(comp);
-        let coord = |b: &mut Self, k: usize, j: usize| match component_type.list_slot(n, k, j) {
+        let shape = self.components.shape(comp);
+        let coord = |b: &mut Self, k: usize, j: usize| match shape.list_slot(n, k, j) {
             Some(i) => b.slot(comp, i),
             None => b.missing_slot(),
         };
-        let w = component_type.list_width();
+        let w = shape.width();
         Some(match at {
             PropAt::Position(i) => vec![self.slot(comp, i)],
             PropAt::Item(k) => (0..w).map(|j| coord(self, k, j)).collect(),
             PropAt::Coord(k, j) => vec![coord(self, k, j)],
-            PropAt::List => (1..=component_type.list_len(n))
+            PropAt::List => (1..=shape.list_len(n))
                 .flat_map(|k| (0..w).map(move |j| (k, j)))
                 .map(|(k, j)| coord(self, k, j))
+                .collect(),
+            PropAt::Sequence(s) => shape
+                .sequence_slots(n, s)
+                .map(|i| self.slot(comp, i))
                 .collect(),
         })
     }
@@ -778,6 +834,7 @@ impl<'c> Builder<'c> {
     // ---- expansion -----------------------------------------------------------
 
     pub(in crate::build) fn expand_all(&mut self) -> Result<()> {
+        self.assign_document_variant();
         self.enter_scope(ScopeId::DOCUMENT, TemplateId::new(0));
         let kids = self.expand(TemplateId::new(0), ScopeId::DOCUMENT, CompIdx::NONE)?;
         self.root = kids
@@ -816,13 +873,16 @@ impl<'c> Builder<'c> {
             // One slot per port, in the wiring's order (ADR 0032); the
             // public ones end with the list's points.
             let n_public = match plan.list {
-                ListLen::Points(_) => plan.n_public(el.component_type),
+                ListLen::Points(_) | ListLen::Entries(..) => plan.n_public(el.component_type),
                 ListLen::None | ListLen::AsReferent => None,
             };
             let comp =
                 self.new_component(el.component_type, el.name, parent, el.node, scope, n_slots);
             if let Some(n) = n_public {
                 self.n_public[comp.index()] = n as u32;
+            }
+            if let Some(own) = plan.list.own_entry() {
+                self.components.own_entries.insert(comp, own);
             }
             self.scope_comps[scope.index()][e] = comp;
             self.comp_instance[comp.index()] = InstanceId::from_index(self.instances.len());
@@ -844,9 +904,7 @@ impl<'c> Builder<'c> {
                 .body
             {
                 Body::Repeat { template } => {
-                    let node = self.compiled.plans.templates[t.index()]
-                        .row(ElemId::from_index(e))
-                        .node;
+                    let node = self.repeat_node(t, ElemId::from_index(e));
                     let n = self.counts.get(scope, node);
                     let mut kids = Vec::new();
                     let mut iter_scopes = Vec::with_capacity(n as usize);
@@ -917,6 +975,40 @@ impl<'c> Builder<'c> {
             out.push(self.child_entry(t, ch, scope, parent));
         }
         Ok(out)
+    }
+
+    /// The node a repeat's iterations and count are keyed by: its own;
+    /// for a clone, the copy's it is in (ADR 0075); or for one outlining
+    /// made (a matrix input's row, ADR 0045) the nearest enclosing
+    /// element's, which no other repeat in its scope shares.
+    fn repeat_node(&self, mut t: TemplateId, mut e: ElemId) -> NodeId {
+        loop {
+            let node = self.compiled.plans.templates[t.index()].row(e).node;
+            if node != NodeId::NONE {
+                return node;
+            }
+            // A clone (a shape over a repeat's points in a copied
+            // container, ADR 0075): the copy's, which holds no other.
+            let tpl = &self.compiled.plans.templates[t.index()];
+            if tpl.row(e).cloned {
+                let mut copy = e;
+                while tpl.row(copy).cloned {
+                    let up = tpl.row(copy).name_scope;
+                    if up == crate::compile::ir::ROOT_SCOPE || up == copy {
+                        break;
+                    }
+                    copy = up;
+                }
+                let node = tpl.row(copy).node;
+                if node != NodeId::NONE {
+                    return node;
+                }
+            }
+            match self.compiled.plans.templates[t.index()].parent {
+                Some((pt, pe)) => (t, e) = (pt, pe),
+                None => return node,
+            }
+        }
     }
 
     pub(in crate::build) fn child_entries(
@@ -1069,37 +1161,48 @@ impl<'c> Builder<'c> {
     }
 
     /// Hold every slot of every element the compile says is held, each by
-    /// its flags, once each has its source. A slot that aliases another
-    /// element's gets a cell of its own first, so the hold is on this
-    /// element, unless the other is held by the same flags. Elements held by
-    /// the same flags that copy one cell share the copy.
+    /// its flags but those that spare it (ADR 0087), once each has its
+    /// source. A slot that aliases another element's gets a cell of its
+    /// own first, so the hold is on this element, unless the other is held
+    /// by the same flags. Elements held by the same flags that copy one
+    /// cell share the copy.
     fn hold_all(&mut self) -> Result<()> {
-        let mut flags_of: HashMap<CompIdx, Vec<SlotId>> = HashMap::new();
+        // Per held component: each flag's slot and the table ports it
+        // spares.
+        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::new();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let c = self.compiled.plans;
-            let flags = match &c.templates[inst.template.index()].plan(inst.elem).hold {
-                Hold::Off => continue,
-                Hold::Always => vec![self.const_slot(1.0)],
-                Hold::While(refs) => {
-                    let mut flags = Vec::with_capacity(refs.len());
-                    for &p in refs {
-                        match self.resolve_one(p, inst.scope) {
-                            Ok(s) => flags.push(s),
-                            Err(e) => {
-                                self.fail_at_comp(inst.comp);
-                                return Err(e);
-                            }
+            let hold = &c.templates[inst.template.index()].plan(inst.elem).hold;
+            if hold.is_off() {
+                continue;
+            }
+            let mut flags = Vec::with_capacity(hold.0.len());
+            for by in &hold.0 {
+                let flag = match by.flag {
+                    HoldFlag::Always => self.const_slot(1.0),
+                    HoldFlag::Ref(p) => match self.resolve_one(p, inst.scope) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            self.fail_at_comp(inst.comp);
+                            return Err(e);
                         }
-                    }
-                    flags
-                }
-            };
-            flags_of.insert(inst.comp, flags);
+                    },
+                    HoldFlag::Own(port) => self.slot(inst.comp, port.index()),
+                };
+                flags.push((flag, by.spares.clone()));
+            }
+            if !flags.is_empty() {
+                held.insert(inst.comp, flags);
+            }
         }
-        if flags_of.is_empty() {
+        if held.is_empty() {
             return Ok(());
         }
+        let flags_of: HashMap<CompIdx, Vec<SlotId>> = held
+            .iter()
+            .map(|(&c, fs)| (c, fs.iter().map(|f| f.0).collect()))
+            .collect();
         let own = |b: &Self, comp: CompIdx, t: SlotId| {
             let owner = b.slot_comp[t.index()];
             owner == comp
@@ -1110,9 +1213,18 @@ impl<'c> Builder<'c> {
         let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::new();
         for s in SlotId::below(self.sources.len()) {
             let comp = self.slot_comp[s.index()];
-            let Some(flags) = flags_of.get(&comp) else {
+            let Some(by) = held.get(&comp) else {
                 continue;
             };
+            let port = s.index() - self.slot_base[comp.index()].index();
+            let flags: Vec<SlotId> = by
+                .iter()
+                .filter(|(_, spares)| !spares.contains(&(port as u16)))
+                .map(|&(f, _)| f)
+                .collect();
+            if flags.is_empty() {
+                continue;
+            }
             if let BuiltSource::Alias(t) = self.sources[s.index()]
                 && !own(self, comp, t)
             {
@@ -1126,7 +1238,7 @@ impl<'c> Builder<'c> {
                     }
                 };
             }
-            for &f in flags {
+            for f in flags {
                 self.holds.push((s, f));
             }
         }
@@ -1143,6 +1255,10 @@ impl<'c> Builder<'c> {
     ) -> Result<()> {
         let (target, prop) = self.resolve(plan, scope)?;
         let through_iteration = matches!(target, Resolved::Iter(..));
+        let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty();
+        // A prop that is the referent's own value, several cells (a
+        // point's `coords`), shows as the referent (ADR 0024).
+        let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         match (target, prop) {
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -1151,8 +1267,32 @@ impl<'c> Builder<'c> {
                 let s = self.slot(idx, ty.scalar_prop().expect("a value"));
                 self.sources[s.index()] = BuiltSource::Alias(self.missing_slot());
             }
+            // Two cells that are a point (a circle's `center`) show as one.
+            (target, Some(prop)) if !entries && prop.is_pair() => {
+                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                let coords = ty.default_sel().expect("a point's coordinates");
+                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
+                    let s = self.slot(idx, usize::from(pi));
+                    self.sources[s.index()] = BuiltSource::Alias(coord);
+                }
+                for (name, v) in crate::components::MADE_POINT {
+                    if let Some(i) = ty.prop_index(name) {
+                        let s = self.slot(idx, i);
+                        self.sources[s.index()] = BuiltSource::Const(v);
+                    }
+                }
+            }
             (target, Some(prop)) => {
-                let targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
+                let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
+                // A prop that stands for an expression (a math's `value`)
+                // shows the expression where it holds one, as math text
+                // reads it (ADR 0038).
+                if let Some(expr) = self.expr_target(targets[0]) {
+                    targets[0] = expr;
+                }
                 // A string id shows as a text, a math cell as a math.
                 let held = self.value_type(targets[0]);
                 let component_type = match prop.of.shows_as(prop.sel) {
@@ -1224,6 +1364,9 @@ impl<'c> Builder<'c> {
         self.components.referent[idx.index()] = referent;
         let n = self.slots().n_public(referent);
         self.n_public[idx.index()] = self.n_public[referent.index()];
+        if let Some(own) = self.components.shape(referent).own {
+            self.components.own_entries.insert(idx, own);
+        }
         self.allocate_slots(idx, n);
         for pi in 0..n {
             let s = self.slot(idx, pi);
@@ -1254,9 +1397,10 @@ impl<'c> Builder<'c> {
         let sel = prop.sel_on(component_type);
         if sel == Some(PropSel::At(PropAt::List)) {
             let n = self.slots().n_public(comp);
-            let items = (1..=component_type.list_len(n))
+            let shape = self.components.shape(comp);
+            let items = (1..=shape.list_len(n))
                 .map(|k| {
-                    let at = |j| self.slot(comp, component_type.list_slot(n, k, j).unwrap());
+                    let at = |j| self.slot(comp, shape.list_slot(n, k, j).unwrap());
                     [at(0), at(1)]
                 })
                 .collect();
@@ -1304,10 +1448,11 @@ impl<'c> Builder<'c> {
                         let s = self.slot(pt, usize::from(pi));
                         self.sources[s.index()] = BuiltSource::Alias(coord);
                     }
-                    // Not state: a synthesized point has no essential key.
-                    if let Some(hide) = ty.prop_index("hide") {
-                        let s = self.slot(pt, hide);
-                        self.sources[s.index()] = BuiltSource::Const(0.0);
+                    for (name, v) in crate::components::MADE_POINT {
+                        if let Some(i) = ty.prop_index(name) {
+                            let s = self.slot(pt, i);
+                            self.sources[s.index()] = BuiltSource::Const(v);
+                        }
                     }
                     kids.push(ChildEntry::comp(pt));
                 }
@@ -1491,12 +1636,10 @@ impl<'c> Builder<'c> {
             .elems[inst.elem.index()]
         .slot_off;
         self.share_math = !self.compiled.plans.expr_class.is_empty()
-            && matches!(
-                self.compiled.plans.templates[inst.template.index()]
-                    .plan(inst.elem)
-                    .hold,
-                Hold::Off
-            );
+            && self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .hold
+                .is_off();
         for pi in 0..n_props {
             let s = self.slot(comp, pi);
             // What the cell holds is the port's type (ADR 0032).
@@ -1543,7 +1686,6 @@ impl<'c> Builder<'c> {
         let comp = inst.comp;
         let s = self.slot(comp, pi);
         let component_type = self.components.component_type[comp.index()];
-        let c = self.compiled.plans;
         Ok(match plan {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
@@ -1559,17 +1701,55 @@ impl<'c> Builder<'c> {
                 }
                 // A number in [0, 1) from the high bits of the select's
                 // stream, which its pick indexes the sequence by.
+                // What the document's variant picks, when it decides them
+                // (ADR 0085).
                 Leaf::Scope(ScopeConst::Draw) => {
-                    let key =
-                        c.templates[inst.template.index()].sealed.elems[inst.elem.index()].key;
-                    let h = choice::splitmix(self.seeded_stream(inst.scope, key));
-                    BuiltSource::Const((h >> 11) as f64 / (1u64 << 53) as f64)
+                    match self.forced_draw(inst.scope, inst.template, inst.elem) {
+                        Some(v) => BuiltSource::Const(v),
+                        None => {
+                            let h = choice::splitmix(self.seeded_stream(
+                                inst.scope,
+                                inst.template,
+                                inst.elem,
+                            ));
+                            BuiltSource::Const((h >> 11) as f64 / (1u64 << 53) as f64)
+                        }
+                    }
                 }
                 Leaf::Scope(ScopeConst::Seed(p)) => {
                     let from = self
                         .resolve_one(*p, inst.scope)
                         .map_err(|e| resolve::arity_error_for(e, component_type, pi))?;
                     self.seeds.push((s, from));
+                    BuiltSource::Given(f64::NAN)
+                }
+                // A copy with state's seed (ADR 0056).
+                Leaf::Scope(ScopeConst::SeedOf(arg)) => {
+                    let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                    self.seeds.push((s, from));
+                    self.copied_seeds.insert(s);
+                    // A copy with state is made again when it is first
+                    // shown (ADR 0056, decision 5).
+                    let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+                    if row.copy == crate::dast::CopyKind::CopyWithState {
+                        self.copy_makes.push((comp, s, from));
+                    }
+                    BuiltSource::Given(f64::NAN)
+                }
+                Leaf::Scope(ScopeConst::SeedEntry(m, fallback)) => {
+                    let from = self
+                        .resolve_one(*m, inst.scope)
+                        .map_err(|e| resolve::arity_error_for(e, component_type, pi))?;
+                    let other = self
+                        .resolve_one(*fallback, inst.scope)
+                        .map_err(|e| resolve::arity_error_for(e, component_type, pi))?;
+                    // The positions of the two iterations around: the
+                    // column's, then its row's.
+                    let (outer, _, col) = self.scopes[inst.scope];
+                    let row = self.scopes[outer].2;
+                    self.seeds.push((s, from));
+                    self.seeds.push((s, other));
+                    self.seed_entries.insert(s, (row, col));
                     BuiltSource::Given(f64::NAN)
                 }
             },
@@ -1648,6 +1828,25 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::SymExpr(expr, post) => self.sym_source(*expr, *post, inst.scope)?,
+                // A tuple's entry: the handle where the compile typed it
+                // math, else lowered (ADR 0064 §1).
+                Flow::MathEntry(expr) => {
+                    if self
+                        .compiled
+                        .plans
+                        .port_type(inst.template.index(), slot_off_of(self, inst).offset(pi))
+                        == PortType::Math
+                    {
+                        self.sym_source(*expr, Post::None, inst.scope)?
+                    } else {
+                        let id = self.instantiate_expr(*expr, inst.scope)?;
+                        if self.arena.is_numeric(id) {
+                            BuiltSource::Alias(self.lower(id, inst.scope))
+                        } else {
+                            BuiltSource::Const(f64::NAN)
+                        }
+                    }
+                }
                 // Symbolic when the compile typed the operator's `expr` math
                 // (ADR 0043).
                 Flow::ValueOf(expr, numeric) => {
@@ -1661,6 +1860,34 @@ impl<'c> Builder<'c> {
                     } else {
                         BuiltSource::Alias(self.slot(comp, numeric.index()))
                     }
+                }
+                // The expression when the compile typed it math, else the
+                // number (ADR 0043).
+                Flow::HeldOf(expr, numeric) => {
+                    let held = if self.compiled.plans.port_type(
+                        inst.template.index(),
+                        slot_off_of(self, inst).offset(expr.index()),
+                    ) == PortType::Math
+                    {
+                        expr
+                    } else {
+                        numeric
+                    };
+                    BuiltSource::Alias(self.slot(comp, held.index()))
+                }
+                // The math when the compile typed `by` math, else the
+                // number (ADR 0081).
+                Flow::HeldBy(by, math, numeric) => {
+                    let held = if self.compiled.plans.port_type(
+                        inst.template.index(),
+                        slot_off_of(self, inst).offset(by.index()),
+                    ) == PortType::Math
+                    {
+                        math
+                    } else {
+                        numeric
+                    };
+                    BuiltSource::Alias(self.slot(comp, held.index()))
                 }
                 // Left unset: materialized from the tree (`fill_aggregate`).
                 Flow::Aggregate(_) => BuiltSource::Unset,

@@ -1,6 +1,6 @@
 # Relations between components are declared: context, items and actions
 
-Status: proposed 2026-11-10. Draft; step 4 is done (see Migration). Builds on
+Status: proposed 2026-11-10. Draft; steps 3 and 4 are done (see Migration). Builds on
 ADR 0034 (a planner is a function of its record), ADR 0038 (the core
 names no component type) and ADR 0039 (the declaration language has two
 tiers), whose `action` hook this gives its shape and whose reconsidering
@@ -84,6 +84,15 @@ inside it.
 The rule this follows: a declaration answers one question. When a second
 type wants half of a declaration, the declaration is split, not given a
 flag.
+
+*Note (ADR 0062):* a gate may also be set per child, by its place:
+`gate: Step(numCompleted, revealAll, hideFutureSections) { .. }` on
+`<cascade>` gates each of its steps by a prop it derives, and the walks
+that look through a case's gate look through a step's (scoring, what is
+shown, the text), but the numbering and the counters, which count every
+step. `gate: active` here is that declaration's whole-type form; the
+split of `StructureKind::Gate` (step 1) is still to do, and would put
+both in the one `gate` field.
 
 ### 2. A container provides props, and a planner reads the nearest one
 
@@ -269,6 +278,36 @@ Each step lands alone with the golden diff unchanged.
 3. **`item`.** `ItemCtx`; `<repeatForSequence>` declares its item;
    `sequenceValue` and its role go. Test: `tests/every_count.rs` and the
    repeat fixtures; the load cost (`load-diff.sh`) within noise.
+
+   Landed 2026-11-24 (`components/decl.rs` `ItemDecl`,
+   `compile/stages/plan/items.rs`). `item: Number(item)` names the
+   type and a function beside the repeat returning that type's
+   `Planned`; outlining makes the element (the body's one child with
+   `children: None`, else the hidden element `valueName` names, element
+   0 either way) and planning calls the function after the repeat's own
+   planner, `Props` or `Plan`. `<repeatForSequence>`'s value is a
+   `<number>`; `sequenceValue`, `Role::SequenceValue` and their contract
+   in the bridge go. The structural `<sequence>` (ADR 0041, step 4)
+   declares its item the same way. Departures:
+
+   - `ItemCtx` has four methods, not two: `index` and `index_from_zero`
+     (the iteration's position), `owner(port)` (a port of the repeat's
+     table, one scope up) and `computed(op, ports)`, a hidden port of
+     the item for an intermediate value, since an operator reads ports,
+     not nested sources. Each returns a port of the item's wiring.
+   - A `<sequence>` of literal numbers is not a repeat: it keeps ADR
+     0041's static layout, and only its structural type declares the
+     item.
+   - A `<repeat for>`'s item is not declared: its type is the entries'
+     of what `for` names, settled by outlining from that sequence once
+     every name is in the table (ADR 0041, step 4), and its machinery
+     wires it.
+   - *An item that repeats* (2026-11-24, a `<matrixInput>`'s grid, ADR
+     0045): an item whose type is a repeat-like type with an item of its
+     own has a body, made by outlining (`add_item_body`), and its item is
+     planned when it is (`plan_iteration_names` recurses). `ItemCtx`
+     gains `seed_entry(matrix, fallback)`, a given math value seeded from
+     an entry of the repeat's port (`ScopeConst::SeedEntry`).
 4. **`actions`.** `ActionView`, `Document::act`, the `Component`
    attribute kind; `submit` and `trigger` become actions; `triggered`
    and `submit` go. The spec language gains an `act` step, so a button

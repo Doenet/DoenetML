@@ -111,6 +111,11 @@ impl Document {
         let mut sym = SymRun {
             state: &mut self.built.sym,
             engine: &mut self.math.engine,
+            texts: Some(crate::program::Texts {
+                strings: &mut self.built.strings,
+                interned: &mut self.built.interned,
+                added: &mut self.session.runtime_strings,
+            }),
         };
         let inv = invert_requests(
             &self.built.program,
@@ -225,6 +230,20 @@ impl Document {
             .iter()
             .find(|&&(n, _)| self.strings.get(n).eq_ignore_ascii_case(name))?;
         Some(attrs.text(&self.strings, value).to_string())
+    }
+
+    /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
+    /// that writes it: a reference is shown as its referent is, unless it
+    /// says otherwise (ADR 0024), as the bridge's `attrThrough`.
+    pub fn attr_through(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
+        let mut k = Some(comp);
+        while let Some(at) = k {
+            if let Some(text) = self.attr_text(at, name) {
+                return Some(text);
+            }
+            k = self.components.referent(at);
+        }
+        None
     }
 
     /// Every literal attribute of every element (`name` aside), keyed by

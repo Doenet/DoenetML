@@ -43,6 +43,12 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         ],
     },
     circle: { moveCircle: [{ center: [1, 1] }] },
+    polyline: {
+        movePolyline: [
+            { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
+            { pointCoords: { 1: [3, 1] } },
+        ],
+    },
     polygon: {
         movePolygon: [
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
@@ -52,10 +58,18 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     slider: { changeValue: [{ value: 4 }] },
     numberInput: { updateValue: [{ value: 3 }] },
     mathInput: { updateValue: [{ text: "3" }] },
-    hint: { toggle: [{ open: true }] },
+    hint: { toggle: [{ open: true }], revealHint: [{}], closeHint: [{}] },
     answer: { submitAnswer: [{}] },
     triggerSet: { triggerActions: [{}] },
     solution: { revealSolution: [{}], closeSolution: [{}] },
+    // A click or a focus (ADR 0092).
+    text: { textClicked: [{}], textFocused: [{}] },
+    number: { numberClicked: [{}], numberFocused: [{}] },
+    label: { labelClicked: [{}], labelFocused: [{}] },
+    image: { imageClicked: [{}], imageFocused: [{}] },
+    section: { revealSection: [{}], closeSection: [{}] },
+    aside: { revealSection: [{}], closeSection: [{}] },
+    proof: { revealSection: [{}], closeSection: [{}] },
     ray: {
         moveRay: [{ endpointcoords: [1, 1], throughcoords: [2, 3] }],
     },
@@ -87,7 +101,6 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     bestFitLine: {
         moveLine: [{ point1coords: [1, 1], point2coords: [2, 3] }],
     },
-    intersection: { move: [{ x: 2, y: 3 }] },
     equilibriumPoint: { move: [{ x: 2, y: 3 }], switchPoint: [{}] },
     endpoint: { move: [{ x: 2, y: 3 }], switchPoint: [{}] },
     equilibriumLine: {
@@ -97,6 +110,11 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     callAction: { callAction: [{}] },
     updateValue: { updateValue: [{}] },
     _fractionInputComponent: { updateValue: [{ text: "3" }] },
+    _matrixComponentInput: { updateValue: [{ text: "3" }] },
+    matrixInput: {
+        updateNumRows: [{ numRows: 2 }],
+        updateNumColumns: [{ numColumns: 3 }],
+    },
     curve: {
         moveThroughPoint: [{ throughPointInd: 1, throughPoint: [2, 3] }],
     },
@@ -118,7 +136,9 @@ const DOC = `
   <circle name="cr" center="(3,3)" radius="1"/>
   <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
   <collect name="pts" componentType="point" from="$g2"/>
-  <polyline name="pl" vertices="$pts"/>
+  <polyline name="pl" vertices="(0,0) (1,1) (2,0)"/>
+  <repeat name="rps" for="1 2" valueName="u"><point x="$u" y="4"/></repeat>
+  <polyline name="plr" vertices="$rps"/>
   <function name="f">x^2</function>
   <ray name="ry" endpoint="(0,0)" direction="(1,1)"/>
   <vector name="v" tail="(1,1)" head="(2,3)"/>
@@ -177,6 +197,7 @@ const DOC = `
 <repeatForSequence name="r" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
 <setup><number name="hidden">$n + 2</number></setup>
 <fractionInput name="fi" prefillNumerator="1"/>
+<matrixInput name="mxi" prefill="(1,2)"/>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -194,6 +215,7 @@ const EXPECTED_REQUESTS = [
     "circle.cx",
     "circle.cy",
     "polygon.list[0]",
+    "polyline.list[0]",
     "numberInput.value",
     "booleanInput.value",
     "mathInput.expr",
@@ -203,6 +225,9 @@ const EXPECTED_REQUESTS = [
     "choiceInput.selectedIndex",
     "hint.open",
     "solution.open",
+    "section.openState",
+    "aside.openState",
+    "proof.openState",
     "ray.endpointX",
     "ray.throughY",
     "vector.tailX",
@@ -216,6 +241,9 @@ const EXPECTED_REQUESTS = [
     "equilibriumLine.x1",
     "equilibriumLine.stable",
     "_fractionInputComponent.expr",
+    "_matrixComponentInput.expr",
+    "matrixInput.numRows",
+    "matrixInput.numColumns",
 ];
 
 /** What the bridge must have read, as `type.prop`: one or more per
@@ -228,11 +256,12 @@ const EXPECTED_READS = [
     "lineSegment.y2",
     "circle.radius",
     "polygon.list[0]",
+    "polyline.list[0]",
+    "polyline.numVertices",
     "number.value",
     "clampNumber.value",
     "math.expr",
     "math.value",
-    "tuple.x3",
     "text.value",
     "evaluate.value",
     "function.xmin",
@@ -262,8 +291,8 @@ const EXPECTED_READS = [
     "clampFunction.samples",
     "wrapFunctionPeriodic.curve",
     "bestFitLine.x1",
-    "intersection.x",
-    "intersection.hide",
+    "intersection.list[0]",
+    "intersection.list[2]",
     "parabola.samples",
     "equilibriumPoint.stable",
     "endpoint.open",
@@ -272,6 +301,7 @@ const EXPECTED_READS = [
     "updateValue.hide",
     "triggerSet.hide",
     "_fractionInputComponent.expr",
+    "_matrixComponentInput.expr",
 ];
 
 beforeAll(async () => {
@@ -435,6 +465,48 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
             args: { x: 1, y: 1 },
         });
         expect([value("P", "x"), value("P", "y")]).toEqual([1, 1]);
+    });
+
+    it("a collapsible division opens and closes", async () => {
+        const bridge = await loadCellsDocument(
+            normalizeDocumentDast(
+                lezerToDast(`<aside name="a"><p>z</p></aside>
+<section name="s" collapsible><p>y</p></section>
+<section name="plain"><p>x</p></section>`),
+            ),
+        );
+        const props = (name: string) => {
+            const c = bridge.core.resolve_path(name);
+            const id = bridge._idByComponent.get(c)!;
+            return (bridge.flatDast().elements[id] as any).data;
+        };
+        expect(props("plain").props).toMatchObject({
+            collapsible: false,
+            open: true,
+        });
+        // An aside starts closed, a collapsible section open (ADR 0084).
+        for (const [name, component, startOpen] of [
+            ["a", "aside", false],
+            ["s", "section", true],
+        ] as const) {
+            expect(props(name).props).toMatchObject({
+                collapsible: true,
+                open: startOpen,
+            });
+            for (const [actionName, open] of [
+                ["revealSection", true],
+                ["closeSection", false],
+                ["revealSection", true],
+            ] as const) {
+                bridge.dispatch({
+                    component,
+                    actionName,
+                    componentIdx: props(name).id,
+                    args: {},
+                });
+                expect(props(name).props.open).toBe(open);
+            }
+        }
     });
 
     const golden = path.join(CELLS_CORE, "crates/cells-bench/golden");

@@ -17,18 +17,25 @@ inverses. `ARCHITECTURE.md` is the map, `CONTEXT.md` the vocabulary,
   hand-written and committed.
 
 Tags the core understands: `document`, `graph`, `point`, `number`,
-`numberInput`, `booleanInput`, `slider` (numeric mode), `math`, `evaluate`,
+`numberInput`, `booleanInput`, `slider` (numeric mode), `math`, `evaluate` (and a function macro `$$f(x)` in text, ADR 0075),
 `repeatForSequence`, `collect`, `line`, `lineSegment`, `circle`, `polygon`
-(and `triangle`), `pointList`, `numberList`, `mathList`, `textList` and
+(and `triangle`), `list` (settled at load as the typed list of its entry
+type, `docs/list-plan.md`), `pointList`, `numberList`, `mathList`, `textList` and
 `booleanList` (from text, references, element children and nested lists,
-literal `maxNumber` and `mergeMathLists`; each entry a row, ADR 0041), `p`, `setup`, `stickyGroup`, `mathInput`,
-`function`, `derivative`, `answer` (math, `type="text"` with a `textInput`,
-or a `choiceInput` of `choice`s), `conditionalContent` (`case`, `else`) and
-`feedback`, `select` (`option`), `selectFromSequence` (literal bounds, one
-pick), `hint`, `group` (and `label`), literal `text`, the sections
+literal `maxNumber`; a math one entry, D81; each entry a row, ADR 0041; a
+`pointList` extending one entry by an index, `extend="$l.points[$n]"`, a
+list of that point or of none, ADR 0074), `p`, `setup`, `stickyGroup`, `mathInput`,
+`function`, `derivative`, `answer` (math, `type="text"` or a lone `text` child,
+typed into a `textInput` child or one it makes, its content or awards
+compared as the current core compares texts, `caseInsensitiveMatch`, ADR 0067;
+or a `choiceInput` of `choice`s, `shuffleOrder` and `preserveLastChoice`), `conditionalContent` (`case`, `else`) and
+`feedback`, `select` (`option`, or pieces of text of its `type`), `selectFromSequence` (bounds that are
+constants, a literal `numToSelect`, `withReplacement` and `sort`; each pick a
+row, ADR 0041; a copy draws what its referent drew, ADR 0059; `type="letters"`
+and `type="math"` from literal parameters, ADR 0074), `hint`, `group`, `label` (its text a value `$P.label` reads, ADR 0075), literal `text`, the sections
 (`section`, `subsection`, `subsubsection`, `problem`, `exercise`, `example`),
-`functionIterates`, `repeat` (over a function's iterates), `clampNumber`,
-`polyline`, `triggerSet` and `updateValue`, the text and layout containers
+`functionIterates`, `repeat` (over a function's iterates, a list, a sequence or a sampler, or a literal list in `for` of its `type`, ADR 0074), `clampNumber`,
+`polyline` (a polygon that is not closed; a polyline or polygon whose `vertices` are a repeat's points, ADR 0075), `triggerSet` and `updateValue`, the text and layout containers
 `title`, `ref`, `ul`, `li`, `m`, `md`, `mrow`, `aside` (numbered with the
 sections), `sideBySide`,
 `stack`, `tabular`, `spreadsheet`, `row`, `cell` and `legend`, the text
@@ -39,28 +46,47 @@ and `tage`, the characters `ndash`, `mdash`, `nbsp`, `ellipsis`, `lq`, `rq`,
 `theorem`, `paragraphs`, `objectives`, `part`, `task`, `problems`,
 `exercises`, numbered with the sections) and the unnumbered `proof`, the
 blocks `solution`, `introduction`, `conclusion`, `statement`, `figure` (with
-`caption`) and `footnote`, numbered through the document (ADR 0044), the
+`caption`) and `footnote`, numbered through the document (ADR 0044),
+`page` (both numbering sequences pass through it, ADR 0058), `cascade`
+(its steps revealed as the ones before are complete, each gated by its
+place; `revealAll`, `hideFutureSections`) and `cascadeMessage` (ADR 0062),
+the
 numeric operators
 `abs`, `sign`, `floor`, `ceil`, `round`, `setSmallToZero`,
 `wrapNumberPeriodic`, `sum`, `product`, `mean`, `median`, `variance`,
 `standardDeviation`, `count`, `min`, `max`, `mod`, `gcd`, `lcm` (operands
-from text, references and element children, one per entry of a list) and the boolean ones `and`, `or`, `xor`, `iff`,
+from text, references and element children, one per entry of a list),
+`summaryStatistics` (its twelve statistics of the finite values among its
+operands, a literal `statisticsToDisplay`, ADR 0067) and the boolean ones `and`, `or`, `xor`, `iff`,
 `implies`, `not`, `isInteger`, `isNumber` and `isBetween`, the shapes
 `ray`, `vector`, `rectangle`, `regularPolygon` (a literal number of
 vertices) and `angle` (by points or a measure), the formatted values
 `integer`, `intComma` (a number, English grouping) and `pluralize` (one
 literal word, or a number and a word), the layout containers `table`
-(numbered with the figures), `sbsGroup`, `asList`, `latex`, `xLabel` and `yLabel` (not
+(numbered with the figures), `sbsGroup`, `col` (a tabular's column; the layout attributes are presentation, ADR 0089), `asList`, `latex`, `xLabel` and `yLabel` (not
 drawn) and the PreTeXt wrappers `pretext`, `article` and `book`, the list
 operators `cumulativeSum`, `cumulativeProduct`, `cumulativeMin`,
-`cumulativeMax` and `differences`, the index operators `argMin`, `argMax`,
+`cumulativeMax` and `differences` (expressions over math, per element, ADR 0075), the index operators `argMin`, `argMax`,
 `indexOf` and `searchSorted` (one target), `sort` and `shuffle` (of
-numbers), `sequence` (numbers, literal parameters), and
+numbers, texts, maths, booleans, points and vectors; `sortByComponent`, `sortVectorsBy`, `sortByProp`),
+`sortIndices` (the positions `sort` puts its operands in), the count
+operators `tally` (declared `categories`) and `binCounts` (`bins`,
+`closed`; ADR 0078), `image` and `video` (outside a graph: their
+`size`, `width`, `horizontalAlign` and `displayMode`, settled when
+compiled, ADR 0078), `sequence` (numbers; a parameter that is a reference or math makes
+its count structural, ADR 0041; `type="letters"`, its excludes possibly
+references, and `type="math"` from literal parameters, ADR 0074), and
 `selectRandomNumbers`, `sampleRandomNumbers` (`uniform`, `discreteUniform`,
-`gaussian`), `selectPrimeNumbers` and `samplePrimeNumbers`, drawn at load
-from the document seed, and the function operators `clampFunction` and
+`gaussian`; the distribution's `mean`, `variance` and `standardDeviation`),
+`selectPrimeNumbers`, `samplePrimeNumbers` and
+`sampleMultivariateRandomNumber` (`hypergeometric`, one number per category,
+ADR 0067), drawn at load
+from the document seed (a copy draws what its referent drew, ADR 0059), and the function operators `clampFunction` and
 `wrapFunctionPeriodic` (literal or numeric bounds), and the derived
-geometry `bestFitLine` (data from points or a list of points), `intersection`
+geometry `bestFitLine` (data from points or a list of points), `attractTo`,
+`attractToGrid`, `constrainToGraph` and `constrainToInterior` among a point's
+constraints (references to shapes; several constraints apply in order, ADR
+0080), `intersection`
 (of two lines or line segments), `parabola` (through 0 to 3 points, or a
 vertex and at most one), `equilibriumPoint`, `equilibriumLine` and
 `endpoint`, `callAction` (a button calling another component's
@@ -72,10 +98,43 @@ follow-up tick (ADR 0042). The input `fractionInput` (its numerator and denomina
 prefill each; no bound value). A function's `domain` (one interval) and
 `variables` (one), `piecewiseFunction` (of `function` children), `curve`
 (a function's graph, a parametric curve, or a spline through points with
-`bezierControls` and `controlVectors`) and `equilibriumCurve` (ADR 0049).
+`bezierControls` and `controlVectors`; a literal `flipFunction` draws a
+function's graph `x = f(y)`, ADR 0092) and `equilibriumCurve` (ADR 0049).
+`slopeField` and `vectorField` (a function by reference or an expression in
+`variables`, `x y` by default; the lattice; ADR 0092).
+Styles, settled at load into a table per scope (the document, each
+section; ADR 0084): `styleDefinition` (literal values, in a scope, its
+`setup` or a `styleDefinitions` inside it) and `stylePalette` (a built-in
+palette, cycled through by an out-of-range style number); a component's
+`styleNumber` (its own, a referent's or its parent's) and its style with
+its marker, line and fill override attributes over it; the contrast
+diagnostics. A division's heading colors (and their contrast diagnostics),
+`collapsible` and open state (`startOpen`, `revealSection`). Where a list
+item's number lines up (`li`, an untitled list-item section, and the
+wrappers, answers and panels that forward the lead). A `graph`'s `xScale`
+and `yScale` (a request keeps the midpoint), `identicalAxisScales` with or
+without an `aspectRatio`, and its parent graph's ranges when nested.
+Values with entries inside a math (ADR 0041, decision 8): `interval`,
+`intervalList`, `matrix` (of its `<row>`s or `<column>`s, or one
+entry; a literal size, ADR 0055; `$A[i][j]` its entry, written back
+through; a copy of a value by `extend`), `matrixInput` (a grid of boxes
+`numRows` by `numColumns`, rebuilt when the size changes and keeping what
+was typed by row and column; `prefill`, `defaultEntry`, the size controls'
+`updateNumRows` and `updateNumColumns`; bound by `bindValueTo` to a value,
+a `<matrix>`'s entries written back; an answer's input; ADR 0045, ADR
+0060), and `subsetOfReals` (intervals, points, set operations,
+inequalities and memberships in its `variable`, merged, written as
+intervals or, with a literal `displayMode`, as inequalities); a
+`mathInput` bound to one, or to a math list's entry, writes an
+expression there.
 A `<math>` tuple of three or more entries is a tuple
 (`$t[2]`); a function of several variables or with a tuple value is only
-iterated. `fixtures/sir.doenet` is a document using most of these.
+iterated. A document loaded as a variant (`LoadOptions::variant`) has the
+variants its `variantControl` (`numVariants`, `variantNames`, `seeds`,
+`variantsToInclude`, `variantsToExclude`, `uniqueVariants`; also in a
+section) gives it, each naming a combination of its load-time choices
+where they can be counted; an `option`'s `selectForVariants` picks it for
+its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
 
 ## Running locally
 

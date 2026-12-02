@@ -19,7 +19,7 @@ component! {
     flags: [copyable],
     default_prop: numbers,
     props {
-        numComponents: by_planner { rendered },
+        numComponents: list_len { rendered },
     }
     list {
         names: [numbers, values],
@@ -38,6 +38,7 @@ component! {
         exclude: Scalars,
         numSamples: Literal(1.0),
     }
+    static_count: count,
     children: None,
     planner: Plan(plan),
 }
@@ -47,13 +48,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let n = draw_count("numSamples", attrs.numSamples)?;
     let range = (attrs.from, attrs.to, attrs.exclude);
-    let mut wiring = plan_primes(ctx, n, range, true, Order::Unsorted)?;
-    wiring.set_public(Props {
-        numComponents: Wire::constant(n as f64),
-    });
+    let on = DrawOn {
+        attrs: &[attr::from, attr::to, attr::exclude, attr::numSamples],
+        children: false,
+    };
+    let mut wiring = plan_primes(ctx, n, range, true, Order::Unsorted, Vec::new(), on)?;
+    wiring.set_planned(Planned {});
     Ok(wiring)
 }
 
 #[cfg(test)]
 #[path = "sample_prime_numbers.spec.rs"]
 mod spec;
+
+/// How many numbers its record draws (`numSamples`): a reference to it among
+/// a list's children contributes as many (ADR 0041).
+fn count(record: &Record) -> Option<usize> {
+    draw_count("numSamples", Attrs::of(record).numSamples).ok()
+}

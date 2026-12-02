@@ -141,11 +141,17 @@ impl Document {
         fired: &[(CompIdx, Event)],
     ) -> TickOutcome {
         if self.pressed.is_empty() {
-            return self.tick(requests, groups, checked);
+            let mut out = self.tick(requests, groups, checked);
+            // The copies the tick showed are made first (ADR 0056).
+            self.make_shown_copies(&mut out);
+            return out;
         }
         let before = self.conditions();
         let fired = self.keyed(fired);
         let mut out = self.tick(requests, groups, checked);
+        // The copies the tick showed are made before any button it pressed
+        // (ADR 0056), so a button reads the copies it revealed.
+        self.make_shown_copies(&mut out);
         let mut queue: VecDeque<Key> = self.follow_ups(&before, &fired).into();
         while let Some(key) = queue.pop_front() {
             if out.follow_ups == MAX_FOLLOW_UPS {
@@ -160,7 +166,8 @@ impl Document {
                 continue;
             };
             let acted = self.keyed(&acted.into_inner());
-            let tick = self.tick(&requests, &[], false);
+            let mut tick = self.tick(&requests, &[], false);
+            self.make_shown_copies(&mut tick);
             out.follow_ups += 1;
             fold(&mut out, tick);
             queue.extend(self.follow_ups(&before, &acted));
@@ -290,6 +297,26 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
     let seen: HashSet<_> = out.changed.iter().copied().collect();
     out.changed
         .extend(tick.changed.into_iter().filter(|c| !seen.contains(c)));
+}
+
+/// Click targets (ADR 0092): what a renderer shows as clickable.
+impl Document {
+    /// Whether a click on `comp` presses something: a component the
+    /// document presses (ADR 0042) waits on a click of it, through an
+    /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
+    /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
+    /// core's `clickTarget` says.
+    pub fn click_target(&self, comp: CompIdx) -> bool {
+        let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+        self.components.links.iter().any(|&(c, attr, named)| {
+            named == comp
+                && pressed.contains(&c)
+                && matches!(
+                    self.component_type(c).def().attributes[attr as usize].kind,
+                    AttrKind::After(Event::Click)
+                )
+        })
+    }
 }
 
 impl Built {

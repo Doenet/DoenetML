@@ -33,10 +33,23 @@
 //! | `Reduce{op, n}`          | n inputs → one value: a sum, a        | none: an operator component's result is not set by a request, as in  | none              |
 //! |                          | statistic or a connective             | the current core                                                     |                   |
 //! | `Wrap`                   | (x, lo, hi) → x wrapped into [lo, hi) | projection: the requested value wrapped, written to x                | x                 |
-//! | `Pair{by}`               | (P, Q) → (A, B), by [`PairBy`]        | each coordinate apart: a point and an offset keep the offset unless  | P, Q              |
-//! |                          |                                       | the far point is asked; a midpoint and an offset move both ends      |                   |
+//! | `Pair{by, dim}`          | (P, Q) → (A, B), by [`PairBy`]        | each coordinate apart: a point and an offset keep the offset unless  | P, Q              |
+//! |                          |                                       | the far point is asked; a midpoint and an offset move both ends; two |                   |
+//! |                          |                                       | points (`Mirror`, `Points`) are written as one point group           |                   |
 //! | `Extent`                 | (a, b) → the distance from a to b     | both ends about their midpoint, the order kept, a negative size 0    | a, b              |
+//! | `Span`                   | (lo, hi) → hi − lo                    | both ends about their midpoint; refused for a size not finite and    | lo, hi            |
+//! |                          |                                       | positive                                                             |                   |
 //! | `AngleAt{reflex}`        | (P1, V, P3) → the angle at V          | none: an angle through points is not set by a request                | none              |
+//! | `Attract`                | (P, Q, t) → Q when P is within t of   | projection: the requested point written to P, attracted when read    | P                 |
+//! |                          | it, else P                            |                                                                      |                   |
+//! | `SegmentPolar`           | (P, m, L, t) → the two ends: P at t   | an end alone translates; the second end sets m and L from the ends,  | P, m, L           |
+//! |                          | along them, L·dir(m) apart            | P the point at t                                                     |                   |
+//! | `SegmentMirror`          | (A, M, t) → A and the end that puts M | each end asked moves, the other held: A the first, M the point at t  | A, M              |
+//! |                          | at t along them                       |                                                                      |                   |
+//! | `SegmentMeasures`        | (P1, P2) → the slope and length       | slope: turn about the midpoint, the length kept; length: scale about | P1, P2            |
+//! |                          |                                       | the midpoint                                                         |                   |
+//! | `Turn`                   | (P1, V, a) → V + the unit ray toward  | none: an angle's third point follows its measure                     | none              |
+//! |                          | P1 turned by a                        |                                                                      |                   |
 //! | `RegularPolygon{n, by}`  | (P, Q) → the n vertices about a       | one vertex: turn and scale about the center; several: the center     | P, Q              |
 //! |                          | center, by [`RegularBy`]              | moves to their mean, the first sets the turn and size                |                   |
 //! | `Scan{op, n}`            | n inputs → running sums, products,    | none: an operator component's result is not set by a request         | none              |
@@ -46,10 +59,14 @@
 //! |                          | the draw permutes them to             |                                                                      |                   |
 //! | `Draws{dist, n, m}`      | (draw, parameters, m excludes) → n    | none: what the seed chose does not move (ADR 0037)                   | none              |
 //! |                          | values of a distribution              |                                                                      |                   |
+//! | `Moments{dist, m}`       | (parameters, m excludes) → the mean,  | none: a distribution's moments are not set by a request              | none              |
+//! |                          | variance and standard deviation; a    |                                                                      |                   |
+//! |                          | multivariate one's m means, m         |                                                                      |                   |
+//! |                          | variances                             |                                                                      |                   |
 //! | `BestFitLine{n}`         | n points → (a, b, c) of the           | none: a fit is not set by a request                                  | none              |
 //! |                          | least-squares line ax + by + c = 0    |                                                                      |                   |
-//! | `IntersectLines{..}`     | (P1, P2, P3, P4) → where line P1P2    | none: an intersection is not set by a request                        | none              |
-//! |                          | crosses P3P4, and whether none does   |                                                                      |                   |
+//! | `Intersect{a, b}`        | two figures → where they meet, a      | none: an intersection is not set by a request                        | none              |
+//! |                          | capped list of points, and how many   |                                                                      |                   |
 //! | `Parabola{n, vertex}`    | (a, vertex, n points) → (a, b, c) and | a vertex asked for keeps a; the vertex to the vertex asked for, each | a, the vertex,    |
 //! |                          | the vertex of the parabola through    | point vertically onto the parabola asked for (sideways with the      | the points (or a, |
 //! |                          | them (or (a, b, c) → the same)        | vertex), a when asked (or a, b, c themselves)                        | b, c)             |
@@ -59,6 +76,17 @@
 //! |                          | to the domain                         |                                                                      |                   |
 //! | `DomainHull{n}`          | n domains → the least interval        | none: a piecewise function's domain is not set by a request          | none              |
 //! |                          | holding them                          |                                                                      |                   |
+//! | `SequenceParams{given}`  | the given of (from, to, step, length) | none: a structural sequence's shape is not set by a request          | none              |
+//! |                          | → (from, step, length)                |                                                                      |                   |
+//! | `SequenceCount{m}`       | (from, step, length, m excludes) →    | none                                                                 | none              |
+//! |                          | how many values are not excluded      |                                                                      |                   |
+//! | `SequenceEntry{m}`       | (k, from, step, length, m excludes) → | none                                                                 | none              |
+//! |                          | the k-th value not excluded           |                                                                      |                   |
+//! | `BinCounts{e, v, right}` | (e cut points, v values) → how many   | none: a count is not set by a request                                | none              |
+//! |                          | values fall in each bin between them  |                                                                      |                   |
+//! | `Constrain{n_in}`        | (P, a constraint program) → P with    | projection: the requested point constrained, written to P            | P                 |
+//! |                          | each constraint applied in order, and |                                                                      |                   |
+//! |                          | whether any applied (ADR 0080)        |                                                                      |                   |
 //!
 //! Inverses that move several points at once hand them to the request
 //! engine as one *point group* ([`Produced::group`]).
@@ -123,6 +151,9 @@ pub enum PairBy {
     /// `A = P - Q/2`, `B = P + Q/2`: the midpoint and the offset. A
     /// request on one end keeps the other.
     Center,
+    /// `A = P`, `B = Q`: two given points (a rectangle's opposite
+    /// corners), which a request moves as one point group.
+    Points,
 }
 
 /// Which of the two angles at a vertex a [`VecOp::AngleAt`] gives, as
@@ -270,14 +301,22 @@ pub enum VecOp {
     Wrap,
     /// Inputs (px, py, qx, qy); outputs (ax, ay, bx, by): two points made
     /// from a point and an offset or a midpoint, as `by` says. A ray's or
-    /// a vector's two points, a rectangle's opposite corners.
+    /// a vector's two points, a rectangle's opposite corners. With `dim`
+    /// 1, one coordinate of them: inputs (p, q), outputs (a, b), so that
+    /// a rectangle's height may read its width (`height="$R.width"`).
     Pair {
         /// How the outputs follow from the inputs.
         by: PairBy,
+        /// How many coordinates each point has: 2, or 1 for one axis.
+        dim: u8,
     },
     /// Inputs (a, b); output the distance from `a` to `b`: a rectangle's
     /// width or height. A request moves both ends about their midpoint.
     Extent,
+    /// Inputs (lo, hi); output `hi - lo`: a graph's `xScale`. A request
+    /// moves both ends about their midpoint, and is refused for a size
+    /// that is not finite and positive (ADR 0084).
+    Span,
     /// Inputs (x1, y1, x, y, x3, y3); output the angle at (x, y) from the
     /// ray through the first point to the ray through the third, in
     /// radians, NaN when a coordinate is not finite. No inverse.
@@ -285,6 +324,35 @@ pub enum VecOp {
         /// Which of the two angles.
         reflex: Reflex,
     },
+    /// Inputs (x, y, qx, qy, t); outputs `(qx, qy)` when `(x, y)` is within
+    /// `t` of it, else `(x, y)`: a point attracted to what `Q` projects it
+    /// onto. A request writes `(x, y)`, and the point is attracted again
+    /// where it lands.
+    Attract,
+    /// Inputs (px, py, m, L, t); outputs a segment's two ends, `P - t L
+    /// dir(m)` and `P + (1 - t) L dir(m)`: `P` the point at `t` along it
+    /// (an end, or a midpoint), `m` its slope and `L` its signed length
+    /// (`dir(m)` points right, up or down when vertical). A request on the
+    /// first end alone translates it; one on the second writes the slope
+    /// and signed length the asked ends have, and `P` where it sits on
+    /// them, as the current core's `<lineSegment slope length>` does.
+    SegmentPolar,
+    /// Inputs (ax, ay, mx, my, t); outputs a segment's two ends, `A` and
+    /// `A + (M - A) / t`, so `M` is the point at `t` along it, as the
+    /// current core's `<lineSegment endpoints midpoint>` makes it. A
+    /// request moves the ends asked and holds the other: `A` the first,
+    /// `M` where the point at `t` is.
+    SegmentMirror,
+    /// Inputs (x1, y1, x2, y2); outputs the segment's slope and length. A
+    /// request on the slope turns it about its midpoint, its length kept
+    /// and its direction the nearer of the two; one on the length scales it
+    /// about its midpoint, as the current core inverts them.
+    SegmentMeasures,
+    /// Inputs (x1, y1, x, y, a); outputs the point a unit from (x, y) on
+    /// the ray through the first point turned counterclockwise by `a`
+    /// radians, NaN when an input is not finite: an angle's third point
+    /// from its first point, its vertex and its measure. No inverse.
+    Turn,
     /// Inputs (px, py, qx, qy); outputs the `n` vertices of a regular
     /// polygon, counterclockwise from its first vertex `V` about its
     /// center `C`, which follow from the inputs as `by` says.
@@ -332,6 +400,20 @@ pub enum VecOp {
         /// How many excluded values follow the parameters.
         n_exclude: u8,
     },
+    /// The mean, variance and standard deviation of a distribution
+    /// ([`Dist`]), a whole distribution's as the current core's samplers
+    /// report them: inputs its parameters ([`Dist::n_params`]) and
+    /// `n_exclude` excluded values. NaN where the parameters describe no
+    /// distribution, and for primes. A
+    /// [`Dist::MultivariateHypergeometric`]'s (its excludes the categories'
+    /// sizes) is each category's mean, then each one's variance (ADR 0086).
+    /// No inverse.
+    Moments {
+        /// The distribution.
+        dist: Dist,
+        /// How many excluded values follow the parameters.
+        n_exclude: u8,
+    },
     /// Inputs 2n point coordinates; outputs (a, b, c) of the least-squares
     /// line `a x + b y + c = 0` through the points whose coordinates are
     /// finite, as `y = m x + k`: (m, -1, k). Points all at one x give the
@@ -341,16 +423,20 @@ pub enum VecOp {
         /// How many points.
         n: u8,
     },
-    /// Inputs (x1, y1, x2, y2, x3, y3, x4, y4): the line through the first
-    /// two points and the one through the last two. Outputs (x, y, none):
-    /// where they cross and 0, or NaN, NaN and 1 when they are parallel,
-    /// the same, not finite, or a segment among them misses the crossing.
-    /// No inverse: an intersection is not set by a request.
-    IntersectLines {
-        /// Whether the first line is the segment between its points.
-        segment1: bool,
-        /// Whether the second is.
-        segment2: bool,
+    /// Where two figures meet (`<intersection>`), as a capped list (ADR
+    /// 0041, decision 2): inputs are `a`'s cells then `b`'s
+    /// ([`Figure::n_in`]); outputs are [`Figure::cap`] points' coordinates,
+    /// those past the points found the missing value, then how many were
+    /// found. As the current core finds them: lines and segments cross
+    /// once at most, a circle meets a line or a circle twice, and a
+    /// polygon or polyline meets as each of its edges does, a point found
+    /// twice kept once. No inverse: an intersection is not set by a
+    /// request.
+    Intersect {
+        /// The first figure.
+        a: Figure,
+        /// The second.
+        b: Figure,
     },
     /// The coefficients (a, b, c) of the parabola `y = a x² + b x + c` and
     /// its vertex (x, y), through `through` points (0 to 3), with its
@@ -386,6 +472,114 @@ pub enum VecOp {
         /// How many domains.
         n: u8,
     },
+    /// A structural `<sequence>`'s parameters (ADR 0041): inputs the ones
+    /// `given` has a bit for of `from`, `to`, `step` and `length` (bits 0
+    /// to 3), in that order; outputs `from`, `step` and `length` as the
+    /// current core's `calculateSequenceParameters` gives them from
+    /// whichever are given ([`sequence_parameters`]), a length of 0 when
+    /// one is no number. No inverse.
+    SequenceParams {
+        /// Which of the four are given, a bit each.
+        given: u8,
+    },
+    /// Inputs `from`, `step`, `length` and `n_exclude` values to leave out;
+    /// output how many of `from, from + step, ...` (`length` of them) are
+    /// left ([`sequence_values`]), at most [`MAX_SEQUENCE`]: a structural
+    /// sequence's count. A missing exclude leaves nothing out. No inverse.
+    SequenceCount {
+        /// How many excluded values follow `length`.
+        n_exclude: u8,
+    },
+    /// Inputs `k`, `from`, `step`, `length` and `n_exclude` values to leave
+    /// out; output the `k`-th (from 1) value left, the missing value past
+    /// the count: entry `k` of a structural sequence. No inverse.
+    SequenceEntry {
+        /// How many excluded values follow `length`.
+        n_exclude: u8,
+    },
+    /// Inputs `edges` cut points then `values` values; outputs how many
+    /// of the values fall in each of the `edges - 1` bins between them
+    /// (`<binCounts>`, ADR 0078), as the current core's
+    /// `countValuesInBins` counts: a bin `[a, b)`, its last closed, or
+    /// `(a, b]` when `right`, its first closed; a value that is no number
+    /// in none. Cut points that do not ascend (one below the one before
+    /// it, or no number) describe no bins: every output the missing
+    /// value. No inverse: a count is not set by a request.
+    BinCounts {
+        /// How many cut points.
+        edges: u8,
+        /// How many values.
+        values: u8,
+        /// Whether a bin holds its upper cut point instead of its lower.
+        right: bool,
+    },
+    /// A point's constraints (ADR 0080): inputs the point's coordinates as
+    /// asked, then a constraint program (`program/constrain.rs`), its
+    /// codes constant inputs; outputs the point with each constraint
+    /// applied in order, and 1 when any applied, else 0. A request writes
+    /// the requested point constrained to the first two inputs.
+    Constrain {
+        /// How many inputs: 2 and the program's.
+        n_in: u8,
+    },
+}
+
+/// The most numbers a structural sequence counts (ADR 0041): its count is
+/// a repeat's, one scope per number.
+pub const MAX_SEQUENCE: usize = 1000;
+
+/// From, step and length of a sequence of numbers, as the current core's
+/// `calculateSequenceParameters` gives them from whichever of `from`,
+/// `to`, `step` and `length` are given (`from` 1, `step` 1 and `length` 10
+/// by default; `to` and `length` give the step); None when all four are.
+pub fn sequence_parameters(
+    from: Option<f64>,
+    to: Option<f64>,
+    step: Option<f64>,
+    length: Option<f64>,
+) -> Option<(f64, f64, f64)> {
+    // The count of a run from `a` to `b` by `s`, rounded as the current
+    // core rounds it.
+    let count = |a: f64, b: f64, s: f64| (((b - a) / s + 1.0) * (1.0 + 1e-14)).floor();
+    Some(match (from, to) {
+        (None, None) => (1.0, step.unwrap_or(1.0), length.unwrap_or(10.0)),
+        (None, Some(to)) => {
+            let step = step.unwrap_or(1.0);
+            let length = length.unwrap_or_else(|| count(1.0, to, step));
+            (to - step * (length - 1.0), step, length)
+        }
+        (Some(from), None) => (from, step.unwrap_or(1.0), length.unwrap_or(10.0)),
+        (Some(from), Some(to)) => match (step, length) {
+            (None, None) => (from, 1.0, count(from, to, 1.0)),
+            (None, Some(length)) => (from, (to - from) / (length - 1.0), length),
+            (Some(step), None) => (from, step, count(from, to, step)),
+            (Some(_), Some(_)) => return None,
+        },
+    })
+}
+
+/// The numbers `from, from + step, ...`, `length` of them, less those
+/// `exclude` holds (within a relative 1e-10), in order: a length that is
+/// no whole number, or below 0, is none, as the current core warns and
+/// takes.
+pub fn sequence_values(
+    from: f64,
+    step: f64,
+    length: f64,
+    exclude: &[f64],
+) -> impl Iterator<Item = f64> + '_ {
+    let length = if length.is_finite() && length >= 0.0 && length.fract() == 0.0 {
+        length as usize
+    } else {
+        0
+    };
+    (0..length)
+        .map(move |k| if k == 0 { from } else { from + step * k as f64 })
+        .filter(move |v| {
+            !exclude
+                .iter()
+                .any(|x| (x - v).abs() <= 1e-10 * v.abs().max(1.0))
+        })
 }
 
 /// What a [`VecOp::Scan`] computes over the prefixes of its inputs, as the
@@ -431,6 +625,8 @@ pub enum Dist {
         replace: bool,
         /// The order of the values drawn.
         order: Order,
+        /// What the values drawn together avoid.
+        avoid: Avoid,
     },
     /// (from, to): a prime from `from` to `to` less the excludes; without
     /// replacement, no prime twice.
@@ -439,6 +635,49 @@ pub enum Dist {
         replace: bool,
         /// The order of the values drawn.
         order: Order,
+        /// What the values drawn together avoid.
+        avoid: Avoid,
+    },
+    /// (numDraws): how many of each category `numDraws` items drawn
+    /// without replacement take from a population of the categories'
+    /// sizes, the inputs after it (one value per category, a
+    /// `<sampleMultivariateRandomNumber type="hypergeometric">`'s; ADR
+    /// 0067). No value where the sizes are not whole numbers from 0, or
+    /// `numDraws` not one from 0 to their total.
+    MultivariateHypergeometric,
+    /// (logMean, logStandardDeviation): the exponential of a normal value
+    /// (ADR 0079).
+    LogNormal,
+    /// (`k` means, `k` standard deviations, `k` weights): a normal value
+    /// of the component a draw picks in proportion to its weight (ADR
+    /// 0079).
+    NormalMixture {
+        /// How many components.
+        k: u8,
+    },
+    /// (numTotal, numSuccesses, numDraws): the successes among `numDraws`
+    /// items drawn without replacement (ADR 0079).
+    Hypergeometric,
+    /// (numTrials, probability): the trials that succeed (ADR 0079).
+    Binomial,
+    /// (mean): a Poisson value (ADR 0079).
+    Poisson,
+}
+
+/// What the values a [`Dist::Sequence`] or [`Dist::Primes`] draws
+/// together avoid (ADR 0079): the current core draws again, up to 200
+/// times, until they avoid it, and gives no value when they never do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Avoid {
+    /// Nothing: the values as drawn.
+    Nothing,
+    /// A common factor: their greatest common divisor is 1 (`coprime`).
+    Factor,
+    /// `m` combinations, each as many inputs as values drawn after the
+    /// excludes, an entry NaN matching any value (`excludeCombinations`).
+    Combinations {
+        /// How many combinations.
+        m: u8,
     },
 }
 
@@ -446,9 +685,64 @@ impl Dist {
     /// How many parameters it reads after the draw.
     pub const fn n_params(self) -> usize {
         match self {
-            Dist::Uniform | Dist::Gaussian | Dist::Primes { .. } => 2,
-            Dist::Sequence { .. } => 3,
+            Dist::MultivariateHypergeometric | Dist::Poisson => 1,
+            Dist::Uniform
+            | Dist::Gaussian
+            | Dist::Primes { .. }
+            | Dist::LogNormal
+            | Dist::Binomial => 2,
+            Dist::Sequence { .. } | Dist::Hypergeometric => 3,
+            Dist::NormalMixture { k } => 3 * k as usize,
         }
+    }
+
+    /// How many inputs the combinations it avoids take, after the
+    /// excludes, for `n` values drawn.
+    pub const fn n_avoid(self, n: u8) -> usize {
+        match self {
+            Dist::Sequence {
+                avoid: Avoid::Combinations { m },
+                ..
+            }
+            | Dist::Primes {
+                avoid: Avoid::Combinations { m },
+                ..
+            } => m as usize * n as usize,
+            _ => 0,
+        }
+    }
+}
+
+/// The most items a [`Dist::MultivariateHypergeometric`] draws one at a
+/// time; more is no value, as the current core refuses a draw too large to
+/// make promptly.
+const MAX_HYPERGEOMETRIC_DRAWS: f64 = 1e7;
+
+/// How many of each category `draws` items drawn without replacement
+/// take from a population of the sizes in `sizes`, into `out` (one per
+/// category): the items drawn one at a time, the `t`-th by the `t`-th
+/// value of the draw's stream. NaN throughout where the parameters
+/// describe no such population.
+fn multivariate_hypergeometric(draw: f64, draws: f64, sizes: &[f64], out: &mut [f64]) {
+    if !multivariate_hypergeometric_valid(draws, sizes) {
+        out.fill(f64::NAN);
+        return;
+    }
+    let total: f64 = sizes.iter().sum();
+    let mut left: Vec<u64> = sizes.iter().map(|&v| v as u64).collect();
+    let mut remaining = total as u64;
+    out.fill(0.0);
+    for t in 0..draws as usize {
+        let mut k = (draw_stream(draw, t) * remaining as f64) as u64;
+        for (o, n) in out.iter_mut().zip(left.iter_mut()) {
+            if k < *n {
+                *o += 1.0;
+                *n -= 1;
+                break;
+            }
+            k -= *n;
+        }
+        remaining -= 1;
     }
 }
 
@@ -516,6 +810,160 @@ pub enum Reduction {
         /// Whether the inputs may be in any order.
         unsorted: bool,
     },
+    /// One of a `<summaryStatistics>`' statistics of its finite inputs,
+    /// passing over every other (a missing one, a NaN, an infinity) as
+    /// missing data, as the current core does.
+    Statistic(Statistic),
+    /// An answer's credit from its awards' (`numAwardsCredited`, ADR
+    /// 0077): the sum of the `k` greatest inputs, a NaN passed over, and 1
+    /// when the sum is within round-off of 1 or more, as the current
+    /// core's `creditAchievedIfSubmit`.
+    TopSum {
+        /// How many awards are credited.
+        k: u8,
+    },
+}
+
+/// How far below 1 an answer's summed credit still counts as 1: the
+/// current core's `CREDIT_ROUNDOFF_TOLERANCE`, so six awards of `1/6`
+/// give full credit.
+pub(crate) const CREDIT_ROUNDOFF: f64 = 1e-12;
+
+/// A statistic of a column of numbers ([`Reduction::Statistic`]), as the
+/// current core's `<summaryStatistics>` computes it: of the finite values
+/// only, each but `Count` with no value over none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Statistic {
+    /// The arithmetic mean.
+    Mean,
+    /// The sample standard deviation.
+    Stdev,
+    /// The sample variance (over one less than the count; 0 for one value).
+    Variance,
+    /// The standard error of the mean: the standard deviation over the
+    /// square root of the count.
+    Stderr,
+    /// How many values there are: 0 for none.
+    Count,
+    /// The least.
+    Minimum,
+    /// The 25th percentile, interpolated between the values around it.
+    Quartile1,
+    /// The middle value, or the midpoint of the two middle ones.
+    Median,
+    /// The 75th percentile, interpolated.
+    Quartile3,
+    /// The greatest.
+    Maximum,
+    /// The greatest less the least.
+    Range,
+    /// The sum, left to right.
+    Sum,
+}
+
+impl Statistic {
+    /// Every statistic, in the order the current core lists them.
+    pub const ALL: [Statistic; 12] = [
+        Statistic::Mean,
+        Statistic::Stdev,
+        Statistic::Variance,
+        Statistic::Stderr,
+        Statistic::Count,
+        Statistic::Minimum,
+        Statistic::Quartile1,
+        Statistic::Median,
+        Statistic::Quartile3,
+        Statistic::Maximum,
+        Statistic::Range,
+        Statistic::Sum,
+    ];
+
+    /// Its name, as `statisticsToDisplay` writes it (lower-cased).
+    pub const fn name(self) -> &'static str {
+        match self {
+            Statistic::Mean => "mean",
+            Statistic::Stdev => "stdev",
+            Statistic::Variance => "variance",
+            Statistic::Stderr => "stderr",
+            Statistic::Count => "count",
+            Statistic::Minimum => "minimum",
+            Statistic::Quartile1 => "quartile1",
+            Statistic::Median => "median",
+            Statistic::Quartile3 => "quartile3",
+            Statistic::Maximum => "maximum",
+            Statistic::Range => "range",
+            Statistic::Sum => "sum",
+        }
+    }
+
+    /// Its value over `inp`, of the finite inputs only.
+    pub fn eval(self, inp: &[f64]) -> f64 {
+        let mut xs: Vec<f64> = inp.iter().copied().filter(|v| v.is_finite()).collect();
+        let n = xs.len();
+        if self == Statistic::Count {
+            return n as f64;
+        }
+        if n == 0 {
+            return f64::NAN;
+        }
+        let sum = || xs.iter().fold(0.0, |a, &c| a + c);
+        let variance = |xs: &[f64]| {
+            if xs.len() == 1 {
+                return 0.0;
+            }
+            let mean = xs.iter().fold(0.0, |a, &c| a + c) / xs.len() as f64;
+            let squares = xs.iter().fold(0.0, |a, &c| a + (c - mean) * (c - mean));
+            squares / (xs.len() - 1) as f64
+        };
+        let least = |xs: &[f64]| xs.iter().copied().fold(f64::INFINITY, f64::min);
+        let most = |xs: &[f64]| xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        match self {
+            Statistic::Mean => sum() / n as f64,
+            Statistic::Sum => sum(),
+            Statistic::Variance => variance(&xs),
+            Statistic::Stdev => variance(&xs).sqrt(),
+            Statistic::Stderr => variance(&xs).sqrt() / (n as f64).sqrt(),
+            Statistic::Minimum => least(&xs),
+            Statistic::Maximum => most(&xs),
+            Statistic::Range => most(&xs) - least(&xs),
+            Statistic::Quartile1 | Statistic::Median | Statistic::Quartile3 => {
+                xs.sort_by(f64::total_cmp);
+                match self {
+                    Statistic::Quartile1 => quantile(&xs, 0.25),
+                    Statistic::Quartile3 => quantile(&xs, 0.75),
+                    _ => {
+                        let m = n / 2;
+                        if n % 2 == 1 {
+                            xs[m]
+                        } else {
+                            // Summed first, exact for a normal double;
+                            // halved apart only where the sum overflows.
+                            let s = xs[m - 1] + xs[m];
+                            if s.is_finite() {
+                                s / 2.0
+                            } else {
+                                xs[m - 1] / 2.0 + xs[m] / 2.0
+                            }
+                        }
+                    }
+                }
+            }
+            Statistic::Count => unreachable!("counted above"),
+        }
+    }
+}
+
+/// The `p` quantile of sorted `xs`, interpolated linearly between the two
+/// values around position `p (n - 1)`, as math.js's `quantileSeq` does.
+fn quantile(xs: &[f64], p: f64) -> f64 {
+    let index = p * (xs.len() - 1) as f64;
+    let frac = index.fract();
+    let k = index.floor() as usize;
+    if frac == 0.0 {
+        xs[k]
+    } else {
+        xs[k] * (1.0 - frac) + xs[k + 1] * frac
+    }
 }
 
 impl Reduction {
@@ -645,6 +1093,17 @@ impl Reduction {
                 }
                 index as f64
             }
+            Reduction::Statistic(stat) => stat.eval(inp),
+            Reduction::TopSum { k } => {
+                let mut v: Vec<f64> = inp.iter().copied().filter(|x| !x.is_nan()).collect();
+                v.sort_by(|a, b| b.total_cmp(a));
+                let sum: f64 = v.iter().take(usize::from(k)).sum();
+                if sum > 1.0 - CREDIT_ROUNDOFF {
+                    1.0
+                } else {
+                    sum
+                }
+            }
             Reduction::Between => match *inp {
                 [x, l1, l2, strict] => {
                     let strict = strict != 0.0 && !strict.is_nan();
@@ -746,8 +1205,41 @@ pub fn sequence_index(from: f64, step: f64, count: f64, x: f64) -> Option<u64> {
     ((k - r).abs() <= 1e-10 * r.abs().max(1.0) && r >= 0.0 && r < count).then_some(r as u64)
 }
 
+/// A draw that names its picks rather than drawing them: what a
+/// document's variant decides (ADR 0085). `digits`, each below `base`, are
+/// the picks in order (a selection's positions in its sequence, from 0; a
+/// shuffle's order, from 0); the draw is below 0, `-(1 + digits in base
+/// `base`, least first)`, which no draw in `[0, 1)` is.
+pub(crate) fn forced_draw(digits: &[u64], base: u64) -> f64 {
+    let base = base.max(1);
+    let code = digits
+        .iter()
+        .rev()
+        .fold(0u64, |a, &d| a.saturating_mul(base).saturating_add(d));
+    -(1.0 + code as f64)
+}
+
+/// The `n` picks a [`forced_draw`] names, each below `base`; None for a
+/// draw in `[0, 1)`.
+fn forced_picks(draw: f64, n: usize, base: u64) -> Option<Vec<u64>> {
+    if draw.is_nan() || draw >= 0.0 || base == 0 {
+        return None;
+    }
+    let mut code = (-draw - 1.0) as u64;
+    Some(
+        (0..n)
+            .map(|_| {
+                let d = code % base;
+                code /= base;
+                d
+            })
+            .collect(),
+    )
+}
+
 /// The value a draw in `[0, 1)` picks from `from, from + step, ..., to`
-/// less `excludes`; NaN when there is none.
+/// less `excludes`; NaN when there is none. A forced draw names the
+/// position it picks.
 fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> f64 {
     if step == 0.0 || [draw, from, step, to].iter().any(|v| !v.is_finite()) {
         return f64::NAN;
@@ -755,6 +1247,9 @@ fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> 
     let count = sequence_count(from, step, to);
     if count < 1.0 {
         return f64::NAN;
+    }
+    if let Some(k) = forced_picks(draw, 1, count as u64) {
+        return from + step * k[0] as f64;
     }
     let mut out: Vec<u64> = excludes
         .iter()
@@ -807,6 +1302,9 @@ fn pick_positions(
     replace: bool,
 ) -> Option<Vec<u64>> {
     let left = count.checked_sub(excluded.len() as u64)?;
+    if let Some(picks) = forced_picks(draw, n, count) {
+        return Some(picks);
+    }
     let mut blocked = excluded.to_vec();
     let mut picks = Vec::with_capacity(n);
     for i in 0..n {
@@ -884,7 +1382,7 @@ pub fn primes_between(from: f64, to: f64) -> Option<Vec<u64>> {
 
 /// The standard normal quantile of `p` in `(0, 1)` (Acklam's rational
 /// approximation, with one step of Halley's method).
-fn normal_quantile(p: f64) -> f64 {
+pub(super) fn normal_quantile(p: f64) -> f64 {
     const A: [f64; 6] = [
         -3.969_683_028_665_376e1,
         2.209_460_984_245_205e2,
@@ -994,12 +1492,47 @@ fn scan(op: Scan, inp: &[f64], out: &mut [f64]) {
     }
 }
 
+/// How many of `values` fall in each bin between the cut points `cuts`,
+/// into `out` (one per bin), as the current core's `countValuesInBins`
+/// (`utils/binning.ts`) counts: a bin `[a, b)`, the last closed at its
+/// upper cut point, or `(a, b]` when `right`, the first closed at its
+/// lower one; a value that is no number (NaN, the missing value) in no
+/// bin. Cut points that do not ascend, one below the one before it or no
+/// number, describe no bins: every count the missing value.
+fn bin_counts(cuts: &[f64], values: &[f64], right: bool, out: &mut [f64]) {
+    if cuts.iter().any(|c| c.is_nan()) || !cuts.windows(2).all(|w| w[1] >= w[0]) {
+        out.fill(crate::program::MISSING);
+        return;
+    }
+    let mut sorted: Vec<f64> = values.iter().copied().filter(|v| !v.is_nan()).collect();
+    sorted.sort_by(f64::total_cmp);
+    let below = |x: f64| sorted.partition_point(|&v| v < x);
+    let at_most = |x: f64| sorted.partition_point(|&v| v <= x);
+    let last = out.len().saturating_sub(1);
+    for (k, o) in out.iter_mut().enumerate() {
+        let (lo, hi) = (cuts[k], cuts[k + 1]);
+        let (from, to) = if right {
+            (if k == 0 { below(lo) } else { at_most(lo) }, at_most(hi))
+        } else {
+            (below(lo), if k == last { at_most(hi) } else { below(hi) })
+        };
+        *o = to.saturating_sub(from) as f64;
+    }
+}
+
 /// `values` permuted by the stream `draw` seeds (Fisher and Yates), into
 /// `out`.
 fn shuffle(draw: f64, values: &[f64], out: &mut [f64]) {
     out.copy_from_slice(values);
     if !draw.is_finite() {
         out.fill(f64::NAN);
+        return;
+    }
+    // The order a document's variant names (ADR 0085).
+    if let Some(order) = forced_picks(draw, values.len(), values.len() as u64) {
+        for (o, &k) in out.iter_mut().zip(&order) {
+            *o = values[k as usize];
+        }
         return;
     }
     for i in (1..out.len()).rev() {
@@ -1010,13 +1543,18 @@ fn shuffle(draw: f64, values: &[f64], out: &mut [f64]) {
 
 /// What a [`VecOp::Draws`] gives, into `out`: one value per output, every
 /// one NaN when the distribution cannot give them.
-fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], out: &mut [f64]) {
+fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64], out: &mut [f64]) {
     let n = out.len();
+    // A normal mixture's parameters are checked as its own; a missing
+    // hypergeometric parameter is no value, as any other's.
     if !draw.is_finite() || params.iter().any(|v| !v.is_finite()) {
         out.fill(f64::NAN);
         return;
     }
     match dist {
+        Dist::MultivariateHypergeometric => {
+            multivariate_hypergeometric(draw, params[0], excludes, out);
+        }
         Dist::Uniform => {
             let (from, to) = (params[0], params[1]);
             for (i, o) in out.iter_mut().enumerate() {
@@ -1025,6 +1563,10 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], out: &mut [f64
         }
         Dist::Gaussian => {
             let (mean, sd) = (params[0], params[1]);
+            if sd < 0.0 {
+                out.fill(f64::NAN);
+                return;
+            }
             let scale = (1u64 << 53) as f64;
             for (i, o) in out.iter_mut().enumerate() {
                 // Off 0, which has no quantile.
@@ -1032,59 +1574,243 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], out: &mut [f64
                 *o = mean + sd * normal_quantile(u);
             }
         }
-        Dist::Sequence { replace, order } => {
+        Dist::LogNormal => super::dists::lognormal(draw, params[0], params[1], out),
+        Dist::NormalMixture { k } => super::dists::normal_mixture(draw, params, k as usize, out),
+        Dist::Hypergeometric => {
+            super::dists::hypergeometric(draw, params[0], params[1], params[2], out);
+        }
+        Dist::Binomial => super::dists::binomial(draw, params[0], params[1], out),
+        Dist::Poisson => super::dists::poisson(draw, params[0], out),
+        Dist::Sequence {
+            replace,
+            order,
+            avoid,
+        } => {
             let (from, step, to) = (params[0], params[1], params[2]);
             let count = sequence_count(from, step, to);
-            let picks = (step != 0.0 && count >= 1.0 && count < u64::MAX as f64)
-                .then(|| {
-                    let mut excluded: Vec<u64> = excludes
-                        .iter()
-                        .filter_map(|&x| sequence_index(from, step, count, x))
-                        .collect();
-                    excluded.sort_unstable();
-                    excluded.dedup();
-                    pick_positions(draw, count as u64, &excluded, n, replace)
-                })
-                .flatten();
-            match picks {
-                Some(picks) => {
-                    for (o, k) in out.iter_mut().zip(picks) {
-                        *o = from + step * k as f64;
-                    }
-                    sort_values(out, order);
-                }
-                None => out.fill(f64::NAN),
-            }
+            let valid = step != 0.0 && count >= 1.0 && count < u64::MAX as f64;
+            let mut excluded: Vec<u64> = if valid {
+                excludes
+                    .iter()
+                    .filter_map(|&x| sequence_index(from, step, count, x))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            excluded.sort_unstable();
+            excluded.dedup();
+            let pick = |draw: f64| {
+                let picks = pick_positions(draw, count as u64, &excluded, n, replace)?;
+                Some(picks.into_iter().map(|k| from + step * k as f64).collect())
+            };
+            avoiding(valid, draw, avoid, combos, pick, order, out);
         }
-        Dist::Primes { replace, order } => {
-            let picks = primes_between(params[0], params[1]).and_then(|primes| {
-                let mut excluded: Vec<u64> = excludes
+        Dist::Primes {
+            replace,
+            order,
+            avoid,
+        } => {
+            let primes = primes_between(params[0], params[1]);
+            let mut excluded: Vec<u64> = match &primes {
+                Some(primes) => excludes
                     .iter()
                     .filter(|x| x.fract() == 0.0 && **x >= 0.0)
                     .filter_map(|&x| primes.binary_search(&(x as u64)).ok())
                     .map(|k| k as u64)
-                    .collect();
-                excluded.sort_unstable();
-                excluded.dedup();
+                    .collect(),
+                None => Vec::new(),
+            };
+            excluded.sort_unstable();
+            excluded.dedup();
+            let valid = primes.is_some();
+            let primes = primes.unwrap_or_default();
+            let pick = |draw: f64| {
                 let picks = pick_positions(draw, primes.len() as u64, &excluded, n, replace)?;
                 Some(
                     picks
                         .into_iter()
-                        .map(|k| primes[k as usize])
-                        .collect::<Vec<_>>(),
+                        .map(|k| primes[k as usize] as f64)
+                        .collect(),
                 )
-            });
-            match picks {
-                Some(picks) => {
-                    for (o, p) in out.iter_mut().zip(picks) {
-                        *o = p as f64;
-                    }
-                    sort_values(out, order);
-                }
-                None => out.fill(f64::NAN),
-            }
+            };
+            avoiding(valid, draw, avoid, combos, pick, order, out);
         }
     }
+}
+
+/// How many times values drawn together are drawn again until they avoid
+/// what they must, as the current core's 200 chances.
+const AVOID_TRIES: usize = 200;
+
+/// The values `pick` draws from the stream `draw` seeds, drawn again from
+/// streams of their own until they avoid what `avoid` says (`combos` the
+/// excluded combinations), then put in `order`, into `out`; NaN when the
+/// distribution is no distribution (`valid` false), `pick` finds too few
+/// values, or no draw avoids it. Without anything to avoid the first draw
+/// is the values, as it always was.
+fn avoiding(
+    valid: bool,
+    draw: f64,
+    avoid: Avoid,
+    combos: &[f64],
+    pick: impl Fn(f64) -> Option<Vec<f64>>,
+    order: Order,
+    out: &mut [f64],
+) {
+    out.fill(f64::NAN);
+    if !valid {
+        return;
+    }
+    let tries = if avoid == Avoid::Nothing {
+        1
+    } else {
+        AVOID_TRIES
+    };
+    for t in 0..tries {
+        // Each try past the first from a stream of its own, seeded far
+        // past any number of the draw's own stream a pick reads.
+        let d = if t == 0 {
+            draw
+        } else {
+            draw_stream(draw, AVOID_STREAM + t)
+        };
+        let Some(values) = pick(d) else {
+            return;
+        };
+        let avoided = match avoid {
+            Avoid::Nothing => true,
+            Avoid::Factor => super::dists::gcd(&values) == 1.0,
+            Avoid::Combinations { .. } => !super::dists::matches_combination(&values, combos),
+        };
+        if avoided {
+            out.copy_from_slice(&values);
+            sort_values(out, order);
+            return;
+        }
+    }
+}
+
+/// Where in a draw's stream the seeds of the tries [`avoiding`] makes
+/// past the first start.
+const AVOID_STREAM: usize = 1 << 20;
+
+/// Whether `draws` items drawn from a population of the sizes in `sizes`
+/// describe a multivariate hypergeometric the current core draws from:
+/// whole numbers, no more draws than items, a total it counts exactly and
+/// a draw it makes promptly.
+fn multivariate_hypergeometric_valid(draws: f64, sizes: &[f64]) -> bool {
+    let whole = |v: f64| v.is_finite() && v >= 0.0 && v.fract() == 0.0;
+    let total: f64 = sizes.iter().sum();
+    sizes.iter().all(|&v| whole(v))
+        && whole(draws)
+        && draws <= total
+        && total <= (1u64 << 53) as f64
+        && draws <= MAX_HYPERGEOMETRIC_DRAWS
+}
+
+/// Each category's mean, then each one's variance, into `out`, of how
+/// many of `draws` items drawn without replacement from a population of
+/// the sizes in `sizes` are of it, as the current core's
+/// `<sampleMultivariateRandomNumber>` reports them (ADR 0086): `n K / N`
+/// and `n p (1 - p) (N - n) / (N - 1)`, 0 for a population too small to
+/// divide by; NaN throughout where the parameters describe none.
+fn multivariate_hypergeometric_moments(draws: f64, sizes: &[f64], out: &mut [f64]) {
+    let k = sizes.len();
+    if !multivariate_hypergeometric_valid(draws, sizes) {
+        out.fill(f64::NAN);
+        return;
+    }
+    let total: f64 = sizes.iter().sum();
+    for (i, &size) in sizes.iter().enumerate() {
+        out[i] = if total > 0.0 {
+            draws * size / total
+        } else {
+            0.0
+        };
+        out[k + i] = if total > 1.0 {
+            let p = size / total;
+            draws * p * (1.0 - p) * (total - draws) / (total - 1.0)
+        } else {
+            0.0
+        };
+    }
+}
+
+/// What a [`VecOp::Moments`] gives, into `out`: the mean, the variance
+/// and the standard deviation of the distribution `dist` with
+/// parameters `params`, less `excludes` for a sequence, as the current
+/// core's samplers report them (a whole distribution's, not a sample's);
+/// NaN where the parameters describe none, and for primes.
+fn moments(dist: Dist, params: &[f64], excludes: &[f64], out: &mut [f64]) {
+    let (mean, variance) = if params.iter().any(|v| !v.is_finite()) {
+        (f64::NAN, f64::NAN)
+    } else {
+        match dist {
+            Dist::Uniform => {
+                let (from, to) = (params[0], params[1]);
+                ((from + to) / 2.0, (to - from) * (to - from) / 12.0)
+            }
+            Dist::Gaussian => {
+                let (mean, sd) = (params[0], params[1]);
+                if sd >= 0.0 {
+                    (mean, sd * sd)
+                } else {
+                    (f64::NAN, f64::NAN)
+                }
+            }
+            Dist::Sequence { .. } => sequence_moments(params[0], params[1], params[2], excludes),
+            Dist::Primes { .. } | Dist::MultivariateHypergeometric => (f64::NAN, f64::NAN),
+            Dist::LogNormal => super::dists::lognormal_moments(params[0], params[1]),
+            Dist::NormalMixture { k } => super::dists::normal_mixture_moments(params, k as usize),
+            Dist::Hypergeometric => {
+                super::dists::hypergeometric_moments(params[0], params[1], params[2])
+            }
+            Dist::Binomial => super::dists::binomial_moments(params[0], params[1]),
+            Dist::Poisson => super::dists::poisson_moments(params[0]),
+        }
+    };
+    out[0] = mean;
+    out[1] = variance;
+    out[2] = variance.sqrt();
+}
+
+/// The mean and variance of `from, from + step, ..., to` less `excludes`,
+/// every value equally likely: in closed form over the whole sequence,
+/// less each value it excludes (once, however often it is excluded).
+fn sequence_moments(from: f64, step: f64, to: f64, excludes: &[f64]) -> (f64, f64) {
+    let count = sequence_count(from, step, to);
+    if step == 0.0 || count.is_nan() || count < 1.0 || count >= u64::MAX as f64 {
+        return (f64::NAN, f64::NAN);
+    }
+    let mut excluded: Vec<u64> = excludes
+        .iter()
+        .filter_map(|&x| sequence_index(from, step, count, x))
+        .collect();
+    excluded.sort_unstable();
+    excluded.dedup();
+    let left = count - excluded.len() as f64;
+    if left < 1.0 {
+        return (f64::NAN, f64::NAN);
+    }
+    if excluded.is_empty() {
+        let mean = from + step * (count - 1.0) / 2.0;
+        return (mean, (count * count - 1.0) * step * step / 12.0);
+    }
+    // About the sequence's own middle, so a sequence far from 0 keeps its
+    // precision: the values are `mid + step * d`, `d` from `-(count - 1) /
+    // 2` to `(count - 1) / 2`.
+    let mid = from + step * (count - 1.0) / 2.0;
+    let (mut s1, mut s2) = (0.0, (count * count - 1.0) * count / 12.0);
+    for &k in &excluded {
+        let d = k as f64 - (count - 1.0) / 2.0;
+        s1 -= d;
+        s2 -= d * d;
+    }
+    let mean_d = s1 / left;
+    (
+        mid + step * mean_d,
+        step * step * (s2 / left - mean_d * mean_d),
+    )
 }
 
 /// Most inputs a vector operator reads.
@@ -1192,16 +1918,22 @@ impl VecOp {
             VecOp::SequencePick { n_exclude } => 4 + n_exclude as usize,
             VecOp::Reduce { n, .. } => n as usize,
             VecOp::Wrap => 3,
-            VecOp::Pair { .. } | VecOp::RegularPolygon { .. } => 4,
-            VecOp::Extent => 2,
+            VecOp::Pair { dim, .. } => 2 * dim as usize,
+            VecOp::RegularPolygon { .. } => 4,
+            VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
+            VecOp::Turn => 5,
+            VecOp::Attract => 5,
+            VecOp::SegmentPolar | VecOp::SegmentMirror => 5,
+            VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
             VecOp::Shuffle { n } => n as usize + 1,
-            VecOp::Draws {
-                dist, n_exclude, ..
-            } => 1 + dist.n_params() + n_exclude as usize,
+            VecOp::Draws { dist, n, n_exclude } => {
+                1 + dist.n_params() + n_exclude as usize + dist.n_avoid(n)
+            }
+            VecOp::Moments { dist, n_exclude } => dist.n_params() + n_exclude as usize,
             VecOp::BestFitLine { n } => 2 * n as usize,
-            VecOp::IntersectLines { .. } => 8,
+            VecOp::Intersect { a, b } => a.n_in() + b.n_in(),
             VecOp::Parabola {
                 through: 0,
                 vertex: false,
@@ -1210,6 +1942,11 @@ impl VecOp {
             VecOp::IntoDomain => 5,
             VecOp::DomainRange => 4,
             VecOp::DomainHull { n } => 4 * n as usize,
+            VecOp::SequenceParams { given } => given.count_ones() as usize,
+            VecOp::SequenceCount { n_exclude } => 3 + n_exclude as usize,
+            VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
+            VecOp::BinCounts { edges, values, .. } => edges as usize + values as usize,
+            VecOp::Constrain { n_in } => n_in as usize,
         }
     }
 
@@ -1224,7 +1961,9 @@ impl VecOp {
             VecOp::PolarSlope => 0b1100,
             VecOp::PolarDirection { .. } => 0b11100,
             VecOp::LinePointsFromCoeffs => 0b111,
-            VecOp::ProjectCircle | VecOp::ProjectLine => 0b11,
+            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 0b11,
+            VecOp::Constrain { .. } => 0b11,
+            VecOp::SegmentPolar | VecOp::SegmentMirror | VecOp::SegmentMeasures => first(4),
             VecOp::First { .. }
             | VecOp::WeightedMean { .. }
             | VecOp::SequencePick { .. }
@@ -1232,16 +1971,25 @@ impl VecOp {
             | VecOp::Scan { .. }
             | VecOp::Sort { .. }
             | VecOp::Shuffle { .. }
-            | VecOp::Draws { .. } => 0,
+            | VecOp::Draws { .. }
+            | VecOp::Moments { .. } => 0,
             VecOp::Choose { n } => first(n as usize + 1) & !1,
             VecOp::Clamp | VecOp::Wrap => 1,
             VecOp::Centroid { n } => first(2 * n as usize),
-            VecOp::Pair { .. } | VecOp::RegularPolygon { .. } => first(4),
-            VecOp::Extent => first(2),
-            VecOp::AngleAt { .. } | VecOp::BestFitLine { .. } | VecOp::IntersectLines { .. } => 0,
+            VecOp::Pair { dim, .. } => first(2 * dim as usize),
+            VecOp::RegularPolygon { .. } => first(4),
+            VecOp::Extent | VecOp::Span => first(2),
+            VecOp::AngleAt { .. }
+            | VecOp::Turn
+            | VecOp::BestFitLine { .. }
+            | VecOp::Intersect { .. } => 0,
             VecOp::Parabola { .. } => first(self.n_in()),
             VecOp::IntoDomain => 1,
             VecOp::DomainRange | VecOp::DomainHull { .. } => 0,
+            VecOp::SequenceParams { .. }
+            | VecOp::SequenceCount { .. }
+            | VecOp::SequenceEntry { .. }
+            | VecOp::BinCounts { .. } => 0,
         }
     }
 
@@ -1316,7 +2064,9 @@ impl VecOp {
             VecOp::CircleTwoPointsRadius => 2,
             VecOp::PolarSlope | VecOp::PolarDirection { .. } => 2,
             VecOp::LinePointsFromCoeffs => 4,
-            VecOp::ProjectCircle | VecOp::ProjectLine => 2,
+            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 2,
+            VecOp::SegmentPolar | VecOp::SegmentMirror => 4,
+            VecOp::SegmentMeasures => 2,
             VecOp::First { .. }
             | VecOp::Choose { .. }
             | VecOp::Clamp
@@ -1324,9 +2074,10 @@ impl VecOp {
             | VecOp::Reduce { .. }
             | VecOp::Wrap
             | VecOp::Extent
+            | VecOp::Span
             | VecOp::AngleAt { .. } => 1,
-            VecOp::WeightedMean { .. } | VecOp::Centroid { .. } => 2,
-            VecOp::Pair { .. } => 4,
+            VecOp::WeightedMean { .. } | VecOp::Centroid { .. } | VecOp::Turn => 2,
+            VecOp::Pair { dim, .. } => 2 * dim as usize,
             VecOp::RegularPolygon { n, .. } => 2 * n as usize,
             VecOp::Scan {
                 op: Scan::Differences,
@@ -1334,11 +2085,21 @@ impl VecOp {
             } => (n as usize).saturating_sub(1),
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } | VecOp::Shuffle { n } => n as usize,
             VecOp::Draws { n, .. } => n as usize,
-            VecOp::BestFitLine { .. } | VecOp::IntersectLines { .. } => 3,
+            VecOp::Moments {
+                dist: Dist::MultivariateHypergeometric,
+                n_exclude,
+            } => 2 * n_exclude as usize,
+            VecOp::Moments { .. } => 3,
+            VecOp::BestFitLine { .. } => 3,
+            VecOp::Intersect { a, b } => 2 * Figure::cap(a, b) + 1,
             VecOp::Parabola { .. } => 5,
             VecOp::IntoDomain => 1,
             VecOp::DomainRange => 2,
             VecOp::DomainHull { .. } => 4,
+            VecOp::SequenceParams { .. } => 3,
+            VecOp::SequenceCount { .. } | VecOp::SequenceEntry { .. } => 1,
+            VecOp::BinCounts { edges, .. } => (edges as usize).saturating_sub(1),
+            VecOp::Constrain { .. } => 3,
         }
     }
 
@@ -1356,7 +2117,13 @@ impl VecOp {
             | VecOp::SequencePick { .. }
             | VecOp::Sort { .. }
             | VecOp::Shuffle { .. }
-            | VecOp::Draws { .. } => false,
+            | VecOp::Draws { .. }
+            | VecOp::SequenceParams { .. }
+            | VecOp::SequenceCount { .. }
+            | VecOp::SequenceEntry { .. }
+            | VecOp::BinCounts { .. }
+            | VecOp::Constrain { .. }
+            | VecOp::Intersect { .. } => false,
             VecOp::Reduce { op, .. } => !matches!(
                 op,
                 Reduction::Between
@@ -1364,6 +2131,8 @@ impl VecOp {
                     | Reduction::ArgMax
                     | Reduction::IndexOf
                     | Reduction::SearchSorted { .. }
+                    | Reduction::Statistic(_)
+                    | Reduction::TopSum { .. }
             ),
             _ => true,
         }
@@ -1373,6 +2142,15 @@ impl VecOp {
     /// `n_out()` values; every output is missing when an input is and the
     /// operator is strict in it ([`VecOp::strict_in_missing`]).
     pub fn eval(&self, inp: &[f64], out: &mut [f64]) {
+        // At distance zero a slope's two points coincide whatever the
+        // slope, a missing one too (two points dragged onto each other).
+        if *self == VecOp::PolarSlope
+            && inp[3] == 0.0
+            && !inp[..2].iter().any(|&x| crate::program::is_missing(x))
+        {
+            out[..2].copy_from_slice(&inp[..2]);
+            return;
+        }
         if self.strict_in_missing() && inp.iter().any(|&x| crate::program::is_missing(x)) {
             out.fill(crate::program::MISSING);
             return;
@@ -1468,15 +2246,57 @@ impl VecOp {
             }
             VecOp::Reduce { op, n } => out[0] = op.eval(&inp[..n as usize]),
             VecOp::Wrap => out[0] = wrap_periodic(inp[0], inp[1], inp[2]),
-            VecOp::Pair { by } => {
-                for j in 0..2 {
-                    let (a, b) = pair(by, inp[j], inp[2 + j]);
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                for j in 0..d {
+                    let (a, b) = pair(by, inp[j], inp[d + j]);
                     out[j] = a;
-                    out[2 + j] = b;
+                    out[d + j] = b;
                 }
             }
             VecOp::Extent => out[0] = (inp[1] - inp[0]).abs(),
+            VecOp::Span => out[0] = inp[1] - inp[0],
             VecOp::AngleAt { reflex } => out[0] = angle_at(inp, reflex),
+            VecOp::SegmentPolar => {
+                let [x1, y1, x2, y2] = segment_polar(&inp[..5]);
+                out[0] = x1;
+                out[1] = y1;
+                out[2] = x2;
+                out[3] = y2;
+            }
+            VecOp::SegmentMirror => {
+                let (t, [ax, ay, mx, my]) = (inp[4], [inp[0], inp[1], inp[2], inp[3]]);
+                out[0] = ax;
+                out[1] = ay;
+                out[2] = if t == 0.0 {
+                    f64::NAN
+                } else {
+                    ax + (mx - ax) / t
+                };
+                out[3] = if t == 0.0 {
+                    f64::NAN
+                } else {
+                    ay + (my - ay) / t
+                };
+            }
+            VecOp::SegmentMeasures => {
+                let (dx, dy) = (inp[2] - inp[0], inp[3] - inp[1]);
+                out[0] = dy / dx;
+                out[1] = dx.hypot(dy);
+            }
+            VecOp::Attract => {
+                let (dx, dy) = (inp[0] - inp[2], inp[1] - inp[3]);
+                let near = dx * dx + dy * dy <= inp[4] * inp[4];
+                out[0] = if near { inp[2] } else { inp[0] };
+                out[1] = if near { inp[3] } else { inp[1] };
+            }
+            VecOp::Turn => {
+                let [x1, y1, vx, vy, a] = [inp[0], inp[1], inp[2], inp[3], inp[4]];
+                let theta = (y1 - vy).atan2(x1 - vx) + a;
+                let finite = [x1, y1, vx, vy, a].iter().all(|v| v.is_finite());
+                out[0] = if finite { vx + theta.cos() } else { f64::NAN };
+                out[1] = if finite { vy + theta.sin() } else { f64::NAN };
+            }
             VecOp::RegularPolygon { n, by } => {
                 let ([cx, cy], [vx, vy]) = regular_center_vertex(n as usize, by, inp);
                 regular_vertices(n as usize, [cx, cy], [vx - cx, vy - cy], out);
@@ -1492,12 +2312,22 @@ impl VecOp {
                 sort_values(out, order);
             }
             VecOp::Shuffle { n } => shuffle(inp[0], &inp[1..=n as usize], out),
-            VecOp::Draws {
-                dist, n_exclude, ..
-            } => {
+            VecOp::Draws { dist, n, n_exclude } => {
                 let k = dist.n_params();
-                let excludes = &inp[1 + k..1 + k + n_exclude as usize];
-                draws(dist, inp[0], &inp[1..=k], excludes, out);
+                let at = 1 + k + n_exclude as usize;
+                let excludes = &inp[1 + k..at];
+                let combos = &inp[at..at + dist.n_avoid(n)];
+                draws(dist, inp[0], &inp[1..=k], excludes, combos, out);
+            }
+            VecOp::Moments {
+                dist: Dist::MultivariateHypergeometric,
+                n_exclude,
+            } => {
+                multivariate_hypergeometric_moments(inp[0], &inp[1..=n_exclude as usize], out);
+            }
+            VecOp::Moments { dist, n_exclude } => {
+                let k = dist.n_params();
+                moments(dist, &inp[..k], &inp[k..k + n_exclude as usize], out);
             }
             VecOp::BestFitLine { n } => {
                 let [m, k] = best_fit_line(&inp[..2 * n as usize]);
@@ -1505,19 +2335,15 @@ impl VecOp {
                 out[1] = if m.is_nan() { f64::NAN } else { -1.0 };
                 out[2] = k;
             }
-            VecOp::IntersectLines { segment1, segment2 } => {
-                match intersect_lines(inp, segment1, segment2) {
-                    Some((x, y)) => {
-                        out[0] = x;
-                        out[1] = y;
-                        out[2] = 0.0;
-                    }
-                    None => {
-                        out[0] = f64::NAN;
-                        out[1] = f64::NAN;
-                        out[2] = 1.0;
-                    }
+            VecOp::Intersect { a, b } => {
+                let points = intersect(a, b, inp);
+                let cap = Figure::cap(a, b);
+                for (k, o) in out[..2 * cap].iter_mut().enumerate() {
+                    *o = points
+                        .get(k / 2)
+                        .map_or(crate::program::MISSING, |p| p[k % 2]);
                 }
+                out[2 * cap] = points.len().min(cap) as f64;
             }
             VecOp::Parabola { through, vertex } => {
                 let [a, b, c] = parabola(inp, through as usize, vertex);
@@ -1539,6 +2365,51 @@ impl VecOp {
                 };
             }
             VecOp::DomainHull { n } => out.copy_from_slice(&domain_hull(&inp[..4 * n as usize])),
+            VecOp::SequenceParams { given } => {
+                let mut it = inp.iter().copied();
+                let mut take =
+                    |bit: u8| (given & (1 << bit) != 0).then(|| it.next().unwrap_or(f64::NAN));
+                let (from, to, step, length) = (take(0), take(1), take(2), take(3));
+                let [f, s, l] = sequence_parameters(from, to, step, length)
+                    .map_or([f64::NAN; 3], |(f, s, l)| [f, s, l]);
+                // A value that is no number makes no sequence.
+                out.copy_from_slice(&if [f, s, l].iter().all(|v| v.is_finite()) {
+                    [f, s, l]
+                } else {
+                    [f, s, 0.0]
+                });
+            }
+            VecOp::SequenceCount { n_exclude } => {
+                let ex = &inp[3..3 + n_exclude as usize];
+                out[0] = sequence_values(inp[0], inp[1], inp[2], ex)
+                    .take(MAX_SEQUENCE)
+                    .count() as f64;
+            }
+            VecOp::SequenceEntry { n_exclude } => {
+                let k = inp[0];
+                let ex = &inp[4..4 + n_exclude as usize];
+                out[0] = if k >= 1.0 && k.fract() == 0.0 && k <= MAX_SEQUENCE as f64 {
+                    sequence_values(inp[1], inp[2], inp[3], ex)
+                        .nth(k as usize - 1)
+                        .unwrap_or(crate::program::MISSING)
+                } else {
+                    crate::program::MISSING
+                };
+            }
+            VecOp::BinCounts {
+                edges,
+                values,
+                right,
+            } => {
+                let (cuts, vals) = inp.split_at(edges as usize);
+                bin_counts(cuts, &vals[..values as usize], right, out);
+            }
+            VecOp::Constrain { n_in } => {
+                let (x, y, used) = super::constrain::apply(inp[0], inp[1], &inp[2..n_in as usize]);
+                out[0] = x;
+                out[1] = y;
+                out[2] = f64::from(u8::from(used));
+            }
         }
     }
 
@@ -1663,6 +2534,93 @@ impl VecOp {
                 out.write(inputs[1], y);
                 true
             }
+            VecOp::Attract => {
+                out.write(inputs[0], want(0));
+                out.write(inputs[1], want(1));
+                true
+            }
+            VecOp::SegmentPolar => {
+                let t = inp[4];
+                let (e1, e2) = ([want(0), want(1)], [want(2), want(3)]);
+                let next = if desired[2].is_none() && desired[3].is_none() {
+                    // The first end alone: the segment translates.
+                    let [x1, y1, ..] = segment_polar(&inp[..5]);
+                    [inp[0] + e1[0] - x1, inp[1] + e1[1] - y1, inp[2], inp[3]]
+                } else {
+                    let (m, l) = slope_and_signed_length(e1, e2, inp[2]);
+                    let p = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
+                    [p[0], p[1], m, l]
+                };
+                if !next[0].is_finite() || !next[1].is_finite() || next[3].is_nan() {
+                    return false;
+                }
+                if next[0] != inp[0] || next[1] != inp[1] {
+                    out.group(vec![point(0, next[0], next[1])]);
+                }
+                if next[2] != inp[2] {
+                    out.write(inputs[2], next[2]);
+                }
+                if next[3] != inp[3] {
+                    out.write(inputs[3], next[3]);
+                }
+                true
+            }
+            VecOp::SegmentMirror => {
+                let t = inp[4];
+                let asked_second = desired[2].is_some() || desired[3].is_some();
+                if t == 0.0 {
+                    // The point at 0 is the first end: the second has no
+                    // place, and the first moves alone.
+                    if asked_second {
+                        return false;
+                    }
+                    out.group(vec![point(0, want(0), want(1))]);
+                    return true;
+                }
+                let (e1, e2) = ([want(0), want(1)], [want(2), want(3)]);
+                let m = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
+                write_points(inputs, inp, &[e1[0], e1[1], m[0], m[1]], false, out)
+            }
+            VecOp::SegmentMeasures => {
+                let [x1, y1, x2, y2] = [inp[0], inp[1], inp[2], inp[3]];
+                if ![x1, y1, x2, y2].iter().all(|v| v.is_finite()) {
+                    return false;
+                }
+                let (cx, cy) = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
+                let len = (x2 - x1).hypot(y2 - y1);
+                let (cur_x, cur_y) = ((x2 - x1) / len, (y2 - y1) / len);
+                let (half, (dx, dy)) = match (desired[0], desired[1]) {
+                    (_, Some(l)) => {
+                        if !l.is_finite() || l < 0.0 || len == 0.0 {
+                            return false;
+                        }
+                        (l / 2.0, (cur_x, cur_y))
+                    }
+                    (Some(m), None) => {
+                        if m.is_nan() || len == 0.0 {
+                            return false;
+                        }
+                        let (mut dx, mut dy) = slope_direction(m);
+                        // The nearer of the two directions with that slope.
+                        if m.is_finite() && cur_x * dx + cur_y * dy < 0.0 {
+                            (dx, dy) = (-dx, -dy);
+                        }
+                        (len / 2.0, (dx, dy))
+                    }
+                    (None, None) => return false,
+                };
+                let next = [
+                    cx - half * dx,
+                    cy - half * dy,
+                    cx + half * dx,
+                    cy + half * dy,
+                ];
+                if next.iter().any(|v| !v.is_finite()) {
+                    return false;
+                }
+                out.group(vec![point(0, next[0], next[1]), point(1, next[2], next[3])]);
+                true
+            }
             VecOp::First { .. }
             | VecOp::WeightedMean { .. }
             | VecOp::SequencePick { .. }
@@ -1671,10 +2629,23 @@ impl VecOp {
             | VecOp::Sort { .. }
             | VecOp::Shuffle { .. }
             | VecOp::Draws { .. }
+            | VecOp::Moments { .. }
             | VecOp::BestFitLine { .. }
-            | VecOp::IntersectLines { .. }
+            | VecOp::Intersect { .. }
             | VecOp::DomainRange
-            | VecOp::DomainHull { .. } => false,
+            | VecOp::DomainHull { .. }
+            | VecOp::SequenceParams { .. }
+            | VecOp::SequenceCount { .. }
+            | VecOp::SequenceEntry { .. }
+            | VecOp::BinCounts { .. } => false,
+            // The point asked for, constrained: a drag comes to rest
+            // where the constraints put it (ADR 0080).
+            VecOp::Constrain { n_in } => {
+                let (x, y, _) = super::constrain::apply(want(0), want(1), &inp[2..n_in as usize]);
+                out.write(inputs[0], x);
+                out.write(inputs[1], y);
+                true
+            }
             VecOp::Parabola { through, vertex } => {
                 // A vertex asked for keeps `a`.
                 let abc = if desired[3].is_some() || desired[4].is_some() {
@@ -1725,22 +2696,41 @@ impl VecOp {
                 );
                 true
             }
-            VecOp::Pair { by } => {
-                let mut next = [inp[0], inp[1], inp[2], inp[3]];
-                for j in 0..2 {
-                    let (asked_a, asked_b) = (desired[j].is_some(), desired[2 + j].is_some());
-                    let (a, b) = (want(j), want(2 + j));
-                    let q = inp[2 + j];
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let mut next = [0.0; 4];
+                next[..2 * d].copy_from_slice(&inp[..2 * d]);
+                for j in 0..d {
+                    let (asked_a, asked_b) = (desired[j].is_some(), desired[d + j].is_some());
+                    let (a, b) = (want(j), want(d + j));
+                    let q = inp[d + j];
                     let (np, nq) = match by {
                         PairBy::Offset => (a, if asked_b { b - a } else { q }),
                         PairBy::Back => (b, if asked_a { b - a } else { q }),
                         PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
                         PairBy::Center => ((a + b) / 2.0, b - a),
+                        PairBy::Points => (a, b),
                     };
                     next[j] = np;
-                    next[2 + j] = nq;
+                    next[d + j] = nq;
                 }
-                write_points(inputs, inp, &next, out)
+                if d == 2 {
+                    // Two points move as one group, so a whole drag
+                    // against a constrained one keeps the other's place
+                    // relative to it, as the current core's movePolygon
+                    // does; a point and an offset move apart.
+                    let together = matches!(by, PairBy::Mirror | PairBy::Points);
+                    return write_points(inputs, inp, &next, together, out);
+                }
+                if next[..2].iter().any(|v| !v.is_finite()) {
+                    return false;
+                }
+                for i in 0..2 {
+                    if next[i] != inp[i] {
+                        out.write(inputs[i], next[i]);
+                    }
+                }
+                true
             }
             VecOp::Extent => {
                 let Some(w) = desired[0].filter(|w| !w.is_nan()) else {
@@ -1756,7 +2746,20 @@ impl VecOp {
                 out.write(inputs[1], mid + half);
                 true
             }
-            VecOp::AngleAt { .. } => false,
+            VecOp::Span => {
+                let Some(w) = desired[0].filter(|w| w.is_finite() && *w > 0.0) else {
+                    return false;
+                };
+                let mid = inp[0] / 2.0 + inp[1] / 2.0;
+                let (lo, hi) = (mid - w / 2.0, mid + w / 2.0);
+                if !mid.is_finite() || !lo.is_finite() || !hi.is_finite() {
+                    return false;
+                }
+                out.write(inputs[0], lo);
+                out.write(inputs[1], hi);
+                true
+            }
+            VecOp::AngleAt { .. } | VecOp::Turn => false,
             VecOp::RegularPolygon { n, by } => {
                 let n = n as usize;
                 let Some(first) = (0..2 * n).find(|&k| desired[k].is_some()) else {
@@ -1793,26 +2796,44 @@ impl VecOp {
                         [v[0], v[1], next[0], next[1]]
                     }
                 };
-                write_points(inputs, inp, &next, out)
+                // Two given points (the center and a vertex, two
+                // vertices) move as one group, as `Pair`'s do.
+                let together = matches!(by, RegularBy::CenterVertex | RegularBy::Adjacent);
+                write_points(inputs, inp, &next, together, out)
             }
         }
     }
 }
 
 /// Writes the two input points (inputs 0, 1 and 2, 3) an inverse moved to
-/// `next`, each as a point group of its own when it changed; false when
-/// one is not finite.
-fn write_points(inputs: &[CellIdx], inp: &[f64], next: &[f64; 4], out: &mut Produced) -> bool {
+/// `next`, those that changed: `together`, as one point group (two points
+/// a whole drag moves, which the engine keeps together against a
+/// constrained one), else each as a group of its own (a point and an
+/// offset). False when one is not finite.
+fn write_points(
+    inputs: &[CellIdx],
+    inp: &[f64],
+    next: &[f64; 4],
+    together: bool,
+    out: &mut Produced,
+) -> bool {
     if next.iter().any(|v| !v.is_finite()) {
         return false;
     }
-    for i in 0..2 {
-        let (x, y) = (next[2 * i], next[2 * i + 1]);
-        if x != inp[2 * i] || y != inp[2 * i + 1] {
-            out.group(vec![PointRequest {
-                cells: [inputs[2 * i], inputs[2 * i + 1]],
-                values: [x, y],
-            }]);
+    let changed: Vec<PointRequest> = (0..2)
+        .filter(|&i| next[2 * i] != inp[2 * i] || next[2 * i + 1] != inp[2 * i + 1])
+        .map(|i| PointRequest {
+            cells: [inputs[2 * i], inputs[2 * i + 1]],
+            values: [next[2 * i], next[2 * i + 1]],
+        })
+        .collect();
+    if together {
+        if !changed.is_empty() {
+            out.group(changed);
+        }
+    } else {
+        for p in changed {
+            out.group(vec![p]);
         }
     }
     true
@@ -1825,6 +2846,7 @@ fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
         PairBy::Back => (p - q, p),
         PairBy::Mirror => (p, 2.0 * q - p),
         PairBy::Center => (p - q / 2.0, p + q / 2.0),
+        PairBy::Points => (p, q),
     }
 }
 
@@ -1906,6 +2928,191 @@ fn best_fit_line(p: &[f64]) -> [f64; 2] {
 /// as the current core finds it; None when they are parallel or the same
 /// (to within 1e-14), a coordinate is not finite, or a segment among them
 /// misses the crossing.
+/// A figure an [`VecOp::Intersect`] meets another at: its cells, in
+/// order, are a line's or segment's two points, a circle's center and
+/// radius, or a polygon's or polyline's vertices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Figure {
+    /// A line through two points, or the segment between them.
+    Line {
+        /// Whether it is the segment.
+        segment: bool,
+    },
+    /// A circle: its center and radius.
+    Circle,
+    /// A polygon (`closed`) or polyline of `n` vertices.
+    Poly {
+        /// How many vertices.
+        n: u8,
+        /// Whether its last vertex joins its first.
+        closed: bool,
+    },
+}
+
+impl Figure {
+    /// How many cells it takes among the inputs.
+    pub const fn n_in(self) -> usize {
+        match self {
+            Figure::Line { .. } => 4,
+            Figure::Circle => 3,
+            Figure::Poly { n, .. } => 2 * n as usize,
+        }
+    }
+
+    /// How many edges a polygon or polyline has; 1 for anything else.
+    fn edges(self) -> usize {
+        match self {
+            Figure::Poly { n, closed: true } if n > 2 => n as usize,
+            Figure::Poly { n, .. } => (n as usize).saturating_sub(1),
+            _ => 1,
+        }
+    }
+
+    /// The most points two figures meet at, the cap of their capped list:
+    /// one where two lines or segments cross, two where a circle meets
+    /// one, a polygon's or polyline's as many as its edges' together.
+    pub fn cap(a: Figure, b: Figure) -> usize {
+        let per_edge = match (a, b) {
+            (Figure::Circle, _) | (_, Figure::Circle) => 2,
+            _ => 1,
+        };
+        a.edges() * b.edges() * per_edge
+    }
+
+    /// The figure as pieces a meeting is found between, each with its
+    /// cells: a polygon's or polyline's edges as segments, else itself.
+    fn pieces(self, cells: &[f64]) -> Vec<(Figure, [f64; 4])> {
+        match self {
+            Figure::Poly { n, .. } => (0..self.edges())
+                .map(|k| {
+                    let (p, q) = (k, (k + 1) % n as usize);
+                    (
+                        Figure::Line { segment: true },
+                        [
+                            cells[2 * p],
+                            cells[2 * p + 1],
+                            cells[2 * q],
+                            cells[2 * q + 1],
+                        ],
+                    )
+                })
+                .collect(),
+            f => {
+                let mut c = [f64::NAN; 4];
+                c[..f.n_in()].copy_from_slice(&cells[..f.n_in()]);
+                vec![(f, c)]
+            }
+        }
+    }
+}
+
+/// Where figures `a` and `b` meet, from their cells `inp`, in the current
+/// core's order: by piece of `a`, then piece of `b`, a point found twice
+/// kept once where a polygon or polyline is one of them.
+fn intersect(a: Figure, b: Figure, inp: &[f64]) -> Vec<[f64; 2]> {
+    let (ca, cb) = inp.split_at(a.n_in());
+    let mut points: Vec<[f64; 2]> = Vec::new();
+    for (fa, xa) in a.pieces(ca) {
+        for (fb, xb) in b.pieces(cb) {
+            points.extend(meet(fa, &xa, fb, &xb));
+        }
+    }
+    if matches!(a, Figure::Poly { .. }) || matches!(b, Figure::Poly { .. }) {
+        let mut kept: Vec<[f64; 2]> = Vec::with_capacity(points.len());
+        for p in points {
+            if !kept.contains(&p) {
+                kept.push(p);
+            }
+        }
+        points = kept;
+    }
+    points
+}
+
+/// Where two lines, segments or circles meet.
+fn meet(a: Figure, xa: &[f64; 4], b: Figure, xb: &[f64; 4]) -> Vec<[f64; 2]> {
+    match (a, b) {
+        (Figure::Line { segment: s1 }, Figure::Line { segment: s2 }) => {
+            let mut inp = [0.0; 8];
+            inp[..4].copy_from_slice(xa);
+            inp[4..].copy_from_slice(xb);
+            intersect_lines(&inp, s1, s2).map_or(Vec::new(), |(x, y)| vec![[x, y]])
+        }
+        (Figure::Circle, Figure::Circle) => intersect_circles(xa, xb),
+        (Figure::Line { segment }, Figure::Circle) => intersect_line_circle(xa, segment, xb),
+        (Figure::Circle, Figure::Line { segment }) => intersect_line_circle(xb, segment, xa),
+        _ => Vec::new(),
+    }
+}
+
+/// Where two circles (center, radius) meet, as the current core's
+/// `intersectTwoCircles` finds it: nowhere for one center.
+fn intersect_circles(c1: &[f64], c2: &[f64]) -> Vec<[f64; 2]> {
+    let (x1, y1, r1, x2, y2, r2) = (c1[0], c1[1], c1[2], c2[0], c2[1], c2[2]);
+    if ![x1, y1, r1, x2, y2, r2].iter().all(|v| v.is_finite()) {
+        return Vec::new();
+    }
+    let (dx, dy) = (x2 - x1, y2 - y1);
+    let dr2 = r1 * r1 - r2 * r2;
+    let sr2 = r1 * r1 + r2 * r2;
+    let dist2 = dx * dx + dy * dy;
+    if dist2 == 0.0 {
+        return Vec::new();
+    }
+    let d = 2.0 * sr2 / dist2 - dr2 * dr2 / (dist2 * dist2) - 1.0;
+    if d < 0.0 {
+        return Vec::new();
+    }
+    let c = dr2 / (2.0 * dist2);
+    let (x, y) = ((x1 + x2) / 2.0 + c * dx, (y1 + y2) / 2.0 + c * dy);
+    if d == 0.0 {
+        return vec![[x, y]];
+    }
+    let h = d.sqrt() / 2.0;
+    vec![[x + h * dy, y - h * dx], [x - h * dy, y + h * dx]]
+}
+
+/// Where a line or segment (two points) meets a circle (center, radius),
+/// as the current core's `intersectLineAndCircle` finds it.
+fn intersect_line_circle(l: &[f64], segment: bool, c: &[f64]) -> Vec<[f64; 2]> {
+    let (cx, cy, r) = (c[0], c[1], c[2]);
+    if !l[..4].iter().chain(&c[..3]).all(|v| v.is_finite()) {
+        return Vec::new();
+    }
+    let (x1, y1, x2, y2) = (l[0] - cx, l[1] - cy, l[2] - cx, l[3] - cy);
+    let (dx, dy) = (x2 - x1, y2 - y1);
+    let dr2 = dx * dx + dy * dy;
+    if dr2 == 0.0 {
+        return Vec::new();
+    }
+    let det = x1 * y2 - x2 * y1;
+    let d = r * r * dr2 - det * det;
+    if d < 0.0 {
+        return Vec::new();
+    }
+    let (x, y) = (cx + det * dy / dr2, cy - det * dx / dr2);
+    let mut points = if d == 0.0 {
+        vec![[x, y]]
+    } else {
+        let sq = d.sqrt();
+        let sign = if dy < 0.0 { -1.0 } else { 1.0 };
+        let (xs, ys) = (sign * dx * sq / dr2, dy.abs() * sq / dr2);
+        vec![[x + xs, y + ys], [x - xs, y - ys]]
+    };
+    if segment {
+        // Between the endpoints, along x unless the segment is vertical.
+        points.retain(|&[x, y]| {
+            let (x, y) = (x - cx, y - cy);
+            if x2 != x1 {
+                x >= x1.min(x2) && x <= x1.max(x2)
+            } else {
+                y >= y1.min(y2) && y <= y1.max(y2)
+            }
+        });
+    }
+    points
+}
+
 fn intersect_lines(inp: &[f64], segment1: bool, segment2: bool) -> Option<(f64, f64)> {
     let [x1, y1, x2, y2, x3, y3, x4, y4] = <[f64; 8]>::try_from(&inp[..8]).ok()?;
     if !inp[..8].iter().all(|v| v.is_finite()) {
@@ -2253,6 +3460,46 @@ fn slope_direction(m: f64) -> (f64, f64) {
     }
 }
 
+/// A [`VecOp::SegmentPolar`]'s two ends from its inputs (P, m, L, t).
+fn segment_polar(inp: &[f64]) -> [f64; 4] {
+    let ([px, py], m, l, t) = ([inp[0], inp[1]], inp[2], inp[3], inp[4]);
+    // At length zero the ends coincide whatever the slope.
+    let (dx, dy) = if l == 0.0 {
+        (0.0, 0.0)
+    } else {
+        let (cx, cy) = slope_direction(m);
+        (l * cx, l * cy)
+    };
+    [
+        px - t * dx,
+        py - t * dy,
+        px + (1.0 - t) * dx,
+        py + (1.0 - t) * dy,
+    ]
+}
+
+/// The slope and signed length that put `e2` from `e1` along `dir(m)`, as
+/// the current core's `getSlopeAndSignedLength`: the length carries the
+/// sign of the run; a vertical segment's slope is ±∞ and its length
+/// positive; ends that coincide keep `fallback` with length 0.
+fn slope_and_signed_length(e1: [f64; 2], e2: [f64; 2], fallback: f64) -> (f64, f64) {
+    let (dx, dy) = (e2[0] - e1[0], e2[1] - e1[1]);
+    if dx == 0.0 && dy == 0.0 {
+        (fallback, 0.0)
+    } else if dx == 0.0 {
+        (
+            if dy > 0.0 {
+                f64::INFINITY
+            } else {
+                f64::NEG_INFINITY
+            },
+            dy.abs(),
+        )
+    } else {
+        (dy / dx, dx.hypot(dy) * dx.signum())
+    }
+}
+
 fn centroid(p: &[f64], n: usize) -> (f64, f64) {
     let (mut sx, mut sy) = (0.0, 0.0);
     for i in 0..n {
@@ -2430,17 +3677,55 @@ mod writes {
                 n: 4,
             },
             VecOp::Wrap,
-            VecOp::Pair { by: PairBy::Offset },
-            VecOp::Pair { by: PairBy::Back },
-            VecOp::Pair { by: PairBy::Mirror },
-            VecOp::Pair { by: PairBy::Center },
+            VecOp::Pair {
+                by: PairBy::Offset,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Offset,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Back,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Back,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Mirror,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Mirror,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Center,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Center,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::Points,
+                dim: 2,
+            },
             VecOp::Extent,
+            VecOp::Span,
             VecOp::AngleAt {
                 reflex: Reflex::Never,
             },
             VecOp::AngleAt {
                 reflex: Reflex::Always,
             },
+            VecOp::Turn,
+            VecOp::Attract,
+            VecOp::SegmentPolar,
+            VecOp::SegmentMirror,
+            VecOp::SegmentMeasures,
             VecOp::RegularPolygon {
                 n: 3,
                 by: RegularBy::CenterVertex,
@@ -2488,6 +3773,7 @@ mod writes {
                 dist: Dist::Sequence {
                     replace: false,
                     order: Order::Increasing,
+                    avoid: Avoid::Nothing,
                 },
                 n: 2,
                 n_exclude: 1,
@@ -2496,14 +3782,46 @@ mod writes {
                 dist: Dist::Primes {
                     replace: true,
                     order: Order::Unsorted,
+                    avoid: Avoid::Nothing,
                 },
                 n: 2,
                 n_exclude: 1,
             },
+            VecOp::Moments {
+                dist: Dist::Sequence {
+                    replace: true,
+                    order: Order::Unsorted,
+                    avoid: Avoid::Nothing,
+                },
+                n_exclude: 1,
+            },
+            VecOp::Draws {
+                dist: Dist::Sequence {
+                    replace: true,
+                    order: Order::Unsorted,
+                    avoid: Avoid::Combinations { m: 1 },
+                },
+                n: 2,
+                n_exclude: 0,
+            },
+            VecOp::Draws {
+                dist: Dist::NormalMixture { k: 2 },
+                n: 2,
+                n_exclude: 0,
+            },
+            VecOp::Draws {
+                dist: Dist::Hypergeometric,
+                n: 2,
+                n_exclude: 0,
+            },
             VecOp::BestFitLine { n: 3 },
-            VecOp::IntersectLines {
-                segment1: false,
-                segment2: true,
+            VecOp::Intersect {
+                a: Figure::Line { segment: false },
+                b: Figure::Line { segment: true },
+            },
+            VecOp::Intersect {
+                a: Figure::Circle,
+                b: Figure::Poly { n: 3, closed: true },
             },
             VecOp::Parabola {
                 through: 0,
@@ -2532,6 +3850,15 @@ mod writes {
             VecOp::IntoDomain,
             VecOp::DomainRange,
             VecOp::DomainHull { n: 2 },
+            VecOp::SequenceParams { given: 0b0110 },
+            VecOp::SequenceCount { n_exclude: 1 },
+            VecOp::SequenceEntry { n_exclude: 1 },
+            VecOp::BinCounts {
+                edges: 3,
+                values: 2,
+                right: false,
+            },
+            VecOp::Constrain { n_in: 7 },
         ]
     }
 
@@ -2634,8 +3961,12 @@ mod writes {
             | VecOp::PolarSlope
             | VecOp::PolarDirection { .. }
             | VecOp::ProjectCircle
-            | VecOp::ProjectLine => points(1).collect(),
-            VecOp::LinePointsFromCoeffs | VecOp::Pair { .. } => points(2).collect(),
+            | VecOp::ProjectLine
+            | VecOp::Attract => points(1).collect(),
+            VecOp::SegmentPolar | VecOp::SegmentMirror => points(2).collect(),
+            VecOp::SegmentMeasures => vec![vec![0], vec![1]],
+            VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),
+            VecOp::Pair { .. } => vec![vec![0], vec![1]],
             VecOp::Centroid { .. } => points(1).collect(),
             VecOp::RegularPolygon { n, .. } => points(n as usize).collect(),
             VecOp::First { .. }
@@ -2646,18 +3977,25 @@ mod writes {
             | VecOp::Reduce { .. }
             | VecOp::Wrap
             | VecOp::Extent
+            | VecOp::Span
             | VecOp::AngleAt { .. }
+            | VecOp::Turn
             | VecOp::Scan { .. }
             | VecOp::Sort { .. }
             | VecOp::Shuffle { .. }
             | VecOp::Draws { .. }
+            | VecOp::Moments { .. }
             | VecOp::BestFitLine { .. }
-            | VecOp::IntersectLines { .. } => (0..op.n_out()).map(|k| vec![k]).collect(),
+            | VecOp::Intersect { .. } => (0..op.n_out()).map(|k| vec![k]).collect(),
             VecOp::Parabola { .. } => vec![vec![0], vec![1], vec![2], vec![3, 4]],
             VecOp::IntoDomain => vec![vec![0]],
-            VecOp::DomainRange | VecOp::DomainHull { .. } => {
-                (0..op.n_out()).map(|k| vec![k]).collect()
-            }
+            VecOp::DomainRange
+            | VecOp::DomainHull { .. }
+            | VecOp::SequenceParams { .. }
+            | VecOp::SequenceCount { .. }
+            | VecOp::SequenceEntry { .. }
+            | VecOp::BinCounts { .. } => (0..op.n_out()).map(|k| vec![k]).collect(),
+            VecOp::Constrain { .. } => points(1).collect(),
         }
     }
 
@@ -2860,18 +4198,66 @@ mod writes {
 
     #[test]
     fn lines_cross_where_both_pass() {
-        let cross =
-            |segment1, segment2, p: &[f64]| eval(VecOp::IntersectLines { segment1, segment2 }, p);
+        let cross = |segment1, segment2, p: &[f64]| {
+            eval(
+                VecOp::Intersect {
+                    a: Figure::Line { segment: segment1 },
+                    b: Figure::Line { segment: segment2 },
+                },
+                p,
+            )
+        };
         let lines = [-8.0, -7.0, 8.0, 9.0, 4.0, 6.0, -4.0, -6.0];
-        assert_eq!(cross(false, false, &lines), [2.0, 3.0, 0.0]);
-        // Parallel or the same: none.
+        assert_eq!(cross(false, false, &lines), [2.0, 3.0, 1.0]);
+        // Parallel or the same: none, the point missing.
         let none = cross(false, false, &[1.0, 2.0, 2.0, 2.0, 3.0, 2.0, 4.0, 2.0]);
-        assert!(none[0].is_nan() && none[1].is_nan() && none[2] == 1.0);
+        assert!(crate::program::is_missing(none[0]) && none[2] == 0.0);
         // A segment that stops short of the crossing misses it.
         let short = [-8.0, -7.0, 0.0, 1.0, 4.0, 6.0, -4.0, -6.0];
-        assert_eq!(cross(false, false, &short), [2.0, 3.0, 0.0]);
-        assert_eq!(cross(true, false, &short)[2], 1.0);
-        assert_eq!(cross(false, true, &short), [2.0, 3.0, 0.0]);
+        assert_eq!(cross(false, false, &short), [2.0, 3.0, 1.0]);
+        assert_eq!(cross(true, false, &short)[2], 0.0);
+        assert_eq!(cross(false, true, &short), [2.0, 3.0, 1.0]);
+    }
+
+    /// Circles meet a line or a circle twice, once where tangent; a
+    /// polygon meets as its edges do, a vertex counted once.
+    #[test]
+    fn figures_meet_up_to_their_cap() {
+        let meet = |a, b, p: &[f64]| eval(VecOp::Intersect { a, b }, p);
+        let line = Figure::Line { segment: false };
+        // The line x = 4 and the circle about (4, 5) of radius 2.
+        let lc = meet(line, Figure::Circle, &[4.0, 1.0, 4.0, -4.0, 4.0, 5.0, 2.0]);
+        assert_eq!(lc, [4.0, 7.0, 4.0, 3.0, 2.0]);
+        // Tangent: once, the second point missing.
+        let tangent = meet(line, Figure::Circle, &[4.0, 1.0, 4.0, -4.0, 3.0, 5.0, 1.0]);
+        assert_eq!(tangent[..2], [4.0, 5.0]);
+        assert!(crate::program::is_missing(tangent[2]) && tangent[4] == 1.0);
+        // Two circles about (3, 4) and (3, 6), radius 1: touching once.
+        let cc = meet(
+            Figure::Circle,
+            Figure::Circle,
+            &[3.0, 4.0, 1.0, 3.0, 6.0, 1.0],
+        );
+        assert_eq!((cc[0], cc[1], cc[4]), (3.0, 5.0, 1.0));
+        // The same circle twice: none.
+        let same = meet(
+            Figure::Circle,
+            Figure::Circle,
+            &[3.0, 4.0, 1.0, 3.0, 4.0, 1.0],
+        );
+        assert_eq!(same[4], 0.0);
+        // The unit triangle and the unit square share three vertices.
+        let tri = Figure::Poly { n: 3, closed: true };
+        let sq = Figure::Poly { n: 4, closed: true };
+        let pp = meet(
+            tri,
+            sq,
+            &[
+                0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+            ],
+        );
+        assert_eq!(pp[2 * 12], 3.0);
+        assert_eq!(pp[..6], [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
     }
 
     /// The coefficients the current core finds, and an inverse that moves
@@ -2928,5 +4314,53 @@ mod writes {
         let (next, got) = after(op, &inp, &desired).unwrap();
         assert_eq!(next, [1.0, 2.0, 0.0]);
         assert_eq!(got, [1.0, -4.0, 4.0, 2.0, 0.0]);
+    }
+}
+
+/// A multivariate hypergeometric draw (ADR 0067): its values sum to the
+/// draws, each at most its category's size, and over many seeds each
+/// category's mean is the population's share of the draws.
+#[cfg(test)]
+mod hypergeometric {
+    use super::*;
+
+    #[test]
+    fn draws_sum_to_the_draws_with_the_expected_means() {
+        let sizes = [5.0, 3.0, 2.0];
+        let mut totals = [0.0; 3];
+        let runs = 4000;
+        for r in 0..runs {
+            let draw = (r as f64 + 0.5) / runs as f64;
+            let mut out = [0.0; 3];
+            multivariate_hypergeometric(draw, 4.0, &sizes, &mut out);
+            assert_eq!(out.iter().sum::<f64>(), 4.0);
+            for (k, (&o, &s)) in out.iter().zip(&sizes).enumerate() {
+                assert!(o <= s);
+                totals[k] += o;
+            }
+        }
+        for (k, &s) in sizes.iter().enumerate() {
+            let mean = totals[k] / runs as f64;
+            assert!((mean - 4.0 * s / 10.0).abs() < 0.05, "{k}: {mean}");
+        }
+    }
+
+    #[test]
+    fn no_population_no_value() {
+        let mut out = [0.0; 2];
+        multivariate_hypergeometric(0.5, 11.0, &[5.0, 5.0], &mut out);
+        assert!(out.iter().all(|v| v.is_nan()));
+        multivariate_hypergeometric(0.5, 1.0, &[1.5, 5.0], &mut out);
+        assert!(out.iter().all(|v| v.is_nan()));
+    }
+
+    #[test]
+    fn statistics_pass_over_what_is_no_finite_number() {
+        let xs = [2.0, f64::NAN, 4.0, f64::INFINITY, 4.0, 10.0];
+        assert_eq!(Statistic::Count.eval(&xs), 4.0);
+        assert_eq!(Statistic::Variance.eval(&xs), 12.0);
+        assert_eq!(Statistic::Quartile1.eval(&xs), 3.5);
+        assert!(Statistic::Mean.eval(&[]).is_nan());
+        assert_eq!(Statistic::Count.eval(&[]), 0.0);
     }
 }

@@ -51,9 +51,11 @@ pub enum Error {
     /// A reference copies a component whose type cannot be copied.
     #[error("cannot copy a <{0}>")]
     UncopyableType(String),
-    /// An element's `extend` names a component of an unrelated type.
+    /// An element's `extend` names a component of another type that the
+    /// build cannot make one of the element's type: a conversion REF-5
+    /// allows that it does not run yet, or a pair only the build sees.
     #[error(
-        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: only related types may differ (a number and a math, an input and its value type)"
+        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and this core cannot make one of it yet"
     )]
     ExtendTypeMismatch {
         /// The `extend` reference.
@@ -61,6 +63,35 @@ pub enum Error {
         /// The tag of the component it names.
         referent_type: String,
         /// The tag of the extending element.
+        component_type: String,
+    },
+    /// An element's `extend` names a component no chain of relations makes
+    /// one of the element's type (ADR 0076 §3): which relation is missing,
+    /// and the form that works (DIAG-3).
+    #[error(
+        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, stands in as none, and converts to none{hint}"
+    )]
+    ExtendNotA {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the component it names.
+        referent_type: String,
+        /// The tag of the extending element.
+        component_type: String,
+        /// The form that works, after `. `, or empty.
+        hint: String,
+    },
+    /// An input's `extend` names a value: an input is not its value (REF-5,
+    /// D26; the principles' `doenet-e0062`).
+    #[error(
+        "a <{component_type}> cannot be made from a <{referent_type}> (extend=\"${referent}\"): an input is not the value it holds. To edit ${referent}, write <{component_type} bindValueTo=\"${referent}\"/>; to start from its value, write <{component_type} prefill=\"${referent}\"/>"
+    )]
+    InputFromValue {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the value it names.
+        referent_type: String,
+        /// The input's tag.
         component_type: String,
     },
     /// A reference names a component boxed by an error of its own, so the reader
@@ -109,8 +140,23 @@ pub enum Error {
     #[error("bad index in '${0}'")]
     BadIndex(String),
     /// A reference indexes a component that is neither a repeat nor a collect.
-    #[error("'${0}' cannot be indexed; only repeats and collects can")]
+    #[error(
+        "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
+    )]
     NotIndexable(String),
+    /// A literal index past the entries the DoenetML proves its referent
+    /// has: the reference can never give anything (D75, ADR 0076 §9).
+    #[error("'${display}[{entry}]' can never give anything: {referent} {has}")]
+    NoEntry {
+        /// The reference as written, before the index.
+        display: String,
+        /// The entry it asks for.
+        entry: i64,
+        /// What it indexes, as written.
+        referent: String,
+        /// How many entries that has: "has 2 entries", "has no entries".
+        has: String,
+    },
     /// A reference names one iteration of a repeat whose template has several
     /// component children, without naming which.
     #[error("'${0}' names an iteration with {1} component children, so it needs a child name")]
@@ -134,6 +180,16 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// A `<math>` written in a list with a comma outside brackets
+    /// (`doenet-e0098`): a math is one value (D81).
+    #[error("a <math> holding several values in a list: write them in the list itself, `{0}`")]
+    MathListInList(String),
+    /// A `<list>` whose items share no type (`doenet-e0076`).
+    #[error("a <list> of items of more than one type: {0}")]
+    ListKindsMix(String),
+    /// A `<list type>` naming no type of list (`doenet-e0099`).
+    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    ListTypeUnknown(String),
     /// Saved state handed to the core was written by another core release.
     #[error("saved state from core release {saved} cannot be restored by release {core}")]
     OtherRelease {
@@ -186,6 +242,25 @@ pub enum Error {
         tag: String,
         /// Why the choice cannot be made.
         reason: String,
+    },
+    /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
+    /// it keeps its referent's random choices, so it cannot draw again.
+    #[error(
+        "copyWithState keeps the random choices of '${referent}', so it cannot give `{attr}`, which decides them; use copy to draw again"
+    )]
+    CopyWithStateRedraws {
+        /// The referent, as written.
+        referent: String,
+        /// The attribute written.
+        attr: String,
+    },
+    /// A `copyWithState` adds children a draw chooses among (ADR 0056).
+    #[error(
+        "copyWithState keeps the random choices of '${referent}', so it cannot add options to choose among; use copy to draw again"
+    )]
+    CopyWithStateAddsOptions {
+        /// The referent, as written.
+        referent: String,
     },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.

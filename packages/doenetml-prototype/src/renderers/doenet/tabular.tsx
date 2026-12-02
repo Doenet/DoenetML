@@ -6,11 +6,26 @@ import classNames from "classnames";
 
 export type BorderStyle = "none" | "minor" | "medium" | "major";
 
+/** A border's weight as a CSS width. */
+const BORDER_WIDTH: Record<BorderStyle, string> = {
+    none: "0",
+    minor: "thin",
+    medium: "medium",
+    major: "thick",
+};
+
 type TabularData = {
     props: {
         width?: { size: string; isAbsolute: boolean };
         height?: { size: string; isAbsolute: boolean };
         topBorder?: BorderStyle;
+        /** One per column when the tabular has `<col>`s: each column's
+         * width and top border (its alignment and end border reach the
+         * cells). */
+        columnSpecs?: {
+            width: { size: string; isAbsolute: boolean } | null;
+            topBorder: BorderStyle | null;
+        }[];
     };
 };
 
@@ -111,6 +126,24 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
                     node.data.props.topBorder !== "none",
             })}
         >
+            {node.data.props.columnSpecs?.length ? (
+                <colgroup>
+                    {node.data.props.columnSpecs.map((spec, i) => (
+                        <col
+                            key={i}
+                            style={{
+                                width: sizeToCSS(spec.width ?? undefined),
+                                ...(spec.topBorder &&
+                                    spec.topBorder !== "none" && {
+                                        borderTopStyle: "solid",
+                                        borderTopWidth:
+                                            BORDER_WIDTH[spec.topBorder],
+                                    }),
+                            }}
+                        />
+                    ))}
+                </colgroup>
+            ) : null}
             <tbody>{children}</tbody>
         </table>
     );

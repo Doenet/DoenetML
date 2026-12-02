@@ -129,7 +129,7 @@ fn a_repeat_body_at_count_zero_is_still_diagnosed() {
 /// same one.
 #[test]
 fn an_attribute_nothing_reads_is_refused_on_its_element() {
-    let src = r#"<point name="p" x="1" draggable="false"/><number name="n">3</number>"#;
+    let src = r#"<point name="p" x="1" hideOffGraphIndicator="false"/><number name="n">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("n", "value"), Some(3.0));
     let p = doc.resolve_path("p").unwrap();
@@ -142,7 +142,7 @@ fn an_attribute_nothing_reads_is_refused_on_its_element() {
     assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(errs[0].code, "cells-unsupported-attribute");
     assert!(
-        errs[0].message.contains("'draggable'") && errs[0].message.contains("<point>"),
+        errs[0].message.contains("'hideOffGraphIndicator'") && errs[0].message.contains("<point>"),
         "{}",
         errs[0].message
     );
@@ -177,8 +177,8 @@ fn a_document_with_an_attribute_nothing_reads_warns_and_loads() {
 /// the attributes its planner never ran to read.
 #[test]
 fn every_unread_attribute_is_reported_at_once_and_boxed_content_is_not() {
-    let src = r#"<number name="a" hide>1</number>
-        <p name="p" disabled><number name="b" hide>2</number></p>
+    let src = r#"<number name="a" simplify>1</number>
+        <p name="p" disabled><number name="b" simplify>2</number></p>
         <number name="c">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("c", "value"), Some(3.0));
@@ -187,7 +187,7 @@ fn every_unread_attribute_is_reported_at_once_and_boxed_content_is_not() {
     messages.sort();
     assert_eq!(errs.len(), 2, "{messages:?}");
     assert!(messages[0].contains("'disabled'") && messages[0].contains("<p>"));
-    assert!(messages[1].contains("'hide'") && messages[1].contains("<number>"));
+    assert!(messages[1].contains("'simplify'") && messages[1].contains("<number>"));
 }
 
 /// An attribute a renderer reads is not refused: one every type may carry
@@ -443,31 +443,27 @@ fn what_is_under_a_box_is_not_built() {
 /// token, and its planner plans it as that type.
 #[test]
 fn a_maths_type_is_settled_from_its_text() {
+    // Every `<math>` is a math, a tuple holding its entries (ADR 0064 §1).
     let src = r#"<number name="n">2</number>
         <math name="a">($n, 2)</math><math name="b">(1, $n, 3)</math>
-        <math name="d">($n)</math><math name="e">x + $n</math><math name="g"/>"#;
+        <math name="d">($n)</math><math name="e">x + $n</math><math name="g"/>
+        <number name="ax">$a.x</number>"#;
     let doc = load(src).unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    let type_of = |name: &str| doc.component_type(doc.resolve_path(name).unwrap());
+    for name in ["a", "b", "d", "e", "g"] {
+        assert_eq!(
+            doc.component_type(doc.resolve_path(name).unwrap()),
+            ComponentType::Math,
+            "{name}"
+        );
+    }
     assert_eq!(
-        [
-            type_of("a"),
-            type_of("b"),
-            type_of("d"),
-            type_of("e"),
-            type_of("g")
-        ],
-        [
-            ComponentType::Point,
-            ComponentType::Tuple,
-            ComponentType::Math,
-            ComponentType::Math,
-            ComponentType::Math
-        ]
+        (doc.value("ax", "value"), doc.value("d", "value")),
+        (Some(2.0), Some(2.0))
     );
     assert_eq!(
-        (doc.value("a", "x"), doc.value("d", "value")),
-        (Some(2.0), Some(2.0))
+        doc.rendered_text(doc.resolve_path("b").unwrap()),
+        "(1, 2, 3)"
     );
 }
 
@@ -510,10 +506,12 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
             1,
             "1+",
         ),
-        // Fails while outlining, as a container copy; the unread attribute
-        // is boxed in place, and takes no plan of its own (ADR 0030).
+        // Fails while outlining, as a container copy of a repeat (an
+        // extend that names nothing no longer fails, ADR 0073); the unread
+        // attribute is boxed in place, and takes no plan of its own (ADR
+        // 0030).
         (
-            r#"<point name="p"/><graph name="C" extend="$X"/><graph name="A" extend="$p"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><number name="k">2+</number>"#,
+            r#"<graph name="R"><repeatForSequence length="2"><point/></repeatForSequence></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><number name="k">2+</number>"#,
             1,
             "cannot copy",
         ),
@@ -617,5 +615,115 @@ fn what_reads_a_box_made_while_planning_does_not_depend_on_order() {
         assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()), "{src}");
         let count = errors(doc.diagnostics()).len();
         assert_eq!(*seen.get_or_insert(count), count);
+    }
+}
+
+/// The codes of a list's errors, sorted, and how often the document was
+/// planned to find them.
+fn error_codes_and_plans(src: &str) -> (Vec<&'static str>, usize) {
+    let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
+    cells_core::trace::start();
+    let list = diagnose(&dast);
+    let plans = cells_core::trace::finish()
+        .iter()
+        .filter(|s| s.name == "plan")
+        .count();
+    let mut codes: Vec<_> = errors(&list).iter().map(|d| d.code).collect();
+    codes.sort();
+    (codes, plans)
+}
+
+/// What an element reads of the graph it sits in is read of an ancestor,
+/// so the tree holds the dependency (ADR 0050, decision 2): a graph that
+/// is boxed, when linking or when planning, takes what is in it with it,
+/// in one compile, and a reference from outside to what is in it is a
+/// reference to a box.
+#[test]
+fn what_sits_in_a_boxed_graph_is_boxed_with_it() {
+    for (graph, code) in [
+        (r#"bogus="1""#, "cells-unsupported-attribute"),
+        (r#"xmin="1+""#, "cells-bad-attribute-value"),
+    ] {
+        let src = format!(
+            r#"<graph name="g" {graph}><parabola name="p"/></graph>
+            <number name="n" extend="$p.vertex.x"/><number name="k">5</number>"#
+        );
+        let (codes, plans) = error_codes_and_plans(&src);
+        let mut expected = ["cells-boxed-referent", code];
+        expected.sort();
+        assert_eq!(codes, expected, "{graph}");
+        assert_eq!(plans, 1, "{graph}");
+        let doc = load(&src).unwrap();
+        assert_eq!(doc.value("k", "value"), Some(5.0));
+        assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
+    }
+}
+
+/// The same for the nearest container whose `fixed` an element inherits
+/// (ADR 0022): the container is an ancestor, and its box is the
+/// element's.
+#[test]
+fn what_inherits_a_boxed_containers_fixed_is_boxed_with_it() {
+    let src = r#"<number name="f">1</number>
+        <group name="c" fixed="$f" bogus="1"><point name="P" x="1"/></group>
+        <point name="Q" extend="$P"/><number name="k">5</number>"#;
+    let (codes, plans) = error_codes_and_plans(src);
+    assert_eq!(
+        codes,
+        ["cells-boxed-referent", "cells-unsupported-attribute"]
+    );
+    assert_eq!(plans, 1);
+    let doc = load(src).unwrap();
+    assert_eq!(doc.value("k", "value"), Some(5.0));
+    assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()));
+}
+
+/// Sealing's type checks run once every type is settled, so every element
+/// that fails one is reported by one pass and they are boxed together:
+/// a document with several compiles twice, not once more per failure
+/// (ADR 0050, decision 4). What reads one of them reads a box, and what
+/// is under one reports nothing.
+#[test]
+fn several_type_failures_compile_twice() {
+    let bad = r#"<point x="$p"/>"#;
+    let src = format!(
+        r#"<point name="p"/>{}<number name="k">5</number>
+        <group name="g"><point name="A" x="$p"/><number name="m">$A.x</number></group>
+        <graph name="s" xmin="$p"><point x="$p"/></graph>"#,
+        bad.repeat(5)
+    );
+    let (codes, plans) = error_codes_and_plans(&src);
+    // The five, `A`, and the graph; not the point in the graph.
+    assert_eq!(codes, ["cells-arity-mismatch"; 7], "{codes:?}");
+    assert_eq!(plans, 2);
+    let doc = load(&src).unwrap();
+    assert_eq!(doc.value("k", "value"), Some(5.0));
+    assert!(doc.value("m", "value").unwrap().is_nan());
+    assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
+}
+
+/// A line's equation inlines a `<math>` it names, so the reference is in
+/// no source of its plan: the read is recorded, and a math that is a box
+/// boxes the line with the math as its cause (ADR 0050, decision 2),
+/// whichever is written first, directly or through a math between them.
+#[test]
+fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
+    let line = r#"<graph><line name="l">y = $b</line></graph>"#;
+    for maths in [
+        r#"<math name="b" bogus="1">2x + 1</math>"#,
+        r#"<math name="a" bogus="1">x</math><math name="b">2$a + x - x + 1</math>"#,
+    ] {
+        for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
+            let (codes, plans) = error_codes_and_plans(&src);
+            assert_eq!(
+                codes,
+                ["cells-boxed-referent", "cells-unsupported-attribute"],
+                "{src}"
+            );
+            assert_eq!(plans, 1, "{src}");
+            let doc = load(&src).unwrap();
+            assert_eq!(doc.value("l", "slope"), None, "{src}");
+            assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
+        }
     }
 }

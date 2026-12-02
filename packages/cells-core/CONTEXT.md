@@ -38,7 +38,7 @@ consecutive cells) it writes. The program is the list of instructions in
 schedule order.
 
 **Alias** — Two state variables that are exactly equal by construction (a
-reference such as `x="$p1.x"`, or a component copy `$p1`) share one cell.
+reference such as `x="$p1.x"`, or a component extend `$p1`) share one cell.
 Aliasing is structural, decided at load time, never by comparing values.
 
 **Shared computation** — Two instructions that apply the same operator to
@@ -67,8 +67,8 @@ _Avoid_: alias (an alias is two state variables sharing one cell)
 **Given leaf** — A port whose value is given rather than computed (ADR
 0032): an attribute's literal, the children's, a parameter's default.
 What gave it is its identity (`GivenId`: the attribute and which of its
-leaves, the children, or the parameter), and a copy shares every given
-leaf whose attribute it did not write with its referent: the copy's port
+leaves, the children, or the parameter), and an extend shares every given
+leaf whose attribute it did not write with its referent: the extend's port
 aliases the referent's port holding the same identity, across scopes too.
 A hidden port holding one is saved by the identity's name (`_radius`).
 _Avoid_: shared state (what the identity replaced: a name a planner had
@@ -92,6 +92,19 @@ needs no cell of its own, and a point past the end the missing value
 (ADR 0016); or a set number of the table's own props (a line's `points`
 are `x1`, `y1` and `x2`, `y2`).
 
+**Capped list** — A list prop whose count follows a value at tick time
+(ADR 0041, decision 2, a dynamic sequence): as many entries as its cap,
+known from the type (two where a circle meets a line), those past its
+**live length**, a table prop, the missing value, their rows hidden by
+its own **hide sequence**, one cell per entry with no name (ADR 0086). A
+count with no cap stays inside the math handle instead, and `[k]` on it
+is a projection (`$mi[2]`).
+
+**Named sequence** — A second (third, ...) sequence a list declares over
+its element's own ports, one cell per entry, public by its name: a
+shuffle's `componentOrder`, a tally's `categories`, a multivariate
+sample's `means` (ADR 0053, ADR 0086).
+
 **Component** — A DoenetML tag instance (`number`, `numberInput`, `graph`,
 `point`). Components own props and renderer identity but no computation of
 their own.
@@ -102,6 +115,16 @@ One component type may have several tags (`section`, `problem`, `example`
 are all `Section`). Not to be confused with a *value type* (number, math,
 text), which is the kind of value a cell or prop holds.
 _Avoid_: kind (the current core and DoenetML's docs say component type)
+
+**Author type** — What a component, an entry or a reference *is*, in words an
+author would use: a tag (`math`, `point`; all content is one type), a list of
+a type, or a tuple (`AuthorType`, ADR 0076). Decided from the DoenetML alone,
+the same in every variant. Three relations connect types: *is a* (an integer
+is a number, a number is a math), *stands in as* (an input as its value) and
+*converts to* (a text to a number); `fit` judges a value of one where another
+is wanted. Anything finer (how the value is held, how many entries it has,
+whether it is numeric now) is a *refinement*, never a type.
+_Avoid_: value type, for this (a value type is how a cell holds a value)
 
 **Role** — A part the core needs some component type to play: the root, a
 refused element's box, an iteration's index, value and item, a list's point,
@@ -134,7 +157,7 @@ the view) or a sticky group (its members snap by its threshold), declared on
 the type (`Encloses`, ADR 0038).
 
 **Reference** — A `$name` or `$name.prop` in the document. A component-level
-reference (`$p1`) produces a copy sharing every cell with the referent,
+reference (`$p1`) produces an extend sharing every cell with the referent,
 except to an input, which it *reads as* a value of the input's declared
 type (`$mi` is a `<math>`, ADR 0025); a prop-level reference (`$p1.x`)
 aliases that one prop. A bare `$name` where a value is read resolves to
@@ -146,9 +169,25 @@ ambiguous name, an index past the end) and of what is computed from one:
 `program::MISSING`, a NaN told apart from a computation's NaN by its bits,
 shown as `＿` (ADR 0046). A comparison with it is false.
 
-**Copy** — The component produced by a component-level reference. A copy may
+**Extend** — The component produced by a component-level reference
+(`extend="$p1"`, a bare `$p1`, a container extend's clones). An extend may
 override individual props with attributes (`<point extend="$p1" y="3"/>`);
 overridden props get their own cells, the rest stay aliased.
+
+**Copy** — `<T copy="$x"/>`: an extend that shares nothing, x's DoenetML
+written again where the copy sits. Its given values start where x's are
+written, its draws are its own, and a reference inside the copied part
+names the copy's counterpart while one outside keeps its referent (ADR
+0056).
+
+**Copy with state** — `<T copyWithState="$x"/>`: a copy seeded where an
+extend would share, so it starts from x's state and keeps x's random
+choices (ADR 0056).
+
+**Made** — Of a copy with state: it has taken its snapshot of x. A copy
+shown when built is made then; one in a case closed when built is made in
+a follow-up of the tick that first opens the case. Saved state holds which
+copies are made (ADR 0056).
 
 **Tick** — One pass of the core in response to a request or an action (a
 submit, a trigger): resolve requests to essential cells, recompute derived
@@ -272,9 +311,10 @@ and the result is requested of the input. See ADR 0003.
 **Iteration** — One expansion of a repeat's template, identified by its
 1-based position. An iteration's essential keys include that position.
 
-**Tuple** — A value of three or more numbers, one cell per entry: a
-`<math>` written `(a, b, c)` (two entries make a point) or one iterate of a
-`<functionIterates>`. `$t[k]` is entry `k`.
+**Tuple** — A value with entries, one cell per entry. A `<math>` written
+`(a, b)` or `(a, b, c)` is a math holding its entries (`entries`): `$m[k]`
+and `$m.x` are entry `k`, and a pair gives a point its coordinates. One
+iterate of a `<functionIterates>` is the internal `Tuple`.
 
 **Function iterates** — A function applied repeatedly to an initial value,
 built as a repeat whose iteration `k` holds one tuple: the initial value
@@ -282,8 +322,8 @@ for `k = 1`, else the function lowered over iteration `k - 1`'s cells. The
 number of iterates is its structural cell.
 
 **Seed** — The value an essential cell takes when it is first built, read
-from another cell (a mathInput's `prefill="$n"`). Unlike an alias, it does
-not bind the two afterwards.
+from another cell (a mathInput's `prefill="$n"`, a copy with state's
+values). Unlike an alias, it does not bind the two afterwards.
 
 **Iteration count** — The structural cell holding how many iterations a repeat
 has: the floor of its driving value, clamped to zero and the repeat's cap, with
@@ -402,7 +442,9 @@ point, then the hidden ports. Every port has a **port type** (`PortType`,
 ADR 0032): a number, text or math, which the compile infers once from the
 port's source and the ports it reads (`compile/stages/seal/types.rs`) and every
 build reads to decide what the port's cell holds, whether a `<math>` is a
-math cell, and which reference leaf inside math is a math leaf. Every port
+math cell, and which reference leaf inside math is a math leaf; a leaf
+that names a value of several cells has a **leaf shape** (`LeafShape`,
+ADR 0089), a tuple or a list of them in the expression. Every port
 also has **port attributes** (`PortAttrs`, ADR 0032 step 8, ADR 0036):
 what the check found of it, which every build reads, a bit each for
 writable, live, a counted value, a document constant and a constant (ADR
@@ -466,7 +508,7 @@ build stamps, and depends on the source alone, not the seed (ADR 0014).
 earlier ones made (ADR 0027, ADR 0029). *Outline*: every element,
 template and name, what a reference reads of each that its own source
 settles (a `<math>`'s type, what a `<collect>` collects), and container
-copies' clones. *Parse*: every `<math>`'s text parsed once. *Plan*: every
+copies' clones, a bare `$p` of a container being one (ADR 0093). *Parse*: every `<math>`'s text parsed once. *Plan*: every
 element's plan, from the source and what outlining and parsing made,
 never from another element's plan. *Link*: what ties plans together once
 all are made (shared state; boxing what read a boxed referent). *Seal*:
@@ -698,4 +740,7 @@ exactly, whatever a student did (`compare_versions`).
 **Document seed** — The one random seed a document is loaded with. Each
 load-time choice draws from its own stream derived from the seed and the
 choice's stable key and scope, so a choice draws the same way wherever it is
-rebuilt and in every version of the document that keeps its key.
+rebuilt and in every version of the document that keeps its key. An extend
+draws what its referent drew, unless it gives a parameter of the draw (ADR
+0059); a copy draws its own, and a copy with state its referent's (ADR
+0056).

@@ -7,8 +7,16 @@ mod answer;
 mod choice;
 mod copies;
 mod inner;
+mod lists;
+mod over_iterations;
+mod over_values;
+mod repeat_items;
 
 use crate::compile::*;
+
+/// How a `<list>`'s type settles it ([`Settle::ListByEntry`]).
+type ListSettle =
+    fn(Option<&str>, &[ComponentType]) -> Result<crate::components::values::list::Settled>;
 
 /// Outlining's view: the source, what it settles as it makes it, the rows of
 /// the tables it makes for each element, the [`Outline`] it fills for the
@@ -36,6 +44,27 @@ struct Outlining<'a> {
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
     expanded: HashSet<(TemplateId, ElemId)>,
+    /// The `<repeat for>`s the walk found, whose items take the type of
+    /// what `for` names once every name is in the table.
+    repeat_items: Vec<(TemplateId, ElemId)>,
+    /// The lists that read as one reference, each a list over a math
+    /// value or not by what it names once every name is in the table (ADR
+    /// 0063).
+    over_values: Vec<(TemplateId, ElemId)>,
+    /// Each `<list>`, settled as a typed list once names resolve, with
+    /// how its type settles it.
+    lists: Vec<(TemplateId, ElemId, ListSettle)>,
+    /// The shapes whose `vertices` are one reference, or that extend
+    /// another, each over a repeat's points or not by what it names once
+    /// every name is in the table (ADR 0075).
+    over_iterations: Vec<(TemplateId, ElemId)>,
+    /// By (template, element), the copy a clone's name is visible up to:
+    /// the container copy that made it, so a copy of that copy makes its
+    /// clone's clone visible up to the copy's clone, not further.
+    clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
+    /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
+    /// which no `extend` attribute marks.
+    ref_copies: HashSet<(TemplateId, ElemId)>,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -74,6 +103,12 @@ impl<'a> Outlining<'a> {
             container_copies: Vec::new(),
             expanding: HashSet::new(),
             expanded: HashSet::new(),
+            repeat_items: Vec::new(),
+            over_values: Vec::new(),
+            lists: Vec::new(),
+            over_iterations: Vec::new(),
+            clone_stops: HashMap::new(),
+            ref_copies: HashSet::new(),
         }
     }
 
@@ -111,12 +146,17 @@ impl<'a> Outlining<'a> {
             }
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
+        crate::trace::span("lists").run(|| self.settle_lists());
+        crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
         crate::trace::span("extends").run(|| self.plan_extends());
+        crate::trace::span("over values").run(|| self.settle_over_values());
+        crate::trace::span("over iterations").run(|| self.settle_over_iterations());
+        crate::trace::span("repeat items").run(|| self.settle_repeat_items());
         crate::trace::span("answer children").run(|| self.add_answer_children());
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
     }
@@ -205,6 +245,11 @@ impl<'a> Outlining<'a> {
             children: Vec::new(),
             extend: None,
             cloned: false,
+            copy: if node == NodeId::NONE {
+                CopyKind::Extend
+            } else {
+                dast.copy_kind(node).unwrap_or_default()
+            },
             planned_as: component_type,
             body: Body::Plain,
             clones_pending: false,
@@ -277,6 +322,23 @@ impl<'a> Outlining<'a> {
             .expect("synthetic names are unique")
     }
 
+    /// The body of item `it` of template `t` when the item's type is a
+    /// repeat-like type with an item of its own (a matrix input's row, a
+    /// repeat over its columns; ADR 0045): a template whose one child is
+    /// that item, made the same way in turn.
+    fn add_item_body(&mut self, t: TemplateId, it: ElemId) {
+        let ty = self.outlined(t).elems[it.index()].component_type;
+        let Some(item) = ty.def().item else { return };
+        if !matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. })) {
+            return;
+        }
+        let sub = self.push_template(Some((t, it)));
+        let x = self.add_synthetic(sub, item.ty, StrId::NONE);
+        self.outlined_mut(sub).children = vec![Child::Elem(x)];
+        self.outlined_mut(t).elems[it.index()].body = Body::Repeat { template: sub };
+        self.add_item_body(sub, x);
+    }
+
     /// Create an element (and, for a repeat, its template) from a DAST
     /// element. A boxed node becomes an `_error` element, and so does one
     /// that fails: each element boxes its own failure, so a failure under
@@ -309,10 +371,41 @@ impl<'a> Outlining<'a> {
     fn add_elem_inner(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> Result<ElemId> {
         let d = self.dast;
         let tag = d.str(el);
-        let component_type =
-            ComponentType::from_tag(tag).ok_or_else(|| Error::UnsupportedTag(tag.to_string()))?;
+        // What the parent declares a child of the tag is, else the tag's
+        // own type (ADR 0055).
+        let parent = (name_scope != ROOT_SCOPE)
+            .then(|| self.outlined(t).elems.get(name_scope.index()))
+            .flatten()
+            .map(|p| p.component_type);
+        let component_type = match parent {
+            Some(p) => p.child_type(tag),
+            None => ComponentType::from_tag(tag),
+        }
+        .ok_or_else(|| Error::UnsupportedTag(tag.to_string()))?;
         // `<group rendered="c">` is a conditional content with one case.
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
+        // A sequence whose count follows a value is a structural one (ADR
+        // 0041, decision 2), told from what its attributes hold: literal
+        // numbers, or, for a sequence of letters or math, any text with no
+        // reference, whose count the compile counts (ADR 0074). Its
+        // `length` is a number whatever its type.
+        let typed = match d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a)) {
+            Some(t) => crate::components::values::typed_sequence::SeqKind::of(Some(&t)),
+            None => crate::components::values::typed_sequence::SeqKind::Number,
+        };
+        let component_type = component_type
+            .laid_out(|attr| {
+                d.attr(el, attr).is_none_or(|a| {
+                    self.rd().attr_text(a).is_some_and(|text| {
+                        (typed != crate::components::values::typed_sequence::SeqKind::Number
+                            && attr != "length")
+                            || text
+                                .split_whitespace()
+                                .all(|x| x.parse::<f64>().is_ok_and(f64::is_finite))
+                    })
+                })
+            })
+            .typed(typed);
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));
@@ -348,6 +441,16 @@ impl<'a> Outlining<'a> {
         let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
         let e = self.push_elem(t, el, component_type, name, name_scope)?;
         self.work.to_plan.push((t, e));
+        // A list that reads as one reference is a list over a math value
+        // or not by what it names, once names resolve (ADR 0063).
+        if self.may_be_over_value(el, component_type) {
+            self.over_values.push((t, e));
+        }
+        // A shape whose vertices are one reference is over a repeat's
+        // points or not by what it names, once names resolve (ADR 0075).
+        if component_type.over_iterations().is_some() {
+            self.over_iterations.push((t, e));
+        }
         if self.is_container_copy(t, e) {
             self.container_copies.push((t, e));
             self.outlined_mut(t).elems[e.index()].clones_pending = true;
@@ -365,22 +468,30 @@ impl<'a> Outlining<'a> {
             Some(StructureKind::Repeat { .. }) => {
                 let sub = self.push_template(Some((t, e)));
                 // Hidden iteration components first, so `$v` and `$i` resolve
-                // anywhere inside the template; the repeat's planner plans
-                // them (`plan_iteration_names`). A `<repeat>`'s item is a
-                // tuple, element 0 of the body (`plan_repeat_for`).
-                let value_type = if machinery == Some(Machinery::RepeatFor) {
-                    Role::Item.ty()
+                // anywhere inside the template; the repeat plans them
+                // (`plan_iteration_names`). The item is element 0 of the
+                // body: the one its type declares (ADR 0040), or a
+                // `<repeat>`'s tuple (`plan_repeat_for`). A type that reads
+                // no children has its item as its one child.
+                let declared = component_type.def().item.map(|item| item.ty);
+                let value_type = declared.unwrap_or_else(|| Role::Item.ty());
+                if declared.is_some() && !component_type.def().children.built() {
+                    let it = self.add_synthetic(sub, value_type, StrId::NONE);
+                    self.outlined_mut(sub).children = vec![Child::Elem(it)];
+                    self.add_item_body(sub, it);
                 } else {
-                    Role::SequenceValue.ty()
-                };
-                if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
-                    self.add_synthetic(sub, value_type, vn);
+                    if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
+                        self.add_synthetic(sub, value_type, vn);
+                        if machinery == Some(Machinery::RepeatFor) {
+                            self.repeat_items.push((t, e));
+                        }
+                    }
+                    if let Some(iname) = self.rd().attr_name_str(el, "indexName") {
+                        self.add_synthetic(sub, Role::Index.ty(), iname);
+                    }
+                    let kids = self.add_children(sub, None, ROOT_SCOPE, d.children(el));
+                    self.outlined_mut(sub).children = kids;
                 }
-                if let Some(iname) = self.rd().attr_name_str(el, "indexName") {
-                    self.add_synthetic(sub, Role::Index.ty(), iname);
-                }
-                let kids = self.add_children(sub, None, ROOT_SCOPE, d.children(el));
-                self.outlined_mut(sub).children = kids;
                 self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
             }
             // A collect's children are what it gathers: none are written.
@@ -389,6 +500,14 @@ impl<'a> Outlining<'a> {
             // An answer's and an award's element children are components
             // (inputs, awards, whens); their text and `$ref`s are math the
             // answer's planner reads. A when's content is a condition.
+            // An answer whose content is `<choice>`s alone holds the
+            // `<choiceInput>` they are sugar for (ADR 0088).
+            _ if machinery == Some(Machinery::Answer)
+                && let Some(choices) = self.rd().answer_choices(el) =>
+            {
+                let kids = self.add_answer_choice_input(t, e, el, &choices);
+                self.outlined_mut(t).elems[e.index()].children = kids;
+            }
             _ if machinery == Some(Machinery::Answer) || component_type.plays(Role::Award) => {
                 let mut kids = Vec::new();
                 for &n in d.children(el) {
@@ -442,8 +561,7 @@ impl<'a> Outlining<'a> {
 
     /// Settle what a reference to `e` reads that its own source settles,
     /// as its type declares ([`Settle`]): a `<math>`'s type, from its
-    /// tokenized text; what a `<collect>` (its `componentType`) or a
-    /// `<polyline>` (points) collects.
+    /// tokenized text; what a `<collect>` (its `componentType`) collects.
     fn settle_outline(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
         let d = self.dast;
         let component_type = match self.outlined(t).elems[e.index()]
@@ -452,14 +570,14 @@ impl<'a> Outlining<'a> {
             .settle
         {
             Some(Settle::FromMathText(settled)) => {
-                let mt = self.rd().math_text(d.children(el));
+                let read = self.math_read(el);
+                let mt = self.rd().own_math_text(d.children(el), read);
                 if let Ok(mt) = &mt {
                     self.outlined_mut(t).elems[e.index()].component_type = settled(mt.tokens());
                 }
                 self.work.math_texts.push(((t, e), mt));
                 return Ok(());
             }
-            Some(Settle::Collects(of, _)) => of,
             Some(Settle::CollectsByAttr(attr, _)) => {
                 let text = d
                     .attr(el, attr)
@@ -469,10 +587,35 @@ impl<'a> Outlining<'a> {
                     .filter(|k| k.copyable())
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
             }
+            Some(Settle::ListByEntry(settle)) => {
+                self.lists.push((t, e, settle));
+                return Ok(());
+            }
             None => return Ok(()),
         };
         self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
         Ok(())
+    }
+
+    /// How a `<math>`'s own text is read, from its literal `format`,
+    /// `splitSymbols` and `functionSymbols` (ADR 0083). One written with a
+    /// reference is read by default here; its record refuses it.
+    fn math_read(&self, el: NodeId) -> MathRead {
+        let d = self.dast;
+        let text = |name: &str| d.attr(el, name).and_then(|a| self.rd().attr_text(a));
+        let opts = crate::sym::ParseOpts {
+            latex: text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+            no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
+            function_symbols: text("functionSymbols").map(|s| {
+                s.split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|f| !f.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            }),
+        };
+        MathRead {
+            opts: (!opts.is_default()).then_some(opts),
+        }
     }
 
     fn add_children(

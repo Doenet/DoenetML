@@ -36,6 +36,10 @@ component! {
         directionX1: directionX,
         directionX2: directionY,
     }
+    // A point constrained to it is moved onto it (ADR 0080).
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth }
+    constrain_target { ports: [endpointX, endpointY, throughX, throughY], shape: Ray }
     attributes {
         endpoint: Point,
         through: Point,
@@ -95,7 +99,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.",
         ),
     );
-    wiring.set_public(Props {
+    wiring.set_planned(Planned {
         endpointX: ex,
         endpointY: ey,
         throughX: tx,

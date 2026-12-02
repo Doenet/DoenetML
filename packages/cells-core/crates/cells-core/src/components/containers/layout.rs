@@ -1,5 +1,6 @@
 //! Layout and presentation containers beside the text markup: a titled
-//! `<table>` around a `<tabular>`, an `<sbsGroup>` of side-by-sides, an
+//! `<table>` around a `<tabular>`, a tabular's `<col>`, an `<sbsGroup>` of
+//! side-by-sides, an
 //! `<asList>`, a `<latex>` snippet, the graph's axis labels, and the
 //! PreTeXt wrappers `<pretext>`, `<article>` and `<book>`.
 //!
@@ -14,7 +15,9 @@
 //! wrappers are looked through: a section inside one is numbered among the
 //! sections around it.
 
-use crate::components::{ComponentDef, TextKind};
+use crate::components::{ComponentDef, ComponentType, TextKind};
+use crate::dast::{Dast, NodeId, NodeKind};
+use crate::diagnostics::Diagnostic;
 
 /// The definition of `<table>`.
 mod table {
@@ -41,11 +44,28 @@ mod sbs_group {
 
     component! {
         /// A group of `<sideBySide>`s, one above the other, sharing the
-        /// `widths` a side-by-side gives none of.
+        /// widths, margins and alignments a side-by-side gives none of:
+        /// presentation, as written (ADR 0089).
         tags: ["sbsGroup"],
         flags: [container],
         structure: Transparent,
-        presentation { widths }
+        presentation { width, widths, margins, valign, valigns }
+        planner: Props,
+    }
+}
+
+/// The definition of `<col>`.
+mod col {
+    use crate::components::define::*;
+
+    component! {
+        /// A column of a `<tabular>`: its width, alignment and borders,
+        /// which the tabular's cells fall back on. Presentation, as written
+        /// (ADR 0089): the tabular draws it, and it draws nothing itself.
+        tags: ["col"],
+        flags: [container],
+        renders: Never,
+        presentation { width, halign, topBorder, endBorder }
         planner: Props,
     }
 }
@@ -60,8 +80,7 @@ mod latex {
         tags: ["latex"],
         flags: [container],
         props {
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            ..anchor
         }
         planner: Props,
     }
@@ -98,6 +117,24 @@ mod axis_label {
 pub(crate) const TABLE: ComponentDef = table::DEFINITION;
 /// `<sbsGroup>`.
 pub(crate) const SBS_GROUP: ComponentDef = sbs_group::DEFINITION;
+/// `<col>`.
+pub(crate) const COL: ComponentDef = col::DEFINITION;
+
+/// Whether `attr` is a layout attribute of `component_type` (a
+/// side-by-side's, an sbsGroup's, a tabular's, a row's, a column's or a
+/// cell's presentation): read by the renderer as written (ADR 0089), so a
+/// reference in it is refused where it would do nothing.
+pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool {
+    use ComponentType as C;
+    matches!(
+        component_type,
+        C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell
+    ) && component_type
+        .def()
+        .presentation
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(attr))
+}
 /// `<asList>`: a `<group asList>`, its children shown separated by commas;
 /// its text is theirs, so separated.
 pub(crate) const AS_LIST: ComponentDef = super::group::DEFINITION
@@ -113,6 +150,68 @@ pub(crate) const ARTICLE: ComponentDef = wrapper::DEFINITION.with_tags(&["articl
 pub(crate) const BOOK: ComponentDef = wrapper::DEFINITION.with_tags(&["book"]);
 /// `<xLabel>` and `<yLabel>`.
 pub(crate) const AXIS_LABEL: ComponentDef = axis_label::DEFINITION;
+
+/// A side-by-side's or an sbsGroup's sizes written in absolute units
+/// (`100px`, or a number with none): the current core reads them as
+/// relative, with a warning each for the widths and for the margins, as
+/// the renderer here reads them (ADR 0089).
+pub(crate) fn absolute_sizes(
+    d: &Dast,
+    el: NodeId,
+    component_type: ComponentType,
+) -> Vec<Diagnostic> {
+    if !matches!(
+        component_type,
+        ComponentType::SideBySide | ComponentType::SbsGroup
+    ) {
+        return Vec::new();
+    }
+    // The sizes an attribute writes, each whether it is absolute; none
+    // when it holds a reference, which the unread check refuses.
+    let absolute = |names: &[&str], at_most: usize| {
+        names.iter().any(|name| {
+            let Some(a) = d.attr_peek(el, name) else {
+                return false;
+            };
+            let kids = d.attr_children(a);
+            if kids.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+                return false;
+            }
+            let text: String = kids.iter().map(|&c| d.str(c)).collect();
+            text.split_whitespace()
+                .take(at_most)
+                .any(|size| size_is_absolute(size) == Some(true))
+        })
+    };
+    let tag = component_type.tag();
+    let mut out = Vec::new();
+    if absolute(&["widths", "width"], usize::MAX) {
+        out.push(Diagnostic::warning(
+            "doenet-w0018",
+            Some(el),
+            format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
+        ));
+    }
+    if absolute(&["margins"], 2) {
+        out.push(Diagnostic::warning(
+            "doenet-w0019",
+            Some(el),
+            format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
+        ));
+    }
+    out
+}
+
+/// Whether a size as written (`40%`, `2em`, `100px`, `100`) is absolute:
+/// any unit but `%` and `em`, or none. `None` when it is no size.
+fn size_is_absolute(size: &str) -> Option<bool> {
+    let digits = size
+        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+        .unwrap_or(size.len());
+    size[..digits].parse::<f64>().ok()?;
+    let unit = size[digits..].trim();
+    Some(!(unit == "%" || unit == "em"))
+}
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "layout.spec.rs"]
@@ -137,6 +236,65 @@ mod tests {
             ),
             "s = 1, 2, three"
         );
+    }
+
+    /// The layout attributes are presentation (ADR 0089): accepted as
+    /// written, for the renderer.
+    #[test]
+    fn layout_attributes_are_presentation() {
+        let doc = load(
+            r#"<sbsGroup width="40%" widths="30% 70%" margins="1% 2%" valign="middle" valigns="top bottom">
+                 <sideBySide width="40%" widths="30% 60%" margins="5%" valign="bottom" valigns="top"><p>a</p><p>b</p></sideBySide>
+               </sbsGroup>
+               <tabular width="80%" height="200" halign="end" valign="top" topBorder="minor" startBorder="major" bottomBorder="medium" endBorder="minor">
+                 <col width="25%" halign="center" topBorder="major" endBorder="minor"/>
+                 <row header halign="start" valign="bottom" startBorder="minor" bottomBorder="major">
+                   <cell halign="center" bottomBorder="minor" endBorder="major" colSpan="2">A</cell>
+                 </row>
+               </tabular>"#,
+        )
+        .unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| &d.message).collect();
+        assert!(found.is_empty(), "{found:?}");
+    }
+
+    /// A reference in a layout attribute would do nothing: refused, on its
+    /// element (ADR 0021, ADR 0089).
+    #[test]
+    fn a_reference_in_a_layout_attribute_is_refused() {
+        for src in [
+            r#"<text name="w">40%</text><sideBySide name="s" widths="$w"><p>a</p></sideBySide>"#,
+            r#"<text name="a">end</text><tabular><row><cell name="s" halign="$a">B</cell></row></tabular>"#,
+            r#"<text name="w">40%</text><tabular><col name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
+        ] {
+            let doc = load(src).unwrap();
+            let s = doc.resolve_path("s").unwrap();
+            let refused = doc
+                .diagnostics()
+                .iter()
+                .find(|d| d.code == "cells-banned")
+                .unwrap_or_else(|| panic!("{src}: {:?}", doc.diagnostics()));
+            assert!(refused.message.contains("layout attribute"), "{src}");
+            assert_eq!(
+                doc.component_type(s),
+                crate::components::ComponentType::Error,
+                "{src}"
+            );
+        }
+    }
+
+    /// A size in absolute units is read as relative, with a warning, as
+    /// the current core reads it.
+    #[test]
+    fn absolute_sizes_warn() {
+        let doc = load(r#"<sideBySide width="100px" margins="1px"><p>a</p><p>b</p></sideBySide>"#)
+            .unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-w0018", "doenet-w0019"]);
+        let doc =
+            load(r#"<sbsGroup widths="40% 2em"><sideBySide><p>a</p></sideBySide></sbsGroup>"#)
+                .unwrap();
+        assert!(doc.diagnostics().is_empty());
     }
 
     #[test]

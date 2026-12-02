@@ -1,7 +1,8 @@
 //! Planning, lists: what a reference or an element among a list's or an
 //! operator's children contributes, told from the records alone (ADR 0041,
 //! decisions 2, 5 and 9). A reference to a static sequence (a value list
-//! whose count is a fact of the source) contributes its entries, spliced;
+//! whose count is a fact of the source, or a `<sequence>` or sampler whose
+//! record counts it) contributes its entries, spliced;
 //! a reference to one entry past such a list's end, one missing entry (ADR
 //! 0046: a blank in a list, the missing value to an operator); anything
 //! else, one value, as a reference always did.
@@ -39,9 +40,7 @@ impl<'a> Planning<'a> {
     /// contributes among a list's children. A read of a sequence is
     /// recorded, so a box it names boxes `e` (ADR 0032).
     pub(super) fn splice(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Splice {
-        let points = self.rd.outlined(t).elems[e.index()]
-            .component_type
-            .lists_points();
+        let points = self.rd.own_row(t, e).component_type.lists_points();
         let splice = self.splice_within(t, p, &mut Vec::new(), points);
         if splice != Splice::Value {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
@@ -71,7 +70,7 @@ impl<'a> Planning<'a> {
             return Splice::Value;
         };
         let rt = self.rd.template_up(t, plan.hops);
-        let ty = self.rd.outlined(rt).elems[x.index()].component_type;
+        let ty = self.rd.referent_row(rt, x).component_type;
         if !is_value_list(ty, points) {
             return Splice::Value;
         }
@@ -114,8 +113,30 @@ impl<'a> Planning<'a> {
             return None;
         }
         let record = self.parsed.record_ref(t, x)?;
-        let el = self.rd.outlined(t).elems[x.index()].clone();
+        let el = self.rd.referent_row(t, x);
+        // A sequence or a sampler counts its own (a copy's are its
+        // referent's, merged into its record).
+        if let Some(count) = el.component_type.def().static_count {
+            return count(record);
+        }
         visiting.push((t, x));
+        // A sequence counted from an attribute's entries (ADR 0078).
+        if let Some(counted) = el.component_type.def().counted_entries {
+            let mut n = 0;
+            for piece in &(counted.pieces)(record) {
+                n += match piece {
+                    ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                    ListPiece::Reference(q) | ListPiece::Element(q) => {
+                        match self.splice_within(t, *q, visiting, points) {
+                            Splice::Value | Splice::Nothing => 1,
+                            Splice::Entries(k) => k,
+                        }
+                    }
+                };
+            }
+            visiting.pop();
+            return Some((counted.count)(record, n));
+        }
         let pieces = record.list_pieces();
         let n = match (pieces, el.extend) {
             // A copy with no children of its own has its referent's.
@@ -194,10 +215,7 @@ impl<'a> Planning<'a> {
         pieces: &[ListPiece],
         n: usize,
     ) {
-        let Some(row) = self.rd.outlined(t).elems[e.index()]
-            .component_type
-            .entry_row()
-        else {
+        let Some(row) = self.rd.own_row(t, e).component_type.entry_row() else {
             return;
         };
         let children = self.rd.elem_children(t, e);
@@ -221,7 +239,7 @@ impl<'a> Planning<'a> {
                                 plan.prop,
                                 plan.entries.is_empty(),
                             ) && children.contains(x)
-                                && self.rd.outlined(t).elems[x.index()].component_type == row
+                                && self.rd.owned_row(t, e, *x).component_type == row
                                 && k < n
                             {
                                 rows.push((k as u32, *x));
@@ -314,7 +332,7 @@ impl<'a> Planning<'a> {
     }
 
     /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
-    fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+    pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
         let mut plan = self.ar.refs[p.index()].clone();
         if plan.prop.is_none()
             && let Some(x) = plan.steps.iter().rev().find_map(|s| match s {
@@ -322,8 +340,10 @@ impl<'a> Planning<'a> {
                 _ => None,
             })
         {
-            let ty =
-                self.rd.outlined(self.rd.template_up(t, plan.hops)).elems[x.index()].component_type;
+            let ty = self
+                .rd
+                .referent_row(self.rd.template_up(t, plan.hops), x)
+                .component_type;
             plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
         }
         let width = plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8);
@@ -384,8 +404,10 @@ impl<'a> Planning<'a> {
 /// or a list operator's (`<sort>`, `<cumulativeSum>`, `<differences>`),
 /// as its list declares (`from_children`).
 fn is_value_list(ty: ComponentType, points: bool) -> bool {
-    ty.def().children.kind == crate::components::ChildrenKind::List
-        && ty.list_from_children().is_some()
+    (ty.def().static_count.is_some()
+        || ty.def().counted_entries.is_some()
+        || ty.def().children.kind == crate::components::ChildrenKind::List
+            && ty.list_from_children().is_some())
         && ty
             .list_entry()
             .is_some_and(|k| (k == crate::components::EntryKind::Point) == points)

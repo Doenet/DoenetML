@@ -16,21 +16,134 @@ use crate::program::{Post, SymKind};
 pub mod answer;
 pub mod award;
 pub mod boolean;
-pub(crate) mod boolean_list;
 pub mod curve;
 pub(crate) mod formatted;
 pub(crate) mod function_operators;
 pub(crate) mod interval;
+pub(crate) mod interval_list;
+pub(crate) mod list;
 pub mod math;
-pub(crate) mod math_list;
-pub(crate) mod number_list;
 pub(crate) mod piecewise_function;
 pub(crate) mod pluralize;
+pub(crate) mod subset_of_reals;
 pub mod text;
-pub(crate) mod text_list;
 
+pub(crate) mod matrix;
+pub(crate) mod over_value;
 pub(crate) mod sequence;
+pub(crate) mod structural_sequence;
+pub(crate) mod typed_sequence;
 pub mod when;
+
+// The specs of the value lists, defined below by `value_list!`, sit
+// beside this file.
+#[cfg(test)]
+#[path = "boolean_list.spec.rs"]
+mod boolean_list_spec;
+#[cfg(test)]
+#[path = "math_list.spec.rs"]
+mod math_list_spec;
+#[cfg(test)]
+#[path = "number_list.spec.rs"]
+mod number_list_spec;
+#[cfg(test)]
+#[path = "text_list.spec.rs"]
+mod text_list_spec;
+
+/// A value list (ADR 0041): a static sequence of values of one kind, one
+/// entry per piece of its text (split at the spaces outside any bracket
+/// pair) and per entry each reference and element child among its
+/// children names, in order, at most `maxNumber`. Its entries are its
+/// list, under the name given and `values` (`numbers`, `number1`, ...),
+/// `numComponents` how many there are, and `text` their texts joined with
+/// commas. The four differ in the name, the kind of an entry and the
+/// attributes they read beside `maxNumber`.
+macro_rules! value_list {
+    (
+        $(#[$doc:meta])*
+        $module:ident: $tag:literal, $names:ident, $item:ident of $kind:ident
+        $(, over_value: $over:ident)?
+        $(, attributes { $($attrs:tt)* })? $(,)?
+    ) => {
+        pub(crate) mod $module {
+            use super::*;
+
+            component! {
+                $(#[$doc])*
+                tags: [$tag],
+                flags: [copyable],
+                $(over_value: $over,)?
+                // `<numberList extend="$A.matrixSize"/>`: the value is
+                // its one child (ADR 0073).
+                extend_value: Children,
+                default_prop: $names,
+                props {
+                    numComponents: list_len { rendered },
+                    text: by_planner { text },
+                    // Shown neither drawn nor in its parent's text; planned
+                    // as a display setting is (ADR 0071).
+                    hide: display,
+                }
+                list {
+                    names: [$names, values],
+                    item: $item,
+                    values: $item of $kind, max_by: maxNumber, entries: children,
+                    rendered: true,
+                }
+                alternate_names {
+                    numValues: numComponents,
+                    // A `<list>`'s count (D46 part 1, item 10).
+                    numItems: numComponents,
+                }
+                // Whether a renderer shows the entries separated by commas.
+                presentation { asList }
+                attributes {
+                    maxNumber: Literal(f64::INFINITY),
+                    $($($attrs)*)?
+                }
+                children: List,
+                planner: Plan(plan),
+            }
+
+            /// Plans the list from its children ([`plan_list`]), and its
+            /// text from its entries ([`joined_entries`]).
+            fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+                let attrs = Attrs::of(ctx.record());
+                let (mut wiring, n) = plan_list(ctx, attrs.children, attrs.maxNumber?)?;
+                let booleans = EntryKind::$kind == EntryKind::Boolean;
+                wiring.set_planned(Planned {
+                    text: joined_entries(&wiring, n, booleans).into(),
+                });
+                Ok(wiring)
+            }
+        }
+    };
+}
+
+value_list! {
+    /// `<numberList>`: its entries are numbers, `numbers` (`number1`,
+    /// ...); a piece that is no number is read as the math it is.
+    number_list: "numberList", numbers, number of Number,
+    over_value: OverValueNumberList,
+}
+
+value_list! {
+    /// `<mathList>`: its entries are expressions, `maths` (`math1`, ...),
+    /// each piece of text one a write may change.
+    math_list: "mathList", maths, math of Math,
+    over_value: OverValueMathList,
+}
+
+value_list! {
+    /// `<textList>`: its entries are texts, `texts` (`text1`, ...).
+    text_list: "textList", texts, text of Text,
+}
+
+value_list! {
+    /// `<booleanList>`: its entries are booleans, `booleans` (`boolean1`,
+    /// ...).
+    boolean_list: "booleanList", booleans, boolean of Boolean,
+}
 
 /// Plans a value list's entries from its children (ADR 0041, decision 1:
 /// a static sequence, its count a fact of the source): one entry per
@@ -44,6 +157,18 @@ pub(crate) fn plan_list(
     ctx: &mut PlanCtx<'_, '_>,
     pieces: Vec<ListPiece>,
     max: f64,
+) -> crate::error::Result<(ElemWiring, usize)> {
+    plan_list_as(ctx, pieces, max, false)
+}
+
+/// [`plan_list`], a math list's pieces of text and math text with their
+/// pairs made intervals when `intervals` (an `<intervalList>`'s, ADR 0041
+/// decision 8).
+pub(crate) fn plan_list_as(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: Vec<ListPiece>,
+    max: f64,
+    intervals: bool,
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
@@ -67,9 +192,15 @@ pub(crate) fn plan_list(
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 Source::sym_expr(id, Post::None).into()
             }
+            // A math cell is read as the number it holds.
+            ListEntry::Ref(p) if kind == EntryKind::Number => {
+                ctx.entry_number(&mut wiring, p).into()
+            }
             ListEntry::Ref(p) => Source::reference(p).into(),
             ListEntry::Math(id) if kind == EntryKind::Number => Source::math(id).into(),
-            ListEntry::Math(id) => Source::sym_expr(id, Post::None).into(),
+            ListEntry::Math(id) => {
+                Source::sym_expr(id, Post::None.with_shapes(false, intervals)).into()
+            }
             ListEntry::Text(k, text) => {
                 let id = GivenId::Children(k);
                 match kind {
@@ -88,15 +219,59 @@ pub(crate) fn plan_list(
                     // As written: a given expression a write may change, or
                     // blank for text that is no math.
                     EntryKind::Math => {
-                        Wire::given_math(id, crate::sym::Engine::new().parse_tree(text.trim()).ok())
+                        let tree = crate::sym::Engine::new().parse_tree(text.trim()).ok();
+                        Wire::given_math(
+                            id,
+                            tree.map(|t| if intervals { t.intervals() } else { t }),
+                        )
                     }
-                    EntryKind::Point => unreachable!("a value list's entries are values"),
+                    EntryKind::Point | EntryKind::Any => {
+                        unreachable!("a value list's entries are values of a kind")
+                    }
                 }
             }
         })
         .collect();
     wiring.set_entries(entries);
     Ok((wiring, n))
+}
+
+/// The text of `entries` joined with commas, each as it reads (a `Join`,
+/// ADR 0053): a hidden port per entry, a reference's alias. A string made
+/// in the tick when an entry is not constant.
+pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans: bool) -> Source {
+    let ports: Vec<_> = entries
+        .into_iter()
+        .filter_map(|e| match e {
+            ListEntry::Ref(p) => Some(wiring.hidden(Source::reference(p))),
+            _ => None,
+        })
+        .collect();
+    if ports.is_empty() {
+        return Source::constant(crate::program::MISSING);
+    }
+    let op = crate::program::OpSpec::Sym(SymKind::Join {
+        n: crate::limits::byte(ports.len()),
+        kinds: 0,
+        booleans,
+    });
+    Source::computed(op, ports)
+}
+
+/// A value list's `text`: its `n` entries joined, as [`joined`] joins
+/// them (the current core's `text` of a list).
+pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> Source {
+    if n == 0 {
+        // No entries: the missing value (ADR 0041 decision 5).
+        return Source::constant(crate::program::MISSING);
+    }
+    let ports: Vec<_> = (0..n).map(|k| wiring.entry(k)).collect();
+    let op = crate::program::OpSpec::Sym(SymKind::Join {
+        n: crate::limits::byte(n),
+        kinds: 0,
+        booleans,
+    });
+    Source::computed(op, ports)
 }
 
 /// `<number>`: a numeric value.
@@ -108,13 +283,30 @@ pub mod number {
         tags: ["number"],
         flags: [copyable],
         roles: [Index, Value],
-        text: Number(value),
-        extend_value: Scalar(value),
-        default_prop: value,
+        value: Number,
         props {
             value: children { rendered },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            // How its value shows (ADR 0058).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
+            // Shown neither drawn nor in its parent's text; planned as a
+            // display setting is (ADR 0071).
+            hide: display,
+            ..anchor
+        }
+        attributes {
+            // Read where its children are planned: a boolean in them is 1
+            // or 0, the one place one is (D47).
+            convertBoolean: On,
+        }
+        // A click or a focus: what waits on it acts (ADR 0092).
+        actions {
+            numberClicked: crate::components::geometry::point::nothing [Click],
+            numberFocused: crate::components::geometry::point::nothing [Focus],
         }
         children: Value,
         planner: Props,
@@ -135,9 +327,7 @@ pub(crate) mod math_value {
         tags: ["mathValue"],
         flags: [copyable, internal],
         roles: [MathValue],
-        text: Held(value),
-        extend_value: Scalar(value),
-        default_prop: value,
+        value: Held,
         props {
             value: attr(NO_VALUE) { rendered },
         }
@@ -147,89 +337,281 @@ pub(crate) mod math_value {
 
 pub(crate) mod evaluate {
     use super::*;
-    use crate::components::{ConstrainTarget, FUNCTION_PROPS};
+    use crate::compile::api::Port;
+    use crate::components::{ComponentType, ConstrainTarget, FUNCTION_PROPS};
     use crate::error::Result;
 
     component! {
-        /// `<evaluate function="$m" input="$a"/>`: the math's expression with
-        /// its free symbol set to the input; a function's (ADR 0049) in its
-        /// variable, missing outside its domain.
+        /// `<evaluate function="$f" input="$a"/>`: the function (ADR 0049)
+        /// at its inputs, missing outside its domain; of a math, its
+        /// expression in `x`. Symbolic or numeric as the function is
+        /// (ADR 0081), as an operator over math is (ADR 0043): `expr`
+        /// its expression with the inputs substituted when the function's
+        /// `symbolicExpr` is math, else no value, and `value` its number,
+        /// the expression's or the function's at the input's value.
+        /// `forceSymbolic` and `forceNumeric` decide instead. Shown as
+        /// its expression, else its number (a function macro `$$f(x)` in
+        /// text, ADR 0075).
         tags: ["evaluate"],
         flags: [copyable],
-        default_prop: value,
+        value: Math(expr),
         props {
             function: by_planner,
             input: by_planner,
-            value: by_planner { rendered },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            expr: by_planner { rendered, expr_of: expr },
+            value: by_planner { rendered, expr_of: expr },
+            ..anchor
         }
         attributes {
             function: Ref,
-            input: Scalar,
+            input: Entries,
+            forceSymbolic: On,
+            forceNumeric: On,
         }
         planner: Plan(plan),
     }
 
-    /// `x` bound to the input in the math's expression, or the function
-    /// of one variable (`EvalFunction`) at the input.
+    /// Whether a type's table has the prop `name`.
+    fn has_prop(ty: ComponentType, name: &str) -> bool {
+        ty.prop_defs().iter().any(|d| d.name == name)
+    }
+
+    /// The inputs `input` writes (ADR 0081), as a list's entries are
+    /// read (`2 3`, `$a $b`, `$l`), text split at its commas too (`$$f(2,
+    /// 3)` is written `input="2, 3"`), each a math cell.
+    fn inputs(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Wire>> {
+        let mut out = Vec::new();
+        for entry in ctx.list_entries(pieces, f64::INFINITY)? {
+            let entries = match &entry {
+                ListEntry::Text(k, text) => split_top_commas(text)
+                    .into_iter()
+                    .map(|t| ListEntry::Text(*k, t))
+                    .collect(),
+                _ => vec![entry],
+            };
+            for entry in entries {
+                if let Some(id) = ctx.entry_math(&entry) {
+                    out.push(Source::sym_expr(id, Post::None).into());
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The inputs as math cells, and the evaluation two ways (ADR 0081):
+    /// the function of one variable at the input's value (`EvalFunction`,
+    /// or `x` set in a math's expression), a number, and the function at
+    /// the inputs (`SubstituteFunction`), symbolic or numeric as its first
+    /// input says, an expression; `value` is the one the function's kind
+    /// picks, or the element's `force`.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let at = Props::PORTS;
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let input = match attrs.input {
-            Some(source) => Wire::scalar(source, GivenId::Attr(attr::input, 0)),
-            None => Wire::absent(),
+        let mut given = inputs(ctx, attrs.input)?;
+        let k = given.len();
+        let input = if k == 1 {
+            given.remove(0)
+        } else {
+            Wire::absent()
         };
+        let mut rest: Vec<Port> = given.into_iter().map(|w| wiring.hidden_wire(w)).collect();
         let Some(p) = attrs.function else {
-            wiring.set_public(Props {
+            wiring.set_planned(Planned {
                 function: Wire::absent(),
                 input,
-                value: Wire::computed(OpSpec::Sym(SymKind::EvalAt), vec![at.function, at.input]),
-                // Planned after this, from the element's `anchor` (`plan_anchor`).
-                anchorX: Wire::absent(),
-                anchorY: Wire::absent(),
+                expr: Wire::absent(),
+                value: Wire::absent(),
             });
             return Ok(wiring);
         };
-        let target = ctx
-            .reference_type(p)?
-            .and_then(|ty| ty.def().constrain_target);
-        let (function, value) = match target {
-            Some(ConstrainTarget::Graph {
-                expr,
-                function: true,
-            }) => {
-                let mut f = Vec::new();
+        if k == 1 {
+            rest = vec![at.input];
+        }
+        if k > u8::MAX as usize - 8 {
+            return Err(crate::error::Error::Unsupported(
+                "an <evaluate> of more than 200 inputs".into(),
+            ));
+        }
+        let ty = ctx.reference_type(p)?;
+        let target = ty.and_then(|ty| ty.def().constrain_target);
+        let reference = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name| {
+            Ok::<Port, crate::error::Error>(
+                wiring.hidden(Source::reference(ctx.with_prop(p, name)?)),
+            )
+        };
+        let constant = |wiring: &mut ElemWiring, v: f64| wiring.hidden_wire(Wire::constant(v));
+        // What the function is: its expression, what a numeric evaluation
+        // of one variable reads as its one piece, its variable and all its
+        // variables, its domain, whether it is symbolic and what a symbolic
+        // evaluation does after substituting, and the port whose type
+        // decides which an evaluation is; of a math, its expression in `x`
+        // on the whole line, symbolic when the math is.
+        let (expr, f) = match (ty, target) {
+            (
+                Some(ty),
+                Some(ConstrainTarget::Graph {
+                    expr,
+                    function: true,
+                    flipped: false,
+                }),
+            ) => {
+                let mut fp = Vec::new();
                 for name in FUNCTION_PROPS {
-                    f.push(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)));
+                    fp.push(reference(ctx, &mut wiring, name)?);
                 }
-                let mut eval = vec![at.input];
-                eval.extend(curve::one_piece(
-                    &mut wiring,
-                    at.function,
-                    f[0],
-                    [f[1], f[2], f[3], f[4]],
-                ));
+                let expr_port = reference(ctx, &mut wiring, expr)?;
+                let optional = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name| {
+                    has_prop(ty, name)
+                        .then(|| reference(ctx, wiring, name))
+                        .transpose()
+                };
+                let eval_expr = optional(ctx, &mut wiring, "evalExpr")?.unwrap_or(expr_port);
+                let variables = optional(ctx, &mut wiring, "variablesExpr")?.unwrap_or(fp[0]);
+                let domains = optional(ctx, &mut wiring, "domainsExpr")?;
+                let post = optional(ctx, &mut wiring, "substitutePost")?;
+                let symbolic = optional(ctx, &mut wiring, "symbolic")?;
+                let kind = if attrs.forceNumeric {
+                    optional(ctx, &mut wiring, "multiExpr")?
+                } else {
+                    optional(ctx, &mut wiring, "symbolicExpr")?
+                };
                 (
-                    Wire::from(Source::reference(ctx.with_prop(p, expr)?)),
-                    Wire::computed(OpSpec::Sym(SymKind::EvalFunction), eval),
+                    expr,
+                    Of {
+                        expr: expr_port,
+                        eval_expr,
+                        variable: fp[0],
+                        variables,
+                        domain: Some([fp[1], fp[2], fp[3], fp[4]]),
+                        domains,
+                        symbolic,
+                        post,
+                        kind,
+                    },
                 )
             }
-            _ => (
-                Wire::from(Source::reference(ctx.with_prop(p, "expr")?)),
-                Wire::computed(OpSpec::Sym(SymKind::EvalAt), vec![at.function, at.input]),
-            ),
+            _ => {
+                let expr_port = reference(ctx, &mut wiring, "expr")?;
+                let x = wiring.hidden(ctx.symbol("x"));
+                (
+                    "expr",
+                    Of {
+                        expr: expr_port,
+                        eval_expr: expr_port,
+                        variable: x,
+                        variables: x,
+                        domain: None,
+                        domains: None,
+                        symbolic: None,
+                        post: None,
+                        kind: (!attrs.forceNumeric).then_some(expr_port),
+                    },
+                )
+            }
         };
-        wiring.set_public(Props {
+        let function = Wire::from(Source::reference(ctx.with_prop(p, expr)?));
+        let whole = |wiring: &mut ElemWiring| curve::whole_line().map(|w| wiring.hidden_wire(w));
+        let numeric = |wiring: &mut ElemWiring| {
+            let number = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::Evaluate),
+                vec![at.input],
+            ));
+            match f.domain {
+                Some(domain) => {
+                    let mut inputs = vec![number];
+                    inputs.extend(curve::one_piece(wiring, f.eval_expr, f.variable, domain));
+                    wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), inputs))
+                }
+                None => wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::EvalAt),
+                    vec![f.eval_expr, number],
+                )),
+            }
+        };
+        let at_inputs = |wiring: &mut ElemWiring, mode: Option<f64>| {
+            let mode = match (mode, f.symbolic) {
+                (None, Some(symbolic)) => symbolic,
+                (mode, _) => constant(wiring, mode.unwrap_or(1.0)),
+            };
+            let post = f.post.unwrap_or_else(|| constant(wiring, 1.0));
+            let domain = f.domain.unwrap_or_else(|| whole(wiring));
+            let domains = f
+                .domains
+                .unwrap_or_else(|| wiring.hidden_wire(Wire::absent()));
+            let mut inputs = vec![mode, post];
+            inputs.extend(domain);
+            inputs.extend([domains, f.expr, f.variables]);
+            inputs.extend(&rest);
+            wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::SubstituteFunction { k: k as u8 }),
+                inputs,
+            ))
+        };
+        let expr = match f.kind {
+            _ if attrs.forceSymbolic && !attrs.forceNumeric => {
+                Wire::own(at_inputs(&mut wiring, Some(1.0)))
+            }
+            Some(kind) => {
+                let mode = attrs.forceNumeric.then_some(0.0);
+                let symbolic = at_inputs(&mut wiring, mode);
+                let none = wiring.hidden_wire(Wire::absent());
+                Source::held_by(kind, symbolic, none).into()
+            }
+            None => Wire::absent(),
+        };
+        let numeric = numeric(&mut wiring);
+        wiring.set_planned(Planned {
             function,
             input,
-            value,
-            // Planned after this, from the element's `anchor` (`plan_anchor`).
-            anchorX: Wire::absent(),
-            anchorY: Wire::absent(),
+            expr,
+            value: Source::value_of(at.expr, numeric).into(),
         });
         Ok(wiring)
+    }
+
+    /// `text` split at its commas outside any bracket pair, each piece
+    /// trimmed, the empty ones left out.
+    fn split_top_commas(text: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut depth = 0i32;
+        let mut piece = String::new();
+        for c in text.chars() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                ',' if depth == 0 => {
+                    out.push(std::mem::take(&mut piece));
+                    continue;
+                }
+                _ => {}
+            }
+            piece.push(c);
+        }
+        out.push(piece);
+        out.into_iter()
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect()
+    }
+
+    /// What an `<evaluate>` reads of what it evaluates, each a hidden
+    /// port: its expression, what a numeric evaluation of one variable
+    /// reads as its one piece, its first variable and all of them (one
+    /// math cell), its domain (none for the whole line), whether it is
+    /// symbolic (none: it is), what a symbolic evaluation does after
+    /// substituting (none: simplify), and the port whose type decides
+    /// which an evaluation is (none: numeric).
+    struct Of {
+        expr: Port,
+        eval_expr: Port,
+        variable: Port,
+        variables: Port,
+        domain: Option<[Port; 4]>,
+        domains: Option<Port>,
+        symbolic: Option<Port>,
+        post: Option<Port>,
+        kind: Option<Port>,
     }
 }
 
@@ -290,8 +672,7 @@ pub(crate) mod clamp_number {
             upperValue: attr(1.0),
             atLeastLower: computed(OpSpec::Max, [unclamped, lowerValue]),
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
-            anchorX: anchor(0),
-            anchorY: anchor(1),
+            ..anchor
         }
         children: Value,
         planner: Props,
@@ -316,6 +697,7 @@ pub mod tuple {
         tags: ["tuple"],
         flags: [copyable, internal, owned],
         roles: [Item],
+        text: Tuple(n, x1),
         default_prop: coords,
         props {
             n: by_planner { rendered },
@@ -335,7 +717,7 @@ pub mod tuple {
 
     // One entry for each of the `MAX_TUPLE` a tuple holds.
     const _: () = assert!(
-        PROPS.len() == 1 + MAX_TUPLE,
+        PROPS_LEN == 1 + MAX_TUPLE,
         "a tuple holds MAX_TUPLE entries"
     );
 
@@ -351,7 +733,7 @@ pub mod tuple {
     }
 
     /// A tuple's wiring (`props_of`).
-    pub(crate) fn wiring_of(entries: Vec<Source>) -> ElemWiring {
+    fn wiring_of(entries: Vec<Source>) -> ElemWiring {
         debug_assert!(entries.len() <= MAX_TUPLE, "checked against MAX_TUPLE");
         let n = Wire::constant(entries.len() as f64);
         let mut entries = entries
@@ -360,7 +742,7 @@ pub mod tuple {
             .chain(std::iter::repeat_with(Wire::absent));
         let mut next = || entries.next().expect("an endless supply");
         let mut wiring = ElemWiring::of(ComponentType::Tuple);
-        wiring.set_public(Props {
+        wiring.set_planned(Planned {
             n,
             x1: next(),
             x2: next(),

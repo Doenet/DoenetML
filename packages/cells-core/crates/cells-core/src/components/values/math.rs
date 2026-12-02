@@ -4,7 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::Post;
+use crate::program::{Post, SymKind};
 
 component! {
     /// `<math>`: lowered to a numeric chain in `value` when its expression is
@@ -18,18 +18,40 @@ component! {
     settle: FromMathText(settled_type),
     extend_value: Expr(extended),
     default_prop: value,
+    // A math written as a tuple keeps one cell per entry, `expr` the
+    // tuple of them (ADR 0064 §1); any other has none.
+    sequence: entries,
     props {
         // Both of a math's props are set by the builder from its children.
         expr: children { rendered, expr_of: expr },
         value: children { rendered, expr_of: expr },
-        anchorX: anchor(0),
-        anchorY: anchor(1),
+        // How many entries its value holds (ADR 0041, inside the handle).
+        numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
+        // How its value shows (ADR 0058).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        // Shown neither drawn nor in its parent's text; planned as a
+        // display setting is (ADR 0071).
+        hide: display,
+        ..anchor
     }
     attributes {
         expand: On,
         simplify: On,
         createVectors: On,
         createIntervals: On,
+        // Read where it is compared (ADR 0041, decision 7): a comparison
+        // with this math alone on a side matches entries in any order.
+        unordered: On,
+        // How its text is read (ADR 0083), as written: read while
+        // outlining (`Outline::math_read`), refused with a reference.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
@@ -61,12 +83,9 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
 /// math's: an `<interval>`'s.
 pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
     let mut wiring = ElemWiring::of(ty);
-    wiring.set_public(Props {
+    wiring.set_planned(Planned {
         expr: Source::Flow(Flow::MathHandle(id, post)).into(),
         value: Source::Flow(Flow::MathValue(id)).into(),
-        // Planned after this, from the element's `anchor` (`plan_anchor`).
-        anchorX: Wire::absent(),
-        anchorY: Wire::absent(),
     });
     wiring
 }
@@ -82,39 +101,53 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
     }
 }
 
-/// The type a `<math>` is, from its text alone: a tuple of two, `(a, b)`,
-/// is a point; a tuple of more entries is a tuple, one cell per entry;
-/// anything else is a math cell. Each `$ref` is one token.
+/// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
+/// one written as a tuple holding its entries ([`holds_entries`]).
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
-    match tuple_entries(toks).map(|entries| entries.len()) {
-        Some(2) => ComponentType::Point,
-        Some(n) if n > 2 => ComponentType::Tuple,
-        _ => ComponentType::Math,
-    }
+    let _ = toks;
+    ComponentType::Math
 }
 
-/// Plans a `<math>` as the type its text makes it: a point's or a tuple's
-/// entries, or a math cell, simplified or expanded as its attributes say.
+/// Whether a `<math>` written as a tuple of `n` entries holds them in
+/// cells of its own (ADR 0064 §1): every tuple, of two entries or more.
+pub(crate) fn holds_entries(n: usize) -> bool {
+    n >= 2
+}
+
+/// A math written as a tuple (ADR 0064 §1): one cell per entry, each what
+/// its text plans to (a number chain where it is numeric, which a request
+/// writes, a math cell where it is symbolic), and its expression the tuple
+/// of them, whose inverse writes each entry it changes.
+fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<ElemWiring> {
+    let n = entries.len();
+    let Ok(n8) = u8::try_from(n) else {
+        return Err(Error::Unsupported(format!("a tuple of {n} entries")));
+    };
+    // A literal or a reference as itself; any other entry lowered where
+    // numeric, else a math cell.
+    let cells: Vec<Wire> = entries
+        .into_iter()
+        .map(|id| match ctx.plan_expr(id) {
+            Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
+            planned => planned.into(),
+        })
+        .collect();
+    let mut wiring = ElemWiring::with_list(ComponentType::Math, n);
+    wiring.set_sequence("entries", cells);
+    let ports = wiring.sequence_ports("entries");
+    let at = Props::PORTS;
+    wiring.set_planned(Planned {
+        expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
+        value: Source::value_of(at.expr, at.expr).into(),
+    });
+    Ok(wiring)
+}
+
+/// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
+/// or a math cell, simplified or expanded as its attributes say.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(match ctx.parsed_math()? {
-        ParsedMath::Entries(entries) if ctx.component_type() == ComponentType::Point => {
-            let [x, y] = entries[..] else {
-                unreachable!("a point is a tuple of two")
-            };
-            let (x, y) = (ctx.plan_expr(x), ctx.plan_expr(y));
-            super::super::geometry::point::wiring_of(x, y)
-        }
-        ParsedMath::Entries(entries) => {
-            if entries.len() > super::MAX_TUPLE {
-                return Err(Error::Unsupported(format!(
-                    "a tuple of {} entries (at most {})",
-                    entries.len(),
-                    super::MAX_TUPLE
-                )));
-            }
-            let entries = entries.into_iter().map(|id| ctx.plan_expr(id)).collect();
-            super::tuple::wiring_of(entries)
-        }
+        ParsedMath::Entries(entries) => with_entry_cells(ctx, entries)?,
         ParsedMath::Expr(id) => {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest

@@ -35,7 +35,7 @@ use std::sync::Arc;
 use crate::sym::{Engine, Handle, Tree};
 
 use crate::compile::Failure;
-use crate::compile::ir::expr::{Arena, Expr, ExprId, Func};
+use crate::compile::ir::expr::{Arena, Expr, ExprId, Func, Lowered};
 use crate::compile::ir::*;
 use crate::compile::keys::pick_position;
 use crate::components::{ComponentType, Role, StructureKind};
@@ -162,7 +162,7 @@ impl CellOwners {
             s => strings.get(s).trim().to_string(),
         };
         let n_public = components.comp_cells(comp).len();
-        match component_type.prop_name(n_public, pi) {
+        match components.shape(comp).prop_name(n_public, pi) {
             Some(name) => format!("{owner}.{name}"),
             None => format!("{owner}.(hidden slot {pi})"),
         }

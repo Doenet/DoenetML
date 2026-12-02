@@ -53,12 +53,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
-    let target = match attrs.target {
-        Some(s) => Wire::scalar(s, GivenId::Attr(attr::target, 0)),
-        None => Wire::absent(),
-    };
+    let target = Wire::attr(attr::target, attrs.target).unwrap_or(Wire::absent());
     let new_value = new_value(ctx, attrs.newValue, attrs.r#type.as_deref(), &mut wiring)?;
-    wiring.set_public(Props {
+    wiring.set_planned(Planned {
         target,
         newValue: new_value,
         triggerWhen: when,
@@ -118,8 +115,10 @@ fn new_value(
 /// Whether text reads as a condition: a comparison, a connective or a
 /// truth value among its tokens, or text math cannot read.
 fn reads_as_condition(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> bool {
-    match ctx.math_tokens(nodes) {
-        Ok((tokens, _)) => tokens.iter().any(|t| match t {
+    // Its tokens only: planning its references here would read them as
+    // math, where a boolean is a type mix.
+    match ctx.math_text(nodes) {
+        Ok(mt) => mt.tokens().iter().any(|t| match t {
             Token::Ident(w) => matches!(w.as_str(), "not" | "and" | "or" | "true" | "false"),
             Token::Op(c) => "<>!≠≤≥".contains(*c),
             Token::Eq => true,

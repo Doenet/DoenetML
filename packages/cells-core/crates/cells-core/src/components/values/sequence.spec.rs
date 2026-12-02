@@ -56,9 +56,31 @@ spec! {
         expect { "s.numComponents" = 0 }
     }
 
-    case "a count that follows a reference is refused" {
+    case "a count that follows a reference is a structural sequence" {
         doenet r#"<number name="n">4</number>
                   <sequence name="s" to="$n"/>"#;
-        diagnostics["cells-unsupported"]
+        expect { "s.numComponents" = 4 }
+    }
+
+    case "its entries among a list's and an operator's children" {
+        doenet r#"<sequence name="s" from="2" to="4"/>
+                  <numberList name="l">$s 7</numberList>
+                  <sum name="t">$s</sum>"#;
+        expect { "l.numbers" = [2, 3, 4, 7], "t.value" = 9 }
+    }
+
+    case "a sequence of math steps symbolically (ADR 0074)" {
+        doenet r#"<sequence name="s" type="math" from="x" step="y" length="3"/>
+                  <sequence name="t" type="math" from="3x" to="3y" length="4"/>"#;
+        expect {
+            "s.number1" = "x", "s.number3" = "x + 2 y", "s.numComponents" = 3,
+            "t.number2" = "2 x + y",
+        }
+    }
+
+    case "a sequence of letters counts its letters (ADR 0074)" {
+        doenet r#"<sequence name="s" type="letters" from="a" to="e" exclude="c"/>
+                  <sequence name="t" type="letters" from="Y" to="f" step="-4"/>"#;
+        expect { "s.numComponents" = 4, "t.numComponents" = 5 }
     }
 }

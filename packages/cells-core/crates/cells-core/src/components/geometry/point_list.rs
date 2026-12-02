@@ -18,10 +18,11 @@ component! {
     /// shape's (`extend_value: List`).
     tags: ["pointList"],
     flags: [copyable, located],
+    over_value: OverValuePointList,
     extend_value: List,
     default_prop: points,
     props {
-        numPoints: by_planner { rendered },
+        numPoints: list_len { rendered },
     }
     list {
         names: [points],
@@ -33,6 +34,7 @@ component! {
     alternate_names {
         numComponents: numPoints,
         numValues: numPoints,
+        numItems: numPoints,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -59,9 +61,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .map(|(k, p)| Wire::point_given(p, |j| GivenId::Children((2 * k + j) as u32)))
         .collect();
     wiring.set_list(list);
-    wiring.set_public(Props {
-        numPoints: Wire::constant(n as f64),
-    });
+    wiring.set_planned(Planned {});
     Ok(wiring)
 }
 

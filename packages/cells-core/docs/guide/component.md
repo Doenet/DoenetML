@@ -47,6 +47,11 @@ pub mod clamped {
 }
 ```
 
+A container with nothing else to say is an entry of a `containers!` list
+in `containers/mod.rs` or `containers/blocks/mod.rs` (`caption:
+["caption"];`), and the four value lists are one `value_list!` definition
+in `values/mod.rs`; each still makes a module with its `DEFINITION`.
+
 Then register it with one line in the `component_types!` list in
 [`components`](crate::components) (`components/mod.rs`): `Clamped => values::clamped::DEFINITION,`. Nothing else
 is needed; a request on `clamped` inverts through the operators' own
@@ -69,8 +74,10 @@ example `values/text.rs`, registered as `values::text::DEFINITION`).
 function of its element's record (ADR 0034): given a [`PlanCtx`](crate::compile::api::PlanCtx), it reads
 the attributes and children the compile parsed (`Attrs::of(ctx.record())`),
 picks which ports are leaves and through which operators the rest derive,
-and returns its wiring from a `Props<Wire>` struct literal
-([`ElemWiring::set_public`](crate::compile::api::ElemWiring::set_public), ADR 0016). It reaches no DAST, node or `extend`:
+and returns its wiring from a `Planned` struct literal
+([`ElemWiring::set_planned`](crate::compile::api::ElemWiring::set_planned), ADR 0016): a field per prop
+the table does not give itself, so a `computed`, `aggregate` or `anchor`
+prop is not the planner's to write. It reaches no DAST, node or `extend`:
 a test keeps those out of `components/`, and another counts `PlanCtx`'s
 methods. Rules for planners:
 
@@ -91,6 +98,20 @@ methods. Rules for planners:
   compile refuses one standing free. A type that cannot be extended says
   `flags: [not_extendable]`, and the compile refuses the extend; no
   planner sees `extend` (its record is the merge).
+- A type that holds one value says so in one line (`value: Number`,
+  `value: Math(expr)`): it shows in text as that kind, `extend="$x.prop"`
+  makes its `value` of a scalar, and a bare reference reads it. A table
+  ending `..anchor` has the two props of where the value is drawn in a
+  graph, which the compile plans. A prop that counts the type's list is
+  `list_len`, wired from the list the planner makes.
+- Types that differ only in what they compute share one block, and the
+  planner they share matches on no type: the block says what it is among
+  them (`variant: Reduction::All` on `<and>`), each other type is the
+  definition under its own tag with its own value (`DEFINITION.variant(&["or"],
+  &Reduction::Any)`), and the planner reads it back
+  (`ctx.component_type().variant::<Reduction>()`). The value is of
+  whatever type the planner chooses: an operator the program already has,
+  or an enum beside the block (`operators/fold.rs`).
 - What a planner would know about another type belongs to that type: a
   point constrained to a component wires what the target declares
   (`constrain_target { ports: [cx, cy, radius], op: ProjectCircle }`,
@@ -135,7 +156,7 @@ methods. Rules for planners:
   (`reads_as: Math` on `<mathInput>`, ADR 0025); the build then makes a
   `<math>` aliasing the input's props for `$mi`, and `<math
   extend="$mi"/>` or `<mathInput extend="$n"/>` is the extend of the
-  referent's default prop ([`ComponentType::extends_as`](crate::components::ComponentType::extends_as)).
+  referent's default prop ([`extend_as`](crate::components::types::extend_as)).
 - A type the core makes or recognizes without a tag says which part it
   plays (`roles: [Root]` on `<document>`, `roles: [ImplicitInput]` on
   `<mathInput>`, ADR 0038): the root, a refused element's box, an
@@ -179,13 +200,31 @@ methods. Rules for planners:
   what an element becomes with an attribute; `settle: FromMathText(f)`,
   `Collects(Point)` or `CollectsByAttr(componentType)` for what outlining
   settles from the source; `extend_value: Scalar(value)`, `Point(f)`,
-  `Expr(f)` or `List` for what `extend="$x.prop"` makes of a value;
+  `Expr(f)`, `List`, `Attr(name)` or `Children` for what
+  `extend="$x.prop"` makes of a value (the last two: the value given as
+  that attribute or as the children, for the planner, ADR 0073);
   `numbered:
   Titled(include, label, f)` for a section's number and title;
   `counted: Figures(number)` for a document-wide counter it takes a
-  number from (ADR 0044); `inner { numerator: FractionInputPart, .. }`
+  number from (ADR 0044); `gate: Step(completed, all, future) { skip,
+  message, headed }` for a gate it sets on each child by its place, a
+  `<cascade>`'s steps (ADR 0062); `inner { numerator: FractionInputPart, .. }`
   for the inputs it owns, which its planner plans (`ctx.inner(k)`,
-  `ctx.plan_inner`) and wires (ADR 0045); and the prop option
+  `ctx.plan_inner`) and wires (ADR 0045); `item: Number(item)` on a
+  repeat-like type for the component it makes per iteration, wired by a
+  function beside the type over an
+  [`ItemCtx`](crate::compile::api::ItemCtx) (the iteration's position
+  and the repeat's own ports, ADR 0040); `structural { when: [to, ..],
+  is: T }` for the type an element is when its count follows a value (a
+  structural sequence, ADR 0041); `static_count: f` for how many entries
+  a static sequence's record makes, so a reference to it among a list's
+  children contributes them; `list { capped: [x, y], live: numPoints }`
+  for a capped list of points, `live: n` after a value list's `values:`
+  for one of values (ADR 0041, a dynamic sequence: as many entries as
+  its planner's cap, its rows hidden past the live length by its hide
+  sequence, `ElemWiring::hide_past`, ADR 0086); `sequences: [a, b]` after
+  a value list's `values:` for its named sequences, one cell per entry
+  each (`ElemWiring::set_sequence`, ADR 0086); and the prop option
   `infinite`. A free owned type is refused with what owns it
   ([`ComponentType::free_owned_refusal`](crate::components::ComponentType::free_owned_refusal)).
 - The core names no type: a unit test in `components/mod.rs`
@@ -285,13 +324,14 @@ candidate for a hook, or for removal.
 
 **Beyond a typical component** (one type's behavior, or the machinery's):
 `roles`, `machinery`, `owner` and `flags: [owned]`, `not_extendable`,
-`rewrite`, `settle`, `submit`, `numbered`, `counted`,
-`inner`, `scored: Item(..)`
-and `Aggregates(..)`, `extend_value: Point(..)`, `Expr(..)` and `List`,
+`rewrite`, `settle`, `submit`, `numbered`, `counted`, `gate`,
+`inner`, `item`, `structural`, `static_count`, `scored: Item(..)`
+and `Aggregates(..)`, `extend_value: Point(..)`, `Expr(..)`, `List`,
+`Attr(..)` and `Children`,
 `encloses: Sticky(..)`, the prop option `infinite`, `expr_when`.
 
 The baseline: 5 items for every type, 3 more with a planner, 20
-declarations by what the type is, and 16 beyond a typical component that
+declarations by what the type is, and 19 beyond a typical component that
 sit in the same block, which an author reads past. ADR 0039 (proposed)
 shrinks the last to 5.
 

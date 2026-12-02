@@ -22,18 +22,21 @@ impl Built {
             };
             if !name.is_empty() {
                 cur = Some(match (cur, iteration.take()) {
-                    (Some(repeat), Some(scope)) => self
-                        .children(repeat)
-                        .filter_map(|ch| match ch {
-                            Child::Component(c)
-                                if self.components.scope[c.index()] == scope
-                                    && self.name(c) == Some(name) =>
-                            {
-                                Some(c)
-                            }
-                            _ => None,
-                        })
-                        .next()?,
+                    // A component of the iteration by its name, or one
+                    // named inside one of them (`r[1].ans` of an answer in
+                    // the iteration's `<p>`).
+                    (Some(repeat), Some(scope)) => {
+                        let comps = self.iteration(repeat, scope);
+                        comps
+                            .iter()
+                            .copied()
+                            .find(|&c| self.name(c) == Some(name))
+                            .or_else(|| {
+                                comps
+                                    .iter()
+                                    .find_map(|&c| self.find_in_scope(Some(c), name))
+                            })?
+                    }
                     (scope, None) => self.find_in_scope(scope, name)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
                 });
@@ -70,6 +73,20 @@ impl Built {
                         }
                         iteration = Some(*picks.get(k.checked_sub(1)?)?);
                     }
+                    // A capped list names no entry past its live length
+                    // (ADR 0041, decision 2).
+                    ct if ct
+                        .live_len()
+                        .and_then(|pi| self.comp_cells(c).get(pi).copied())
+                        .is_some_and(|cell| {
+                            self.cells[cell.index()].is_nan() || k as f64 > self.cells[cell.index()]
+                        }) =>
+                    {
+                        return None;
+                    }
+                    // An element built as an error (a boxed repeat) has no
+                    // iterations or entries to index.
+                    ct if ct.plays(Role::Refused) => return None,
                     _ => {
                         cur = self
                             .children(c)
@@ -120,7 +137,8 @@ impl Built {
         match matches.as_slice() {
             [c] => Some(*c),
             [] => (CompIdx::below(self.components.len()))
-                .find(|&c| self.name(c) == Some(name) && self.is_descendant(scope, c)),
+                .find(|&c| self.name(c) == Some(name) && self.is_descendant(scope, c))
+                .or_else(|| self.collected_named(scope?, name)),
             many => {
                 // Children of a container copy are reached through the copy's
                 // name; among bare matches only originals count.
@@ -136,6 +154,28 @@ impl Built {
                 }
             }
         }
+    }
+
+    /// A collect's copy of the component named `name` (`c.A` of a
+    /// collect that gathered `A`), as the current core names its
+    /// replacements.
+    fn collected_named(&self, collect: CompIdx, name: &str) -> Option<CompIdx> {
+        if self.component_type(collect).def().machinery
+            != Some(crate::components::Machinery::Collect)
+        {
+            return None;
+        }
+        self.children(collect).find_map(|ch| match ch {
+            Child::Component(c)
+                if self
+                    .components
+                    .referent(c)
+                    .is_some_and(|r| self.name(r) == Some(name)) =>
+            {
+                Some(c)
+            }
+            _ => None,
+        })
     }
 
     /// Whether `c` is below `scope` with no repeat strictly between them.
@@ -159,21 +199,54 @@ impl Built {
         scope.is_none()
     }
 
-    /// Whether a synthesized (copied) component lies between `scope` and `c`.
+    /// Whether `c` is inside a copy below `scope`: a component made from
+    /// none written, or a clone in a container copy, which is a copy
+    /// written with `extend` or a clone of one. A clone of an original
+    /// that is no copy is where its original is, and so is a child written
+    /// inside a copy: in a copy of a container holding a container copy,
+    /// the clone of that copy's referent and of its own children are
+    /// reached bare, the clones of its clones through its name.
     fn inside_copy(&self, scope: Option<CompIdx>, c: CompIdx) -> bool {
+        let made = |x: CompIdx| {
+            self.components.dast_node[x.index()] == NodeId::NONE
+                && !self.component_type(x).plays(Role::Root)
+        };
+        let mut below: Option<CompIdx> = None;
         let mut cur = Some(c);
         while let Some(x) = cur {
             if Some(x) == scope {
                 return false;
             }
-            if self.components.dast_node[x.index()] == NodeId::NONE
-                && !self.component_type(x).plays(Role::Root)
-            {
+            if made(x) && self.components.referent(x).is_none() {
                 return true;
             }
+            if below.is_some_and(made) && self.is_copy(x) {
+                return true;
+            }
+            below = Some(x);
             cur = self.parent(x);
         }
         false
+    }
+
+    /// Whether `x` is a copy whose children are its referent's clones: an
+    /// element written as an extend, a copy a bare reference makes, or a
+    /// clone of either. A clone of an original that is no copy, which
+    /// stands inside a copy, is none.
+    fn is_copy(&self, x: CompIdx) -> bool {
+        self.copy_flags(x).0
+    }
+
+    /// Whether `y` is a copy, and whether it is a copy or a clone inside
+    /// one: each read once per ancestor.
+    fn copy_flags(&self, y: CompIdx) -> (bool, bool) {
+        let Some(r) = self.components.referent(y) else {
+            return (false, false);
+        };
+        let written = self.components.dast_node[y.index()] != NodeId::NONE;
+        let parent_in_copy = self.parent(y).is_some_and(|p| self.copy_flags(p).1);
+        let copy = written || !parent_in_copy || self.is_copy(r);
+        (copy, copy || (!written && parent_in_copy))
     }
 
     fn is_descendant(&self, scope: Option<CompIdx>, c: CompIdx) -> bool {

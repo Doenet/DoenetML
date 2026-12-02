@@ -35,7 +35,9 @@ component! {
         points: [[x1, y1], [x2, y2]],
     }
     // A point constrained to it is projected onto it.
-    constrain_target { ports: [x1, y1, x2, y2], op: ProjectLine }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth }
+    constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
         data: Points,
     }
@@ -81,7 +83,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     // The x-intercept is where m x + k = 0.
     let xi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar1]));
-    wiring.set_public(Props {
+    wiring.set_planned(Planned {
         x1,
         y1,
         x2,

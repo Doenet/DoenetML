@@ -16,12 +16,15 @@ component! {
     flags: [copyable, located],
     renders: InGraph,
     props {
-        numVertices: by_planner { rendered },
+        numVertices: list_len { rendered },
         // The mean of the vertices; the renderer's center handle requests
         // it, and it translates every vertex. The vertices follow, as the
         // list.
         cx: by_planner { interactive },
         cy: by_planner { interactive },
+        // Whether a whole drag, and a vertex's, may move it (ADR 0070).
+        draggable: by_planner { rendered },
+        verticesDraggable: by_planner { rendered },
     }
     combined_props {
         center: [cx, cy],
@@ -39,7 +42,11 @@ component! {
         centerX1: cx,
         centerX2: cy,
     }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
     sticky: Shape::Closed,
+    // A point constrained to it is moved onto its nearest edge (ADR 0080).
+    constrain_target { polygon: true, vertices: 3 }
     attributes {
         vertices: Points,
         rigid: Bool(false),
@@ -51,6 +58,8 @@ component! {
         allowDilation: Bool(true),
         allowRotation: Bool(true),
         allowTranslation: Bool(true),
+        draggable: Flag(true),
+        verticesDraggable: OptFlag,
     }
     params {
         // A missing vertex's coordinates.
@@ -64,7 +73,9 @@ component! {
 const _: () = assert!(
     Props::AT.numVertices == super::polygon::NUM_VERTICES
         && Props::AT.cx == super::polygon::CX
-        && Props::AT.cy == super::polygon::CY,
+        && Props::AT.cy == super::polygon::CY
+        && Props::AT.draggable == super::polygon::DRAGGABLE
+        && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE,
     "a triangle's props must be laid out as a polygon's"
 );
 

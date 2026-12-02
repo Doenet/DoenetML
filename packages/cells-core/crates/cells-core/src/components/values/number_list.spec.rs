@@ -113,4 +113,28 @@ spec! {
                   <numberList name="l">($a+1) 5</numberList>"#;
         expect { "l.numbers" = [3, 5] }
     }
+
+    case "an extend of a prop is the list of that prop's entries" {
+        // ADR 0073: the value is the list's one child.
+        doenet r#"<matrix name="A" numRows="2" numColumns="3"/>
+                  <numberList name="s" extend="$A.matrixSize"/>
+                  <numberList name="l">4 5 6</numberList>
+                  <numberList name="n" extend="$l.numbers"/>
+                  <numberList name="own" extend="$l.numbers">7</numberList>
+                  <mathInput name="mi" bindValueTo="$n[2]"><label>m</label></mathInput>"#;
+        expect {
+            "s.numbers" = [2, 3], "s.numComponents" = 2,
+            "n.numbers" = [4, 5, 6], "own.numComponents" = 1, "own.number1" = 7,
+        }
+        request { "mi.value" = 9 }
+        expect { "l.numbers" = [4, 9, 6] }
+    }
+
+    // A math list's entry holds a handle: read as a number, its
+    // expression evaluated (`listoperators.test.ts`).
+    case "a math list's entries are the numbers they hold" {
+        doenet r#"<mathList name="ml">10 20 x</mathList>
+                  <numberList name="l">$ml 5</numberList>"#;
+        expect { "l.numbers" = [10.0, 20.0, f64::NAN, 5.0] }
+    }
 }

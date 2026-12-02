@@ -5,7 +5,7 @@ use crate::compile::*;
 
 /// Reading the source: an element's literal attributes, its children and which
 /// of them are content. Read-only; run by every stage.
-impl Reader<'_> {
+impl SourceReader<'_> {
     pub(in crate::compile) fn attr_name_str(&self, el: NodeId, attr: &str) -> Option<StrId> {
         let d = self.dast;
         let a = d.attr(el, attr)?;
@@ -77,8 +77,10 @@ impl Reader<'_> {
         for &n in d.attr_children(a) {
             match d.kind(n) {
                 NodeKind::Text => s.push_str(d.str(n)),
-                NodeKind::Macro => return None,
-                _ => {}
+                // A reference, or an element (an evaluation a function
+                // macro `$$f(x)` stands for): no literal text.
+                NodeKind::Macro | NodeKind::Element => return None,
+                NodeKind::Other => {}
             }
         }
         Some(s)
@@ -90,10 +92,10 @@ impl Reader<'_> {
         for &n in d.attr_children(a) {
             match d.kind(n) {
                 NodeKind::Macro if found.is_none() => found = Some(n),
-                NodeKind::Macro => return None,
+                NodeKind::Macro | NodeKind::Element => return None,
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Text => return None,
-                _ => {}
+                NodeKind::Other => {}
             }
         }
         found
@@ -103,6 +105,9 @@ impl Reader<'_> {
         match self.dast.kind(n) {
             NodeKind::Text => self.dast.str(n).trim().is_empty(),
             NodeKind::Other => true,
+            // The normalizer's synthesized elements, which outlining
+            // passes over too: a `<graph>`'s `_dynamicChildren`.
+            NodeKind::Element => matches!(self.dast.str(n), "_dynamicChildren" | "_repeatSetup"),
             _ => false,
         }
     }

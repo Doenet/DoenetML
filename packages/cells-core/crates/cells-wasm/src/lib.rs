@@ -69,13 +69,16 @@ impl Core {
     /// choices draw from (0 without one). With `prune` false every prop of
     /// every component is computed, for a reader of props no renderer reads.
     /// With `state`, `save_state`'s JSON, the document comes back where the
-    /// session left it.
+    /// session left it. With `variant`, a variant index as the current
+    /// core's `requestedVariantIndex` takes it, the document loads as that
+    /// variant (ADR 0085), whose seed replaces `seed`.
     #[wasm_bindgen(constructor)]
     pub fn new(
         dast: Vec<u8>,
         seed: Option<f64>,
         prune: Option<bool>,
         state: Option<String>,
+        variant: Option<f64>,
     ) -> Result<Core, JsError> {
         console_error_panic_hook::set_once();
         let (mut doc, timings) = Document::load_owned(
@@ -83,6 +86,7 @@ impl Core {
             LoadOptions {
                 seed: seed.unwrap_or(0.0) as u64,
                 prune: prune.unwrap_or(true),
+                variant,
                 ..Default::default()
             },
         )
@@ -97,6 +101,33 @@ impl Core {
             last_rebuilt: false,
             last_rebuild_error: None,
         })
+    }
+
+    /// The variant the document was loaded as (ADR 0085), as JSON:
+    /// `{index, name, seed, allPossibleVariants, allVariantNames,
+    /// uniqueIndex}`; `null` for a document loaded at a seed.
+    pub fn variant_json(&self) -> String {
+        match &self.doc.session.variant {
+            None => "null".into(),
+            Some(v) => serde_json::json!({
+                "index": v.index,
+                "name": v.name,
+                "seed": v.seed,
+                "allPossibleVariants": v.all_possible,
+                "allVariantNames": v.all_names,
+                "uniqueIndex": v.unique_index,
+            })
+            .to_string(),
+        }
+    }
+
+    /// What the document's variant components picked, as the current
+    /// core's `generatedVariantInfo` (ADR 0085), as JSON; `null` when this
+    /// core does not report it.
+    pub fn generated_variant_json(&self) -> String {
+        self.doc
+            .generated_variant()
+            .map_or_else(|| "null".into(), |v| v.to_string())
     }
 
     /// This core's release id: saved state records it, and only a core with
@@ -483,6 +514,47 @@ impl Core {
         raw_cells(self.doc.counter_reads(CompIdx::new(idx)))
     }
 
+    /// How the cascade above `idx` shows it (ADR 0062): 0 shown, 1 a
+    /// held-back step that keeps its heading and hides what it holds, 2
+    /// hidden (a step not reached, a message not chosen). A component no
+    /// cascade governs is shown.
+    pub fn revealed(&self, idx: u32) -> u8 {
+        if (idx as usize) >= self.doc.n_components() {
+            return 0;
+        }
+        match self.doc.revealed(CompIdx::new(idx)) {
+            cells_core::Revealed::Shown => 0,
+            cells_core::Revealed::Heading => 1,
+            cells_core::Revealed::Hidden => 2,
+        }
+    }
+
+    /// The cells `revealed` of `idx` reads, for a reader to recompute it
+    /// when one changes.
+    pub fn reveal_reads(&self, idx: u32) -> Vec<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        raw_cells(self.doc.reveal_reads(CompIdx::new(idx)))
+    }
+
+    /// A section's full number, such as "2.1" (ADR 0054): its own number,
+    /// after its nearest numbered ancestor's when it includes it and is no
+    /// list item; none for a component that is no numbered section. It
+    /// reads the `number` cells of `idx` and its numbered ancestors.
+    pub fn section_number(&self, idx: u32) -> Option<String> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.section_number(CompIdx::new(idx))
+    }
+
+    /// Whether numbered section `idx` is an item of its parent's list (ADR
+    /// 0054): a `<part>`, or a `<problems>`'s problem.
+    pub fn is_list_item(&self, idx: u32) -> bool {
+        (idx as usize) < self.doc.n_components() && self.doc.is_list_item(CompIdx::new(idx))
+    }
+
     /// The function component `idx` is, at `x` (ADR 0049): missing outside
     /// its domain, a piecewise function's piece there; none when it is no
     /// function of one variable.
@@ -491,6 +563,44 @@ impl Core {
             return None;
         }
         self.doc.function_value(CompIdx::new(idx), x)
+    }
+
+    /// The `k`th function a `<curve>` is drawn by, at `x` (ADR 0092): a
+    /// function's graph's, or a parametric curve's coordinate `k`'s;
+    /// `None` when it has none.
+    pub fn curve_function_value(&mut self, idx: u32, k: u32, x: f64) -> Option<f64> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .curve_function_value(CompIdx::new(idx), k as usize, x)
+    }
+
+    /// Whether a click on component `idx` presses something (ADR 0092):
+    /// the current core's `clickTarget`, which a renderer shows.
+    pub fn click_target(&self, idx: u32) -> bool {
+        (idx as usize) < self.doc.n_components() && self.doc.click_target(CompIdx::new(idx))
+    }
+
+    /// The function component `idx` is at the expressions the math texts
+    /// `xs` write, symbolically (ADR 0081), as the JavaScript math tree in
+    /// JSON; `None` when it is no function with a formula.
+    pub fn function_symbolic(&mut self, idx: u32, xs: Vec<String>) -> Option<String> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        let xs: Vec<&str> = xs.iter().map(String::as_str).collect();
+        self.doc.function_symbolic(CompIdx::new(idx), &xs)
+    }
+
+    /// The function component `idx` is at the numbers `xs`, numerically
+    /// (ADR 0081): a number, or a vector of them, as the JavaScript math
+    /// tree in JSON; `None` when it is no function with a formula.
+    pub fn function_numeric(&mut self, idx: u32, xs: &[f64]) -> Option<String> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.function_numeric(CompIdx::new(idx), xs)
     }
 
     /// Text of the expression a math cell holds, for display.
@@ -508,6 +618,184 @@ impl Core {
     /// math; empty for a NaN handle.
     pub fn expr_latex(&self, cell: u32) -> String {
         self.doc.math_latex(CellIdx::new(cell))
+    }
+
+    /// LaTeX of the expression a math cell holds, rounded and written as
+    /// the current core writes a math's `latex`, by the settings `display`
+    /// (see `display_of`). Empty for a NaN handle.
+    pub fn display_latex(&self, cell: u32, display: &[f64]) -> String {
+        if (cell as usize) >= self.doc.cells.len() {
+            return String::new();
+        }
+        self.doc
+            .display_latex(CellIdx::new(cell), &display_of(display))
+    }
+
+    /// LaTeX of the number `value`, rounded and written as `display_latex`
+    /// writes an expression: what a math holding a number shows.
+    pub fn number_display_latex(&self, value: f64, display: &[f64]) -> String {
+        display_of(display).number_latex(value)
+    }
+
+    /// The display settings of component `idx` (ADR 0058, ADR 0071), as
+    /// the six numbers `display_latex` takes: from the nearest of it and
+    /// its referents that writes each, as the core's own text reads them.
+    pub fn display_settings(&self, idx: u32) -> Vec<f64> {
+        if (idx as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        let (d, _) = self.doc.display_settings(CompIdx::new(idx));
+        vec![
+            d.digits,
+            d.decimals,
+            d.small_as_zero,
+            f64::from(u8::from(d.pad_zeros)),
+            f64::from(u8::from(d.avoid_scientific_notation)),
+            f64::from(u8::from(d.show_blanks)),
+        ]
+    }
+
+    /// The list component `idx` is an entry of (a row, ADR 0041 decision
+    /// 4), whose display settings fill in what the entry does not write
+    /// (ADR 0071); none for any other component.
+    pub fn entry_list(&self, idx: u32) -> Option<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .entry_list(CompIdx::new(idx))
+            .map(|c| c.index() as u32)
+    }
+
+    /// The style number of component `idx` (ADR 0084): the nearest of it
+    /// and its referents that writes one, else its parent's, else 1. NaN
+    /// for no component.
+    pub fn style_number(&self, idx: u32) -> f64 {
+        if (idx as usize) >= self.doc.n_components() {
+            return f64::NAN;
+        }
+        self.doc.style_number(CompIdx::new(idx)).0
+    }
+
+    /// The style of component `idx` (`selectedStyle`, ADR 0084), every
+    /// key, as JSON: what its style number means in its scope's table,
+    /// with its own override attributes over it. Empty for no component.
+    pub fn selected_style(&self, idx: u32) -> String {
+        if (idx as usize) >= self.doc.n_components() {
+            return String::new();
+        }
+        self.doc.selected_style(CompIdx::new(idx)).0
+    }
+
+    /// The children component `idx` forwards a list item's lead to (ADR
+    /// 0084, `childrenToRenderInlineForListItem`).
+    pub fn list_item_targets(&self, idx: u32) -> Vec<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .list_item_targets(CompIdx::new(idx))
+            .into_iter()
+            .map(|c| c.get())
+            .collect()
+    }
+
+    /// Whether component `idx` leads a list item (ADR 0084,
+    /// `renderInlineForListItem`).
+    pub fn renders_inline_for_list_item(&self, idx: u32) -> bool {
+        (idx as usize) < self.doc.n_components()
+            && self.doc.renders_inline_for_list_item(CompIdx::new(idx))
+    }
+
+    /// Where component `idx` asks a list item's number to sit (ADR 0084,
+    /// `listItemInlineAlignment`): `flex-start`, `baseline` or `none`.
+    pub fn list_item_inline_alignment(&self, idx: u32) -> String {
+        if (idx as usize) >= self.doc.n_components() {
+            return String::new();
+        }
+        self.doc
+            .list_item_inline_alignment(CompIdx::new(idx))
+            .to_string()
+    }
+
+    /// Where list item `idx`'s own number sits (ADR 0084,
+    /// `firstChildListItemAlignment`).
+    pub fn first_child_list_item_alignment(&self, idx: u32) -> String {
+        if (idx as usize) >= self.doc.n_components() {
+            return String::new();
+        }
+        self.doc
+            .first_child_list_item_alignment(CompIdx::new(idx))
+            .to_string()
+    }
+
+    /// A section's lead as a list item (ADR 0084, `firstVisibleChild`):
+    /// the component, -2 for text, -1 for none.
+    pub fn first_visible_child(&self, idx: u32) -> i64 {
+        if (idx as usize) >= self.doc.n_components() {
+            return -1;
+        }
+        match self.doc.first_visible_child(CompIdx::new(idx)) {
+            Some(cells_core::LeadChild::Component(c)) => i64::from(c.get()),
+            Some(cells_core::LeadChild::Text) => -2,
+            None => -1,
+        }
+    }
+
+    /// The heading colors of section `idx` (ADR 0084), as JSON: `light`
+    /// and `dark`, each its completed, in-progress and not-started colors.
+    /// Empty for a component that is no section.
+    pub fn heading_colors(&self, idx: u32) -> String {
+        if (idx as usize) >= self.doc.n_components() {
+            return String::new();
+        }
+        self.doc
+            .heading_colors(CompIdx::new(idx))
+            .unwrap_or_default()
+    }
+
+    /// Text of the expression a math cell holds, rounded and written by
+    /// the settings `display` (see `display_of`), as the current core
+    /// writes a math's `text`.
+    pub fn display_text(&self, cell: u32, display: &[f64]) -> String {
+        if (cell as usize) >= self.doc.cells.len() {
+            return String::new();
+        }
+        self.doc
+            .display_text(CellIdx::new(cell), &display_of(display))
+    }
+
+    /// The expression a math cell holds, rounded by the settings
+    /// `display`, as the JavaScript math tree in JSON: a math's
+    /// `valueForDisplay`. Empty for a NaN handle.
+    pub fn display_ast(&self, cell: u32, display: &[f64]) -> String {
+        if (cell as usize) >= self.doc.cells.len() {
+            return String::new();
+        }
+        self.doc
+            .display_ast(CellIdx::new(cell), &display_of(display))
+    }
+
+    /// The number `value` as text, rounded and written by the settings
+    /// `display`: a number's `text`.
+    pub fn number_display_text(&self, value: f64, display: &[f64]) -> String {
+        display_of(display).number_text(value)
+    }
+
+    /// The number `value` rounded by the settings `display`: a number's
+    /// `valueForDisplay`.
+    pub fn number_display_value(&self, value: f64, display: &[f64]) -> f64 {
+        display_of(display).round_number(value)
+    }
+
+    /// LaTeX of the tuple of the numbers `cells` hold (a point's
+    /// coordinates), rounded and written as `display_latex` writes them.
+    pub fn coords_latex(&self, cells: &[u32], display: &[f64]) -> String {
+        let values: Vec<f64> = cells
+            .iter()
+            .map(|&c| self.doc.cells.get(c as usize).copied().unwrap_or(f64::NAN))
+            .collect();
+        display_of(display).coords_latex(&values)
     }
 
     /// What the load reported about the elements it stamped, as a JSON array
@@ -537,6 +825,24 @@ fn raw_cells(cells: Vec<CellIdx>) -> Vec<u32> {
 /// Component indices as the renderer reads them.
 fn raw_comps(comps: Vec<CompIdx>) -> Vec<u32> {
     comps.into_iter().map(CompIdx::get).collect()
+}
+
+/// The number-display settings a reader passes as six numbers:
+/// `displayDigits` (below 1 rounds by decimals only), `displayDecimals`
+/// (not finite rounds by digits only), `displaySmallAsZero`, then
+/// `padZeros`, `avoidScientificNotation` and `displayBlanks` as 0 or 1. A
+/// missing entry keeps the current core's default.
+fn display_of(d: &[f64]) -> cells_core::sym::Display {
+    let base = cells_core::sym::Display::default();
+    let at = |i: usize| d.get(i).copied();
+    cells_core::sym::Display {
+        digits: at(0).unwrap_or(base.digits),
+        decimals: at(1).unwrap_or(base.decimals),
+        small_as_zero: at(2).unwrap_or(base.small_as_zero),
+        pad_zeros: at(3).map_or(base.pad_zeros, |v| v != 0.0),
+        avoid_scientific_notation: at(4).map_or(base.avoid_scientific_notation, |v| v != 0.0),
+        show_blanks: at(5).map_or(base.show_blanks, |v| v != 0.0),
+    }
 }
 
 #[cfg(test)]

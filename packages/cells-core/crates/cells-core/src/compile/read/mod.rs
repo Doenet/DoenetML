@@ -11,7 +11,8 @@
 //! - [`refs`]: reference plans, a name looked up through the template
 //!   scopes and a `$a.b[k].c` path;
 //! - [`rebase`]: a record read from another template, through a path;
-//! - [`answer`]: what outlining and planning read of an `<answer>`.
+//! - [`answer`]: what outlining and planning read of an `<answer>`;
+//! - [`types`]: every element's and reference's author type (ADR 0076).
 //!
 //! An element's record, which parsing reads with them, is
 //! [`record`](super::ir::record), beside the type it makes.
@@ -23,10 +24,16 @@ mod reader;
 mod rebase;
 mod refs;
 mod source;
+mod types;
 mod values;
+mod vector_math;
 
 pub(in crate::compile) use answer::AwardForm;
-pub(in crate::compile) use reader::{Arenas, Reader};
-pub(in crate::compile) use rebase::Rebaser;
+pub(in crate::compile) use maths::spelled;
+pub(in crate::compile) use maths::{boolean_as_number, not_a_boolean};
+pub(in crate::compile) use reader::{Arenas, Reader, SourceReader};
+pub(in crate::compile) use rebase::{Rebaser, enters_template};
 pub(in crate::compile) use refs::record_read;
+pub(in crate::compile) use types::Typed;
+pub(crate) use values::ValueKind;
 pub(in crate::compile) use values::literal_value;

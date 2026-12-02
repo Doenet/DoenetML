@@ -453,3 +453,119 @@ fn a_cell_indexes_a_repeat_longer_than_one_choose_reads() {
     assert_eq!(doc.value("x", "value"), Some(-2.0));
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A repeat's text is its iterations' texts separated by commas, each
+/// iteration's own text before its first component included, and what is
+/// never rendered (a `<setup>` in the body) left out, as the current
+/// core's `repeat.test.ts` reads it.
+#[test]
+fn a_repeats_text_is_one_item_per_iteration() {
+    let doc = load(
+        r#"<sequence name="s" from="1" to="3"/>
+        <p name="t"><repeat for="$s" indexName="i">a <math>($i, $i)</math></repeat></p>
+        <p name="u"><repeat for="$s" valueName="b"><setup><sequence name="s2" from="1" to="$b"/></setup><repeat for="$s2" valueName="a"><math>($a, $b)</math></repeat></repeat></p>
+        <p name="v"><repeat for="$s" indexName="i"><math>($i, 2, $i)</math>: <math>($i, $i, $i)</math></repeat></p>"#,
+    )
+    .unwrap();
+    let text = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(text("t"), "a (1, 1), a (2, 2), a (3, 3)");
+    // A tuple of three or more shows its entries.
+    assert_eq!(
+        text("v"),
+        "(1, 2, 1): (1, 1, 1), (2, 2, 2): (2, 2, 2), (3, 2, 3): (3, 3, 3)"
+    );
+    assert_eq!(text("u"), "(1, 1), (1, 2), (2, 2), (1, 3), (2, 3), (3, 3)");
+}
+
+/// A path names a collect's copy by its original's name, as the current
+/// core names a collect's replacements: `c.A`.
+#[test]
+fn a_path_names_a_collected_copy_by_its_originals_name() {
+    let doc = load(
+        r#"<graph name="g1"><point name="A" x="1" y="2"/><point name="B" x="3" y="4"/></graph>
+           <graph name="g2"><collect componentType="point" from="$g1" name="c"/></graph>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("c.A").expect("c.A");
+    assert_eq!(doc.resolve_path("c[1]"), Some(a));
+    assert_eq!(val(&doc, &["c", "B"], "x"), 3.0);
+    assert_eq!(doc.resolve_path("c.nope"), None);
+}
+
+/// A repeat built as an error has no iterations: a path into one names
+/// nothing, not a component of its first (`repeat.test.ts`, "isResponse").
+#[test]
+fn a_path_into_a_repeat_built_as_an_error_names_nothing() {
+    let doc = load(
+        r#"<sequence name="s" length="2"/>
+        <repeat unknownAttribute valueName="v" for="$s" name="r"><p name="p">hi $v</p></repeat>
+        <repeat valueName="v" for="$s" name="r2"><p name="p">hi $v</p></repeat>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.resolve_path("r[1].p"), None);
+    assert_eq!(doc.resolve_path("r[2].p"), None);
+    let p = doc.resolve_path("r2[2].p").unwrap();
+    assert_eq!(doc.rendered_text(p), "hi 2");
+}
+
+/// `r[1].ans` names a component inside an iteration's component, as the
+/// current core resolves it (`repeatForSequence.test.ts`, "restore state
+/// with answers").
+#[test]
+fn a_path_into_an_iteration_names_a_component_inside_it() {
+    let doc = load(
+        r#"<repeatForSequence valueName="v" length="2" name="r">
+            <p name="p">$v + $v = <answer name="ans">2$v</answer> <number name="n">$v</number></p>
+        </repeatForSequence>"#,
+    )
+    .unwrap();
+    let n2 = doc.resolve_path("r[2].n").unwrap();
+    assert_eq!(doc.rendered_text(n2), "2");
+    let ans = doc.resolve_path("r[1].ans").unwrap();
+    assert_eq!(doc.component_type(ans).tag(), "answer");
+    assert_eq!(doc.resolve_path("r[1].nothing"), None);
+}
+
+/// `$a[2][1]`: the component at a literal place among an iteration's
+/// components, as `$a[2].b` names it by name (`repeatForSequence.test.ts`,
+/// "index into a nested repeatForSequence from outside a block").
+#[test]
+fn an_index_after_an_iteration_names_a_component_of_it_by_place() {
+    let doc = load(
+        r#"<p><repeatForSequence from="1" to="3" valueName="i" name="a">
+          <repeatForSequence from="1" to="3" valueName="j" name="b">
+            <number name="c">$i + 3$j</number>
+          </repeatForSequence>
+        </repeatForSequence></p>
+        <number name="n1" extend="$a[2][1][3]" />
+        <number name="n3" extend="$a[2][1][3].c" />
+        <number name="n5">$a[2][1][3]</number>
+        <p name="p1">$a[2][1][3]</p>"#,
+    )
+    .unwrap();
+    for name in ["n1", "n3", "n5", "p1"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_eq!(doc.rendered_text(c), "11", "{name}");
+    }
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// `<repeat for>` over a `<repeatForSequence>` with a body of its own is a
+/// repeat over its iterations to the current core (`repeat.test.ts`), not
+/// over the numbers it counts: refused, as a repeat over a repeat is. Over
+/// a structural `<sequence>` it reads the numbers.
+#[test]
+fn a_repeat_over_a_repeat_with_a_body_is_refused() {
+    let (code, m) = load_error(
+        r#"<mathList name="m">11 22 33 44</mathList>
+        <repeatForSequence from="2" to="3" valueName="i" name="rounded"><round>$m[$i]</round></repeatForSequence>
+        <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>"#,
+    );
+    assert_eq!(code, "cells-unsupported", "{m}");
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><sequence name="s" from="2" to="$n"/>
+        <p name="p"><repeat for="$s" valueName="i">$i</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2, 3");
+}

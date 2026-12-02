@@ -38,6 +38,8 @@ component! {
         vertexX1: vertexX,
         vertexX2: vertexY,
     }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth }
     attributes {
         through: Points,
         vertex: Point,
@@ -107,7 +109,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(xmin), Some(xmax)) => [xmin.into(), xmax.into()],
         _ => [Wire::constant(-10.0), Wire::constant(10.0)],
     };
-    wiring.set_public(Props {
+    wiring.set_planned(Planned {
         a,
         b,
         c,

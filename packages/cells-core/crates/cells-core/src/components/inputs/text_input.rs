@@ -13,6 +13,7 @@ component! {
     tags: ["textInput"],
     flags: [copyable],
     reads_as: Text,
+    roles: [ImplicitTextInput],
     response: Text(value),
     text: Text(value),
     needs: Label,
@@ -56,6 +57,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let mut wiring = ElemWiring::of(ComponentType::TextInput);
-    wiring.set_public(Props { value });
+    wiring.set_planned(Planned { value });
     Ok(wiring)
 }

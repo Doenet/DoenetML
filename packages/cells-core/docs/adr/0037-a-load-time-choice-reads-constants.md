@@ -437,6 +437,12 @@ above, it is here.
   `numToSelect` that differs between scopes are `cells-choice-domain`,
   naming the parameters' ranges ("its sequence can be empty (from is 1,
   step is 1, to is from -2 to 2)") rather than the draws that empty it.
+- **`<selectFromSequence numToSelect>`** (2026-11-24, ADR 0041 step 3):
+  a literal other than 1 draws a `Draws` of the sequence, whose domain
+  the check holds as a sampler's; a reference is still refused, as a
+  sampler's count is (the count is the number of the element's ports,
+  planned before the check evaluates constants). A copy shares the draw
+  (ADR 0059).
 - **Tests.** `tests/load_errors.rs` holds the documents of step 5 and 6,
   and the hold, gate, counted value and unstable read that decide a
   parameter's constancy (through the select's diagnostics rather than in
@@ -450,3 +456,25 @@ above, it is here.
   diff is unchanged (`programs` differs for `choices.doenet`, whose select
   gained its `numToSelect` port); `program::vector` holds the pick equal
   to the draw it made before, bit for bit.
+- *Done 2026-11-24 (ADR 0067):* `<sampleMultivariateRandomNumber
+  type="hypergeometric">`, a load-time draw like the samplers': a
+  `VecOp::Draws` of `Dist::MultivariateHypergeometric` over a constant
+  `numDraws` and constant category sizes (read after it, as excludes
+  are), its values one per category; the check holds every parameter
+  constant and leaves whether they describe a population to the draw,
+  which gives no value where they do not. A copy shares the draw (ADR
+  0059).
+- *Done 2026-11-24 (ADR 0074):* `<selectFromSequence type="letters">`
+  draws its run's numbers as one of numbers does (`Draws` of
+  `Dist::Sequence`, its parameters constants of the literal letters), each
+  entry the letters of its draw; `type="math"` draws places among values
+  computed when compiled, each entry a `Choose` by its place. A `<select
+  type>` is the select of the options the parser made of its pieces.
+- *Done 2026-11-25 (ADR 0079):* the samplers' `logNormal`,
+  `normalMixture`, `hypergeometric`, `binomial` and `poisson`, more
+  `Dist`s of the same `Draws`, their parameters constants; and, replacing
+  decision 5's "`excludeCombinations` stays unsupported", a selection of
+  several values that avoids combinations (`excludeCombinations`) or a
+  common factor (`coprime`) by drawing again, the combinations read by
+  the draw after its excludes, and the check holding each of them a
+  constant as it holds an exclude.

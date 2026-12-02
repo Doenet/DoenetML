@@ -150,27 +150,43 @@ fn an_error_a_growth_would_find_is_reported_at_load() {
     }
 }
 
-// A choice's interface name holds whatever its branch does, so each branch
-// must hold the same kind of value: else whether `$cc.t` is text depends on
-// the case a student's input selects.
+// An interface name is typed over every branch (ADR 0076 §5): a text of
+// `$c2.v`, a number in each of `c2`'s cases, is that number's text (ADR
+// 0053), where it once aliased the number and left the choice holding a
+// number in one case and a text in the other. A name that is a text in
+// one case and a number in another is in no interface.
 #[test]
-fn an_interface_name_holds_one_kind_of_value() {
+fn an_interface_name_is_typed_over_its_branches() {
     let doc = load(
         r#"<booleanInput name="g"/><numberInput name="n"/>
+<conditionalContent name="c2">
+  <case condition="$g"><number name="v">$n</number></case>
+  <else><number name="v">2</number></else>
+</conditionalContent>
 <conditionalContent name="cc">
   <case condition="$g"><text name="t">hi</text></case>
-  <else><text name="t">$n</text></else>
+  <else><text name="t">$c2.v</text></else>
+</conditionalContent>
+<p name="p">$cc.t</p>"#,
+    )
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2");
+    let doc = load(
+        r#"<booleanInput name="g"/>
+<conditionalContent name="cc">
+  <case condition="$g"><text name="t">hi</text></case>
+  <else><number name="t">2</number></else>
 </conditionalContent>
 <p>$cc.t</p>"#,
     )
     .unwrap();
-    // The choice is boxed, and `$cc.t` reads it as undefined: the one
-    // error is the choice's (ADR 0027).
-    let found = errors(&doc);
-    assert_eq!(found.len(), 1, "{found:?}");
     assert!(
-        found[0].contains("'t' holds a different kind of value"),
-        "{found:?}"
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-not-in-interface"),
+        "{:?}",
+        doc.diagnostics()
     );
 }
 
@@ -557,4 +573,37 @@ fn a_selects_num_to_select_is_a_document_constant() {
         "cells-unsupported",
         "numToSelect=3 is more than the 2 options",
     );
+}
+
+/// An element written where a reference reads an index or an argument
+/// (`$pts[<number>2</number>]`, `$$f(<math>3</math>)`) is refused, as one
+/// inside a list's entry index is, never read as no index or no argument
+/// and shown as the missing value with nothing said.
+#[test]
+fn an_element_in_an_index_or_an_argument_is_refused() {
+    for (source, message) in [
+        (
+            r#"<pointList name="pts">(1,2) (3,4)</pointList>
+               <p name="p">$pts[<number>2</number>].x</p>"#,
+            "bad index",
+        ),
+        (
+            r#"<function name="f" variables="x">x^2</function>
+               <p name="p">$$f(<math>3</math>)</p>"#,
+            "a <math> inside an attribute's value",
+        ),
+    ] {
+        let doc = load(source).unwrap();
+        let errors = errors(&doc);
+        assert!(
+            errors.iter().any(|e| e.contains(message)),
+            "{source}: {errors:?}"
+        );
+    }
+    let doc = load(
+        r#"<function name="f" variables="x">x^2</function>
+           <p name="p">$$f(3)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "9");
 }

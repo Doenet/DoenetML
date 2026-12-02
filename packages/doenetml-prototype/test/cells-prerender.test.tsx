@@ -53,9 +53,19 @@ const documents = [
 ].map((path) => [basename(path, ".doenet"), path] as const);
 
 /** Component types no document places as a component of its own: an
- * element the core could not load, and a point's constraints, which the
- * core folds into the point. */
-const NOT_PLACED = new Set(["_error", "constrainTo", "constrainToGrid"]);
+ * element the core could not load, a point's constraints and a curve's
+ * Bézier controls, which the core folds into what owns them. */
+const NOT_PLACED = new Set([
+    "_error",
+    "constrainTo",
+    "constrainToGrid",
+    "attractTo",
+    "attractToGrid",
+    "constrainToGraph",
+    "constrainToInterior",
+    "bezierControls",
+    "controlVectors",
+]);
 
 /** The elements no prototype renderer draws, by name and constraint, from
  * the warning the renderer gives for each. */
@@ -95,7 +105,10 @@ afterAll(() => vi.restoreAllMocks());
 describe("the cells core rendered to HTML by the prototype's renderers", () => {
     test.each(documents)("%s", async (_, path) => {
         const html = await renderDocument(path);
-        expect(html).toMatch(/^<article class="doenet-document">/);
+        // React may hoist a resource hint (an image's preload) before it.
+        expect(html).toMatch(
+            /^(<link [^>]*>)*<article class="doenet-document">/,
+        );
     });
 
     test("a graph is its board's container, with its legend", async () => {

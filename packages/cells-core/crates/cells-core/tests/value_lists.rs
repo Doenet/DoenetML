@@ -82,20 +82,22 @@ fn nested_lists_contribute_their_entries() {
     assert_eq!(text(&doc, "n"), "6");
 }
 
-/// A `<math>` child that is a list gives its items as entries when it is
-/// the list's one child, or when `mergeMathLists` says so; not when it
-/// says not to.
+/// A math is one value (D81): a `<math>` written in a list with a comma
+/// outside brackets is `doenet-e0098`, suggesting the list itself; one in
+/// brackets (a tuple) is one entry, and so is a reference to a math.
 #[test]
-fn a_math_child_that_is_a_list_is_merged() {
+fn a_math_in_a_list_is_one_entry() {
+    let (code, message) = load_error(r#"<numberList><math>1,2,3</math></numberList>"#);
+    assert_eq!(code, "doenet-e0098");
+    assert!(message.contains("1, 2, 3"), "{message}");
     let doc = load(
-        r#"<p name="one"><numberList maxNumber="3"><math>1,2,3,4,5</math></numberList></p>
-           <p name="two"><mathList mergeMathLists="true"><math>a</math><math>b,c</math></mathList></p>
-           <p name="no"><mathList mergeMathLists="false"><math>b</math></mathList></p>"#,
+        r#"<math name="m">x, y</math>
+           <p name="t"><mathList name="l"><math>(1,2)</math> $m</mathList></p>
+           <number name="n">$l.numComponents</number>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "one"), "1, 2, 3");
-    assert_eq!(text(&doc, "two"), "a, b, c");
-    assert_eq!(text(&doc, "no"), "b");
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    assert_eq!(text(&doc, "t"), "(1, 2), x, y");
 }
 
 /// A list of no entries is the missing value where one value is read.
@@ -129,18 +131,15 @@ fn a_list_operator_contributes_its_entries() {
 }
 
 /// An element child of a list is an entry (ADR 0041), not content a value
-/// drops (COMP-1); `mergeMathLists` set by a cell would make the count
-/// follow a value, and is refused rather than read as false (VAL-7).
+/// drops (COMP-1); `mergeMathLists` is gone (D81).
 #[test]
-fn a_list_reads_its_element_children_and_refuses_a_bound_merge() {
+fn a_list_reads_its_element_children() {
     let doc =
         load(r#"<p name="p"><numberList><number>3</number> <math>2 + 1</math></numberList></p>"#)
             .unwrap();
     assert_eq!(text(&doc, "p"), "3, 3");
-    let (_, message) = load_error(
-        r#"<booleanInput name="b"/><mathList mergeMathLists="$b"><math>a, b</math></mathList>"#,
-    );
-    assert!(message.contains("mergeMathLists"), "{message}");
+    let (code, _) = load_error(r#"<mathList mergeMathLists="true">a</mathList>"#);
+    assert_eq!(code, "cells-unsupported-attribute");
 }
 
 /// A point list's own points show as pairs, and each is a row of the
@@ -175,4 +174,23 @@ fn as_list_false_joins_the_entries() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "123");
     assert_eq!(text(&doc, "q"), "136");
+}
+
+/// `$l[k][j]`: an entry inside the value an entry of a math list holds, a
+/// projection inside its handle (ADR 0041, decisions 2 and 3), as of a
+/// math; and the item of a repeat over the list alike
+/// (`repeatValueLists.test.ts`).
+#[test]
+fn an_entry_inside_an_entry_of_a_math_list_or_a_repeat_s_item() {
+    let doc = load(
+        r#"<mathList name="l">(1,2) 5 (3,4,7) x</mathList>
+           <p name="a">$l[1][1] $l[3][2] $l[2][1]</p>
+           <p name="p"><repeat name="r" for="$l" valueName="v"><math>$v[1]</math></repeat></p>
+           <p name="p2"><repeat name="r2" for="$l" valueName="v" indexName="i"><math>$v[1] + $i</math></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1 4 5");
+    assert_eq!(text(&doc, "p"), "1, 5, 3, x");
+    assert_eq!(text(&doc, "p2"), "1 + 1, 5 + 2, 3 + 3, x + 4");
+    assert_eq!(reference::check(&doc), None);
 }

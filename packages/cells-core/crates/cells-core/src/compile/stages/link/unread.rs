@@ -59,7 +59,8 @@ impl Linking<'_, '_> {
 /// read while the document was planned and checked, each with the error
 /// for its first such attribute. Presentation attributes
 /// (`PRESENTATION_ATTRS` and the type's `presentation`) and anything in an
-/// element the normalizer made (a tag starting with `_`) are accepted.
+/// element the normalizer made (a tag starting with `_`) are accepted; a
+/// layout attribute written with a reference is refused (ADR 0089).
 fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error)> {
     let presentation = |tag: &str, name: &str| {
         let ty = ComponentType::from_tag(tag);
@@ -85,6 +86,27 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
             // The normalizer's own elements (`_repeatSetup`) and what they
             // hold are the sugar's, not the author's.
             if tag.starts_with('_') {
+                continue;
+            }
+            // A layout attribute is read as written: a reference in it
+            // would do nothing (ADR 0089).
+            let layout = ComponentType::from_tag(tag).and_then(|ty| {
+                dast.attrs(n).find(|&a| {
+                    crate::components::containers::layout::literal_layout(ty, dast.attr_name(a))
+                        && dast
+                            .attr_children(a)
+                            .iter()
+                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                })
+            });
+            if let Some(a) = layout {
+                out.push((
+                    n,
+                    Error::Banned(format!(
+                        "a reference in `{}` on <{tag}>: a layout attribute is presentation, which the renderer reads as written",
+                        dast.attr_name(a)
+                    )),
+                ));
                 continue;
             }
             let unread = dast

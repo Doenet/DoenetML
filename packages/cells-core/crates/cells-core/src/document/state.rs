@@ -39,9 +39,29 @@ impl Document {
     /// default it had.
     pub fn save_state(&self) -> String {
         let st = &self.structure;
+        // A made copy's snapshot where it differs from its source, and
+        // which copies are made (ADR 0056, decision 6).
+        let mut snapshots = std::collections::HashSet::new();
+        let mut made = Vec::new();
+        for copy in self.copies_made() {
+            if !self.copy_is_made(copy.key) {
+                continue;
+            }
+            for &(cell, source) in &copy.seeds {
+                let (a, b) = (self.cells[cell.index()], self.cells[source.index()]);
+                if a != b && !(a.is_nan() && b.is_nan()) {
+                    snapshots.insert(cell.index() - self.n_const);
+                }
+            }
+            let (scope, key) = copy.key;
+            made.push(json!([
+                self.scope_path(scope),
+                self.loaded.keys.key_text(key)
+            ]));
+        }
         let mut out = Vec::new();
         for (i, &(scope, tslot)) in st.essential_slots.iter().enumerate() {
-            if !self.session.touched.contains(&(scope, tslot)) {
+            if !self.session.touched.contains(&(scope, tslot)) && !snapshots.contains(&i) {
                 continue;
             }
             let (key, prop) = st.essential_keys[i];
@@ -73,7 +93,11 @@ impl Document {
             out.push(Value::Array(entry));
         }
         let doc = format!("{:016x}", self.loaded.version);
-        json!({ "v": FORMAT, "core": crate::RELEASE, "doc": doc, "state": out }).to_string()
+        let mut saved = json!({ "v": FORMAT, "core": crate::RELEASE, "doc": doc, "state": out });
+        if !made.is_empty() {
+            saved["made"] = Value::Array(made);
+        }
+        saved.to_string()
     }
 
     /// Apply saved state to a freshly loaded document and recompute,
@@ -184,10 +208,22 @@ impl Document {
                 }
             }
         }
+        // The copies made before the reload are made (ADR 0056).
+        if let Some(made) = saved.get("made").and_then(Value::as_array) {
+            for m in made {
+                let bad = || Error::Unsupported(format!("malformed saved copy {m}"));
+                let path = m.get(0).and_then(Value::as_array).ok_or_else(bad)?;
+                let element = m.get(1).and_then(Value::as_str).ok_or_else(bad)?;
+                if let (Some(&key), Some(scope)) = (by_text.get(element), self.scope_at(path)) {
+                    Arc::make_mut(&mut self.session.made).insert((scope, key));
+                }
+            }
+        }
         self.recompute();
         if !self.structure_settled() {
             self.rebuild()?;
         }
+        self.reseed_restored_copies();
         Ok(())
     }
 

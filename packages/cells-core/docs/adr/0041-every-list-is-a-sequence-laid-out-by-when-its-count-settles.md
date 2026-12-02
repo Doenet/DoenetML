@@ -1,8 +1,10 @@
 # Every list is a sequence, laid out by when its count settles
 
 Status: proposed 2026-11-10. Step 1 of the Migration is done,
-step 2's first two pieces, and step 3, with their departures recorded
-there. Drafted as 0038, and renumbered as `cells`
+step 2's first three pieces, step 3, step 4 in part, step 5 in
+part (no point merge), and step 6 in
+part, with their
+departures recorded there. Drafted as 0038, and renumbered as `cells`
 took 0038 to 0040 first.
 
 A **sequence** is a count and a family of entries of one entry type. Every
@@ -338,7 +340,10 @@ otherwise.
    - An entry of a list reads as one point where points are read
      (`vertices="$q $pg.vertices[$k]"`); where a whole list is read (a
      list's items, `<pointList extend="$pg.vertices[$k]"/>`) it is
-     refused, as a literal entry already was.
+     refused, as a literal entry already was. *Done 2026-11-24* (ADR
+     0074, the user's decision): `<pointList extend="$pl.vertices[$k]"/>`
+     is a list of that entry or of none, a structural count of 0 or 1
+     settled once names resolve (`PointListEntry`).
 2. **Sequences in the type table.** `ListProp` generalized from points to
    any entry type; `<mathList>`, `<numberList>`, `<textList>`,
    `<booleanList>`, `<intervalList>`, `<pointList>` and `<vectorList>` as
@@ -440,15 +445,86 @@ otherwise.
      id, and a join of entries a write can change makes a string during
      a tick, which no operator does. It needs either a text whose value
      is a sequence of strings, shown joined, or strings made in a tick.
+     *Done 2026-11-23* by strings made in a tick (ADR 0053): a `<text>` of
+     one reference to a static sequence joins its entries, and every value
+     list has a `text` prop, its entries joined.
    - A `<mathInput>` bound to a math entry is numeric, as every bound one
      is, so a number typed into it is written into a math cell as a
      handle; an input bound to a cell that holds math needs to write an
-     expression.
+     expression. (Done in piece 3.)
    - `<intervalList>` (intervals), `<pointList>` of its own points and
      `<vectorList>` (drawn and dragged entries are step 3, and a
      point's coordinates a capped sequence step 5), `unordered` (a flag
      on a comparison of two sequences, decision 7) and display settings,
      which no value of this core rounds yet.
+   *Piece 3, done 2026-11-23*, on decision 8's values with entries in a
+   math cell:
+
+   - `<intervalList>` (`components/values/interval_list.rs`): a
+     `<mathList>` whose pieces of text and math text have their pairs
+     made intervals (`Tree::intervals`, `Post::Shapes`); a reference or an
+     `<interval>` child is an entry as it is.
+   - A `<mathInput>` bound to one reference (`bindValueTo`, a reference
+     child) has as its `expr` the expression the reference stands for, a
+     math leaf alone (`Flow::MathHandle`), so the type pass makes it the
+     referent's math cell itself when it holds one (a symbolic math's, an
+     input's, a math list's entry, a subset's) and no value when it holds
+     a number. It shows that expression, and typing writes an expression
+     there, never a number into a math cell as a handle; the bridge and
+     the parity adapter request on `expr` whenever it holds math and is no
+     constant.
+   - `<subsetOfReals>` (`components/values/subset_of_reals.rs`,
+     `sym/subset.rs`): the JavaScript core's `subset-of-reals` utilities,
+     a subset held normalized as sorted pieces, read from intervals,
+     points, `R`, `emptyset`, unions and intersections (`or`, `and`, a set,
+     a list), complements (`^c`), inequalities, equations and memberships
+     in its `variable` and set-builder notation; written back merged, as
+     intervals or as inequalities (`SymKind::Subset`). A write to it
+     writes the subset as it is written to what it reads (its inverse),
+     so a copy, an extend and a bound input all reach the input it reads.
+     Its `points`, `pointsClosed`, `intervals` and `isolatedPoints` are
+     each a math cell holding a list (one entry alone, none empty): their
+     counts follow the value, and they have no cap (decision 2's "stays
+     inside the math handle"); `$S.points[2]` is not planned.
+   - Constant math text the compile's parser does not read and the
+     engine reads whole, a relation (`4 < x <= 5`, `x = 2`, `x in (0, 1)`),
+     is a constant math (`Expr::Shape` with no entries), and a
+     `<mathInput>`'s prefill likewise (`Tree::Written`); with a reference
+     in it, it is still refused.
+   - Decision 7's flags on the comparison: an award's or answer's
+     `matchPartial`, `unorderedCompare` and `matchByExactPositions` choose
+     the engine's comparison (`SymKind::Compare`, `sym/compare.rs`), and a
+     side of `=` that is one reference to a `<math>` written `unordered`
+     makes that comparison unordered, read from the referent's source at
+     the comparison, never carried by the value. `$a = $b`, two
+     references the planner cannot tell apart from numbers, is compared
+     in the engine when the type pass finds one stands for an expression
+     (`Post::ComparePair` under `Flow::ValueOf`), else as numbers.
+
+   Tested by the specs, `tests/subsets.rs`, `tests/bound_math_input.rs`,
+   `tests/match_partial.rs` and `tests/shapes.rs`. Departures:
+
+   - `displayMode` of a `<subsetOfReals>` is literal (a bound one warns
+     and shows intervals): the operator reads no string. `format="latex"`
+     math text and `<subsetOfRealsInput>` are not done.
+   - `unordered` on a `<math>` counts only where it is alone on a side of
+     `=`, written literally; `<math unordered="$b">` and an unordered math
+     inside a list are not read.
+   - A `<math>` written `(1, 2, 3)` is still a tuple component, one cell
+     per entry, so `$t = $u` over two of them, and `matchPartial` over
+     them, wait for step 5's merge; a list (`1, 2, 3`) works.
+   - `<matrix>` is not done: see the open question below.
+
+   Open question (`<matrix>`): its rows and columns are written
+   `<row>` and `<column>`, and `<row>` is already the tabular's row. The
+   current core sugars them into `<matrixRow>`/`<matrixColumn>` by their
+   parent. This core settles a tag's type from the tag alone
+   (`ComponentType::from_tag`, outlining), so a matrix needs either a
+   type settled by its parent (a declaration on `<matrix>`: "a `<row>`
+   child is a `<matrixRow>`", read by outlining), or rows written as
+   `<matrixRow>` only, or rows as math text (`<matrix>[[a, b], [c, d]]`).
+   The parity file needs `<matrixInput>` (the inner-inputs work) as
+   well.
 3. **Entries as rows.** Rows per entry, renderer address `list:k`, targets.
    Test: `listentrytargets.test.ts`, `listcomponentvaluelistgraphs.test.ts`.
 
@@ -502,12 +578,295 @@ otherwise.
    items, `<repeat for>` over any sequence, `maxNumber="$n"`. Test:
    `listcomponentsamplers.test.ts`, `listcomponentcollections.test.ts`,
    `repeatIterationValues.test.ts`, `repeat*Lists.test.ts`.
+
+   *In part, 2026-11-24:*
+
+   - **A sequence's layout is chosen per element.** A type declares
+     the attributes its count follows and the type it is when one of
+     them is no literal number (`structural { when: [from, to, step,
+     length, exclude], is: StructuralSequence }`, `Structural`):
+     outlining reads what each attribute holds, before anything is
+     planned, and `ComponentType::laid_out` gives the element its type,
+     so a `<sequence>` of literal numbers stays a static sequence (its
+     entries constants, rows per entry) and one with a reference or
+     math (`to="$n"`, `from="2-5"`, `exclude="$x"`) is a structural one,
+     an internal type with the tag `sequence`
+     (`components/values/structural_sequence.rs`).
+   - **A structural sequence is a repeat with an item** (ADR 0040,
+     decision 3): `structure: Repeat { count: numComponents }`, `item:
+     Number(item)`, `children: None`, so its body is one `<number>` per
+     iteration and a change of its count a rebuild that keeps essential
+     values by (scope, position, slot) (ADR 0004, ADR 0017). Its
+     parameters are one instruction over the given ones
+     (`VecOp::SequenceParams`, the current core's
+     `calculateSequenceParameters`, shared with the static planner as
+     `program::sequence_parameters`), its count another
+     (`SequenceCount`, at most `MAX_SEQUENCE`), and entry `k` a third
+     (`SequenceEntry`). `$s[k]` is iteration `k`'s number, `$s.numComponents`
+     the count, `<collect from="$s" componentType="number">` its numbers.
+   - **Its `exclude` is a capped list** (decision 2): ten table ports
+     padded with the missing value, read as a list's entries are
+     (`AttrKind::Entries`, `PlanCtx::list_entries`): a reference to a
+     static sequence spliced, a piece mixing references and text math
+     (`$n2-$n1`), a math cell (a math list's entry) evaluated.
+   - **A static `<sequence>` or sampler among a list's children.** A
+     type whose planner makes its entries declares how many its record
+     makes (`static_count`), so `<sum>$s</sum>`, `<numberList>$s
+     7</numberList>` and `exclude="$every3"` read its entries
+     (`Splice::Entries`), where they read one value before.
+   - **`<repeat for>` over any sequence.** Over a static sequence (a
+     value list, a list operator, a static `<sequence>`, a sampler), the
+     count is a constant and the item `$l[i]`, an entry step by the
+     iteration's index cell (an index outlining makes beside the item
+     when no `indexName` names one); over a structural sequence, the
+     count is its count's cell and the item aliases each prop of
+     iteration `i`'s item. Outlining settles the item's type once every
+     name is in the table (`settle_repeat_items`): the row type of the
+     sequence's entries (`entry_row`), or its declared item. A write
+     through the item lands where the entry comes from.
+   - **A repeat's and a collect's text** is its items separated by
+     commas (an iteration's children one item), unless `asList="false"`
+     or an item holds a block, as the bridge draws them; `hide` on either
+     `<sequence>` hides it from its text and the bridge.
+   - `tests/every_count.rs` builds a `structural-sequences` document at
+     every count; its range check of constants holds a repeat whose
+     count is a constant at that count (`builds_at_reachable`), since a
+     forced count past it is no build a session makes and puts an
+     iteration's index outside the range the check gave it (a
+     `<repeatForSequence length="3">` with its index read met the same).
+     Tested by `structural_sequence.spec.rs`, `sequence.spec.rs` and
+     `tests/structural.rs`.
+
+   Departures, and what is not done:
+
+   - The static sequence keeps the static layout; decision 2 classes
+     by the leaf kinds as written, so constant math (`to="2+3"`) is
+     structural with a count no tick changes, not static.
+   - A structural sequence has no `numbers` list prop, no rows of its
+     own (its numbers are its iterations' items) and is not copyable:
+     a bare `$s` (in a `<p>`, among a list's or an operator's children,
+     `<math>$s</math>`) is refused as a copy of a repeat is. A list whose
+     children include a repeat or a reference to a structural sequence
+     (a structural list), `<collect>`'s items read where a list's are
+     (`<sum>$c</sum>`, `$c` in a `<p>`), a `<repeat for>` over a
+     collect, a repeat or a point list, and `maxNumber="$n"` are not
+     done: each needs a list whose entries are gathered per build, the
+     collect's machinery read as a sequence, which no planner reads yet.
+   - A sampler's `numToSelect`/`numSamples` stays a literal: a count
+     read from a constant (`numToSelect="$n"`, ADR 0037) is known only
+     once the check evaluates the constants, after the plans are made.
+     *2026-11-24*: `<selectFromSequence>` is a list like the samplers,
+     its picks its entries and rows (`values`, `number1`, ...), `value`
+     the first; one pick is the `SequencePick` it always was, several a
+     `Draws` of the sequence (`withReplacement`, `sort`), so a literal
+     `numToSelect` other than 1 is done, and a select of one reads as a
+     number by decision 1. `length` counts its sequence when every
+     parameter is a literal. `excludeCombinations`, `coprime`, letters
+     and math are not done. *Letters and math done 2026-11-24* (ADR 0074):
+     letters drawn as numbers, each entry their letters; math by place.
+   - `type="letters"` and `type="math"` sequences, and `validSequence`,
+     are not done. *Done 2026-11-24* (ADR 0074), but `validSequence`: a
+     sequence's entries follow its `type`, an element's own entry kind
+     (ADR 0053), its values counted when compiled from parameters written
+     as text with no reference (static), letters whose excludes follow a
+     text structural (`StructuralLetterSequence`, items texts); math
+     whose count follows a value stays refused. `<repeat for="1 2 3">`, a
+     literal list, is an anonymous static list (ADR 0074).
+   - `<matrixInput>`, whose grid follows its size: *done 2026-11-24*
+     (ADR 0045, Migration 3), a repeat of rows each a repeat of boxes,
+     the matrix an aggregate over the boxes the build stamped.
+
+   *`<matrix>`, 2026-11-24*, the open question of piece 3 answered by a
+   parent-declared type (ADR 0055): a `<matrix>`'s `<row>` and `<column>`
+   children are `<matrixRow>` and `<matrixColumn>`, each a list of
+   entries read as a `<mathList>`'s. The matrix is a math cell
+   (`Flow::SymExpr`) whose expression is its entries by row, made a
+   matrix in the engine (`Post::Matrix`, `Engine::matrix`): of its rows,
+   else its columns turned, else its children as one entry (a 1 by 1
+   matrix), or one reference alone the expression it names; rows shorter
+   than the longest, and a literal `numRows`/`numColumns`, filled with
+   `defaultEntry`. `numRows`, `numColumns` and `matrixSize` (the two) are
+   constants. Tested by `matrix.spec.rs` and the bridge test. Not done:
+   a size that follows a value (refused; it is a structural matrix),
+   rows and columns as named sequences.
+
+   *`<matrix>`, continued 2026-11-24* (ADR 0060): `$A[i][j]` is decision
+   3's projection, entry then entry inside the expression a matrix holds:
+   two of step 5's in-handle entry steps (`EntryIndex::IN_HANDLE`,
+   `SymKind::Entry`), the engine reading a matrix by rows (row `i` a
+   tuple, a transposed vector its one row), by literals or cells, the
+   blank past the size; a write through it writes the matrix's entry,
+   the row replaced in the matrix and the matrix's template inverting
+   entrywise. `extend="$x.value"` makes a matrix of the
+   value, and one holding a copy of a value reads its size from it
+   (`SymKind::MatrixSize`). `<matrixInput>` is done (ADR 0045).
+   `matrix.test.ts` still waits on `<numberList extend="$A.matrixSize">`
+   (a value list extending a combined prop), a size that follows a value
+   and a `defaultEntry` by reference.
+
+   *A polygon-style `Points` attribute over a structural sequence,
+   2026-11-25* (ADR 0075, the user's decision): a `<polyline>` or
+   `<polygon>` whose `vertices` are one reference to a repeat-like element
+   whose iterations each hold one point, or that extends or clones such a
+   shape, is settled once names resolve as a repeat-like type, its count
+   the source's and its item a point aliasing that iteration's; a
+   `<polyline>` is otherwise planned as a polygon, and its collect goes.
+   Departures: such a shape has no center, length or list props, and a
+   copied container holding two is refused (a clone is keyed by its copy).
 5. **Dynamic sequences.** The capped list with a live length: point
    coordinates first (merging point, tuple and vector), then a mathInput's
    list, then maxima and intersections with their caps. Test:
    `point.test.ts` (dimension changes), `math.test.ts` ("components of
    math"), `functionTag.test.ts` (extrema).
+
+   The point, tuple and vector merge is deferred (the user's decision,
+   2026-11-24); the pieces below come first.
+
+   *The capped list, 2026-11-24.* A type's list may be capped
+   (`ListProp::live`, declared `capped: [x, y], live: numPoints, hidden:
+   hidden`): its entries are as many as the cap its planner makes, those
+   past the live length (a table prop the planner wires) the missing
+   value. The list's companion sequence (ADR 0053) is each entry's
+   `hide`, 1 past the live length, and a made row's `hide` aliases it
+   (`ListShape::row_hide_slot`), so a row past the live length is drawn
+   by no renderer; a path names no entry past it (`$int[3]`,
+   `Document::resolve_path`) and the list's text stops at it. The first
+   capped list is `<intersection>` (`components/geometry/intersection.rs`,
+   `VecOp::Intersect`): where two lines, segments, circles or polygons
+   (a `<polygon>`'s given vertices, a `<triangle>`'s three, a
+   `<rectangle>`'s four) meet, as the current core finds them, its cap
+   from the two figures (`Figure::cap`: one for two lines, two where a
+   circle meets a line or a circle, a polygon as many as its edges'), a
+   point found twice kept once where a polygon is one of them. Its
+   points are `point` rows, `points` the list, `numPoints` the live
+   length; a drag of one is dropped. Tested by `intersection.spec.rs`,
+   `tests/dynamic_sequences.rs` and the bridge test. Departures:
+
+   - A vector operator writes at most `MAX_VEC_IN` cells (an
+     intersection of two polygons of four vertices is 16 points and a
+     count, 33), the step's buffer taking the heap past 16.
+   - A `<polyline>` (a collect of its points, structural) and a
+     `<regularPolygon>` (its vertex count is its `numVertices`) are not
+     figures yet, and the intersection's warning when a third figure
+     appears in a case (`$cc.l3`) is the load's, not a tick's.
+
+   *A sequence inside the handle, 2026-11-24.* A value with no cap (a
+   mathInput's `1, 2, 3`, a `<math>` reading one, a subset's `points`)
+   stays inside its math cell, and `[k]` on it is an entry step of width
+   0 (`EntryIndex::IN_HANDLE`): on a type whose default prop is one cell
+   standing for an expression and that has no list
+   (`ComponentType::handle_sel`: `<math>`, `<mathInput>`), `$m[k]`,
+   `$m[i][j]` (entry then entry) and the current core's names `$m.x`,
+   `$m.y`, `$m.z`, `$m.x4`; on any one-cell prop, `$S.points[2]`,
+   `$f.maxima[1][2]`. Whether it is a projection is decided from the
+   port's type, the same in the type pass, the template graph and the
+   build (`math_target`): a cell that stands for an expression gives
+   `SymKind::Entry` over that expression and the index (a constant, an
+   iteration's index or a cell), the missing value for an index that is
+   no integer from 1 to the count; a number is a sequence of one (`$n[1]`
+   the cell, any other index the missing value, a cell index a `Choose`
+   with the integrality guard). A write through an entry writes the
+   value with that entry replaced, its head kept (the inverse of
+   `Entry`), so a `<mathInput bindValueTo="$m.y">` writes the input it
+   came from. `numDimensions` of a `<math>` and a `<mathInput>` counts
+   the entries (`SymKind::Count`; 1 for a scalar, a number or the blank
+   expression). `<repeat for="$mi">` has an iteration per entry: its
+   count is `$mi.numDimensions`, so a change of the count is a rebuild,
+   and its item a math value, `$mi[i]` by the iteration's index. Tested
+   by `tests/dynamic_sequences.rs`. Departures, and what is not done:
+
+   - A list or an operator reading `$mi` as its entries (`<mathList>$mi
+     </mathList>`, `<sum>$mi</sum>`, decision 5's projection) is not
+     done: the count follows the value with no cap, so such a list is
+     structural (a rebuild per count), the structural list of step 4,
+     which no planner reads yet. `<math>$mi</math>` reads the value
+     whole, as before. Still open after the extrema (2026-11-24), with
+     `<pointList extend="$f.extrema"/>`, the same list over a prop's
+     value: a list element is laid out when outlining meets it, before
+     the type of what its one reference names is known, so a list that
+     is structural by its referent would be made a repeat-like element
+     with a body after the names settle (as `<repeat for>`'s item is),
+     and an operator reading one needs the items gathered per build, or
+     a symbolic reduction inside the handle instead of a rebuild.
+     *Done 2026-11-24* (ADR 0063, the user's decision): such a list is
+     settled once names resolve, by its referent's type, a repeat-like
+     list over the value (its entries the value's read as a list's,
+     `SymKind::ListItem`), static over another list; an operator over one
+     math value reduces its entries inside the value (`Post::Reduce`).
+     A bare reference to one reads the value as a `<math>`; a list over
+     a value with any attribute beside `name` and `extend` stays static.
+   - A function's maxima, minima and extrema: *done 2026-11-24* (ADR
+     0061). They have no cap the type knows (the current core searches a
+     grid of a thousand cells and recurses, `utils/extrema.js`), so by
+     decision 2 they stay inside the handle, a math cell holding a list
+     of `(x, f(x))` tuples, which `$f.maxima[1][2]` addresses as above.
+     One search per direction (`SymKind::Extrema`, a port of the current
+     core's) writes the local, global and infimum ones as one value its
+     props are entries of. `<pointList extend="$f.extrema"/>`, a list
+     whose count follows that value, is the structural list of step 4:
+     *done 2026-11-24* (ADR 0063), settled late as a list over the
+     value. An interpolated function (a `<function>` through points,
+     maxima and minima) is a capped list of cubic pieces, its count `3 n +
+     1` for `n` points given (ADR 0061), and its extrema its pieces'.
+   - A matrix's entries (`$A[i][j]`) are not entries of a list head: the
+     engine's matrix is not a sequence of rows yet.
+   - A write through an entry of a `<math createVectors>$m</math>` is
+     dropped: its expression is an instantiation with a post, which has
+     no inverse (a `<math>$m</math>` is an alias of `$m`'s and writes
+     through). The current core writes the vector back to `$m`.
+   - A mathInput's `numListItems`, `list`, `vector` and `matrix` props,
+     and the entries of a mathInput's value as rows, are not done.
 6. **Order.** `<sort>` as a permutation aggregate with an order port;
    `<shuffle>` seeded. Test: `sort.test.ts`, `shuffle.test.ts`.
+
+   *Done in part 2026-11-23*, with ADR 0053 (text in the tick). A
+   `<sort>` or `<shuffle>` holds its operands as one kind, decided from the
+   records: numbers, else maths, else texts (`components/operators/
+   sort.rs`); its order is a hidden port per position (`SymKind::Order`
+   comparing as the current core's `compareExtractedValues`, or a
+   `Shuffle` of the positions by a draw), and each entry a `Choose` over
+   the operands by it. Its entry kind is `EntryKind::Any`, read as each
+   cell holds it. `type` (`number`, `math`, `text`), an invalid `type`
+   warned and dropped, bare text read as numbers when every piece is one,
+   and `asList`. Tested by the spec and `tests/text_in_tick.rs`.
+   Departures:
+
+   - A write through a sorted entry is dropped (its branch is `Shown`): the
+     operand it shows decides the order, so the write would move it and no
+     round trip is stable. A shuffled entry writes its operand.
+   - Points and vectors (`sortByComponent`, `sortVectorsBy`, `sortByProp`)
+     and booleans: *done 2026-11-23* by a width per element (ADR 0053,
+     Migration): a sort or shuffle of points or booleans decides its
+     entries' kind, its rows points or booleans, every reader of a list's
+     cells reading them through the element's `ListShape`. A `<choiceInput>`'s
+     `choiceOrder` (`shuffleOrder`) is a second sequence with no list
+     before it (`sequence:`).
+
+   - The order is public as a second named sequence over the element's
+     own ports (decision 1), the list's `companion`: `componentOrder`, one
+     cell per entry after the entries (`PropAt::Companion`). Its entries
+     are rows (step 3), `mathValue` rows of `EntryKind::Any`.
+     *Several named sequences, 2026-11-25* (ADR 0086, the user's
+     decision): a list declares any number of named sequences
+     (`ListProp::sequences`, `PropAt::Sequence(i)`), each one cell per
+     entry, and a capped list's per-row hide sequence is its own, after
+     them, with no name (so `$int.hidden` is no prop). A `<tally>` with
+     no declared categories is a capped list of numbers (its cap its
+     operands, its live length the distinct values); a multivariate
+     sample's `means` and `variances` are named sequences. A named
+     sequence with a count other than its list's (a normal mixture's
+     `means`) is left for a decision.
+
+     *Repeats and lists triage, 2026-11-30 (sweep 5):* `$l[k][j]`, an
+     index into a math list's entry, and `$v[j]` of a repeat's item over
+     a math list (a math value) are entries inside the value the one
+     cell holds, as `$m[j]` of a math is (decisions 2 and 3). `$r[k][j]`
+     is the component at literal place `j` among iteration `k`'s
+     components, and `r[k].name` names a component inside them. A
+     `<repeat for>` over a `<repeatForSequence>` holding a template is
+     refused, as a repeat over a repeat is: it read the numbers the
+     repeat counts, where the current core iterates the iterations of
+     its body. A sort's entries of texts or numbers are rows of their
+     kind (`EntryKind::Text`, `Number`), not math values.
 7. **Glossary.** `CONTEXT.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.

@@ -10,11 +10,25 @@ use super::Planning;
 use crate::compile::*;
 
 /// How `=` compares two expressions that are not both numeric: as written
-/// (`symbolicEquality`) or by value, after `post` on both sides.
+/// (`symbolicEquality`) or by value, after `post` on both sides, and how
+/// values with entries match (`matchPartial`, `unorderedCompare`,
+/// `matchByExactPositions`; ADR 0041, decision 7).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Compare {
     pub(super) syntactic: bool,
     pub(super) post: Post,
+    /// Some entries matching gives a fraction (`matchPartial`).
+    pub(super) partial: bool,
+    /// Entries match in any order (`unorderedCompare`).
+    pub(super) unordered: bool,
+    /// Entries match only where they stand (`matchByExactPositions`).
+    pub(super) exact_positions: bool,
+    /// How far numbers may differ (`allowedErrorInNumbers`, ADR 0077),
+    /// relative unless `error_is_absolute`, in exponents too with
+    /// `error_in_exponents`: 0 for exact.
+    pub(super) allowed_error: f64,
+    pub(super) error_is_absolute: bool,
+    pub(super) error_in_exponents: bool,
 }
 
 impl Default for Compare {
@@ -22,14 +36,36 @@ impl Default for Compare {
         Compare {
             syntactic: false,
             post: Post::None,
+            partial: false,
+            unordered: false,
+            exact_positions: false,
+            allowed_error: 0.0,
+            error_is_absolute: false,
+            error_in_exponents: false,
         }
     }
 }
 
 impl Compare {
-    /// The equality in the engine: as written, or by value.
+    /// As the engine's options.
+    pub(super) fn opts(&self) -> crate::sym::CompareOpts {
+        crate::sym::CompareOpts {
+            unordered: self.unordered,
+            partial: self.partial,
+            exact_positions: self.exact_positions,
+            syntactic: self.syntactic,
+            allowed_error_bits: self.allowed_error.to_bits(),
+            error_is_absolute: self.error_is_absolute,
+            error_in_exponents: self.error_in_exponents,
+        }
+    }
+
+    /// The equality in the engine: as written, or by value, and how
+    /// entries match when that is asked.
     pub(super) fn equals(&self) -> SymKind {
-        if self.syntactic {
+        if self.partial || self.unordered || self.exact_positions || self.allowed_error > 0.0 {
+            SymKind::Compare { opts: self.opts() }
+        } else if self.syntactic {
             SymKind::EqualsSyntax
         } else {
             SymKind::Equals
@@ -54,8 +90,39 @@ impl<'a> Planning<'a> {
         if let Some(port) = self.plan_text_condition(t, e, nodes, wiring)? {
             return Ok(port);
         }
-        let (toks, src) = self.rd.math_tokens(&mut self.ar, t, e, nodes)?;
-        self.plan_condition_tokens(wiring, &toks, src, Compare::default())
+        let (toks, src) = self.condition_tokens(t, e, nodes)?;
+        let kinds = self.ref_kinds(t, &toks);
+        self.plan_condition_tokens(wiring, &toks, src, Compare::default(), kinds)
+    }
+
+    /// `math_tokens` for a condition, where a boolean may be read.
+    fn condition_tokens<'n>(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &'n [NodeId],
+    ) -> Result<(Vec<Token>, MathSrc<'n>)> {
+        let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
+        let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
+        self.ar.booleans_in_math = was;
+        r
+    }
+
+    /// What each reference among `toks` reads, where the templates tell.
+    fn ref_kinds(&self, t: TemplateId, toks: &[Token]) -> Vec<RefKind> {
+        toks.iter()
+            .filter_map(|tok| match tok {
+                Token::Cell(p) => Some(*p),
+                _ => None,
+            })
+            .filter_map(|p| {
+                Some(RefKind {
+                    p,
+                    kind: self.rd.ref_value_kind(&self.ar, t, p)?,
+                    node: self.ar.refs[p.index()].node,
+                })
+            })
+            .collect()
     }
 
     /// A condition over a text value: `$t = rain`, `rain != $t`, `$t = $ti`,
@@ -93,6 +160,33 @@ impl<'a> Planning<'a> {
             ))
         };
         let Some((lhs, rhs, negate)) = split_equality(&spelled) else {
+            let lone = spelled
+                .trim()
+                .strip_prefix('\u{0}')
+                .and_then(|r| r.strip_suffix('\u{0}'))
+                .and_then(|k| k.parse::<usize>().ok());
+            // A text alone is not true or false (D68): a type mix.
+            if let Some(k) = lone {
+                let display = d.macro_display(refs[k]);
+                let message = not_a_boolean(&display, ValueKind::Text);
+                return Ok(Some(wiring.hidden(self.ar.type_mix(refs[k], &message))));
+            }
+            // A text ordered against a value can never hold (D58): a type
+            // mix, warned as one.
+            if spelled.contains(['<', '>']) {
+                let m = refs
+                    .iter()
+                    .copied()
+                    .find(|&m| self.rd.macro_reads_text(t, scope, m))
+                    .expect("a text reference among them");
+                let message = format!(
+                    "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
+                    d.macro_display(m)
+                );
+                self.ar.warn(m, "cells-type-mix-order", &message);
+                let missing = Source::constant(crate::program::MISSING);
+                return Ok(Some(wiring.hidden(missing)));
+            }
             return Err(refuse(
                 "a text value in a condition that is not one `=` or `!=`",
             ));
@@ -135,6 +229,7 @@ impl<'a> Planning<'a> {
         toks: &[Token],
         src: MathSrc<'_>,
         compare: Compare,
+        kinds: Vec<RefKind>,
     ) -> Result<Port> {
         let mut p = CondParser {
             toks,
@@ -142,6 +237,8 @@ impl<'a> Planning<'a> {
             dast: self.rd.dast,
             src,
             compare,
+            unordered: Vec::new(),
+            kinds,
         };
         let port = p.or(self, wiring)?;
         if p.pos != toks.len() {
@@ -165,8 +262,25 @@ impl<'a> Planning<'a> {
         if let Some(port) = self.plan_text_condition(t, scope, nodes, wiring)? {
             return Ok(port);
         }
-        match self.rd.math_tokens(&mut self.ar, t, scope, nodes) {
-            Ok((toks, src)) => self.plan_condition_tokens(wiring, &toks, src, compare),
+        match self.condition_tokens(t, scope, nodes) {
+            Ok((toks, src)) => {
+                let unordered = self.unordered_refs(t, &toks);
+                let kinds = self.ref_kinds(t, &toks);
+                let mut p = CondParser {
+                    toks: &toks,
+                    pos: 0,
+                    dast: self.rd.dast,
+                    src,
+                    compare,
+                    unordered,
+                    kinds,
+                };
+                let port = p.or(self, wiring)?;
+                if p.pos != toks.len() {
+                    return Err(p.err(format!("unexpected {:?}", toks[p.pos])));
+                }
+                Ok(port)
+            }
             Err(Error::BadMath { text, reason }) => {
                 let sym = self.sym_spelling(t, scope, nodes)?;
                 let Some((lhs, rhs, negate)) = split_equality(&sym) else {
@@ -188,22 +302,70 @@ impl<'a> Planning<'a> {
     /// How `=` compares, from the first of `els` that gives each attribute
     /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
     /// award's say, then its answer's.
-    pub(super) fn compare_attrs(&self, els: &[NodeId]) -> Compare {
+    pub(super) fn compare_attrs(&self, els: &[NodeId]) -> Result<Compare> {
         let on = |name: &str| {
             els.iter()
                 .find(|&&el| self.rd.dast.attr(el, name).is_some())
                 .is_some_and(|&el| self.rd.attr_on(el, name))
         };
         let syntactic = on("symbolicEquality");
-        Compare {
+        // The allowed error in numbers, the nearest given (an award's, else
+        // its answer's): a literal number, as the attribute is a constant
+        // of the comparison (ADR 0077).
+        let allowed_error = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "allowedErrorInNumbers"))
+        {
+            None => 0.0,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                match text.trim().parse::<f64>() {
+                    Ok(v) if v.is_finite() && v >= 0.0 => v,
+                    _ => {
+                        return Err(Error::Unsupported(format!(
+                            "allowedErrorInNumbers=\"{}\": only a literal number is modelled",
+                            text.trim()
+                        )));
+                    }
+                }
+            }
+        };
+        Ok(Compare {
+            allowed_error,
+            error_is_absolute: on("allowedErrorIsAbsolute"),
+            error_in_exponents: on("includeErrorInNumberExponents"),
             syntactic,
+            partial: on("matchPartial"),
+            unordered: on("unorderedCompare"),
+            exact_positions: on("matchByExactPositions"),
             post: match (syntactic, on("simplifyOnCompare"), on("expandOnCompare")) {
                 (false, ..) | (true, false, false) => Post::None,
                 (true, true, false) => Post::Simplify,
                 (true, false, true) => Post::Expand,
                 (true, true, true) => Post::SimplifyExpand,
             },
-        }
+        })
+    }
+
+    /// The references among `toks` that name a math written `unordered`:
+    /// a comparison with one of them alone on a side matches entries in
+    /// any order (ADR 0041, decision 7: the flag is the comparison's, read
+    /// from the source, never the value's).
+    fn unordered_refs(&self, t: TemplateId, toks: &[Token]) -> Vec<RefId> {
+        toks.iter()
+            .filter_map(|tok| match tok {
+                Token::Cell(p) => Some(*p),
+                _ => None,
+            })
+            .filter(|&p| {
+                self.rd
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(tt, e)| {
+                        let node = self.rd.referent_row(tt, e).node;
+                        node != NodeId::NONE && self.rd.attr_on(node, "unordered")
+                    })
+            })
+            .collect()
     }
 
     /// The content as the engine spells it: text as written, each `$ref`
@@ -246,6 +408,19 @@ struct CondParser<'t> {
     dast: &'t Dast,
     src: MathSrc<'t>,
     compare: Compare,
+    /// References to a math written `unordered` (`Planning::unordered_refs`).
+    unordered: Vec<RefId>,
+    /// What each reference reads, where the templates tell
+    /// (`Planning::ref_kinds`): a boolean, or a value that is not one.
+    kinds: Vec<RefKind>,
+}
+
+/// What a reference in a condition reads, and where it is written.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct RefKind {
+    p: RefId,
+    kind: ValueKind,
+    node: NodeId,
 }
 
 /// One side of a comparison: the tokens it spans, and its source when it
@@ -256,6 +431,63 @@ struct Operand {
 }
 
 impl CondParser<'_> {
+    /// What reference `p` reads, where the templates tell, and its node.
+    fn kind_of(&self, p: RefId) -> Option<RefKind> {
+        self.kinds.iter().find(|k| k.p == p).copied()
+    }
+
+    /// The node of the boolean reference operand `a` is alone, if it is one.
+    fn boolean_ref(&self, a: &Operand) -> Option<NodeId> {
+        match &self.toks[a.span.clone()] {
+            [Token::Cell(p)] => self
+                .kind_of(*p)
+                .filter(|k| k.kind == ValueKind::Boolean)
+                .map(|k| k.node),
+            _ => None,
+        }
+    }
+
+    /// Where and why operand `a` is not true or false, when it is surely
+    /// a value of another type: a reference to a number, a math or a text
+    /// alone, or a literal number (D47 decision 4, D68).
+    fn not_boolean(&self, a: &Operand) -> Option<(NodeId, String)> {
+        match &self.toks[a.span.clone()] {
+            [Token::Cell(p)] => {
+                let k = self.kind_of(*p)?;
+                match k.kind {
+                    ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point => {
+                        let display = self.dast.macro_display(k.node);
+                        Some((k.node, not_a_boolean(&display, k.kind)))
+                    }
+                    ValueKind::Boolean | ValueKind::List => None,
+                }
+            }
+            [Token::Num(v)] => self.src.0.first().map(|&n| {
+                (
+                    n,
+                    format!("`{v}` is a number, not true or false: write `true` or `false`"),
+                )
+            }),
+            _ => None,
+        }
+    }
+
+    /// The node of a boolean reference read as a number inside a larger
+    /// operand (`$b + 1`), a type mix (D47).
+    fn boolean_in_arithmetic(&self, a: &Operand) -> Option<NodeId> {
+        let toks = &self.toks[a.span.clone()];
+        if toks.len() < 2 {
+            return None;
+        }
+        toks.iter().find_map(|tok| match tok {
+            Token::Cell(p) => self
+                .kind_of(*p)
+                .filter(|k| k.kind == ValueKind::Boolean)
+                .map(|k| k.node),
+            _ => None,
+        })
+    }
+
     fn err(&self, reason: String) -> Error {
         Error::BadMath {
             text: self.src.text(self.dast),
@@ -346,11 +578,52 @@ impl CondParser<'_> {
             _ => None,
         };
         let Some((rel, width)) = rel else {
+            // A lone operand holds only when it is a boolean: a number, a
+            // math or a text is a type mix (D47 decision 4, D68).
+            if let Some(mix) = self.not_boolean(&a) {
+                return Ok(wiring.hidden(cp.ar.type_mix(mix.0, &mix.1)));
+            }
+            if let Some(m) = self.boolean_in_arithmetic(&a) {
+                let message = boolean_as_number(&self.dast.macro_display(m));
+                return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+            }
             let a = self.number(cp, wiring, &a);
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
         self.pos += width;
         let b = self.operand(cp)?;
+        // A boolean compared with a number, `$b = 1`, is a type mix (D47).
+        if let Some(m) = self
+            .boolean_in_arithmetic(&a)
+            .or_else(|| self.boolean_in_arithmetic(&b))
+        {
+            let message = boolean_as_number(&self.dast.macro_display(m));
+            return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+        }
+        let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
+            (Some(m), None) if self.not_boolean(&b).is_some() => Some(m),
+            (None, Some(m)) if self.not_boolean(&a).is_some() => Some(m),
+            _ => None,
+        };
+        if let Some(m) = mix {
+            let display = self.dast.macro_display(m);
+            let message = boolean_as_number(&display);
+            return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+        }
+        // A side that is one reference to a math written `unordered` makes
+        // the comparison unordered.
+        let alone_unordered = |o: &Operand| matches!(&self.toks[o.span.clone()], [Token::Cell(p)] if self.unordered.contains(p));
+        let unordered = alone_unordered(&a) || alone_unordered(&b);
+        let (a_op, b_op) = (
+            Operand {
+                span: a.span.clone(),
+                numeric: a.numeric.clone(),
+            },
+            Operand {
+                span: b.span.clone(),
+                numeric: b.numeric.clone(),
+            },
+        );
         let equality = matches!(rel, "=" | "!=");
         // `=` between expressions compares them in the engine; every other
         // comparison is numeric, with an expression evaluated first.
@@ -364,8 +637,26 @@ impl CondParser<'_> {
         } else {
             (self.number(cp, wiring, &a), self.number(cp, wiring, &b))
         };
+        let mut compare = self.compare;
+        compare.unordered |= unordered;
+        // Two numeric operands with a reference among them, `$a = $b`, may
+        // stand for expressions, which the type pass tells: compared in
+        // the engine if one does, else as numbers (`Flow::ValueOf`).
+        if equality
+            && !in_engine
+            && let Some(pair) = self.pair_expr(cp, &a_op, &b_op)
+        {
+            let by_engine =
+                wiring.hidden(Source::math_handle(pair, Post::ComparePair(compare.opts())));
+            let by_number = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+            let eq = wiring.hidden(Source::value_of(by_engine, by_number));
+            return Ok(match rel {
+                "=" => eq,
+                _ => wiring.hidden(Source::computed(OpSpec::Not, vec![eq])),
+            });
+        }
         let eq = if in_engine {
-            OpSpec::Sym(self.compare.equals())
+            OpSpec::Sym(compare.equals())
         } else {
             OpSpec::Eq
         };
@@ -380,6 +671,30 @@ impl CondParser<'_> {
                 wiring.hidden(Source::computed(OpSpec::Not, vec![eq]))
             }
         })
+    }
+
+    /// Two numeric operands as one pair of math text for the engine, `((a),
+    /// (b))`, over their expressions: `None` unless a reference is among
+    /// them.
+    fn pair_expr(&self, cp: &mut Planning, a: &Operand, b: &Operand) -> Option<ExprId> {
+        let ar = &mut cp.ar;
+        let mut id = |s: &Option<Source>| match s {
+            Some(Source::Flow(Flow::Math(id))) => Some(*id),
+            Some(Source::Leaf(Leaf::Const(v))) => Some(ar.arena.push(Expr::Num(*v))),
+            _ => None,
+        };
+        let (ia, ib) = (id(&a.numeric)?, id(&b.numeric)?);
+        let mut leaves = Vec::new();
+        ar.arena.cell_leaves(ia, &mut leaves);
+        ar.arena.cell_leaves(ib, &mut leaves);
+        if leaves.is_empty() {
+            return None;
+        }
+        let spell = |o: &Operand| render_tokens(&self.toks[o.span.clone()]);
+        let text = format!("(({}), ({}))", spell(a), spell(b));
+        let pair = ar.arena.push(Expr::Operator(vec![ia, ib]));
+        ar.sym_text.insert(pair, SymText::Spelled(text));
+        Some(pair)
     }
 
     /// Math up to the next comparison or connective outside parentheses.
@@ -402,7 +717,7 @@ impl CondParser<'_> {
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Some(Source::constant(0.0)),
             _ => match Parser::parse(toks, &mut cp.ar.arena) {
-                Ok(id) if cp.ar.arena.is_numeric(id) => {
+                Ok(id) if cp.ar.arena.is_numeric(id) && !expr::names_engine_math(toks) => {
                     Some(match cp.ar.arena.get(id) {
                         // A constant in a condition is not state.
                         Expr::Num(v) => Source::constant(*v),
@@ -411,8 +726,8 @@ impl CondParser<'_> {
                         _ => Source::math(id),
                     })
                 }
-                // A free symbol, or a function the lowering does not know
-                // (`abs`, `cos`, `mod`): the engine's.
+                // A free symbol, or a function the engine reads (`abs`,
+                // `cos`, `mod`) or `e` (ADR 0083): the engine's.
                 _ => None,
             },
         };
@@ -525,6 +840,9 @@ fn render_tokens(toks: &[Token]) -> String {
             Token::Comma => ",".into(),
             Token::Eq => "=".into(),
             Token::Open(c) | Token::Close(c) => c.to_string(),
+            // Only a `<math>`'s own text holds one (ADR 0083), which no
+            // condition reads.
+            Token::Opaque(_) => "\u{ff3f}".into(),
         })
         .collect::<Vec<_>>()
         .join(" ")

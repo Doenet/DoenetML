@@ -1,3 +1,4 @@
+import { FieldInGraph } from "./doenet/graph-field";
 import React from "react";
 import { BasicComponent, BasicComponentWithPassthroughChildren } from "./types";
 import {
@@ -62,6 +63,10 @@ import {
     AngleInGraph,
     ValueInGraph,
     FractionInput,
+    MatrixInput,
+    SummaryStatistics,
+    Image,
+    Video,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -216,6 +221,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     choice: PassThroughWithoutTagConverter,
     choiceInput: { component: ChoiceInput },
     circle: GraphOnly,
+    curve: GraphOnly,
+    slopeField: GraphOnly,
+    vectorField: GraphOnly,
     clampFunction: { component: M },
     clampNumber: { component: M },
     convertSetToList: { component: M },
@@ -231,6 +239,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     electronConfiguration: { component: M },
     ellipsis: renderAs("…", { wrapInSpanWithId: true }),
     em: { component: Em, passthroughChildren: true },
+    equilibriumCurve: GraphOnly,
     example: Section,
     exercise: Section,
     evaluate: { component: M },
@@ -249,6 +258,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     indexOf: { component: M },
     iff: { component: Boolean },
     implies: { component: Boolean },
+    image: { component: Image },
     intComma: showAttrOnly("text"),
     introduction: passThroughWithRenamedTag("div"),
     integer: showAttrOnly("text"),
@@ -271,6 +281,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     matchesPattern: { component: Boolean },
     math: { component: M },
     mathInput: { component: MathInput },
+    matrixInput: { component: MatrixInput, passthroughChildren: true },
     matrix: { component: M },
     max: { component: M },
     md: { component: M },
@@ -334,6 +345,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     subsubsection: Section,
     subsetOfReals: { component: M },
     sum: { component: M },
+    summaryStatistics: { component: SummaryStatistics },
     tag: { component: Tag, passthroughChildren: true },
     tagc: { component: TagC, passthroughChildren: true },
     text: { component: Text },
@@ -347,6 +359,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     updateValue: { component: Button },
     variance: { component: M },
     vector: { component: M },
+    video: { component: Video },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
@@ -447,6 +460,8 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     triangle: { component: PolygonInGraph },
     vector: { component: VectorInGraph },
     angle: { component: AngleInGraph },
+    slopeField: { component: FieldInGraph },
+    vectorField: { component: FieldInGraph },
     // A value placed in a graph is a label at its anchor. One whose core
     // sends no anchor is not drawn (`ValueInGraph`).
     ...Object.fromEntries(

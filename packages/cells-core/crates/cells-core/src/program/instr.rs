@@ -74,6 +74,78 @@ pub enum SymKind {
     /// input 3 to input 4: a `<parabola>`'s curve. Numeric, but a run of
     /// `SAMPLES` outputs, more than a vector instruction holds.
     SampleQuadratic,
+    /// The text of each of `n` inputs, joined with `, `, interned (ADR
+    /// 0053): a text reading a sequence (`<text>$tl</text>`, ADR 0041
+    /// decision 5) or a value's text (`n` 1). An input reads as its kind
+    /// in `kinds` (two bits each, `program::texts`): a string as it is, a
+    /// number as it is shown (`true` or `false` when `booleans`), an
+    /// expression as the engine prints it, the missing value as `＿`. No
+    /// input is the missing value. A string id; it makes the one string a
+    /// tick may make.
+    Join {
+        /// How many inputs.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+        /// Whether the numbers are booleans.
+        booleans: bool,
+    },
+    /// The text of each of `n` inputs, as `Join` writes each, joined with
+    /// `sep` (ADR 0058): a section's full number ("2.1") and its automatic
+    /// title ("Section 2.1"), which a count that changes in a tick changes.
+    /// A string id; it makes a string as a join does.
+    JoinWith {
+        /// How many inputs.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+        /// What goes between two inputs' texts.
+        sep: crate::program::texts::Sep,
+    },
+    /// The order of `n` inputs, as the current core's `<sort>` compares
+    /// them (ADR 0041 decision 7): output `k` the 1-based position of the
+    /// input that comes `k`-th. By value when every input is a number or
+    /// an expression that evaluates to one, a NaN last; else by text (a
+    /// number as JavaScript writes it, an expression as the engine prints
+    /// it). Equal inputs keep their order. `kinds` as for `Join`.
+    Order {
+        /// How many inputs, and outputs.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
+    /// How many of `n` values equal each of `k` categories, as the
+    /// current core's `<tally>` compares them (ADR 0078): inputs the
+    /// values, then the categories; output `j` how many values equal
+    /// category `j`. A number or an expression that evaluates to one
+    /// compares by value with another, anything else by its text (a
+    /// number as JavaScript writes it, an expression as the engine prints
+    /// it); a value or category that is no number by kind (NaN, the
+    /// missing value) equals nothing. `kinds` as for `Join`.
+    Tally {
+        /// How many values.
+        n: u8,
+        /// How many categories, and outputs.
+        k: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
+    /// The distinct values among `n`, in order, and how many of the `n`
+    /// equal each, as the current core's `<tally>` with no declared
+    /// categories counts them (ADR 0086): output 0 how many distinct
+    /// values there are (the live length), then `n` outputs, the 1-based
+    /// position of the first input equal to the `k`-th distinct value,
+    /// then `n`, how many inputs equal it; both the missing value past the
+    /// live length. Values are equal as [`SymKind::Tally`]'s are, and one
+    /// that is no number by kind is no value; they are ordered by value
+    /// when every one is a number, else by text, as [`SymKind::Order`]
+    /// orders them. `kinds` as for `Join`.
+    TallyDistinct {
+        /// How many values.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
     // Functions of one variable with domains (ADR 0049). A function is
     // given as its domain and its pieces: `D` is four cells, an
     // interval's lower and upper endpoints and whether each is closed
@@ -105,7 +177,174 @@ pub enum SymKind {
         /// The uniform spline instead of the centripetal one.
         uniform: bool,
     },
+    /// Part `part` of the subset of the reals input 0 names, in the
+    /// variable input 1 holds (`x` when it holds none), written as
+    /// intervals or as inequalities (`<subsetOfReals>`). The inverse of
+    /// its `Value` writes the desired subset to input 0, as it would be
+    /// written.
+    Subset {
+        /// Which part.
+        part: crate::sym::SubsetPart,
+        /// As inequalities in the variable.
+        inequalities: bool,
+    },
+    /// How equal inputs 0 and 1 are, from 0 to 1, as `opts` compares them
+    /// (an answer's `matchPartial`, `unorderedCompare`,
+    /// `matchByExactPositions`; ADR 0041, decision 7): 1 when equal, a
+    /// fraction only with `partial`.
+    Compare {
+        /// How they compare.
+        opts: crate::sym::CompareOpts,
+    },
+    /// Entry `k` (input 1) of the value input 0 holds, inside the math
+    /// handle (ADR 0041, decision 2: a dynamic sequence with no cap): a
+    /// list's, tuple's or vector's entry, a scalar's one entry its own;
+    /// the missing value for an index that is no integer from 1 to the
+    /// count. Its inverse writes input 0 with that entry replaced, its
+    /// head kept.
+    Entry,
+    /// How many entries the value input 0 holds (`numDimensions`): a
+    /// list's, tuple's or vector's, 1 for a scalar, a number (no handle)
+    /// or the blank expression.
+    Count,
+    /// The local minima, the global minimum and the infimum of a function
+    /// of one variable (input 0 its `xscale`, then its domain and pieces as
+    /// [`SymKind::EvalFunction`] reads them), or its maxima, maximum and
+    /// supremum when `max` (ADR 0061): the tuple of a list of points `(x,
+    /// f(x))` and two points, each the empty list when there is none, as
+    /// the current core's `utils/extrema.js` searches. A `piecewise` one's
+    /// pieces are searched each on what of the domain is theirs.
+    Extrema {
+        /// The maxima.
+        max: bool,
+        /// What the pieces are.
+        of: crate::sym::extrema::Pieces,
+    },
+    /// The points of the lists in inputs 0 and 1 in order of their
+    /// locations: a function's minima and maxima as its extrema (ADR 0061).
+    MergeExtrema,
+    /// The pieces of the spline through `n` given points (ADR 0061): input
+    /// 0 the `xscale`, 1 the `yscale`, 2 the variable's math cell, then
+    /// [`INTERPOLATE_POINT_CELLS`] per point (its kind and which of its
+    /// coordinates and slope are given, then its `x`, `y` and slope).
+    /// Writes the pieces as one value (a list of tuples, for a reader),
+    /// then five cells per piece, as many as `3 n + 1`: its expression and
+    /// its domain, the rest left out.
+    Interpolate {
+        /// How many points are given.
+        n: u8,
+    },
+    // A matrix input's grid (ADR 0045, ADR 0041 decision 8).
+    /// The matrix of input 0 rows by input 1 columns whose entries, by
+    /// row, are inputs 2.. (a math cell each, NaN the blank): a matrix
+    /// input's value, made by the build over the boxes it stamped. The
+    /// blank expression when they do not fill it.
+    Grid,
+    /// How many rows (or, with `cols`, columns) input 0 has, read as a
+    /// matrix input reads a value: a matrix's, a tuple's or vector's as a
+    /// column, a transposed one's as a row, else 1 by 1. Its inverse
+    /// writes input 0 resized ([`Engine::resize_matrix`](crate::sym::Engine::resize_matrix)).
+    MatrixSize {
+        /// Columns rather than rows.
+        cols: bool,
+    },
+    // A list over a math value (ADR 0063).
+    /// Entry `k` (input 1) of the value input 0 holds, read as a list's
+    /// entries: a list's item, else the value itself as entry 1 (a tuple
+    /// is one point, one math); the missing value for an index that is no
+    /// integer from 1 to the count. Its inverse writes input 0 with that
+    /// entry replaced.
+    ListItem,
+    /// How many entries the value input 0 holds, read as a list's: a
+    /// list's items, else 1; 0 for the missing value.
+    ListCount,
+    // A text answer (ADR 0067).
+    /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
+    /// current core compares an answer's texts, else 0: each trimmed and
+    /// its first run of white space made one space, then, when
+    /// `case_insensitive`, lower-cased. A missing or NaN input reads as
+    /// the empty text. Reads the strings and makes none.
+    TextEquals {
+        /// Compare without regard to case.
+        case_insensitive: bool,
+    },
+    /// The number the text of input 0 (a string id) writes, trimmed (`88`
+    /// is 88), else NaN: a text among a `<summaryStatistics>`' operands,
+    /// data only when it reads as a number (ADR 0067). Reads the strings
+    /// and makes none.
+    TextNumber,
+    /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
+    /// the current core's `numberToLetters`), in lower case when input 1
+    /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
+    /// 0074). The compile interns every string its planner lets it meet,
+    /// so it finds the id and makes none. Missing for anything but a whole
+    /// number from 1.
+    Letters,
+    /// The number of the letters input 0's text is (`a` 1, `aa` 27, in
+    /// either case, as the current core's `lettersToNumber`), else NaN: a
+    /// sequence of letters' exclude that is a reference (ADR 0074). Reads
+    /// the strings and makes none.
+    LetterNumber,
+    // A function evaluated at its inputs (ADR 0081).
+    /// The function whose expression is input 7 and whose variables input
+    /// 8 holds (a symbol, or a tuple of them) at the `k` inputs from 9 on
+    /// (math cells): symbolically when input 0 is 1, its variables
+    /// replaced by the inputs, simplified and expanded as input 1 says
+    /// ([`substitute_post`]), else numerically, its value at the inputs'
+    /// values, NaN where one has none. One input with entries is spread
+    /// over several variables; inputs that do not match the variables in
+    /// number, or a blank one, give the blank. Input 6 holds the domains,
+    /// four numbers per variable as [`SymKind::EvalFunction`] reads `D`
+    /// ([`SymKind::Pack`]), or, NaN, inputs 2 to 5 are the one variable's:
+    /// where every input is a number and one is outside its variable's,
+    /// the blank symbolically, NaN numerically. A math cell, a tuple of
+    /// outputs a vector.
+    SubstituteFunction {
+        /// How many inputs.
+        k: u8,
+    },
+    /// The tuple of its `n` inputs, numbers: a function's domains, four
+    /// per variable (ADR 0081).
+    Pack {
+        /// How many inputs.
+        n: u8,
+    },
+    /// The tuple of its `n` inputs, each a number or a math cell: a
+    /// `<math>` written as a tuple, over the cells of its entries (ADR
+    /// 0064 §1). A missing entry is the blank. Its inverse writes each
+    /// entry a desired tuple of `n` entries changes: an expression to a
+    /// math cell, its value to a number.
+    Tuple {
+        /// How many inputs.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
+    // A line's equation read in the tick (ADR 0083).
+    /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
+    /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
+    /// (math cells): three outputs, `a`, `b` and `c`, each NaN when the
+    /// value is no such equation (no `=`, not linear in them, another
+    /// free symbol). A `<line>` whose equation is a math value, a math
+    /// input's.
+    LineCoeffs,
 }
+
+/// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
+/// substituted expression: bit 0 simplifies, bit 1 expands, as a
+/// `<function>`'s `simplify` (on unless `none` or `false`) and `expand`.
+pub fn substitute_post(code: f64) -> Post {
+    let code = if code.is_nan() { 0 } else { code as u32 };
+    match (code & 1 != 0, code & 2 != 0) {
+        (true, true) => Post::SimplifyExpand,
+        (true, false) => Post::Simplify,
+        (false, true) => Post::Expand,
+        (false, false) => Post::None,
+    }
+}
+
+/// How many cells a given point takes in [`SymKind::Interpolate`]'s inputs.
+pub const INTERPOLATE_POINT_CELLS: usize = 4;
 
 /// How many cells a point takes in [`SymKind::SampleBezier`]'s inputs.
 pub const BEZIER_POINT_CELLS: usize = 7;
@@ -161,6 +400,26 @@ pub enum Post {
     /// Every number in it of magnitude below the threshold, these bits of
     /// an `f64`, made 0 (`<setSmallToZero>`).
     SmallToZero(u64),
+    /// The reduction `op` of its entries, read as a list's (ADR 0063): an
+    /// operator reading one math value whose entries are its operands
+    /// (`<sum>$mi</sum>`), reduced inside the value; a variance's or a
+    /// standard deviation's a `population`'s when the flag says, then
+    /// simplified and expanded as the flags say.
+    Reduce {
+        /// The reduction.
+        op: crate::program::Reduction,
+        /// A population's variance, not a sample's.
+        population: bool,
+        /// Simplified after.
+        simplify: bool,
+        /// Expanded after.
+        expand: bool,
+    },
+    /// How equal the two entries of the pair it is are, as the engine
+    /// compares them with these options, as a number from 0 to 1: a
+    /// comparison of two references the type pass found may be math
+    /// (`$a = $b` in a condition; ADR 0041, decision 7).
+    ComparePair(crate::sym::CompareOpts),
     /// Its tuples made vectors (`createVectors`), then its tuples and
     /// arrays of two made intervals (`createIntervals`; ADR 0041, decision
     /// 8), then simplified, then expanded, as the flags say: a `<math>`'s
@@ -174,6 +433,17 @@ pub enum Post {
         simplify: bool,
         /// Expanded after.
         expand: bool,
+    },
+    /// Its entries, a list by row, made a matrix of `rows` by `cols`
+    /// (ADR 0041, decision 8), then simplified as the flag says: a
+    /// `<matrix>`'s post.
+    Matrix {
+        /// How many rows.
+        rows: u32,
+        /// How many columns.
+        cols: u32,
+        /// Simplified after.
+        simplify: bool,
     },
 }
 
@@ -197,6 +467,7 @@ impl Post {
             Post::RoundDecimals(n) => engine.round_decimals(h, n),
             Post::RoundDigits(n) => engine.round_digits(h, n),
             Post::SmallToZero(bits) => engine.small_to_zero(h, f64::from_bits(bits)),
+            Post::ComparePair(opts) => engine.compare_pair(h, opts),
             Post::Shapes {
                 vectors,
                 intervals,
@@ -204,6 +475,29 @@ impl Post {
                 expand,
             } => {
                 let mut h = engine.normalize_shapes(h, vectors, intervals);
+                if simplify {
+                    h = engine.simplify(h);
+                }
+                if expand {
+                    h = engine.expand(h);
+                }
+                h
+            }
+            Post::Matrix {
+                rows,
+                cols,
+                simplify,
+            } => {
+                let h = engine.matrix(h, rows, cols);
+                if simplify { engine.simplify(h) } else { h }
+            }
+            Post::Reduce {
+                op,
+                population,
+                simplify,
+                expand,
+            } => {
+                let mut h = engine.reduce_entries(h, op, population);
                 if simplify {
                     h = engine.simplify(h);
                 }
@@ -258,6 +552,14 @@ impl SymKind {
             | SymKind::SampleQuadratic
             | SymKind::SampleFunction
             | SymKind::SampleBezier { .. } => SAMPLES,
+            SymKind::Order { n, .. } => n as usize,
+            SymKind::Tally { k, .. } => k as usize,
+            SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
+            SymKind::LineCoeffs => 3,
+            SymKind::Interpolate { n } => {
+                1 + crate::sym::interpolate::PIECE_OUT
+                    * crate::sym::interpolate::max_pieces(n as usize)
+            }
             _ => 1,
         }
     }
@@ -267,7 +569,87 @@ impl SymKind {
     pub fn writes(self) -> u64 {
         match self {
             SymKind::Evaluate => 1,
+            SymKind::Subset {
+                part: crate::sym::SubsetPart::Value,
+                ..
+            } => 1,
+            SymKind::Entry | SymKind::ListItem => 1,
+            SymKind::MatrixSize { .. } => 1,
+            // A `<math>` of its entries writes each (ADR 0064 §1).
+            SymKind::Tuple { .. } => u64::MAX,
+            // A `<matrix>` of its entries writes each (ADR 0060).
+            SymKind::Instantiate {
+                post: Post::Matrix { .. },
+                ..
+            } => u64::MAX,
             _ => 0,
+        }
+    }
+
+    /// Whether the output is a string id (a text cell): a join's.
+    pub fn makes_text(self) -> bool {
+        matches!(
+            self,
+            SymKind::Join { .. } | SymKind::JoinWith { .. } | SymKind::Letters
+        )
+    }
+
+    /// Whether it is told what each input holds when it is bound
+    /// ([`SymKind::typed`]): one that reads text, and a tuple, whose
+    /// inputs may be numbers or math cells.
+    pub fn reads_kinds(self) -> bool {
+        self.reads_text() || matches!(self, SymKind::Tuple { .. })
+    }
+
+    /// Whether it reads text inputs: a join, an order, a text equality.
+    pub fn reads_text(self) -> bool {
+        matches!(
+            self,
+            SymKind::Join { .. }
+                | SymKind::JoinWith { .. }
+                | SymKind::Order { .. }
+                | SymKind::Tally { .. }
+                | SymKind::TallyDistinct { .. }
+                | SymKind::TextEquals { .. }
+                | SymKind::TextNumber
+                | SymKind::Letters
+                | SymKind::LetterNumber
+        )
+    }
+
+    /// This kind told what its inputs hold (`types`, in order), when it
+    /// reads text ([`SymKind::reads_text`]) or is a tuple of numbers and
+    /// math cells ([`SymKind::reads_kinds`]); else itself.
+    pub fn typed(self, types: impl Iterator<Item = crate::program::ValueType>) -> SymKind {
+        match self {
+            SymKind::Join { n, booleans, .. } => SymKind::Join {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+                booleans,
+            },
+            SymKind::Order { n, .. } => SymKind::Order {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::Tally { n, k, .. } => SymKind::Tally {
+                n,
+                k,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::TallyDistinct { n, .. } => SymKind::TallyDistinct {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::Tuple { n, .. } => SymKind::Tuple {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::JoinWith { n, sep, .. } => SymKind::JoinWith {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+                sep,
+            },
+            k => k,
         }
     }
 
@@ -280,6 +662,18 @@ impl SymKind {
                 | SymKind::ClampFunction
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
+                | SymKind::Subset { .. }
+                | SymKind::Entry
+                | SymKind::ListItem
+                | SymKind::Extrema { .. }
+                | SymKind::MergeExtrema
+                | SymKind::Grid
+                | SymKind::SubstituteFunction { .. }
+                | SymKind::Pack { .. }
+                | SymKind::Tuple { .. }
+                // Its first output, the pieces as one value (ADR 0061),
+                // which an evaluation reads (ADR 0081).
+                | SymKind::Interpolate { .. }
         )
     }
 }
@@ -394,16 +788,42 @@ impl OpSpec {
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::SampleTape { .. },
             ) => usize::MAX,
-            OpSpec::Sym(SymKind::Evaluate | SymKind::Derivative) => 1,
+            OpSpec::Sym(
+                SymKind::Evaluate | SymKind::Derivative | SymKind::Count | SymKind::ListCount,
+            ) => 1,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
             OpSpec::Sym(
                 SymKind::Sample | SymKind::ClampFunction | SymKind::WrapFunctionPeriodic,
             ) => 3,
             OpSpec::Sym(SymKind::SampleQuadratic) => 5,
             OpSpec::Sym(
+                SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
+            ) => *n as usize,
+            OpSpec::Sym(SymKind::Tally { n, k, .. }) => *n as usize + *k as usize,
+            OpSpec::Sym(SymKind::TallyDistinct { n, .. }) => *n as usize,
+            OpSpec::Sym(
                 SymKind::EvalFunction | SymKind::SampleFunction | SymKind::SampleBezier { .. },
             ) => usize::MAX,
-            OpSpec::Sym(SymKind::DerivativeBy) => 2,
+            OpSpec::Sym(
+                SymKind::DerivativeBy
+                | SymKind::Subset { .. }
+                | SymKind::Compare { .. }
+                | SymKind::Entry
+                | SymKind::ListItem,
+            ) => 2,
+            OpSpec::Sym(SymKind::Extrema { .. }) => usize::MAX,
+            OpSpec::Sym(SymKind::MergeExtrema) => 2,
+            OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
+            OpSpec::Sym(SymKind::Grid) => usize::MAX,
+            OpSpec::Sym(SymKind::MatrixSize { .. }) => 1,
+            OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
+            OpSpec::Sym(SymKind::TextNumber) => 1,
+            OpSpec::Sym(SymKind::Letters) => 2,
+            OpSpec::Sym(SymKind::LetterNumber) => 1,
+            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
+            OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
+            OpSpec::Sym(SymKind::Tuple { n, .. }) => *n as usize,
+            OpSpec::Sym(SymKind::LineCoeffs) => 3,
             _ => unreachable!(),
         }
     }
@@ -427,6 +847,12 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SampleBezier { .. }) => {
                 n > 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS)
             }
+            // The `xscale`, the domain and any number of pieces.
+            OpSpec::Sym(SymKind::Extrema { .. }) => {
+                n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
+            }
+            // Its size, then any number of entries.
+            OpSpec::Sym(SymKind::Grid) => n >= 2,
             _ => self.arity() == n,
         }
     }
@@ -509,11 +935,20 @@ mod arity {
                 n: 3,
             }),
             OpSpec::Vec(VecOp::Wrap),
-            OpSpec::Vec(VecOp::Pair { by: PairBy::Offset }),
+            OpSpec::Vec(VecOp::Pair {
+                by: PairBy::Offset,
+                dim: 2,
+            }),
             OpSpec::Vec(VecOp::Extent),
+            OpSpec::Vec(VecOp::Span),
             OpSpec::Vec(VecOp::AngleAt {
                 reflex: Reflex::Allowed,
             }),
+            OpSpec::Vec(VecOp::Turn),
+            OpSpec::Vec(VecOp::Attract),
+            OpSpec::Vec(VecOp::SegmentPolar),
+            OpSpec::Vec(VecOp::SegmentMirror),
+            OpSpec::Vec(VecOp::SegmentMeasures),
             OpSpec::Vec(VecOp::RegularPolygon {
                 n: 3,
                 by: RegularBy::CenterVertex,
@@ -533,9 +968,9 @@ mod arity {
                 n_exclude: 0,
             }),
             OpSpec::Vec(VecOp::BestFitLine { n: 3 }),
-            OpSpec::Vec(VecOp::IntersectLines {
-                segment1: true,
-                segment2: false,
+            OpSpec::Vec(VecOp::Intersect {
+                a: crate::program::Figure::Line { segment: true },
+                b: crate::program::Figure::Circle,
             }),
             OpSpec::Vec(VecOp::Parabola {
                 through: 2,
@@ -561,6 +996,18 @@ mod arity {
             OpSpec::Sym(SymKind::ClampFunction),
             OpSpec::Sym(SymKind::WrapFunctionPeriodic),
             OpSpec::Sym(SymKind::SampleQuadratic),
+            OpSpec::Sym(SymKind::Join {
+                n: 3,
+                kinds: 0,
+                booleans: false,
+            }),
+            OpSpec::Sym(SymKind::Order { n: 3, kinds: 0 }),
+            OpSpec::Sym(SymKind::Tally {
+                n: 2,
+                k: 2,
+                kinds: 0,
+            }),
+            OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::SampleFunction),
             OpSpec::Sym(SymKind::DerivativeBy),
@@ -571,6 +1018,53 @@ mod arity {
             OpSpec::Vec(VecOp::IntoDomain),
             OpSpec::Vec(VecOp::DomainRange),
             OpSpec::Vec(VecOp::DomainHull { n: 2 }),
+            OpSpec::Sym(SymKind::Subset {
+                part: crate::sym::SubsetPart::Value,
+                inequalities: false,
+            }),
+            OpSpec::Sym(SymKind::Compare {
+                opts: crate::sym::CompareOpts::default(),
+            }),
+            OpSpec::Vec(VecOp::SequenceParams { given: 0b0110 }),
+            OpSpec::Vec(VecOp::SequenceCount { n_exclude: 1 }),
+            OpSpec::Vec(VecOp::SequenceEntry { n_exclude: 1 }),
+            OpSpec::Vec(VecOp::BinCounts {
+                edges: 3,
+                values: 2,
+                right: true,
+            }),
+            OpSpec::Sym(SymKind::Entry),
+            OpSpec::Sym(SymKind::Count),
+            OpSpec::Sym(SymKind::JoinWith {
+                n: 3,
+                kinds: 0,
+                sep: crate::program::texts::Sep::Dot,
+            }),
+            OpSpec::Vec(VecOp::Moments {
+                dist: crate::program::Dist::Uniform,
+                n_exclude: 0,
+            }),
+            OpSpec::Sym(SymKind::Extrema {
+                max: true,
+                of: crate::sym::extrema::Pieces::One,
+            }),
+            OpSpec::Sym(SymKind::MergeExtrema),
+            OpSpec::Sym(SymKind::Interpolate { n: 2 }),
+            OpSpec::Sym(SymKind::Grid),
+            OpSpec::Sym(SymKind::MatrixSize { cols: true }),
+            OpSpec::Sym(SymKind::ListItem),
+            OpSpec::Sym(SymKind::ListCount),
+            OpSpec::Sym(SymKind::TextEquals {
+                case_insensitive: false,
+            }),
+            OpSpec::Sym(SymKind::TextNumber),
+            OpSpec::Sym(SymKind::Letters),
+            OpSpec::Sym(SymKind::LetterNumber),
+            OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
+            OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
+            OpSpec::Sym(SymKind::Pack { n: 4 }),
+            OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
+            OpSpec::Sym(SymKind::LineCoeffs),
         ]);
         ops
     }
@@ -605,11 +1099,26 @@ mod arity {
                 VecOp::Shuffle { .. } => 23,
                 VecOp::Draws { .. } => 24,
                 VecOp::BestFitLine { .. } => 25,
-                VecOp::IntersectLines { .. } => 26,
+                VecOp::Intersect { .. } => 26,
                 VecOp::Parabola { .. } => 27,
                 VecOp::IntoDomain => 44,
                 VecOp::DomainRange => 45,
                 VecOp::DomainHull { .. } => 46,
+                // After the symbolic operators 47 to 50.
+                VecOp::SequenceParams { .. } => 51,
+                VecOp::SequenceCount { .. } => 52,
+                VecOp::SequenceEntry { .. } => 53,
+                // After the symbolic operators 54 and 55.
+                VecOp::Moments { .. } => 57,
+                // After the symbolic operators to 66.
+                VecOp::Turn => 67,
+                VecOp::Attract => 68,
+                VecOp::SegmentPolar => 69,
+                VecOp::SegmentMirror => 70,
+                VecOp::SegmentMeasures => 71,
+                VecOp::BinCounts { .. } => 74,
+                VecOp::Constrain { .. } => 76,
+                VecOp::Span => 79,
             },
             OpSpec::Sym(k) => {
                 28 + match k {
@@ -629,12 +1138,44 @@ mod arity {
                     SymKind::SampleFunction => 13,
                     SymKind::DerivativeBy => 14,
                     SymKind::SampleBezier { .. } => 15,
+                    // After the vector operators 44 to 46.
+                    SymKind::Join { .. } => 19,
+                    SymKind::Order { .. } => 20,
+                    SymKind::Subset { .. } => 21,
+                    SymKind::Compare { .. } => 22,
+                    // After the vector operators 51 to 53.
+                    SymKind::Entry => 26,
+                    SymKind::Count => 27,
+                    SymKind::JoinWith { .. } => 28,
+                    // 29 would be vector tag 57 (Moments).
+                    SymKind::Extrema { .. } => 30,
+                    SymKind::MergeExtrema => 31,
+                    SymKind::Interpolate { .. } => 32,
+                    SymKind::Grid => 33,
+                    SymKind::MatrixSize { .. } => 34,
+                    SymKind::ListItem => 35,
+                    SymKind::ListCount => 36,
+                    SymKind::TextEquals { .. } => 37,
+                    SymKind::TextNumber => 38,
+                    // 41 to 43 would be vector tags 69 to 71 (the segment
+                    // and attract operators).
+                    SymKind::Letters => 44,
+                    SymKind::LetterNumber => 45,
+                    // 46 would be vector tag 74 (BinCounts).
+                    SymKind::Tally { .. } => 47,
+                    // 48 would be vector tag 76 (Constrain).
+                    SymKind::SubstituteFunction { .. } => 49,
+                    SymKind::Pack { .. } => 50,
+                    // 51 would be vector tag 79 (Span).
+                    SymKind::TallyDistinct { .. } => 52,
+                    SymKind::LineCoeffs => 53,
+                    SymKind::Tuple { .. } => 54,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 47;
+    const N_TAGS: usize = 83;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
@@ -655,6 +1196,7 @@ mod arity {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleBezier { .. }) => 1 + 2 * BEZIER_POINT_CELLS,
+                OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };
