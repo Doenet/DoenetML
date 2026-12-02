@@ -24,7 +24,7 @@
  * It also says whether a reference names a list (`namesList`: a
  * collection, a property holding several values, the value of an input
  * that is a list) and whether a component is a one-shown-thing
- * (`showsOne`, D72).
+ * (`showsOne`, D72), by the one definition of one (`oneShownAtLoad.ts`).
  *
  * Each answer is read from the DoenetML as it is when asked: before the
  * sugar, text written in a `<sort>` or `<shuffle>` is read as the items the
@@ -34,9 +34,16 @@
  * so asking again costs nothing.
  */
 import type { ComponentInfoObjects } from "../componentInfoObjects";
-import type { SerializedAttribute, SerializedComponent } from "./types";
+import type { SerializedComponent } from "./types";
 import type { documentReferents } from "./valueReferences";
 import { unwrapSource } from "./convertNormalizedDast";
+import {
+    attributeOf,
+    isOneShownThingAtLoad,
+    literalText,
+    pickAttributeOf,
+    refOf,
+} from "./oneShownAtLoad";
 import { writtenComponentType, LIST_TYPES } from "../listTypes";
 import { itemReader } from "./reorderedItemsAtLoad";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
@@ -56,41 +63,6 @@ const COMPOSITE_COLLECTIONS = new Set([
     // when the document loads, before this is read)
     "list",
 ]);
-
-/** The attributes that say how many a chooser or sampler picks. */
-export const PICK_ATTRIBUTES = ["numToSelect", "numSamples"];
-
-/**
- * The attribute that says how many a component of `componentType` picks
- * (`numToSelect`, `numSamples`), `null` for one that picks none, or
- * `undefined` for a tag with no class. Remembered per tag: the attributes
- * object of a class is made anew each time it is asked for.
- */
-const pickAttributes = new WeakMap<object, Map<string, string | null>>();
-function pickAttributeOf(
-    componentType: string,
-    componentInfoObjects: ComponentInfoObjects,
-): string | null | undefined {
-    const componentClass = (
-        componentInfoObjects.allComponentClasses as Record<string, any>
-    )[componentType];
-    if (!componentClass) {
-        return undefined;
-    }
-    let byType = pickAttributes.get(componentInfoObjects);
-    if (!byType) {
-        byType = new Map();
-        pickAttributes.set(componentInfoObjects, byType);
-    }
-    if (!byType.has(componentType)) {
-        const attributes = componentClass.createAttributesObject();
-        byType.set(
-            componentType,
-            PICK_ATTRIBUTES.find((name) => name in attributes) ?? null,
-        );
-    }
-    return byType.get(componentType);
-}
 
 /**
  * The tag `componentType`, written as `node`, if it is a collection
@@ -185,91 +157,6 @@ export function collectionTagAsWritten(
         return undefined;
     }
     return collectionWritten(written, node, copied, componentInfoObjects);
-}
-
-/**
- * Whether `node` is a chooser or sampler written to pick one (`<select>`,
- * `<selectFromSequence>`, … with no `numToSelect` or `numSamples`, or one
- * written as a literal `1`), which is not a collection (D72, COLL-1): it
- * stands for what it picks, so an index after it reaches into the pick, and
- * it has no `numItems`. A tag written with `extend` or `copy` is left out,
- * as the resolver leaves it out (`branch_container_kind` in Rust): it picks
- * as many as the one it copies.
- */
-export function isOnePickChooserWritten(
-    node: SerializedComponent,
-    componentInfoObjects: ComponentInfoObjects,
-): boolean {
-    if (node.componentType === "_copy" || node.extending) {
-        return false;
-    }
-    if (!pickAttributeOf(node.componentType, componentInfoObjects)) {
-        return false;
-    }
-    if (
-        Object.keys(node.attributes ?? {}).some((name) =>
-            ["copy", "extend", "copywithstate"].includes(name.toLowerCase()),
-        )
-    ) {
-        return false;
-    }
-    return (
-        collectionWritten(
-            node.componentType,
-            node,
-            () => undefined,
-            componentInfoObjects,
-        ) === undefined
-    );
-}
-
-/** The reference a `_copy`, or a reference in an attribute, is of. */
-export function refOf(component: SerializedComponent) {
-    const extending: any = component.extending;
-    if (!extending) {
-        return undefined;
-    }
-    return unwrapSource(extending) as
-        | {
-              nodeIdx: number;
-              unresolvedPath: any[] | null;
-              originalPath: any[];
-          }
-        | undefined;
-}
-
-/** The text an attribute is written as, if it is only text. */
-export function literalText(attribute: SerializedAttribute | undefined) {
-    if (attribute === undefined) {
-        return undefined;
-    }
-    const attr: any = attribute;
-    if (attr.type === "primitive") {
-        return String(attr.primitive.value);
-    }
-    const children =
-        attr.type === "component"
-            ? attr.component?.children
-            : attr.type === "unresolved"
-              ? attr.children
-              : undefined;
-    if (
-        Array.isArray(children) &&
-        children.every((child: unknown) => typeof child === "string")
-    ) {
-        return children.join("").trim();
-    }
-    return undefined;
-}
-
-/**
- * An attribute of `component`, matched exactly (NAME-0, D51): one written
- * in another case was given the component's spelling before the document
- * loads (`doenet-w0197`), or is an attribute the component doesn't have.
- */
-export function attributeOf(component: SerializedComponent, name: string) {
-    const attributes = component.attributes ?? {};
-    return Object.hasOwn(attributes, name) ? attributes[name] : undefined;
 }
 
 /** What the description says of one component (see the file's comment). */
@@ -478,39 +365,13 @@ export function collectionDescriber({
     }
 
     /**
-     * Whether `node` is a one-shown-thing (D72): a `<conditionalContent>`,
-     * or a chooser written to pick one, or a reference with nothing after
-     * the name to one.
+     * Whether `node` is a one-shown-thing (D72 item 5, the one definition:
+     * `isOneShownThingAtLoad`): a `<conditionalContent>`, or a chooser
+     * written to pick one, also with `copy` or `extend` (a `<select
+     * copy="$s"/>` of a one-pick `<select>`).
      */
-    function showsOne(
-        node: SerializedComponent | undefined,
-        seen: Set<number> = new Set(),
-    ): boolean {
-        if (node === undefined || seen.has(node.componentIdx)) {
-            return false;
-        }
-        seen.add(node.componentIdx);
-        if (node.componentType !== "_copy") {
-            return (
-                node.componentType === "conditionalContent" ||
-                isOnePickChooserWritten(node, componentInfoObjects)
-            );
-        }
-        const ref: any = node.extending
-            ? unwrapSource(node.extending as any)
-            : undefined;
-        if (
-            !ref ||
-            ref.nodeIdx < 0 ||
-            (ref.unresolvedPath ?? []).length > 0 ||
-            // a copy of a chooser may pick more than one (`numToSelect`)
-            node.attributes?._createComponentOfType === undefined ||
-            literalText(node.attributes._createComponentOfType) !==
-                "conditionalContent"
-        ) {
-            return false;
-        }
-        return showsOne(componentAt(ref.nodeIdx), seen);
+    function showsOne(node: SerializedComponent | undefined): boolean {
+        return isOneShownThingAtLoad(node, componentAt, componentInfoObjects);
     }
 
     return {

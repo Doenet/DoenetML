@@ -111,4 +111,47 @@ describe("one description of a collection at load", () => {
         expect(showsOne(group)).toBe(false);
         expect(showsOne(cc)).toBe(true);
     });
+
+    it("a copy of a one-pick select shows one, and a reference to it names a list as it does (D72 item 5)", () => {
+        const option = () => tag("option", [tag("mathList", ["1 2"])]);
+        const s = tag("select", [option(), option()]);
+        const c = {
+            ...reference(s),
+            attributes: {
+                _createComponentOfType: {
+                    type: "primitive",
+                    name: "_createComponentOfType",
+                    primitive: { type: "string", value: "select" },
+                },
+            },
+        } as unknown as SerializedComponent;
+        const several = {
+            ...c,
+            componentIdx: nextIdx++,
+            attributes: {
+                ...c.attributes,
+                numToSelect: {
+                    type: "primitive",
+                    name: "numToSelect",
+                    primitive: { type: "string", value: "2" },
+                },
+            },
+        } as unknown as SerializedComponent;
+        const refC = reference(c);
+        const refSeveral = reference(several);
+        const { showsOne, namesList, isCollection } = describer([
+            s,
+            c,
+            several,
+            refC,
+            refSeveral,
+        ]);
+        expect(showsOne(c)).toBe(true);
+        expect(isCollection(c)).toBe(false);
+        expect(namesList(refC)).toBe(true);
+        expect(namesList(refC, false)).toBe(false);
+        expect(showsOne(several)).toBe(false);
+        expect(isCollection(several)).toBe(true);
+        expect(namesList(refSeveral, false)).toBe(true);
+    });
 });
