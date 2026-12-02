@@ -2258,7 +2258,7 @@ describe("Sectioning tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx(name)].stateValues
                 .sectionNumber;
 
-        // One sequence for the divisions, whatever their type.
+        // `<problems>` and `<exercises>` are numbered among the sections.
         expect(await numberOf("intro")).eq("1");
         expect(await numberOf("set")).eq("2");
         expect(await numberOf("more")).eq("3");
@@ -2278,6 +2278,132 @@ describe("Sectioning tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("tab")].stateValues
                 .tableName,
         ).eq("Table 2");
+    });
+
+    it("sections are numbered among themselves, and titled blocks share one counter within their section", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <aside name="a1"><p>a</p></aside>
+    <section name="s1"><p>b</p></section>
+    <aside name="a2"><p>c</p></aside>
+    <section name="s2">
+        <definition name="d21"><p>d</p></definition>
+        <subsection name="ss21"><p>e</p></subsection>
+        <example name="e21"><p>f</p></example>
+        <aside name="a21"><p>g</p></aside>
+        <subsection name="ss22">
+            <theorem name="t221"><p>h</p></theorem>
+            <note name="n221"><p>i</p></note>
+        </subsection>
+    </section>
+    <definition name="d1"><p>j</p></definition>
+    <problem name="p1"><p>k</p></problem>
+    <example name="e1"><p>l</p></example>
+    <section name="s3"><p>m</p></section>
+    <paragraphs name="pa1"><p>n</p></paragraphs>
+    <objectives name="o1"><p>o</p></objectives>
+    <exercise name="x1"><p>p</p></exercise>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+
+        // Sections are numbered among themselves, whatever titled blocks are
+        // between them.
+        expect((await sv("s1")).title).eq("Section 1");
+        expect((await sv("s2")).title).eq("Section 2");
+        expect((await sv("s3")).title).eq("Section 3");
+        expect((await sv("pa1")).sectionNumber).eq("4");
+
+        // The titled blocks of a level share one counter, apart from the
+        // sections'.
+        expect((await sv("a1")).title).eq("Aside 1");
+        expect((await sv("a2")).title).eq("Aside 2");
+        expect((await sv("d1")).title).eq("Definition 3");
+        expect((await sv("p1")).title).eq("Problem 4");
+        expect((await sv("e1")).title).eq("Example 5");
+        expect((await sv("o1")).sectionNumber).eq("6");
+        expect((await sv("x1")).title).eq("Exercise 7");
+        expect((await sv("x1")).ownNumber).eq(7);
+
+        // Inside a section, its subsections are numbered among themselves,
+        // with the section's number, and its blocks share their own counter.
+        expect((await sv("ss21")).sectionNumber).eq("2.1");
+        expect((await sv("ss22")).sectionNumber).eq("2.2");
+        expect((await sv("ss22")).ownNumber).eq(2);
+        expect((await sv("d21")).title).eq("Definition 1");
+        expect((await sv("e21")).title).eq("Example 2");
+        expect((await sv("a21")).title).eq("Aside 3");
+        expect((await sv("t221")).title).eq("Theorem 1");
+        expect((await sv("n221")).title).eq("Note 2");
+    });
+
+    it("a block with includeParentNumber counts among the blocks of its section", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <section name="s1"><p>a</p></section>
+    <section name="s2">
+        <subsection name="ss21"><p>b</p></subsection>
+        <example name="e21" includeParentNumber><p>c</p></example>
+        <subsection name="ss22"><p>d</p></subsection>
+        <example name="e22" includeParentNumber><p>e</p></example>
+    </section>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+
+        expect((await sv("e21")).title).eq("Example 2.1");
+        expect((await sv("e22")).title).eq("Example 2.2");
+        expect((await sv("ss22")).sectionNumber).eq("2.2");
+    });
+
+    it("a section after a composite making blocks, and blocks after one making sections, keep their own counts", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <section name="s1"><p>a</p></section>
+    <repeatForSequence length="2"><aside><p>b</p></aside></repeatForSequence>
+    <section name="s2"><p>c</p></section>
+    <repeatForSequence length="2"><section><p>d</p></section></repeatForSequence>
+    <aside name="a3"><p>e</p></aside>
+    <section name="s5"><p>f</p></section>
+    <p name="ref">$s5.sectionNumber, $a3.sectionNumber</p>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+
+        expect((await sv("s2")).title).eq("Section 2");
+        expect((await sv("a3")).title).eq("Aside 3");
+        expect((await sv("s5")).title).eq("Section 5");
+        expect((await sv("ref")).text).eq("5, 3");
+    });
+
+    it("the hosting page's initial counters start the counter of the type they name", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <section name="s1"><p>a</p></section>
+    <problem name="p1"><p>b</p></problem>
+    <section name="s2"><p>c</p></section>
+    <example name="e1"><p>d</p></example>
+    `,
+            initializeCounters: { problem: 5 },
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+
+        expect((await sv("s1")).title).eq("Section 1");
+        expect((await sv("p1")).title).eq("Problem 5");
+        expect((await sv("s2")).title).eq("Section 2");
+        expect((await sv("e1")).title).eq("Example 6");
     });
 
     it("<problems> keeps `renameTo`, which the divisions it groups do not have", async () => {
@@ -2477,9 +2603,11 @@ describe("Sectioning tag tests @group3", async () => {
             ).eqls(["5", "6"]);
         });
 
-        // The types of division share one counter, so an entry for one of
-        // them starts it for all.
-        it("the counter a hosting page initializes is shared by every type of division", async () => {
+        // The sections have one counter and the titled blocks share
+        // another (D66 decision 16), so an entry for a section starts the
+        // sections' and an entry for one type of block starts it for all
+        // blocks.
+        it("the counters a hosting page initializes are the sections' and the blocks'", async () => {
             expect(
                 await numbersOf(
                     `
@@ -2489,19 +2617,30 @@ describe("Sectioning tag tests @group3", async () => {
                     ["a", "b", "c"],
                     { section: 5 },
                 ),
-            ).eqls(["5", "6", "7"]);
+            ).eqls(["1", "5", "2"]);
+            expect(
+                await numbersOf(
+                    `
+<example name="a"/>
+<section name="b"/>
+<div><problem name="c"/></div>`,
+                    ["a", "b", "c"],
+                    { section: 5, example: 3 },
+                ),
+            ).eqls(["3", "5", "4"]);
         });
 
-        it("the types of division share one sequence through a container", async () => {
+        it("the titled blocks share one sequence through a container, apart from the sections", async () => {
             expect(
                 await numbersOf(
                     `
 <section name="a"/>
-<div><example name="b"/><problem name="c"/><aside name="d"/></div>
-<theorem name="e"/>`,
-                    ["a", "b", "c", "d", "e"],
+<div><example name="b"/><problem name="c"/><aside name="d"/><section name="e"/></div>
+<theorem name="f"/>
+<section name="g"/>`,
+                    ["a", "b", "c", "d", "e", "f", "g"],
                 ),
-            ).eqls(["1", "2", "3", "4", "5"]);
+            ).eqls(["1", "1", "2", "3", "2", "4", "3"]);
         });
 
         it("a division inside a container with includeParentNumber takes the enclosing section's number", async () => {
@@ -3266,7 +3405,9 @@ describe("Sectioning tag tests @group3", async () => {
             );
             const sv = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("p")).text).eq("1, 2, 1, 2, 3, 3");
+            // the example is the first titled block, numbered apart from
+            // the sections (D66 decision 16)
+            expect((await sv("p")).text).eq("1, 2, 1, 2, 3, 1");
             expect((await sv("shown")).text).eq("2.2, 3");
             expect((await sv("unnumbered")).text).eq("＿");
             expect((await sv("pr")).ownNumber).eq(null);

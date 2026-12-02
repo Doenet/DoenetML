@@ -6,8 +6,13 @@
  *
  * - **Divisions.** A numbered division — a `<section>`, `<example>`,
  *   `<problem>`, `<aside>`, … — is numbered among the numbered divisions beside
- *   it, all types in one sequence. Its number is prefixed with the enclosing
- *   section's when it has `includeParentNumber`.
+ *   it on one of two counters (D66 decision 16, as PreTeXt does). The
+ *   sections — `<section>` and its subsections, `<paragraphs>` and
+ *   `<problems>` — are numbered among themselves. The titled blocks —
+ *   `<aside>`, `<definition>`, `<example>`, `<problem>`, `<objectives>`, … —
+ *   share the other: an aside, a section, an aside and a section are
+ *   Aside 1, Section 1, Aside 2, Section 2. Its number is prefixed with the
+ *   enclosing section's when it has `includeParentNumber`.
  * - **List items.** A section that is an item of a list — a `<problem>` in a
  *   `<problems>`, a `<part>` in a `<problem>` — is numbered among the
  *   sectioning components beside it.
@@ -88,9 +93,11 @@
  * grows or shrinks, the items after it are renumbered.
  *
  * Counters and offsets are keyed by the name of a counter
- * (`counterOf`), so that a sequence could number each type of division
- * separately by giving each its own counter. Both sequences use one counter
- * today.
+ * (`counterOf`). The divisions use two, `section` and `block`; the list items
+ * one. The chain of counters still runs through every item of the sequence,
+ * whichever counter it advances, so an item waits for the items before it
+ * on either counter, as the load-time check (`sectionNumberingAtLoad.ts`)
+ * predicts.
  */
 
 /**
@@ -129,9 +136,17 @@ const DIVISION_PASS_THROUGH_TYPES = [
  * @property {string} itemComponentType - the base type of the items.
  * @property {string[]} passThroughComponentTypes - the base types of the
  *   components the sequence passes through.
- * @property {(componentType: string) => string} counterOf - the counter an
- *   item of this type advances.
+ * @property {(componentType: string, componentInfoObjects: object) => string} counterOf -
+ *   the counter an item of this type advances.
  */
+
+/**
+ * The divisions numbered among themselves, on the `section` counter: a
+ * `<section>` (with `<subsection>` and `<subsubsection>`), `<paragraphs>`, and
+ * `<problems>` (with `<exercises>`), which groups divisions and is one
+ * itself. Every other division is a titled block, on the `block` counter.
+ */
+const SECTION_COUNTER_TYPES = ["section", "paragraphs", "problems"];
 
 /** @type {Sequence} */
 export const DIVISION_SEQUENCE = {
@@ -140,8 +155,13 @@ export const DIVISION_SEQUENCE = {
     countersAfter: "divisionCountersAfter",
     itemComponentType: "_sectioningComponentNumberWithSiblings",
     passThroughComponentTypes: DIVISION_PASS_THROUGH_TYPES,
-    // One sequence across the types of division.
-    counterOf: () => "division",
+    // Sections among themselves, and the titled blocks on one counter.
+    counterOf: (componentType, componentInfoObjects) =>
+        SECTION_COUNTER_TYPES.some((baseComponentType) =>
+            inherits(componentType, baseComponentType, componentInfoObjects),
+        )
+            ? "section"
+            : "block",
 };
 
 /** @type {Sequence} */
@@ -192,7 +212,7 @@ function initialOffset({ sequence, initializeCounters, componentInfoObjects }) {
         ) {
             continue;
         }
-        const counter = sequence.counterOf(componentType);
+        const counter = sequence.counterOf(componentType, componentInfoObjects);
         if (!(counter in offset)) {
             offset[counter] = initialCounter - 1;
         }
@@ -297,14 +317,17 @@ function countersBeforeDependencies(sequence) {
  *
  * @param {Sequence} sequence
  */
-function countersAfterFound(sequence, found, start) {
+function countersAfterFound(sequence, found, start, componentInfoObjects) {
     const real = found.find((member) => !member.placeholder);
     const counters = {
         ...(real ? real.stateValues[sequence.countersAfter] : (start ?? {})),
     };
     for (const member of found) {
         if (member.placeholder) {
-            const counter = sequence.counterOf(member.componentType);
+            const counter = sequence.counterOf(
+                member.componentType,
+                componentInfoObjects,
+            );
             counters[counter] = (counters[counter] ?? 0) + 1;
         }
     }
@@ -320,11 +343,12 @@ function countersAfterFound(sequence, found, start) {
  *
  * @param {Sequence} sequence
  */
-function countersBefore(sequence, dependencyValues) {
+function countersBefore(sequence, dependencyValues, componentInfoObjects) {
     return countersAfterFound(
         sequence,
         dependencyValues.previous,
         dependencyValues.parentOffset,
+        componentInfoObjects,
     );
 }
 
@@ -348,7 +372,7 @@ export function returnSequencePassThroughDefinitions(sequence) {
     return {
         [sequence.offset]: {
             returnDependencies: () => countersBeforeDependencies(sequence),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 // A parent the sequence neither passes through nor is bounded
                 // by numbers no children, and the count starts over here.
                 return {
@@ -356,7 +380,11 @@ export function returnSequencePassThroughDefinitions(sequence) {
                         [sequence.offset]:
                             dependencyValues.parentOffset == null
                                 ? {}
-                                : countersBefore(sequence, dependencyValues),
+                                : countersBefore(
+                                      sequence,
+                                      dependencyValues,
+                                      componentInfoObjects,
+                                  ),
                     },
                 };
             },
@@ -368,8 +396,12 @@ export function returnSequencePassThroughDefinitions(sequence) {
                     fromEndOfChildren: true,
                 }),
             }),
-            definition({ dependencyValues }) {
-                const before = countersBefore(sequence, dependencyValues);
+            definition({ dependencyValues, componentInfoObjects }) {
+                const before = countersBefore(
+                    sequence,
+                    dependencyValues,
+                    componentInfoObjects,
+                );
                 // In a parent that numbers no children, a pass-through
                 // doesn't advance the count.
                 const counters =
@@ -379,6 +411,7 @@ export function returnSequencePassThroughDefinitions(sequence) {
                               sequence,
                               dependencyValues.last,
                               before,
+                              componentInfoObjects,
                           );
                 return { setValue: { [sequence.countersAfter]: counters } };
             },
@@ -394,12 +427,19 @@ export function returnSequencePassThroughDefinitions(sequence) {
  * @param {string} componentType
  */
 export function returnSequenceItemDefinitions(sequence, componentType) {
-    const counter = sequence.counterOf(componentType);
     return {
         [sequence.countersAfter]: {
             returnDependencies: () => countersBeforeDependencies(sequence),
-            definition({ dependencyValues }) {
-                const counters = countersBefore(sequence, dependencyValues);
+            definition({ dependencyValues, componentInfoObjects }) {
+                const counters = countersBefore(
+                    sequence,
+                    dependencyValues,
+                    componentInfoObjects,
+                );
+                const counter = sequence.counterOf(
+                    componentType,
+                    componentInfoObjects,
+                );
                 counters[counter] = (counters[counter] ?? 0) + 1;
                 return { setValue: { [sequence.countersAfter]: counters } };
             },
@@ -432,8 +472,9 @@ export function numberInSequence({
     sequence,
     dependencyValues,
     componentType,
+    componentInfoObjects,
 }) {
     return dependencyValues[`${sequence.name}CountersAfter`][
-        sequence.counterOf(componentType)
+        sequence.counterOf(componentType, componentInfoObjects)
     ];
 }
