@@ -559,6 +559,71 @@ describe("Fixed and fixLocation of references @group4", () => {
         }
     });
 
+    // An `extend` made of another type shares its source's `fixLocation` as
+    // it does its `fixed`, so a write to it goes to the source, as one
+    // through a same-type `extend` does.
+    it("a write to the fixLocation of an extend made of another type goes to its source", async () => {
+        for (const { doenetML, source } of [
+            {
+                doenetML: `<math name="s">1</math><number extend="$s" name="r" />`,
+                source: "s",
+            },
+            {
+                doenetML: `<point name="s">(1,2)</point><vector extend="$s" name="r" />`,
+                source: "s",
+            },
+            {
+                doenetML: `<polygon name="s" vertices="(1,2) (3,4) (5,1)" /><polyline extend="$s" name="r" />`,
+                source: "s",
+            },
+            {
+                doenetML: `<rectangle name="s" /><polygon extend="$s" name="r" />`,
+                source: "s",
+            },
+            // a same-type extend, for comparison
+            {
+                doenetML: `<point name="s">(1,2)</point><point extend="$s" name="r" />`,
+                source: "s",
+            },
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `${doenetML}<booleanInput name="bi" bindValueTo="$r.fixLocation" />`,
+            });
+            const fixLocation = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return [
+                    stateVariables[await resolvePathToNodeIdx(source)]
+                        .stateValues.fixLocation,
+                    stateVariables[await resolvePathToNodeIdx("r")].stateValues
+                        .fixLocation,
+                ];
+            };
+            const biIdx = await resolvePathToNodeIdx("bi");
+            expect(await fixLocation(), doenetML).eqls([false, false]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: biIdx,
+                core,
+            });
+            expect(await fixLocation(), `${doenetML}, set true`).eqls([
+                true,
+                true,
+            ]);
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: biIdx,
+                core,
+            });
+            expect(await fixLocation(), `${doenetML}, set false`).eqls([
+                false,
+                false,
+            ]);
+        }
+    });
+
     it("a write to a source's fixed does not decide over where a later or reloaded reference sits", async () => {
         const doenetML = `
     <math name="m">y</math>

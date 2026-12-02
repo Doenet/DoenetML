@@ -152,8 +152,9 @@ targets it, changes it this way:
 
 - an `extend` shares `x`'s `fixed`, so changing it changes `x`'s, and it can
   be turned on and off again, also when it makes another type
-  (`<number extend="$x"/>{:dn}`). A component inside an extend of a container
-  does the same with what it extends;
+  (`<number extend="$x"/>{:dn}`). It shares `x`'s `fixLocation` the same way.
+  A component inside an extend of a container does the same with what it
+  extends;
 - a `copy` has its own `fixed`, so changing it changes only the copy;
 - a reference with `fixed` written on it changes only that;
 - a reference to a property (`<math extend="$m.value"/>{:dn}`,
