@@ -93,6 +93,7 @@ import {
     attributeNameCaseCorrections,
 } from "@doenet/parser/attribute-name-case";
 import { DiagnosticRecord } from "@doenet/utils";
+import { responseRecordAtLoad, type ResolvePath } from "./responseRecordAtLoad";
 import {
     doenetMLDollarsForReference,
     doenetMLReferenceAsWritten,
@@ -225,7 +226,15 @@ export async function normalizedDastToSerializedComponents(
     ) => void,
     {
         loadCycles,
+        resolvePath,
     }: {
+        /**
+         * The reference resolver's `resolve_path`, which resolves the path
+         * of a field of an `<answer>`'s record of responses from the answer
+         * (D84, `responseRecordAtLoad.ts`). Without it, those fields are
+         * left as written.
+         */
+        resolvePath?: ResolvePath;
         /**
          * What each load that stopped on a circular dependency blamed, when
          * the document is rebuilt (D57, D61 decision 2, `blameLoadCycle`):
@@ -1086,6 +1095,19 @@ export async function normalizedDastToSerializedComponents(
     // into the values it counts.
     // An answer's responses of different types from the cases of a
     // `<conditionalContent>` are an error, reported now (`doenet-e0082`).
+    // An `<answer>`'s responses are a record reached by name (D84): a
+    // field's path is resolved from the answer, checked, and made a read of
+    // one of the answer's field slots; an index right after the record, and
+    // the singular `submittedResponse` of an answer with several responses,
+    // are errors. Before the types are marked, which type the slots.
+    diagnostics.push(
+        ...responseRecordAtLoad({
+            serializedComponents: sugarResult.components,
+            componentInfoObjects,
+            resolvePath,
+            sources: normalized_root.sources,
+        }),
+    );
     diagnostics.push(
         ...markPropertyTypesAtLoad({
             serializedComponents: sugarResult.components,
@@ -1095,7 +1117,7 @@ export async function normalizedDastToSerializedComponents(
     // A reference that reads a property whose type the DoenetML doesn't
     // decide needs that type, so it is an error at load, in place of the
     // reference (TYPE-3, `doenet-e0091`). A type that read what such a
-    // reference holds (a choice holding `$a.currentResponses[2]`) is then
+    // reference holds (a choice holding `$a.currentResponses`) is then
     // decided again, from the error in its place.
     // Each round can only decide more, so it ends.
     for (;;) {

@@ -424,6 +424,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0098": "list-math-child-with-commas",
     "doenet-e0099": "list-type-unknown",
     "doenet-e0100": "input-written-where-not-shown",
+    "doenet-e0101": "answer-response-field-names-nothing",
+    "doenet-e0102": "answer-response-singular-of-several",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

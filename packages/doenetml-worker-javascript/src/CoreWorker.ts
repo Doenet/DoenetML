@@ -284,6 +284,7 @@ export class PublicDoenetMLCore {
             normalizedRoot,
             componentInfoObjects,
             addNodesToResolver,
+            { resolvePath: resolvePath as any },
         );
 
         this.coreBaseArgs = {
@@ -501,7 +502,10 @@ export class PublicDoenetMLCore {
                         : normalizedRoot,
                     coreArgs.componentInfoObjects,
                     this.addNodesToResolver!,
-                    { loadCycles: blames },
+                    {
+                        loadCycles: blames,
+                        resolvePath: this.resolvePath as any,
+                    },
                 );
             if (
                 blames.some(

@@ -52,7 +52,62 @@ const MATH_RESPONSE_TYPES = ["math", "point", "vector", "matrix", "angle"];
  * neither is in `MATH_RESPONSE_TYPES` nor inherits from one of them, is
  * returned unchanged.
  */
-function submittedResponseOfItsType(value, { arrayKey, component }) {
+function submittedResponseOfItsType(value, context) {
+    return responseOfItsType(value, context, "submittedResponses");
+}
+
+/**
+ * The `set` of `_submittedResponseFields`, as `submittedResponseOfItsType`,
+ * with the type of each field slot (D84).
+ */
+function submittedFieldOfItsType(value, context) {
+    return responseOfItsType(value, context, "_submittedResponseFields");
+}
+
+/**
+ * An entry written to the array `variableName` of the `<answer>`
+ * `component`, as the value of its type (`submittedResponseOfItsType`). A
+ * response of a list type (a `<mathList>`, D84) is the list of its
+ * entries, each of the list's entry type.
+ */
+function responseOfItsType(value, { arrayKey, component }, variableName) {
+    const atLoad = component.doenetAttributes?.propertyTypes?.[variableName];
+    const componentType =
+        (typeof atLoad === "string" ? atLoad : atLoad?.[arrayKey]) ?? "math";
+    const entryType =
+        component.componentInfoObjects.allComponentClasses[componentType]
+            ?.listEntryComponentType;
+    if (entryType !== undefined) {
+        // A value that isn't a list (one saved before D84, when a
+        // `<choiceInput selectMultiple>` was several responses and a
+        // `<mathInput list>` one math) is a list of that one value, so
+        // the document loads.
+        const entries = Array.isArray(value)
+            ? value
+            : value === undefined || value === null
+              ? []
+              : [value];
+        return entries.map((entry) =>
+            valueOfType(entry, entryType, component.componentInfoObjects),
+        );
+    }
+    return valueOfType(value, componentType, component.componentInfoObjects);
+}
+
+/**
+ * `value` as a value of `componentType`: a bare tree made a math-expression
+ * when the type holds math (`MATH_RESPONSE_TYPES`), else unchanged.
+ */
+function valueOfType(value, componentType, componentInfoObjects) {
+    if (
+        Array.isArray(value) &&
+        value.some((entry) => entry instanceof me.class)
+    ) {
+        // a list response, whose type isn't decided
+        return value.map((entry) =>
+            valueOfType(entry, componentType, componentInfoObjects),
+        );
+    }
     // only a bare tree is made a math-expression: a `subsetOfReals`, which
     // inherits from `math`, holds a subset, and a save restores it as one
     if (
@@ -62,17 +117,31 @@ function submittedResponseOfItsType(value, { arrayKey, component }) {
     ) {
         return value;
     }
-    const atLoad =
-        component.doenetAttributes?.propertyTypes?.submittedResponses;
-    const componentType =
-        (typeof atLoad === "string" ? atLoad : atLoad?.[arrayKey]) ?? "math";
     const holdsMath = MATH_RESPONSE_TYPES.some((baseComponentType) =>
-        component.componentInfoObjects.isInheritedComponentType({
+        componentInfoObjects.isInheritedComponentType({
             inheritedComponentType: componentType,
             baseComponentType,
         }),
     );
     return holdsMath ? convertValueToMathExpression(value) : value;
+}
+
+/**
+ * What an entry of `variableName` (`submittedResponses`, or its field
+ * slots) of the `<answer>` whose state variable is `stateVarObj` holds
+ * before anything is submitted: a missing value of the entry's type (D52
+ * decision 1), an empty list for a response of a list type (D84), and the
+ * blank `＿` when the type isn't known.
+ */
+function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
+    const component = stateVarObj?.svComponent;
+    const atLoad = component?.doenetAttributes?.propertyTypes?.[variableName];
+    const componentType =
+        typeof atLoad === "string" ? atLoad : atLoad?.[arrayKey];
+    if (!componentType || !component?.componentInfoObjects) {
+        return "\uFF3F";
+    }
+    return missingValueOfType(componentType, component.componentInfoObjects);
 }
 
 /**
@@ -92,6 +161,221 @@ function responseTypesAtLoad(atLoad, numEntries) {
 }
 
 /**
+ * The responses `components` give, in order, as an `<answer>` records them
+ * (`responsesWithSources`), with the index of each one's source (D84): the
+ * component itself, or what a value reference to a whole component (`$mi`)
+ * reads; `null` for a reference to a property (`$P.x`), which has none.
+ *
+ * - A value reference is recorded as the referenced value as it is on the
+ *   referent, not what the reference presents (`$n` in a `<math>` is the
+ *   number), and a missing value of its type when it has nothing to read.
+ *   The value references a reference to a list input or a list made, one
+ *   for each entry (`$mi` of a `<mathInput list>`), are one response
+ *   holding the list of them.
+ * - A component with several values (a `<choiceInput selectMultiple>`, a
+ *   `<mathInput list>`, a list) is one response holding the list of them
+ *   (D84 item 1).
+ * - A missing component (D37) is one missing value of its type (D52
+ *   decision 1).
+ */
+function responsesOfComponents(
+    components,
+    { componentInfoObjects, typesAtLoad },
+) {
+    const values = [];
+    const sources = [];
+    // the responses that are missing (D37), by place
+    const missingAt = [];
+    const inherits = (componentType, baseComponentType) =>
+        componentType !== undefined &&
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType,
+        });
+
+    for (let ind = 0; ind < components.length; ind++) {
+        const component = components[ind];
+        const stateValues = component.stateValues;
+
+        if (stateValues.componentTypeAsResponse !== undefined) {
+            const referent = stateValues.referentInfo;
+            const positionOf = (info) =>
+                info?.listEntryPosition ??
+                implicitEntryPosition(info, componentInfoObjects);
+            if (positionOf(referent) === 1) {
+                // the entries of one list, one value reference each
+                const entries = [stateValues.valueAsResponse];
+                // made by one reference (not `$l[1] $l[2]`, two
+                // references, nor the `$l[$v]` of each iteration of a
+                // `<repeat>`, written in one place)
+                const madeBy = (c) => c?.stateValues.responseMadeBy ?? null;
+                const maker = madeBy(component);
+                while (
+                    maker !== null &&
+                    madeBy(components[ind + 1]) === maker &&
+                    components[ind + 1]?.stateValues.componentTypeAsResponse !==
+                        undefined &&
+                    components[ind + 1].stateValues.referentInfo
+                        ?.componentIdx === referent.componentIdx &&
+                    positionOf(components[ind + 1].stateValues.referentInfo) ===
+                        entries.length + 1
+                ) {
+                    ind++;
+                    entries.push(components[ind].stateValues.valueAsResponse);
+                }
+                if (
+                    entries.length === 1 &&
+                    referent.entryOfWholeArray &&
+                    referent.wholeArrayHoldsOneValue
+                ) {
+                    // the one value of its referent, read whole (`$ci` of
+                    // a `<choiceInput>` selecting one)
+                    if (stateValues.valueMissing) {
+                        missingAt.push(values.length);
+                    }
+                    values.push(stateValues.valueAsResponse);
+                    sources.push(referent.componentIdx);
+                    continue;
+                }
+                if (
+                    entries.length > 1 ||
+                    (referent.entryOfWholeArray && !stateValues.valueMissing)
+                ) {
+                    // A list of one entry, read whole (`$mi` of a
+                    // `<mathInput list>` holding one, not `$mi[1]`), is a
+                    // list of that one, not the entry.
+                    values.push(entries);
+                    sources.push(referent.componentIdx);
+                    continue;
+                }
+            }
+            if (stateValues.valueMissing) {
+                missingAt.push(values.length);
+            }
+            values.push(stateValues.valueAsResponse);
+            sources.push(
+                referent?.referencedWholeComponent ||
+                    referent?.referencedPrimaryValue
+                    ? referent.componentIdx
+                    : null,
+            );
+            continue;
+        }
+
+        let ct = stateValues.componentType ?? component.componentType;
+        sources.push(component.componentIdx);
+
+        if (stateValues.valueMissing) {
+            // A missing component (D37), such as
+            // `<boolean extend="$nothing"/>`, is recorded as one missing
+            // value of its type (D52 decision 1), as a value reference with
+            // nothing to read is: its own, else, with no value, a math for a
+            // function and an empty text for anything else.
+            const missingType =
+                stateValues.value !== undefined ||
+                Array.isArray(stateValues.values)
+                    ? ct
+                    : stateValues.formula instanceof me.class
+                      ? "math"
+                      : "text";
+            missingAt.push(values.length);
+            values.push(missingValueOfType(missingType, componentInfoObjects));
+            continue;
+        }
+
+        if (stateValues.subsetValue !== undefined) {
+            // A subset of the reals is recorded as its subset, not as the
+            // math it inherits from.
+            values.push(stateValues.subsetValue);
+        } else if (Array.isArray(stateValues.items)) {
+            // a `<mathInput list>`: the list of its entries
+            values.push([...stateValues.items]);
+        } else if (inherits(component.componentType, "choiceInput")) {
+            const selected = stateValues.values ?? [];
+            if (stateValues.selectMultiple) {
+                values.push([...selected]);
+            } else if (selected.length > 0) {
+                values.push(selected[0]);
+            } else {
+                // nothing selected
+                missingAt.push(values.length);
+                values.push(me.fromAst("\uff3f"));
+            }
+        } else if (Array.isArray(stateValues.values)) {
+            // a list: the list of its entries
+            values.push([...stateValues.values]);
+        } else if (stateValues.value !== undefined) {
+            values.push(stateValues.value);
+        } else if (stateValues.formula instanceof me.class) {
+            values.push(stateValues.formula);
+        } else {
+            values.push("");
+        }
+    }
+
+    // Each response's type is decided from the DoenetML when the document
+    // loads (TYPE-2, `propertyTypesAtLoad.ts`), and a reference to them
+    // makes components of those types (`StateVariableInitializer.ts`); none
+    // is worked out here. A missing response is a missing value of the type
+    // the DoenetML gives it (D52 decision 1), which a reference with nothing
+    // to read may not know (`$ci` of a `<choiceInput>` with nothing
+    // selected).
+    const types = responseTypesAtLoad(typesAtLoad, values.length);
+    if (types) {
+        for (const ind of missingAt) {
+            values[ind] = missingValueOfType(types[ind], componentInfoObjects);
+        }
+    }
+    return { values, sources };
+}
+
+/**
+ * The position of the entry a value reference reads (`referent`, its
+ * `referentInfo`), when it reads an entry of the array its referent's value
+ * is (`item2` of a `<mathInput list>`, whose value is its `items`): a
+ * reference to the whole input made one value reference per entry. From 1;
+ * `undefined` for any other.
+ */
+function implicitEntryPosition(referent, componentInfoObjects) {
+    if (!referent?.componentType || !referent.referencedVariable) {
+        return undefined;
+    }
+    const implicit =
+        componentInfoObjects.allComponentClasses[referent.componentType]
+            ?.variableForImplicitProp;
+    const prefixes =
+        componentInfoObjects.publicStateVariableInfo[referent.componentType]
+            ?.arrayEntryPrefixes ?? {};
+    for (const [prefix, entry] of Object.entries(prefixes)) {
+        if (
+            entry.arrayVariableName === implicit &&
+            referent.referencedVariable.startsWith(prefix)
+        ) {
+            const ending = referent.referencedVariable.slice(prefix.length);
+            if (/^[1-9]\d*$/.test(ending)) {
+                return Number(ending);
+            }
+        }
+    }
+    return undefined;
+}
+
+/**
+ * A missing value of `componentType` (D52 decision 1): of a list type (a
+ * `<mathList>`), an empty list.
+ */
+function missingValueOfType(componentType, componentInfoObjects) {
+    if (
+        componentType &&
+        componentInfoObjects.allComponentClasses[componentType]
+            ?.listEntryComponentType !== undefined
+    ) {
+        return [];
+    }
+    return missingResponseValue(componentType, componentInfoObjects);
+}
+
+/**
  * The type of each of `responses`, for the `submitted` event, which a host
  * reads to show them (the editor's responses tab, `formatResponse`): those
  * decided from the DoenetML when the document loaded (TYPE-2), one per
@@ -105,13 +389,17 @@ function responseTypesForEvent(atLoad, responses) {
         return decided;
     }
     return responses.map((response) =>
-        response instanceof me.class
-            ? "math"
-            : typeof response === "number"
-              ? "number"
-              : typeof response === "boolean"
-                ? "boolean"
-                : "text",
+        Array.isArray(response)
+            ? response.some((entry) => entry instanceof me.class)
+                ? "mathList"
+                : "textList"
+            : response instanceof me.class
+              ? "math"
+              : typeof response === "number"
+                ? "number"
+                : typeof response === "boolean"
+                  ? "boolean"
+                  : "text",
     );
 }
 
@@ -1872,19 +2160,30 @@ export default class Answer extends InlineComponent {
             },
         };
 
-        stateVariableDefinitions.numResponses = {
-            description:
-                "The number of current (unsubmitted) response values from this answer's inputs.",
+        // The responses, in order, each with the component it comes from
+        // (its source, D84), as the answer reads them from its inputs, its
+        // awards and its `<considerAsResponses>`. A component with several
+        // values (a `<choiceInput selectMultiple>`, a `<mathInput list>`, a
+        // list) is one response holding a list of them, not several
+        // responses (D84 item 1).
+        stateVariableDefinitions.responsesWithSources = {
             additionalStateVariablesDefined: ["usePotentialResponses"],
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "number",
-            },
             stateVariablesDeterminingDependencies: [
                 "awardInputResponseChildren",
                 "inputsForAnswer",
             ],
             returnDependencies({ stateValues, componentInfoObjects }) {
+                const inputVariables = [
+                    "value",
+                    "values",
+                    // a `<mathInput list>`'s entries
+                    "items",
+                    // a `<choiceInput>` selecting several
+                    "selectMultiple",
+                    "componentType",
+                    // a missing input (D37)
+                    "valueMissing",
+                ];
                 let dependencies = {
                     childTypes: {
                         dependencyType: "value",
@@ -1895,231 +2194,6 @@ export default class Answer extends InlineComponent {
                     numInputsForAnswer: {
                         dependencyType: "value",
                         value: stateValues.inputsForAnswer.length,
-                    },
-                };
-
-                for (let [
-                    ind,
-                    inputComp,
-                ] of stateValues.inputsForAnswer.entries()) {
-                    dependencies["inputForAnswerNValues" + ind] = {
-                        dependencyType: "stateVariable",
-                        componentIdx: inputComp.componentIdx,
-                        variableName: "numValues",
-                        variablesOptional: true,
-                    };
-                    // a missing input (D37) is one blank response
-                    dependencies["inputForAnswerMissing" + ind] = {
-                        dependencyType: "stateVariable",
-                        componentIdx: inputComp.componentIdx,
-                        variableName: "valueMissing",
-                        variablesOptional: true,
-                    };
-                }
-
-                for (let [
-                    ind,
-                    child,
-                ] of stateValues.awardInputResponseChildren.entries()) {
-                    if (
-                        componentInfoObjects.isInheritedComponentType({
-                            inheritedComponentType: child.componentType,
-                            baseComponentType: "award",
-                        })
-                    ) {
-                        dependencies["child" + ind] = {
-                            dependencyType: "descendant",
-                            ancestorIdx: child.componentIdx,
-                            componentTypes: ["_base"],
-                            variableNames: [
-                                "isResponse",
-                                "isPotentialResponse",
-                                "numValues",
-                                "valueMissing",
-                            ],
-                            variablesOptional: true,
-                            recurseToMatchedChildren: true,
-                            includeNonActiveChildren: true,
-                            skipOverAdapters: true,
-                        };
-                    } else if (
-                        componentInfoObjects.isInheritedComponentType({
-                            inheritedComponentType: child.componentType,
-                            baseComponentType: "_input",
-                        })
-                    ) {
-                        dependencies["childNValues" + ind] = {
-                            dependencyType: "stateVariable",
-                            componentIdx: child.componentIdx,
-                            variableName: "numValues",
-                            variablesOptional: true,
-                        };
-                        dependencies["childMissing" + ind] = {
-                            dependencyType: "stateVariable",
-                            componentIdx: child.componentIdx,
-                            variableName: "valueMissing",
-                            variablesOptional: true,
-                        };
-                    } else {
-                        // considerAsResponses
-                        dependencies["child" + ind] = {
-                            dependencyType: "stateVariable",
-                            componentIdx: child.componentIdx,
-                            variableName: "childrenWithNValues",
-                        };
-                    }
-                }
-
-                return dependencies;
-            },
-            definition({ dependencyValues, componentInfoObjects }) {
-                let numResponses = 0;
-                let numPotentialResponses = 0;
-
-                for (
-                    let ind = 0;
-                    ind < dependencyValues.numInputsForAnswer;
-                    ind++
-                ) {
-                    // A missing component is one blank response, whatever
-                    // number of values its type has (`currentResponses`).
-                    let numValues = dependencyValues[
-                        "inputForAnswerMissing" + ind
-                    ]
-                        ? 1
-                        : dependencyValues["inputForAnswerNValues" + ind];
-                    if (numValues === undefined) {
-                        numResponses += 1;
-                    } else {
-                        numResponses += numValues;
-                    }
-                }
-
-                for (let [
-                    ind,
-                    childType,
-                ] of dependencyValues.childTypes.entries()) {
-                    if (
-                        componentInfoObjects.isInheritedComponentType({
-                            inheritedComponentType: childType,
-                            baseComponentType: "award",
-                        })
-                    ) {
-                        for (let descendant of dependencyValues[
-                            "child" + ind
-                        ]) {
-                            if (
-                                (!descendant.stateValues.isResponse &&
-                                    !descendant.stateValues
-                                        .isPotentialResponse) ||
-                                componentInfoObjects.isInheritedComponentType({
-                                    inheritedComponentType:
-                                        descendant.componentType,
-                                    baseComponentType: "_composite",
-                                })
-                            ) {
-                                continue;
-                            }
-
-                            let numValues = descendant.stateValues.valueMissing
-                                ? 1
-                                : (descendant.stateValues.numValues ?? 1);
-
-                            if (descendant.stateValues.isResponse) {
-                                numResponses += numValues;
-                            } else {
-                                numPotentialResponses += numValues;
-                            }
-                        }
-                    } else if (
-                        componentInfoObjects.isInheritedComponentType({
-                            inheritedComponentType: childType,
-                            baseComponentType: "_input",
-                        })
-                    ) {
-                        let numValues = dependencyValues["childMissing" + ind]
-                            ? 1
-                            : dependencyValues["childNValues" + ind];
-                        if (numValues === undefined) {
-                            numResponses += 1;
-                        } else {
-                            numResponses += numValues;
-                        }
-                    } else {
-                        // considerAsResponses
-
-                        for (let child of dependencyValues["child" + ind]) {
-                            if (child.stateValues.valueMissing) {
-                                numResponses += 1;
-                            } else if (
-                                child.stateValues.numValues === undefined
-                            ) {
-                                numResponses += 1;
-                            } else {
-                                numResponses += child.stateValues.numValues;
-                            }
-                        }
-                    }
-                }
-
-                let usePotentialResponses = false;
-                if (numResponses === 0 && numPotentialResponses > 0) {
-                    numResponses = numPotentialResponses;
-                    usePotentialResponses = true;
-                }
-
-                return {
-                    setValue: { numResponses, usePotentialResponses },
-                };
-            },
-        };
-
-        stateVariableDefinitions.currentResponses = {
-            description:
-                "The current (unsubmitted) response values from this answer's inputs.",
-            public: true,
-            // the types decided when the document loads (TYPE-2, TYPE-4,
-            // `propertyTypesAtLoad.ts`)
-            shadowingInstructions: {
-                addAttributeComponentsShadowingStateVariables: {
-                    displayDigits: {
-                        stateVariableToShadow: "displayDigitsForResponses",
-                    },
-                },
-            },
-            isArray: true,
-            entryPrefixes: ["currentResponse"],
-            stateVariablesDeterminingDependencies: [
-                "awardInputResponseChildren",
-                "inputsForAnswer",
-            ],
-            returnArraySizeDependencies: () => ({
-                numResponses: {
-                    dependencyType: "stateVariable",
-                    variableName: "numResponses",
-                },
-            }),
-            returnArraySize({ dependencyValues }) {
-                return [dependencyValues.numResponses];
-            },
-            returnArrayDependenciesByKey({
-                stateValues,
-                componentInfoObjects,
-            }) {
-                let globalDependencies = {
-                    childTypes: {
-                        dependencyType: "value",
-                        value: stateValues.awardInputResponseChildren.map(
-                            (x) => x.componentType,
-                        ),
-                    },
-                    numInputsForAnswer: {
-                        dependencyType: "value",
-                        value: stateValues.inputsForAnswer.length,
-                    },
-                    usePotentialResponses: {
-                        dependencyType: "stateVariable",
-                        variableName: "usePotentialResponses",
                     },
                     // the types decided when the document loaded (TYPE-2)
                     propertyTypes: {
@@ -2132,16 +2206,10 @@ export default class Answer extends InlineComponent {
                     ind,
                     inputComp,
                 ] of stateValues.inputsForAnswer.entries()) {
-                    globalDependencies["inputForAnswer" + ind] = {
+                    dependencies["inputForAnswer" + ind] = {
                         dependencyType: "multipleStateVariables",
                         componentIdx: inputComp.componentIdx,
-                        variableNames: [
-                            "value",
-                            "values",
-                            "componentType",
-                            // a missing input (D37)
-                            "valueMissing",
-                        ],
+                        variableNames: inputVariables,
                         variablesOptional: true,
                     };
                 }
@@ -2156,7 +2224,7 @@ export default class Answer extends InlineComponent {
                             baseComponentType: "award",
                         })
                     ) {
-                        globalDependencies["child" + ind] = {
+                        dependencies["child" + ind] = {
                             dependencyType: "descendant",
                             ancestorIdx: child.componentIdx,
                             componentTypes: ["_base"],
@@ -2165,11 +2233,15 @@ export default class Answer extends InlineComponent {
                                 "isPotentialResponse",
                                 "value",
                                 "values",
+                                "items",
+                                "selectMultiple",
                                 "formula",
                                 "componentType",
                                 // only a value reference (`_ref`) has these
                                 "valueAsResponse",
                                 "componentTypeAsResponse",
+                                "referentInfo",
+                                "responseMadeBy",
                                 // a missing component (D37)
                                 "valueMissing",
                                 // a subset of the reals, whose value is this
@@ -2187,21 +2259,15 @@ export default class Answer extends InlineComponent {
                             baseComponentType: "_input",
                         })
                     ) {
-                        globalDependencies["child" + ind] = {
+                        dependencies["child" + ind] = {
                             dependencyType: "multipleStateVariables",
                             componentIdx: child.componentIdx,
-                            variableNames: [
-                                "value",
-                                "values",
-                                "componentType",
-                                // a missing input (D37)
-                                "valueMissing",
-                            ],
+                            variableNames: inputVariables,
                             variablesOptional: true,
                         };
                     } else {
                         // considerAsResponses
-                        globalDependencies["child" + ind] = {
+                        dependencies["child" + ind] = {
                             dependencyType: "stateVariable",
                             componentIdx: child.componentIdx,
                             variableName: "childrenAsResponses",
@@ -2209,47 +2275,35 @@ export default class Answer extends InlineComponent {
                     }
                 }
 
-                return { globalDependencies };
+                return dependencies;
             },
-            arrayDefinitionByKey({
-                globalDependencyValues,
-                componentInfoObjects,
-            }) {
-                let currentResponses = [];
-                // the responses that are missing (D37), by place
-                const missingAt = [];
-
-                let responseComponents = [];
+            definition({ dependencyValues, componentInfoObjects }) {
+                const responseComponents = [];
+                const potentialComponents = [];
 
                 for (
                     let ind = 0;
-                    ind < globalDependencyValues.numInputsForAnswer;
+                    ind < dependencyValues.numInputsForAnswer;
                     ind++
                 ) {
-                    const input =
-                        globalDependencyValues["inputForAnswer" + ind];
-                    input.componentType = input.stateValues.componentType;
+                    const input = dependencyValues["inputForAnswer" + ind];
                     responseComponents.push(input);
                 }
 
                 for (let [
                     ind,
                     childType,
-                ] of globalDependencyValues.childTypes.entries()) {
+                ] of dependencyValues.childTypes.entries()) {
                     if (
                         componentInfoObjects.isInheritedComponentType({
                             inheritedComponentType: childType,
                             baseComponentType: "award",
                         })
                     ) {
-                        for (let descendant of globalDependencyValues[
+                        for (let descendant of dependencyValues[
                             "child" + ind
                         ]) {
                             if (
-                                (!descendant.stateValues.isResponse &&
-                                    (!globalDependencyValues.usePotentialResponses ||
-                                        !descendant.stateValues
-                                            .isPotentialResponse)) ||
                                 componentInfoObjects.isInheritedComponentType({
                                     inheritedComponentType:
                                         descendant.componentType,
@@ -2258,8 +2312,13 @@ export default class Answer extends InlineComponent {
                             ) {
                                 continue;
                             }
-
-                            responseComponents.push(descendant);
+                            if (descendant.stateValues.isResponse) {
+                                responseComponents.push(descendant);
+                            } else if (
+                                descendant.stateValues.isPotentialResponse
+                            ) {
+                                potentialComponents.push(descendant);
+                            }
                         }
                     } else if (
                         componentInfoObjects.isInheritedComponentType({
@@ -2267,120 +2326,106 @@ export default class Answer extends InlineComponent {
                             baseComponentType: "_input",
                         })
                     ) {
-                        const child = globalDependencyValues["child" + ind];
-                        child.componentType = child.stateValues.componentType;
+                        const child = dependencyValues["child" + ind];
                         responseComponents.push(child);
                     } else {
                         // considerAsResponses
                         responseComponents.push(
-                            ...globalDependencyValues["child" + ind],
+                            ...dependencyValues["child" + ind],
                         );
                     }
                 }
 
-                for (let component of responseComponents) {
-                    if (
-                        component.stateValues.componentTypeAsResponse !==
-                        undefined
-                    ) {
-                        // A value reference: the referenced value as it is
-                        // on the referent, not what the reference presents
-                        // (`$n` in a `<math>` is the number), and a missing
-                        // value of its type when it has nothing to read.
-                        if (component.stateValues.valueMissing) {
-                            missingAt.push(currentResponses.length);
-                        }
-                        currentResponses.push(
-                            component.stateValues.valueAsResponse,
-                        );
-                        continue;
-                    }
+                const usePotentialResponses =
+                    responseComponents.length === 0 &&
+                    potentialComponents.length > 0;
 
-                    let ct = component.stateValues.componentType;
-                    if (!ct) {
-                        ct = component.componentType;
-                    }
-
-                    if (ct === "mathList") {
-                        ct = "math";
-                    } else if (ct === "numberList") {
-                        ct = "number";
-                    } else if (ct === "textList") {
-                        ct = "text";
-                    } else if (ct === "booleanList") {
-                        ct = "boolean";
-                    } else if (ct === "pointList") {
-                        ct = "point";
-                    } else if (ct === "vectorList") {
-                        ct = "vector";
-                    }
-
-                    if (component.stateValues.valueMissing) {
-                        // A missing component (D37), such as
-                        // `<boolean extend="$nothing"/>`, is recorded as one
-                        // missing value of its type (D52 decision 1), as a
-                        // value reference with nothing to read is.
-                        // The type it is recorded as when not missing (as
-                        // below): its own, else, with no value, a math for a
-                        // function and an empty text for anything else.
-                        const missingType =
-                            component.stateValues.value !== undefined ||
-                            Array.isArray(component.stateValues.values)
-                                ? ct
-                                : component.stateValues.formula instanceof
-                                    me.class
-                                  ? "math"
-                                  : "text";
-                        missingAt.push(currentResponses.length);
-                        currentResponses.push(
-                            missingResponseValue(
-                                missingType,
-                                componentInfoObjects,
-                            ),
-                        );
-                        continue;
-                    }
-
-                    if (component.stateValues.subsetValue !== undefined) {
-                        // A subset of the reals is recorded as its subset,
-                        // not as the math it inherits from.
-                        currentResponses.push(
-                            component.stateValues.subsetValue,
-                        );
-                    } else if (Array.isArray(component.stateValues.values)) {
-                        currentResponses.push(...component.stateValues.values);
-                    } else if (component.stateValues.value !== undefined) {
-                        currentResponses.push(component.stateValues.value);
-                    } else if (
-                        component.stateValues.formula instanceof me.class
-                    ) {
-                        currentResponses.push(component.stateValues.formula);
-                    } else {
-                        currentResponses.push("");
-                    }
-                }
-
-                // Each response's type is decided from the DoenetML when the
-                // document loads (TYPE-2, `propertyTypesAtLoad.ts`), and a
-                // reference to them makes components of those types
-                // (`StateVariableInitializer.ts`); none is worked out here.
-                const typesAtLoad = responseTypesAtLoad(
-                    globalDependencyValues.propertyTypes?.currentResponses,
-                    currentResponses.length,
+                const { values, sources } = responsesOfComponents(
+                    usePotentialResponses
+                        ? potentialComponents
+                        : responseComponents,
+                    {
+                        componentInfoObjects,
+                        typesAtLoad:
+                            dependencyValues.propertyTypes?.currentResponses,
+                    },
                 );
-                if (typesAtLoad) {
-                    // A missing response is a missing value of the type the
-                    // DoenetML gives it (D52 decision 1), which a reference
-                    // with nothing to read may not know (`$ci` of a
-                    // `<choiceInput>` with nothing selected).
-                    for (const ind of missingAt) {
-                        currentResponses[ind] = missingResponseValue(
-                            typesAtLoad[ind],
-                            componentInfoObjects,
-                        );
-                    }
-                }
-                return { setValue: { currentResponses } };
+
+                return {
+                    setValue: {
+                        responsesWithSources: { values, sources },
+                        usePotentialResponses,
+                    },
+                };
+            },
+        };
+
+        stateVariableDefinitions.numResponses = {
+            description:
+                "The number of current (unsubmitted) responses from this answer's inputs.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "number",
+            },
+            returnDependencies: () => ({
+                responsesWithSources: {
+                    dependencyType: "stateVariable",
+                    variableName: "responsesWithSources",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        numResponses:
+                            dependencyValues.responsesWithSources.values.length,
+                    },
+                };
+            },
+        };
+
+        stateVariableDefinitions.currentResponses = {
+            description:
+                "The current (unsubmitted) responses from this answer's inputs: a record, whose fields are reached by the path, from the answer, to each response's source (`$a.currentResponses.mi`, `$a.currentResponses.sec1.m`).",
+            public: true,
+            // the types decided when the document loads (TYPE-2, TYPE-4,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {
+                addAttributeComponentsShadowingStateVariables: {
+                    displayDigits: {
+                        stateVariableToShadow: "displayDigitsForResponses",
+                    },
+                },
+            },
+            isArray: true,
+            entryPrefixes: ["currentResponse"],
+            returnArraySizeDependencies: () => ({
+                numResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "numResponses",
+                },
+            }),
+            returnArraySize({ dependencyValues }) {
+                return [dependencyValues.numResponses];
+            },
+            returnArrayDependenciesByKey() {
+                return {
+                    globalDependencies: {
+                        responsesWithSources: {
+                            dependencyType: "stateVariable",
+                            variableName: "responsesWithSources",
+                        },
+                    },
+                };
+            },
+            arrayDefinitionByKey({ globalDependencyValues }) {
+                return {
+                    setValue: {
+                        currentResponses: [
+                            ...globalDependencyValues.responsesWithSources
+                                .values,
+                        ],
+                    },
+                };
             },
         };
 
@@ -2388,12 +2433,12 @@ export default class Answer extends InlineComponent {
             isAlias: true,
             targetVariableName: "currentResponse1",
             description:
-                "The current (unsubmitted) response value from the answer's first input.",
+                "The current (unsubmitted) response, of an answer that has one response.",
         };
 
         stateVariableDefinitions.numSubmittedResponses = {
             description:
-                "The number of response values from the most recent submission.",
+                "The number of responses from the most recent submission.",
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "number",
@@ -2420,7 +2465,8 @@ export default class Answer extends InlineComponent {
         };
 
         stateVariableDefinitions.submittedResponses = {
-            description: "The response values from the most recent submission.",
+            description:
+                "The responses from the most recent submission: a record, whose fields are reached as those of `currentResponses` (`$a.submittedResponses.mi`).",
             public: true,
             // the types decided when the document loads (TYPE-2, TYPE-4,
             // `propertyTypesAtLoad.ts`)
@@ -2434,7 +2480,13 @@ export default class Answer extends InlineComponent {
             isArray: true,
             allowExtraArrayKeysInInverse: true,
             entryPrefixes: ["submittedResponse"],
-            defaultValueByArrayKey: () => "\uFF3F",
+            defaultValueByArrayKey(arrayKey) {
+                return noSubmittedResponse(
+                    this,
+                    arrayKey,
+                    "submittedResponses",
+                );
+            },
             hasEssential: true,
             set: submittedResponseOfItsType,
             inverseShadowToSetEntireArray: true,
@@ -2508,7 +2560,232 @@ export default class Answer extends InlineComponent {
             isAlias: true,
             targetVariableName: "submittedResponse1",
             description:
-                "The first response value from the most recent submission.",
+                "The response from the most recent submission, of an answer that has one response.",
+        };
+
+        // The paths of the fields of the record of responses the document
+        // reads (`$a.submittedResponses.mi`, D84), one slot each, decided
+        // when the document loaded (`responseRecordAtLoad.ts`): each the
+        // path, from the answer, that reaches a response's source.
+        stateVariableDefinitions.responseFieldPaths = {
+            // and, for a field that is an entry of a response holding a
+            // list (`ci[2]`), that entry
+            additionalStateVariablesDefined: ["responseFieldEntries"],
+            returnDependencies: () => ({
+                responseFields: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "responseFields",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        responseFieldPaths: (
+                            dependencyValues.responseFields ?? []
+                        ).map((field) => field.path),
+                        responseFieldEntries: (
+                            dependencyValues.responseFields ?? []
+                        ).map((field) => field.entry ?? null),
+                    },
+                };
+            },
+        };
+
+        // The source each field slot's path reaches from the answer now,
+        // resolved as a reference written in the answer would be (NAME):
+        // its index, or `null` when it names nothing now (an iteration a
+        // `<repeat>` doesn't make, a case not shown).
+        stateVariableDefinitions.responseFieldSources = {
+            stateVariablesDeterminingDependencies: ["responseFieldPaths"],
+            returnDependencies({ stateValues }) {
+                const dependencies = {};
+                for (const [
+                    ind,
+                    path,
+                ] of stateValues.responseFieldPaths.entries()) {
+                    dependencies["field" + ind] = {
+                        dependencyType: "componentAtPath",
+                        path,
+                    };
+                }
+                return dependencies;
+            },
+            definition({ dependencyValues }) {
+                const responseFieldSources = [];
+                for (let ind = 0; `field${ind}` in dependencyValues; ind++) {
+                    responseFieldSources.push(
+                        dependencyValues["field" + ind]?.componentIdx ?? null,
+                    );
+                }
+                return { setValue: { responseFieldSources } };
+            },
+        };
+
+        // `$a.currentResponses.mi`: the current response whose source is
+        // what a field slot's path reaches (D84), as the document loaded
+        // made the reference read (`responseRecordAtLoad.ts`); a missing
+        // value of the field's type when that is none of the responses'
+        // sources now. Not for authors, who write the field's path.
+        stateVariableDefinitions._currentResponseFields = {
+            public: true,
+            excludeFromSchema: true,
+            shadowingInstructions: {
+                addAttributeComponentsShadowingStateVariables: {
+                    displayDigits: {
+                        stateVariableToShadow: "displayDigitsForResponses",
+                    },
+                },
+            },
+            isArray: true,
+            entryPrefixes: ["_currentResponseField"],
+            returnArraySizeDependencies: () => ({
+                responseFieldPaths: {
+                    dependencyType: "stateVariable",
+                    variableName: "responseFieldPaths",
+                },
+            }),
+            returnArraySize({ dependencyValues }) {
+                return [dependencyValues.responseFieldPaths.length];
+            },
+            returnArrayDependenciesByKey() {
+                return {
+                    globalDependencies: {
+                        responsesWithSources: {
+                            dependencyType: "stateVariable",
+                            variableName: "responsesWithSources",
+                        },
+                        responseFieldSources: {
+                            dependencyType: "stateVariable",
+                            variableName: "responseFieldSources",
+                        },
+                        responseFieldEntries: {
+                            dependencyType: "stateVariable",
+                            variableName: "responseFieldEntries",
+                        },
+                        propertyTypes: {
+                            dependencyType: "doenetAttribute",
+                            attributeName: "propertyTypes",
+                        },
+                    },
+                };
+            },
+            arrayDefinitionByKey({
+                globalDependencyValues,
+                componentInfoObjects,
+            }) {
+                const { values, sources } =
+                    globalDependencyValues.responsesWithSources;
+                const types =
+                    globalDependencyValues.propertyTypes
+                        ?._currentResponseFields ?? [];
+                const _currentResponseFields =
+                    globalDependencyValues.responseFieldSources.map(
+                        (source, ind) => {
+                            const place =
+                                source === null ? -1 : sources.indexOf(source);
+                            const entry =
+                                globalDependencyValues.responseFieldEntries[
+                                    ind
+                                ];
+                            const value =
+                                place === -1
+                                    ? undefined
+                                    : entry === null
+                                      ? values[place]
+                                      : Array.isArray(values[place])
+                                        ? values[place][entry - 1]
+                                        : undefined;
+                            return value === undefined
+                                ? missingValueOfType(
+                                      types[ind],
+                                      componentInfoObjects,
+                                  )
+                                : value;
+                        },
+                    );
+                return { setValue: { _currentResponseFields } };
+            },
+        };
+
+        // `$a.submittedResponses.mi`: each field slot's current response as
+        // it was at the most recent submission (D84), saved by slot.
+        stateVariableDefinitions._submittedResponseFields = {
+            public: true,
+            excludeFromSchema: true,
+            shadowingInstructions: {
+                addAttributeComponentsShadowingStateVariables: {
+                    displayDigits: {
+                        stateVariableToShadow: "displayDigitsForResponses",
+                    },
+                },
+            },
+            isArray: true,
+            allowExtraArrayKeysInInverse: true,
+            entryPrefixes: ["_submittedResponseField"],
+            defaultValueByArrayKey(arrayKey) {
+                return noSubmittedResponse(
+                    this,
+                    arrayKey,
+                    "_submittedResponseFields",
+                );
+            },
+            hasEssential: true,
+            set: submittedFieldOfItsType,
+            inverseShadowToSetEntireArray: true,
+            doNotCombineInverseArrayInstructions: true,
+            returnArraySizeDependencies: () => ({
+                responseFieldPaths: {
+                    dependencyType: "stateVariable",
+                    variableName: "responseFieldPaths",
+                },
+            }),
+            returnArraySize({ dependencyValues }) {
+                return [dependencyValues.responseFieldPaths.length];
+            },
+            returnArrayDependenciesByKey() {
+                return {
+                    globalDependencies: {
+                        responseFieldPaths: {
+                            dependencyType: "stateVariable",
+                            variableName: "responseFieldPaths",
+                        },
+                    },
+                };
+            },
+            arrayDefinitionByKey({ globalDependencyValues }) {
+                const essential = {};
+                for (
+                    let ind = 0;
+                    ind < globalDependencyValues.responseFieldPaths.length;
+                    ind++
+                ) {
+                    essential[ind] = true;
+                }
+                return {
+                    useEssentialOrDefaultValue: {
+                        _submittedResponseFields: essential,
+                    },
+                };
+            },
+            inverseArrayDefinitionByKey({
+                desiredStateVariableValues,
+                initialChange,
+            }) {
+                if (!initialChange) {
+                    return { success: false };
+                }
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setEssentialValue: "_submittedResponseFields",
+                            value: [
+                                ...desiredStateVariableValues._submittedResponseFields,
+                            ],
+                        },
+                    ],
+                };
+            },
         };
 
         stateVariableDefinitions.delegateCheckWork = {
@@ -3075,6 +3352,29 @@ export default class Answer extends InlineComponent {
             value: currentResponses,
         });
 
+        // and the fields of the record the document reads (D84)
+        const currentFields = await this.stateValues._currentResponseFields;
+        if (currentFields.length > 0) {
+            instructions.push({
+                updateType: "updateValue",
+                componentIdx: this.componentIdx,
+                stateVariable: "_submittedResponseFields",
+                value: currentFields,
+            });
+        }
+
+        // The path of each response's source, from the answer (D84 item 6):
+        // what an author writes after `submittedResponses.` to reach it.
+        const { sources } = await this.stateValues.responsesWithSources;
+        const responseSources = sources.map((source) =>
+            source === null
+                ? null
+                : this.coreFunctions.fieldPathOfResponseSource({
+                      answerIdx: this.componentIdx,
+                      sourceIdx: source,
+                  }),
+        );
+
         instructions.push({
             updateType: "updateValue",
             componentIdx: this.componentIdx,
@@ -3144,7 +3444,20 @@ export default class Answer extends InlineComponent {
 
         const responseText = [];
         for (const response of currentResponses) {
-            if (response.toString) {
+            if (Array.isArray(response)) {
+                // a list response (D84)
+                responseText.push(
+                    response
+                        .map((entry) => {
+                            try {
+                                return entry?.toString?.() ?? String(entry);
+                            } catch (e) {
+                                return "\uff3f";
+                            }
+                        })
+                        .join(", "),
+                );
+            } else if (response.toString) {
                 try {
                     responseText.push(response.toString());
                 } catch (e) {
@@ -3183,6 +3496,7 @@ export default class Answer extends InlineComponent {
                 result: {
                     response: currentResponses,
                     responseText,
+                    responseSources,
                     componentTypes: responseTypesForEvent(
                         this.doenetAttributes?.propertyTypes?.currentResponses,
                         currentResponses,

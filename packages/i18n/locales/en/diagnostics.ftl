@@ -557,6 +557,12 @@ reference-index-selects-nothing = `{ $reference }`: an index cannot select anyth
 # $suggestion is the reference with that index replaced by `.` and the child's
 # name (or `x`, for a child with no name), followed by the arguments when
 # $reference has them. Tags, references and attributes stay as written.
+# $container is `record` for an index right after an `<answer>`'s
+# `currentResponses` or `submittedResponses` (D84), a record of its responses
+# reached by name ($component is then `answer`, $child `named` when the
+# response at that place comes from a named input, else `unnamed`, also when
+# the index isn't a number or no response is at that place, and $suggestion
+# the record followed by `.` and that name, or `x`).
 
 reference-index-selects-child =
     { $container ->
@@ -575,15 +581,22 @@ reference-index-selects-child =
             [one] one component
            *[other] { $count } components
         }, and an index passes into it only when it holds one.
+        [record] `{ $reference }` names nothing: an `<{ $component }>`'s responses are a record, reached by name, and an index never selects one of them.
        *[group] `{ $reference }` names nothing: the `<group>` holds { $count ->
             [0] no components
             [one] one component
            *[other] { $count } components
         }, and an index passes into a group only when it holds one.
-    } An index never selects a child. { $child ->
-        [named] To refer to the child, write `{ $suggestion }`.
-        [unnamed] To refer to the child, give it a name, such as `name="x"`, and write `{ $suggestion }`.
-       *[none] To refer to a child, give it a name and write that name after a `.`.
+    } { $container ->
+        [record] { $child ->
+            [named] To refer to a response, write the name of its input after a `.`, such as `{ $suggestion }`.
+           *[other] To refer to a response, name its input, such as `name="x"`, and write `{ $suggestion }`.
+        }
+       *[other] An index never selects a child. { $child ->
+            [named] To refer to the child, write `{ $suggestion }`.
+            [unnamed] To refer to the child, give it a name, such as `name="x"`, and write `{ $suggestion }`.
+           *[none] To refer to a child, give it a name and write that name after a `.`.
+        }
     }
 
 # An index on a component whose values are reached through one of its
@@ -2807,6 +2820,44 @@ sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a
 # changes, so it is an error at load, shown in place of the
 # `<conditionalContent>`. The tags stay in English.
 answer-responses-of-several-types = An `<answer>` reads a response from this `<conditionalContent>` that is a `<{ $firstType }>` in one case and a `<{ $secondType }>` in another, but a response has one type, decided from what is written. Give it one type in every case.
+
+# A field of an `<answer>`'s record of responses (D84) that names nothing:
+# `$a.submittedResponses.m`, where the field (`m`, $field) is the path that
+# reaches a response's source, resolved from the answer as a reference
+# written in it would be. $reference is the reference as written, with its
+# `$`; $record is `currentResponses` or `submittedResponses`. $reason is
+# `noReferent` when the path names nothing, `ambiguous` when it names more
+# than one component (`m` where `sec1.m` and `sec2.m` are both responses),
+# `notResponse` when what it names isn't one of the answer's responses (also
+# a property of a source, `mi.value`), `entry` when it reads an entry ($index)
+# of a response whose source ($source, the path without the index) holds one
+# value, no list (`ci[2]` of a `<choiceInput>` selecting one), and `index`
+# when the path has an index ($index, as written) that is no position
+# (`ci[0]`, `ci[1.5]`). $suggestion is, for `ambiguous`, the reference with a
+# path that reaches one of them (`$a.submittedResponses.sec1.m`), and for
+# `entry` the reference to the whole response (`$a.submittedResponses.ci`).
+# References, names and tags stay in English.
+answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason ->
+        [ambiguous] more than one component is named `{ $field }`, so `{ $field }` doesn't say which response it is. Write the path that reaches the one you mean, such as `{ $suggestion }`.
+        [index] `[{ $index }]` is no position: an index counts from 1, so it is a whole number, 1 or more.
+        [entry] `{ $source }` is a response holding one value, not a list, so it has no entry `[{ $index }]`. Write `{ $suggestion }` for its value.
+        [notResponse] `{ $field }` isn't one of the answer's responses. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
+       *[noReferent] nothing named `{ $field }` is reached from the answer. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
+    }
+
+# `$a.submittedResponse` or `$a.currentResponse` (singular, $property) names
+# the one response of an answer that has one (D84). $reason is `several`
+# when the answer has several responses, so the singular names none, or
+# `positional` for a retired positional name such as `submittedResponse2`
+# ($property as written). $record is `submittedResponses` or
+# `currentResponses`; $reference the reference as written, with its `$`;
+# $suggestion the reference with the record and a field, such as
+# `$a.submittedResponses.mi` (the first named input, else `mi`). References
+# and names stay in English.
+answer-response-singular-of-several = { $reason ->
+        [positional] `{ $reference }` names nothing: an answer's responses are reached by name, not by position.
+       *[several] `{ $reference }` names nothing: `{ $property }` is the one response of an answer that has one, and this answer has several.
+    } Write the name of the response's input after `{ $record }`, such as `{ $suggestion }`, and name the input if it has no name.
 
 # A reference reads a property whose type isn't decided from what is written
 # (TYPE-3), so it is an error in place of the reference. $source is the

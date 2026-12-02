@@ -669,6 +669,8 @@ export type MessageKey =
     | "attribute-written-as-reference"
     | "sort-by-prop-names-nothing"
     | "answer-responses-of-several-types"
+    | "answer-response-field-names-nothing"
+    | "answer-response-singular-of-several"
     | "property-type-undecided"
     | "answer-type-disagrees-with-input"
     | "update-value-type-disagrees-with-target"
@@ -1421,6 +1423,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attribute-written-as-reference",
     "sort-by-prop-names-nothing",
     "answer-responses-of-several-types",
+    "answer-response-field-names-nothing",
+    "answer-response-singular-of-several",
     "property-type-undecided",
     "answer-type-disagrees-with-input",
     "update-value-type-disagrees-with-target",

@@ -2192,6 +2192,13 @@ export default class BaseComponent {
                     ...(this.refResolution.standIn
                         ? { standIn: { ...this.refResolution.standIn } }
                         : {}),
+                    ...(this.refResolution.responseSlot
+                        ? {
+                              responseSlot: {
+                                  ...this.refResolution.responseSlot,
+                              },
+                          }
+                        : {}),
                 },
             };
         }

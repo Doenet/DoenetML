@@ -16,8 +16,9 @@ vi.mock("hyperformula");
  * An `<answer>`'s responses are typed from the DoenetML when the document
  * loads (TYPE-2, TYPE-4, D45 decision 3, #2568):
  *
- * - each response is its input's type, or its component's tag, and entries
- *   may differ: `$a.currentResponses[2]` has the type of response 2;
+ * - each response is its input's type, or its component's tag, and
+ *   responses may differ: `$a.currentResponses.ti`, the field of the
+ *   response of `<textInput name="ti"/>` (D84), is a text;
  * - a response a `<conditionalContent>` holds follows COMP-11's every-branch
  *   rule, so cases of different types are an error at load (`doenet-e0082`);
  * - `submittedResponses` has the types the DoenetML gives, not ones saved.
@@ -45,16 +46,16 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 </answer>
 <conditionalContent>
   <case condition="$b">
-    <point extend="$ans.currentResponses[2]"/>
-    <point extend="$ans.submittedResponses[2]"/>
+    <point extend="$ans.currentResponses.ti"/>
+    <point extend="$ans.submittedResponses.ti"/>
   </case>
 </conditionalContent>
-<p name="p1"><point extend="$ans.currentResponses[1]"/></p>
+<p name="p1"><point extend="$ans.currentResponses.mi"/></p>
 `,
         });
         expect(errors(core)).eqls([
-            e0065("point", "$ans.currentResponses[2]", "text"),
-            e0065("point", "$ans.submittedResponses[2]", "text"),
+            e0065("point", "$ans.currentResponses.ti", "text"),
+            e0065("point", "$ans.submittedResponses.ti", "text"),
         ]);
     });
 
@@ -65,7 +66,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <mathInput name="m"/><mathInput name="m2" forAnswer="$ans2"/>
 <answer name="ans2"><award><when>$m = x</when></award></answer>
 <p name="p1"><point extend="$ans"/></p>
-<p name="p2"><math extend="$ans2.currentResponses[2]"/></p>
+<p name="p2"><math extend="$ans2.currentResponses.m2"/></p>
 `,
         });
         expect(errors(core)).eqls([e0065("point", "$ans", "text")]);
@@ -105,7 +106,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         ).eq("y");
     });
 
-    it("an entry named as a property, and a group holding a response, have the entry's type at load", async () => {
+    it("a field of the record, and a group holding one, have the response's type at load", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <booleanInput name="b"/>
@@ -113,12 +114,11 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
   <textInput name="ti"/><mathInput name="mi"/>
   <award><when>$mi = x and $ti = a</when></award>
 </answer>
-<group name="g">$ans.currentResponses[2]</group>
+<group name="g">$ans.currentResponses.mi</group>
 <conditionalContent>
   <case condition="$b">
-    <point extend="$ans.currentResponse"/>
-    <point extend="$ans.currentResponse1"/>
-    <point extend="$ans.submittedResponse2"/>
+    <point extend="$ans.currentResponses.ti"/>
+    <point extend="$ans.submittedResponses.ti"/>
   </case>
 </conditionalContent>
 <p name="p"><math extend="$g"/></p>
@@ -126,8 +126,8 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         });
         // a `<group>` holding a response was `doenet-e0067`
         expect(errors(core)).eqls([
-            e0065("point", "$ans.currentResponse", "text"),
-            e0065("point", "$ans.currentResponse1", "text"),
+            e0065("point", "$ans.currentResponses.ti", "text"),
+            e0065("point", "$ans.submittedResponses.ti", "text"),
         ]);
         await updateMathInputValue({
             latex: "y",
@@ -140,7 +140,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         ).eq("y");
     });
 
-    it("responses of the same types in every case, with an else, are typed by place", async () => {
+    it("responses of the same types in every case, with an else, are typed by place, and an index after the record is an error", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <booleanInput name="b"/>
@@ -160,8 +160,9 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <p name="p">$ans.submittedResponses</p>
 `,
         });
+        // the responses are a record, reached by name (D84, D75)
         expect(errors(core)).eqls([
-            e0065("point", "$ans.currentResponses[2]", "text"),
+            'doenet-w0188: `$ans.currentResponses[2]` names nothing: an `<answer>`\'s responses are a record, reached by name, and an index never selects one of them. To refer to a response, name its input, such as `name="x"`, and write `$ans.currentResponses.x`.',
         ]);
         expect((await submitted(core, resolvePathToNodeIdx, "ans")).types).eqls(
             ["math", "text", "text"],
@@ -183,7 +184,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <answer name="ans2"><award><when>$l = $l</when></award></answer>
 <p name="p1"><text extend="$ans.currentResponse"/></p>
 <p name="p2"><line extend="$ans.currentResponse"/></p>
-<p name="p3"><text extend="$ans2.currentResponses[2]"/></p>
+<p name="p3"><text extend="$ans2.currentResponses.l"/></p>
 `,
         });
         expect(errors(core)).eqls([
@@ -210,17 +211,13 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
   </considerAsResponses>
   <award><when>true</when></award>
 </answer>
-<p name="p1"><text extend="$ans.currentResponses[1]"/></p>
 <p name="p2">$ans</p>
 `,
         });
         // The first response is the math, when the case is shown, or the
-        // text: its type isn't decided, so a reference to it, or to the
-        // whole, is an error at load (TYPE-3).
-        expect(errors(core)).eqls([
-            e0091("$ans.currentResponses[1]"),
-            e0091("$ans"),
-        ]);
+        // text: its type isn't decided, so a reference to the whole is an
+        // error at load (TYPE-3).
+        expect(errors(core)).eqls([e0091("$ans")]);
         await submitAnswer({
             componentIdx: await resolvePathToNodeIdx("ans"),
             core,
@@ -416,7 +413,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <p name="p3">$a3.submittedResponses</p>
 <p name="p4">$a4.submittedResponses</p>
 <p name="p5">$a5.submittedResponses</p>
-<p name="p6"><text extend="$a1.submittedResponse1"/> <point extend="$a5.currentResponses[2]"/></p>
+<p name="p6"><text extend="$a1.submittedResponse"/></p>
 `,
         });
         // each is typed at load, before anything runs
@@ -466,7 +463,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             ["p3", "false"],
             ["p4", "＿"],
             ["p5", "＿, ＿, ＿"],
-            ["p6", "＿ ＿"],
+            ["p6", "＿"],
         ]) {
             expect(
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
@@ -563,9 +560,9 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <answer name="t" type="text">hello</answer>
 <answer name="te" extend="$t"/>
 <p name="p1">$e.currentResponses</p>
-<p name="p2">$e2.currentResponse2</p>
+<p name="p2">$e2.currentResponses</p>
 <p name="p3">$c.currentResponses</p>
-<p name="p4">$w.currentResponse1</p>
+<p name="p4">$w.currentResponses</p>
 <p name="p5"><point extend="$te"/></p>
 `,
         });
@@ -574,9 +571,9 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         const shown = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues.text;
         expect(await shown("p1")).eq("y, t");
-        expect(await shown("p2")).eq("t");
+        expect(await shown("p2")).eq("y, t");
         expect(await shown("p3")).eq("y, t");
-        expect(await shown("p4")).eq("y");
+        expect(await shown("p4")).eq("y, t");
     });
 
     it("responses a select or a repeat makes, or a reference copies, in an award are not given a place, and a reference to them is an error", async () => {
@@ -594,17 +591,15 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 </when></award></answer>
 <answer name="a3"><award><when>$g = x</when></award><award><when><text isResponse>$ti</text> = t</when></award></answer>
 <p name="p1">$a1</p>
-<p name="p2"><text extend="$a2.currentResponses[3]"/></p>
-<p name="p3">$a3.submittedResponse2</p>
+<p name="p2">$a2.currentResponses</p>
 `,
         });
         // Of more than one type, in places not known until the document
         // runs, so not typed, and a reference that reads them is an error at
-        // load (TYPE-3), also for a place that would hold a text here.
+        // load (TYPE-3).
         expect(errors(core)).eqls([
             e0091("$a1"),
-            e0091("$a2.currentResponses[3]"),
-            e0091("$a3.submittedResponse2"),
+            e0091("$a2.currentResponses"),
         ]);
         // The answers grade and record as before.
         expect(await submitted(core, resolvePathToNodeIdx, "a1")).eqls({
@@ -649,8 +644,8 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             doenetML: `
 <number name="n">2</number>
 <mathList name="ml" maxNumber="$n">x y z</mathList>
-<answer name="a"><mathInput/><textInput/><considerAsResponses>$ml</considerAsResponses><award><when>true</when></award></answer>
-<choiceInput name="ci"><choice>$a.currentResponse1</choice><choice><math>x</math></choice></choiceInput>
+<answer name="a"><award><when><repeat for="1 $n" valueName="v"><math isResponse>$v</math></repeat><text isResponse>hi</text></when></award></answer>
+<choiceInput name="ci"><choice>$a.currentResponses</choice><choice><math>x</math></choice></choiceInput>
 <p name="p">$ci</p>
 `,
         });
@@ -658,7 +653,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         // back a round, and with an error in that choice in place of the
         // reference, the choices' type is decided, so `$ci` is not a second
         // error.
-        expect(errors(core)).eqls([e0091("$a.currentResponse1")]);
+        expect(errors(core)).eqls([e0091("$a.currentResponses")]);
     });
 
     it("a response naming no property of a component is a blank math at load, so the answer beside a response of another type is decided", async () => {
@@ -667,7 +662,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <text name="t">hi</text>
 <point name="P">(1,2)</point>
 <answer name="a"><considerAsResponses>$t.foo $P.X $t</considerAsResponses><award><when>true</when></award></answer>
-<p name="p">$a.currentResponse3</p>
+<p name="p">$a.currentResponses.t</p>
 `,
         });
         // `$t.foo` and `$P.X` name nothing (`doenet-w0104`), recorded as a
