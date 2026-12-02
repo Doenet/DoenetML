@@ -383,6 +383,20 @@ impl Core {
         raw_comps(self.doc.answer_inputs(CompIdx::new(answer)))
     }
 
+    /// The name of each input an answer's responses read, in the order of
+    /// `answer_inputs`, as a field of its responses reaches it (D84): ""
+    /// for one with no name.
+    pub fn answer_response_names(&self, answer: u32) -> Vec<String> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_response_names(CompIdx::new(answer))
+            .into_iter()
+            .map(Option::unwrap_or_default)
+            .collect()
+    }
+
     /// An answer's submitted cells, one per response.
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {
         if (answer as usize) >= self.doc.n_components() {

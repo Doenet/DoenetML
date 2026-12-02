@@ -476,10 +476,19 @@ impl<'a> SourceReader<'a> {
                             "'${display}' indexes an answer's responses, a record reached by name: name the input, as $a.{name}.mi"
                         )));
                     }
-                    let field = (record.0 && i + 1 < parts.len()).then(|| names[i + 1]);
-                    let used = i + 1 + usize::from(field.is_some());
-                    if used != parts.len() {
+                    // A field is the path to the input, every name after
+                    // the record (`.sec1.m`), with no index.
+                    let field: &[StrId] = if record.0 { &names[i + 1..] } else { &[] };
+                    if !record.0 && i + 1 != parts.len() {
                         return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    if parts[i + 1..]
+                        .iter()
+                        .any(|&p| d.part_indices(p).next().is_some())
+                    {
+                        return Err(Error::Unsupported(format!(
+                            "'${display}': an index in a field of an answer's responses"
+                        )));
                     }
                     let (x, sel) = self.response_at(cur_t, e, record.1, field, display)?;
                     if x != e {
@@ -1621,7 +1630,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
         submitted: bool,
-        field: Option<StrId>,
+        field: &[StrId],
         display: Written<'_>,
     ) -> Result<(ElemId, PropSel)> {
         let made: &[(InputKey, ElemId)] = self
@@ -1636,22 +1645,39 @@ impl SourceReader<'_> {
                 .map(|sel| (x, sel))
                 .ok_or_else(|| Error::Internal(format!("<{}> has no `{name}`", ty.tag())))
         };
-        let Some(field) = field else {
+        let Some((&first, rest)) = field.split_first() else {
             return match made {
                 [] => prop_of(e),
                 [(_, r)] => prop_of(*r),
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
         };
-        let none =
-            || Error::NoResponse(format!("{display}.{}", self.dast.strings.get(field).trim()));
-        let key = self.lookup(t, e, field)?.ok_or_else(none)?;
+        let none = || {
+            let path: Vec<&str> = field
+                .iter()
+                .map(|&n| self.dast.strings.get(n).trim())
+                .collect();
+            Error::NoResponse(format!("{display}.{}", path.join(".")))
+        };
+        // The path from the answer, as a reference resolves it: its first
+        // name from the answer, each after it a name inside the last.
+        let (hops, mut x) = self.lookup(t, e, first)?.ok_or_else(none)?;
+        let xt = self.template_up(t, hops);
+        for &name in rest {
+            x = self.child_named(xt, x, name)?.ok_or_else(none)?;
+        }
+        let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
             return prop_of(r);
         }
         // An answer that reads its one input itself: its own response.
-        let input = &self.outlined(t).elems[key.1.index()];
-        if made.is_empty() && key.0 == 0 && input.component_type.response().is_some() {
+        if made.is_empty()
+            && key.0 == 0
+            && self.outlined(t).elems[key.1.index()]
+                .component_type
+                .response()
+                .is_some()
+        {
             return prop_of(e);
         }
         Err(none())

@@ -216,6 +216,7 @@ impl<'a> Planning<'a> {
         let weight = self.plan_weight(t, e, el)?;
 
         if forms.is_empty() {
+            self.plan_written_responses(t, e, &mut responses);
             let eq = self.equals_op(&[el])?;
             let responses: Vec<ElemId> = responses.iter().map(|&(_, r)| r).collect();
             let one_input = made_input || inputs.len() == 1;
@@ -243,9 +244,16 @@ impl<'a> Planning<'a> {
         for form in &forms {
             self.plan_award(t, e, el, form, &mut responses)?;
         }
+        // The inputs written in it its awards read none of, a response
+        // each too, after those (D84 item 8).
+        let read = responses.len();
+        self.plan_written_responses(t, e, &mut responses);
         let awards: Vec<ElemId> = forms.iter().map(|f| f.e).collect();
         let best = credited_awards(&mut wiring, &awards, credited);
-        if !needs_input && let Some(&(_, r)) = responses.first() {
+        if !needs_input
+            && read > 0
+            && let Some(&(_, r)) = responses.first()
+        {
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
         }
@@ -900,6 +908,37 @@ impl<'a> Planning<'a> {
             }
             None => Source::constant(1.0),
         })
+    }
+
+    /// Each response outlining made in answer `e` of template `t` that is
+    /// not planned yet (one for an input written in it that its awards
+    /// read none of, D84 item 8): its input's live value, and the copy a
+    /// submit takes.
+    fn plan_written_responses(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        responses: &mut Vec<((u32, ElemId), ElemId)>,
+    ) {
+        for &(key, r) in self.rd.answer_responses_of(t, e) {
+            if responses.iter().any(|&(k, _)| k == key) {
+                continue;
+            }
+            let input_type = self.rd.owned_row(t, e, key.1).component_type;
+            if input_type.response().is_none() {
+                continue;
+            }
+            let p = self.ar.push_ref(RefPlan {
+                hops: key.0,
+                steps: vec![Step::Elem(key.1)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled("(an input written in this answer)".into()),
+                node: NodeId::NONE,
+            });
+            self.plan_response(t, r, p, input_type);
+            responses.push((key, r));
+        }
     }
 
     /// The `response` outlining made in answer `e` for the input `key`

@@ -71,6 +71,35 @@ impl Document {
             .collect()
     }
 
+    /// The name of each input [`answer_inputs`](Self::answer_inputs)
+    /// gives, in its order, as a field of the answer's responses reaches
+    /// it (D84 items 1 and 6): the names from the answer down to the
+    /// input (`sec1.m`), or its own name for one outside the answer (a
+    /// `forAnswer` input); `None` for an input with no name, which no
+    /// field reaches.
+    pub fn answer_response_names(&self, answer: CompIdx) -> Vec<Option<String>> {
+        self.answer_inputs(answer)
+            .into_iter()
+            .map(|input| {
+                let own = self.name(input)?.to_string();
+                let mut path = vec![own];
+                let mut at = self.parent(input);
+                while let Some(c) = at {
+                    if c == answer {
+                        path.reverse();
+                        return Some(path.join("."));
+                    }
+                    if let Some(n) = self.name(c) {
+                        path.push(n.to_string());
+                    }
+                    at = self.parent(c);
+                }
+                // Outside the answer: its own name.
+                Some(path.swap_remove(0))
+            })
+            .collect()
+    }
+
     /// A section's full number, such as "2.1": its own `number` cell,
     /// after its nearest section ancestor's full number when it includes
     /// its parent's and is no list item (ADR 0054). None for other

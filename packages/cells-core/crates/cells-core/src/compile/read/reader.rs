@@ -144,6 +144,19 @@ impl<'a> SourceReader<'a> {
         self.settled.when_refs.get(&m).copied()
     }
 
+    /// Every `response` outlining made in answer `e` of template `t`, each
+    /// with the input it records.
+    pub(in crate::compile) fn answer_responses_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(InputKey, ElemId)] {
+        self.settled
+            .answer_responses
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
     /// The `response` outlining made in answer `e` of template `t` for
     /// the input `key` names.
     pub(in crate::compile) fn answer_response(

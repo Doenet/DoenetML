@@ -631,3 +631,41 @@ fn an_answers_responses_are_reached_by_name() {
             .contains(&"cells-banned".to_string())
     );
 }
+
+/// A field of an answer's responses is the path to its input from the
+/// answer (`.sec.m`); every input written in an answer that makes
+/// responses is one of them, read by its awards or not (D84 item 8); and
+/// each response's source is named for a host (item 6).
+#[test]
+fn a_field_is_a_path_and_every_written_input_is_a_response() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+             <award><when>$m1 = 1</when></award></answer>
+           <math name="r2">$a.submittedResponses.m2</math>
+           <answer name="b"><mathInput name="mb"/><award>x</award></answer>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "m2", "7");
+    submit(&mut doc, "a");
+    assert_eq!(doc.rendered_text(doc.resolve_path("r2").unwrap()), "7");
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(
+        doc.answer_response_names(a),
+        [Some("m1".to_string()), Some("m2".to_string())]
+    );
+    let b = doc.resolve_path("b").unwrap();
+    assert_eq!(doc.answer_response_names(b), [Some("mb".to_string())]);
+    // A path through a named element outside the answer (a `forAnswer`
+    // input in a section).
+    let doc = load(
+        r#"<section name="s"><mathInput name="m" forAnswer="$a"/></section>
+           <answer name="a"><award><when>$s.m = 1</when></award></answer>
+           <math name="r">$a.currentResponses.s.m</math>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0101"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

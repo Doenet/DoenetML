@@ -27,6 +27,40 @@ impl Outlining<'_> {
             // An answer the planner refuses is boxed then; what is made
             // for it here dies with it.
             let _ = self.add_answer_children_of(t, e);
+            self.add_written_responses(t, e);
+        }
+    }
+
+    /// A response for each input written in answer `e` of template `t`
+    /// that has none yet, where it makes responses (D84 item 8): every
+    /// input written in an answer is one of its responses, reached by its
+    /// name, whether its awards read it or not.
+    fn add_written_responses(&mut self, t: TemplateId, e: ElemId) {
+        // An answer that makes no response reads its input itself, its own
+        // response that input's.
+        if self.rd().answer_responses_of(t, e).is_empty() {
+            return;
+        }
+        let inputs: Vec<ElemId> = self
+            .rd()
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                let el = &self.outlined(t).elems[k.index()];
+                el.node != NodeId::NONE && el.component_type.response().is_some()
+            })
+            .collect();
+        for x in inputs {
+            let key = (0, x);
+            if self.rd().answer_response(t, e, key).is_some() {
+                continue;
+            }
+            let r = self.add_response(t, e);
+            self.settled
+                .answer_responses
+                .entry((t, e))
+                .or_default()
+                .push((key, r));
         }
     }
 
