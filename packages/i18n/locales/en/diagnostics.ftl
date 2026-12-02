@@ -2824,15 +2824,18 @@ answer-responses-of-several-types = An `<answer>` reads a response from this `<c
 # `noReferent` when the path names nothing, `ambiguous` when it names more
 # than one component (`m` where `sec1.m` and `sec2.m` are both responses),
 # `notResponse` when what it names isn't one of the answer's responses (also
-# a property of a source, `mi.value`, and an entry of a response that holds
-# no list, `ci[2]`), and `index` when the path has an index ($index, as
-# written) that is no position (`ci[0]`, `ci[1.5]`). $suggestion is, for
-# `ambiguous`, the reference with a path that reaches one of them
-# (`$a.submittedResponses.sec1.m`).
+# a property of a source, `mi.value`), `entry` when it reads an entry ($index)
+# of a response whose source ($source, the path without the index) holds one
+# value, no list (`ci[2]` of a `<choiceInput>` selecting one), and `index`
+# when the path has an index ($index, as written) that is no position
+# (`ci[0]`, `ci[1.5]`). $suggestion is, for `ambiguous`, the reference with a
+# path that reaches one of them (`$a.submittedResponses.sec1.m`), and for
+# `entry` the reference to the whole response (`$a.submittedResponses.ci`).
 # References, names and tags stay in English.
 answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason ->
         [ambiguous] more than one component is named `{ $field }`, so `{ $field }` doesn't say which response it is. Write the path that reaches the one you mean, such as `{ $suggestion }`.
         [index] `[{ $index }]` is no position: an index counts from 1, so it is a whole number, 1 or more.
+        [entry] `{ $source }` is a response holding one value, not a list, so it has no entry `[{ $index }]`. Write `{ $suggestion }` for its value.
         [notResponse] `{ $field }` isn't one of the answer's responses. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
        *[noReferent] nothing named `{ $field }` is reached from the answer. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
     }

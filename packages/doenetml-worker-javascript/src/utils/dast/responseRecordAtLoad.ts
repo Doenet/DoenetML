@@ -505,7 +505,9 @@ export function responseRecordAtLoad({
         };
 
         const report = (
-            reason: "noReferent" | "ambiguous" | "notResponse" | "index",
+            reason:
+                "noReferent" | "ambiguous" | "notResponse" | "index" | "entry",
+            entryOf?: { source: string; entry: number },
         ) =>
             makeError(
                 copy,
@@ -517,8 +519,13 @@ export function responseRecordAtLoad({
                         reference: reference(),
                         field: fieldAsWritten,
                         record,
-                        suggestion: `$${answerName}.${record}.${disambiguated()}`,
-                        index: noPosition ?? "",
+                        suggestion: entryOf
+                            ? `$${answerName}.${record}.${entryOf.source}`
+                            : `$${answerName}.${record}.${disambiguated()}`,
+                        index: entryOf
+                            ? String(entryOf.entry)
+                            : (noPosition ?? ""),
+                        source: entryOf?.source ?? "",
                     },
                     position: copy.position,
                     sourceDoc: copy.sourceDoc,
@@ -650,7 +657,11 @@ export function responseRecordAtLoad({
                 componentInfoObjects.allComponentClasses[type]
                     ?.listEntryComponentType;
             if (entryType === undefined) {
-                report("notResponse");
+                // a response holding one value, which has no entries
+                report("entry", {
+                    source: fieldAsWritten.replace(/\[[^\]]*\]$/, ""),
+                    entry,
+                });
                 continue;
             }
             type = entryType;

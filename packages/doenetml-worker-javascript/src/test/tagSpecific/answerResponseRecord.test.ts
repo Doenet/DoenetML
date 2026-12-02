@@ -128,12 +128,12 @@ describe("An answer's responses are a record reached by name (D84) @group4", () 
 <p>$a.currentResponses.ci[2]</p>
 `,
         });
-        // a property of a source, and an entry of a response that holds no
-        // list (a choiceInput selecting one), are no response either
+        // a property of a source is no response either, and a response
+        // that holds no list (a choiceInput selecting one) has no entry
         expect(errors(core)).eqls([
             "doenet-e0101: `$a.currentResponses.other` names nothing: `other` isn't one of the answer's responses. A field of `currentResponses` is the name of an input, or of another component, whose value the answer records.",
             "doenet-e0101: `$a.currentResponses.mi.value` names nothing: `mi.value` isn't one of the answer's responses. A field of `currentResponses` is the name of an input, or of another component, whose value the answer records.",
-            "doenet-e0101: `$a.currentResponses.ci[2]` names nothing: `ci[2]` isn't one of the answer's responses. A field of `currentResponses` is the name of an input, or of another component, whose value the answer records.",
+            "doenet-e0101: `$a.currentResponses.ci[2]` names nothing: `ci` is a response holding one value, not a list, so it has no entry `[2]`. Write `$a.currentResponses.ci` for its value.",
         ]);
     });
 
@@ -650,6 +650,88 @@ describe("An answer's responses are a record reached by name (D84) @group4", () 
             expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq(text);
             expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq(text);
             expect(await textOf(core, resolvePathToNodeIdx, "p3")).eq(text);
+        }
+    });
+
+    it("a list input of one entry, read whole, is a list of one where the responses' types aren't decided, and its first entry is the entry", async () => {
+        // the text a repeat makes leaves the responses' types undecided at
+        // load, so only the reference that read the list tells `$mi` from
+        // `$mi[1]`
+        for (const [reference, response, field] of [
+            ["$mi", [3], "3"],
+            ["$mi[1]", 3, ""],
+        ] as const) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<text name="t">a b</text>
+<mathInput name="mi" list prefill="3"/>
+<answer name="a">
+  <considerAsResponses>${reference} <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses>
+  <award><when>true</when></award>
+</answer>
+<p name="p1">$a.currentResponses.mi</p>
+<p name="p2">$a.submittedResponses.mi</p>
+`,
+            });
+            expect(errors(core)).eqls([]);
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const tree = (value: any) =>
+                Array.isArray(value)
+                    ? value.map((entry) => entry.tree)
+                    : (value.tree ?? value);
+            const answer =
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues;
+            expect(answer.currentResponses.map(tree)).eqls([response, "a b"]);
+            expect(answer.submittedResponses.map(tree)).eqls([response, "a b"]);
+            expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq(field);
+            expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq(field);
+        }
+    });
+
+    it("a choiceInput recorded through considerAsResponses is its value when selecting one and a list when selecting several", async () => {
+        // with and without the responses' types decided at load
+        for (const repeat of [
+            "",
+            `<repeat for="$t" valueName="v" type="text">$v</repeat>`,
+        ]) {
+            for (const [multiple, response] of [
+                ["", "p"],
+                ["selectMultiple", ["p"]],
+            ] as const) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+<text name="t">a b</text>
+<choiceInput name="ci" ${multiple}><choice>p</choice><choice>q</choice></choiceInput>
+<answer name="a">
+  <considerAsResponses>$ci ${repeat}</considerAsResponses>
+  <award><when>true</when></award>
+</answer>
+<p name="p1">$a.currentResponses.ci</p>
+`,
+                });
+                expect(errors(core)).eqls([]);
+                await updateSelectedIndices({
+                    componentIdx: await resolvePathToNodeIdx("ci"),
+                    selectedIndices: [1],
+                    core,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                        .currentResponses,
+                ).eqls(repeat ? [response, "a b"] : [response]);
+                expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("p");
+            }
         }
     });
 

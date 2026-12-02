@@ -186,10 +186,6 @@ function responsesOfComponents(
     const sources = [];
     // the responses that are missing (D37), by place
     const missingAt = [];
-    // the responses read by a value reference to the first entry of a list
-    // and no other, by place: the only entry of a list it read whole (`$mi`
-    // of a `<mathInput list>` holding one), or an entry it indexed (`$mi[1]`)
-    const firstEntryAt = [];
     const inherits = (componentType, baseComponentType) =>
         componentType !== undefined &&
         componentInfoObjects.isInheritedComponentType({
@@ -227,16 +223,30 @@ function responsesOfComponents(
                     ind++;
                     entries.push(components[ind].stateValues.valueAsResponse);
                 }
-                if (entries.length > 1) {
-                    values.push(entries);
+                if (
+                    entries.length === 1 &&
+                    referent.entryOfWholeArray &&
+                    referent.wholeArrayHoldsOneValue
+                ) {
+                    // the one value of its referent, read whole (`$ci` of
+                    // a `<choiceInput>` selecting one)
+                    if (stateValues.valueMissing) {
+                        missingAt.push(values.length);
+                    }
+                    values.push(stateValues.valueAsResponse);
                     sources.push(referent.componentIdx);
                     continue;
                 }
-                if (!stateValues.valueMissing) {
-                    firstEntryAt.push({
-                        place: values.length,
-                        source: referent.componentIdx,
-                    });
+                if (
+                    entries.length > 1 ||
+                    (referent.entryOfWholeArray && !stateValues.valueMissing)
+                ) {
+                    // A list of one entry, read whole (`$mi` of a
+                    // `<mathInput list>` holding one, not `$mi[1]`), is a
+                    // list of that one, not the entry.
+                    values.push(entries);
+                    sources.push(referent.componentIdx);
+                    continue;
                 }
             }
             if (stateValues.valueMissing) {
@@ -314,17 +324,6 @@ function responsesOfComponents(
     if (types) {
         for (const ind of missingAt) {
             values[ind] = missingValueOfType(types[ind], componentInfoObjects);
-        }
-        // A list of one entry, read whole, is a list of that one (its type
-        // a list's, as the DoenetML gives it), not the entry.
-        for (const { place, source } of firstEntryAt) {
-            if (
-                componentInfoObjects.allComponentClasses[types[place]]
-                    ?.listEntryComponentType !== undefined
-            ) {
-                values[place] = [values[place]];
-                sources[place] = source;
-            }
         }
     }
     return { values, sources };

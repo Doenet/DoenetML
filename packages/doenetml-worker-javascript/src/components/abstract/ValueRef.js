@@ -1021,6 +1021,30 @@ const REFERENT_ACTIONS = {
 };
 
 /**
+ * The definition of `responseMadeBy`, made on demand: the index of the
+ * composite (a `_copy`) that made this reference, or `null` for one written
+ * in the document. The value references one reference made for each entry of
+ * a list (`$mi` of a `<mathInput list>`) share it, so an `<answer>` records
+ * them as one response holding the list (D84); those a `<repeat>` makes in
+ * its iterations (`$mi[$v]`), written at one place, don't.
+ */
+function responseMadeByDefinition() {
+    return {
+        returnDependencies: () => ({
+            sourceComposite: {
+                dependencyType: "sourceCompositeIdentity",
+            },
+        }),
+        definition: ({ dependencyValues }) => ({
+            setValue: {
+                responseMadeBy:
+                    dependencyValues.sourceComposite?.componentIdx ?? null,
+            },
+        }),
+    };
+}
+
+/**
  * The definition of `valueAsResponse`, made on demand: the value an
  * `<answer>` records when it records this reference as a response
  * (`currentResponses` in `Answer.js`), in an award or as a child of a
@@ -1048,30 +1072,6 @@ const REFERENT_ACTIONS = {
  * the selected choice is withheld). Submitting an answer fails on a
  * response of `null` or `undefined`.
  */
-/**
- * The definition of `responseMadeBy`, made on demand: the index of the
- * composite (a `_copy`) that made this reference, or `null` for one written
- * in the document. The value references one reference made for each entry of
- * a list (`$mi` of a `<mathInput list>`) share it, so an `<answer>` records
- * them as one response holding the list (D84); those a `<repeat>` makes in
- * its iterations (`$mi[$v]`), written at one place, don't.
- */
-function responseMadeByDefinition() {
-    return {
-        returnDependencies: () => ({
-            sourceComposite: {
-                dependencyType: "sourceCompositeIdentity",
-            },
-        }),
-        definition: ({ dependencyValues }) => ({
-            setValue: {
-                responseMadeBy:
-                    dependencyValues.sourceComposite?.componentIdx ?? null,
-            },
-        }),
-    };
-}
-
 function valueAsResponseDefinition(referencedComponentType, fixedReferent) {
     const definition = {
         returnDependencies({ stateValues = {} }) {

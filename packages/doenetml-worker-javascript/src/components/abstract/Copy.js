@@ -5173,6 +5173,16 @@ export async function replacementFromProp({
                                 componentIdx: nComponents++,
                                 stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
                                 responseMarks,
+                                // one reference for each entry of the whole
+                                // array (`$mi`), not one for the entry
+                                // written (`$mi[1]`)
+                                entryOfWholeArray: stateVarObj.isArray,
+                                wholeArrayHoldsOneValue:
+                                    stateVarObj.isArray &&
+                                    (await holdsOneValue(
+                                        target,
+                                        componentInfoObjects,
+                                    )),
                             }),
                         );
                     } else if (link) {
@@ -8629,6 +8639,22 @@ function missingInPlaceOfReplacements({
         ],
         nComponents,
     };
+}
+
+/**
+ * Whether the array `target` gives as its value holds its one value, not a
+ * list of them: a `<choiceInput>` selecting one, whose `selectedValues`
+ * has its selected value as its only entry. An `<answer>` records it as
+ * that value, where it records a `<choiceInput selectMultiple>` as the list
+ * (D84 item 1).
+ */
+async function holdsOneValue(target, componentInfoObjects) {
+    return (
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: target.componentType,
+            baseComponentType: "choiceInput",
+        }) && !(await target.stateValues.selectMultiple)
+    );
 }
 
 /**
