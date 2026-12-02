@@ -125,11 +125,17 @@ children and attributes:
 
 See [inherited-attributes.md](inherited-attributes.md), CTX-1 to CTX-3.
 
-**Proposed** (#2693, for a decision): `fixed` refuses changes to a component's values, not to
+**Decided** (December 2026, #2693): `fixed` refuses changes to a component's values, not to
 which children a container holds, so `addChildren`/`deleteChildren` (only ever the author's own
-`<callAction>`) work on a fixed `<graph>` or section; the added children inherit `fixed`. Today
-the internal `<_dynamicChildren>` inherits `fixed` and the action does nothing, silently, against
-ACT-2a's "never silent".
+`<callAction>`) work on a fixed `<graph>` or section, and on one inside a fixed container; the
+added children inherit `fixed`, so the reader still can't change them. Today the internal
+`<_dynamicChildren>` inherits `fixed` and the action does nothing, silently, against ACT-2a's
+"never silent".
+
+**Children added get the checks written ones get** (decided December 2026, #2701 item 2;
+DIAG-1): a child the target doesn't take (a `<p>` in a `<tabular>`) is `w0107`, as if written
+there, reported at the `<callAction>`'s child. Where the target is known at load, the check is
+made at load (DIAG-7: an error only at load); otherwise when the action runs, as a warning.
 
 ---
 
