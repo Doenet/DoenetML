@@ -78,6 +78,34 @@ export default class ConstrainToAngles extends ConstraintComponent {
 
         const componentType = this.componentType;
 
+        // For each `<mathList>` child, each entry's piece of text as
+        // written, or `null` for an entry that is not a piece of text (a
+        // reference). A copy takes its source's, as its `<mathList>`'s
+        // entries are copies, not pieces, so it names what was dropped as
+        // its source does and the warning is reported once.
+        stateVariableDefinitions.angleTexts = {
+            shadowVariable: true,
+            returnDependencies: () => ({
+                angleListChildren: {
+                    dependencyType: "child",
+                    childGroups: ["angleLists"],
+                    variableNames: ["entryStructure", "textPieces"],
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    angleTexts: dependencyValues.angleListChildren.map(
+                        ({ stateValues: { entryStructure, textPieces } }) =>
+                            entryStructure.map(({ pieceInd }) =>
+                                pieceInd === undefined
+                                    ? null
+                                    : (textPieces[pieceInd] ?? null),
+                            ),
+                    ),
+                },
+            }),
+        };
+
         stateVariableDefinitions.angles = {
             returnDependencies: () => ({
                 angleChildren: {
@@ -88,7 +116,11 @@ export default class ConstrainToAngles extends ConstraintComponent {
                 angleListChildren: {
                     dependencyType: "child",
                     childGroups: ["angleLists"],
-                    variableNames: ["maths", "entryStructure", "textPieces"],
+                    variableNames: ["maths"],
+                },
+                angleTexts: {
+                    dependencyType: "stateVariable",
+                    variableName: "angleTexts",
                 },
             }),
             definition({ dependencyValues }) {
@@ -131,19 +163,16 @@ export default class ConstrainToAngles extends ConstraintComponent {
                 // list given as a child, each one angle, or one per entry
                 // for a math that is a list (`$a` of `<math
                 // name="a">0, pi/2</math>`)
-                for (let child of dependencyValues.angleListChildren) {
-                    const { maths, entryStructure, textPieces } =
-                        child.stateValues;
-                    maths.forEach((value, ind) => {
-                        const pieceInd = entryStructure?.[ind]?.pieceInd;
-                        addAnglesOf(value, {
-                            text:
-                                pieceInd === undefined
-                                    ? undefined
-                                    : textPieces?.[pieceInd],
+                dependencyValues.angleListChildren.forEach(
+                    (child, childInd) => {
+                        const texts = dependencyValues.angleTexts[childInd];
+                        child.stateValues.maths.forEach((value, ind) => {
+                            addAnglesOf(value, {
+                                text: texts?.[ind] ?? undefined,
+                            });
                         });
-                    });
-                }
+                    },
+                );
                 for (let child of dependencyValues.angleChildren) {
                     addAnglesOf(child.stateValues.value);
                 }
