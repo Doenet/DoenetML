@@ -32,7 +32,6 @@ import { unwrapSource } from "./convertNormalizedDast";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { hasCommaOutsideBrackets as commaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT as LIST_INPUT_TYPE } from "./listInputsAtLoad";
-import { documentReferents } from "./valueReferences";
 
 /**
  * Whether `content`, the children of a math as written, has a comma outside
@@ -386,8 +385,13 @@ export function mathCommasAtLoad({
             { component: SerializedComponent; attribute?: string } | undefined,
     ) {
         // `newValue` for a `<mathInput list>` target is a list, as typed
-        // into it (D85 item 5): `<updateValue target="$mi" newValue="1, 2">`
-        // sets two items (`markListInputTargets`)
+        // into it (D85 item 5, D81 item 3): `<updateValue target="$mi"
+        // newValue="1, 2">` sets two items. The target is resolved, through
+        // wrappers and paths (COLL-3), where its type is decided
+        // (`updateValueTypesAtLoad.ts`), which marks it. Any other target
+        // decides how `newValue` is read (D54): a list target's is built as
+        // a list there, not a math; a math target's (`$P.xs` too, one
+        // tuple) is one math, and a top-level comma in it is the error.
         if (
             attributeName === "newValue" &&
             owner?.doenetAttributes?.newValueKeepsCommas
@@ -710,68 +714,6 @@ export function mathCommasAtLoad({
                     : "list",
             },
         });
-    }
-
-    /**
-     * Mark each `<updateValue>` whose target is a `<mathInput list>`
-     * (`$mi`, read from the DoenetML, TYPE-1): its `newValue` is what is
-     * typed into the input (D85 item 5), a list whose commas separate items
-     * (D81 item 3), so it is not judged. Any other target decides how
-     * `newValue` is read (D54): a list target's (`<mathList>`, `<list>`, …)
-     * is built at load as a list of its entry type (D85 item 1,
-     * `updateValueTypesAtLoad.ts`), a list, not a math, so not judged
-     * either; a math target's (`$P.xs` too, one tuple) is one math, and a
-     * top-level comma in it is the error.
-     *
-     * Its own mark (`newValueKeepsCommas`), not `newValueIsList`, which
-     * says `newValue` was built as a list.
-     */
-    function markListInputTargets() {
-        const updates = allComponents(serializedComponents).filter(
-            (component) => component.componentType === "updateValue",
-        );
-        if (updates.length === 0) {
-            return;
-        }
-        const referents = documentReferents({
-            serializedComponents,
-            componentInfoObjects,
-            typeRepeatValues: true,
-        });
-        const allClasses = componentInfoObjects.allComponentClasses as Record<
-            string,
-            any
-        >;
-        for (const update of updates) {
-            const references: SerializedComponent[] =
-                (update.attributes?.target as any)?.references ?? [];
-            if (references.length !== 1) {
-                continue;
-            }
-            const ref: any = references[0].extending
-                ? unwrapSource(references[0].extending as any)
-                : undefined;
-            if (
-                !ref ||
-                ref.nodeIdx < 0 ||
-                (ref.unresolvedPath ?? []).length > 0
-            ) {
-                continue;
-            }
-            const referentType = referents.referentType(ref.nodeIdx);
-            if (
-                referentType !== undefined &&
-                allClasses[referentType]?.valueListEntryType !== undefined
-            ) {
-                update.doenetAttributes = {
-                    ...update.doenetAttributes,
-                    newValueKeepsCommas: true,
-                };
-            }
-        }
-    }
-    if (!afterSugar) {
-        markListInputTargets();
     }
 
     for (const component of serializedComponents) {
