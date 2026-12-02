@@ -472,6 +472,8 @@ impl ComponentType {
             Document
             | Graph
             | P
+            // A list of components is content holding them (D46 part 2).
+            | ItemList
             | ShortDescription
             | Error
             | Hint

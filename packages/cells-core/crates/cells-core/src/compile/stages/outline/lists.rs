@@ -147,10 +147,11 @@ impl Outlining<'_> {
         };
         let mut items = Vec::new();
         for c in &el.children {
-            if let Child::Elem(c) = c
-                && let Some(x) = rd.elem_author_type(t, *c).and_then(entry)
-            {
-                items.push(x);
+            if let Child::Elem(c) = c {
+                // A composite of several is one item, of its own tag (a
+                // group kept whole, D46 part 2).
+                let own = rd.outlined(t).elems[c.index()].component_type;
+                items.push(rd.elem_author_type(t, *c).and_then(entry).unwrap_or(own));
             }
         }
         for &p in refs {

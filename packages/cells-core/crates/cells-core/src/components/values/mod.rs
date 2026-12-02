@@ -21,6 +21,7 @@ pub(crate) mod formatted;
 pub(crate) mod function_operators;
 pub(crate) mod interval;
 pub(crate) mod interval_list;
+pub(crate) mod item_list;
 pub(crate) mod list;
 pub mod math;
 pub(crate) mod piecewise_function;

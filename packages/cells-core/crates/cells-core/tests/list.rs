@@ -127,3 +127,64 @@ fn a_tuple_list_is_a_math_list() {
     );
     assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
 }
+
+/// A `<list>` of objects or content is a list of those components (D46
+/// part 2, the list plan, step 4): shown as its items, counted by
+/// `numItems`, and `$l[k]` its `k`-th item; a group of several is one
+/// item, kept whole; content beside a value is `doenet-e0076`.
+#[test]
+fn a_list_of_components_holds_them_as_items() {
+    let doc = load(
+        r#"<graph><list name="l"><line through="(0,0) (1,1)"/><line through="(0,1) (1,3)"/></list></graph>
+           <number name="s">$l[2].slope</number><number name="n">$l.numItems</number>
+           <div name="d"><list name="c"><group><p>a</p><p>b</p></group><p>c</p></list></div>
+           <number name="m">$c.numItems</number>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "s", "value"), 2.0);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    assert_eq!(text(&doc, "d"), "abc");
+    assert_eq!(v(&doc, "m", "value"), 2.0);
+    // A group kept whole is one item, so there is no third.
+    assert!(
+        codes(r#"<list name="l"><group><p>a</p><p>b</p></group><p>c</p></list><p>$l[3]</p>"#)
+            .contains(&"cells-no-entry".to_string())
+    );
+    assert!(
+        codes(r#"<list name="l"><p>a</p><math>b</math></list>"#)
+            .contains(&"doenet-e0076".to_string())
+    );
+}
+
+/// A list target is set as a whole (D85): `newValue` read as a list, each
+/// entry written through its own inverse when the counts agree (to what
+/// an entry reads, too), none when they don't; one entry is one target.
+#[test]
+fn an_update_value_sets_a_list_as_a_whole() {
+    let mut doc = load(
+        r#"<number name="a">1</number>
+           <p name="p"><list name="l" type="number">$a 2 3</list></p>
+           <p name="q"><list name="m">x, y</list></p>
+           <list name="src">u+1 v</list>
+           <updateValue name="u1" target="$l" newValue="4 5 6"/>
+           <updateValue name="u2" target="$l" newValue="7 8"/>
+           <updateValue name="u3" target="$m" newValue="$src"/>
+           <updateValue name="u4" target="$l[2]" newValue="9"/>"#,
+    )
+    .unwrap();
+    let press = |doc: &mut cells_core::Document, n: &str| {
+        let u = doc.resolve_path(n).unwrap();
+        doc.trigger(u)
+    };
+    press(&mut doc, "u1");
+    assert_eq!(text(&doc, "p"), "4, 5, 6");
+    assert_eq!(v(&doc, "a", "value"), 4.0);
+    // Another count: the entries come from elsewhere, so nothing changes.
+    assert!(!press(&mut doc, "u2").dropped.is_empty());
+    assert_eq!(text(&doc, "p"), "4, 5, 6");
+    press(&mut doc, "u3");
+    assert_eq!(text(&doc, "q"), "u + 1, v");
+    press(&mut doc, "u4");
+    assert_eq!(text(&doc, "p"), "4, 9, 6");
+    assert_eq!(reference::check(&doc), None);
+}

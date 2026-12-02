@@ -52,7 +52,7 @@
 //!
 //! A renderer reads a document through its [`ComponentTable`]: each
 //! component's type, name, children and the cell of each prop.
-//! `ARCHITECTURE.md` has the full map and `CONTEXT.md` the vocabulary.
+//! `ARCHITECTURE.md` has the full map and `GLOSSARY.md` the vocabulary.
 //!
 //! New here? Start at [`_guide`].
 //!

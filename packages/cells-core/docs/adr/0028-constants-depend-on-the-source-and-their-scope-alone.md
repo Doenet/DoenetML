@@ -25,7 +25,7 @@ word *fixed* is kept for the DoenetML attribute, whose effect is a
 
 ### What "fixed" means today
 
-A cell is essential, fixed or derived (`CONTEXT.md`). The fixed cells are
+A cell is essential, fixed or derived (`GLOSSARY.md`). The fixed cells are
 whatever is neither: an author's value no student can write (ADR 0018),
 an operator's constant (`Builder::const_slot`), a written expression's
 math handle, an iteration's index, a `<selectFromSequence>` pick, a
@@ -312,7 +312,7 @@ holds is *held*.
   every constant of a (scope, template slot) has the same value in every
   build that stamps it; `tests/constants.rs` checks that the pool keeps its
   cells across rebuilds.
-- `CONTEXT.md` merges *Fixed cell* and *Constant* into *Constant* (with
+- `GLOSSARY.md` merges *Fixed cell* and *Constant* into *Constant* (with
   *document constant* and *scope constant*), adds *Given value*, *Counted
   value*, *Constant pool* and *Fold*, and uses *held* where it said a
   `fixed` element. `ARCHITECTURE.md`'s idea, emit, the session, "A
@@ -348,7 +348,7 @@ after each.
    become range checks after the pool. Measured with `perf-diff.sh` and
    `cells-bench` against the commit before phase 1. *Done
    2026-11-01*; see below.
-7. **Docs.** `CONTEXT.md` and `ARCHITECTURE.md` as above; this ADR's
+7. **Docs.** `GLOSSARY.md` and `ARCHITECTURE.md` as above; this ADR's
    status. *Done 2026-11-01*.
 
 Settled while implementing phase 1:
@@ -404,7 +404,7 @@ Settled while implementing phase 3:
   and where it names the attribute or a held element. *Fixed at load*,
   meaning decided once, became *settled at load*.
 - The earlier ADRs keep their words: they record what was decided when.
-  `CONTEXT.md` and `ARCHITECTURE.md` use the new vocabulary; *Constant*
+  `GLOSSARY.md` and `ARCHITECTURE.md` use the new vocabulary; *Constant*
   now holds what *Fixed cell* and the old *Constant* entry did, beside
   *Given value* and *Counted value*.
 - The spec cost snapshots name their count of constants `constant`, not

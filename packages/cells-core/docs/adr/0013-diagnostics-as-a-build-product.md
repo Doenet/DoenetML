@@ -264,7 +264,7 @@ All in `packages/cells-core`, under `cargo test`:
 - A document with k faulty elements compiles k + 1 times at load. Errors
   are rare and compile is milliseconds; a document that compiles clean
   pays nothing.
-- `CONTEXT.md`: a diagnostic is a function of the document text alone,
+- `GLOSSARY.md`: a diagnostic is a function of the document text alone,
   computed by `diagnose` from the exhaustive build; a tick never produces
   one.
 

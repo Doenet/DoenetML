@@ -19,7 +19,7 @@ requests on cells.
 
 ## Context
 
-`CONTEXT.md` defines an essential cell as "part of the minimum independent
+`GLOSSARY.md` defines an essential cell as "part of the minimum independent
 data needed to recreate the document state" and "the only cells a write can
 ultimately land on". The second holds. The first does not: a cell's class
 is chosen by where its value comes from, not by whether anything can
@@ -206,7 +206,7 @@ cell is an input's.
 
 ## Consequences
 
-- `CONTEXT.md`'s *essential cell* becomes what it already claims to be:
+- `GLOSSARY.md`'s *essential cell* becomes what it already claims to be:
   the state a student can change, and the only cells a write lands on.
 - On `sir.doenet`, 10 essential cells instead of 622; a rebuild
   carries, and a save scans, only those.
@@ -380,7 +380,7 @@ snapshots only.
    which a cell a student wrote is fixed (the input's written cells
    change, so the edit is not called safe), and the rest of the file
    unchanged and green.
-7. **Docs.** `CONTEXT.md`'s *essential cell*, *fixed cell*, *request*
+7. **Docs.** `GLOSSARY.md`'s *essential cell*, *fixed cell*, *request*
    and *tick*; `ARCHITECTURE.md`'s idea, emit, "A user drags a point"
    (the refusal) and "An answer is submitted" (an action, not a
    request), "Add an operator" (declare the writes), and "Add a
