@@ -399,8 +399,6 @@ describe("List awards @group2", async () => {
             "<answer><selectFromSequence numToSelect='2' to='5'/></answer>",
             "<answer>f(1,2), 3</answer>",
             "<answer>((1,2),3), 4</answer>",
-            "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
-            "<answer><award><math format='latex'>\\left(1,2\\right), 3</math></award></answer>",
             "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
         ]) {
             const { stateVariables, answers, inputOf } = await load(doenetML);
@@ -455,16 +453,20 @@ describe("List awards @group2", async () => {
         expect(cycle.codes()).toContain("doenet-e0005");
     });
 
-    // A math is one value (D81 item 1), so a `<math>` written with a comma
-    // outside brackets is `doenet-e0098`, a blank in an award (#2709 item
-    // 1). The answer reading it, directly or through a reference, a copy or
-    // a chooser, is still a list answer: the reader gets the input that
-    // takes what the author meant, and the blank gives no credit.
-    it("a math with a comma in an award, or one it reads, is doenet-e0098, and the answer still gets a list input", async () => {
+    // A `<math>` is one value (D55, D81 item 1, TYPE-1), so a `<math>`
+    // written with a comma outside brackets is `doenet-e0098`, a blank in an
+    // award (#2709 item 1), not a list: the answer reading it, directly or
+    // through a reference, a copy or a chooser, gets a plain `<mathInput>`,
+    // and no credit until the author writes the `<list>` the error suggests.
+    it("a math with a comma in an award, or one it reads, is doenet-e0098, and the answer gets a plain input", async () => {
         for (const doenetML of [
             "<answer><award><math>1,2</math></award></answer>",
             "<answer><award><math unordered>1,2</math></award></answer>",
             "<answer><award><math unordered>x=1, y=2</math></award></answer>",
+            "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
+            "<answer><award><math format='latex'>\\left(1,2\\right), 3</math></award></answer>",
+            "<setup><math name='m'>1, 2</math></setup><answer><award>$m</award></answer>",
+            "<setup><math name='m'>1, 2</math></setup><answer><award><math copy='$m'/></award></answer>",
             "<select name='s'><option><math>1, 2</math></option></select><answer><award>$s</award></answer>",
             "<group name='g'><math>1, 2</math></group><group copy='$g' name='c'/><answer>$c</answer>",
         ]) {
@@ -474,15 +476,15 @@ describe("List awards @group2", async () => {
             expect(
                 stateVariables[inputOf(answers[0])]?.componentType,
                 doenetML,
-            ).eq("_mathListInput");
-            expect((await enter("1,2", 0)).creditAchieved, doenetML).eq(0);
+            ).eq("mathInput");
+            expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
         }
     });
 
     // A `<math>` written in the document is shown as the error, and a
-    // reference to it is missing (DIAG-5): such an answer has nothing to
-    // compare, so it needs no input.
-    it("a reference to a math in error is missing: no credit, and a bare reference needs no input", async () => {
+    // reference to it is missing (DIAG-5): no credit. The answer reads a
+    // math, so it gets a plain `<mathInput>`, also for a bare reference.
+    it("a reference to a math in error is missing: no credit, and a plain input", async () => {
         for (const doenetML of [
             "<math name='m'>1,2</math><answer>$m</answer>",
             "<math name='m'>1, 2</math><select name='s'><option>$m</option><option>$m</option></select><answer>$s</answer>",
@@ -494,21 +496,12 @@ describe("List awards @group2", async () => {
             const { stateVariables, answers, inputOf, codes, enter } =
                 await load(doenetML);
             expect(codes(), doenetML).eqls(["doenet-e0098"]);
-            const input = inputOf(answers[0]);
-            if (input === undefined) {
-                continue;
-            }
-            // a copy of it, which the answer reads as a list
-            expect(stateVariables[input].componentType, doenetML).eq(
-                "_mathListInput",
-            );
-            expect((await enter("1,2", 0)).creditAchieved, doenetML).eq(0);
+            expect(
+                stateVariables[inputOf(answers[0])]?.componentType,
+                doenetML,
+            ).eq("mathInput");
+            expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
         }
-        // the bare reference
-        const { answers, inputOf } = await load(
-            "<math name='m'>1,2</math><answer>$m</answer>",
-        );
-        expect(inputOf(answers[0])).eq(undefined);
     });
 
     it("an answer copy of a list answer adds a list input too", async () => {

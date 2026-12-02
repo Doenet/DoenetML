@@ -14,6 +14,8 @@ and displays the result as text.
 The default precision for display is either: (1) rounded to three significant digits or (2) rounded 
 two decimal places, whichever has more digits.
 
+A `<number>{:dn}` is one number, so a comma outside brackets in one, such as `<number>1, 2</number>{:dn}`, is an error. Several numbers are a [`<list>{:dn}`](list.mdx), written in place of the `<number>{:dn}`: `<list>1, 2</list>{:dn}`, or `<list type="number">1, 2</list>{:dn}` for a list of numbers. Write a number without a thousands separator: `<number>1000</number>{:dn}`, not `<number>1,000</number>{:dn}`.
+
 <AttrPropDisplay name='number'/>
 
 ## Examples

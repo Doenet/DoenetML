@@ -1354,15 +1354,25 @@ list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $pie
 #   each `<math>` is one entry, so the items belong in the list itself, whose
 #   text is split at its commas;
 # - `math`: a `<math>` anywhere else; several values are a `<list>`;
+# - `number`: what is written in a `<number>` or `<integer>` ($component),
+#   one number; several numbers are a `<list>` written in its place (a
+#   `<number>` can't hold a list), with `type="number"` for a list of
+#   numbers. When $thousands is `yes`, the content may be one number written
+#   with a thousands separator (`1,000`), and $plain is it without the
+#   commas (`1000`);
 # - `attribute`: the attribute $attribute of the tag $component, which holds
 #   one math; $fix is `listInput` (a `prefill` of a `<mathInput>`: a
 #   `<mathInput list>` takes a list), `and` (`assumptions`: several are
-#   joined with `and`) or `brackets` (one value such as a tuple);
+#   joined with `and`; $joined is the assumptions written, joined with
+#   `and`, when $hasItems is `yes`) or `brackets` (one value such as a tuple,
+#   also the `coords` of a `<point>`);
 # - `content`: what is written in the tag $component, which holds one value;
-#   $fix is `listInput` (a `<mathInput>`) or `list`.
+#   $fix is `listInput` (a `<mathInput>`), `brackets` (an object: a
+#   `<point>`, `<vector>` or `<interval>`, whose coordinates or endpoints go
+#   in brackets) or `list`.
 # $items is the math's content as written (`1, 2`, `$a, 2`), given when
-# $hasItems is `yes`. The tags, attributes and $items are DoenetML, which
-# stays in English.
+# $hasItems is `yes`. The tags, attributes, $items, $plain and $joined are
+# DoenetML, which stays in English.
 list-math-child-with-commas = { $where ->
         [list] A `<math>` is one value, and each `<math>` in a `<{ $component }>` is one entry, so it can't hold several values separated by commas. Write the items in the `<{ $component }>` itself{ $hasItems ->
             [yes] , as `<{ $component }>{ $items }</{ $component }>`
@@ -1373,7 +1383,10 @@ list-math-child-with-commas = { $where ->
            *[other] {""}
         }. { $fix ->
             [listInput] For an input that takes a list, write `<{ $component } list>`.
-            [and] To give several, join them with `and`, as `x > 0 and y > 0`.
+            [and] To give several, join them with `and`{ $hasItems ->
+                [yes] , as `{ $attribute }="{ $joined }"`
+               *[other] , as `x > 0 and y > 0`
+            }.
            *[other] Write one value, or put a tuple in brackets, as `(1, 2)`.
         }
         [content] A `<{ $component }>` holds one value, so what is written in it can't be several values separated by commas{ $hasItems ->
@@ -1381,10 +1394,21 @@ list-math-child-with-commas = { $where ->
            *[other] {""}
         }. { $fix ->
             [listInput] For an input that takes a list, write `<{ $component } list>`.
+            [brackets] Write one value, or put a tuple in brackets, as `(1, 2)`.
            *[other] For several values, write a `<list>`{ $hasItems ->
                 [yes] , as `<list>{ $items }</list>`
                *[other] {""}
             }; for one value such as a tuple, put it in brackets.
+        }
+        [number] A `<{ $component }>` is one number, so it can't hold several values separated by commas{ $hasItems ->
+            [yes] {" "}(`{ $items }`)
+           *[other] {""}
+        }. { $thousands ->
+            [yes] For the number { $plain }, write it without the comma, as `<{ $component }>{ $plain }</{ $component }>`. For several numbers, write a `<list>` in place of the `<{ $component }>`, as `<list>{ $items }</list>`, or `<list type="number">{ $items }</list>`.
+           *[other] For several numbers, write a `<list>` in place of the `<{ $component }>`{ $hasItems ->
+                [yes] , as `<list>{ $items }</list>`, or `<list type="number">{ $items }</list>`
+               *[other] , with `type="number"` for a list of numbers
+            }.
         }
        *[math] A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`{ $hasItems ->
             [yes] , as `<list>{ $items }</list>`

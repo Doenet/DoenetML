@@ -1058,9 +1058,10 @@ export async function normalizedDastToSerializedComponents(
     );
 
     // A math is one value (D81), so a `<math>` or a math attribute written
-    // with a comma outside brackets anywhere is an error too. After the
-    // answers' types are decided, which read a written `<math>` (an award's
-    // `<math>1, 2</math>` still makes a list answer, with a list input).
+    // with a comma outside brackets anywhere is an error too, as is one in
+    // a `<number>`, or in a `<point>`, `<vector>` or `<interval>` or their
+    // `coords`. After the answers' types are decided (a `<math>` is one
+    // value, so an award's `<math>1, 2</math>` gives a plain `<mathInput>`).
     diagnostics.push(
         ...mathCommasAtLoad({
             serializedComponents: expandedRoot,
@@ -1091,8 +1092,9 @@ export async function normalizedDastToSerializedComponents(
     removeCopiedAwardMarks(sugarResult.components);
 
     // A math the sugar made from what is written in a tag
-    // (`<mathInput>1, 2</mathInput>`, `<function>x, y</function>`) with a comma
-    // outside brackets is the same error, naming that tag.
+    // (`<mathInput>1, 2</mathInput>`, `<function>x, y</function>`, the
+    // `coords` of `<point>1, 2</point>`) with a comma outside brackets is the
+    // same error, naming that tag.
     diagnostics.push(
         ...mathCommasAtLoad({
             serializedComponents: sugarResult.components,

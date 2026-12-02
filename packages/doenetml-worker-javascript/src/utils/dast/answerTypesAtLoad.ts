@@ -62,7 +62,6 @@ import { listReferenceReader } from "./listArgumentsAtLoad";
 import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
 import { hasCommaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT } from "./listInputsAtLoad";
-import { mathHasCommaOutsideBrackets } from "./mathCommasInListAtLoad";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 import { sequenceEntryComponentType } from "../sequence";
 
@@ -491,17 +490,16 @@ export function decideAnswerTypesAtLoad({
      * list>` (`namesList`); whatever its count. An index (`$l[1]`) is one
      * value.
      *
-     * Also a `<math>` written with a comma outside brackets
-     * (`<math>1, 2</math>`): a math holding a list, which compared as a
-     * list before D81. It is an error now (`doenet-e0098`, suggesting a
-     * `<list>`; `mathCommasInListAtLoad.ts`, which runs after this and
-     * makes the math a blank), and the answer is still a list answer, so
-     * the reader gets the input that takes what the author meant; a
-     * `<select>` of one whose every option is a list; and a
-     * bare reference to anything that is one, or to a composite (a
-     * `<group>`, a `<conditionalContent>`) that holds one, read as if
-     * written in its place; so is a copy with nothing of its own
-     * (`<math copy="$m"/>`).
+     * Also a `<select>` of one whose every option is a list; and a bare
+     * reference to anything that is one, or to a composite (a `<group>`, a
+     * `<conditionalContent>`) that holds one, read as if written in its
+     * place; so is a copy with nothing of its own (`<group copy="$g"/>`).
+     *
+     * A `<math>` is one value (D55, TYPE-1), so a `<math>` written with a
+     * comma outside brackets (`<math>1, 2</math>`, or a reference or copy
+     * of one) is not a list: it is an error (`doenet-e0098`,
+     * `mathCommasInListAtLoad.ts`, which makes it a blank), and the answer
+     * gets a plain `<mathInput>`.
      */
     function isListComponent(c: SerializedComponent): boolean {
         if (c.componentType === "_copy") {
@@ -525,13 +523,12 @@ export function decideAnswerTypesAtLoad({
         if (
             collectionTagAsWritten(c, componentAt, componentInfoObjects) !==
                 undefined ||
-            isMathWithComma(c) ||
             isChoiceOfLists(c)
         ) {
             return true;
         }
-        // a copy with no content of its own (`<math copy="$m"/>`,
-        // `<group copy="$g"/>`) shows what it copies
+        // a copy with no content of its own (`<group copy="$g"/>`) shows
+        // what it copies
         return (
             c.componentType === "_copy" &&
             (c.children ?? []).every((child) => isBlank(child)) &&
@@ -541,9 +538,8 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * Whether what the reference or copy `c` names, read as if written in
-     * its place, is a list (`isListContent`): a math with a comma, or a
-     * composite (a `<select>` of one, a `<group>`, a `<conditionalContent>`)
-     * holding one. Remembered per source, so a source named twice (two
+     * its place, is a list (`isListContent`): a composite (a `<select>` of
+     * lists, a `<group>`, a `<conditionalContent>`) holding one. Remembered per source, so a source named twice (two
      * options naming one math) reads the same both times; a source in a
      * cycle of references reads as not a list (the cycle is an error).
      */
@@ -579,37 +575,6 @@ export function decideAnswerTypesAtLoad({
             options.length > 0 &&
             options.every((option) => isListContent(option.children ?? []))
         );
-    }
-
-    /**
-     * Whether `content` is one `<math>` written with a comma outside
-     * brackets, or a bare reference or copy of one (`$m`, `<math
-     * copy="$m"/>`).
-     */
-    function isOneMathWithComma(content: (SerializedComponent | string)[]) {
-        const written = content.filter((c) => !isBlank(c));
-        if (written.length !== 1 || typeof written[0] !== "object") {
-            return false;
-        }
-        const [c] = written;
-        if (isMathWithComma(c)) {
-            return true;
-        }
-        if (c.componentType !== "_copy") {
-            return false;
-        }
-        const source = sourceOf(c);
-        return source !== undefined && isMathWithComma(source);
-    }
-
-    /** A `<math>` written with a comma outside brackets (see above). */
-    function isMathWithComma(c: SerializedComponent) {
-        if (c.componentType !== "math") {
-            return false;
-        }
-        // read as `doenet-e0098` reads it, which makes it a blank
-        // (`\,` is a thin space; `x_{1,2}` is one value)
-        return mathHasCommaOutsideBrackets(c.children ?? []);
     }
 
     /**
@@ -1106,12 +1071,6 @@ export function decideAnswerTypesAtLoad({
                         ) ||
                         holdsEntriesNotMath(content)
                     ) {
-                        continue;
-                    }
-                    // a `<math>` written with a comma, or a reference or
-                    // copy of one, is `doenet-e0098` at that math, its
-                    // cause, and a blank here (one cause, one diagnostic)
-                    if (isOneMathWithComma(content)) {
                         continue;
                     }
                     // the math the sugar makes of it holds the comma, which

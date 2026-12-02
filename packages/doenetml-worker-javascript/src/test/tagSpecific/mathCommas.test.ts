@@ -20,7 +20,11 @@ vi.mock("hyperformula");
  *   fits it;
  * - what a tag's sugar makes a math of (`<mathInput>1, 2</mathInput>`,
  *   `<function>`, `newValue` for a math target): a blank, naming the tag
- *   (and, for `newValue`, the attribute).
+ *   (and, for `newValue`, the attribute);
+ * - the content of a `<number>`/`<integer>` (one number: a `<list>` in its
+ *   place, or the number without a thousands separator), and of a
+ *   `<point>`, `<vector>` or `<interval>` and their `coords` (one object:
+ *   brackets), placed as a `<math>` is.
  *
  * Commas inside brackets are one value; `<m>`, texts and a `<mathInput
  * list>`'s own content and `prefill` keep theirs.
@@ -124,7 +128,7 @@ describe("A comma in an authored math @group3", async () => {
         const { sv, codes, messages } = await load(`
 <mathInput name="mi" prefill="1, 2"/>
 <point name="P" x="1, 2" y="3"/>
-<math name="m" simplify assumptions="x > 0, y > 0">sqrt(x^2)</math>
+<math name="m" simplify assumptions="x > 0, y < 1">sqrt(x^2)</math>
 <math name="m2" extend="$m" assumptions="x > 0, y > 0"/>
 <mathInput name="mi2" extend="$mi" prefill="3, 4"/>
 `);
@@ -141,9 +145,11 @@ describe("A comma in an authored math @group3", async () => {
         expect(messages()[1]).eq(
             '`x` on a `<point>` is one value, so it can\'t hold several values separated by commas (`x="1, 2"`). Write one value, or put a tuple in brackets, as `(1, 2)`.',
         );
-        expect(messages()[2]).toContain(
-            "To give several, join them with `and`, as `x > 0 and y > 0`.",
+        // the suggestion quotes the assumptions written, joined with `and`
+        expect(messages()[2]).eq(
+            '`assumptions` on a `<math>` is one value, so it can\'t hold several values separated by commas (`assumptions="x > 0, y < 1"`). To give several, join them with `and`, as `assumptions="x > 0 and y < 1"`.',
         );
+        expect(messages()[3]).toContain('as `assumptions="x > 0 and y > 0"`.');
         expect((await sv("mi")).stateValues.value.tree).eq("＿");
         expect((await sv("mi2")).stateValues.value.tree).eq("＿");
         expect((await sv("P")).stateValues.xs[0].tree).eq("＿");
@@ -265,5 +271,113 @@ describe("A comma in an authored math @group3", async () => {
         expect((await sv("one")).stateValues.numItems).eq(3);
         await type("labeledToList", "8, 9");
         expect((await sv("one2")).stateValues.numItems).eq(2);
+    });
+
+    // A number is one number (#2748 change 2): its content with a comma is
+    // `doenet-e0098`, suggesting a `<list>` in its place, or the number
+    // without the comma where it may be a thousands separator
+    it("a number or integer written with a comma is an error suggesting a list in its place", async () => {
+        const { sv, codes, messages } = await load(`
+<p name="p1"><number name="n1">1, 2</number></p>
+<p name="p2"><number>1,000</number> <integer>-12,345</integer></p>
+<graph><integer name="i">3,4</integer></graph>
+<p name="p3"><number name="ok1">(1,2)</number> <number name="ok2">1.5</number></p>
+`);
+        expect(codes()).eqls([
+            "doenet-e0098",
+            "doenet-e0098",
+            "doenet-e0098",
+            "doenet-e0098",
+        ]);
+        expect(messages()[0]).eq(
+            'A `<number>` is one number, so it can\'t hold several values separated by commas (`1, 2`). For several numbers, write a `<list>` in place of the `<number>`, as `<list>1, 2</list>`, or `<list type="number">1, 2</list>`.',
+        );
+        expect(messages()[1]).toContain(
+            "For the number 1000, write it without the comma, as `<number>1000</number>`.",
+        );
+        expect(messages()[2]).toContain("as `<integer>-12345</integer>`");
+        expect(messages()[3]).toContain("`<list>3,4</list>`");
+        expect(messages()[3]).not.toContain("without the comma");
+        // the error in its place in a `<p>`; a blank in a `<graph>`
+        expect((await sv("p1")).stateValues.text).eq("");
+        expect((await sv("i")).componentType).eq("integer");
+        expect((await sv("i")).stateValues.value).toBeNaN();
+        expect((await sv("ok2")).stateValues.value).eq(1.5);
+    });
+
+    // A point, a vector and an interval are one object (#2748 change 2):
+    // their content or `coords` with a comma outside brackets is
+    // `doenet-e0098`, suggesting brackets
+    it("a point, vector or interval written with a comma is an error suggesting brackets", async () => {
+        const { sv, codes, messages } = await load(`
+<graph name="g">
+  <point name="P1">1, 2</point>
+  <point name="P2" coords="3, 4"/>
+  <vector name="v1">1, 2</vector>
+  <vector name="v2" head="1, 2"/>
+  <point name="P3">(1,2),(3,4)</point>
+  <point name="ok1">(1,2)</point>
+  <point name="ok2" xs="1 2"/>
+  <vector name="ok3">(1,2)</vector>
+</graph>
+<p name="p"><point>1, 2</point> <interval name="i1">1, 2</interval> <interval name="ok4">[1,2)</interval></p>
+<point name="Q">(5,6)</point><point name="Q2" copy="$Q" coords="7, 8"/>
+`);
+        expect(codes()).eqls(Array(8).fill("doenet-e0098"));
+        expect(messages()).toContain(
+            "A `<point>` holds one value, so what is written in it can't be several values separated by commas (`1, 2`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        );
+        expect(messages()).toContain(
+            '`coords` on a `<point>` is one value, so it can\'t hold several values separated by commas (`coords="3, 4"`). Write one value, or put a tuple in brackets, as `(1, 2)`.',
+        );
+        expect(messages()).toContain(
+            "A `<vector>` holds one value, so what is written in it can't be several values separated by commas (`1, 2`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        );
+        expect(
+            messages().some((m: string) =>
+                m.startsWith("`head` on a `<vector>`"),
+            ),
+        ).eq(true);
+        expect(
+            messages().some((m: string) =>
+                m.startsWith("A `<interval>` holds one value"),
+            ),
+        ).eq(true);
+        // a blank in a `<graph>`, which stays
+        expect((await sv("g")).componentType).eq("graph");
+        expect((await sv("P1")).stateValues.xs.map((x: any) => x.tree)).eqls([
+            "＿",
+        ]);
+        // the error in its place in a `<p>`
+        expect((await sv("p")).stateValues.text.trim()).eq("[1, 2)");
+        // brackets are one value
+        expect((await sv("ok1")).stateValues.xs.map((x: any) => x.tree)).eqls([
+            1, 2,
+        ]);
+        expect((await sv("ok2")).stateValues.xs.map((x: any) => x.tree)).eqls([
+            1, 2,
+        ]);
+        expect(
+            (await sv("ok3")).stateValues.displacement.map((x: any) => x.tree),
+        ).eqls([1, 2]);
+        expect((await sv("Q2")).stateValues.xs.map((x: any) => x.tree)).eqls([
+            "＿",
+        ]);
+    });
+
+    // A `<math>` is one value, so an answer reading one in error gets a
+    // plain input, also through a bare reference to one shown as the error
+    it("a bare reference in an answer to a math or number shown as the error gets a plain input", async () => {
+        const { sv, codes } = await load(`
+<math name="m">1, 2</math>
+<number name="n">1, 2</number>
+<answer name="a1">$m</answer>
+<answer name="a2"><award>$n</award></answer>
+`);
+        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+        for (const name of ["a1", "a2"]) {
+            const answer = await sv(name);
+            expect(answer.stateValues.inputChildren.length, name).eq(1);
+        }
     });
 });

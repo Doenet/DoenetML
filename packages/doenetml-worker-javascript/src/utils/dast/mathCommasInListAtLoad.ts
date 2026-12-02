@@ -22,7 +22,7 @@
  */
 import type { SerializedComponent } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
-import { listSplittingOf } from "@doenet/parser/list-separation";
+import { listSplittingOf, splitListText } from "@doenet/parser/list-separation";
 import { codedDiagnostic, DiagnosticError } from "../diagnostics";
 import { convertToErrorComponent } from "./errors";
 import { literalText } from "./choiceErrorsAtLoad";
@@ -93,17 +93,12 @@ export function mathCommasInListAtLoad({
                 continue;
             }
             const component = writtenComponentType(list);
-            const items = writtenContent(child, sources);
             const error = new DiagnosticError({
                 code: "doenet-e0098",
-                args: {
+                args: messageArgs(writtenContent(child, sources), {
                     where: "list",
                     component,
-                    attribute: "",
-                    fix: "",
-                    hasItems: items === undefined ? "no" : "yes",
-                    items: items ?? "",
-                },
+                }),
             });
             const { component: errorComponent } = convertToErrorComponent(
                 child,
@@ -142,6 +137,46 @@ function hasCommaOutsideBrackets(math: SerializedComponent) {
     }
     const { splitting } = listSplittingOf(texts);
     return splitting.separator === "comma" && splitting.bracketsGroup;
+}
+
+/**
+ * The arguments of the message of `doenet-e0098` (see the catalog):
+ * `args`, with the content written, `items` (`writtenContent`), and what
+ * the suggestion is made of: for `assumptions` (`fix` `and`), the
+ * assumptions written joined with `and` (`joined`); for a number that may
+ * be written with a thousands separator (`1,000`), the number without it
+ * (`thousands`, `plain`).
+ */
+function messageArgs(
+    items: string | undefined,
+    args: Record<string, string>,
+): Record<string, string> {
+    const allArgs: Record<string, string> = {
+        component: "",
+        attribute: "",
+        fix: "",
+        thousands: "no",
+        plain: "",
+        joined: "",
+        ...args,
+        hasItems: items === undefined ? "no" : "yes",
+        items: items ?? "",
+    };
+    if (items !== undefined && allArgs.fix === "and") {
+        allArgs.joined = splitListText(items)
+            .entries.map((entry) => entry.trim())
+            .filter((entry) => entry !== "")
+            .join(" and ");
+    }
+    if (
+        items !== undefined &&
+        allArgs.where === "number" &&
+        /^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(items)
+    ) {
+        allArgs.thousands = "yes";
+        allArgs.plain = items.replace(/,/g, "");
+    }
+    return allArgs;
 }
 
 /**
@@ -190,7 +225,15 @@ function writtenContent(
  *   (`<mathInput>1, 2</mathInput>`, `<function>x, y</function>`, `<updateValue
  *   newValue="1, 2">` with a math target, an award's text when the answer
  *   isn't a list) is made a blank, naming the tag written, or the attribute
- *   it was written in (`newValue`) (`afterSugar`).
+ *   it was written in (`newValue`) (`afterSugar`);
+ * - the content of a `<number>` or `<integer>` (one number; the message
+ *   suggests a `<list>` in its place, or, for what may be a thousands
+ *   separator (`1,000`), the number without the comma), and of a
+ *   `<point>`, `<vector>` or `<interval>`, and their `coords` (or
+ *   `displacement`), which are one object (the message suggests a tuple
+ *   in brackets, `(1, 2)`): the tag written is made the error where its
+ *   parent shows a child's error, as a `<math>` is, and its value a blank
+ *   elsewhere.
  *
  * Not judged: the math of a `<mathInput list>` (its content and `prefill`
  * are a list, D81 item 3), a math in a list of maths or numbers (above),
@@ -198,10 +241,10 @@ function writtenContent(
  * Text keeps its commas (a text is one text).
  *
  * Runs twice: before the sugar (`afterSugar` false), after the answers'
- * and `<updateValue>`s' types are decided, which read a written `<math>`
- * (an award's `<math>1, 2</math>` still makes the answer a list answer, so
- * it gets a list input); and after the sugar (`afterSugar` true), for the
- * maths the sugar made.
+ * and `<updateValue>`s' types are decided (a `<math>` is one value, so an
+ * award's `<math>1, 2</math>` gives the answer a plain `<mathInput>`, and
+ * no credit until the author writes a `<list>`); and after the sugar
+ * (`afterSugar` true), for the maths and coordinates the sugar made.
  */
 export function mathCommasAtLoad({
     serializedComponents,
@@ -258,36 +301,46 @@ export function mathCommasAtLoad({
         math,
         owner,
         args,
+        written,
     }: {
         math: SerializedComponent;
         owner?: SerializedComponent;
         args: Record<string, string>;
+        /**
+         * The tag written that holds the value in error (a `<math>`, a
+         * `<number>`, a `<point>` whose content the sugar made its
+         * `coords`) and its parent: it is made the error in its place
+         * where that parent shows a child's error.
+         */
+        written?: {
+            component: SerializedComponent;
+            parent: SerializedComponent | undefined;
+        };
     }) {
         // a math the sugar made has no place of its own: the tag it was
         // written in stands for it (DIAG-4)
         const located = math.position ? math : (owner ?? math);
-        const items = writtenContent(math, sources);
-        const allArgs = {
-            component: "",
-            attribute: "",
-            fix: "",
-            ...args,
-            hasItems: items === undefined ? "no" : "yes",
-            items: items ?? "",
-        };
-        if (args.where === "math" && showsChildError(owner)) {
+        const allArgs = messageArgs(writtenContent(math, sources), args);
+        const shown =
+            written ??
+            (args.where === "math"
+                ? { component: math, parent: owner }
+                : undefined);
+        if (shown && showsChildError(shown.parent)) {
+            const target = shown.component;
+            shownAsError.set(target.componentIdx, target.componentType);
             const error = new DiagnosticError({
                 code: "doenet-e0098",
                 args: allArgs,
             });
             const { component: errorComponent } = convertToErrorComponent(
-                math,
+                target,
                 error,
             );
-            for (const key of Object.keys(math)) {
-                delete (math as any)[key];
+            for (const key of Object.keys(target)) {
+                delete (target as any)[key];
             }
-            Object.assign(math, errorComponent);
+            Object.assign(target, errorComponent);
             diagnostics.push(
                 codedDiagnostic({
                     type: "error",
@@ -350,6 +403,17 @@ export function mathCommasAtLoad({
             judge(component, owner, attributeName, host);
             return;
         }
+        if (judgeObject(component, owner, attributeName)) {
+            return;
+        }
+        if (attributeName !== undefined && owner) {
+            attributeHosts.set(component, {
+                component: owner,
+                attribute: attributeName,
+            });
+        } else if (owner) {
+            parents.set(component, owner);
+        }
         // a component the sugar makes to hold an attribute's value
         // (`newValue` of an `<updateValue>`) belongs to that attribute
         const holder =
@@ -380,6 +444,142 @@ export function mathCommasAtLoad({
         }
     }
 
+    /** The type of each tag written made the error in its place. */
+    const shownAsError = new Map<number, string>();
+
+    /**
+     * A bare reference (`$m`) to a tag made the error in its place (a
+     * `<math>`, a `<number>`) names one of that type (TYPE-1): it is made
+     * as a copy of that type (`<math copy="$m"/>`), a blank, as a bare one
+     * shows (＿), the error being reported once, where it is written
+     * (DIAG-5). So an answer reading it (`<answer>$m</answer>`, or a
+     * `<select>` of options holding it) still gets its plain input rather
+     * than none.
+     */
+    function typeReferencesToTagsShownAsError() {
+        if (shownAsError.size === 0) {
+            return;
+        }
+        for (const reference of allComponents(serializedComponents)) {
+            if (
+                reference.componentType !== "_copy" ||
+                reference.attributes?._createComponentOfType !== undefined ||
+                !reference.extending
+            ) {
+                continue;
+            }
+            const ref: any = unwrapSource(reference.extending as any);
+            const componentType = ref
+                ? shownAsError.get(ref.nodeIdx)
+                : undefined;
+            if (
+                componentType !== undefined &&
+                (ref.unresolvedPath ?? []).length === 0
+            ) {
+                reference.attributes = {
+                    ...reference.attributes,
+                    _createComponentOfType: {
+                        type: "primitive",
+                        name: "_createComponentOfType",
+                        primitive: { type: "string", value: componentType },
+                    } as any,
+                };
+            }
+        }
+    }
+
+    /** The parent of each component visited as a child. */
+    const parents = new Map<SerializedComponent, SerializedComponent>();
+    /** The tag and attribute each component visited as an attribute is of. */
+    const attributeHosts = new Map<
+        SerializedComponent,
+        { component: SerializedComponent; attribute: string }
+    >();
+
+    /**
+     * Judge `component` if it is one value or object the author wrote with
+     * a comma outside brackets that isn't a `<math>` (see above): a
+     * `<number>`/`<integer>` or `<interval>` written (before the sugar), a
+     * `coords`/`displacement` written (before the sugar) or made by the
+     * sugar of a `<point>`/`<vector>` from its content (after it).
+     * Return whether it was judged.
+     */
+    function judgeObject(
+        component: SerializedComponent,
+        owner: SerializedComponent | undefined,
+        attributeName: string | undefined,
+    ) {
+        const type = component.componentType;
+        const isNumber = type === "number" || type === "integer";
+        const isCoords =
+            type === "coords" &&
+            (attributeName === "coords" || attributeName === "displacement");
+        if (
+            !(
+                (!afterSugar &&
+                    attributeName === undefined &&
+                    (isNumber || type === "interval")) ||
+                isCoords
+            ) ||
+            !mathHasCommaOutsideBrackets(component.children ?? [])
+        ) {
+            return false;
+        }
+        if (isNumber || type === "interval") {
+            report({
+                math: component,
+                owner,
+                args: isNumber
+                    ? { where: "number", component: type }
+                    : { where: "content", component: type, fix: "brackets" },
+                written: { component, parent: owner },
+            });
+            return true;
+        }
+        if (!afterSugar || !owner) {
+            // `<point coords="1, 2">`
+            report({
+                math: component,
+                owner,
+                args: {
+                    where: "attribute",
+                    component: owner ? tagOf(owner) : type,
+                    attribute: attributeName!,
+                    fix: "brackets",
+                },
+            });
+            return true;
+        }
+        // made by the sugar of the `<point>` or `<vector>` `owner` from its
+        // content; a point made for an attribute (`<vector head="1, 2">`)
+        // is that attribute
+        const attributeHost = attributeHosts.get(owner);
+        if (attributeHost) {
+            report({
+                math: component,
+                owner: attributeHost.component,
+                args: {
+                    where: "attribute",
+                    component: tagOf(attributeHost.component),
+                    attribute: attributeHost.attribute,
+                    fix: "brackets",
+                },
+            });
+            return true;
+        }
+        report({
+            math: component,
+            owner,
+            args: {
+                where: "content",
+                component: tagOf(owner),
+                fix: "brackets",
+            },
+            written: { component: owner, parent: parents.get(owner) },
+        });
+        return true;
+    }
+
     /**
      * A math attribute written on a tag made with `extend` or `copy`
      * (`<math extend="$m" assumptions="x > 0, y > 0"/>`) is made when the
@@ -407,18 +607,19 @@ export function mathCommasAtLoad({
             if (
                 attr.type !== "unresolved" ||
                 Object.hasOwn(copyAttributesObj, name) ||
-                attributesObj[name]?.createComponentOfType !== "math" ||
+                !["math", "coords"].includes(
+                    attributesObj[name]?.createComponentOfType ?? "",
+                ) ||
                 (created === LIST_INPUT_TYPE && name === "prefill") ||
                 !mathHasCommaOutsideBrackets(attr.children ?? [])
             ) {
                 continue;
             }
-            const items = writtenContent(attr, sources);
             diagnostics.push(
                 codedDiagnostic({
                     type: "error",
                     code: "doenet-e0098",
-                    args: {
+                    args: messageArgs(writtenContent(attr, sources), {
                         where: "attribute",
                         component: tagOf({
                             ...copy,
@@ -426,9 +627,7 @@ export function mathCommasAtLoad({
                         }),
                         attribute: name,
                         fix: fixOf(created!, name),
-                        hasItems: items === undefined ? "no" : "yes",
-                        items: items ?? "",
-                    } as any,
+                    }) as any,
                     position: attr.position ?? copy.position,
                     sourceDoc: attr.sourceDoc ?? copy.sourceDoc,
                 }),
@@ -538,6 +737,7 @@ export function mathCommasAtLoad({
             visit(component, undefined, undefined, undefined);
         }
     }
+    typeReferencesToTagsShownAsError();
 
     return diagnostics;
 }
