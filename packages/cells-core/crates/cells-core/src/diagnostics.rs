@@ -164,6 +164,7 @@ impl Error {
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
             ListKindsMix(_) => "doenet-e0076",
+            TypeCycle(_) => "cells-type-cycle",
             MathListInList(_) => "doenet-e0098",
             ListTypeUnknown(_) => "doenet-e0099",
             OtherRelease { .. } => "cells-other-release",

@@ -790,15 +790,3 @@ impl PropType {
         }
     }
 }
-
-impl ComponentType {
-    /// What an input of the type gives an answer, as planning reads values:
-    /// the type it *is* (D55: an answer's type follows its input). `None`
-    /// for a type that is no input.
-    pub(crate) fn input_value_kind(self) -> Option<crate::compile::api::ValueKind> {
-        match self.typing()?.stands_in? {
-            super::StandsIn::IsItsValue { ty, .. } => Is(ty).value_kind(),
-            super::StandsIn::Shows { .. } => None,
-        }
-    }
-}

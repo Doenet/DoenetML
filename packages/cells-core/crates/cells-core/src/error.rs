@@ -184,6 +184,10 @@ pub enum Error {
     /// (`doenet-e0098`): a math is one value (D81).
     #[error("a <math> holding several values in a list: write them in the list itself, `{0}`")]
     MathListInList(String),
+    /// Places that each take their type from the next, in a cycle (ADR
+    /// 0076 §4): the chain.
+    #[error("a type that depends on itself: {0}")]
+    TypeCycle(String),
     /// A `<list>` whose items share no type (`doenet-e0076`).
     #[error("a <list> of items of more than one type: {0}")]
     ListKindsMix(String),
