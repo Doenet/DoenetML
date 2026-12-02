@@ -80,7 +80,7 @@ fn an_input_bound_to_a_point_writes_its_coordinates() {
     type_into(&mut doc, "mi", "(1, 2, 3)");
     assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "y")), (5.0, 6.0));
     type_into(&mut doc, "mm", "y^2");
-    assert_eq!(text(&doc, "m"), "y^2");
+    assert_eq!(text(&doc, "m"), "y²");
     assert_eq!(reference::check(&doc), None);
 }
 
