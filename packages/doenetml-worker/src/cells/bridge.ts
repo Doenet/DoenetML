@@ -40,7 +40,15 @@ type Diagnostic = {
     node?: number;
 };
 
-type Element = FlatDastElement | (DastError & { data: { id: number } });
+/** What a component the core built as an error (`_error`) is sent as: the
+ * error node, with the children a box made for a parser error keeps and
+ * shows (ADR 0096), when it has any. */
+type ErrorElement = DastError & {
+    data: { id: number };
+    children?: FlatDastElementContent[];
+};
+
+type Element = FlatDastElement | ErrorElement;
 
 /** An update as the prototype's store applies it: the Rust core's fields,
  * changed props, and a whole element the renderer has not seen. */
@@ -408,8 +416,7 @@ export class CellsBridge {
     /** The elements an element shows: its children, and those its props
      * name (a division's title). */
     _under(element: Element): number[] {
-        if (element.type !== "element") return [];
-        const ids = element.children.flatMap((child) =>
+        const ids = (element.children ?? []).flatMap((child) =>
             typeof child === "string" ? [] : [child.id],
         );
         return [...ids, ...(this._refs.get(element.data.id) ?? [])];
@@ -436,9 +443,17 @@ export class CellsBridge {
             const diagnostic = this.diagnostics.find(
                 (d) => d.kind === "error" && d.node === node,
             );
+            // A box made for a parser error keeps its children and shows
+            // them, as the current core's `_error` does (ADR 0096). One
+            // with no error of its own shows no message: the error is the
+            // parser's, at the error node among its children.
+            const children: FlatDastElementContent[] = [];
+            this._children(reads, c, children, c);
             element = {
                 type: "error",
-                message: diagnostic?.message ?? "error",
+                message:
+                    diagnostic?.message ?? (children.length > 0 ? "" : "error"),
+                ...(children.length > 0 ? { children } : {}),
                 data: { id },
             } as Element;
         } else {
