@@ -1970,7 +1970,7 @@ describe("Label tag tests @group2", async () => {
         expect(input.labelChildInd).eq(-1);
     });
 
-    it("an input an answer made from sugar takes the label of its own answer, not of the answer's source", async () => {
+    it("an answer's input takes the label of its own answer, not of the answer's source", async () => {
         // The input of a copy (or extend) of an answer is a copy of the
         // source answer's input, but it is labeled by the answer it is in,
         // whose label can differ from the source's.
@@ -1982,6 +1982,8 @@ describe("Label tag tests @group2", async () => {
 <p><answer name="cp" copy="$src"><label>Copy's label</label></answer></p>
 <p><answer name="src2"><label hide="$h">Hidden label</label><award>1</award></answer></p>
 <p><answer name="cp2" copy="$src2"><label>Shown label</label></answer></p>
+<p><answer name="e"><label>E</label><mathInput /><award>1</award></answer></p>
+<p><answer name="cp3" copy="$e"><label>E2</label></answer></p>
 <setup>
   <module name="mm">
     <setup><number name="x">0</number></setup>
@@ -2030,6 +2032,15 @@ describe("Label tag tests @group2", async () => {
         expect((await inputLabel("src2")).label).eq("");
         expect(await inputLabel("cp2")).eqls({
             label: "Shown label",
+            labelFromParent: true,
+        });
+        // the same for an answer's one written input, which its label labels
+        expect(await inputLabel("e")).eqls({
+            label: "E",
+            labelFromParent: true,
+        });
+        expect(await inputLabel("cp3")).eqls({
+            label: "E2",
             labelFromParent: true,
         });
 

@@ -613,12 +613,14 @@ export function returnLabelStateVariableDefinitions({
                 };
             } else if (
                 // Before the shadow source: an input that an `<answer>` made
-                // from sugar is labeled by the answer it is in. In a copy or
-                // extend of the answer, the input is a copy of the source
-                // answer's input, but the answer's label can differ from the
-                // source's (a `<label>` of its own, or a source label with
-                // `hide`), and the renderer shows the answer's `<label>` child
-                // only when `labelFromParent` is set.
+                // from sugar, or the answer's one written input with no label
+                // of its own (`labelFromAnswer`), is labeled by the answer it
+                // is in. In a copy or extend of the answer, the input is a
+                // copy of the source answer's input, but the answer's label
+                // can differ from the source's (a `<label>` of its own, where
+                // the source's is hidden or different), and the renderer shows
+                // the answer's `<label>` child only when `labelFromParent` is
+                // set.
                 dependencyValues.getLabelFromParentIfSugared &&
                 (dependencyValues.createdFromSugar ||
                     dependencyValues.labelFromAnswer) &&
