@@ -188,6 +188,15 @@ pub enum Error {
     /// 0076 §4): the chain.
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
+    /// A place whose chain of "same as" places ends at types that are no
+    /// one type (ADR 0076 §4): the chain and the types.
+    #[error("{chain}, which are of more than one type ({types}): give them one type")]
+    TypeChainSeveral {
+        /// The chain, as an author reads it.
+        chain: String,
+        /// The types at its end.
+        types: String,
+    },
     /// A `<list>`, `<sort>` or `<shuffle>` whose items share no type
     /// (`doenet-e0076`, COLL-4).
     #[error("a <{tag}> of items of more than one type: {kinds}")]

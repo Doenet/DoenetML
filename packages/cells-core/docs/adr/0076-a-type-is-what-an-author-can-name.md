@@ -331,8 +331,13 @@ The three questions this section held were decided by the user
   ends a chain (TYPE-5), and an attribute that wants a component has its
   referent's type (an `<updateValue>`'s `target`). One pass follows each
   chain once (`order`); a cycle is `cells-type-cycle`, naming the chain.
-  A chain that ends in no one type resolves to `Unknown`, which leaves
-  the place's planner its default, as before, rather than an error.
+  A chain that ends at types of no one type (an answer's inputs a
+  `<mathInput>` and a `<booleanInput>`) is an error, `cells-type-several`
+  (decided by the user, 2026-12-02), at the outermost place on it (each
+  award), naming the chain and the types; the planner's default stands
+  in its place. A place with nothing to take a type from (an answer with
+  no input written, which makes its own) is no such chain, and keeps its
+  default.
   `answer_inputs_kind` reads the graph. No declared relation can form a
   cycle yet; the pass is checked on a graph of its own. Inputs inside a
   composite in an answer wait for the core to take a composite there.
