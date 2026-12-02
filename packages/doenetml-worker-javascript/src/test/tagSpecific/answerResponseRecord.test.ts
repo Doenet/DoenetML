@@ -3,6 +3,7 @@ import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     submitAnswer,
+    updateBooleanInputValue,
     updateMathInputValue,
     updateSelectedIndices,
     updateTextInputValue,
@@ -152,6 +153,40 @@ describe("An answer's responses are a record reached by name (D84) @group4", () 
             core,
         });
         expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("7");
+    });
+
+    it("a source in a case not shown is a missing response until it is shown", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<booleanInput name="b"/>
+<conditionalContent><case condition="$b"><mathInput name="m2"/></case></conditionalContent>
+<answer name="a">
+  <mathInput name="m1"/>
+  <considerAsResponses>$m2</considerAsResponses>
+  <award><when>$m1 = 1</when></award>
+</answer>
+<p name="p">$a.currentResponses.m2</p>
+`,
+        });
+        expect(errors(core)).eqls([]);
+        expect(await textOf(core, resolvePathToNodeIdx, "p")).eq("＿");
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "3",
+            componentIdx: await resolvePathToNodeIdx("m2"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "p")).eq("3");
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "p")).eq("＿");
     });
 
     it("a choiceInput selecting several is one field holding a list", async () => {

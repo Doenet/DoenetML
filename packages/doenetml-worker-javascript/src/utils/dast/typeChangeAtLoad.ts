@@ -49,7 +49,7 @@
  * component of the property's type, and one made from an input whose value's
  * type the DoenetML decides (`<point extend="$ci"/>` of a `<choiceInput>` of
  * texts) as one made from that value. One whose type the DoenetML doesn't
- * decide (`$a.currentResponses[1]` of an `<answer>` whose responses' places
+ * decide (`$a.currentResponses` of an `<answer>` whose responses' places
  * are known only as it runs) is an error at load, `doenet-e0091`, before
  * this check (TYPE-3).
  *

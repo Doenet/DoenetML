@@ -452,20 +452,22 @@ export function responseRecordAtLoad({
             const reachedType = reached
                 ? (reader.tagOfComponent(reached) ?? reached.componentType)
                 : referents.referentType(resolution.nodeIdx);
-            if (
-                reachedType !== undefined &&
-                isComposite(reachedType) &&
-                unresolved[0].name === ""
-            ) {
+            if (reachedType !== undefined && isComposite(reachedType)) {
                 throughComposite = true;
                 source = undefined;
-                // Not resolved until the composite makes its items: typed
+                // Not resolved until the composite makes its items (a
+                // `<repeat>`'s iteration, a `<conditionalContent>`'s case): typed
                 // by what its template holds by the rest of the path, read
                 // here from what is written (the run time resolves the path
                 // itself, `componentAtPath`).
                 const template = componentsByIdx.get(resolution.nodeIdx);
                 source = template
-                    ? namedInTemplate(template, unresolved.slice(1))
+                    ? namedInTemplate(
+                          template,
+                          unresolved[0].name === ""
+                              ? unresolved.slice(1)
+                              : unresolved,
+                      )
                     : undefined;
             } else if (
                 unresolved.length === 1 &&
@@ -485,9 +487,22 @@ export function responseRecordAtLoad({
 
         const response =
             source === undefined ? undefined : responseOfSource(source);
+        // An answer holding a composite (a `<conditionalContent>`, a
+        // `<repeat>`, a `<group>`) may have responses it makes that aren't
+        // read here, so a source not among those read is not proved to be
+        // no response (D75 item 3).
+        const holdsComposite = (answer.children ?? []).some(
+            (child) =>
+                typeof child === "object" &&
+                (child.componentType === "group" ||
+                    isComposite(
+                        reader.tagOfComponent(child) ?? child.componentType,
+                    )),
+        );
         if (
             !throughComposite &&
             response === undefined &&
+            !holdsComposite &&
             (allSourcesKnown || entry !== undefined)
         ) {
             report("notResponse");
@@ -496,9 +511,7 @@ export function responseRecordAtLoad({
         // a source a composite makes as the document runs (`r[2].mi`): the
         // type of what its template holds
         const templateNode =
-            throughComposite && source !== undefined
-                ? componentsByIdx.get(source)
-                : undefined;
+            source !== undefined ? componentsByIdx.get(source) : undefined;
         const types = new Set(responses.map((r) => r.type));
         let type =
             response?.type ??

@@ -122,19 +122,19 @@ function valueOfType(value, componentType, componentInfoObjects) {
 /**
  * What an entry of `variableName` (`submittedResponses`, or its field
  * slots) of the `<answer>` whose state variable is `stateVarObj` holds
- * before anything is submitted: an empty list for a response of a list
- * type (D84), else the blank `＿`.
+ * before anything is submitted: a missing value of the entry's type (D52
+ * decision 1), an empty list for a response of a list type (D84), and the
+ * blank `＿` when the type isn't known.
  */
 function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
     const component = stateVarObj?.svComponent;
     const atLoad = component?.doenetAttributes?.propertyTypes?.[variableName];
     const componentType =
         typeof atLoad === "string" ? atLoad : atLoad?.[arrayKey];
-    return componentType &&
-        component.componentInfoObjects.allComponentClasses[componentType]
-            ?.listEntryComponentType !== undefined
-        ? []
-        : "\uFF3F";
+    if (!componentType || !component?.componentInfoObjects) {
+        return "\uFF3F";
+    }
+    return missingValueOfType(componentType, component.componentInfoObjects);
 }
 
 /**

@@ -1117,7 +1117,7 @@ export async function normalizedDastToSerializedComponents(
     // A reference that reads a property whose type the DoenetML doesn't
     // decide needs that type, so it is an error at load, in place of the
     // reference (TYPE-3, `doenet-e0091`). A type that read what such a
-    // reference holds (a choice holding `$a.currentResponses[2]`) is then
+    // reference holds (a choice holding `$a.currentResponses`) is then
     // decided again, from the error in its place.
     // Each round can only decide more, so it ends.
     for (;;) {
