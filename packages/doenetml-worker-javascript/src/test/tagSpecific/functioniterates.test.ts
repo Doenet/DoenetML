@@ -427,7 +427,7 @@ describe("FunctionIterates tag tests @group2", async () => {
     it("change dimensions", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>variables: <mathInput name="vars" prefill="x,y" />.
+  <p>variables: <mathInput list name="vars" prefill="x,y" />.
   <m>f($vars) =</m> <mathInput name="fformula" prefill="(xy, x+y)" />.
   <m>u = </m> <mathInput name="u" prefill="(2,1)" /></p>
 
@@ -523,7 +523,7 @@ describe("FunctionIterates tag tests @group2", async () => {
     it("change dimensions, numerical", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>variables: <mathInput name="vars" prefill="x,y" />.
+  <p>variables: <mathInput list name="vars" prefill="x,y" />.
   <m>f($vars) =</m> <mathInput name="fformula" prefill="(xy, x+y)" />.
   <m>u = </m> <mathInput name="u" prefill="(2,1)" /></p>
 

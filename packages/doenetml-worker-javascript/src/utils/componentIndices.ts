@@ -487,6 +487,20 @@ function remapRefResolutions(
                 component.doenetAttributes.extendListViaComposite = newNodeIdx;
             }
         }
+        if (component.doenetAttributes.wholeContentReference != undefined) {
+            const newNodeIdx =
+                idxMap[component.doenetAttributes.wholeContentReference];
+            if (newNodeIdx != undefined) {
+                component.doenetAttributes.wholeContentReference = newNodeIdx;
+            }
+        }
+        if (component.doenetAttributes.wholeContentComponent != undefined) {
+            const newNodeIdx =
+                idxMap[component.doenetAttributes.wholeContentComponent];
+            if (newNodeIdx != undefined) {
+                component.doenetAttributes.wholeContentComponent = newNodeIdx;
+            }
+        }
         if (component.doenetAttributes.copyListViaComposite) {
             const newNodeIdx =
                 idxMap[component.doenetAttributes.copyListViaComposite];

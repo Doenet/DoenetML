@@ -1212,8 +1212,9 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             });
             // each coordinate is a reference; between them the copy puts the
             // commas a list of inline components gets, so the math reads a
-            // list, not a product
-            expect(valueRefs(core)).toHaveLength(6);
+            // list, not a product. Outside brackets a list is a mismatch, a
+            // blank (D81 item 5), so `m` holds none.
+            expect(valueRefs(core)).toHaveLength(4);
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
@@ -1221,7 +1222,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             const value = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
                     .value.tree;
-            expect(await value("m")).eqls(["list", 1, 2]);
+            expect(await value("m")).eq("＿");
             expect(await value("m2")).eqls(["tuple", 1, 2]);
             expect(await value("m3")).eqls(["apply", "f", ["tuple", 1, 2]]);
         });

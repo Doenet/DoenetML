@@ -1590,12 +1590,12 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     <numberList name="nl">7 $l[$i]</numberList>
     <collect name="c" from="$pl" componentType="point"/>
     <p name="p1"><repeat for="$pl" valueName="ev">$ev.y</repeat>; $pl[1].xs, $pl[2].xs; <repeat for="$c" valueName="ev">$ev.y</repeat></p>
-    <p name="p2"><math><repeat for="$pl" valueName="ev">$ev.y</repeat></math>; <math copy="$pl[2].y"/>; <repeat for="$nl" valueName="ev">$ev.math</repeat></p>
+    <p name="p2"><math>(<repeat for="$pl" valueName="ev">$ev.y</repeat>)</math>; <math copy="$pl[2].y"/>; <repeat for="$nl" valueName="ev">$ev.math</repeat></p>
     `,
         });
         expect(await texts(core, resolvePathToNodeIdx, ["p1", "p2"])).eqls({
             p1: "6, ＿; 5, 6, ＿; 6, ＿",
-            p2: "6, ＿; ＿; 7, ＿",
+            p2: "(6, ＿); ＿; 7, ＿",
         });
 
         await updateMathInputValue({
@@ -1606,7 +1606,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         // the unlinked copy keeps what it was made with
         expect(await texts(core, resolvePathToNodeIdx, ["p1", "p2"])).eqls({
             p1: "6, 2; 5, 6, 1, 2; 6, 2",
-            p2: "6, 2; ＿; 7, 1",
+            p2: "(6, 2); ＿; 7, 1",
         });
     });
 

@@ -5218,12 +5218,14 @@ describe("Polyline tag tests @group1", async () => {
         ).eq(length);
     });
 
-    // regression test for issue #235
+    // regression test for issue #235; the input takes a list of vertices,
+    // so it is a `<mathInput list>` (D81 item 3), whose value `$vertexInput`
+    // is the list of its items
     it("polyline with vertices from mathList/mathInput", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <mathInput name="vertexInput">(0,0),(2,2),(-1,5),(-5,1)</mathInput>
-    <mathList name="vertices">$vertexInput.list</mathList>
+    <mathInput list name="vertexInput">(0,0),(2,2),(-1,5),(-5,1)</mathInput>
+    <mathList name="vertices">$vertexInput</mathList>
 
     <graph name="g1">
         <polyline vertices="$vertices" name="pg" />

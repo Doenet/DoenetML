@@ -502,8 +502,54 @@ export default class MathComponent extends InlineComponent {
                             listContent: entries && {
                                 numItems: entries.items.length,
                                 emptyLists: entries.emptyLists,
+                                listIdx: entries.listIdx,
                             },
                         },
+                    };
+                },
+            };
+            // A math that is one list (`listContent`) written as a whole, a
+            // list of values of another count included (D85): the list
+            // decides (`wholeListWrite`): any count when its entries are its
+            // own, the same count when they come from elsewhere, none for a
+            // fixed list or one that takes no whole write. Only written to,
+            // by a `<mathInput list>` bound to the math (`MathListInput`).
+            stateVariableDefinitions.oneListWrite = {
+                stateVariablesDeterminingDependencies: ["listContent"],
+                returnDependencies({ stateValues }) {
+                    const listIdx = stateValues.listContent?.listIdx;
+                    if (listIdx === undefined) {
+                        return {};
+                    }
+                    return {
+                        list: {
+                            dependencyType: "stateVariable",
+                            componentIdx: listIdx,
+                            variableName: "wholeListWrite",
+                            variablesOptional: true,
+                        },
+                    };
+                },
+                definition: () => ({ setValue: { oneListWrite: null } }),
+                inverseDefinition({
+                    desiredStateVariableValues,
+                    dependencyValues,
+                }) {
+                    // a list without `wholeListWrite` (a `<sequence>`,
+                    // `<repeat>` or chooser) reads as `null`: it takes no
+                    // write as a whole
+                    if (dependencyValues.list !== true) {
+                        return { success: false };
+                    }
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "list",
+                                desiredValue:
+                                    desiredStateVariableValues.oneListWrite,
+                            },
+                        ],
                     };
                 },
             };
@@ -1679,5 +1725,5 @@ function entriesOfOneList(children) {
             items.push(child);
         }
     }
-    return listIdx === undefined ? null : { items, emptyLists };
+    return listIdx === undefined ? null : { items, emptyLists, listIdx };
 }

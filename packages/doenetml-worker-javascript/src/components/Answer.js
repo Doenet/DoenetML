@@ -426,6 +426,16 @@ export default class Answer extends InlineComponent {
                 "Type of the answer, needed only when neither an input written inside it nor its awards' typed content decides it.",
         };
 
+        // Set by `answerTypesAtLoad.ts`, not by authors: the answer compares
+        // a list of maths (D81 item 4, Doenet/DoenetML#2710), decided from
+        // the DoenetML when it loads (TYPE-1), so the input its sugar adds
+        // is a `<mathInput list>`, and an award's plain text with a comma
+        // outside brackets is a `<mathList>` (`Award.js`).
+        attributes._listAnswer = {
+            createPrimitiveOfType: "boolean",
+            excludeFromSchema: true,
+        };
+
         attributes.selectMultiple = {
             createComponentOfType: "boolean",
             createStateVariable: "selectMultiple",
@@ -705,6 +715,17 @@ export default class Answer extends InlineComponent {
             let foundMath = false,
                 foundText = false,
                 foundBoolean = false;
+            // a list of maths or numbers compared: the input added takes a
+            // list (`<mathInput list>`, D81 items 3 and 4), as a plain one
+            // takes one value. Decided at load for the answer's content and
+            // awards as written (`_listAnswer`, `answerTypesAtLoad.ts`, which
+            // an `<answer copy>` copies); a `<mathList>` or `<numberList>`
+            // the sugar sees is still read here, as before.
+            let foundMathList = Boolean(componentAttributes._listAnswer?.value);
+            const isMathList = (component) =>
+                ["mathList", "numberList"].some((tag) =>
+                    componentIsSpecifiedType(component, tag),
+                );
             let nChoicesFound = 0;
             let definitelyDoNotAddInput = false,
                 mayNeedInput = false;
@@ -788,6 +809,9 @@ export default class Answer extends InlineComponent {
                         } else if (contentType === "math") {
                             foundMath = true;
                             mayNeedInput = true;
+                            if (isMathList(grandChild)) {
+                                foundMathList = true;
+                            }
                         } else if (contentType === "text") {
                             foundText = true;
                             mayNeedInput = true;
@@ -844,6 +868,9 @@ export default class Answer extends InlineComponent {
                     childIsWrappable.push(true);
                     mayNeedInput = true;
                     foundMath = true;
+                    if (isMathList(child)) {
+                        foundMathList = true;
+                    }
                 } else if (contentType === "text") {
                     childIsWrappable.push(true);
                     foundText = true;
@@ -1169,7 +1196,10 @@ export default class Answer extends InlineComponent {
             }
 
             if (mayNeedInput && !definitelyDoNotAddInput) {
-                let inputType = type + "Input";
+                let inputType =
+                    type === "math" && foundMathList
+                        ? "_mathListInput"
+                        : type + "Input";
 
                 newChildren = [
                     {

@@ -220,7 +220,7 @@ describe("match partial validation tests @group2", async () => {
     <math name="unordered" unordered>1,2,3</math>
   </setup>
 
-  <mathInput name="resp" />
+  <mathInput list name="resp" />
 
   <p>Match partial: <answer name="ansP">
     <award matchPartial><when>$resp=$ordered</when></award>
@@ -1269,7 +1269,7 @@ describe("match partial validation tests @group2", async () => {
     it("match tuple with list of tuples", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1292,7 +1292,7 @@ describe("match partial validation tests @group2", async () => {
     it("match tuple with list of vectors", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1315,18 +1315,18 @@ describe("match partial validation tests @group2", async () => {
     it("match vector with list of tuples", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <math createVectors>$mi</math> = <mathList><math>(1,2)</math><math>(3,4)</math></mathList>
+        <math createVectors>$mi.value</math> = <mathList><math>(1,2)</math><math>(3,4)</math></mathList>
       </when>
     </award>
   </answer>
   <answer name="ans2">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <mathList><math>(1,2)</math><math>(3,4)</math></mathList> = <math createVectors>$mi</math>
+        <mathList><math>(1,2)</math><math>(3,4)</math></mathList> = <math createVectors>$mi.value</math>
       </when>
     </award>
   </answer>
@@ -1338,18 +1338,18 @@ describe("match partial validation tests @group2", async () => {
     it("match vector with list of vectors", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <math createVectors>$mi</math> = <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList>
+        <math createVectors>$mi.value</math> = <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList>
       </when>
     </award>
   </answer>
   <answer name="ans2">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList> = <math createVectors>$mi</math>
+        <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList> = <math createVectors>$mi.value</math>
       </when>
     </award>
   </answer>
@@ -1361,7 +1361,7 @@ describe("match partial validation tests @group2", async () => {
     it("match interval with list of intervals", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1394,7 +1394,7 @@ describe("match partial validation tests @group2", async () => {
     it("match interval with list of intervals", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1427,7 +1427,7 @@ describe("match partial validation tests @group2", async () => {
     it("match partial and unordered do not recurse on math lists", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ansP">
     <award referencesAreResponses="$mi">
       <when matchPartial>

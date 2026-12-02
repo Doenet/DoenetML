@@ -62,10 +62,21 @@ export function createInputStringFromChildren({
     // Which children came from which composite, and which of those composites
     // are lists, is `groupCompositeRanges`, shared with the renderers and with
     // the `text` state variable.
+    // A list is its entries in a math whatever its `asList`, which says
+    // only how it is shown (D82, COMP-2): `(<sequence asList="false"/>)` is
+    // a tuple of the items, not their product. Displayed LaTeX (`<m>`,
+    // `createDisplayedMathString`) is a display, so there `asList` still
+    // says how the list is shown.
+    const ranges = (
+        children.compositeReplacementRange as CompositeRange[] | undefined
+    )?.map((range) =>
+        range.isList && !createDisplayedMathString
+            ? { ...range, asList: true }
+            : range,
+    );
     const groups = groupCompositeRanges<any>({
         children,
-        ranges: children.compositeReplacementRange as
-            CompositeRange[] | undefined,
+        ranges,
         isBlank: (child) => typeof child === "string" && child.trim() === "",
     });
 

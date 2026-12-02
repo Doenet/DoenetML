@@ -272,7 +272,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <p name="p">The value is $n.</p>
     <collect name="c" componentType="number" from="$p" />
     <p name="pc">$c</p>
-    <math name="m">$c + 1</math>
+    <math name="m">($c) + 1</math>
     `,
             });
 

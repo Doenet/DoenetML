@@ -2702,7 +2702,7 @@ describe("ChoiceInput tag tests @group4", async () => {
   <p>Change from macro of &dollar;ci.selectedValue: <textInput name="fromMacroSelectedValue">$ci.selectedValue</textInput></p>
   <p>Change from math of ci.selectedIndices: <mathInput name="fromMathSelectedIndices"><math extend="$ci.selectedIndices" /></mathInput></p>
   <p>Change from math of ci.selectedIndex: <mathInput name="fromMathSelectedIndex"><math extend="$ci.selectedIndex" /></mathInput></p>
-  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
+  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput list name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
   <p>Change from macro of &dollar;ci.selectedIndex: <mathInput name="fromMacroSelectedIndex">$ci.selectedIndex</mathInput></p>
 
   <p name="p">Selected value: <text extend="$ci" name="selectedValue" /></p>
@@ -3333,7 +3333,7 @@ describe("ChoiceInput tag tests @group4", async () => {
   <p>Change from macro of &dollar;ci.selectedValue: <mathInput name="fromMacroSelectedValue">$ci.selectedValue</mathInput></p>
   <p>Change from math of ci.selectedIndices: <mathInput name="fromMathSelectedIndices"><math extend="$ci.selectedIndices" /></mathInput></p>
   <p>Change from math of ci.selectedIndex: <mathInput name="fromMathSelectedIndex"><math extend="$ci.selectedIndex" /></mathInput></p>
-  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
+  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput list name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
   <p>Change from macro of &dollar;ci.selectedIndex: <mathInput name="fromMacroSelectedIndex">$ci.selectedIndex</mathInput></p>
 
   <p name="p">Selected value: $ci.selectedValue</p>

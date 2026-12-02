@@ -1409,6 +1409,18 @@ export function itemReader({
         if (node === undefined) {
             return UNKNOWN;
         }
+        // An input whose value is a list (`<mathInput list>`) is that list,
+        // of its entry type (REF-1a)
+        const valueListEntryType =
+            referentType(ref.nodeIdx) === undefined
+                ? undefined
+                : allClasses[referentType(ref.nodeIdx)!]?.valueListEntryType;
+        if (valueListEntryType !== undefined) {
+            return {
+                items: [{ kind: "one", tag: valueListEntryType }],
+                unknown: false,
+            };
+        }
         // A reference to a tag that gives a value of its own, as an input
         // does (`$m` of a `<mathInput>` is its math), is that value, also
         // when the tag is made with `extend` or `copy` (`<slider name="s2"

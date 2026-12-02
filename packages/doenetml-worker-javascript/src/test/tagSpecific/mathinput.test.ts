@@ -7214,9 +7214,9 @@ describe("MathInput tag tests @group2", async () => {
     it("normalize begin/end ldots in mathInput", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <mathInput name="mi" />
+    <mathInput list name="mi" />
 
-    <p>Value: <math extend="$mi" name="m"/></p>
+    <p>Value: <math extend="$mi.value" name="m"/></p>
     `,
         });
 
@@ -10436,10 +10436,12 @@ describe("MathInput tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
                 .tree,
         ).eq(12345);
+        // a comma left in is a list, which a plain `<mathInput>` refuses
+        // (D81 item 3)
         expect(
             stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
                 .tree,
-        ).eqls(["list", 12, 345]);
+        ).eq("\uff3f");
         expect(
             stateVariables[await resolvePathToNodeIdx("mi3")].stateValues.value
                 .tree,
@@ -10529,7 +10531,7 @@ describe("MathInput tag tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
                 .tree,
-        ).eqls(["list", 34, ["*", 0, "d", "x"]]);
+        ).eq("\uff3f");
         expect(
             stateVariables[await resolvePathToNodeIdx("mi3")].stateValues.value
                 .tree,
@@ -12310,20 +12312,22 @@ describe("MathInput tag tests @group2", async () => {
         });
         await check_items(math, i);
 
+        // a plain `<mathInput>` takes one value, so a list (`p,q`) is
+        // refused (D81 item 3), and the value stays
         await updateMathInputValue({
             latex: "p,q",
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        math = me.fromAst(["list", "p", "q"]);
+        math = me.fromAst("\uff3f");
         await check_items(math, i);
 
         await updateMathInputValue({
-            latex: "5,4,3",
+            latex: "\\langle 5,4,3\\rangle",
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        math = me.fromAst(["list", 5, 4, 3]);
+        math = me.fromAst(["vector", 5, 4, 3]);
         await check_items(math, i);
     });
 

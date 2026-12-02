@@ -2495,7 +2495,7 @@ describe("Evaluate tag tests @group2", async () => {
     it("function of multiple variables", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>Variables: <mathInput name="variablesOrig" prefill="x,y" /></p>
+  <p>Variables: <mathInput list name="variablesOrig" prefill="x,y" /></p>
   <p>Function: <mathInput name="formula" prefill="sin(x+y)"/></p>
   <p>Input: <mathInput name="input" prefill="(0,0)" /></p>
   <mathList name="variables" hide>$variablesOrig.list</mathList>
@@ -2669,7 +2669,7 @@ describe("Evaluate tag tests @group2", async () => {
             doenetML: `
   <function name="f" variables="x y" symbolic simplify>x^2/y^3</function>
   <p>Input as vector: <mathInput name="input1" prefill="(2,3)" /></p>
-  <p>Input as list: <mathInput name="input2Orig" prefill="2,3" /></p>
+  <p>Input as list: <mathInput list name="input2Orig" prefill="2,3" /></p>
   <mathList name="input2" hide>$input2Orig.list</mathList>
  
   <graph>
@@ -3247,7 +3247,7 @@ describe("Evaluate tag tests @group2", async () => {
     it("vector-valued function of multiple variables", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>Variables: <mathInput name="variablesOrig" prefill="x,y" /></p>
+  <p>Variables: <mathInput list name="variablesOrig" prefill="x,y" /></p>
   <p>Function: <mathInput name="formula" prefill="(x+y, x-y)"/></p>
   <p>Input: <mathInput name="input" prefill="(0,0)" /></p>
   <mathList name="variables" hide>$variablesOrig.list</mathList>
