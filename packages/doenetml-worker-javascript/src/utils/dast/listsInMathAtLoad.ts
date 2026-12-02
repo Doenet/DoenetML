@@ -46,8 +46,7 @@ import { documentReferents } from "./valueReferences";
 import { unwrapSource } from "./convertNormalizedDast";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
-import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
-import { listReferenceReader } from "./listArgumentsAtLoad";
+import { collectionDescriber } from "./collectionsAtLoad";
 import { writtenComponentType } from "../listTypes";
 import { LIST_INPUT } from "./listInputsAtLoad";
 
@@ -161,10 +160,7 @@ export function checkListsInMathAtLoad({
         componentInfoObjects,
         typeRepeatValues: true,
     });
-    const { componentsByIdx, copiesByCreatedIdx } = referents;
-    const componentAt = (idx: number) =>
-        componentsByIdx.get(idx) ?? copiesByCreatedIdx.get(idx);
-    const { namesList } = listReferenceReader({
+    const { namesList, isCollection } = collectionDescriber({
         componentInfoObjects,
         referents,
     });
@@ -193,17 +189,9 @@ export function checkListsInMathAtLoad({
             // extend="$s"/>`), which is a collection as its tag says
             return literal === undefined
                 ? namesList(child, false)
-                : collectionTagAsWritten(
-                      child,
-                      componentAt,
-                      componentInfoObjects,
-                  ) !== undefined;
+                : isCollection(child);
         }
-        return (
-            !holdsError(child) &&
-            collectionTagAsWritten(child, componentAt, componentInfoObjects) !==
-                undefined
-        );
+        return !holdsError(child) && isCollection(child);
     }
 
     /**

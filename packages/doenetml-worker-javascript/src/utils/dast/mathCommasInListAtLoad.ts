@@ -33,7 +33,7 @@ import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { hasCommaOutsideBrackets as commaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT as LIST_INPUT_TYPE } from "./listInputsAtLoad";
 import { documentReferents } from "./valueReferences";
-import { listReferenceReader } from "./listArgumentsAtLoad";
+import { collectionDescriber } from "./collectionsAtLoad";
 
 /**
  * Whether `content`, the children of a math as written, has a comma outside
@@ -726,7 +726,7 @@ export function mathCommasAtLoad({
         if (updates.length === 0) {
             return;
         }
-        const { namesList } = listReferenceReader({
+        const { namesList } = collectionDescriber({
             componentInfoObjects,
             referents: documentReferents({
                 serializedComponents,

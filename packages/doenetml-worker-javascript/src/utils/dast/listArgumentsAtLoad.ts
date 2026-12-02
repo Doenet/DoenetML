@@ -40,18 +40,11 @@
 import type { SerializedComponent } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
 import { documentReferents } from "./valueReferences";
-import { propertyTypeReader } from "./propertyTypesAtLoad";
 import { unwrapSource } from "./convertNormalizedDast";
 import { allComponents } from "./copiedAwards";
-import {
-    collectionTagAsWritten,
-    isOnePickChooserWritten,
-} from "./namesAfterCollectionsAtLoad";
-import { literalText } from "./choiceErrorsAtLoad";
-import { LIST_TYPES } from "../listTypes";
+import { collectionDescriber } from "./collectionsAtLoad";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { codedDiagnostic } from "../diagnostics";
-import { itemReader } from "./reorderedItemsAtLoad";
 import { kindOfComponentType } from "../componentKinds";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 
@@ -101,10 +94,11 @@ export function spreadListArgumentsAtLoad({
         componentInfoObjects,
         typeRepeatValues: true,
     });
-    const { namesList } = listReferenceReader({
+    const collections = collectionDescriber({
         componentInfoObjects,
         referents,
     });
+    const { namesList } = collections;
 
     for (const evaluate of marked) {
         const input = inputOf(evaluate)!;
@@ -124,7 +118,7 @@ export function spreadListArgumentsAtLoad({
         });
     }
 
-    const reader = itemReader({ componentInfoObjects, referents });
+    const reader = collections.reader;
     const allClasses = componentInfoObjects.allComponentClasses as Record<
         string,
         any
@@ -249,144 +243,6 @@ export function spreadListArgumentsAtLoad({
         }
     }
     return diagnostics;
-}
-
-/**
- * What a reference names, read from the DoenetML once the `<list>`s are
- * typed (`referents`, from `documentReferents` with `typeRepeatValues`):
- *
- * - `namesList(copy, orShowsOne)`: whether `copy`, a reference, names a
- *   list: a collection (COLL-1), a property holding several values
- *   (`$P.xs`), a list as one value, or the value of an input that is a list
- *   (`<mathInput list>`, REF-1a); or, unless `orShowsOne` is false, a
- *   one-shown-thing (D72).
- * - `showsOne(node)`: whether `node` is a one-shown-thing.
- *
- * Shared with `listsInMathAtLoad.ts`, which finds a list in a `<math>`.
- */
-export function listReferenceReader({
-    componentInfoObjects,
-    referents,
-}: {
-    componentInfoObjects: ComponentInfoObjects;
-    referents: ReturnType<typeof documentReferents>;
-}) {
-    const { componentsByIdx, copiesByCreatedIdx } = referents;
-    const componentAt = (idx: number) =>
-        componentsByIdx.get(idx) ?? copiesByCreatedIdx.get(idx);
-    const properties = propertyTypeReader({ componentInfoObjects, referents });
-
-    /**
-     * Whether `copy`, a reference, names a list: a collection (COLL-1), or
-     * a property holding several values, or a list as one value; or, unless
-     * `orShowsOne` is false, a one-shown-thing (D72).
-     */
-    function namesList(copy: SerializedComponent, orShowsOne = true) {
-        const ref: any = copy.extending
-            ? unwrapSource(copy.extending as any)
-            : undefined;
-        if (!ref || ref.nodeIdx < 0) {
-            return false;
-        }
-        const path: any[] = ref.unresolvedPath ?? [];
-        if (path.length === 0) {
-            // an input whose value is a list (`<mathInput list>`, REF-1a)
-            const referentType = referents.referentType(ref.nodeIdx);
-            if (
-                referentType !== undefined &&
-                (
-                    componentInfoObjects.allComponentClasses as Record<
-                        string,
-                        any
-                    >
-                )[referentType]?.valueListEntryType !== undefined
-            ) {
-                return true;
-            }
-            return (
-                collectionTagAsWritten(
-                    copy,
-                    componentAt,
-                    componentInfoObjects,
-                ) !== undefined ||
-                (orShowsOne && showsOne(componentAt(ref.nodeIdx)))
-            );
-        }
-        if (
-            path.length !== 1 ||
-            typeof path[0].name !== "string" ||
-            path[0].name === ""
-        ) {
-            return false;
-        }
-        const componentType = referents.referentType(ref.nodeIdx);
-        if (
-            componentType === undefined ||
-            componentInfoObjects.isCompositeComponent({
-                componentType,
-                includeNonStandard: true,
-            })
-        ) {
-            return false;
-        }
-        const owner = componentAt(ref.nodeIdx);
-        const property = properties.propertyTypeOf({
-            componentType,
-            node: owner?.componentType === "_placeholder" ? undefined : owner,
-            name: path[0].name,
-            numIndices: path[0].index?.length ?? 0,
-        });
-        if (!property || "undecided" in property) {
-            return false;
-        }
-        return (
-            property.several ||
-            Object.values(LIST_TYPES).some((listType) =>
-                componentInfoObjects.isInheritedComponentType({
-                    inheritedComponentType: property.type,
-                    baseComponentType: listType,
-                }),
-            )
-        );
-    }
-
-    /**
-     * Whether `node` is a one-shown-thing (D72): a `<conditionalContent>`,
-     * or a chooser written to pick one, or a reference with nothing after
-     * the name to one.
-     */
-    function showsOne(
-        node: SerializedComponent | undefined,
-        seen: Set<number> = new Set(),
-    ): boolean {
-        if (node === undefined || seen.has(node.componentIdx)) {
-            return false;
-        }
-        seen.add(node.componentIdx);
-        if (node.componentType !== "_copy") {
-            return (
-                node.componentType === "conditionalContent" ||
-                isOnePickChooserWritten(node, componentInfoObjects)
-            );
-        }
-        const ref: any = node.extending
-            ? unwrapSource(node.extending as any)
-            : undefined;
-        if (
-            !ref ||
-            ref.nodeIdx < 0 ||
-            (ref.unresolvedPath ?? []).length > 0 ||
-            // a copy of a chooser may pick more than one (`numToSelect`)
-            node.attributes?._createComponentOfType === undefined ||
-            literalText(node.attributes._createComponentOfType) !==
-                "conditionalContent"
-        ) {
-            return false;
-        }
-        return showsOne(componentAt(ref.nodeIdx), seen);
-    }
-
-    return { namesList, showsOne };
 }
 
 /** The `<mathList>` an `<evaluate>` reads its inputs from, if any. */
