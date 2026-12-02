@@ -2848,10 +2848,15 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # as written (references such as `$a`, or tags such as `<math>`), and is
 # empty when that is not known here. It is `maxNumber` when the new value
 # has $numEntries entries, more than the list's `maxNumber`, $maxNumber.
-# It is `fixed` for a fixed list, and `computed` for a list whose entries are
-# computed from other values (a `<sequence>`, `<collect>`, `<sort>` or
-# `<shuffle>`), which takes no value. All but the numbers are DoenetML,
-# which stays in English.
+# It is `fixed` for a fixed list, `contentFixed` for a list whose whole
+# content is another list that is fixed (`<list>$fixedList</list>`), and
+# `computed` for a list whose entries are computed from other values (a
+# `<sequence>`, `<collect>`, `<sort>` or `<shuffle>`), which takes no value.
+# It is `entryFixed` when some of the entries the list takes from elsewhere
+# can't be written (a fixed component, an entry of a `<sequence>`, a point
+# fixed in place), so the others aren't written either: the update sets
+# every entry or none. All but the numbers are DoenetML, which stays in
+# English.
 update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
         [count] { $sourcesCount ->
             [0] its entries come from elsewhere
@@ -2862,6 +2867,8 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
            *[other] entries
         } (`maxNumber`), and the new value has { $numEntries }.
         [fixed] it is fixed.
+        [contentFixed] its content is another list, which is fixed.
+        [entryFixed] some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are: an update sets every entry or none.
        *[computed] its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.
     }
 

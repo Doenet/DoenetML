@@ -990,7 +990,20 @@ export default class AuthoredValueList extends ValueListComponent {
                     };
                 }
                 if (
-                    values.length !== (await stateValues.entryStructure).length
+                    values.length !==
+                        (await stateValues.entryStructure).length ||
+                    // an entry that can't be written (a fixed source, an
+                    // entry of a `<sequence>`) would leave the others
+                    // written and it not: an edit applies or snaps back,
+                    // never half (D85 item 6, ACT-2a)
+                    someEntryRefusesWrite({
+                        entryFixed: await stateValues.entryFixed,
+                        entryFixLocation: listClass.listEntriesHaveSources
+                            ? undefined
+                            : await stateValues[
+                                  listClass.listEntryContextArrays.fixLocation
+                              ],
+                    })
                 ) {
                     return { success: false };
                 }
@@ -1007,11 +1020,15 @@ export default class AuthoredValueList extends ValueListComponent {
         // an `<updateValue>` it refuses can say why (`doenet-w0223`, D85,
         // ACT-2a): `{ takes: "any", maxNumber }` when its entries are its
         // own; `{ takes: "same", count, maxNumber }` when they come from
-        // elsewhere; `{ takes: "none", reason }` for a fixed list (`fixed`)
-        // and one that takes no write (`computed`: a `<collect>`, `<sort>`,
-        // `<shuffle>`, or a `<sequence>` as its whole content). A list whose
-        // whole content is one list has that list's rule, within its own
-        // `maxNumber`. It follows the inverse of `wholeListWrite` step by
+        // elsewhere; `{ takes: "none", reason }` for a fixed list (`fixed`),
+        // one that takes no write (`computed`: a `<collect>`, `<sort>`,
+        // `<shuffle>`, or a `<sequence>` as its whole content), and one with
+        // an entry from elsewhere that can't be written (`entryFixed`: a
+        // fixed source, an entry of a `<sequence>`, a point fixed in place),
+        // as writing the others would apply the edit in half (D85 item 6).
+        // A list whose whole content is one list has that list's rule,
+        // within its own `maxNumber` (`contentFixed` when that list is
+        // fixed). It follows the inverse of `wholeListWrite` step by
         // step; a change to one is a change to the other.
         stateVariableDefinitions.wholeListWriteRule = {
             stateVariablesDeterminingDependencies: ["wholeContentList"],
@@ -1054,6 +1071,21 @@ export default class AuthoredValueList extends ValueListComponent {
                     dependencyType: "stateVariable",
                     variableName: "entryStructure",
                 },
+                entryFixed: {
+                    dependencyType: "stateVariable",
+                    variableName: "entryFixed",
+                },
+                ...(listClass.listEntriesHaveSources
+                    ? {}
+                    : {
+                          // a point or vector fixed in place takes no new
+                          // coordinates
+                          entryFixLocation: {
+                              dependencyType: "stateVariable",
+                              variableName:
+                                  listClass.listEntryContextArrays.fixLocation,
+                          },
+                      }),
             }),
             definition({ dependencyValues }) {
                 const maxNumber = dependencyValues.maxNumber;
@@ -1070,9 +1102,13 @@ export default class AuthoredValueList extends ValueListComponent {
                             takes: "any",
                             maxNumber: Infinity,
                         };
+                        // the inner list's reason is its own, not this
+                        // list's: this list shows a list that is fixed
                         rule =
                             inner.takes === "none"
-                                ? inner
+                                ? inner.reason === "fixed"
+                                    ? { takes: "none", reason: "contentFixed" }
+                                    : inner
                                 : {
                                       ...inner,
                                       maxNumber: Math.min(
@@ -1086,6 +1122,13 @@ export default class AuthoredValueList extends ValueListComponent {
                     dependencyValues.wholeContentReference === null
                 ) {
                     rule = { takes: "any", maxNumber };
+                } else if (
+                    someEntryRefusesWrite({
+                        entryFixed: dependencyValues.entryFixed,
+                        entryFixLocation: dependencyValues.entryFixLocation,
+                    })
+                ) {
+                    rule = { takes: "none", reason: "entryFixed" };
                 } else {
                     rule = {
                         takes: "same",
@@ -4126,4 +4169,20 @@ async function pasteWhatListExtends(list, serialized, parameters) {
     serialized.children.splice(ind, 1, ...pasted);
     delete serialized.doenetAttributes.extendListViaComposite;
     delete serialized.doenetAttributes.extendsList;
+}
+
+/**
+ * Whether an entry of a list written as a whole can't take its new value,
+ * so that the write is refused rather than applied to the other entries
+ * alone (D85 item 6: an edit applies or snaps back, never half): its source
+ * is fixed (`entryFixed`, which a `<sequence>`'s entries are, unless it is
+ * written `fixed="false"`), or, for a point or vector, fixed in place
+ * (`entryFixLocation`, whose coordinates are its location). A value's
+ * `fixLocation` keeps where it is drawn, not its value.
+ */
+function someEntryRefusesWrite({ entryFixed, entryFixLocation }) {
+    return (
+        (entryFixed ?? []).some((fixed) => fixed === true) ||
+        (entryFixLocation ?? []).some((fixLocation) => fixLocation === true)
+    );
 }
