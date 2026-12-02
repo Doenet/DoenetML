@@ -287,6 +287,13 @@ pub enum SymKind {
     /// data only when it reads as a number (ADR 0067). Reads the strings
     /// and makes none.
     TextNumber,
+    /// The number the text of input 0 (a string id) is, read as math reads
+    /// text (D66 decision 6: `1/2` is 0.5, `pi` is π, no JavaScript
+    /// literals such as `1e3` or `Infinity`), else the missing value: a
+    /// `<number>` of a text, a number list's text entry (REF-5, ADR 0064
+    /// §3; D69: a text that is no number is missing). Reads the strings and
+    /// makes none.
+    TextAsNumber,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -634,6 +641,7 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextEquals { .. }
                 | SymKind::TextNumber
+                | SymKind::TextAsNumber
                 | SymKind::Letters
                 | SymKind::LetterNumber
         )
@@ -842,6 +850,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
+            OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
@@ -1085,6 +1094,7 @@ mod arity {
                 case_insensitive: false,
             }),
             OpSpec::Sym(SymKind::TextNumber),
+            OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
@@ -1199,12 +1209,13 @@ mod arity {
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
+                    SymKind::TextAsNumber => 56,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 84;
+    const N_TAGS: usize = 85;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

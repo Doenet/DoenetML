@@ -699,6 +699,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TallyDistinct { .. }
         | SymKind::TextEquals { .. }
         | SymKind::TextNumber
+        | SymKind::TextAsNumber
         | SymKind::Letters
         | SymKind::LetterNumber => {
             unreachable!("text runs in step_sym")
@@ -929,6 +930,14 @@ fn run_text(
                     t.intern(&texts::letters(n as u64, lowercase))
                 }
                 _ => MISSING,
+            };
+        }
+        SymKind::TextAsNumber => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine.number_of_text(text)
             };
         }
         SymKind::LetterNumber => {

@@ -116,6 +116,35 @@ impl Engine {
         Ok(self.push(e))
     }
 
+    /// The number `text` is, read as math reads text (D66 decision 6:
+    /// `1/2` is 0.5, `pi` is π; `1e3` is the product `1·e·3`, no literal),
+    /// stored nowhere, so a tick may read a text this way as often as it
+    /// changes. The missing value for text that is no real number (an
+    /// infinity is one), blank text included (D69: a number from a text that is no number is
+    /// missing).
+    pub fn number_of_text(&mut self, text: &str) -> f64 {
+        let text = text.trim();
+        // Plain decimals, the common case, without the parser.
+        if !text.is_empty()
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'+'))
+            && let Ok(v) = text.parse::<f64>()
+        {
+            return v;
+        }
+        let x = match self.convert_text(text) {
+            Ok(Expr::Blank) | Err(_) => f64::NAN,
+            Ok(e) if has_blank(&e) => f64::NAN,
+            Ok(e) => real(me::evaluate_to_constant(&e)),
+        };
+        if x.is_nan() {
+            crate::program::MISSING
+        } else {
+            x
+        }
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
