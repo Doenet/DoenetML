@@ -436,6 +436,14 @@ pub(crate) mod evaluate {
             input: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // How its value shows (ADR 0058): its own, else its
+            // function's (ADR 0095).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
             ..anchor
         }
         attributes {

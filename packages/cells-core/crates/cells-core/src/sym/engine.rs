@@ -227,6 +227,54 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` simplified to `level` (ADR 0095): numbers folded, with or
+    /// without reordering, or operands put in the default order.
+    pub fn simplify_level(&mut self, h: Handle, level: crate::program::SimplifyLevel) -> Handle {
+        use crate::program::SimplifyLevel as L;
+        let e = &self.exprs[h.index()];
+        let e = match level {
+            L::Numbers => me::evaluate_numbers(e),
+            L::NumbersPreserveOrder => me::evaluate_numbers_preserve_order(e),
+            L::NormalizeOrder => me::default_order(e),
+        };
+        self.push(e)
+    }
+
+    /// `h`, `template` instantiated over `cells`, as the number it
+    /// evaluates to when every cell leaf of `template` holds a number (a
+    /// math leaf an expression that is one: `5`, `-2`, not `6/2`), and it
+    /// evaluates to one; `None` otherwise (ADR 0095).
+    pub fn number_of_numbers(
+        &mut self,
+        template: Handle,
+        h: Handle,
+        cells: &[f64],
+    ) -> Option<Handle> {
+        let leaves = self
+            .leaves
+            .entry(template)
+            .or_insert_with(|| cell_leaves(&self.exprs[template.index()]));
+        let numbers = leaves.iter().all(|&(cell, math)| {
+            let v = cells[cell as usize];
+            if crate::program::is_missing(v) || v.is_nan() {
+                false
+            } else if math {
+                match &self.exprs[Handle::from_value(v).index()] {
+                    Expr::Num(_) => true,
+                    Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+                    _ => false,
+                }
+            } else {
+                true
+            }
+        });
+        if !numbers {
+            return None;
+        }
+        let v = self.evaluate(h, None);
+        (!v.is_nan()).then(|| self.num(v))
+    }
+
     /// Parse math text with no cell leaves to a stored expression.
     pub fn parse_constant(&mut self, text: &str) -> Result<Handle, String> {
         let e = self.convert_text(text)?;
@@ -307,7 +355,7 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(me::LatexToAstOptions::default());
+            let mut p = me::LatexToAst::new(latex_options());
             me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
@@ -974,7 +1022,9 @@ impl Engine {
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
-                real(me::evaluate_fast_f64(e, &b))
+                let mut v = [real(me::evaluate_fast_f64(e, &b))];
+                self.real_where_nan(h, name, &[x], &mut v);
+                v[0]
             }
             None => real(me::evaluate_to_constant(e)),
         }
@@ -984,6 +1034,30 @@ impl Engine {
     pub fn evaluate_many(&mut self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
         let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
         out.copy_from_slice(&ys[..out.len()]);
+        self.real_where_nan(h, var, xs, out);
+    }
+
+    /// Where `out` is NaN, `h` at `xs` in real arithmetic, as the current
+    /// core evaluates a function numerically: `1/x` at 0 is ∞ and `1/(-x)`
+    /// -∞, where the engine's complex arithmetic has no value (ADR 0095).
+    /// Only an expression the sampling tape compiles.
+    fn real_where_nan(&self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
+        if !out.iter().any(|v| v.is_nan()) {
+            return;
+        }
+        let Some(tape) = to_tree::<crate::index::CellIdx>(&self.exprs[h.index()])
+            .and_then(|tree| super::tape::Tape::compile(&tree, var))
+            .filter(|tape| tape.params.is_empty())
+        else {
+            return;
+        };
+        let mut ys = vec![f64::NAN; xs.len()];
+        tape.eval_many(&[], xs, &mut ys, &mut Vec::new());
+        for (o, y) in out.iter_mut().zip(ys) {
+            if o.is_nan() && y.is_infinite() {
+                *o = y;
+            }
+        }
     }
 
     /// Mathematical equality, by numeric sampling, over the lattice of
@@ -1018,7 +1092,17 @@ impl Engine {
     pub fn compare_pair(&mut self, h: Handle, opts: CompareOpts) -> Handle {
         let v = match &self.exprs[h.index()] {
             Expr::Seq(me::expr::SeqKind::Tuple, xs) if xs.len() == 2 => {
-                super::compare::check_equality(&xs[0], &xs[1], opts, &self.eq)
+                let post = crate::program::Post::of_level(opts.simplify, opts.expand);
+                if post == crate::program::Post::None {
+                    super::compare::check_equality(&xs[0], &xs[1], opts, &self.eq)
+                } else {
+                    // Each side simplified and expanded first (ADR 0095).
+                    let (a, b) = (xs[0].clone(), xs[1].clone());
+                    let (a, b) = (self.push(a), self.push(b));
+                    let (a, b) = (post.apply(self, a), post.apply(self, b));
+                    let (a, b) = (&self.exprs[a.index()], &self.exprs[b.index()]);
+                    super::compare::check_equality(a, b, opts, &self.eq)
+                }
             }
             _ => 0.0,
         };
@@ -1061,9 +1145,11 @@ impl Engine {
         display.latex(&self.exprs[h.index()])
     }
 
-    /// `h` as text, rounded and written as `display` asks.
+    /// `h` as text, rounded and written as `display` asks, numbers as
+    /// subscripts and superscripts in their Unicode forms (`x₁`, `x²`), as
+    /// the current core writes a math's `text` (ADR 0095).
     pub fn display_text(&self, h: Handle, display: &super::Display) -> String {
-        display.text(&self.exprs[h.index()])
+        super::display::super_subscripts_to_unicode(&display.text(&self.exprs[h.index()]))
     }
 
     /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.
@@ -1102,15 +1188,26 @@ fn parser() -> TextToAst {
 }
 
 /// The math text parser's options: the engine's, with DoenetML's applied
-/// functions.
+/// functions, and no scientific notation, as DoenetML's
+/// `parseScientificNotation` is off by default (`2E+3` is `2·E + 3`).
 pub(crate) fn text_options() -> TextToAstOptions {
     let mut opts = TextToAstOptions::default();
+    opts.parse_scientific_notation = false;
     for f in DOENET_APPLIED {
         if !opts.applied_function_symbols.iter().any(|g| g == f) {
             opts.applied_function_symbols.push(f.to_string());
         }
     }
     opts
+}
+
+/// The LaTeX parser's options: the engine's, with no scientific notation,
+/// as [`text_options`].
+pub(crate) fn latex_options() -> me::LatexToAstOptions {
+    me::LatexToAstOptions {
+        parse_scientific_notation: false,
+        ..Default::default()
+    }
 }
 
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
