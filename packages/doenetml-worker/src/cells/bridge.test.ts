@@ -1043,6 +1043,7 @@ describe("step 3 components", () => {
         expect(changed(payload, "answer")).toEqual({
             creditAchieved: 1,
             numSubmissions: 1,
+            justSubmitted: true,
         });
     });
 
@@ -1061,6 +1062,39 @@ describe("step 3 components", () => {
         expect(changed(payload, "answer")).toEqual({
             creditAchieved: 1,
             numSubmissions: 1,
+            justSubmitted: true,
+        });
+    });
+
+    it("submits every answer of a section-wide check work at once", async () => {
+        const { props, send, changed } = await open(`
+<section sectionWideCheckWork maxNumAttempts="2">
+<answer><mathInput name="m1"/><award><when>$m1 = x</when></award></answer>
+<answer><mathInput name="m2"/><award><when>$m2 = y</when></award></answer>
+</section>`);
+        expect(props("division")).toMatchObject({
+            createSubmitAllButton: true,
+            suppressAnswerSubmitButtons: true,
+            justSubmitted: false,
+            numSubmissions: 0,
+            numAttemptsLeft: 2,
+            submitLabel: "Check Work",
+        });
+        expect(props("answer")).toMatchObject({
+            delegateCheckWork: true,
+            numAttemptsLeft: 2,
+        });
+        send("mathInput", "updateValue", { text: "x" });
+        const payload = send("division", "submitAllAnswers", {});
+        expect(changed(payload, "division")).toMatchObject({
+            justSubmitted: true,
+            numSubmissions: 1,
+            numAttemptsLeft: 1,
+        });
+        expect(changed(payload, "answer")).toMatchObject({
+            creditAchieved: 1,
+            numSubmissions: 1,
+            justSubmitted: true,
         });
     });
 
