@@ -4160,8 +4160,10 @@ to one, whatever its count), adds a `<mathInput list>`; a plain input written th
 award is `doenet-w0221`; the reader's list is one response (D84 item 1). **Lists and systems of
 equations are compared in order by default** (decided with the user, December 2026; supersedes
 #2710's "unordered by default"): `unorderedCompare` or `unordered` makes them multisets, and
-`matchPartial` gives per-entry credit, also for another count. Left: a comma in any math
-(#2709 item 1, PR H), and #2747. Converter rules on #2457.
+`matchPartial` gives per-entry credit, also for another count. **#2748** (PR 81 part 2, with #2733
+closing #2709) did item 1 as amended: `e0098` for every authored math with a comma outside
+brackets, for `<number>`/`<integer>`, and for the content and `coords` of `<point>`, `<vector>`,
+`<interval>`; a `<math>` in error gives an answer a plain input. Leftovers #2747, #2764. Converter rules on #2457.
 
 ## D82. Brackets around a list (decided, November 2026, on review of #2708)
 
