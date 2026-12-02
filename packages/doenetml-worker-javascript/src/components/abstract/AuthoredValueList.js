@@ -1003,6 +1003,100 @@ export default class AuthoredValueList extends ValueListComponent {
             },
         };
 
+        // What the list takes written as a whole (`wholeListWrite`), so that
+        // an `<updateValue>` it refuses can say why (`doenet-w0223`, D85,
+        // ACT-2a): `{ takes: "any", maxNumber }` when its entries are its
+        // own; `{ takes: "same", count, maxNumber }` when they come from
+        // elsewhere; `{ takes: "none", reason }` for a fixed list (`fixed`)
+        // and one that takes no write (`computed`: a `<collect>`, `<sort>`,
+        // `<shuffle>`, or a `<sequence>` as its whole content). A list whose
+        // whole content is one list has that list's rule, within its own
+        // `maxNumber`. It follows the inverse of `wholeListWrite` step by
+        // step; a change to one is a change to the other.
+        stateVariableDefinitions.wholeListWriteRule = {
+            stateVariablesDeterminingDependencies: ["wholeContentList"],
+            returnDependencies: ({ stateValues }) => ({
+                ...(stateValues.wholeContentList === null
+                    ? {}
+                    : {
+                          // a component without them (a `<sequence>`) reads
+                          // as `null`; a `<mathInput list>` takes any count
+                          innerWrite: {
+                              dependencyType: "stateVariable",
+                              componentIdx: stateValues.wholeContentList,
+                              variableName: "wholeListWrite",
+                              variablesOptional: true,
+                          },
+                          innerRule: {
+                              dependencyType: "stateVariable",
+                              componentIdx: stateValues.wholeContentList,
+                              variableName: "wholeListWriteRule",
+                              variablesOptional: true,
+                          },
+                      }),
+                entriesFixed: {
+                    dependencyType: "stateVariable",
+                    variableName: "entriesFixed",
+                },
+                entriesOwn: {
+                    dependencyType: "stateVariable",
+                    variableName: "entriesOwn",
+                },
+                wholeContentReference: {
+                    dependencyType: "stateVariable",
+                    variableName: "wholeContentReference",
+                },
+                maxNumber: {
+                    dependencyType: "stateVariable",
+                    variableName: "maxNumber",
+                },
+                entryStructure: {
+                    dependencyType: "stateVariable",
+                    variableName: "entryStructure",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const maxNumber = dependencyValues.maxNumber;
+                let rule;
+                if (!listClass.listTakesWholeWrite) {
+                    rule = { takes: "none", reason: "computed" };
+                } else if (dependencyValues.entriesFixed) {
+                    rule = { takes: "none", reason: "fixed" };
+                } else if ("innerWrite" in dependencyValues) {
+                    if (dependencyValues.innerWrite !== true) {
+                        rule = { takes: "none", reason: "computed" };
+                    } else {
+                        const inner = dependencyValues.innerRule ?? {
+                            takes: "any",
+                            maxNumber: Infinity,
+                        };
+                        rule =
+                            inner.takes === "none"
+                                ? inner
+                                : {
+                                      ...inner,
+                                      maxNumber: Math.min(
+                                          inner.maxNumber,
+                                          maxNumber,
+                                      ),
+                                  };
+                    }
+                } else if (
+                    dependencyValues.entriesOwn &&
+                    dependencyValues.wholeContentReference === null
+                ) {
+                    rule = { takes: "any", maxNumber };
+                } else {
+                    rule = {
+                        takes: "same",
+                        count: dependencyValues.entryStructure.length,
+                        maxNumber,
+                    };
+                }
+                return { setValue: { wholeListWriteRule: rule } };
+            },
+        };
+
         // What a piece of text is parsed with; a `<mathList>` gives its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`.
         stateVariableDefinitions.textPieceParseSettings = {

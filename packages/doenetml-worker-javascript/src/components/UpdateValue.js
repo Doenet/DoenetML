@@ -33,7 +33,7 @@ import {
  * diagnostic is a warning (`levelFromSource`, DIAG-2). It is not when the
  * targets are the replacements of a composite, which are what has the
  * property, or not, as their values change, so the diagnostic is an info.
- * Otherwise (the target itself, or the entries of a list), it is decided
+ * Otherwise (the target itself, a list included), it is decided
  * when the target cannot change where it is written and an index in the
  * path cannot change (`targetsDecided`, a `contentDecidedByDoenetML`
  * dependency): `$ml.xs[5]` of a `<mathList>` written as literals is a
@@ -332,41 +332,19 @@ export default class UpdateValue extends InlineComponent {
                         dependencyType: "contentDecidedByDoenetML",
                         componentIdx: stateValues.targetComponent.componentIdx,
                     };
-                    const targetClass =
-                        componentInfoObjects.allComponentClasses[
-                            stateValues.targetComponent.componentType
-                        ];
-                    if (
-                        targetClass?.listEntryComponentType !== undefined &&
-                        !picksListEntry(stateValues.unresolvedPath)
-                    ) {
-                        // A list component is as many targets as it has
-                        // entries, as a composite is its replacements,
-                        // unless the path picks one (`$l[2].x`). An index
-                        // on a property (`$l.xs[2]`) applies to every entry.
-                        dependencies.numEntries = {
-                            dependencyType: "stateVariable",
-                            componentIdx:
-                                stateValues.targetComponent.componentIdx,
-                            variableName: targetClass.listEntryCountVariable,
-                        };
-                        dependencies.targets = {
-                            dependencyType: "stateVariable",
-                            variableName: "targetComponent",
-                        };
-                    } else {
-                        // a composite or a wrapper, through which the
-                        // target reaches its component(s) (COLL-2, COLL-3)
-                        const fromReplacements = compositeTargetsDependency({
-                            targetComponent: stateValues.targetComponent,
-                            unresolvedPath: stateValues.unresolvedPath,
-                            componentInfoObjects,
-                        });
-                        dependencies.targets = fromReplacements ?? {
-                            dependencyType: "stateVariable",
-                            variableName: "targetComponent",
-                        };
-                    }
+                    // a composite or a wrapper, through which the target
+                    // reaches its component(s) (COLL-2, COLL-3). A list is
+                    // one target, the list itself, set as a whole (D85),
+                    // and `$l[2]` one entry of it.
+                    const fromReplacements = compositeTargetsDependency({
+                        targetComponent: stateValues.targetComponent,
+                        unresolvedPath: stateValues.unresolvedPath,
+                        componentInfoObjects,
+                    });
+                    dependencies.targets = fromReplacements ?? {
+                        dependencyType: "stateVariable",
+                        variableName: "targetComponent",
+                    };
                 }
                 return dependencies;
             },
@@ -381,18 +359,6 @@ export default class UpdateValue extends InlineComponent {
                             targetsAmongReplacements(targetIdentities);
                     }
                 }
-                if (dependencyValues.numEntries !== undefined) {
-                    // each entry of a list component
-                    const list = dependencyValues.targets;
-                    targetIdentities = Array.from(
-                        { length: dependencyValues.numEntries ?? 0 },
-                        (_, listEntryIndex) => ({
-                            componentIdx: list.componentIdx,
-                            componentType: list.componentType,
-                            listEntryIndex,
-                        }),
-                    );
-                }
                 let diagnostics = [];
                 if (
                     (targetIdentities === null ||
@@ -400,13 +366,11 @@ export default class UpdateValue extends InlineComponent {
                     !dependencyValues.targetNamesNothingAtLoad
                 ) {
                     // No target is what the DoenetML says, a warning. A
-                    // target that is a composite with no replacements now,
-                    // or a list with no entries now, has none from values
-                    // when its replacements or entries can change (a case
-                    // whose condition comes from an input), an info, and
-                    // from the DoenetML when they cannot (`condition="false"`,
-                    // an empty `<mathList>` written as a literal), a warning
-                    // (DIAG-2).
+                    // target that is a composite with no replacements now
+                    // has none from values when its replacements can change
+                    // (a case whose condition comes from an input), an info,
+                    // and from the DoenetML when they cannot
+                    // (`condition="false"`), a warning (DIAG-2).
                     diagnostics.push(
                         codedDiagnostic({
                             type: levelFromSource(
@@ -435,7 +399,10 @@ export default class UpdateValue extends InlineComponent {
                 "targetOriginalPath",
                 "targetComponent",
             ],
-            returnDependencies: function ({ stateValues }) {
+            returnDependencies: function ({
+                stateValues,
+                componentInfoObjects,
+            }) {
                 let dependencies = {
                     targetIdentities: {
                         dependencyType: "stateVariable",
@@ -472,35 +439,23 @@ export default class UpdateValue extends InlineComponent {
                     ] of stateValues.targetIdentities.entries()) {
                         let thisTarget;
 
-                        if (target.listEntryIndex !== undefined) {
-                            // an entry of a list component, read as
-                            // `$l[2]` and `$l[2].x` read it
-                            const entryPath = [
-                                {
-                                    name: "",
-                                    index: [
-                                        {
-                                            value: [
-                                                `${target.listEntryIndex + 1}`,
-                                            ],
-                                        },
-                                    ],
-                                },
-                            ];
+                        if (
+                            isWholeList(
+                                target,
+                                stateValues.unresolvedPath,
+                                componentInfoObjects,
+                            )
+                        ) {
+                            // a list, set as a whole (D85): the list decides
+                            // whether it takes the entries written
+                            // (`wholeListWrite`); a list without it (a
+                            // `<sequence>`) takes none
                             thisTarget = {
-                                dependencyType:
-                                    "stateVariableFromUnresolvedPath",
+                                dependencyType: "stateVariable",
                                 componentIdx: target.componentIdx,
-                                unresolvedPath: [
-                                    ...entryPath,
-                                    ...(stateValues.unresolvedPath ?? []),
-                                ],
-                                referenceOriginalPath:
-                                    stateValues.targetOriginalPath,
+                                variableName: "wholeListWrite",
                                 returnAsComponentObject: true,
                                 variablesOptional: true,
-                                publicStateVariablesOnly: true,
-                                useMappedVariableNames: true,
                             };
                         } else if (
                             pathOfTarget(target, stateValues.unresolvedPath)
@@ -584,6 +539,14 @@ export default class UpdateValue extends InlineComponent {
                         targets.push(target);
                         if (
                             Object.keys(target.stateValues)[0] === undefined &&
+                            // a list that takes no write as a whole is
+                            // reported when the update is refused
+                            // (`doenet-w0223`)
+                            !isWholeList(
+                                target,
+                                dependencyValues.unresolvedPath,
+                                componentInfoObjects,
+                            ) &&
                             // reported at load, as a container of several
                             // things (`doenet-w0195`)
                             !dependencyValues.targetNotOneValueAtLoad
@@ -640,6 +603,79 @@ export default class UpdateValue extends InlineComponent {
             },
         };
 
+        // What each list target takes written as a whole, by its component
+        // index (`wholeListWriteRule`, D85), read when the update runs to
+        // tell why a list refuses (`doenet-w0223`): `null` for a list that
+        // has none (a `<sequence>`), which takes no write.
+        stateVariableDefinitions.wholeListTargetRules = {
+            stateVariablesDeterminingDependencies: [
+                "targetIdentities",
+                "unresolvedPath",
+            ],
+            returnDependencies({ stateValues, componentInfoObjects }) {
+                const lists = (stateValues.targetIdentities ?? []).filter(
+                    (target) =>
+                        isWholeList(
+                            target,
+                            stateValues.unresolvedPath,
+                            componentInfoObjects,
+                        ),
+                );
+                const dependencies = {
+                    lists: {
+                        dependencyType: "value",
+                        value: lists.map((target) => target.componentIdx),
+                    },
+                };
+                for (const [ind, target] of lists.entries()) {
+                    dependencies["rule" + ind] = {
+                        dependencyType: "stateVariable",
+                        componentIdx: target.componentIdx,
+                        variableName: "wholeListWriteRule",
+                        variablesOptional: true,
+                    };
+                }
+                return dependencies;
+            },
+            definition({ dependencyValues }) {
+                const wholeListTargetRules = {};
+                for (const [
+                    ind,
+                    componentIdx,
+                ] of dependencyValues.lists.entries()) {
+                    wholeListTargetRules[componentIdx] =
+                        dependencyValues["rule" + ind] ?? null;
+                }
+                return { setValue: { wholeListTargetRules } };
+            },
+        };
+
+        // Decided at load for a list target (`updateValueTypesAtLoad.ts`):
+        // whether `newValue` is written as literal text, so its count is
+        // the author's (DIAG-2), and what the list's entries come from, as
+        // written, for `doenet-w0223`.
+        stateVariableDefinitions.newValueCountDecided = {
+            additionalStateVariablesDefined: ["wholeListEntrySources"],
+            returnDependencies: () => ({
+                newValueCountDecided: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "newValueCountDecided",
+                },
+                wholeListEntrySources: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "wholeListEntrySources",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    newValueCountDecided:
+                        dependencyValues.newValueCountDecided !== false,
+                    wholeListEntrySources:
+                        dependencyValues.wholeListEntrySources ?? [],
+                },
+            }),
+        };
+
         stateVariableDefinitions.newValue = {
             returnDependencies: () => ({
                 // targets of more than one type, reported at load
@@ -651,7 +687,13 @@ export default class UpdateValue extends InlineComponent {
                 newValueAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "newValue",
-                    variableNames: ["value"],
+                    // `values` of a list, built so for a list target (D85)
+                    variableNames: ["value", "values"],
+                    variablesOptional: true,
+                },
+                newValueIsList: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "newValueIsList",
                 },
                 type: {
                     dependencyType: "stateVariable",
@@ -674,14 +716,25 @@ export default class UpdateValue extends InlineComponent {
                     };
                 }
 
-                let newValue = dependencyValues.newValueAttr.stateValues.value;
+                const normalize = (value) =>
+                    dependencyValues.type === "math"
+                        ? normalizeMathExpression({
+                              value,
+                              simplify: dependencyValues.simplify,
+                          })
+                        : value;
 
-                if (dependencyValues.type === "math") {
-                    newValue = normalizeMathExpression({
-                        value: newValue,
-                        simplify: dependencyValues.simplify,
-                    });
-                }
+                // A list target is set as a whole (D85): `newValue` was
+                // built at load as a list of its entry type
+                // (`updateValueTypesAtLoad.ts`), and is its entries.
+                const newValue = dependencyValues.newValueIsList
+                    ? [
+                          ...(dependencyValues.newValueAttr.stateValues
+                              .values ?? []),
+                      ].map(normalize)
+                    : normalize(
+                          dependencyValues.newValueAttr.stateValues.value,
+                      );
 
                 return {
                     setValue: { newValue },
@@ -728,12 +781,26 @@ export default class UpdateValue extends InlineComponent {
         }
 
         let updateInstructions = [];
+        const listRules = await this.stateValues.wholeListTargetRules;
 
         for (let target of targets) {
             if (!shownTargets.includes(target.componentIdx)) {
                 continue;
             }
             let stateVariable = Object.keys(target.stateValues)[0];
+            let value = newValue;
+            if (Object.hasOwn(listRules, target.componentIdx)) {
+                // a list, set as a whole (D85): its entries, which it takes
+                // or refuses, saying why (ACT-2a: never silent)
+                value = Array.isArray(newValue) ? newValue : [newValue];
+                const refused = await this.wholeListRefusal({
+                    rule: listRules[target.componentIdx],
+                    numEntries: value.length,
+                });
+                if (refused) {
+                    continue;
+                }
+            }
             if (stateVariable === undefined) {
                 continue;
             }
@@ -742,7 +809,7 @@ export default class UpdateValue extends InlineComponent {
                 updateType: "updateValue",
                 componentIdx: target.componentIdx,
                 stateVariable,
-                value: newValue,
+                value,
             });
         }
 
@@ -759,7 +826,9 @@ export default class UpdateValue extends InlineComponent {
                 },
                 result: {
                     response: newValue,
-                    responseText: newValue.toString(),
+                    responseText: Array.isArray(newValue)
+                        ? newValue.map((value) => value.toString()).join(", ")
+                        : newValue.toString(),
                 },
             },
         });
@@ -770,6 +839,59 @@ export default class UpdateValue extends InlineComponent {
             sourceInformation,
             skipRendererUpdate,
         });
+    }
+
+    /**
+     * Whether a list target refuses `numEntries` entries written as a whole
+     * (D85), by what it takes (`rule`, its `wholeListWriteRule`; `null` for
+     * a list without one, a `<sequence>`), adding a diagnostic that says why
+     * when it does (`doenet-w0223`; ACT-2a: an update that can't be applied
+     * is reported, never silent). It is a warning when the DoenetML decides
+     * it: a fixed or computed list, or a count `newValue` gets from literal
+     * text. A count from references can change, so then it is an info
+     * (DIAG-2).
+     */
+    async wholeListRefusal({ rule, numEntries }) {
+        let args;
+        let decided = true;
+        if (rule === null || rule.takes === "none") {
+            args = { reason: rule?.reason ?? "computed" };
+        } else if (rule.takes === "same" && numEntries !== rule.count) {
+            args = {
+                reason: "count",
+                count: rule.count,
+                // each quoted as written (DIAG-3)
+                sources: (await this.stateValues.wholeListEntrySources).map(
+                    (source) => `\`${source}\``,
+                ),
+            };
+            decided = await this.stateValues.newValueCountDecided;
+        } else if (numEntries > rule.maxNumber) {
+            args = { reason: "maxNumber", maxNumber: rule.maxNumber };
+            decided = await this.stateValues.newValueCountDecided;
+        } else {
+            return false;
+        }
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    maxNumber: 0,
+                    sources: [],
+                    ...args,
+                    numEntries,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
     }
 
     async updateValueIfTriggerNewlyTrue({
@@ -817,10 +939,15 @@ export default class UpdateValue extends InlineComponent {
 }
 
 /**
- * Whether `unresolvedPath` starts with an index of its own (`$l[2]...`),
- * which picks one entry of a list.
+ * Whether `target`, with `unresolvedPath` after it, is a list itself, which
+ * an `<updateValue>` sets as a whole (D85 item 1): a list component with
+ * nothing after it. `$l[2]` is one entry, and `$l.x` the list's own property
+ * (COLL-2).
  */
-function picksListEntry(unresolvedPath) {
-    const first = unresolvedPath?.[0];
-    return first?.name === "" && first.index?.length > 0;
+function isWholeList(target, unresolvedPath, componentInfoObjects) {
+    return (
+        !pathOfTarget(target, unresolvedPath) &&
+        componentInfoObjects.allComponentClasses[target.componentType]
+            ?.listEntryComponentType !== undefined
+    );
 }
