@@ -71,6 +71,8 @@ import {
     DOCUMENT_STOPPED_MESSAGE,
     SAVED_STATE_UNAVAILABLE_MESSAGE,
     STATE_FROM_OLDER_VERSION_FALLBACK,
+    SAVED_STATE_HELD_MESSAGE,
+    SAVED_STATE_REPLACE_MESSAGE,
 } from "./coreWorkerBoot";
 import type { ResolvedTheme } from "../utils/theme";
 import {
@@ -240,11 +242,22 @@ export const DocContext = createContext<{
 function StateLoadNoticeRegion({
     message,
     leadIn,
+    hold,
     uiLocale,
     documentDirection,
 }: {
     message: string | null;
     leadIn: string;
+    /**
+     * Present while the viewer is holding back its state reports so that the
+     * saved work it could not load is not overwritten (#2759): the sentence
+     * saying so, and the button that gives that work up.
+     */
+    hold: {
+        message: string;
+        replaceLabel: string;
+        onReplace: () => void;
+    } | null;
     uiLocale: string;
     documentDirection: "ltr" | "rtl";
 }) {
@@ -276,6 +289,15 @@ function StateLoadNoticeRegion({
                     {...chromeLangDir(uiLocale, documentDirection)}
                 >
                     <b>{leadIn}</b> {message}
+                    {hold !== null ? (
+                        <>
+                            {" "}
+                            {hold.message}{" "}
+                            <UiButton onClick={hold.onReplace}>
+                                {hold.replaceLabel}
+                            </UiButton>
+                        </>
+                    ) : null}
                 </div>
             ) : null}
         </div>
@@ -670,6 +692,29 @@ export function DocViewer({
     // goes on being a document that started without it, and a successful boot
     // does not make that untrue the way it makes "no core" untrue.
     const [stateLoadNotice, setStateLoadNotice] = useState<string | null>(null);
+    // Whether this viewer is holding back its state reports because the
+    // saved work could not be restored (#2759). A host that cannot hand back
+    // the reader's saved work still has it, and the document on screen
+    // started without it: the first report from that document would replace
+    // the work the host could not read with a fresh attempt, for good. So
+    // while this is set nothing goes to the host — not the state, and not the
+    // score either, since a report without its state is not something a host
+    // has ever been promised it can tell apart from one that clears it.
+    //
+    // Raised beside the notice that tells the reader their work could not be
+    // loaded, and only there: a hold the reader is never told about is a
+    // document that silently saves nothing. Released by the reader choosing
+    // to replace the saved work (`replaceSavedState`), by a later answer that
+    // does restore it, and by a rebuild, whose own request raises it again if
+    // the answer is the same. The ref is what the report callback reads — it
+    // is handed to the core once, so it cannot read state — and the state is
+    // what renders.
+    const stateSaveHeld = useRef(false);
+    const [stateSaveHeldShown, setStateSaveHeldShown] = useState(false);
+    // The newest report withheld while `stateSaveHeld` is set, so that a
+    // reader who chooses to replace the saved work has what they did in the
+    // meantime saved straight away rather than at their next change.
+    const heldStateReport = useRef<StateReport | null>(null);
 
     const cid = useRef<string | null>(null);
     const lastDoenetML = useRef<string | null>(null);
@@ -1079,6 +1124,7 @@ export function DocViewer({
         // is the unmount cleanup below, which delivers the payload first —
         // there being no successor to overwrite.
         pendingStateReport.current = null;
+        heldStateReport.current = null;
         for (const release of idleTypesetHolds.current) {
             release();
         }
@@ -1278,6 +1324,7 @@ export function DocViewer({
                         // had: the document about to be rebuilt is being
                         // restored, so nothing was lost after all.
                         setStateLoadNotice(null);
+                        releaseStateSaveHold();
 
                         coreId.current = nanoid();
                         initialCoreData.current = null;
@@ -1382,6 +1429,10 @@ export function DocViewer({
                                     : `error ${code} getting state: ${message}`,
                             );
                             setStateLoadNotice(message);
+                            // Saved work the host has but could not hand
+                            // back: keep the fresh document from saving over
+                            // it (#2759).
+                            holdStateSaves();
                         } else {
                             // An error the viewer cannot put on screen. The
                             // host is told what is wrong with it, and the
@@ -2370,6 +2421,14 @@ export function DocViewer({
         // the report — not whatever the props name by the time it goes out.
         const report: StateReport = { score, state, activityId, docId };
 
+        if (stateSaveHeld.current) {
+            // Saved work the host could not hand back is not to be overwritten
+            // (#2759). A `pending` mirror is held too, not buffered, so that a
+            // page hide has nothing to deliver either.
+            heldStateReport.current = report;
+            return;
+        }
+
         if (pending) {
             pendingStateReport.current = report;
             return;
@@ -2679,6 +2738,79 @@ export function DocViewer({
                 STATE_FROM_OLDER_VERSION_FALLBACK,
             ),
         );
+        holdStateSaves();
+    }
+
+    /**
+     * Stop reporting state to the host, because the saved work it holds could
+     * not be restored and the document on screen started without it (#2759).
+     * See `stateSaveHeld`. Always raised together with `stateLoadNotice`,
+     * which is where the reader is told and offered the way out.
+     *
+     * A report the throttle was already holding back is taken out of the
+     * page-hide buffer too: it was built from the document that started
+     * without the saved work, so it is exactly what must not reach the host.
+     */
+    function holdStateSaves() {
+        if (!flags.allowSaveState) {
+            // Nothing is reported to a host anyway, so there is nothing to
+            // hold, and telling the reader their work is being kept from
+            // being overwritten would offer them a choice that does nothing.
+            return;
+        }
+        if (!stateSaveHeld.current) {
+            heldStateReport.current = pendingStateReport.current;
+            pendingStateReport.current = null;
+        }
+        stateSaveHeld.current = true;
+        setStateSaveHeldShown(true);
+    }
+
+    /**
+     * End the hold without saving anything — the saved work has been restored,
+     * or the document is being rebuilt — dropping whatever was withheld,
+     * which belongs to a document that is going away.
+     */
+    function releaseStateSaveHold() {
+        stateSaveHeld.current = false;
+        heldStateReport.current = null;
+        setStateSaveHeldShown(false);
+    }
+
+    /**
+     * The reader's choice to give up the saved work that could not be loaded,
+     * and have the document on screen saved in its place (#2759). The only
+     * thing that releases the hold and *keeps* the document.
+     *
+     * The newest report withheld goes to the host at once, and the core is
+     * asked to flush, so what the reader did while the hold was up is saved
+     * now rather than at their next change: the core counted those reports
+     * as delivered, so it would otherwise have nothing it thinks is unsaved.
+     *
+     * The `SPLICE.getState` request is closed as well. It is left open after
+     * an error so that a better answer can still restore the work, but the
+     * reader has now said what they want in its place: a later answer must
+     * neither put a hold back up nor rebuild the document out from under the
+     * work they chose to keep.
+     */
+    function replaceSavedState() {
+        const withheld = heldStateReport.current;
+        stateSaveHeld.current = false;
+        heldStateReport.current = null;
+        setStateSaveHeldShown(false);
+        setStateLoadNotice(null);
+        messageIdFromGetState.current = null;
+
+        if (withheld) {
+            pendingStateReport.current = withheld;
+            deliverStateReport(withheld);
+            retireDeliveredStateReport(withheld);
+        }
+        if (coreCreated.current && coreWorker.current) {
+            coreWorker.current.flushState().catch((err) => {
+                console.warn("DocViewer: flushState failed", err);
+            });
+        }
     }
 
     function processLoadedDocState(data: Record<string, any>) {
@@ -3847,6 +3979,9 @@ export function DocViewer({
         // `SPLICE.getState` request raises it again if the host answers the
         // same way.
         setStateLoadNotice(null);
+        // And the hold that went with it (#2759): the rebuilt document asks
+        // for its saved state afresh, and a failed answer raises it again.
+        releaseStateSaveHold();
         // One retry per document: the reader spends theirs on the rebuild
         // they asked for, and gets a fresh one with a document they didn't.
         retrySpent.current = retriedByReader;
@@ -4102,6 +4237,23 @@ export function DocViewer({
         <StateLoadNoticeRegion
             message={stateLoadNotice}
             leadIn={savedStateUnavailableLeadIn}
+            hold={
+                stateSaveHeldShown
+                    ? {
+                          message: translate(
+                              "saved-state-held",
+                              undefined,
+                              SAVED_STATE_HELD_MESSAGE,
+                          ),
+                          replaceLabel: translate(
+                              "saved-state-replace",
+                              undefined,
+                              SAVED_STATE_REPLACE_MESSAGE,
+                          ),
+                          onReplace: replaceSavedState,
+                      }
+                    : null
+            }
             uiLocale={effectiveUiLocale}
             documentDirection={documentDirection}
         />

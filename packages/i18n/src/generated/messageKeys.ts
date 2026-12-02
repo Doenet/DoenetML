@@ -77,6 +77,8 @@ export type MessageKey =
     | "core-start-retry"
     | "saved-state-unavailable"
     | "saved-state-from-older-version"
+    | "saved-state-held"
+    | "saved-state-replace"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -831,6 +833,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "core-start-retry",
     "saved-state-unavailable",
     "saved-state-from-older-version",
+    "saved-state-held",
+    "saved-state-replace",
     "color.black",
     "color.white",
     "color.gray",
