@@ -506,6 +506,17 @@ the section's count unchanged.
 A submission made after the attempts are used up is ignored and sends no
 event.
 
+The `object` of a `"submitted"` event from an `<answer>` or a `<pretzel>`
+names it by `rootName`, the key to record its submissions under. It is the
+component's name path from the document root (`ans`, `sec.ans`, `r:2.ans`),
+or, for one with no name path (an unnamed answer, or one inside an unnamed
+copy), its state id, such as `/~a/4` or `/6|3`. Either is the same on every
+load of the same document with the same saved state. The answer response
+button (`requestAnswerResponses`) asks for responses by the same
+`answerId`. `componentIdx` is also sent, but is the order in which the core
+made the component, which can differ between two loads, so it does not
+identify it.
+
 Version history: `0.2.0` changed `timestamp` to ISO 8601 UTC (it was
 `"YYYY-MM-DD HH:MM:SS"`, UTC with no zone) and added the attempt counts
 above.

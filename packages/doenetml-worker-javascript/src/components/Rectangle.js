@@ -1215,7 +1215,7 @@ export default class Rectangle extends Polygon {
                 let instructions = [];
 
                 // Reconciling sizes with a position, when a size may be a
-                // self-reference.
+                // self-reference, or when both sizes read one value.
                 //
                 // A size attribute may refer back to the rectangle's other
                 // dimension, as in `<rectangle name="R" width="4"
@@ -1223,16 +1223,15 @@ export default class Rectangle extends Polygon {
                 // inverse, which for such a self-reference comes back around into
                 // the *other* public size's inverse — and that re-derives both
                 // vertices from the rectangle's PRE-UPDATE center, fighting
-                // whatever this update is doing to its position. Two rules keep
-                // that write-back from pinning the rectangle:
+                // whatever this update is doing to its position. Three rules
+                // keep the rectangle in step:
                 //
-                //   1. Do not request a size that did not change
-                //      (`pushSizeIfChanged`). An exact translation leaves both
-                //      sizes alone, so it drives no write-back at all. The
-                //      comparison is exact, so rounding in the dragged
-                //      coordinates can still let a nominally-unchanged size
-                //      through; rule 2 is what keeps the result correct when it
-                //      does.
+                //   1. Do not request the sizes if neither changed
+                //      (`pushSizes`). An exact translation leaves both sizes
+                //      alone, so it drives no write-back at all. The comparison
+                //      is exact, so rounding in the dragged coordinates can
+                //      still let a nominally-unchanged size through; rule 2 is
+                //      what keeps the result correct when it does.
                 //   2. Request the position — the anchor vertex or the center —
                 //      for every dimension this update touches, AFTER the sizes.
                 //      Landing last, it wins over the stale position the
@@ -1240,6 +1239,16 @@ export default class Rectangle extends Polygon {
                 //      itself having moved: dragging the far corner alone changes
                 //      a size without moving the anchor, and an unrequested
                 //      anchor is one the write-back is free to re-center.
+                //   3. If either size changed, request both, the width last.
+                //      When both sizes read one value (`width="$l"
+                //      height="$l"`, or a self-reference), a corner drag writes
+                //      it twice, and the first coordinate's write wins (D65
+                //      decision 2), as for a point at `($l, $l)`. The core keeps
+                //      the write that lands last, so the width is requested
+                //      after the height. Requesting only the size that changed
+                //      would let the height win whenever the width happened not
+                //      to, so the size flashed between the two as a corner was
+                //      dragged, and jumped on release (#1510).
                 //
                 // Rule 2 also settles which constraint gives when a corner drag
                 // over-constrains a self-referential rectangle — i.e. the pointer
@@ -1265,21 +1274,35 @@ export default class Rectangle extends Polygon {
                         .divide(2)
                         .simplify();
 
-                // Request `specifiedWidth`/`specifiedHeight` along dimension
-                // `dim`, but only if the size actually changed (rule 1 above).
+                // Request `specifiedHeight` (off array key `heightKey`) and
+                // then `specifiedWidth` (off `widthKey`), for the dimensions
+                // this update touches, if either size changed (rules 1 and 3).
                 const sizeVarNames = ["specifiedWidth", "specifiedHeight"];
-                const pushSizeIfChanged = async (dim, arrayKey) => {
-                    let sizeVarName = sizeVarNames[dim];
-                    let size = evaluateToNumber(
-                        workspace.v2[dim].subtract(workspace.v0[dim]),
-                    );
-
-                    if (size !== (await stateValues[sizeVarName])) {
-                        instructions.push({
+                const pushSizes = async (widthKey, heightKey) => {
+                    const sizes = [];
+                    let changed = false;
+                    for (const [dim, arrayKey] of [
+                        [1, heightKey],
+                        [0, widthKey],
+                    ]) {
+                        if (arrayKey === undefined) {
+                            continue;
+                        }
+                        const sizeVarName = sizeVarNames[dim];
+                        const size = evaluateToNumber(
+                            workspace.v2[dim].subtract(workspace.v0[dim]),
+                        );
+                        if (size !== (await stateValues[sizeVarName])) {
+                            changed = true;
+                        }
+                        sizes.push({
                             setDependency:
                                 dependencyNamesByKey[arrayKey][sizeVarName],
                             desiredValue: size,
                         });
+                    }
+                    if (changed) {
+                        instructions.push(...sizes);
                     }
                 };
 
@@ -1287,12 +1310,7 @@ export default class Rectangle extends Polygon {
                     if (globalDependencyValues.haveSpecifiedCenter) {
                         // width, height, center
 
-                        if (keyX !== undefined) {
-                            await pushSizeIfChanged(0, keyX);
-                        }
-                        if (keyY !== undefined) {
-                            await pushSizeIfChanged(1, keyY);
-                        }
+                        await pushSizes(keyX, keyY);
 
                         // Rule 2: the center lands after the sizes.
                         if (keyX !== undefined) {
@@ -1312,12 +1330,7 @@ export default class Rectangle extends Polygon {
                     } else {
                         // width, height, essential vertex
 
-                        if (keyV2X !== undefined) {
-                            await pushSizeIfChanged(0, keyV2X);
-                        }
-                        if (keyV2Y !== undefined) {
-                            await pushSizeIfChanged(1, keyV2Y);
-                        }
+                        await pushSizes(keyV2X, keyV2Y);
 
                         // Rule 2: the anchor lands after the sizes. Every array
                         // key in this branch carries the `essentialVertex`
@@ -1384,14 +1397,9 @@ export default class Rectangle extends Polygon {
                         //
                         // A size attribute here can be a self-reference just as in
                         // the `numVerticesSpecified === 0` cases above, so the same
-                        // two rules apply.
+                        // rules apply.
 
-                        if (keyV2X !== undefined) {
-                            await pushSizeIfChanged(0, keyV2X);
-                        }
-                        if (keyV2Y !== undefined) {
-                            await pushSizeIfChanged(1, keyV2Y);
-                        }
+                        await pushSizes(keyV2X, keyV2Y);
 
                         // Rule 2: the anchor lands after the sizes. Every array
                         // key in this branch carries the `verticesAttr`

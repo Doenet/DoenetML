@@ -2969,10 +2969,12 @@ describe("Cascade tag tests @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("p")].stateValues
                 .sectionNumber,
         ).eq("1");
+        // the subsection is the section's first, the problem before it a
+        // titled block numbered apart (D66 decision 16)
         expect(
             stateVariables[await resolvePathToNodeIdx("ss")].stateValues
                 .sectionNumber,
-        ).eq("2.2");
+        ).eq("2.1");
     });
 
     it("sections inside a cascade that wraps the document are numbered as top-level sections", async () => {
@@ -3678,7 +3680,9 @@ describe("Cascade tag tests @group4", async () => {
                             .stateValues.sectionNumber,
                     );
                 }
-                expect(numbers).eqls(["1.1", "1.2", "1.3", "4", "1.5"]);
+                // the example is the section's first titled block, numbered
+                // apart from its subsections (D66 decision 16)
+                expect(numbers).eqls(["1.1", "1.2", "1.3", "1", "1.4"]);
                 expect(
                     stateVariables[await resolvePathToNodeIdx("c")].stateValues
                         .numCompleted,

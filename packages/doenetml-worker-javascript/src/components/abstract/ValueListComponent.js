@@ -206,10 +206,6 @@ export default class ValueListComponent extends BaseComponent {
 
     static listEntryCountVariable = "numEntries";
 
-    // Whether a reference to the whole list (`$l`) is hidden when the list
-    // is (`hideIsOwn`), as a reference to a hidden component is.
-    static listHiddenWithReferences = false;
-
     static get variableForIndexAsProp() {
         return this.listValuesArrayName;
     }
@@ -443,123 +439,14 @@ export default class ValueListComponent extends BaseComponent {
         const writeBasisVariable = this.listEntryWriteBasisVariable;
         const arrayName = this.listValuesArrayName;
         const entryPrefix = this.listValuesEntryPrefix;
-
-        // A reference to the whole list (`$l`), and a `<collect>` that
-        // gathers the list by the type of its entries, show the entries,
-        // which the list's own `hide` does not hide, as the copies of a
-        // composite's replacements were not hidden by the composite's `hide`.
-        // So does a copy of such a reference, made by referencing something
-        // that holds it (`$p` for `<p name="p">$l</p>`, or `$g` for
-        // `<group name="g">$l</group>`). Such a list is hidden only by a
-        // `hide` of its own, its parent or its source composite. A copy that
-        // is another list of this type (`<cumulativeSum extend="$l">`,
-        // `<collect componentType="cumulativeSum">`), or a reference to
-        // something holding the list itself (`$g` for
-        // `<group name="g"><cumulativeSum hide>…</cumulativeSum></group>`),
-        // is hidden with the list.
         const listComponentType = this.componentType;
-        const hiddenWithReferences = this.listHiddenWithReferences;
-        stateVariableDefinitions.hideIsOwn = {
-            returnDependencies: () => ({
-                shadowSource: {
-                    dependencyType: "shadowSource",
-                },
-                shadowSourceHideIsOwn: {
-                    dependencyType: "shadowSourceStateVariable",
-                    variableName: "hideIsOwn",
-                },
-                sourceComposite: {
-                    dependencyType: "sourceCompositeIdentity",
-                },
-                sourceCompositeExtends: {
-                    dependencyType: "sourceCompositeStateVariable",
-                    variableName: "extendIdx",
-                },
-                sourceCompositeCreatesType: {
-                    dependencyType: "sourceCompositeStateVariable",
-                    variableName: "createComponentOfType",
-                },
-                sourceCompositeCollectsType: {
-                    dependencyType: "sourceCompositeStateVariable",
-                    variableName: "componentTypeToCollect",
-                },
-            }),
-            definition({ dependencyValues, componentInfoObjects }) {
-                let hideIsOwn = false;
-                if (
-                    dependencyValues.shadowSource !== null &&
-                    !hiddenWithReferences
-                ) {
-                    const sourceType =
-                        dependencyValues.sourceComposite?.componentType;
-                    const shadowsShownList = Boolean(
-                        dependencyValues.shadowSourceHideIsOwn,
-                    );
-                    if (sourceType === "_copy") {
-                        hideIsOwn =
-                            dependencyValues.sourceCompositeCreatesType ==
-                                null &&
-                            (dependencyValues.sourceCompositeExtends ===
-                                dependencyValues.shadowSource.componentIdx ||
-                                shadowsShownList);
-                    } else if (sourceType === "collect") {
-                        const collected =
-                            dependencyValues.sourceCompositeCollectsType;
-                        hideIsOwn =
-                            collected != null &&
-                            !componentInfoObjects.isInheritedComponentType({
-                                inheritedComponentType: listComponentType,
-                                baseComponentType: collected,
-                            });
-                    } else {
-                        hideIsOwn = shadowsShownList;
-                    }
-                }
-                return { setValue: { hideIsOwn } };
-            },
-        };
 
-        // `hidden` and `hiddenIgnoreParent` both read the list's own `hide`,
-        // not its source's, where a reference shows the list (`hideIsOwn`).
-        // So a parent reading `hiddenIgnoreParent` counts the entries of `$l`
-        // exactly when `$l` draws them: those of a bare reference to a hidden
-        // list (D9), but not those of `$c` for a `<collect hide>`
-        // (`listHiddenWithReferences`) (#2375).
-        for (const variableName of ["hidden", "hiddenIgnoreParent"]) {
-            const baseDefinition = stateVariableDefinitions[variableName];
-            stateVariableDefinitions[variableName] = {
-                ...baseDefinition,
-                returnDependencies: (args) => ({
-                    ...baseDefinition.returnDependencies(args),
-                    ownHide: {
-                        dependencyType: "attributeComponent",
-                        attributeName: "hide",
-                        variableNames: ["value"],
-                        dontRecurseToShadows: true,
-                    },
-                    hideIsOwn: {
-                        dependencyType: "stateVariable",
-                        variableName: "hideIsOwn",
-                    },
-                }),
-                definition(args) {
-                    const { dependencyValues } = args;
-                    if (!dependencyValues.hideIsOwn) {
-                        return baseDefinition.definition(args);
-                    }
-                    return baseDefinition.definition({
-                        ...args,
-                        dependencyValues: {
-                            ...dependencyValues,
-                            hide: Boolean(
-                                dependencyValues.ownHide?.stateValues.value,
-                            ),
-                        },
-                    });
-                },
-            };
-        }
-
+        // A list's own `hide` carries to every reference to it (`$l`), and to
+        // a `<collect>` that gathers it, as a plain component's does (D9,
+        // D66 decision 1, #246): a copy of the list shadows its `hide` with
+        // its other attributes. Hiding from the list's container does not
+        // carry, and an entry referenced on its own (`$l[1]`) follows its
+        // source's `hide`, not the list's (D29 rule 4).
         Object.assign(
             stateVariableDefinitions,
             returnSelectedStyleStateVariableDefinition(),

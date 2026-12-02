@@ -668,6 +668,13 @@ export class RendererInstructionBuilder {
             componentIdx: componentIdx,
             effectiveIdx: component.componentOrAdaptedIdx,
             id: this.getRendererId(component),
+            // The name the core reports the component by on events, such as
+            // an answer's `submitted` event: its `rootName`, or else its
+            // `stateId`, the same on every load (D30, D65 decision 3). The
+            // DOM `id` above falls back to the index instead, so a renderer
+            // that names the component to the host (an answer's response
+            // button) uses this.
+            rootName: component.rootName,
             // a value reference as the type it is drawn as
             componentType:
                 component.presentedComponentType ?? component.componentType,

@@ -49,6 +49,7 @@ function contextAttributeDependencies({
     source,
     ownAttribute,
     listEntrySource,
+    sourceIsProperty,
 }) {
     const dependencies = {
         parent: {
@@ -103,6 +104,13 @@ function contextAttributeDependencies({
     if (source !== undefined) {
         if (source) {
             dependencies.source = source;
+            if (sourceIsProperty) {
+                // what it names is a property of its source (D65 decision 1)
+                dependencies.sourceIsProperty = {
+                    dependencyType: "value",
+                    value: true,
+                };
+            }
         }
     } else if (component?.doenetAttributes?.extendsList !== undefined) {
         // A list made by an `extend` of a list (`convertToCopy`) reads the
@@ -205,13 +213,16 @@ function contextAttributeValue({ dependencyValues, usedDefault }) {
  * `stateVariablesDeterminingDependencies`. `listEntrySourceOf(component,
  * stateValues)`, when given, returns the list entry the component reads the
  * variable of the entry's source from (`listEntrySource`), in place of the
- * one recorded on the component. Without `ownAttribute`, the component has
- * no attribute for it.
+ * one recorded on the component. `sourceIsPropertyOf(component,
+ * stateValues)`, when given, returns whether what `sourceDependency` names
+ * is a property of its source, through which `fixed` can't be written.
+ * Without `ownAttribute`, the component has no attribute for it.
  */
 export function contextAttributeDefinition({
     attributeName,
     base,
     sourceDependency,
+    sourceIsPropertyOf,
     listEntrySourceOf,
     stateVariablesDeterminingDependencies,
     ownAttribute = true,
@@ -225,6 +236,10 @@ export function contextAttributeDefinition({
                 source: sourceDependency?.(this.svComponent, stateValues),
                 ownAttribute,
                 listEntrySource: listEntrySourceOf?.(
+                    this.svComponent,
+                    stateValues,
+                ),
+                sourceIsProperty: sourceIsPropertyOf?.(
                     this.svComponent,
                     stateValues,
                 ),
@@ -249,21 +264,64 @@ export function contextAttributeDefinition({
             // it off again. A component inside a copied one keeps the value
             // its source is given (`EssentialValueWriter`), so the write
             // changes it wherever it sits.
-            const attribute = this?.svComponent?.attributes?.[attributeName];
+            //
+            // A reference to a property (`$m.value`, `$P.x`) has no `fixed`
+            // of its own to change, and its source's is not its to change
+            // either, so a write to its `fixed` is refused, as one through a
+            // list entry is (D65 decision 1).
+            //
+            // That is a shadow of a prop, a component an `extend` made of
+            // another type from a prop or a list entry (`typeChangedFrom`,
+            // which reads its source as `typeChangedFrom`, not `source`), and
+            // a list made by an `extend` of a property (`$P.xs`,
+            // `sourceIsProperty`).
+            const component = this?.svComponent;
+            const attribute = component?.attributes?.[attributeName];
             const written =
                 attribute?.component !== undefined ||
                 attribute?.primitive !== undefined ||
                 attribute?.type === "literal";
+            const hasSource =
+                dependencyValues.source !== null &&
+                dependencyValues.source !== undefined;
             if (
                 !written &&
-                dependencyValues.source !== null &&
-                dependencyValues.source !== undefined
+                attributeName === "fixed" &&
+                ((hasSource &&
+                    (component?.shadows?.propVariable !== undefined ||
+                        dependencyValues.sourceIsProperty === true)) ||
+                    component?.doenetAttributes?.typeChangedFrom?.ofProp !==
+                        undefined)
             ) {
+                return { success: false };
+            }
+            if (!written && hasSource) {
                 return {
                     success: true,
                     instructions: [
                         {
                             setDependency: "source",
+                            desiredValue:
+                                desiredStateVariableValues[attributeName],
+                        },
+                    ],
+                };
+            }
+            // A component an `extend` made of another type from a component
+            // (`<number extend="$m"/>`) reads its source as
+            // `typeChangedFrom`, and passes the write there likewise.
+            if (
+                !written &&
+                component?.doenetAttributes?.typeChangedFrom?.variables?.[
+                    attributeName
+                ] === attributeName &&
+                "typeChangedFrom" in dependencyValues
+            ) {
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setDependency: "typeChangedFrom",
                             desiredValue:
                                 desiredStateVariableValues[attributeName],
                         },

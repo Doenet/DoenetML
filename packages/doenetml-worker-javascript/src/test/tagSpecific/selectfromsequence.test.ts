@@ -1247,9 +1247,8 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the selectFromSequence is hidden
+    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // #246), so the second paragraph shows what the first does.
     it("selectFromSequence hides dynamically", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -1291,7 +1290,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
 
         await updateBooleanInputValue({
             boolean: true,
@@ -1310,7 +1309,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(`, ${d}`);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`, ${d}`);
 
         await updateBooleanInputValue({
             boolean: false,
@@ -1329,7 +1328,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
     });
 
     it("selectFromSequence defaults to fixed", async () => {

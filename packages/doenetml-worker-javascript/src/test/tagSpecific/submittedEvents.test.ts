@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { submitAnswer, updateMathInputValue } from "../utils/actions";
+import {
+    submitAnswer,
+    updateMathInputValue,
+    updateSelectedIndices,
+} from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -574,6 +578,115 @@ describe("Submitted event response types @group1", async () => {
             expect(event.result.componentTypes.length).eq(
                 event.result.response.length,
             );
+        }
+    });
+});
+
+/**
+ * An answer's `submitted` event names it by `rootName`, which a host such as
+ * doenet.org records each submission under. An answer with no name path is
+ * named by its `stateId`, which is the same on every load of the document
+ * with the same saved state, where its index is not (D30, D65 decision 3,
+ * #2365, SAVE-5).
+ */
+describe("The rootName of a submitted answer across a reload @group1", async () => {
+    it("an unnamed answer made by a copy keeps its rootName when the page is loaded again", async () => {
+        // #2349's document: on the first load `ci` has no selection when the
+        // copy of `a` is made; loaded again with one, the copy's components
+        // are made in another order and get other indices
+        const doenetML = `
+<mathInput name="mi"/>
+<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+<p name="a">$ci <mathInput/> <answer>z</answer></p>
+<p copy="$a"/>
+<problem><answer>x</answer></problem>
+<answer name="named">y</answer>
+<repeatForSequence length="2"><answer>w</answer></repeatForSequence>
+`;
+        /** The indices of the answers, in the order they were made. */
+        function answerIndices(core: any): number[] {
+            return core
+                .core!._components.filter(
+                    (component: any) => component?.componentType === "answer",
+                )
+                .map((answer: any) => answer.componentIdx);
+        }
+
+        const events: Record<string, any>[] = [];
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+            requestedVariantIndex: 1,
+            sendEvent: (payload) => events.push(payload),
+        });
+        await updateMathInputValue({
+            latex: "1",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await updateSelectedIndices({
+            componentIdx: await resolvePathToNodeIdx("ci"),
+            selectedIndices: [2],
+            core,
+        });
+        const generatedVariantInfo = (
+            await core.returnAllStateVariables(false, true)
+        )[await resolvePathToNodeIdx("_document1")].stateValues
+            .generatedVariantInfo;
+        await core.saveImmediately();
+
+        async function submitEach() {
+            const indices = answerIndices(core);
+            for (const componentIdx of indices) {
+                await submitAnswer({ componentIdx, core });
+            }
+            await core.core!.processQueue.runExclusive(async () => {});
+            const submitted = events
+                .filter((e) => e.verb === "submitted")
+                .map((e) => JSON.parse(e.object));
+            events.length = 0;
+            // the viewer's answer response button asks the host for the
+            // responses recorded under the same name
+            const rendererState =
+                core.core!.rendererInstructionBuilder.rendererState;
+            const instructionRootNames: Record<number, string> = {};
+            for (const state of Object.values(rendererState) as any[]) {
+                for (const child of state?.childrenInstructions ?? []) {
+                    if (child?.componentType === "answer") {
+                        instructionRootNames[child.componentIdx] =
+                            child.rootName;
+                    }
+                }
+            }
+            for (const object of submitted) {
+                expect(instructionRootNames[object.componentIdx]).eq(
+                    object.rootName,
+                );
+            }
+            return {
+                indices,
+                rootNames: submitted.map((object) => object.rootName),
+            };
+        }
+        const firstLoad = await submitEach();
+
+        // loaded again as the viewer loads a saved page
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            requestedVariant: JSON.parse(JSON.stringify(generatedVariantInfo)),
+            initialState: scoreState.state,
+            sendEvent: (payload) => events.push(payload),
+        }));
+        const loadedAgain = await submitEach();
+
+        // the indices of the answers the copy and the repeat made moved
+        expect(loadedAgain.indices).not.eqls(firstLoad.indices);
+        // but each answer is reported as it was
+        expect(firstLoad.rootNames.length).eq(6);
+        expect(loadedAgain.rootNames).eqls(firstLoad.rootNames);
+        expect(new Set(firstLoad.rootNames).size).eq(6);
+        expect(firstLoad.rootNames).toContain("named");
+        for (const rootName of firstLoad.rootNames) {
+            expect(rootName).not.toMatch(/^_id_/);
         }
     });
 });
