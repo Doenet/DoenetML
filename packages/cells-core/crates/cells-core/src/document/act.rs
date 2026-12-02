@@ -86,6 +86,34 @@ impl ActionView<'_> {
         })
     }
 
+    /// The current value of prop `prop` (a position in its type's table) of
+    /// another component, `comp`.
+    pub fn value_of(&self, comp: CompIdx, prop: usize) -> f64 {
+        self.doc.cells[self.doc.comp_cells(comp)[prop].index()]
+    }
+
+    /// The components under the component, in document order, whose type
+    /// lists the action `name`, not looking inside one (an answer's
+    /// descendants: ADR 0097).
+    pub fn descendants_acting(&self, name: &str) -> Vec<CompIdx> {
+        let mut out = Vec::new();
+        let mut stack: Vec<CompIdx> = self.children().collect();
+        stack.reverse();
+        while let Some(c) = stack.pop() {
+            if self.doc.action(c, name).is_some() {
+                out.push(c);
+                continue;
+            }
+            let at = stack.len();
+            stack.extend(self.doc.children(c).filter_map(|k| match k {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            }));
+            stack[at..].reverse();
+        }
+        out
+    }
+
     /// The component its `target` names (a `Component` attribute), when
     /// that resolved to one.
     pub fn target(&self) -> Option<CompIdx> {

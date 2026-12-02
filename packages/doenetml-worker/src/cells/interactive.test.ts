@@ -67,7 +67,11 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     number: { numberClicked: [{}], numberFocused: [{}] },
     label: { labelClicked: [{}], labelFocused: [{}] },
     image: { imageClicked: [{}], imageFocused: [{}] },
-    section: { revealSection: [{}], closeSection: [{}] },
+    section: {
+        revealSection: [{}],
+        closeSection: [{}],
+        submitAllAnswers: [{}],
+    },
     aside: { revealSection: [{}], closeSection: [{}] },
     proof: { revealSection: [{}], closeSection: [{}] },
     ray: {
@@ -122,6 +126,13 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         moveThroughPoint: [{ throughPointInd: 0, throughPoint: [2, 3] }],
         switchCurve: [{}],
     },
+    // A container's button submitting its answers (ADR 0097).
+    ...Object.fromEntries(
+        ["document", "p", "div", "span", "ol", "ul", "li"].map((type) => [
+            type,
+            { submitAllAnswers: [{}] },
+        ]),
+    ),
 };
 
 /** The viewer's interactive document (`interactive.test.tsx`). */

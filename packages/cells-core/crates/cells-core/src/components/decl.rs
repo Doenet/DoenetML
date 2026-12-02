@@ -654,12 +654,15 @@ pub enum Scored {
     /// Never looked into for scored items (`<setup>`).
     Skip,
     /// A scored item (an answer): its `credit`, no credit while NaN,
-    /// weighted by `weight`.
+    /// weighted by `weight`, and whether it was `just_submitted` (ADR
+    /// 0097).
     Item {
         /// The item's credit.
         credit: usize,
         /// The item's weight.
         weight: usize,
+        /// 1 while its responses are the ones it last submitted.
+        just_submitted: usize,
     },
     /// Holds the credit of the scored items inside it (a section): a scored
     /// item itself, its credit weighted by `weight`, when the literal flag
@@ -1300,6 +1303,20 @@ pub enum AggOp {
     /// How many leading steps are complete: whose progress credit is 1,
     /// or that hold nothing scored (ADR 0062).
     Completed,
+    /// 1 while every item in an active case was just submitted: its
+    /// responses are the ones last submitted (ADR 0097); 1 with no item.
+    JustSubmitted,
+    /// The credit a section-wide check work reports (ADR 0097): the
+    /// items' weighted mean of their own such credit (else their credit),
+    /// each weighing the same when none weighs anything; the missing value
+    /// unless the port at `suppress` (whether it suppresses its answers'
+    /// buttons) is 1 and that mean answers what its credit does not (no
+    /// item weighs anything, or one is a container that aggregates).
+    CheckWorkCredit {
+        /// The position of the port holding whether it suppresses its
+        /// answers' buttons.
+        suppress: u8,
+    },
 }
 
 /// A prop wired from a collection: `op` over the ports of `over`.
