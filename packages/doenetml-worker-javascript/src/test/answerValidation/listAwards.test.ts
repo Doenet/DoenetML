@@ -413,6 +413,9 @@ describe("List awards @group2", async () => {
             "<answer><vector>(1,2)</vector></answer>",
             "<answer><award><math format='latex'>\\{1,2\\}</math></award></answer>",
             "<answer><award><math format='latex'>\\left(1,2\\right)</math></award></answer>",
+            // a group holding a collection and something else (main: 0 for
+            // `1, 2` and for `1, 2, 3` too)
+            "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/><math>3</math></group></award></answer>",
         ]) {
             const { stateVariables, answers, inputOf } = await load(doenetML);
             expect(
@@ -472,6 +475,7 @@ describe("List awards @group2", async () => {
             // a collection held by a group is read as one
             "<p name='p'><math>1</math><math>2</math></p><group name='g'><collect componentType='math' from='$p'/></group><answer>$g</answer>",
             "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/></group></award></answer>",
+            "<p name='p'><math>1</math><math>2</math></p><answer><award><group><group><collect componentType='math' from='$p'/></group></group></award></answer>",
         ]) {
             const { stateVariables, answers, inputOf, enter } =
                 await load(doenetML);
@@ -612,6 +616,7 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award>$gr</award></answer>
     <answer><mathInput/><award><group><sequence type="letters" length="2"/></group></award></answer>
     <answer><mathInput/><award><group><textList>a b</textList></group></award></answer>
+    <answer><mathInput/><award><group><group><collect from="$g" componentType="text"/></group></group></award></answer>
     `);
         // the `<textList>` gets w0205, as one written in place does
         expect(codes()).eqls(["doenet-w0205"]);
@@ -627,7 +632,8 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><sequence length="2"/></award></answer>
     <answer><mathInput/><award><pointList>(1,2) (3,4)</pointList></award></answer>
     <answer><mathInput/><award><group><collect from="$g" componentType="math"/></group></award></answer>
+    <answer><mathInput/><award><group><collect from="$g"/></group></award></answer>
     `);
-        expect(codes()).eqls(Array(6).fill("doenet-w0221"));
+        expect(codes()).eqls(Array(7).fill("doenet-w0221"));
     });
 });
