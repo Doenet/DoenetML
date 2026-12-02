@@ -2,7 +2,7 @@ import me from "math-expressions";
 import CountingBaseListOperator from "./abstract/CountingBaseListOperator";
 import {
     comparableValueFromRaw,
-    compareExtractedValues,
+    compareForMatching,
     compareForOrdering,
     returnBreakStringsIntoTypeSugarInstruction,
 } from "../utils/listValues";
@@ -43,7 +43,7 @@ function hasRepeatedCategory(categories, numeric) {
             const other = categories[j];
             if (
                 other !== null &&
-                compareExtractedValues(
+                compareForMatching(
                     category,
                     other,
                     numeric && category.isNumeric && other.isNumeric,
@@ -98,7 +98,7 @@ function isMalformedNumber(value) {
  * `tallyValues` scans the categories once per value. An all-distinct list is
  * therefore quadratic.
  *
- * Left that way deliberately. Equality is `compareExtractedValues`, so that what
+ * Left that way deliberately. Equality is `compareForMatching`, so that what
  * `<tally>` calls "the same value" is exactly what `<sort>` calls equal — the
  * stated goal of the family, and the reason this shares `utils/listValues`
  * rather than comparing for itself. A `Map` or a hash would need a canonical
@@ -120,7 +120,7 @@ function distinctValues(values, numeric) {
         }
         if (
             !distinct.some(
-                (seen) => compareExtractedValues(seen, value, numeric) === 0,
+                (seen) => compareForMatching(seen, value, numeric) === 0,
             )
         ) {
             distinct.push({ ...value, isNumeric: numeric });
@@ -369,7 +369,7 @@ function tallyValues({ values, numeric, declaredCategories, declaredType }) {
             // nothing is equal to rather than a comparison to attempt.
             if (
                 category !== null &&
-                compareExtractedValues(
+                compareForMatching(
                     value,
                     category,
                     numeric && category.isNumeric,

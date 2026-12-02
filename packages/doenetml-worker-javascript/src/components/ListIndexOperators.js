@@ -1,9 +1,6 @@
 import ListIndexBaseOperator from "./abstract/ListIndexBaseOperator";
 import ListIndexBaseListOperator from "./abstract/ListIndexBaseListOperator";
-import {
-    compareExtractedValues,
-    compareForOrdering,
-} from "../utils/listValues";
+import { compareForMatching, compareForOrdering } from "../utils/listValues";
 
 /**
  * Operators that report a position within a list.
@@ -120,7 +117,7 @@ export class IndexOf extends ListIndexBaseListOperator {
         return Object.assign(super.returnStateVariableDefinitions(), {
             locate: returnLocateDefinition(({ values, target, numeric }) => {
                 for (let [ind, value] of values.entries()) {
-                    if (compareExtractedValues(value, target, numeric) === 0) {
+                    if (compareForMatching(value, target, numeric) === 0) {
                         return { index: ind + 1 };
                     }
                 }

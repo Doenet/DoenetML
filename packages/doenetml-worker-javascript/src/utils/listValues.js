@@ -123,7 +123,7 @@ export function extractComparableValue({
                 numericalValue,
                 textValue: component.stateValues.value.toString(),
             },
-            stillNumeric: !Number.isNaN(numericalValue),
+            stillNumeric: isRealNumber(numericalValue),
         };
     }
 
@@ -181,7 +181,7 @@ export function extractComparableValue({
                 numericalValue,
                 textValue: compValue.toString(),
             },
-            stillNumeric: !Number.isNaN(numericalValue),
+            stillNumeric: isRealNumber(numericalValue),
         };
     }
 
@@ -209,15 +209,20 @@ export function compareExtractedValues(a, b, numeric) {
 }
 
 /**
+ * Whether `numericalValue` is a real number: not `NaN` (`x`), and not the
+ * complex object `i` evaluates to, which `Number.isNaN` lets through and on
+ * which every comparison is `NaN`. An infinity is one.
+ */
+export function isRealNumber(numericalValue) {
+    return typeof numericalValue === "number" && !Number.isNaN(numericalValue);
+}
+
+/**
  * Whether `value` has a real number to be compared by: a number, or a math
- * that evaluates to one (not `x`, and not `i`, which evaluates to a complex
- * object).
+ * that evaluates to one (`isRealNumber`).
  */
 function hasRealNumericalValue(value) {
-    return (
-        typeof value.numericalValue === "number" &&
-        !Number.isNaN(value.numericalValue)
-    );
+    return isRealNumber(value.numericalValue);
 }
 
 /**
@@ -232,7 +237,8 @@ function hasRealNumericalValue(value) {
  * alone, as before.
  *
  * Only the order. Whether two values are equal (`<indexOf>`, `<tally>`) is
- * still `compareExtractedValues`, by text when not every value is a number.
+ * `compareForMatching`, which agrees with it on two values with a numerical
+ * value and compares any other two by their text.
  */
 export function compareForOrdering(a, b, numeric) {
     if (numeric) {
@@ -247,6 +253,23 @@ export function compareForOrdering(a, b, numeric) {
         return aHas ? -1 : 1;
     }
     return compareExtractedValues(a, b, false);
+}
+
+/**
+ * Whether two extracted values are equal, for the operators that match a
+ * value (`<indexOf>`, `<tally>`): `compareExtractedValues`, except that two
+ * values that both have a numerical value are compared by it even when not
+ * every value in the list has one, as `compareForOrdering` places them. So
+ * `<indexOf target="4/2">1 2 x</indexOf>` is `2`, as it is without the `x`,
+ * and `<searchSorted>` and `<indexOf>` agree. A value with a numerical value
+ * and one without (the math `1` and the text category `1`) are compared by
+ * their text.
+ */
+export function compareForMatching(a, b, numeric) {
+    if (!numeric && hasRealNumericalValue(a) && hasRealNumericalValue(b)) {
+        return compareExtractedValues(a, b, true);
+    }
+    return compareExtractedValues(a, b, numeric);
 }
 
 /**
@@ -714,7 +737,7 @@ export function comparableValueFromRaw(value) {
         return {
             numericalValue,
             textValue: value.toString(),
-            isNumeric: !Number.isNaN(numericalValue),
+            isNumeric: isRealNumber(numericalValue),
         };
     }
     return { numericalValue: NaN, textValue: String(value), isNumeric: false };

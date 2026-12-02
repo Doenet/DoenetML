@@ -247,4 +247,34 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
             { p1: "2", p2: "2", p3: "4" },
         );
     });
+
+    it("`i` has no real value: placed after the numbers, by its text", async () => {
+        // `i` evaluates to a complex object, which `Number.isNaN` lets
+        // through: a list holding it compared as all numbers, and every
+        // comparison with it was NaN, so it stayed where it was written.
+        await expectTexts(
+            `
+<p name="p1"><sort>3 i 2 1</sort></p>
+<p name="p2"><sortIndices>3 i 2 1</sortIndices></p>
+<p name="p3"><argMax>1 i 3</argMax></p>
+<p name="p4"><indexOf target="i">1 i 3</indexOf></p>
+<p name="p5"><searchSorted target="2">1 3 i</searchSorted></p>
+`,
+            { p1: "1, 2, 3, i", p2: "4, 3, 1, 2", p3: "2", p4: "2", p5: "2" },
+        );
+    });
+
+    it("two maths with numerical values are equal by value beside a letter", async () => {
+        // as `<searchSorted>` and `<sort>` place them, and as they are with
+        // no letter in the list
+        await expectTexts(
+            `
+<p name="p1"><indexOf target="4/2">1 2 x</indexOf></p>
+<p name="p2"><searchSorted target="4/2">1 2 x</searchSorted></p>
+<p name="p3"><tally>1/2 0.5 x</tally></p>
+<p name="p4"><tally categories="x 1">x 1 x</tally></p>
+`,
+            { p1: "2", p2: "2", p3: "2, 1", p4: "2, 1" },
+        );
+    });
 });
