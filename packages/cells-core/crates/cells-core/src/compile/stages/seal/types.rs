@@ -965,6 +965,18 @@ impl<'s, 'a> Types<'s, 'a> {
                                 points = true;
                                 lands = false;
                             }
+                            // A list of components' items: its element
+                            // children, any of which the index may name.
+                            (Step::Item(Collection::Items, _), _) => {
+                                elems.extend(
+                                    self.seal.view(ct).row(ce).children.iter().filter_map(|c| {
+                                        match c {
+                                            Child::Elem(x) => Some((ct, *x)),
+                                            _ => None,
+                                        }
+                                    }),
+                                );
+                            }
                             _ => {}
                         }
                     }

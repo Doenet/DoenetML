@@ -43,11 +43,31 @@ impl Outlining<'_> {
             match results[k].take().expect("each list settled") {
                 Ok(s) => {
                     self.list_hint(t, e);
+                    // A list of components holds its `$ref` items too.
+                    if s.ty.plays(Role::ItemList) {
+                        self.add_item_refs(t, e);
+                    }
+                    // An item whose type the load can't read: a list of
+                    // maths, with a warning suggesting `type` (D46 part 1).
+                    if self.dast.attr_peek(node, "type").is_none()
+                        && let Some(at) = self.list_unreadable(t, e, &refs[k])
+                    {
+                        self.ar.warn(
+                            at,
+                            "doenet-w0213",
+                            "what this names has no type the document gives when it loads, so the <list> is a list of maths: write `type` on the <list> for another",
+                        );
+                    }
                     // A list that reads as one reference is over a value or
                     // not by what it names, as the typed list it settled as
                     // (ADR 0063).
                     if self.may_be_over_value(node, s.ty) {
                         self.over_values.push((t, e));
+                    }
+                    // A list of points that extends a repeat's points is
+                    // over them or not by what it names (ADR 0091).
+                    if s.ty.over_iterations().is_some() {
+                        self.over_iterations.push((t, e));
                     }
                     if let Some(written) = s.unknown_type {
                         let error = Error::ListTypeUnknown(written);
@@ -133,6 +153,58 @@ impl Outlining<'_> {
         }
     }
 
+    /// List of components `e` of template `t` with its `$ref` children
+    /// among its element children, in the order written (D46 part 2):
+    /// outlining a list reads only its element children, the rest being
+    /// pieces of a value list.
+    fn add_item_refs(&mut self, t: TemplateId, e: ElemId) {
+        let d = self.dast;
+        let node = self.outlined(t).elems[e.index()].node;
+        let mut elems = self.outlined(t).elems[e.index()]
+            .children
+            .iter()
+            .filter(|c| matches!(c, Child::Elem(_)))
+            .cloned()
+            .collect::<Vec<_>>()
+            .into_iter();
+        let mut kids = Vec::new();
+        for &n in d.children(node) {
+            match d.kind(n) {
+                // Planned from inside the list, as its children are.
+                NodeKind::Macro => kids.extend(self.add_children(t, Some(e), e, &[n], false)),
+                NodeKind::Element if !crate::components::values::list::leaves_out(d.str(n)) => {
+                    kids.extend(elems.next());
+                }
+                _ => {}
+            }
+        }
+        kids.extend(elems);
+        self.outlined_mut(t).elems[e.index()].children = kids;
+    }
+
+    /// Where `<list>` `e` of template `t` has an item whose type the load
+    /// can't read, if it has one: a reference typed only as the document
+    /// runs, or a choice written in it whose branches are of no one type.
+    fn list_unreadable(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> Option<NodeId> {
+        let rd = self.rd();
+        let el = &self.outlined(t).elems[e.index()];
+        for c in &el.children {
+            if let Child::Elem(c) = c {
+                let kid = &rd.outlined(t).elems[c.index()];
+                // A choice whose branches are no one type (a repeat's
+                // items and a collect's are typed by their template).
+                if rd.elem_author_type(t, *c).is_none() && matches!(kid.body, Body::Choice(_)) {
+                    return Some(kid.node)
+                        .filter(|&n| n != NodeId::NONE)
+                        .or(Some(el.node));
+                }
+            }
+        }
+        refs.iter()
+            .find(|&&p| rd.ref_type(&self.ar, t, p) == Typed::Unknown)
+            .map(|&p| self.ar.refs[p.index()].node)
+    }
+
     /// What `<list>` `e` of template `t` settles as, its references `refs`.
     fn list_settled(
         &self,
@@ -152,14 +224,33 @@ impl Outlining<'_> {
             _ => None,
         };
         let mut items = Vec::new();
-        for c in &el.children {
-            if let Child::Elem(c) = c {
-                // A composite of several is one item, of its own tag (a
-                // group kept whole, D46 part 2).
-                let own = rd.outlined(t).elems[c.index()].component_type;
-                items.push(rd.elem_author_type(t, *c).and_then(entry).unwrap_or(own));
+        // A list of components among its children counts as its items
+        // (COLL-4).
+        fn elem_items(
+            rd: Reader<'_>,
+            t: TemplateId,
+            children: &[Child],
+            entry: &dyn Fn(ComponentType) -> Option<ComponentType>,
+            items: &mut Vec<ComponentType>,
+        ) {
+            for c in children {
+                if let Child::Elem(c) = c {
+                    let kid = &rd.outlined(t).elems[c.index()];
+                    if kid.component_type.plays(Role::ItemList) {
+                        elem_items(rd, t, &kid.children, entry, items);
+                        continue;
+                    }
+                    // A composite of several is one item, of its own tag
+                    // (a group kept whole, D46 part 2).
+                    items.push(
+                        rd.elem_author_type(t, *c)
+                            .and_then(entry)
+                            .unwrap_or(kid.component_type),
+                    );
+                }
             }
         }
+        elem_items(rd, t, &el.children, &entry, &mut items);
         for &p in refs {
             if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {
                 items.push(entry(x).unwrap_or(x));

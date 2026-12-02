@@ -166,7 +166,11 @@ impl Outlining<'_> {
                     }
                     let el = self.rd().outlined_elem(ft, c)?;
                     let (component_type, name) = (el.component_type, el.name);
-                    let repeat = matches!(el.body, Body::Repeat { .. });
+                    // A repeat whose items follow its table alone is
+                    // cloned with a body of its own item (ADR 0091).
+                    let derived = component_type.def().flags.derived_items
+                        && matches!(el.body, Body::Repeat { .. });
+                    let repeat = matches!(el.body, Body::Repeat { .. }) && !derived;
                     if repeat || component_type.def().machinery == Some(Machinery::Collect) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
@@ -234,6 +238,9 @@ impl Outlining<'_> {
                     let copied = [copied, &[(c, ne)]].concat();
                     let sub = self.clone_children(t, ft, c, child_scope, &copied, ne)?;
                     self.outlined_mut(t).elems[ne.index()].children = sub;
+                    if derived {
+                        self.clone_item_body(t, ne)?;
+                    }
                     self.work.to_plan.push((t, ne));
                     out.push(Child::Elem(ne));
                 }
@@ -265,6 +272,38 @@ impl Outlining<'_> {
             }
         }
         Ok(out)
+    }
+
+    /// The body of clone `ne` of a repeat whose items follow its table
+    /// alone (ADR 0091): its declared item, as outlining gives the
+    /// original. Its iterations are keyed by the copy it is in (the
+    /// build's `repeat_node`), so a copy holding two is refused, as two
+    /// shapes over a repeat's points are (ADR 0075).
+    fn clone_item_body(&mut self, t: TemplateId, ne: ElemId) -> Result<()> {
+        let ty = self.outlined(t).elems[ne.index()].component_type;
+        let item = ty
+            .def()
+            .item
+            .expect("a repeat with derived items has an item");
+        let mut copy = ne;
+        while self.outlined(t).elems[copy.index()].cloned {
+            let up = self.outlined(t).elems[copy.index()].name_scope;
+            if up == ROOT_SCOPE || up == copy {
+                break;
+            }
+            copy = up;
+        }
+        if !self.derived_clones.insert((t, copy)) {
+            return Err(Error::UncopyableType(
+                "two repeat-like shapes inside one copied container".into(),
+            ));
+        }
+        let sub = self.push_template(Some((t, ne)));
+        let it = self.add_synthetic(sub, item.ty, StrId::NONE);
+        self.outlined_mut(sub).children = vec![Child::Elem(it)];
+        self.add_item_body(sub, it);
+        self.outlined_mut(t).elems[ne.index()].body = Body::Repeat { template: sub };
+        Ok(())
     }
 
     /// The reference in `e`'s `extend`, planned once, when outlining, from
@@ -308,8 +347,24 @@ impl Outlining<'_> {
         {
             *last = one;
         }
+        // What extends a repeat's points as a type over them settles once
+        // names resolve (ADR 0075, ADR 0091), not by type.
+        let over_points = |this: &Self| -> bool {
+            let Some(item) = component_type
+                .over_iterations()
+                .and_then(|o| o.def().item)
+                .map(|i| i.ty)
+            else {
+                return false;
+            };
+            matches!(
+                this.rd().ref_target(&this.ar, t, p),
+                Ok((_, Some((rt_t, re)))) if this.rd().point_per_iteration(rt_t, re, item).is_some()
+            )
+        };
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
+            && !over_points(self)
             && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
         {
             let referent = self.rd().dast.macro_display(m);

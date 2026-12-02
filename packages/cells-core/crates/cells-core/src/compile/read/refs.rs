@@ -212,6 +212,9 @@ impl<'a> SourceReader<'a> {
                     ty = Some(component_type);
                 }
                 Step::Item(Collection::ListPoints, _) => ty = Some(Role::ListPoint.ty()),
+                Step::Item(Collection::Items, _) => {
+                    ty = cur.and_then(|c| self.item_type(t, c));
+                }
                 Step::Item(Collection::Picks, _) => {
                     let Some(c) = cur else {
                         return Ok((None, last));
@@ -332,6 +335,24 @@ impl<'a> SourceReader<'a> {
             )),
             NameHit::None => Ok(None),
         }
+    }
+
+    /// What `name` names of element `e` of template `t` when it names its
+    /// iterations' items ([`crate::components::ComponentDef::items_named`], ADR 0091): all of
+    /// them (`vertices`, None), or the one numbered (`vertex2`, Some(2));
+    /// nothing for a name its type has a prop of, or for a type with no
+    /// such names.
+    fn item_by_name(&self, t: TemplateId, e: ElemId, name: &str) -> Option<Option<i64>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let named = el.component_type.def().items_named?;
+        if !matches!(el.body, Body::Repeat { .. }) || el.component_type.prop_index(name).is_some() {
+            return None;
+        }
+        if named.names.contains(&name) {
+            return Some(None);
+        }
+        let k: i64 = name.strip_prefix(named.one)?.parse().ok()?;
+        (k >= 1).then_some(Some(k))
     }
 
     pub(in crate::compile) fn plan_ref(
@@ -542,6 +563,25 @@ impl<'a> SourceReader<'a> {
                         steps.push(Step::Elem(e));
                         at = At::Elem(e);
                     }
+                    // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
+                    // repeat-like type's items by the names it gives them
+                    // (ADR 0091), read as `$rp` and `$rp[2]` are.
+                    At::Elem(e)
+                        if let Some(k) = (!after_iface)
+                            .then(|| self.item_by_name(cur_t, e, name))
+                            .flatten() =>
+                    {
+                        if let (Some(k), &Body::Repeat { template }) =
+                            (k, &self.outlined(cur_t).elems[e.index()].body)
+                        {
+                            if d.part_indices(part).next().is_some() {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            steps.push(Step::Iter(IndexPlan::constant(k)));
+                            cur_t = template;
+                            at = At::Iteration;
+                        }
+                    }
                     // A descendant of the component: `$g.p`.
                     At::Elem(e)
                         if let Some(child) = (!after_iface)
@@ -578,6 +618,11 @@ impl<'a> SourceReader<'a> {
                             ) =>
                             {
                                 Role::ListPoint.ty()
+                            }
+                            // After `$l[$k]` of a list of components, one
+                            // of its items, all of one type.
+                            _ if matches!(steps.last(), Some(Step::Item(Collection::Items, _))) => {
+                                self.item_type(cur_t, e).unwrap_or(component_type)
                             }
                             _ => component_type,
                         };
@@ -981,44 +1026,61 @@ impl<'a> SourceReader<'a> {
                     continue;
                 }
                 // `$l[2]` of a list of components (D46 part 2): its item
-                // at that place, an element child; a literal index only.
+                // at that place, a list of components in it flattened
+                // (COLL-4); a literal index only.
                 if prop.is_none() && ek.plays(Role::ItemList) {
                     let index = self.plan_index(ar, t, scope, expr, display)?;
-                    let k = index
-                        .constant_value()
-                        .ok_or_else(|| Error::DynamicIndex(display.to_string()))?;
-                    let item = usize::try_from(k)
-                        .ok()
-                        .and_then(|k| k.checked_sub(1))
-                        .and_then(|k| {
-                            self.outlined(cur_t).elems[e.index()]
-                                .children
-                                .iter()
-                                .filter(|c| !matches!(c, Child::Text(_)))
-                                .nth(k)
-                        });
-                    match item {
-                        Some(&Child::Elem(x)) => {
-                            steps.push(Step::Elem(x));
-                            at = At::Elem(x);
-                        }
-                        Some(_) => {
-                            return Err(Error::Unsupported(format!(
-                                "'${display}' names an item of a <list> written as a reference: name the component it names instead"
-                            )));
-                        }
-                        // Past its items (D75).
-                        None => {
-                            let n = self.outlined(cur_t).elems[e.index()]
+                    let items = self.list_items(cur_t, e);
+                    // An index only the run decides: one of its children,
+                    // as the build counts them, where they are its items.
+                    let Some(k) = index.constant_value() else {
+                        let flat = items.len()
+                            == self.outlined(cur_t).elems[e.index()]
                                 .children
                                 .iter()
                                 .filter(|c| !matches!(c, Child::Text(_)))
                                 .count();
+                        if !flat {
+                            return Err(Error::DynamicIndex(display.to_string()));
+                        }
+                        steps.push(Step::Item(Collection::Items, index));
+                        continue;
+                    };
+                    let item = usize::try_from(k)
+                        .ok()
+                        .and_then(|k| k.checked_sub(1))
+                        .and_then(|k| items.get(k).cloned());
+                    match item {
+                        Some(Child::Elem(x)) => {
+                            steps.push(Step::Elem(x));
+                            at = At::Elem(x);
+                        }
+                        // An item written as a reference: what it names,
+                        // from the list, where that is an element of the
+                        // same template the path is in.
+                        Some(Child::Macro(id)) => {
+                            let node = self.outlined(cur_t).ref_children[id.index()].node;
+                            let q = self.plan_ref_naming(ar, cur_t, e, node)?;
+                            let plan = &ar.refs[q.index()];
+                            let plain = plan.hops == 0
+                                && plan.prop.is_none()
+                                && plan.entries.is_empty()
+                                && steps.iter().all(|s| matches!(s, Step::Elem(_)));
+                            let Some(&Step::Elem(x)) = plan.steps.last().filter(|_| plain) else {
+                                return Err(Error::Unsupported(format!(
+                                    "'${display}' names an item of a <list> that is a reference to no one component"
+                                )));
+                            };
+                            steps = plan.steps.clone();
+                            at = At::Elem(x);
+                        }
+                        // Past its items (D75).
+                        _ => {
                             return Err(Error::NoEntry {
                                 display: display.to_string(),
                                 entry: k,
                                 referent: self.elem_label(cur_t, e),
-                                has: format!("has {n} items"),
+                                has: format!("has {} items", items.len()),
                             });
                         }
                     }

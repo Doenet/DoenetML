@@ -353,6 +353,7 @@ pub(super) const fn definition(
             style_definition: false,
             style_palette: false,
             collapsible: false,
+            derived_items: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -367,6 +368,7 @@ pub(super) const fn definition(
         structural: None,
         over_value: None,
         over_iterations: None,
+        items_named: None,
         child_types: &[],
         settle: None,
         extend_value: None,
@@ -511,6 +513,11 @@ impl ComponentDef {
         self.over_iterations = Some(ty);
         self
     }
+    /// The names its iterations' items go by ([`super::ComponentDef::items_named`]).
+    pub(super) const fn items_named(mut self, named: super::ItemsNamed) -> Self {
+        self.items_named = Some(named);
+        self
+    }
     /// What outlining settles of an element of the type ([`super::Settle`]).
     pub(super) const fn settle(mut self, settle: super::Settle) -> Self {
         self.settle = Some(settle);
@@ -620,6 +627,11 @@ impl ComponentDef {
     }
     pub(super) const fn collapsible(mut self) -> Self {
         self.flags.collapsible = true;
+        self
+    }
+    /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
+    pub(super) const fn derived_items(mut self) -> Self {
+        self.flags.derived_items = true;
         self
     }
     /// Where a component of the type is drawn.
@@ -1073,6 +1085,7 @@ macro_rules! component {
             headed: [$($ghead:ident),* $(,)?] $(,)?
         },)?
         $(item: $itty:ident ($itfn:path),)?
+        $(items_named { names: [$($inname:ident),+ $(,)?], one: $inone:ident $(,)? })?
         $(response: $rkind:ident ($rprop:ident),)?
         $(value: $vkind:ident $(($($vprop:ident),+ $(,)?))?,)?
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
@@ -1119,7 +1132,8 @@ macro_rules! component {
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
-                $(, rendered: $lcrendered:literal)? $(,)?)?
+                $(, rendered: $lcrendered:literal)?
+                $(, sequences: [$($lcseq:ident),+ $(,)?])? $(,)?)?
         })?
         $(alternate_names { $($afrom:ident : $ato:ident),* $(,)? })?
         $(presentation { $($prname:ident),* $(,)? })?
@@ -1173,6 +1187,10 @@ macro_rules! component {
                         wire
                     },
                 }))?
+                $(.items_named($crate::components::ItemsNamed {
+                    names: &[$(stringify!($inname)),+],
+                    one: stringify!($inone),
+                }))?
                 $(.response($crate::components::ResponseKind::$rkind(
                     $crate::components::define::at(PROPS, stringify!($rprop)),
                 )))?
@@ -1224,7 +1242,10 @@ macro_rules! component {
                     ),
                     interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)?),
                     rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)? $($($qrendered)?)?),
-                    sequences: &[$($($(stringify!($lvseq)),+)?)?],
+                    sequences: &[
+                        $($($(stringify!($lvseq),)+)?)?
+                        $($($(stringify!($lcseq),)+)?)?
+                    ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?

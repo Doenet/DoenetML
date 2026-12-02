@@ -1098,8 +1098,7 @@ mod arity {
             OpSpec::Vec(VecOp::SegmentPolar),
             OpSpec::Vec(VecOp::SegmentMirror),
             OpSpec::Vec(VecOp::SegmentMeasures),
-            OpSpec::Vec(VecOp::RegularPolygon {
-                n: 3,
+            OpSpec::Vec(VecOp::RegularFrame {
                 by: RegularBy::CenterVertex,
             }),
             OpSpec::Vec(VecOp::Scan {
@@ -1220,6 +1219,14 @@ mod arity {
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
+            OpSpec::Vec(VecOp::RegularVertex),
+            OpSpec::Vec(VecOp::RegularSizes),
+            OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
+            OpSpec::Vec(VecOp::BezierControl {
+                first: false,
+                last: true,
+                uniform: false,
+            }),
         ]);
         ops
     }
@@ -1248,7 +1255,7 @@ mod arity {
                 VecOp::Pair { .. } => 17,
                 VecOp::Extent => 18,
                 VecOp::AngleAt { .. } => 19,
-                VecOp::RegularPolygon { .. } => 20,
+                VecOp::RegularFrame { .. } => 20,
                 VecOp::Scan { .. } => 21,
                 VecOp::Sort { .. } => 22,
                 VecOp::Shuffle { .. } => 23,
@@ -1274,6 +1281,11 @@ mod arity {
                 VecOp::BinCounts { .. } => 74,
                 VecOp::Constrain { .. } => 76,
                 VecOp::Span => 79,
+                // After the symbolic operators to 85 (ADR 0091).
+                VecOp::RegularVertex => 86,
+                VecOp::RegularSizes => 87,
+                VecOp::RegularRadius { .. } => 88,
+                VecOp::BezierControl { .. } => 89,
             },
             OpSpec::Sym(k) => {
                 28 + match k {
@@ -1333,7 +1345,7 @@ mod arity {
             _ => return None,
         })
     }
-    const N_TAGS: usize = 86;
+    const N_TAGS: usize = 90;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

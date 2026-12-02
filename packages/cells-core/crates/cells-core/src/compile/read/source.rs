@@ -136,13 +136,34 @@ impl SourceReader<'_> {
             .collect()
     }
 
-    /// How many `$ref` children element `e` of template `t` has.
-    pub(in crate::compile) fn macro_children(&self, t: TemplateId, e: ElemId) -> usize {
-        self.outlined(t).elems[e.index()]
-            .children
-            .iter()
-            .filter(|c| matches!(c, Child::Macro(_)))
-            .count()
+    /// The items of list of components `e` of template `t` (D46 part 2), in
+    /// order: its element and `$ref` children, a list of components among
+    /// them flattened into its own (COLL-4).
+    pub(in crate::compile) fn list_items(&self, t: TemplateId, e: ElemId) -> Vec<Child> {
+        let mut out = Vec::new();
+        for c in &self.outlined(t).elems[e.index()].children {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(x)
+                    if self.outlined(t).elems[x.index()]
+                        .component_type
+                        .plays(Role::ItemList) =>
+                {
+                    out.extend(self.list_items(t, *x));
+                }
+                other => out.push(other.clone()),
+            }
+        }
+        out
+    }
+
+    /// The type of the items of list of components `e` of template `t`,
+    /// one type for all (D46 part 2): its first element item's.
+    pub(in crate::compile) fn item_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        self.list_items(t, e).iter().find_map(|c| match c {
+            Child::Elem(x) => Some(self.outlined(t).elems[x.index()].component_type),
+            _ => None,
+        })
     }
 
     /// The text and `$ref` nodes of an element, blanks left out.
