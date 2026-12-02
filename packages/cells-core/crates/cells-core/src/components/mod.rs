@@ -1514,7 +1514,9 @@ mod tests {
         // ADR 0088 added `set_formula_binds`, the variables a function's
         // formula binds, which an evaluation inlined in it must not
         // capture.
-        const PLAN_CTX_METHODS: usize = 51;
+        // ADR 0064 §3 added `ref_shown`, a list entry of another type named
+        // in its refusal (`$t`, or the `<text>` child).
+        const PLAN_CTX_METHODS: usize = 52;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

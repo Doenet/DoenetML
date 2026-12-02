@@ -8,7 +8,7 @@
 
 use super::define::*;
 use crate::compile::api::{
-    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PlanCtx, Source, Wire,
+    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PlanCtx, RefId, Source, ValueKind, Wire,
 };
 use crate::components::EntryKind;
 use crate::program::{Post, SymKind};
@@ -186,17 +186,45 @@ pub(crate) fn plan_list_as(
             component_type.tag()
         )));
     }
+    // A reference or an element child of another type than the list's
+    // entries: converted, a type mix, or refused (`fit_entry`).
+    let mut fits = Vec::with_capacity(entries.len());
+    for entry in &entries {
+        fits.push(match entry {
+            ListEntry::Ref(p) => fit_entry(ctx, &mut wiring, kind, *p)?,
+            _ => None,
+        });
+    }
     let entries = entries
         .into_iter()
-        .map(|entry| match entry {
+        .zip(fits)
+        .map(|(entry, fit)| match (entry, fit) {
+            (_, Some(source)) => source.into(),
+            (entry, None) => entry_wire(ctx, &mut wiring, kind, intervals, entry),
+        })
+        .collect();
+    wiring.set_entries(entries);
+    Ok((wiring, n))
+}
+
+/// Entry `entry` of a value list whose entries are `kind`, as its wire:
+/// a reference an alias of what it names (a math cell read as the number
+/// it holds in a number list), a piece of text a given value of `kind`.
+fn entry_wire(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    kind: EntryKind,
+    intervals: bool,
+    entry: ListEntry,
+) -> Wire {
+    {
+        match entry {
             ListEntry::Ref(_) if kind == EntryKind::Math => {
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 Source::sym_expr(id, Post::None).into()
             }
             // A math cell is read as the number it holds.
-            ListEntry::Ref(p) if kind == EntryKind::Number => {
-                ctx.entry_number(&mut wiring, p).into()
-            }
+            ListEntry::Ref(p) if kind == EntryKind::Number => ctx.entry_number(wiring, p).into(),
             ListEntry::Ref(p) => Source::reference(p).into(),
             ListEntry::Math(id) if kind == EntryKind::Number => Source::math(id).into(),
             ListEntry::Math(id) => {
@@ -231,10 +259,49 @@ pub(crate) fn plan_list_as(
                     }
                 }
             }
-        })
-        .collect();
-    wiring.set_entries(entries);
-    Ok((wiring, n))
+        }
+    }
+}
+
+/// Reference `p`, an entry of a value list whose entries are `kind`, when
+/// it names a value of another type (REF-5, ADR 0064 §3): shown as a text
+/// in a text list; a type mix, the missing value with a warning, where a
+/// boolean meets a number or a math (D47) or a number, a math, a text or
+/// a point meets a boolean (D47, D68); refused where a text is read as a
+/// number or a math, until a text is parsed as one, as
+/// `<number>$t</number>` is (ADR 0064, Migration step 1). `None` for an
+/// entry of the list's type, or one the records don't type.
+fn fit_entry(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    kind: EntryKind,
+    p: RefId,
+) -> crate::error::Result<Option<Source>> {
+    let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
+        return Ok(None);
+    };
+    Ok(match (kind, have) {
+        (_, ValueKind::List) => None,
+        (EntryKind::Number | EntryKind::Math, ValueKind::Boolean) => {
+            let message = ctx.boolean_as_number(p);
+            Some(ctx.type_mix(Some(p), &message))
+        }
+        (EntryKind::Number | EntryKind::Math, ValueKind::Text) => {
+            return Err(crate::error::Error::Unsupported(format!(
+                "a text value ({}) used as a number in <{}>",
+                ctx.ref_shown(p),
+                ctx.component_type().tag()
+            )));
+        }
+        (EntryKind::Boolean, ValueKind::Boolean) => None,
+        (EntryKind::Boolean, other) => {
+            let message = ctx.not_a_boolean(p, other);
+            Some(ctx.type_mix(Some(p), &message))
+        }
+        (EntryKind::Text, ValueKind::Text) => None,
+        (EntryKind::Text, other) => text::shown(ctx, wiring, p, other),
+        _ => None,
+    })
 }
 
 /// The text of `entries` joined with commas, each as it reads (a `Join`,
