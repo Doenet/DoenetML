@@ -52,6 +52,14 @@ impl Planning<'_> {
                     && let Some(source) = self.sole_child_setting(t, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
+                    && let Some(source) = self.function_setting(t, scope, node, def.name)?
+                {
+                    // A value of a function (an `<evaluate>`) shows as
+                    // its function says, as the current core's
+                    // `<evaluate>` takes its function's settings (ADR
+                    // 0095).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
                 }
                 continue;
             };
@@ -98,6 +106,42 @@ impl Planning<'_> {
         let Some(m) = sole else {
             return Ok(None);
         };
+        self.ref_setting(t, scope, m, name)
+    }
+
+    /// Setting `name` of the function the element at `node` names (an
+    /// `<evaluate>`'s), when its `function` is one bare reference, as
+    /// [`Self::sole_child_setting`] reads a sole child's.
+    fn function_setting(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let Some(m) = self
+            .rd
+            .dast
+            .attr(node, "function")
+            .and_then(|a| self.rd.single_macro(a))
+        else {
+            return Ok(None);
+        };
+        self.ref_setting(t, scope, m, name)
+    }
+
+    /// Setting `name` of what macro `m` names, when it is one bare name
+    /// (no index, no prop) of a component whose type has the setting: a
+    /// reference to it. A referent that writes none holds it not given,
+    /// so the reader goes on to the default.
+    fn ref_setting(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
         if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
             return Ok(None);
         }

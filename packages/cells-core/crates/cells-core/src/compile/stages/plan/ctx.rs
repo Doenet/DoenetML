@@ -666,6 +666,19 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// Whether operand `id` of an operator over math may hold a number as
+    /// a build runs: a number as written (`3`, `-2`) or a reference's
+    /// leaf, not math text that is no number as written (`6/2`, `x`;
+    /// ADR 0095).
+    pub(crate) fn may_be_number(&self, id: ExprId) -> bool {
+        let arena = &self.p.ar.arena;
+        match arena.get(id) {
+            Expr::Num(_) | Expr::Cell(_) => true,
+            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
+            _ => false,
+        }
+    }
+
     /// An operator over math `args` that only the symbolic engine computes
     /// (`Expr::Operator`): its text is `spell` of the operands' texts, each
     /// in parentheses, as the engine reads them (a number as written, a
