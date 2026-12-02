@@ -1505,7 +1505,12 @@ export function itemReader({
         return {
             items: [
                 tag === undefined || tag === first.tag
-                    ? first
+                    ? first.kind === "one"
+                        ? // any item may be picked, not the text written
+                          // first: a message names `$so[2]` of `<sort>3 1
+                          // 2</sort>` as a number, not as `3` (DIAG-3)
+                          { ...first, piece: undefined }
+                        : first
                     : { kind: "one", tag },
             ],
             unknown: false,

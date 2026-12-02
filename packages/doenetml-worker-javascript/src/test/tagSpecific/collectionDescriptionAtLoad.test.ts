@@ -91,9 +91,20 @@ describe("one description of a collection at load @group4", () => {
     });
 
     it("an index into a sort is one of its items in a sort too (COLL-4)", async () => {
-        const { diagnostics } = await load(`
+        const { core } = await createTestCore({
+            doenetML: `
 <sort name="so">3 1 2</sort>
-<p><sort>$so[2] <text>hi</text></sort></p>`);
-        expect(diagnostics).toEqual(["doenet-e0076"]);
+<p><sort>$so[2] <text>hi</text></sort></p>`,
+        });
+        const errors = core.core!.diagnostics.filter(
+            (d: any) => d.type === "error" || d.type === "warning",
+        );
+        expect(errors.map((d: any) => d.code)).toEqual(["doenet-e0076"]);
+        // any of the items may be picked, so the message names a number,
+        // not the `3` written first (DIAG-3), and doesn't ask for a `type`
+        // on this `<sort>`, which holds no text to read
+        expect(errors[0].message).toContain("a `<number>` and a `<text>`");
+        expect(errors[0].message).not.toContain("`3`");
+        expect(errors[0].message).not.toContain("`type`");
     });
 });
