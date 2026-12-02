@@ -534,19 +534,35 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <point name="Q" fixLocation="$bi">(1, 2)</point>
     <pointList name="l5">(3, 4) $Q</pointList>
     <numberList name="w" fixed>1 2</numberList>
+    <group fixed="$bi"><numberList name="w2" fixed="true">1 2</numberList></group>
+    <pointList name="w3" fixed>(3, 4) $Q</pointList>
+    <math name="c" fixed>1</math>
+    <math name="d" fixed="$bi2">2</math>
+    <booleanInput name="bi2" />
+    <list name="w4">$c $d</list>
     <updateValue name="u1" target="$l1" newValue="5 6" />
     <updateValue name="u2" target="$l2" newValue="5 6" />
     <updateValue name="u3" target="$l3" newValue="5 6" />
     <updateValue name="u4" target="$l4" newValue="5 6" />
     <updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)" />
     <updateValue name="uw" target="$w" newValue="5 6" />
+    <updateValue name="uw2" target="$w2" newValue="5 6" />
+    <updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)" />
+    <updateValue name="uw4" target="$w4" newValue="5 6" />
     `);
-        for (const name of ["u1", "u2", "u3", "u4", "u5", "uw"]) {
+        for (const name of ["u1", "u2", "u3", "u4", "u5"]) {
+            await click(name);
+        }
+        // what refuses is written `fixed`, though something else nearby is
+        // fixed by a value: a list's own `fixed` decides over what it sits
+        // in, a list's `fixed` over its entries, and an entry fixed by a
+        // value that is false now (`d`) fixes nothing
+        for (const name of ["uw", "uw2", "uw3", "uw4"]) {
             await click(name);
         }
         expect(diagnostics()).eqls([
             ...Array(5).fill({ type: "info", code: "doenet-w0223" }),
-            { type: "warning", code: "doenet-w0223" },
+            ...Array(4).fill({ type: "warning", code: "doenet-w0223" }),
         ]);
     });
 

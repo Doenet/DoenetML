@@ -877,7 +877,11 @@ export default class UpdateValue extends InlineComponent {
             if (FIXED_REASONS.has(args.reason)) {
                 // `fixed="$bi"`: fixed now, by a value (DIAG-2)
                 const ctx = this.coreFunctions.changeContext();
-                decided = !fixedCanChange(ctx.components[listIdx], ctx);
+                decided = !(await fixedCanChange({
+                    list: ctx.components[listIdx],
+                    reason: args.reason,
+                    ctx,
+                }));
             }
         } else if (rule.takes === "same" && numEntries !== rule.count) {
             args = {
@@ -1010,56 +1014,90 @@ function isWholeList(target, unresolvedPath, componentInfoObjects) {
 const FIXED_REASONS = new Set(["fixed", "contentFixed", "entryFixed"]);
 
 /**
- * Whether a `fixed` or `fixLocation` that can make `list` refuse a write as
- * a whole (D85) can change (`fixed="$bi"`), so the refusal is decided by a
- * value, not the DoenetML (DIAG-2). It reads the attributes a component
- * takes them from (`contextAttribute.js`): its own, and those of what it sits
- * in or stands for (its parent, the composite that made it, what it adapts,
- * copies or references, the list it extends), in turn, for the list and for
- * each component in it, whose entries come from them. It errs toward can
- * change, as `readerWritable` does: any of them that can counts, whether or
- * not it is the one that refuses.
+ * Whether the `fixed` or `fixLocation` that makes `list` refuse a write as a
+ * whole (D85) for `reason` can change (`fixed="$bi"`), so the refusal is
+ * decided by a value, not the DoenetML (DIAG-2). It reads where a component
+ * takes the attribute from (`contextAttribute.js`): its own, where it writes
+ * one, decides; otherwise what it sits in or stands for (its parent, the
+ * composite that made it, what it adapts, copies or references, the list it
+ * extends), in turn. Only what fixes it now counts. For `fixed`, that is the
+ * list's own `fixed`; for `contentFixed` and `entryFixed`, that of the
+ * components in it, whose entries come from them (and their `fixLocation`,
+ * for a list of points or vectors). It errs toward can change: any of those
+ * that is fixed now by a value counts, whether or not it is the one that
+ * refuses.
  */
-function fixedCanChange(list, ctx) {
-    const attributeNames = ["fixed", "fixLocation"];
-    const seen = new Set();
-    // what `component` takes `fixed` from, it included
-    function fixedFromCanChange(component) {
-        if (
-            typeof component !== "object" ||
-            component === null ||
-            seen.has(component.componentIdx)
-        ) {
+async function fixedCanChange({ list, reason, ctx }) {
+    const attributeNames =
+        reason === "entryFixed" && !list.constructor.listEntriesHaveSources
+            ? ["fixed", "fixLocation"]
+            : ["fixed"];
+    for (const name of attributeNames) {
+        const seen = new Set();
+        // what fixes `component` now, it included
+        async function fixedByCanChange(component) {
+            if (
+                typeof component !== "object" ||
+                component === null ||
+                seen.has(component.componentIdx)
+            ) {
+                return false;
+            }
+            seen.add(component.componentIdx);
+            if ((await component.stateValues[name]) === false) {
+                return false;
+            }
+            if (component.attributes?.[name] !== undefined) {
+                return !partsDecidedByDoenetML({
+                    component,
+                    attributeNames: [name],
+                    ctx,
+                });
+            }
+            for (const idx of [
+                component.ancestors?.[0]?.componentIdx,
+                component.replacementOf?.componentIdx,
+                component.adaptedFrom?.componentIdx,
+                component.shadows?.componentIdx,
+                component.refResolution?.nodeIdx,
+                component.doenetAttributes?.extendsList,
+            ]) {
+                if (
+                    typeof idx === "number" &&
+                    (await fixedByCanChange(ctx.components[idx]))
+                ) {
+                    return true;
+                }
+            }
             return false;
         }
-        seen.add(component.componentIdx);
-        if (!partsDecidedByDoenetML({ component, attributeNames, ctx })) {
+        // the components in `component`, it included
+        async function inCanChange(component) {
+            if (typeof component !== "object" || component === null) {
+                return false;
+            }
+            if (await fixedByCanChange(component)) {
+                return true;
+            }
+            for (const child of [
+                ...(component.activeChildren ?? []),
+                ...(Array.isArray(component.replacements)
+                    ? component.replacements
+                    : []),
+            ]) {
+                if (await inCanChange(child)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (
+            reason === "fixed"
+                ? await fixedByCanChange(list)
+                : await inCanChange(list)
+        ) {
             return true;
         }
-        return [
-            component.ancestors?.[0]?.componentIdx,
-            component.replacementOf?.componentIdx,
-            component.adaptedFrom?.componentIdx,
-            component.shadows?.componentIdx,
-            component.refResolution?.nodeIdx,
-            component.doenetAttributes?.extendsList,
-        ].some(
-            (idx) =>
-                typeof idx === "number" &&
-                fixedFromCanChange(ctx.components[idx]),
-        );
     }
-    // the component, and the components in it
-    function inCanChange(component) {
-        if (typeof component !== "object" || component === null) {
-            return false;
-        }
-        return (
-            fixedFromCanChange(component) ||
-            (component.activeChildren ?? []).some(inCanChange) ||
-            (Array.isArray(component.replacements) &&
-                component.replacements.some(inCanChange))
-        );
-    }
-    return inCanChange(list);
+    return false;
 }
