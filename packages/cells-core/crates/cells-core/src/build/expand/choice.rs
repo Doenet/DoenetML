@@ -245,11 +245,11 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn resolve_iface(
         &self,
         cid: ChoiceId,
-        id: NameId,
+        id: &[NameId],
         cur: Resolved,
     ) -> (Resolved, ScopeId) {
         let def = &self.compiled.plans.choices[cid.index()];
-        let u = def.used_at[&id];
+        let u = def.used_at[id];
         let elems = &def.iface[&def.used[u.index()]].1;
         let in_branch = |inst: &ChoiceInst, j: usize| {
             let s = inst.scopes[j];
