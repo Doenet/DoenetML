@@ -596,9 +596,11 @@ export function mathCommasAtLoad({
 
     /**
      * A math attribute written on a tag made with `extend` or `copy`
-     * (`<math extend="$m" assumptions="x > 0, y > 0"/>`) is made when the
-     * reference is, so it is still the text written: judged here, as it
-     * would be on the tag written plainly.
+     * (`<math extend="$m" assumptions="x > 0, y > 0"/>`), or one of
+     * coordinates or a point (`<point extend="$P" coords="1, 2"/>`,
+     * `<vector extend="$v" head="1, 2"/>`), is made when the reference is,
+     * so it is still the text written: judged here, as it would be on the
+     * tag written plainly.
      */
     function judgeCopyAttributes(copy: SerializedComponent) {
         const createdAttribute = copy.attributes?._createComponentOfType;
@@ -621,7 +623,7 @@ export function mathCommasAtLoad({
             if (
                 attr.type !== "unresolved" ||
                 Object.hasOwn(copyAttributesObj, name) ||
-                !["math", "coords"].includes(
+                !["math", "coords", "point"].includes(
                     attributesObj[name]?.createComponentOfType ?? "",
                 ) ||
                 (created === LIST_INPUT_TYPE && name === "prefill") ||

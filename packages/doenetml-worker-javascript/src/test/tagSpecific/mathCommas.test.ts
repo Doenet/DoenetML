@@ -322,8 +322,17 @@ describe("A comma in an authored math @group3", async () => {
 </graph>
 <p name="p"><point>1, 2</point> <interval name="i1">1, 2</interval> <interval name="ok4">[1,2)</interval></p>
 <point name="Q">(5,6)</point><point name="Q2" copy="$Q" coords="7, 8"/>
+<vector name="w">(1,1)</vector>
+<vector name="w2" extend="$w" head="1, 2"/><vector name="w3" copy="$w" tail="3, 4"/>
 `);
-        expect(codes()).eqls(Array(8).fill("doenet-e0098"));
+        // the blank `head`/`tail` beside the other, of two coordinates, is
+        // also the vector's dimension mismatch (`doenet-w0008`), as on main
+        // the point of one coordinate holding a list was
+        expect(codes()).eqls([
+            ...Array(10).fill("doenet-e0098"),
+            "doenet-w0008",
+            "doenet-w0008",
+        ]);
         expect(messages()).toContain(
             "A `<point>` holds one value, so what is written in it can't be several values separated by commas (`1, 2`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
         );
@@ -363,6 +372,13 @@ describe("A comma in an authored math @group3", async () => {
         expect((await sv("Q2")).stateValues.xs.map((x: any) => x.tree)).eqls([
             "＿",
         ]);
+        // a point attribute on a tag made with `extend` or `copy` too
+        expect(messages()).toContain(
+            '`tail` on a `<vector>` is one value, so it can\'t hold several values separated by commas (`tail="3, 4"`). Write one value, or put a tuple in brackets, as `(1, 2)`.',
+        );
+        expect((await sv("w2")).stateValues.head.map((x: any) => x.tree)).eqls([
+            "＿",
+        ]);
     });
 
     // A `<math>` is one value, so an answer reading one in error gets a
@@ -382,9 +398,9 @@ describe("A comma in an authored math @group3", async () => {
     });
 
     // A reference to a point or vector shown as the error is missing
-    // (DIAG-5): typed as a `<point>`, it would be one at the origin, drawn
-    // in a graph
-    it("a bare reference to a point or vector shown as the error shows nothing", async () => {
+    // (DIAG-5, VAL-5): typed as a `<point>`, it would be one at the origin,
+    // drawn in a graph
+    it("a bare reference to a point or vector shown as the error is a blank, not drawn", async () => {
         const { sv, codes } = await load(`
 <p><point name="P">1, 2</point> <vector name="v">1, 2</vector></p>
 <p name="q">$P</p>
