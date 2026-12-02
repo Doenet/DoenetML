@@ -3831,6 +3831,15 @@ nothing.
    0.8. (A converter candidate for #2457: `$s[1]`, `$cc[1]` → `$s`, `$cc`.)
 4. Wording that taught `$s[1]` for a one-pick select (REF-5: "before they learn `$s[1]`") is
    revised.
+5. **One definition at load** (decided December 2026, on review of #2758). A one-shown-thing is:
+   a `<conditionalContent>` (also written with `extend` or `copy`); a `<select>` or other random
+   chooser with no `numToSelect` or a literal `1`; and a chooser written with `copy`/`extend` and
+   no `numToSelect` of its own whose source picks one (through a chain of copies, as
+   `copyPicksOne`). A chooser whose `numToSelect` is another literal or a reference is a collection
+   (COLL-1). A `<group>` is not a one-shown-thing: it is a wrapper (COLL-3), which stands for its
+   component only when it holds one. Every load pass that asks either question reads the same
+   two predicates, and D85 item 7 (a write passed to the one list shown) uses their union: a
+   one-shown-thing, or a wrapper of one, whose content is one list.
 
 Implementation: **done by #2679** (closing #2673). Leftovers done by #2698 (closing #2682); its own
 in #2700.
