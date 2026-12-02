@@ -1,0 +1,10 @@
+---
+"@doenet/doenetml": patch
+"@doenet/standalone": patch
+"@doenet/doenetml-iframe": patch
+"@doenet/doenetml-headless": patch
+"@doenet/vscode-extension": patch
+"doenet-vscode-extension": patch
+---
+
+The items of a `<sort>` or `<shuffle>` are read one way by every check made when a document loads. A `<list>` holding a `<sort>` written as text (`<sort name="so">3 1 2</sort>`) now takes the type of its items, so `<list>$so <text>hi</text></list>` is an error for mixing numbers and a text (`doenet-e0076`), as `<sort>$so <text>hi</text></sort>` already was. An index into a `<sort>` or `<shuffle>` (`$so[2]`) is one of its items: `<list>$so[2] $so[3]</list>` is a list of numbers with no warning that its type can't be read, and `<sort>$so[2] <text>hi</text></sort>` is the mixing error too.
