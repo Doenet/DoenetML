@@ -211,9 +211,6 @@ fn known(name: Option<&str>, args: &str, text: &str) -> Option<Known> {
         "2^-1" => "the engine misreads a signed exponent",
         // The engine reads `^` left to right, `(2^3)^2`.
         "2^3^2" => "the engine's ^ is left-associative",
-        // The engine takes the real odd root of a negative number; `powf`
-        // gives NaN.
-        "(-8)^(1/3)" => "the lowering has no real odd root",
         _ => return None,
     }))
 }
