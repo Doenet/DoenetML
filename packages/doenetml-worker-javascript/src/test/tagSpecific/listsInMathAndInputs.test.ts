@@ -541,6 +541,92 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pml")).eq("1");
     });
 
+    it("a list whose whole content shows one list passes a write to the list shown now (D85 item 7)", async () => {
+        // `<list>$cc</list>` of a `<conditionalContent>` showing one list is
+        // that list (D72, COLL-3): the write goes to the list shown now,
+        // whose own rule decides the count; a case showing nothing is no
+        // list, so the count is fixed (none), and another snaps back. The
+        // same for a one-pick `<select>`, a `<group>` of one list and a
+        // `<conditionalContent>` written as the whole content
+        const doenetML = `
+    <mathInput name="n" prefill="1" />
+    <mathList name="m1">1 2</mathList>
+    <mathInput list name="mi" prefill="3, 4, 5" />
+    <sequence name="s" length="2" />
+    <conditionalContent name="cc">
+      <case condition="$n=1">$m1</case>
+      <case condition="$n=2">$mi</case>
+      <case condition="$n=3">$s</case>
+    </conditionalContent>
+    <list name="w">$cc</list>
+    <mathInput list name="iw">$w</mathInput>
+    <list name="ww"><conditionalContent><case condition="$n=1"><mathList name="m2">6 7</mathList></case></conditionalContent></list>
+    <mathInput list name="iww">$ww</mathInput>
+    <select name="sel"><option><mathList name="m3">1 2</mathList></option></select>
+    <list name="wsel">$sel</list>
+    <mathInput list name="isel">$wsel</mathInput>
+    <mathList name="m4">1 2</mathList>
+    <group name="g">$m4</group>
+    <list name="wg">$g</list>
+    <mathInput list name="ig">$wg</mathInput>
+    <p name="pw">$w</p>
+    <p name="pww">$ww</p>
+    <p name="pm1">$m1</p>
+    <p name="pmi">$mi</p>
+    <p name="pm2">$m2</p>
+    <p name="pm3">$m3</p>
+    <p name="pm4">$m4</p>
+    `;
+        let loaded = await load(doenetML);
+
+        // the case shows `m1`: any count, which reaches it
+        await loaded.type("iw", "5, 6, 7");
+        expect(await loaded.text("pm1")).eq("5, 6, 7");
+        expect(await loaded.text("pw")).eq("5, 6, 7");
+        // the case shows `mi`: any count, which reaches it
+        await loaded.type("n", "2");
+        expect(await loaded.text("pw")).eq("3, 4, 5");
+        await loaded.type("iw", "8");
+        expect(await loaded.text("pmi")).eq("8");
+        expect(await loaded.text("pm1")).eq("5, 6, 7");
+        // the case shows a sequence: snaps back
+        await loaded.type("n", "3");
+        await loaded.type("iw", "9, 9, 9");
+        expect(await loaded.text("pw")).eq("1, 2");
+        expect(await loaded.tree("iw")).eqls(["list", 1, 2]);
+        // no case shown: another count snaps back
+        await loaded.type("n", "4");
+        await loaded.type("iw", "1");
+        expect(await loaded.text("pw")).eq("");
+        // back to `m1`
+        await loaded.type("n", "1");
+        expect(await loaded.text("pw")).eq("5, 6, 7");
+
+        // written, a one-pick select, a group of one list
+        await loaded.type("iww", "1, 2, 3");
+        expect(await loaded.text("pm2")).eq("1, 2, 3");
+        await loaded.type("isel", "4");
+        expect(await loaded.text("pm3")).eq("4");
+        await loaded.type("ig", "3, 2, 1");
+        expect(await loaded.text("pm4")).eq("3, 2, 1");
+        expect(loaded.codes()).eqls([]);
+
+        // and after a reload, following the case still
+        await loaded.core.saveImmediately();
+        loaded = await load(doenetML, loaded.scoreState.state);
+        expect(await loaded.text("pw")).eq("5, 6, 7");
+        expect(await loaded.text("pmi")).eq("8");
+        expect(await loaded.text("pm2")).eq("1, 2, 3");
+        expect(await loaded.text("pm3")).eq("4");
+        expect(await loaded.text("pm4")).eq("3, 2, 1");
+        await loaded.type("iw", "2");
+        expect(await loaded.text("pm1")).eq("2");
+        await loaded.type("n", "2");
+        await loaded.type("iw", "6, 6");
+        expect(await loaded.text("pmi")).eq("6, 6");
+        expect(await loaded.text("pm1")).eq("2");
+    });
+
     it("a mathInput list bound to a sequence, a collect or a fixed list snaps back", async () => {
         const { text, tree, type, codes, sv } = await load(`
     <sequence name="s" length="2" />

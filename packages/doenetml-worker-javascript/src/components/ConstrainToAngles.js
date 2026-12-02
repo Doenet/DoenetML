@@ -20,6 +20,11 @@ export default class ConstrainToAngles extends ConstraintComponent {
     // Include children that can be added due to sugar
     static additionalSchemaChildren = ["string"];
 
+    // The white space between references separates angles (`$a $b`), as in
+    // a list written as text (VAL-12), so the sugar sees it.
+    static includeBlankStringChildren = true;
+    static removeBlankStringChildrenPostSugar = true;
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
         attributes.center = {
@@ -33,46 +38,22 @@ export default class ConstrainToAngles extends ConstraintComponent {
     static returnSugarInstructions() {
         let sugarInstructions = super.returnSugarInstructions();
 
-        // Angles given only as references (`$list`, `$a, $b`) become one
-        // `<mathList>`, whose entries are the angles: a list is several
-        // values, which a `<math>` is not (D81, F decisions 1). (References
-        // next to each other, `$a $b`, are one entry, a `<math>` of them,
-        // their product, as it was in a `<math>`.)
-        // Angles written as text, with or without references (`pi/4`,
-        // `3 pi / 4`, `45 deg`, `0, pi/2`, `$a + pi/4`), become one
-        // `<math>`, as before: a math list (`0, pi/2`) is one angle per
-        // entry. Angles written as components (`<angle>`, `<math>`,
+        // Angles written as text and references are a list (VAL-12, angles
+        // decided on review of #2733): the text is split as a list's is,
+        // by commas if there is one outside brackets, else by spaces, so
+        // `pi/4 3pi/4`, `0, pi/2, pi` and `$a $b` are each two or three
+        // angles, and a list reference gives its items (`$l, pi/4`,
+        // `$a $b $l`). They become one `<mathList>`, whose entries are the
+        // angles: a single angle is written without spaces (`pi/4`) or as
+        // a component. Angles written as components (`<angle>`, `<math>`,
         // `<number>`) are each one angle, except a `<math>` that is a list,
         // one per entry.
-        // Whether a reference is a list is known only once the document
-        // loads: there, a list written between commas or next to other
-        // references (`$l, pi/4`, `pi/4, $l`, `$l $m`, `$a $l`) is taken
-        // out of what this sugar made, its items each an angle
-        // (`separateAngleLists` in `listsInMathAtLoad.ts`; lists usable in
-        // `<constrainToAngles>`, decided 2026-12-01).
-        const wrapInMathList = returnWrapNonLabelsDescriptionsSugarFunction({
-            wrappingComponentType: "mathList",
-            onlyStringOrMacros: true,
-            wrapSingleIfNotWrappingComponentType: true,
-        });
-        const wrapInMath = returnWrapNonLabelsDescriptionsSugarFunction({
-            wrappingComponentType: "math",
-            onlyStringOrMacros: true,
-            wrapSingleIfNotWrappingComponentType: true,
-        });
         sugarInstructions.push({
-            replacementFunction(args) {
-                const onlyReferences =
-                    args.matchedChildren.some(
-                        (child) => typeof child !== "string",
-                    ) &&
-                    args.matchedChildren.every((child) =>
-                        typeof child === "string"
-                            ? /^[\s,]*$/.test(child)
-                            : child.extending && "Ref" in child.extending,
-                    );
-                return (onlyReferences ? wrapInMathList : wrapInMath)(args);
-            },
+            replacementFunction: returnWrapNonLabelsDescriptionsSugarFunction({
+                wrappingComponentType: "mathList",
+                onlyStringOrMacros: true,
+                wrapSingleIfNotWrappingComponentType: true,
+            }),
         });
 
         return sugarInstructions;
@@ -124,9 +105,10 @@ export default class ConstrainToAngles extends ConstraintComponent {
                         }
                     }
                 };
-                // the entries of the list references are wrapped in (sugar
-                // above), each one angle, or one per entry for a math that
-                // is a list (`$a` of `<math name="a">0, pi/2</math>`)
+                // the entries of the list the text is (sugar above), or of a
+                // list given as a child, each one angle, or one per entry
+                // for a math that is a list (`$a` of `<math
+                // name="a">0, pi/2</math>`)
                 for (let child of dependencyValues.angleListChildren) {
                     for (let value of child.stateValues.maths) {
                         addAnglesOf(value);

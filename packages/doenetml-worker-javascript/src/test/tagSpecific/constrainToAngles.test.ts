@@ -150,23 +150,32 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         }
     });
 
-    it("an angle written with spaces or units is one angle; only references alone are a list", async () => {
-        // text is one math, as an angle written out is (`3 pi / 4`,
-        // `45 deg`); references alone (`$l`) are a list of angles, whose
-        // entries are each an angle (D81), or one per entry of a math that
-        // is a list
+    it("angles written as text are a list, split by VAL-12", async () => {
+        // the text is a list of angles (VAL-12, angles decided on review of
+        // #2733): by commas if there is one outside brackets, else by
+        // spaces, so `$a $b` and `pi/4 3pi/4` are two angles, and a single
+        // angle is written without spaces (`3pi/4`, `45deg`,
+        // `$a+pi/4`); `3 pi / 4` is the angles 3, π and 4 (`/` is no
+        // number); a reference to a math that is a list is one angle per
+        // entry
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <list name="l">0 pi</list>
 <math name="a">pi/3</math>
+<math name="b">pi/2</math>
 <math name="al">pi/4, pi/2</math>
 <graph>
-  <point name="P"><constrainToAngles name="spaced">3 pi / 4</constrainToAngles></point>
-  <point name="Q"><attractToAngles name="degrees">45 deg</attractToAngles></point>
+  <point name="P"><constrainToAngles name="unspaced">3pi/4</constrainToAngles></point>
+  <point name="Q"><attractToAngles name="degrees">45deg</attractToAngles></point>
   <point name="R"><constrainToAngles name="list">$l</constrainToAngles></point>
   <point name="S"><constrainToAngles name="refs">$a, $l</constrainToAngles></point>
-  <point name="T"><constrainToAngles name="sum">$a + pi/4</constrainToAngles></point>
+  <point name="T"><constrainToAngles name="sum">$a+pi/4</constrainToAngles></point>
   <point name="U"><attractToAngles name="mathOfTwo">$al</attractToAngles></point>
+  <point name="V"><constrainToAngles name="bySpaces">pi/4 3pi/4</constrainToAngles></point>
+  <point name="W"><constrainToAngles name="byCommas">0, pi/2, pi</constrainToAngles></point>
+  <point name="X"><constrainToAngles name="twoMaths">$a $b</constrainToAngles></point>
+  <point name="Y"><constrainToAngles name="spaced">3 pi / 4</constrainToAngles></point>
+  <point name="Z"><constrainToAngles name="commaKeepsSpaces">3 pi / 4, 0</constrainToAngles></point>
 </graph>
 `,
         });
@@ -174,13 +183,18 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
         const angles = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues.angles;
         for (const [name, expected] of [
-            ["spaced", [(3 * Math.PI) / 4]],
+            ["unspaced", [(3 * Math.PI) / 4]],
             ["degrees", [Math.PI / 4]],
             ["list", [0, Math.PI]],
             ["refs", [Math.PI / 3, 0, Math.PI]],
             ["sum", [Math.PI / 3 + Math.PI / 4]],
             // a reference to a math that is a list: one angle per entry
             ["mathOfTwo", [Math.PI / 4, Math.PI / 2]],
+            ["bySpaces", [Math.PI / 4, (3 * Math.PI) / 4]],
+            ["byCommas", [0, Math.PI / 2, Math.PI]],
+            ["twoMaths", [Math.PI / 3, Math.PI / 2]],
+            ["spaced", [3, Math.PI, 4]],
+            ["commaKeepsSpaces", [(3 * Math.PI) / 4, 0]],
         ] as const) {
             const found = await angles(name);
             expect(found.length, name).eq(expected.length);
@@ -197,9 +211,11 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
 
     it("a list among other angles gives its items as angles", async () => {
         // a list used in `<constrainToAngles>` gives its items, beside the
-        // other angles written there (decided 2026-12-01): a list written
-        // between commas, or next to other references; a list that is an
-        // operand (`$l + 1`, `$l pi/4`) is still the mismatch (D81)
+        // other angles written there (decided 2026-12-01), the text split
+        // as a list (VAL-12): `$a $b $l` is a, b and the items; a list
+        // that is an operand within an entry (`$l + 1` between commas, or
+        // `$l $m` between commas, their product) is still the mismatch
+        // (D81)
         const pi = Math.PI;
         const cases: [string, string, number[], string[]][] = [
             ["listThenText", "$l, pi/4", [0, pi, pi / 4], []],
@@ -210,10 +226,17 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
             ["mathThenList", "$a $l", [pi / 3, 0, pi], []],
             ["sequenceThenText", "$s, pi/4", [1, 2, pi / 4], []],
             ["listThenSpaced", "$l, 3 pi / 4", [0, pi, (3 * pi) / 4], []],
-            // two maths next to each other are their product, as before
-            ["product", "$a $b", [(pi / 3) * (pi / 2)], []],
+            // two maths next to each other are two angles (VAL-12)
+            ["twoMaths", "$a $b", [pi / 3, pi / 2], []],
+            ["twoMathsAndList", "$a $b $l", [pi / 3, pi / 2, 0, pi], []],
+            ["listThenTextBySpaces", "$l pi/4", [0, pi, pi / 4], []],
             ["listOperand", "$l, $l + 1", [0, pi], ["doenet-w0203"]],
-            ["listTimesText", "$l pi/4", [], ["doenet-w0203"]],
+            [
+                "listsMultipliedBetweenCommas",
+                "$l $m, pi",
+                [pi],
+                ["doenet-w0203", "doenet-w0203"],
+            ],
         ];
         for (const tag of ["constrainToAngles", "attractToAngles"]) {
             const { core, resolvePathToNodeIdx } = await createTestCore({

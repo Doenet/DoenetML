@@ -6,7 +6,7 @@
 
 import { Dependency } from "./Dependency";
 import { recursivelyReplaceCompositesWithReplacements } from "../CompositeExpander";
-import { isWrapperOfSeveral } from "../../utils/wrappers";
+import { isWrapperOfSeveral, ONE_SHOWN_WRAPPERS } from "../../utils/wrappers";
 import { propertyNotOwnOf } from "../../utils/numItems";
 
 /**
@@ -101,6 +101,13 @@ export class ReplacementDependency extends Dependency {
         // one holding a group of one holding `$r` gives `$r` (or
         // `<repeat>` written there).
         this.throughGroupsOfOne = this.definition.throughGroupsOfOne;
+
+        // As `throughGroupsOfOne`, also through a one-shown-thing showing
+        // one component: a `<conditionalContent>` or its shown `<case>`, a
+        // one-pick `<select>` or its `<option>` (D72, COLL-3), so that what
+        // is shown now is returned, followed as the case changes (D85 item
+        // 7: `<list>$cc</list>` of one list is that list).
+        this.throughOneShown = this.definition.throughOneShown;
 
         this.expandReplacements = true;
     }
@@ -246,7 +253,10 @@ export class ReplacementDependency extends Dependency {
             this.compositesFound.push(...stoodFor.searched);
         }
 
-        if (this.throughGroupsOfOne) {
+        if (this.throughGroupsOfOne || this.throughOneShown) {
+            const wrapperTypes = this.throughOneShown
+                ? ONE_SHOWN_WRAPPERS
+                : ["group"];
             const nonBlank = (components: any[]) =>
                 components.filter(
                     (x: any) => typeof x !== "string" || x.trim() !== "",
@@ -268,13 +278,15 @@ export class ReplacementDependency extends Dependency {
                 const content = nonBlank(shownReplacements(component));
                 return (
                     content.length === 1 &&
-                    ["group", "_copy"].includes(content[0].componentType)
+                    [...wrapperTypes, "_copy"].includes(
+                        content[0].componentType,
+                    )
                 );
             };
             let content = nonBlank(replacements);
             while (
                 content.length === 1 &&
-                (content[0].componentType === "group" ||
+                (wrapperTypes.includes(content[0].componentType) ||
                     (content[0].componentType === "_copy" &&
                         (!content[0].isExpanded || passesThrough(content[0]))))
             ) {

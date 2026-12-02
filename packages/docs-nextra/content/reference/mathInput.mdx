@@ -348,7 +348,9 @@ keeps them. A list that is only another list, such as `<list>$ml</list>{:dn}`, a
 another list, `<list><mathList>1 2</mathList></list>{:dn}`, or `<mathList>$mi</mathList>{:dn}` of
 another `<mathInput list>{:dn}`, passes the entry
 to that list, which takes it as it would: any number of items for a list of its own items or a list
-input. When its items come from elsewhere, such as `<list>$a $b</list>{:dn}`, `<list>1 $mi</list>{:dn}`
+input. So does a list that is only a [`<conditionalContent>{:dn}`](conditionalContent.mdx), a
+[`<select>{:dn}`](select.mdx) of one pick or a [`<group>{:dn}`](group.mdx) showing one list, such as
+`<list>$cc</list>{:dn}`: the entry goes to the list shown now. When its items come from elsewhere, such as `<list>$a $b</list>{:dn}`, `<list>1 $mi</list>{:dn}`
 or `$P.xs{:dn}`, an entry with the same number of items is written to each of them, and an entry with
 another number is not taken: the input goes back to the list's items. A
 [`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx) or a `fixed{:dn}` list takes no

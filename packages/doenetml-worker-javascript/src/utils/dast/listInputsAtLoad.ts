@@ -140,6 +140,12 @@ export function convertListInputsAtLoad({
 }
 
 /**
+ * A group, or a one-shown-thing, written as a list's whole content: it
+ * stands for what it holds or shows (D85 item 7, D72, COLL-3).
+ */
+const WRITTEN_ONE_SHOWN = ["group", "conditionalContent", "select"];
+
+/**
  * Mark each authored list whose whole content is one reference
  * (`<mathList>$mi</mathList>`, `<list>$ml</list>`, and the reference an
  * `extend` or `copy` of a list is made with), nothing else written beside
@@ -151,6 +157,9 @@ export function convertListInputsAtLoad({
  * rule decides the count (D85 amended, item 3; `wholeContentList` in
  * `AuthoredValueList.js`). After the value references, while the reference
  * is still a `_copy` (a composite) only where it gives a list or a component.
+ * A group or one-shown-thing written as the whole content (a
+ * `<conditionalContent>`, a `<select>`) is marked as a reference is: it
+ * stands for the one list it shows now, if it does (D85 item 7).
  */
 export function markWholeContentReferencesAtLoad({
     serializedComponents,
@@ -173,9 +182,14 @@ export function markWholeContentReferencesAtLoad({
             const only = written.length === 1 ? written[0] : undefined;
             if (
                 typeof only === "object" &&
-                only.componentType === "_copy" &&
-                only.extending !== undefined
+                ((only.componentType === "_copy" &&
+                    only.extending !== undefined) ||
+                    WRITTEN_ONE_SHOWN.includes(only.componentType))
             ) {
+                // a reference, or a group or one-shown-thing written there
+                // (`<list><conditionalContent>…</conditionalContent></list>`),
+                // which stands for the one list it shows now, if it does
+                // (D85 item 7; `wholeContentShown`)
                 component.doenetAttributes = {
                     ...component.doenetAttributes,
                     wholeContentReference: only.componentIdx,
