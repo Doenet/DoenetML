@@ -314,7 +314,10 @@ rendering later with `initialState: <the last saved state>` (and
 `flags: { allowLoadState: true }`) restores the document exactly.
 `hadState: false` means the viewer held no state beyond what it was
 initialized with (e.g. its core was never created) — equally safe to tear
-down.
+down. The one exception is a viewer holding its saves after a failed restore
+(see [A failed restore holds saving](#a-failed-restore-holds-saving)): it
+still acknowledges, but sends no report, so what the student did since the
+failure is lost on teardown, as the notice beside the document warns them.
 
 This split suits a host topology where the party managing lifecycle (which
 sends `flushState` and waits for the acknowledgement) is not the party
