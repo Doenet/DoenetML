@@ -304,13 +304,26 @@ be carried back to them:
 
 ## Open
 
-- Whether the path walk before planning can share its result with
-  `plan_ref`, so a path is resolved once.
-- How a place that wants "the same as another place" is ordered when
-  the other place's type itself depends on a third (an award in an
-  answer whose input is a composite).
-- Whether the declarations' export replaces `packages/static-assets`'
-  schema generation or feeds it.
+The three questions this section held were decided by the user
+(2026-12-02):
+
+- **A reference's path is worked out once.** Once outlining is done the
+  names are final (ADR 0030), so `plan_ref_naming` walks each reference
+  from a template and scope once and keeps the walk
+  (`Arenas::freeze_walks`); a later plan of it is a copy, its own
+  `RefId`, since a pass may change one use's plan (a coordinate read of
+  a math's entries). **Done** (2026-12-02): about one walk in seven from
+  planning on was a repeat. Outlining's own walks are not kept: names
+  and types still change while it runs.
+- **"The same as another place" is ordered by a dependency graph.** Once
+  composites are typed (§5), each place that wants another place's type
+  is an edge to that place; the graph is resolved in one topological
+  pass, a cycle is an error that names the chain of places, and so is a
+  place whose chain ends in no type. Settling again until nothing
+  changes stays only as the fallback for a list written in a list
+  (`settle_lists`, `docs/list-plan.md`). Open: the graph.
+- **Deferred:** the declarations' export and `packages/static-assets`'
+  schema. The schema is eventually replaced by this core's type facts.
 
 ## Migration
 
