@@ -59,8 +59,8 @@ from text, references and element children, one per entry of a list),
 `summaryStatistics` (its twelve statistics of the finite values among its
 operands, a literal `statisticsToDisplay`, ADR 0067) and the boolean ones `and`, `or`, `xor`, `iff`,
 `implies`, `not`, `isInteger`, `isNumber` and `isBetween`, the shapes
-`ray`, `vector`, `rectangle`, `regularPolygon` (a literal number of
-vertices) and `angle` (by points or a measure), the formatted values
+`ray`, `vector`, `rectangle`, `regularPolygon` (its number of vertices
+state, a structural count whose change rebuilds it, ADR 0091) and `angle` (by points or a measure), the formatted values
 `integer`, `intComma` (a number, English grouping) and `pluralize` (one
 literal word, or a number and a word), the layout containers `table`
 (numbered with the figures), `sbsGroup`, `col` (a tabular's column; the layout attributes are presentation, ADR 0089), `asList`, `latex`, `xLabel` and `yLabel` (not
@@ -98,7 +98,8 @@ follow-up tick (ADR 0042). The input `fractionInput` (its numerator and denomina
 prefill each; no bound value). A function's `domain` (one interval) and
 `variables` (one), `piecewiseFunction` (of `function` children), `curve`
 (a function's graph, a parametric curve, or a spline through points with
-`bezierControls` and `controlVectors`; a literal `flipFunction` draws a
+`bezierControls` and `controlVectors`, their directions state and their
+vectors dragged as the directions say, ADR 0091; a literal `flipFunction` draws a
 function's graph `x = f(y)`, ADR 0092) and `equilibriumCurve` (ADR 0049).
 `slopeField` and `vectorField` (a function by reference or an expression in
 `variables`, `x y` by default; the lattice; ADR 0092).

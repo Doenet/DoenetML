@@ -59,6 +59,9 @@
 //! |                          | perimeter and area of circumradius r  |                                                                      |                   |
 //! | `RegularRadius{from}`    | (s, n) → the circumradius whose size  | the size of the circumradius asked                                   | s                 |
 //! |                          | `from` is s                           |                                                                      |                   |
+//! | `BezierControl{..}`      | (τ, the point and its neighbors, the  | as its direction says: the symmetric vector (one side negated), the  | S, A, N, B        |
+//! |                          | direction, S, A, N, B) → its control  | previous side's A, the next side's N or B; none from the spline      |                   |
+//! |                          | vectors, by its direction             |                                                                      |                   |
 //! | `Scan{op, n}`            | n inputs → running sums, products,    | none: an operator component's result is not set by a request         | none              |
 //! |                          | minima, maxima, or differences        |                                                                      |                   |
 //! | `Sort{n}`                | n inputs → them in order              | none                                                                 | none              |
@@ -382,6 +385,24 @@ pub enum VecOp {
         /// Which size `s` is: 0 the inradius, 1 the side length, 2 the
         /// perimeter, 3 the area.
         from: u8,
+    },
+    /// Inputs (τ, px−, py−, px, py, px+, py+, dir, Sx, Sy, Ax, Ay, Nx, Ny,
+    /// Bx, By); outputs a Bézier spline's point's control vectors toward
+    /// the previous point and toward the next (ADR 0091), as its direction
+    /// `dir` ([`bezier_controls`](crate::program::bezier_controls)) says,
+    /// the current core's `controlVectors`: from the spline through its
+    /// neighbors (`none`), the symmetric `S` and its opposite
+    /// (`symmetric`), `A` and the spline's on the next side (`previous`),
+    /// the spline's on the previous side and `N` (`next`), or `A` and `B`
+    /// (`both`). The first point has no previous neighbor, the last no
+    /// next (their inputs are not read).
+    BezierControl {
+        /// The point is the spline's first.
+        first: bool,
+        /// The point is the spline's last.
+        last: bool,
+        /// Its tangents are uniform, not centripetal (`splineForm`).
+        uniform: bool,
     },
     /// `n` inputs to a list of values over their prefixes ([`Scan`]): an
     /// operator component's running sum, product, minimum or maximum (`n`
@@ -1943,6 +1964,7 @@ impl VecOp {
             VecOp::RegularFrame { .. } => 5,
             VecOp::RegularVertex => 6,
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => 2,
+            VecOp::BezierControl { .. } => 16,
             VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
             VecOp::Turn => 5,
@@ -2003,6 +2025,7 @@ impl VecOp {
             VecOp::RegularFrame { .. } => first(4),
             VecOp::RegularVertex => 0b1100,
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => 1,
+            VecOp::BezierControl { .. } => 0xff00,
             VecOp::Extent | VecOp::Span => first(2),
             VecOp::AngleAt { .. }
             | VecOp::Turn
@@ -2103,7 +2126,7 @@ impl VecOp {
             | VecOp::AngleAt { .. } => 1,
             VecOp::WeightedMean { .. } | VecOp::Centroid { .. } | VecOp::Turn => 2,
             VecOp::Pair { dim, .. } => 2 * dim as usize,
-            VecOp::RegularFrame { .. } | VecOp::RegularSizes => 4,
+            VecOp::RegularFrame { .. } | VecOp::RegularSizes | VecOp::BezierControl { .. } => 4,
             VecOp::RegularVertex => 2,
             VecOp::RegularRadius { .. } => 1,
             VecOp::Scan {
@@ -2340,6 +2363,14 @@ impl VecOp {
             }
             VecOp::RegularRadius { from } => {
                 out[0] = regular_radius(from, inp[0], inp[1]);
+            }
+            VecOp::BezierControl {
+                first,
+                last,
+                uniform,
+            } => {
+                let [c0, c1] = bezier_control(first, last, uniform, inp);
+                out[..4].copy_from_slice(&[c0[0], c0[1], c1[0], c1[1]]);
             }
             VecOp::Scan { op, n } => scan(op, &inp[..n as usize], out),
             VecOp::Sort { n, decreasing } => {
@@ -2862,6 +2893,36 @@ impl VecOp {
                 out.write(inputs[0], r);
                 true
             }
+            // A side's vector writes what gives it, as its direction says;
+            // a side the spline gives is not written.
+            VecOp::BezierControl { .. } => {
+                use super::bezier_controls::{BOTH, NEXT, PREVIOUS, SYMMETRIC};
+                let side = |k: usize| desired[k].is_some() || desired[k + 1].is_some();
+                let mut write = |at: usize, v: [f64; 2]| {
+                    out.group(vec![PointRequest {
+                        cells: [inputs[at], inputs[at + 1]],
+                        values: v,
+                    }]);
+                };
+                let (prev, next) = ([want(0), want(1)], [want(2), want(3)]);
+                let (s, a, n, b) = (8, 10, 12, 14);
+                match inp[7] {
+                    SYMMETRIC if side(0) => write(s, prev),
+                    SYMMETRIC if side(2) => write(s, [-next[0], -next[1]]),
+                    PREVIOUS if side(0) => write(a, prev),
+                    NEXT if side(2) => write(n, next),
+                    BOTH if side(0) || side(2) => {
+                        if side(0) {
+                            write(a, prev);
+                        }
+                        if side(2) {
+                            write(b, next);
+                        }
+                    }
+                    _ => return false,
+                }
+                true
+            }
             VecOp::RegularRadius { from } => {
                 let s = regular_size(from, want(0), inp[1]);
                 if !s.is_finite() {
@@ -2990,6 +3051,32 @@ fn regular_radius(k: u8, s: f64, n: f64) -> f64 {
     match k {
         0..=2 => s / regular_size(k, 1.0, n),
         _ => (s / regular_size(k, 1.0, n)).sqrt(),
+    }
+}
+
+/// A Bézier spline's point's control vectors toward the previous point
+/// and toward the next ([`VecOp::BezierControl`]'s inputs `inp`).
+fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64; 2]; 2] {
+    use super::bezier_controls::{BOTH, NEXT, NONE, PREVIOUS, SYMMETRIC};
+    let tension = inp[0];
+    let p = [inp[3], inp[4]];
+    let prev = (!first).then(|| [inp[1], inp[2]]);
+    let next = (!last).then(|| [inp[5], inp[6]]);
+    let at = |k: usize| [inp[k], inp[k + 1]];
+    let neg = |v: [f64; 2]| [-v[0], -v[1]];
+    // One side alone, from the neighbor on either side, as the current
+    // core's `calculateControlVectorFromSpline`.
+    let one_sided = || super::spline_vector(tension, uniform, prev.or(next), p, None);
+    match inp[7] {
+        NONE => {
+            let v = super::spline_vector(tension, uniform, prev, p, next);
+            [v, neg(v)]
+        }
+        SYMMETRIC => [at(8), neg(at(8))],
+        PREVIOUS => [at(10), one_sided()],
+        NEXT => [one_sided(), at(12)],
+        BOTH => [at(10), at(14)],
+        _ => [[f64::NAN; 2]; 2],
     }
 }
 
@@ -3834,6 +3921,16 @@ mod writes {
             VecOp::RegularSizes,
             VecOp::RegularRadius { from: 0 },
             VecOp::RegularRadius { from: 3 },
+            VecOp::BezierControl {
+                first: false,
+                last: false,
+                uniform: false,
+            },
+            VecOp::BezierControl {
+                first: true,
+                last: false,
+                uniform: true,
+            },
             VecOp::Scan {
                 op: Scan::Sum,
                 n: 3,
@@ -4062,6 +4159,7 @@ mod writes {
             VecOp::Centroid { .. } => points(1).collect(),
             VecOp::RegularFrame { .. } => points(2).collect(),
             VecOp::RegularVertex => points(1).collect(),
+            VecOp::BezierControl { .. } => points(2).collect(),
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => {
                 (0..op.n_out()).map(|k| vec![k]).collect()
             }

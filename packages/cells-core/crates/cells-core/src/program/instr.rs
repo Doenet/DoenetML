@@ -1210,6 +1210,11 @@ mod arity {
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
+            OpSpec::Vec(VecOp::BezierControl {
+                first: false,
+                last: true,
+                uniform: false,
+            }),
         ]);
         ops
     }
@@ -1268,6 +1273,7 @@ mod arity {
                 VecOp::RegularVertex => 85,
                 VecOp::RegularSizes => 86,
                 VecOp::RegularRadius { .. } => 87,
+                VecOp::BezierControl { .. } => 88,
             },
             OpSpec::Sym(k) => {
                 28 + match k {
@@ -1326,7 +1332,7 @@ mod arity {
             _ => return None,
         })
     }
-    const N_TAGS: usize = 88;
+    const N_TAGS: usize = 89;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

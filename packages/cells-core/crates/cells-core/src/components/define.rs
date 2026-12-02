@@ -1131,7 +1131,8 @@ macro_rules! component {
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
-                $(, rendered: $lcrendered:literal)? $(,)?)?
+                $(, rendered: $lcrendered:literal)?
+                $(, sequences: [$($lcseq:ident),+ $(,)?])? $(,)?)?
         })?
         $(alternate_names { $($afrom:ident : $ato:ident),* $(,)? })?
         $(presentation { $($prname:ident),* $(,)? })?
@@ -1240,7 +1241,10 @@ macro_rules! component {
                     ),
                     interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)?),
                     rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)? $($($qrendered)?)?),
-                    sequences: &[$($($(stringify!($lvseq)),+)?)?],
+                    sequences: &[
+                        $($($(stringify!($lvseq),)+)?)?
+                        $($($(stringify!($lcseq),)+)?)?
+                    ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?

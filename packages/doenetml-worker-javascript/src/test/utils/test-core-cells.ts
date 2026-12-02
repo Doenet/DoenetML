@@ -1181,7 +1181,47 @@ const curveReaders: Record<string, Reader> = {
         }
         return out;
     },
+    // Its Bézier controls (ADR 0091): each through point's direction, its
+    // control vectors toward the previous point and the next, and its
+    // control points, the point plus each.
+    vectorControlDirections: (_g, x) =>
+        Array.from(x.cells.propCells(x.idx, "vectorControlDirections")).map(
+            (c) => CONTROL_DIRECTIONS[x.cells.value(c)],
+        ),
+    controlVectors: (_g, x) =>
+        controlPairs(x, "previousControl", "nextControl", M),
+    numericalControlVectors: (_g, x) =>
+        controlPairs(x, "previousControl", "nextControl", (v) => v),
+    controlPoints: (_g, x) =>
+        controlPairs(x, "previousControlPoint", "nextControlPoint", M),
+    numericalControlPoints: (_g, x) =>
+        controlPairs(x, "previousControlPoint", "nextControlPoint", (v) => v),
 };
+
+/** A Bézier control's direction, by the code the cells core holds it as
+ * (ADR 0091). */
+const CONTROL_DIRECTIONS = ["none", "both", "previous", "next", "symmetric"];
+
+/** Each through point's pair of control vectors or points, toward the
+ * previous point and the next, from the curve's named sequences
+ * `${prev}X`, `${prev}Y`, `${next}X`, `${next}Y` (ADR 0091). */
+function controlPairs(
+    x: Ctx,
+    prev: string,
+    next: string,
+    as: (v: number) => unknown,
+): unknown[] {
+    const [px, py, nx, ny] = [
+        `${prev}X`,
+        `${prev}Y`,
+        `${next}X`,
+        `${next}Y`,
+    ].map((name) => Array.from(x.cells.propCells(x.idx, name)));
+    return px.map((_, k) => [
+        [as(x.cells.value(px[k])), as(x.cells.value(py[k]))],
+        [as(x.cells.value(nx[k])), as(x.cells.value(ny[k]))],
+    ]);
+}
 
 /**
  * JavaScript-core state variable name -> reader over the cells core's props,
@@ -2728,8 +2768,18 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     rectangle: ["movePolygon"],
     regularPolygon: ["movePolygon"],
     solution: ["revealSolution", "closeSolution"],
-    curve: ["moveThroughPoint"],
-    equilibriumCurve: ["moveThroughPoint", "switchCurve"],
+    // Its Bézier controls dragged and their directions changed (ADR 0091).
+    curve: [
+        "moveThroughPoint",
+        "moveControlVector",
+        "changeVectorControlDirection",
+    ],
+    equilibriumCurve: [
+        "moveThroughPoint",
+        "moveControlVector",
+        "changeVectorControlDirection",
+        "switchCurve",
+    ],
     matrixInput: ["updateNumRows", "updateNumColumns"],
     // Drags the bridge gates by what they may move (ADR 0070), and a
     // segment's end that holds the other when a slope or midpoint places it.

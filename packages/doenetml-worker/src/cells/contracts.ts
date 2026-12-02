@@ -865,6 +865,16 @@ const CURVE: Contract = {
     noChildren: true,
 };
 
+/** A Bézier control's direction, by the code the core holds it as (ADR
+ * 0091). */
+export const CONTROL_DIRECTIONS = [
+    "none",
+    "both",
+    "previous",
+    "next",
+    "symmetric",
+];
+
 /** A `<curve>` (ADR 0049): a polyline through its samples. A function's
  * graph (`parametric` 0) is sampled as a function's curve; a parametric
  * curve or a spline has its points' x-coordinates from `samplesX` and
@@ -880,9 +890,27 @@ const PLANE_CURVE: Contract = {
         const vertices = r
             .run(c, "samplesX", n)
             .map((x, i) => [x, ys[i]] as [number, number]);
+        const points = Array.from(r.table.core.prop_cells(c, "throughPoints"));
+        const seq = (name: string) =>
+            Array.from(r.table.core.prop_cells(c, name));
+        // Its Bézier controls (ADR 0091), each point's toward the previous
+        // point and the next, and their directions.
+        const [px, py, nx, ny] = [
+            "previousControlPointX",
+            "previousControlPointY",
+            "nextControlPointX",
+            "nextControlPointY",
+        ].map(seq);
         return {
             numericalVertices: vertices,
-            numericalThroughPoints: pairs(r, r.table.listCells(c)),
+            numericalThroughPoints: pairs(r, points),
+            numericalControlPoints: px.map((_, k) => [
+                [r.cell(px[k]), r.cell(py[k])],
+                [r.cell(nx[k]), r.cell(ny[k])],
+            ]),
+            vectorControlDirections: seq("vectorControlDirections").map(
+                (cell) => CONTROL_DIRECTIONS[r.cell(cell)] ?? "none",
+            ),
         };
     },
     noChildren: true,

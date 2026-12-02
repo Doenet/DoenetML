@@ -1225,6 +1225,43 @@ describe("step 3 components", () => {
         expect(props("ol")).toEqual({ listDepth: { Ol: 1 } });
     });
 
+    it("sends a spline's Bézier controls, which a drag and a direction change move (ADR 0091)", async () => {
+        const { props, send, changed } = await open(`<graph>
+<curve through="(1,2) (3,4)"><bezierControls>(3,1)</bezierControls></curve>
+</graph>`);
+        const curve = props("polyline");
+        expect(curve.vectorControlDirections).toEqual(["symmetric", "none"]);
+        expect(curve.numericalControlPoints[0]).toEqual([
+            [4, 3],
+            [-2, 1],
+        ]);
+        // The next side dragged: the previous side its opposite.
+        let payload = send("polyline", "moveControlVector", {
+            controlVectorInds: [0, 1],
+            controlVector: [1, 1],
+        });
+        expect(changed(payload, "polyline").numericalControlPoints[0]).toEqual([
+            [0, 1],
+            [2, 3],
+        ]);
+        // The second point made `next`: its next side its own.
+        payload = send("polyline", "changeVectorControlDirection", {
+            throughPointInd: 1,
+            direction: "next",
+        });
+        expect(changed(payload, "polyline").vectorControlDirections).toEqual([
+            "symmetric",
+            "next",
+        ]);
+        payload = send("polyline", "moveControlVector", {
+            controlVectorInds: [1, 1],
+            controlVector: [2, -1],
+        });
+        expect(
+            changed(payload, "polyline").numericalControlPoints[1][1],
+        ).toEqual([5, 3]);
+    });
+
     it("draws and moves rays, vectors, rectangles and regular polygons, and shows angles", async () => {
         const { all, props, send, changed } = await open(`<graph>
 <ray endpoint="(1,2)" through="(3,2)"/>
