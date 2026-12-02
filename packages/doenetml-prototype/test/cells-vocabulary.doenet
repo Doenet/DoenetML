@@ -198,6 +198,11 @@
         <choice credit="1">yes</choice>
         <choice>no</choice>
     </answer>
+    <section sectionWideCheckWork maxNumAttempts="3">
+        <title>Checked together</title>
+        <answer>x</answer>
+        <p sectionWideCheckWork><answer>y</answer></p>
+    </section>
     <triggerSet>
         <label>Go</label>
         <updateValue target="$n" newValue="4" />
