@@ -30,10 +30,10 @@ vi.mock("hyperformula");
  * list>`'s own content and `prefill` keep theirs.
  */
 describe("A comma in an authored math @group3", async () => {
-    async function load(doenetML: string) {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+    async function load(doenetML: string, initialState?: any) {
+        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
+            { doenetML, initialState },
+        );
         const stateVariables = async () =>
             await core.returnAllStateVariables(false, true);
         async function sv(name: string) {
@@ -52,7 +52,11 @@ describe("A comma in an authored math @group3", async () => {
                 core,
             });
         }
-        return { core, sv, codes, messages, diagnostics, type };
+        async function reload() {
+            await core.saveImmediately();
+            return await load(doenetML, scoreState.state);
+        }
+        return { core, sv, codes, messages, diagnostics, type, reload };
     }
 
     it("a math written with a comma outside brackets is an error suggesting a list", async () => {
@@ -201,6 +205,74 @@ describe("A comma in an authored math @group3", async () => {
         expect((await sv("l")).stateValues.maths.map((x: any) => x.tree)).eqls([
             1, 2,
         ]);
+    });
+
+    // A wrapper standing for one `<mathInput list>` (COLL-3, D54), and its
+    // `value`, is the input: `newValue` is what is typed into it (D85 item
+    // 5), its commas kept (D81 item 3), as for `$mi`, live and after a
+    // reload. A plain `<mathInput>` through the same wrappers is one math.
+    const wrappedInputs = (list: string) => `
+<group name="g"><mathInput${list} name="gi"/></group>
+<updateValue name="ug" target="$g" newValue="4, 5"/>
+<booleanInput name="b" prefill="true"/>
+<conditionalContent name="cc"><case condition="$b"><mathInput${list} name="ci"/></case></conditionalContent>
+<updateValue name="ucc" target="$cc" newValue="4, 5"/>
+<select name="s"><option><mathInput${list} name="si"/></option></select>
+<updateValue name="us" target="$s" newValue="4, 5"/>
+<repeatForSequence name="r" length="1"><mathInput${list} name="t"/></repeatForSequence>
+<updateValue name="ur" target="$r[1].t" newValue="4, 5"/>
+<mathInput${list} name="mi"/>
+<updateValue name="uv" target="$mi.value" newValue="4, 5"/>
+`;
+    const wrappedNames: [string, string][] = [
+        ["ug", "gi"],
+        ["ucc", "ci"],
+        ["us", "s.si"],
+        ["ur", "r[1].t"],
+        ["uv", "mi"],
+    ];
+
+    it("newValue for a mathInput list through a wrapper or its value keeps its commas", async () => {
+        const { core, sv, codes, reload } = await load(wrappedInputs(" list"));
+        expect(codes()).eqls([]);
+        for (const [update] of wrappedNames) {
+            await core.requestAction({
+                componentIdx: (await sv(update)).componentIdx,
+                actionName: "updateValue",
+                args: {},
+            });
+        }
+        for (const [, input] of wrappedNames) {
+            expect((await sv(input)).stateValues.value.tree).eqls([
+                "list",
+                4,
+                5,
+            ]);
+        }
+        const reloaded = await reload();
+        expect(reloaded.codes()).eqls([]);
+        for (const [, input] of wrappedNames) {
+            expect((await reloaded.sv(input)).stateValues.value.tree).eqls([
+                "list",
+                4,
+                5,
+            ]);
+        }
+    });
+
+    it("newValue for a plain mathInput through a wrapper or its value is one math", async () => {
+        const { core, sv, codes } = await load(wrappedInputs(""));
+        expect(codes()).eqls(Array(5).fill("doenet-e0098"));
+        for (const [update] of wrappedNames) {
+            await core.requestAction({
+                componentIdx: (await sv(update)).componentIdx,
+                actionName: "updateValue",
+                args: {},
+            });
+        }
+        for (const [, input] of wrappedNames) {
+            expect((await sv(input)).stateValues.value.tree).eq("＿");
+        }
     });
 
     it("newValue for a math target, a point's xs among them, is one math", async () => {
