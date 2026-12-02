@@ -71,18 +71,20 @@ component! {
         // A through point's drag requests it; the renderer draws each.
         interactive: true,
         rendered: true,
-        // Each point's control direction, vectors and points (ADR 0091),
-        // which a renderer draws and drags as it does the points.
-        sequences: [
-            vectorControlDirections,
-            previousControlX,
-            previousControlY,
-            nextControlX,
-            nextControlY,
-            previousControlPointX,
-            previousControlPointY,
-            nextControlPointX,
-            nextControlPointY,
+        // Each point's control direction, and its control vectors and
+        // points, each side a list of points (ADR 0091), which a renderer
+        // draws and drags as it does the points. `$c.controlVectors[k][j]`
+        // is side `j`'s vector at point `k`, as the current core's.
+        sequences: [vectorControlDirections],
+        point_sequences: [
+            previousControls,
+            nextControls,
+            previousControlPoints,
+            nextControlPoints,
+        ],
+        groups: [
+            controlVectors: [previousControls, nextControls],
+            controlPoints: [previousControlPoints, nextControlPoints],
         ],
     }
     // Its style overrides (ADR 0084), over its style's.
@@ -142,19 +144,14 @@ pub(crate) mod control_vectors_tag {
     }
 }
 
-/// A curve's named sequences, one cell per through point (ADR 0091): its
-/// control directions, its control vectors (toward the previous point,
-/// then the next) and its control points, the point plus each.
-const CONTROL_SEQUENCES: [&str; 9] = [
-    "vectorControlDirections",
-    "previousControlX",
-    "previousControlY",
-    "nextControlX",
-    "nextControlY",
-    "previousControlPointX",
-    "previousControlPointY",
-    "nextControlPointX",
-    "nextControlPointY",
+/// A curve's named sequences of points, one point per through point (ADR
+/// 0091): its control vectors (toward the previous point, then the next)
+/// and its control points, the point plus each.
+const CONTROL_SEQUENCES: [&str; 4] = [
+    "previousControls",
+    "nextControls",
+    "previousControlPoints",
+    "nextControlPoints",
 ];
 
 /// How a parametric or function curve's pieces were given: their
@@ -368,13 +365,15 @@ fn given_controls(
 }
 
 /// The vectors written in math text, `(3,1) (-1,5)`: each parenthesized
-/// pair's tokens.
+/// pair's tokens, and each reference standing alone, which names a vector
+/// (`$c.controlVectors[1][2]`, ADR 0091).
 fn vectors_in(toks: &[Token]) -> Vec<Vec<Token>> {
     let mut out = Vec::new();
     let mut depth = 0;
     let mut start = 0;
     for (i, t) in toks.iter().enumerate() {
         match t {
+            Token::Cell(_) if depth == 0 => out.push(vec![t.clone()]),
             Token::LParen => {
                 if depth == 0 {
                     start = i;
@@ -393,8 +392,12 @@ fn vectors_in(toks: &[Token]) -> Vec<Vec<Token>> {
     out
 }
 
-/// A vector `(a, b)` as its two coordinates, numbers or references.
+/// A vector `(a, b)` as its two coordinates, numbers or references, or a
+/// reference to one as its referent's two.
 fn vector(toks: &[Token]) -> Result<[Source; 2]> {
+    if let [Token::Cell(p)] = toks {
+        return Ok([Source::coord(*p, 0), Source::coord(*p, 1)]);
+    }
     let entries = tuple_entries(toks)
         .filter(|e| e.len() == 2)
         .ok_or_else(|| Error::Unsupported("a control vector that is not (a, b)".into()))?;
@@ -555,7 +558,8 @@ pub(crate) fn plan_curve(
         let mut inputs = vec![tension];
         // Each point's control vectors by its direction (ADR 0091), and
         // its control points, the point plus each.
-        let mut sequences: [Vec<Wire>; 9] = std::array::from_fn(|_| Vec::with_capacity(n));
+        let mut directions = Vec::with_capacity(n);
+        let mut sequences: [Vec<Wire>; 4] = std::array::from_fn(|_| Vec::with_capacity(2 * n));
         for (k, c) in controls.into_iter().enumerate() {
             let [x, y] = wiring.item(k);
             let [px, py] = wiring.item(k.saturating_sub(1));
@@ -575,12 +579,14 @@ pub(crate) fn plan_curve(
             );
             inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
             let at = [x, y, x, y];
-            sequences[0].push(Wire::own(c.dir));
+            directions.push(Wire::own(c.dir));
+            // Each side's vector, x then y, and its point.
             for j in 0..4 {
-                sequences[1 + j].push(Wire::own(cv[j]));
-                sequences[5 + j].push(Wire::computed(OpSpec::Add, vec![cv[j], at[j]]));
+                sequences[j / 2].push(Wire::own(cv[j]));
+                sequences[2 + j / 2].push(Wire::computed(OpSpec::Add, vec![cv[j], at[j]]));
             }
         }
+        wiring.set_sequence("vectorControlDirections", directions);
         for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
             wiring.set_sequence(name, wires);
         }

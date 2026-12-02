@@ -127,11 +127,39 @@ spec! {
         expect {
             "c.vectorControlDirections" = [4, 1, 0],
             // The last, none, from the spline through its one neighbor.
-            "c.previousControlX" = [3.0, 1.0, 32.0 / 15.0],
-            "c.nextControlX" = [-3.0, 0.0, -32.0 / 15.0],
-            "c.previousControlPointY" = [3.0, 4.0, 82.0 / 15.0],
-            "c.nextControlPointY" = [1.0, 5.0, 98.0 / 15.0],
+            // Each side a list of points, x then y (ADR 0091).
+            "c.previousControls" = [3.0, 1.0, 1.0, 0.0, 32.0 / 15.0, -8.0 / 15.0],
+            "c.nextControls" = [-3.0, -1.0, 0.0, 1.0, -32.0 / 15.0, 8.0 / 15.0],
+            "c.previousControlPoints" = [4.0, 3.0, 4.0, 4.0, -43.0 / 15.0, 82.0 / 15.0],
+            "c.nextControlPoints" = [-2.0, 1.0, 3.0, 5.0, -107.0 / 15.0, 98.0 / 15.0],
             "d.vectorControlDirections" = [0, 0],
         }
+    }
+
+    case "a control vector or point by its side and point, or by the current core's indexing (ADR 0091)" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6)">
+                      <bezierControls>
+                        <controlVectors>(3,1)</controlVectors>
+                        <controlVectors direction="both">(1,0) (0,1)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                  </graph>
+                  <point name="a" extend="$c.nextControls[1]"/>
+                  <point name="b" extend="$c.controlVectors[2][2]"/>
+                  <number name="c1">$c.controlVectors[1][2][2]</number>
+                  <number name="c2">$c.controlVectors[2][1].x</number>
+                  <point name="d" extend="$c.controlPoints[1][1]"/>
+                  <number name="e">$c.previousControlPoints[2].y</number>"#;
+        expect {
+            "a.x" = -3, "a.y" = -1, "b.x" = 0, "b.y" = 1, "c1.value" = -1,
+            "c2.value" = 1, "d.x" = 4, "d.y" = 3, "e.value" = 4,
+        }
+    }
+
+    case "both control vectors at a point, or all of them, wait for a decision (ADR 0091)" {
+        doenet r#"<graph><curve name="c" through="(1, 2) (3, 4)"/></graph>
+                  <p>$c.controlVectors[1]</p>"#;
+        diagnostics["cells-unsupported"]
     }
 }

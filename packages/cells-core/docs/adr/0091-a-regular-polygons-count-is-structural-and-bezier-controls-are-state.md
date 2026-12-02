@@ -6,7 +6,10 @@ whose literal is only its first value, the vertex list following it as a
 `<sequence to="$n">`'s numbers follow `$n` (ADR 0041, step 4); and a
 `<curve through>`'s Bézier controls are built: movable control vectors,
 run-time control directions in essential cells, and
-`changeVectorControlDirection`. Follows ADR 0041 (structural sequences),
+`changeVectorControlDirection`. Amended 2026-12-02 (sweep 5, the
+user's decision): each side's controls are a list of points, and a
+reference by the current core's indexing is rewritten to them (decision
+6). Follows ADR 0041 (structural sequences),
 ADR 0040 (an item per iteration), ADR 0075 (a shape over a repeat's
 points), ADR 0049 (a curve) and ADR 0018 (a given value is state when a
 student's action can write it).
@@ -89,15 +92,37 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
    `next`) is not written. A control point is the point plus its vector,
    a drag of it writing the vector. `SampleBezier` reads every vector as
    given.
-6. **A curve's controls are its list's named sequences.** A points list
-   may declare named sequences (ADR 0086); the curve's are
-   `vectorControlDirections`, `previousControlX`/`Y`, `nextControlX`/`Y`
-   and `previousControlPointX`/`Y`, `nextControlPointX`/`Y`, one cell per
-   point, interactive and rendered with the points. The bridge sends a
-   spline's `numericalControlPoints` and `vectorControlDirections` and
-   resolves `moveControlVector` and `changeVectorControlDirection` on
-   them; the parity adapter reads `vectorControlDirections`,
-   `controlVectors` and `controlPoints` (and their numerical forms).
+6. **A curve's controls are its list's named sequences, a side's a list
+   of points.** A points list may declare named sequences (ADR 0086), one
+   cell per point, and *point sequences*, two cells per point (x then y),
+   placed after them. The curve's are `vectorControlDirections` and the
+   point sequences `previousControls`, `nextControls` (the control
+   vectors toward the previous point and the next) and
+   `previousControlPoints`, `nextControlPoints` (the point plus its
+   vector), interactive and rendered with the points; each is a prop of
+   the type table (`ListOf(Point)`). `$c.nextControls[k]` is point `k`'s
+   vector, a point of two cells, and `$c.nextControls[k][j]` or
+   `$c.nextControls[k].x` its coordinate; `$c.nextControls` the whole
+   list. A list may also declare *groups*, a name for several sequences
+   the current core indexes entry first, then member: the curve's
+   `controlVectors` (`previousControls`, `nextControls`) and
+   `controlPoints` (`previousControlPoints`, `nextControlPoints`). The
+   reference planner rewrites `$c.controlVectors[k][1]` to
+   `$c.previousControls[k]`, `[k][2]` to `$c.nextControls[k]`, and
+   `$c.controlVectors[k][j][i]` (or `.x`, `.y`) to its coordinate; the
+   member index must be a literal (a dynamic-index error otherwise),
+   and a group with fewer than two indices (`$c.controlVectors[k]`,
+   `$c.controlVectors`: both sides at a point, or every vector) is refused
+   `cells-unsupported` (below). A group is no prop of the type table. A
+   written control vector may be a lone reference to a vector
+   (`<vector>$c.controlVectors[1][2]</vector>`), its two coordinates. The
+   bridge sends a spline's `numericalControlPoints` (pairing
+   `previousControlPoints` with `nextControlPoints`) and
+   `vectorControlDirections` and resolves `moveControlVector` on
+   `previousControls` or `nextControls` and `changeVectorControlDirection`
+   on the directions; the parity adapter reads `vectorControlDirections`,
+   `controlVectors` and `controlPoints` (and their numerical forms) from
+   them. Drags and directions are as decision 5 says.
 
 ## Considered options
 
@@ -111,6 +136,12 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
 - **The direction as a string** a text cell holds: the operator would
   compare string ids, and a renderer's change would intern a string;
   a code is what `curveType` already is.
+- **A side's controls as four sequences of numbers**
+  (`previousControlX`/`Y` and the like, the first form of decision 6): a
+  reference to a control vector had no prop to name. **A combined
+  sequence prop** `controlVectors` of pairs over two sequences: a new
+  kind of prop where a point list per side is one the list already has
+  the shape of. The user chose a list of points per side.
 
 ## Consequences
 
@@ -118,7 +149,9 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
   retired the typed list tags; now 5, the other 24 refused only for their
   `<pointList extend="$rp.vertices">` (`doenet-e0002`), and 29 with it
   written `<list type="point">`. `curve.bezier.test.ts` passes 14 of 26
-  (from 1). `regular_polygon.spec.rs`, `curve.spec.rs`,
+  (from 1), and 17 with a side's controls a list of points (the three
+  tests whose controls copy another's, `$c.controlVectors[k][j]` and its
+  coordinates). `regular_polygon.spec.rs`, `curve.spec.rs`,
   `tests/bezier_controls.rs`, `tests/geometry_triage.rs` and the bridge
   tests hold the rules.
 - A regular polygon has no list prop: `$rp.x1` and the like name nothing;
@@ -131,10 +164,17 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
 - The JavaScript core's default direction is `symmetric` even for two
   written vectors; the cells core followed it, where it read `both` before.
 - Not done, by cause (`curve.bezier.test.ts`):
-  - **A reference to a curve's control vectors or points**
-    (`$c.controlVectors[1][2]`, `$c.controlVectors`; 5 tests). They are four named sequences of numbers, not one prop of
-    vectors; a reference to one needs a name for the pair a side makes,
-    a design question this ADR leaves open (below).
+  - **Both sides at a point, or every control vector**
+    (`$c.controlVectors[k]`, `$c.controlVectors`; part of 2 tests, one
+    also interleaving text vectors, below, and one also a
+    `<vectorList>`): refused `cells-unsupported`, a design question this
+    ADR leaves open (below).
+  - **A control vector reading its own point's other control**
+    (`<controlVectors direction="both">` whose second vector is
+    `$c.controlVectors[2][1]`'s coordinates, or a point's vector its own
+    `[k][2][2]`; 1 test): a dependency cycle (`doenet-e0005`), as a
+    point's vectors are one `VecOp::BezierControl`'s outputs and a cycle
+    is found by instruction; an instruction per output would break it.
   - **A control vector as vector arithmetic** (`2(2,-3)+(3,4) 3$P`; 2
     tests): a written vector is a parenthesized pair of numbers or
     references.
@@ -147,18 +187,34 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
     test); and a through point by an index that is no literal shown in
     text, with a curve's critical points (1 test).
 
-  The open question, a reference to a side's control vector: (a) declare
-  on the curve a *combined sequence prop*, `controlVectors` naming, per
-  point and side, the pair of cells of two named sequences, so
-  `$c.controlVectors[k][j]` is a vector of those two cells (a new kind of
-  prop: a named sequence of pairs over two sequences); (b) make each side
-  a points list of its own (`previousControls`, `nextControls`, two cells
-  an entry), so `$c.previousControls[k]` is a point and
-  `$c.controlVectors[k][j]` rewrites to it in the reference planner; (c)
-  leave references to them out, as the bridge and the adapter need none.
+  The open question, a reference to a group with fewer indices than its
+  depth (`$c.controlVectors[k]`, the current core a list of the point's
+  two vectors; `$c.controlVectors`, every vector, point by point,
+  previous then next): (a) a *group prop*, a list whose entries
+  interleave its members' entries (a new kind of prop, its cells chosen
+  per entry); (b) the reference planner rewrites a reference to the
+  group into one reference per member and point (`$c.previousControls[1]
+  $c.nextControls[1] ...`), as many as the through points, so only where
+  their count is static; (c) leave them refused, as today. The
+  entry-name forms (`$c.controlVector3_2`, `$c.controlVectorX3_2_1`) are
+  not declared either.
 
 ## Migration
 
 Done 2026-12-02, decisions 1 to 6. ADR 0041's step 4 gains a structural
 shape, and ADR 0075's machinery a point list over a repeat's points
 (each Migration notes it).
+
+Amended 2026-12-02 (sweep 5): `ListProp` gains `point_sequences` and
+`groups` (`components/decl.rs`, the `define!` macro's `coords:` form);
+`ListShape` places a point sequence's two cells per entry after the
+one-cell sequences (`sequence_slots`, `sequence_width`,
+`sequence_position`); the seal's `sel_shape` and `sel_len` give a point
+sequence's entries a width of 2; `compile/read/refs.rs`
+(`point_sequence`) resolves a point sequence's or a group's indices.
+The curve's and the equilibrium curve's lists declare the four point
+sequences and two groups, and the type table their props, where the
+eight sequences of numbers were. The bridge's `moveControlVector` and
+`PLANE_CURVE` contract and the parity adapter's `controlPairs` read the
+point sequences. `curve.spec.rs` and `tests/bezier_controls.rs` hold the
+rules.

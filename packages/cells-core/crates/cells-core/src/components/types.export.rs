@@ -89,6 +89,7 @@ fn one(t: ComponentType) -> Value {
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
+        names.extend(list.point_sequences.iter().copied());
     }
     let props: serde_json::Map<String, Value> = names
         .into_iter()

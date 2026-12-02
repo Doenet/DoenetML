@@ -131,11 +131,13 @@ const moveControlVector: Resolver = (
     { controlVectorInds, controlVector },
 ) => {
     const [k, side] = (controlVectorInds ?? []).map(Number);
-    const names =
-        side === 0
-            ? ["previousControlX", "previousControlY"]
-            : ["nextControlX", "nextControlY"];
-    const [x, y] = names.map((n) => curveCells(t, c, n)[k]);
+    // Each side a list of points, x then y (ADR 0091).
+    const cells = curveCells(
+        t,
+        c,
+        side === 0 ? "previousControls" : "nextControls",
+    );
+    const [x, y] = [cells[2 * k], cells[2 * k + 1]];
     return x !== undefined && y !== undefined && controlVector
         ? movePoints([
               [

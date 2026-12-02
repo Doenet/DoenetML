@@ -894,20 +894,14 @@ const PLANE_CURVE: Contract = {
         const seq = (name: string) =>
             Array.from(r.table.core.prop_cells(c, name));
         // Its Bézier controls (ADR 0091), each point's toward the previous
-        // point and the next, and their directions.
-        const [px, py, nx, ny] = [
-            "previousControlPointX",
-            "previousControlPointY",
-            "nextControlPointX",
-            "nextControlPointY",
-        ].map(seq);
+        // point and the next, each side a list of points, and their
+        // directions.
+        const previous = pairs(r, seq("previousControlPoints"));
+        const next = pairs(r, seq("nextControlPoints"));
         return {
             numericalVertices: vertices,
             numericalThroughPoints: pairs(r, points),
-            numericalControlPoints: px.map((_, k) => [
-                [r.cell(px[k]), r.cell(py[k])],
-                [r.cell(nx[k]), r.cell(ny[k])],
-            ]),
+            numericalControlPoints: previous.map((p, k) => [p, next[k]]),
             vectorControlDirections: seq("vectorControlDirections").map(
                 (cell) => CONTROL_DIRECTIONS[r.cell(cell)] ?? "none",
             ),
