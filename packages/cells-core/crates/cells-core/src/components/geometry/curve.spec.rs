@@ -103,7 +103,7 @@ spec! {
         expect { "c.samplesX" = 1, "c.samples" = 2, "d.samplesX" = 1 }
     }
 
-    case "a control vector direction it does not know is refused" {
+    case "a control vector direction it does not know is an error" {
         doenet r#"<graph>
                     <curve name="c" through="(1, 2) (3, 4)">
                       <bezierControls>
@@ -111,6 +111,27 @@ spec! {
                       </bezierControls>
                     </curve>
                   </graph>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["cells-bad-attribute-value"]
+    }
+
+    case "its control directions, vectors and points, by its points (ADR 0091)" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6)">
+                      <bezierControls>
+                        <controlVectors>(3,1)</controlVectors>
+                        <controlVectors direction="both">(1,0) (0,1)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                    <curve name="d" through="(1, 2) (3, 4)"/>
+                  </graph>"#;
+        expect {
+            "c.vectorControlDirections" = [4, 1, 0],
+            // The last, none, from the spline through its one neighbor.
+            "c.previousControlX" = [3.0, 1.0, 32.0 / 15.0],
+            "c.nextControlX" = [-3.0, 0.0, -32.0 / 15.0],
+            "c.previousControlPointY" = [3.0, 4.0, 82.0 / 15.0],
+            "c.nextControlPointY" = [1.0, 5.0, 98.0 / 15.0],
+            "d.vectorControlDirections" = [0, 0],
+        }
     }
 }

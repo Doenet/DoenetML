@@ -535,17 +535,20 @@ impl ComponentType {
             ],
             Polygon | Polyline | Triangle => &[("vertices", ListOf(Point))],
             // Its vertices are the iterations' points (ADR 0075).
-            PolylineOverIterations | PolygonOverIterations => &[],
+            PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
             Rectangle => &[
                 ("width", Is(Number)),
                 ("height", Is(Number)),
                 ("vertices", ListOf(Point)),
             ],
+            // Its vertices are its iterations' points (ADR 0091); its
+            // center and first vertex the frame they turn in.
             RegularPolygon => &[
                 ("circumradius", Is(Number)),
                 ("inradius", Is(Number)),
                 ("sideLength", Is(Number)),
-                ("vertices", ListOf(Point)),
+                ("firstVertexX", Is(Number)),
+                ("firstVertexY", Is(Number)),
             ],
             Parabola => &[
                 ("a", Is(Number)),
@@ -577,6 +580,17 @@ impl ComponentType {
                 ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
+                // Its points' control directions (a code, as `curveType`),
+                // control vectors and control points (ADR 0091).
+                ("vectorControlDirections", Code),
+                ("previousControlX", ListOf(Number)),
+                ("previousControlY", ListOf(Number)),
+                ("nextControlX", ListOf(Number)),
+                ("nextControlY", ListOf(Number)),
+                ("previousControlPointX", ListOf(Number)),
+                ("previousControlPointY", ListOf(Number)),
+                ("nextControlPointX", ListOf(Number)),
+                ("nextControlPointY", ListOf(Number)),
             ],
             PointListEntry => &[],
             ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => &[],

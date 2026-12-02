@@ -2,8 +2,8 @@
 //! its other size, and whole drags against a constrained defining point.
 
 mod common;
-use cells_core::Document;
 use cells_core::testing::test_utils::load_unpruned as load;
+use cells_core::{Document, PointRequest};
 use common::*;
 
 const V: [(&str, &str); 4] = [("x1", "y1"), ("x2", "y2"), ("x3", "y3"), ("x4", "y4")];
@@ -64,7 +64,10 @@ fn a_whole_drag_keeps_the_corners_together_against_a_constraint() {
     assert_eq!(vertices(&doc, "r", 4)[2], (-3., -7.));
 }
 
-/// The same for a regular polygon given by two adjacent vertices.
+/// The same for a regular polygon given by two adjacent vertices, whose
+/// vertices are its iterations' points (ADR 0091): a whole drag asks for
+/// the center (the vertices' mean) and the first vertex, as the bridge's
+/// movePolygon does.
 #[test]
 fn a_whole_drag_keeps_two_vertices_together_against_a_constraint() {
     let mut doc = load(
@@ -75,12 +78,33 @@ fn a_whole_drag_keeps_two_vertices_together_against_a_constraint() {
            </graph>"#,
     )
     .unwrap();
-    let to: Vec<(f64, f64)> = vertices(&doc, "p", 3)
-        .iter()
-        .map(|&(x, y)| (x - 7., y - 4.6))
+    let vertex = |doc: &Document, k: usize| -> (f64, f64) {
+        let c = doc.resolve_path(&format!("p[{k}]")).unwrap();
+        let cells = doc.prop_cells(c, "coords").unwrap();
+        (doc.cells[cells[0].index()], doc.cells[cells[1].index()])
+    };
+    let to: Vec<(f64, f64)> = (1..=3)
+        .map(|k| vertex(&doc, k))
+        .map(|(x, y)| (x - 7., y - 4.6))
         .collect();
-    move_points(&mut doc, "p", &V[..3], &to);
-    let got = vertices(&doc, "p", 2);
+    let mean = (
+        to.iter().map(|p| p.0).sum::<f64>() / 3.,
+        to.iter().map(|p| p.1).sum::<f64>() / 3.,
+    );
+    let first = doc.resolve_path("p[1]").unwrap();
+    let first = doc.prop_cells(first, "coords").unwrap();
+    let t = doc.request_points(&[
+        PointRequest {
+            cells: [doc.cell("p", "cx").unwrap(), doc.cell("p", "cy").unwrap()],
+            values: [mean.0, mean.1],
+        },
+        PointRequest {
+            cells: [first[0], first[1]],
+            values: [to[0].0, to[0].1],
+        },
+    ]);
+    assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
+    let got = [vertex(&doc, 1), vertex(&doc, 2)];
     assert_close!(got[0].0, -6.);
     assert_close!(got[0].1, 0.);
     assert_close!(got[1].0, 0.);

@@ -1126,6 +1126,11 @@ pub mod bezier_controls {
     pub const PREVIOUS: f64 = 2.0;
     /// The one toward the next point given.
     pub const NEXT: f64 = 3.0;
+    /// One given, toward the previous point, the other its opposite
+    /// (ADR 0091; [`VecOp::BezierControl`](crate::program::VecOp::BezierControl)'s
+    /// alone, which [`SymKind::SampleBezier`](crate::program::SymKind::SampleBezier)
+    /// reads as both given).
+    pub const SYMMETRIC: f64 = 4.0;
 }
 
 /// The control vector toward the previous point of a spline through `p1`,
