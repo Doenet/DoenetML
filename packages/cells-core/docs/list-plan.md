@@ -1,0 +1,103 @@
+# Plan: one `<list>` for every list (D46 part 1, D79 to D85)
+
+Status: proposed 2026-12-02; steps 1 and 2 done (2026-12-02). Follows the DoenetML principles on
+Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
+(`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
+D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
+ADR 0041 (every list is a sequence), ADR 0063 (a list over a math value
+is settled late), ADR 0076 (a type is what an author can name) and the
+math entries plan (a `<math>` is always a math).
+
+## What the principles now say
+
+- **One tag.** `<list>` replaces `<mathList>`, `<numberList>`,
+  `<textList>`, `<booleanList>`, `<pointList>`, `<vectorList>`,
+  `<intervalList>` and `<tupleList>` (a math list). The typed tags still
+  load on `main`; a converter removes them later (D46.6, stage 2).
+- **Its entry type is decided at load:** from a literal `type` (`math`,
+  `number`, `text`, `boolean`, `point`, `vector`, `interval`; another
+  letter case applies with a warning; anything else is `doenet-e0099`
+  and ignored), else from the components in it (`<list>$P $Q</list>` is a
+  list of points, text beside them read as points), else math. An empty
+  untyped `<list>` written in a list takes that list's type (D46.16).
+  Kinds that don't match are `doenet-e0076`; an attribute of another
+  type is `doenet-e0004`; `<list>` counts only with `numItems`.
+- **A math is one value (D81):** each math in a list is one entry,
+  whatever its value; `mergeMathLists` is gone; a `<math>` child with a
+  comma outside brackets is `doenet-e0098`. `<mathInput list>` is the
+  input whose value is a list.
+- **An index reads one entry (D79)**, placed by the counts before it, not
+  their values.
+- **Brackets around a list are its items (D82):** `($l)` a tuple.
+- **A list is set as a whole (D85)**; one entry is one target.
+- **An answer's responses are a record reached by name (D84).**
+- **A `<list>` of objects or content is a collection of them** (D46
+  part 2, D83).
+
+## What the cells core does today (probed 2026-12-02)
+
+| DoenetML                                  | today                       | the principles             |
+| ----------------------------------------- | --------------------------- | -------------------------- |
+| `<list name="l">1, 2, 3</list>`           | `doenet-e0002`, no such tag | a math list `1, 2, 3`      |
+| `<mathList><math>1, 2</math></mathList>`  | two entries                 | `doenet-e0098`             |
+| `<mathList>$m 4</mathList>`, `m` is `1,2` | three entries               | two                        |
+| `<mathList>$mi</mathList>`                | over the value (ADR 0063)   | one entry                  |
+| `<tupleList>`, `<vectorList>`             | `doenet-e0002`              | a math list, a vector list |
+| `<list>$P.xs</list>`                      | `doenet-e0002`              | a math list                |
+
+## Steps
+
+Each step leaves the suite passing.
+
+1. **`<list>` of values.** A `<list>` settles at load as the typed list of
+   its entry type: the type a literal `type` names, else the type its
+   element children and references share, else math. The reference case
+   settles once names resolve, beside ADR 0063's late settle. Its type is
+   then the typed list's (`MathList` …), so everything a typed list does
+   it does; an author still sees a `<list>` (its tag, `numItems`).
+   `doenet-e0099` for a `type` naming no list, `doenet-e0076` for kinds
+   that don't match. `<tupleList>` loads as a math list.
+   **Done** (2026-12-02). `<list>` (`ComponentType::UntypedList`,
+   `components/values/list.rs`) declares `Settle::ListByEntry`; outlining
+   settles every `<list>` before container copies (`settle_lists`),
+   again until none changes, since one may name another. Its items are
+   its element children's author types and what its references and its
+   `extend` name (`ref_type`), joined (a number beside a math is a math).
+   Another letter case of a `type` is `doenet-w0197`. Every typed list
+   counts with `numItems` too. A list's text with a comma outside
+   brackets is split at those commas only (`x + 1, y` is two entries).
+   Not yet: `<tupleList>` and `<vectorList>` (no vector list in the core;
+   `type="vector"` is unsupported), `$P.xs` (no such prop in the core).
+2. **A math is one entry (D81, D46.9).** A math child or a reference to a
+   math in a list is one entry: no merging, ADR 0063's over-a-math-value
+   case retired (a list over a `<mathInput list>`'s value or a list prop
+   stays). `doenet-e0098` for a `<math>` written in a list with a comma
+   outside brackets.
+   **Done** (2026-12-02): `mergeMathLists` is gone, a `<math>` child with
+   a comma outside brackets is `doenet-e0098`, and a reference to a math
+   or a math input, or to its value, is one entry (`names_math_value`).
+   A list over a function's extrema stays over the value. Not yet: an
+   operator over a math input holding a list (`<sum>$mi</sum>`) still
+   reduces its items, where D81 item 5 makes it a mismatch once a plain
+   `<mathInput>` refuses a comma; and `<mathInput list>`.
+3. **The hints and the warnings:** `doenet-i0062` (words read as
+   products), `doenet-i0063` (tuples in a graph), `doenet-w0212` (an `<li>`
+   in a `<list>`), `doenet-w0213` (an untyped list the load can't read).
+4. **Lists of objects and content** (D46 part 2, D83): a `<list>` of
+   components with no typed list is a collection of them.
+5. **Writes (D85):** a list target set as a whole; another count only
+   where the entries are the list's own.
+6. **An answer's responses as a record (D84)**, when the core has
+   `currentResponses`.
+7. **The typed tags go** when `main` removes them.
+
+## Earlier open items, against the principles
+
+- ADR 0076 step 6's "an answer's responses as a tuple" is replaced by
+  D84 (step 6 here).
+- ADR 0063's `<mathList>$mi</mathList>` over a math value is replaced by
+  D81 (step 2 here).
+- Unchanged: an extend of a reactive choice whose branches join, a
+  `<when>` in a text answer's award, ADR 0064 §3's conversion table, a
+  text read as a number over an extend, and ADR 0076's three open
+  questions.

@@ -206,29 +206,22 @@ fn an_index_into_a_props_value_is_inside_its_handle() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A list whose content is one reference to a math value is a list over
-/// it (ADR 0063): its count follows the value, a change of it a rebuild,
-/// and a write through an entry writes the value.
+/// A math input in a list is one entry, whatever it holds (D81, which
+/// retires ADR 0063's list over a math input's value), and a write
+/// through the entry writes the input.
 #[test]
-fn a_list_over_a_math_inputs_value_follows_it() {
+fn a_math_input_in_a_list_is_one_entry() {
     let mut doc = load(
-        r#"<mathInput name="mi" prefill="1, x, 3"/>
+        r#"<mathInput name="mi" prefill="x + 1"/>
            <p name="p"><mathList name="l">$mi</mathList></p>
-           <p name="q"><numberList name="nl">$mi</numberList></p>
-           <mathInput name="w" bindValueTo="$l[2]"/>"#,
+           <mathInput name="w" bindValueTo="$l[1]"/>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "p"), "1, x, 3");
-    assert_eq!(text(&doc, "q"), "1, NaN, 3");
-    assert!(doc.resolve_path("l[3]").is_some());
-    type_into(&mut doc, "mi", "a, b");
-    assert_eq!(text(&doc, "p"), "a, b");
-    assert!(doc.resolve_path("l[3]").is_none());
-    type_into(&mut doc, "w", "c");
-    assert_eq!(expr(&doc, "mi", "expr"), "a, c");
-    // A value that is no list is one entry: a tuple too.
-    type_into(&mut doc, "mi", "(1, 2)");
-    assert_eq!(text(&doc, "p"), "(1, 2)");
+    assert_eq!(text(&doc, "p"), "x + 1");
+    assert!(doc.resolve_path("l[2]").is_none());
+    type_into(&mut doc, "w", "y");
+    assert_eq!(expr(&doc, "mi", "expr"), "y");
+    assert_eq!(text(&doc, "p"), "y");
     assert_eq!(reference::check(&doc), None);
 }
 
@@ -255,10 +248,9 @@ fn a_point_list_over_a_functions_extrema_has_a_point_each() {
 /// a clone of a repeat is, and boxed alone (ADR 0063).
 #[test]
 fn a_clone_of_a_list_over_a_value_is_refused() {
-    let mut doc = load(
-        r#"<mathInput name="mi" prefill="1, 2"/>
-           <section name="s"><p name="p"><mathList name="l">$mi</mathList>
-             <mathList name="l2">$mi</mathList></p></section>
+    let doc = load(
+        r#"<function name="f">x^4-8x^2+8</function>
+           <section name="s"><p name="p"><pointList name="l" extend="$f.minima"/></p></section>
            <section name="s2" extend="$s"/>"#,
     )
     .unwrap();
@@ -269,8 +261,7 @@ fn a_clone_of_a_list_over_a_value_is_refused() {
         "{:?}",
         doc.diagnostics()
     );
-    type_into(&mut doc, "mi", "a, b, c");
-    assert_eq!(text(&doc, "s.p"), "a, b, ca, b, c");
+    assert_eq!(text(&doc, "s.p"), "(-2, -8), (2, -8)");
     assert_eq!(reference::check(&doc), None);
 }
 

@@ -241,7 +241,7 @@ pub fn is_a(a: ComponentType, b: ComponentType) -> bool {
 }
 
 /// `a` and every type it *is a*, nearest first.
-fn supertypes(a: ComponentType) -> Vec<ComponentType> {
+pub(crate) fn supertypes(a: ComponentType) -> Vec<ComponentType> {
     let mut out = vec![a];
     let mut k = 0;
     while k < out.len() {
@@ -461,6 +461,8 @@ impl ComponentType {
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
             | RepeatForSequence | FunctionIterates | Sequence | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
+            // Settled as a typed list before anything reads its type.
+            UntypedList => ByElement,
 
             // A label has its text to show (D69).
             Label => Named(Typing::of(Content).stands_in(StandsIn::Shows {

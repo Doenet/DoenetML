@@ -180,6 +180,16 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// A `<math>` written in a list with a comma outside brackets
+    /// (`doenet-e0098`): a math is one value (D81).
+    #[error("a <math> holding several values in a list: write them in the list itself, `{0}`")]
+    MathListInList(String),
+    /// A `<list>` whose items share no type (`doenet-e0076`).
+    #[error("a <list> of items of more than one type: {0}")]
+    ListKindsMix(String),
+    /// A `<list type>` naming no type of list (`doenet-e0099`).
+    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    ListTypeUnknown(String),
     /// Saved state handed to the core was written by another core release.
     #[error("saved state from core release {saved} cannot be restored by release {core}")]
     OtherRelease {

@@ -7,11 +7,16 @@ mod answer;
 mod choice;
 mod copies;
 mod inner;
+mod lists;
 mod over_iterations;
 mod over_values;
 mod repeat_items;
 
 use crate::compile::*;
+
+/// How a `<list>`'s type settles it ([`Settle::ListByEntry`]).
+type ListSettle =
+    fn(Option<&str>, &[ComponentType]) -> Result<crate::components::values::list::Settled>;
 
 /// Outlining's view: the source, what it settles as it makes it, the rows of
 /// the tables it makes for each element, the [`Outline`] it fills for the
@@ -46,6 +51,9 @@ struct Outlining<'a> {
     /// value or not by what it names once every name is in the table (ADR
     /// 0063).
     over_values: Vec<(TemplateId, ElemId)>,
+    /// Each `<list>`, settled as a typed list once names resolve, with
+    /// how its type settles it.
+    lists: Vec<(TemplateId, ElemId, ListSettle)>,
     /// The shapes whose `vertices` are one reference, or that extend
     /// another, each over a repeat's points or not by what it names once
     /// every name is in the table (ADR 0075).
@@ -97,6 +105,7 @@ impl<'a> Outlining<'a> {
             expanded: HashSet::new(),
             repeat_items: Vec::new(),
             over_values: Vec::new(),
+            lists: Vec::new(),
             over_iterations: Vec::new(),
             clone_stops: HashMap::new(),
             ref_copies: HashSet::new(),
@@ -137,6 +146,7 @@ impl<'a> Outlining<'a> {
             }
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
+        crate::trace::span("lists").run(|| self.settle_lists());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -576,6 +586,10 @@ impl<'a> Outlining<'a> {
                 ComponentType::from_tag(text.trim())
                     .filter(|k| k.copyable())
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
+            }
+            Some(Settle::ListByEntry(settle)) => {
+                self.lists.push((t, e, settle));
+                return Ok(());
             }
             None => return Ok(()),
         };

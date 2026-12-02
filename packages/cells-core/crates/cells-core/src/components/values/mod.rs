@@ -21,6 +21,7 @@ pub(crate) mod formatted;
 pub(crate) mod function_operators;
 pub(crate) mod interval;
 pub(crate) mod interval_list;
+pub(crate) mod list;
 pub mod math;
 pub(crate) mod piecewise_function;
 pub(crate) mod pluralize;
@@ -91,6 +92,8 @@ macro_rules! value_list {
                 }
                 alternate_names {
                     numValues: numComponents,
+                    // A `<list>`'s count (D46 part 1, item 10).
+                    numItems: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
@@ -122,11 +125,6 @@ value_list! {
     /// ...); a piece that is no number is read as the math it is.
     number_list: "numberList", numbers, number of Number,
     over_value: OverValueNumberList,
-    attributes {
-        // Read as the children are parsed: whether a `<math>` child that
-        // is a list gives its items as entries.
-        mergeMathLists: LiteralFlag,
-    }
 }
 
 value_list! {
@@ -134,11 +132,6 @@ value_list! {
     /// each piece of text one a write may change.
     math_list: "mathList", maths, math of Math,
     over_value: OverValueMathList,
-    attributes {
-        // Read as the children are parsed: whether a `<math>` child that
-        // is a list gives its items as entries.
-        mergeMathLists: LiteralFlag,
-    }
 }
 
 value_list! {
