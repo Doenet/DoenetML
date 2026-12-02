@@ -19,7 +19,8 @@
  *   arguments (D81 item 5); that is an `<evaluate>`, not a child of the
  *   math, so it is not judged here (`listArgumentsAtLoad.ts`).
  *
- * A list here is what `listReferenceReader` calls one (`namesList`): a
+ * A list here is what the description of a collection calls one
+ * (`namesList`, `collectionsAtLoad.ts`): a
  * collection (a `<list>` or typed list, a `<sequence>`, a `<collect>`, a
  * `<sort>`, a `<shuffle>`, a `<repeat>`, a chooser of several), a property
  * holding several values (`$P.xs`), or the value of a `<mathInput list>`; or

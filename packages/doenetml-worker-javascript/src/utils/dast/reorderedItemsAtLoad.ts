@@ -1002,7 +1002,9 @@ export function inputsWrittenWhereNotShownAtLoad({
 /**
  * What the items of a collection are, read from the DoenetML (COLL-4,
  * COLL-5), with `referents` the document's (`documentReferents`): the
- * reading a `<sort>`, `<shuffle>` and a repeat's `for` share.
+ * reading a `<sort>`, `<shuffle>` and a repeat's `for` share, and the items
+ * of the one description of a collection at load (`collectionsAtLoad.ts`),
+ * which every pass reading items reads them with.
  */
 export function itemReader({
     componentInfoObjects,
