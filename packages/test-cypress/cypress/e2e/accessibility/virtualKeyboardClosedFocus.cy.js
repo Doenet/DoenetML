@@ -67,7 +67,7 @@ describe(
             });
         });
 
-        it("the tab that opens the tray is reachable, and an open tray's keys are Tab stops", () => {
+        it("the tab that opens the tray is reachable, and an open tray's controls are Tab stops", () => {
             cy.get("#mi textarea").focus();
             cy.press(TAB);
             cy.focused().should("have.class", "open-keyboard-button");
