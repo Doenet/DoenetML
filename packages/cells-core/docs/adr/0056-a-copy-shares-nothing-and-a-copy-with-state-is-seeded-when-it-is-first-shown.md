@@ -256,6 +256,12 @@ Where the code departs from the text above, and why:
   (`compile/stages/plan/remap.rs`): each reference, expression and
   structural read (`Arg::Elem`) into the copied part names the clone. A
   copy's `$ref` children get entries of their own, planned the same way.
+  A container copy (or extend) whose referent sits in another template
+  (a group copied into a case, `$r[2].g`) clones the referent's children
+  there: a clone's original is planned in its own template, and a
+  reference in its plan that leaves the copied part is read through the
+  copy's path (`rebase_ref`), so the snapshot idiom of CPY-2 holds for a
+  group.
 - **Seeds** (decisions 3 and 4) are `ScopeConst::SeedOf(Arg)`: a port's
   value as it is, of the port's type. A copy's seeded cell is state
   whether or not a student can write it, so a rebuild carries it. A seed

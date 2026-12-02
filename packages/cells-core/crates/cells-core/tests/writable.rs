@@ -73,11 +73,16 @@ fn census() {
     // thirty points and `sir.doenet`'s 609 count one each here. A
     // section's `collapsible` and its open state (ADR 0084) are author's
     // values at their defaults: the golden set's seven sections and
-    // `sir.doenet`'s two count two each here.
-    assert_eq!(golden.0, 303, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1261, "sir.doenet as Context counted it");
+    // `sir.doenet`'s two count two each here. A button inside a
+    // `<triggerSet>` is hidden, a constant: `sir.doenet`'s seven
+    // `<updateValue>`s no longer count their `hide` here. An input's
+    // `valueChanged` (ADR 0094) is the student's to write: the golden
+    // set's twelve inputs and `sir.doenet`'s ten count one each, here and
+    // below.
+    assert_eq!(golden.0, 315, "the golden set as Context counted it");
+    assert_eq!(sir.0, 1264, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be.
-    assert!(golden.1 > 0 && golden.1 <= 167, "golden set: {golden:?}");
-    assert!(sir.1 > 0 && sir.1 <= 18, "sir.doenet: {sir:?}");
+    assert!(golden.1 > 0 && golden.1 <= 179, "golden set: {golden:?}");
+    assert!(sir.1 > 0 && sir.1 <= 28, "sir.doenet: {sir:?}");
 }

@@ -229,8 +229,7 @@ impl<'a> SourceReader<'a> {
                 }
                 Step::Item(_, _) => return Ok((None, last)),
                 Step::Iface(cid, id) => {
-                    let name = self.names().text(id).to_string();
-                    let Ok((_, bt, be)) = self.iface_step(cid, &name, "") else {
+                    let Some((bt, be)) = self.iface_path_target(cid, &id) else {
                         return Ok((None, last));
                     };
                     t = bt;
@@ -361,7 +360,10 @@ impl<'a> SourceReader<'a> {
         }
     }
 
-    /// `plan_ref`, failing on a reference that names nothing.
+    /// `plan_ref`, failing on a reference that names nothing. Once the
+    /// names are final, the path is walked once and a later plan of the
+    /// same reference from the same place is a copy of it
+    /// ([`Arenas::freeze_walks`]).
     pub(in crate::compile) fn plan_ref_naming(
         &self,
         ar: &mut Arenas,
@@ -369,6 +371,30 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         m: NodeId,
     ) -> Result<RefId> {
+        let key = (t, scope, m);
+        if let Some(walked) = ar.walks.as_ref().and_then(|w| w.get(&key)) {
+            let _s = crate::trace::tally("plan ref, walked");
+            return match walked.clone() {
+                Ok(plan) => Ok(ar.push_ref(plan)),
+                Err(e) => Err(e),
+            };
+        }
+        let r = self.walk_ref(ar, t, scope, m);
+        if ar.walks.is_some() {
+            let walked = match &r {
+                Ok(p) => Ok(ar.refs[p.index()].clone()),
+                Err(e) => Err(e.clone()),
+            };
+            if let Some(w) = &mut ar.walks {
+                w.insert(key, walked);
+            }
+        }
+        r
+    }
+
+    /// The walk [`plan_ref_naming`](Self::plan_ref_naming) caches: a
+    /// reference's path, element by element, then its prop and entries.
+    fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         let _s = crate::trace::tally("plan ref");
         let d = self.dast;
         let g = crate::trace::tally("parts");
@@ -387,7 +413,8 @@ impl<'a> SourceReader<'a> {
         let mut at = At::Elem(e0);
         let mut prop = None;
         let mut entries = Vec::new();
-        // Past an interface name only props may follow.
+        // Past an interface name only props follow, and names inside it,
+        // which lengthen its path (`$cc.h.P`).
         let mut after_iface = false;
         for (i, &part) in parts.iter().enumerate() {
             // An element outlined as a box (an earlier compile's, or one
@@ -446,6 +473,28 @@ impl<'a> SourceReader<'a> {
                     cur_t = tpl;
                     at = At::Elem(x);
                     after_iface = true;
+                    if d.part_indices(part).next().is_some() {
+                        return Err(Error::Banned(format!(
+                            "'${display}': an index after an interface name"
+                        )));
+                    }
+                    continue;
+                }
+                // A descendant of an interface name: the interface path
+                // goes on through it, read in whichever branch is chosen.
+                if let At::Elem(e) = at
+                    && after_iface
+                    && let Some(child) = self.child_named(cur_t, e, names[i])?
+                    && let Some(Step::Iface(_, path)) = steps.last_mut()
+                {
+                    let id = self
+                        .names()
+                        .id_of(d, names[i])
+                        .expect("a name an element carries");
+                    let mut longer = path.to_vec();
+                    longer.push(id);
+                    *path = longer.into_boxed_slice();
+                    at = At::Elem(child);
                     if d.part_indices(part).next().is_some() {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -1360,7 +1409,23 @@ impl<'a> SourceReader<'a> {
         // A branch carries the name, so the name table has it. Which
         // names references use is sealing's to gather (ADR 0031).
         let id = self.names().id(name).expect("a name a branch carries");
-        Ok((Step::Iface(cid, id), tpl, elem))
+        Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
+    }
+
+    /// What interface path `path` of choice `cid` names in the first
+    /// branch where it names one element.
+    pub(in crate::compile) fn iface_path_target(
+        &self,
+        cid: ChoiceId,
+        path: &[NameId],
+    ) -> Option<(TemplateId, ElemId)> {
+        self.choice(cid)
+            .branches
+            .iter()
+            .find_map(|&b| match self.names().at_path(b, path) {
+                NameHit::One(x) => Some((b, x)),
+                _ => None,
+            })
     }
 }
 

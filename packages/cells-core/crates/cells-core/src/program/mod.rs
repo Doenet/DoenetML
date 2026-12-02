@@ -683,9 +683,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let entries: Vec<f64> = inputs[2..].iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.grid(size(v(0)), size(v(1)), &entries).to_value();
         }
-        SymKind::MatrixSize { cols } => {
+        SymKind::MatrixSize { cols, .. } => {
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = f64::from(if cols { c } else { r });
+        }
+        // The blank (a NaN math cell) has blank parts.
+        SymKind::FractionPart { den } => {
+            out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
         }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
         SymKind::Join { .. }
@@ -695,6 +699,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TallyDistinct { .. }
         | SymKind::TextEquals { .. }
         | SymKind::TextNumber
+        | SymKind::TextAsNumber
         | SymKind::Letters
         | SymKind::LetterNumber => {
             unreachable!("text runs in step_sym")
@@ -925,6 +930,14 @@ fn run_text(
                     t.intern(&texts::letters(n as u64, lowercase))
                 }
                 _ => MISSING,
+            };
+        }
+        SymKind::TextAsNumber => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine.number_of_text(text)
             };
         }
         SymKind::LetterNumber => {

@@ -546,25 +546,7 @@ impl Reader<'_> {
             record.own.push(!matches!(value, AttrValue::Absent));
             record.values.push(value);
         }
-        // A list's `mergeMathLists` (ADR 0041, decision 5's corollary):
-        // a literal flag, none when absent. One a cell sets would split
-        // the children by a value, which makes the count structural (step
-        // 4): refused rather than read as false (VAL-7).
-        let merge = match decls
-            .iter()
-            .position(|d| d.name == "mergeMathLists")
-            .map(|i| &record.values[i])
-        {
-            Some(AttrValue::LiteralFlag(Some(v))) => Some(*v),
-            Some(AttrValue::LiteralFlag(None)) => {
-                return Err(Error::Banned(
-                    "'mergeMathLists' must be written as a literal value, not with a reference"
-                        .into(),
-                ));
-            }
-            _ => None,
-        };
-        record.children = self.parse_children(ar, t, scope, node, &def.children, merge)?;
+        record.children = self.parse_children(ar, t, scope, node, &def.children)?;
         Ok(record)
     }
 
@@ -580,7 +562,6 @@ impl Reader<'_> {
         scope: ElemId,
         node: NodeId,
         decl: &ChildrenDecl,
-        merge: Option<bool>,
     ) -> Result<Children> {
         let mut children = Children {
             content: Content::Absent,
@@ -635,7 +616,7 @@ impl Reader<'_> {
                 Content::Value(self.parse_value_children(ar, t, scope, content)?)
             }
             ChildrenKind::List => {
-                Content::List(self.parse_list_children(ar, t, scope, node, &content, merge)?)
+                Content::List(self.parse_list_children(ar, t, scope, node, &content)?)
             }
         };
         Ok(children)
@@ -748,15 +729,14 @@ impl Reader<'_> {
     }
 
     /// Content nodes read as a list's entries ([`ListPiece`]): text split
-    /// at the spaces outside any bracket pair (`(1, 2) [3, 4]` is two),
-    /// each reference outside brackets one piece, planned here, where it
-    /// was written, one inside brackets part of its piece's math text, and
-    /// each element child, outlined as a component of the list, a piece
-    /// read through a plan naming it. A `<math>` child of literal text
-    /// that is a list (`1,2,3`) is split into a piece per item, its
-    /// entries the list's own (`mergeMathLists`): when it is the list's
-    /// one child and `merge` is not false, and every such child when
-    /// `merge` is true.
+    /// at the commas outside any bracket pair where there is one (`x + 1,
+    /// y` is two), else at the spaces outside them (`(1, 2) [3, 4]` is
+    /// two); a reference alone between separators one piece, planned
+    /// here, where it was written, one beside text part of its piece's
+    /// math text, and each element child, outlined as a component of the
+    /// list, a piece read through a plan naming it. A `<math>` child is one
+    /// value (D81): one written with a comma outside brackets is
+    /// `doenet-e0098`.
     fn parse_list_children(
         &self,
         ar: &mut Arenas,
@@ -764,24 +744,49 @@ impl Reader<'_> {
         scope: ElemId,
         owner: NodeId,
         nodes: &[NodeId],
-        merge: Option<bool>,
     ) -> Result<Vec<ListPiece>> {
         let d = self.dast;
-        let merge_all = merge == Some(true);
-        let merge_one = merge != Some(false);
-        let only_child = nodes.len() == 1;
         let mut pieces = Vec::new();
         // The piece being read: its references inside brackets with the
         // text before each, and the text after the last.
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
+        // A comma outside brackets separates the entries, and then only a
+        // comma does (`x + 1, y` is two); else the spaces do.
+        let commas = {
+            let mut depth = 0i32;
+            nodes
+                .iter()
+                .filter(|&&n| d.kind(n) == NodeKind::Text)
+                .flat_map(|&n| d.str(n).chars())
+                .any(|c| {
+                    match c {
+                        '(' | '[' | '{' => depth += 1,
+                        ')' | ']' | '}' => depth -= 1,
+                        _ => {}
+                    }
+                    c == ',' && depth <= 0
+                })
+        };
         fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
             if frags.is_empty() {
                 let text = piece.trim();
                 if !text.is_empty() {
                     pieces.push(ListPiece::Text(text.to_string()));
                 }
+            } else if let [PieceFrag::Ref(p)] = frags[..]
+                && piece.trim().is_empty()
+            {
+                // A reference alone between commas.
+                pieces.push(ListPiece::Reference(p));
+                frags.clear();
+            } else if frags.iter().all(|f| match f {
+                PieceFrag::Text(t) => t.trim().is_empty(),
+                PieceFrag::Ref(_) => false,
+            }) && piece.trim().is_empty()
+            {
+                frags.clear();
             } else {
                 if !piece.is_empty() {
                     frags.push(PieceFrag::Text(std::mem::take(piece)));
@@ -799,14 +804,15 @@ impl Reader<'_> {
                             ')' | ']' | '}' => depth -= 1,
                             _ => {}
                         }
-                        if c.is_whitespace() && depth <= 0 {
+                        let at_top = depth <= 0;
+                        if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
                             end(&mut frags, &mut piece, &mut pieces);
                         } else {
                             piece.push(c);
                         }
                     }
                 }
-                NodeKind::Macro if depth <= 0 => {
+                NodeKind::Macro if depth <= 0 && !commas => {
                     end(&mut frags, &mut piece, &mut pieces);
                     pieces.push(ListPiece::Reference(self.plan_ref(ar, t, scope, n)?));
                 }
@@ -816,15 +822,13 @@ impl Reader<'_> {
                 }
                 NodeKind::Element if depth <= 0 => {
                     end(&mut frags, &mut piece, &mut pieces);
-                    let split = (merge_all || (merge_one && only_child))
-                        .then(|| self.literal_math_items(n))
-                        .flatten();
-                    match split {
-                        Some(items) => {
-                            pieces.extend(items.into_iter().map(ListPiece::Text));
-                        }
-                        None => pieces.push(ListPiece::Element(self.plan_child_elem(ar, t, n)?)),
+                    // A math is one value (D81): one written with a comma
+                    // outside brackets is several, which the list itself
+                    // is written as.
+                    if let Some(items) = self.literal_math_items(n) {
+                        return Err(Error::MathListInList(items.join(", ")));
                     }
+                    pieces.push(ListPiece::Element(self.plan_child_elem(ar, t, n)?));
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(

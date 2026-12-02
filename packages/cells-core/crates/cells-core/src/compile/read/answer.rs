@@ -79,8 +79,10 @@ impl SourceReader<'_> {
     }
 
     /// What an answer with no `type` compares as its inputs decide (D55):
-    /// the one kind of value every input written in it is. `None` with a
-    /// `type`, with no input written, or with inputs of several kinds.
+    /// the one type the inputs written in it share, through composites
+    /// (D84 item 8), as the "same as" graph resolved it
+    /// (`compile/read/same_as.rs`). `None` with a `type`, with no input
+    /// written, or with inputs of no one type.
     pub(in crate::compile) fn answer_inputs_kind(
         &self,
         t: TemplateId,
@@ -90,14 +92,10 @@ impl SourceReader<'_> {
         if self.dast.attr_peek(el, "type").is_some() {
             return None;
         }
-        let mut kinds = self
-            .elem_children(t, e)
-            .into_iter()
-            .map(|k| &self.outlined(t).elems[k.index()])
-            .filter(|k| k.node != NodeId::NONE && k.component_type.response().is_some())
-            .map(|k| k.component_type.input_value_kind());
-        let first = kinds.next()??;
-        kinds.all(|k| k == Some(first)).then_some(first)
+        match self.same_as(t, e, crate::components::Place::Children)? {
+            super::same_as::Resolved::Is(ty) => crate::components::PropType::Is(*ty).value_kind(),
+            _ => None,
+        }
     }
 
     /// Whether answer `e` (at `el`) compares a text (ADR 0067): it is

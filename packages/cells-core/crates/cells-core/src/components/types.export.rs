@@ -35,6 +35,8 @@ fn place(p: Place) -> Value {
         Place::Attr(name) => json!({ "attribute": name }),
         Place::Children => json!("children"),
         Place::Group(name) => json!({ "group": name }),
+        Place::Owner => json!("owner"),
+        Place::Inputs => json!("inputs"),
     }
 }
 

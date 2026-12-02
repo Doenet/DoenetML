@@ -154,6 +154,47 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
     }
 
+    /// The text of a value's content joined (ADR 0053), as
+    /// [`children_joined`](Self::children_joined) joins the children: a
+    /// text piece as written, a reference's value as `Join` writes it, in
+    /// hidden ports of `wiring`; an `<updateValue type="text">`'s new
+    /// value. None when an element is among them.
+    pub(crate) fn content_joined(
+        &mut self,
+        v: &ValueChildren,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Source>> {
+        let scope = self.scope_for(&v.nodes);
+        let d = self.p.rd.dast;
+        let mut parts = Vec::with_capacity(v.nodes.len());
+        for &n in v.nodes.iter() {
+            let source = match d.kind(n) {
+                NodeKind::Text => {
+                    Source::Leaf(Leaf::GivenText(Some(self.p.ar.intern_literal(d, d.str(n)))))
+                }
+                NodeKind::Macro => {
+                    Source::reference(self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?)
+                }
+                NodeKind::Element => return Ok(None),
+                NodeKind::Other => continue,
+            };
+            parts.push(wiring.hidden(source));
+        }
+        if parts.len() > usize::from(u8::MAX) {
+            return Ok(None);
+        }
+        if parts.is_empty() {
+            let id = self.p.ar.intern_literal(d, "");
+            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
+        let join = SymKind::JoinWith {
+            n: byte(parts.len()),
+            kinds: 0,
+            sep: crate::program::texts::Sep::Empty,
+        };
+        Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
+    }
+
     /// The element's record: every attribute its type declares and its
     /// children as the type reads them, parsed, the element's own or its
     /// referent's.
@@ -575,8 +616,31 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Why reference `p`, of `kind`, is not true or false, suggesting the
     /// comparison meant (D47, D68).
     pub(crate) fn not_a_boolean(&self, p: RefId, kind: ValueKind) -> String {
-        let node = self.p.ar.refs[p.index()].node;
-        not_a_boolean(&self.p.rd.dast.macro_display(node), kind)
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.node == NodeId::NONE {
+            // An element child, which no reference names.
+            let shown = display_of(self.p.rd.dast, plan);
+            let (what, test) = match kind {
+                ValueKind::Text => ("a text", "$name = true"),
+                _ => ("a number", "$name != 0"),
+            };
+            return format!(
+                "{shown} is {what}, not true or false. To test it, name it and write a comparison such as `{test}`"
+            );
+        }
+        not_a_boolean(&self.p.rd.dast.macro_display(plan.node), kind)
+    }
+
+    /// Reference `p` as an author wrote it (`$t`), or the element child it
+    /// stands for (`<text>`), for a message.
+    pub(crate) fn ref_shown(&self, p: RefId) -> String {
+        let plan = &self.p.ar.refs[p.index()];
+        let shown = display_of(self.p.rd.dast, plan);
+        if plan.node == NodeId::NONE {
+            shown
+        } else {
+            format!("${shown}")
+        }
     }
 
     /// Why reference `p`, a boolean, is not a number, suggesting
@@ -759,7 +823,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The expression `num / den` over two expressions the owned inputs
-    /// hold (a port each, a math cell): a math cell, never lowered.
+    /// hold (a port each, a math cell): a math cell, never lowered; the
+    /// blank while both are (`Post::Fraction`).
     pub(crate) fn inner_quotient(&mut self, num: (Inner, Port), den: (Inner, Port)) -> Source {
         let mut leaf = |(inner, port): (Inner, Port)| {
             let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
@@ -786,7 +851,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let name = |r: RefId| crate::sym::engine::leaf_name(r.get(), false);
         let text = format!("( {} ) / ( {} )", name(ra), name(rb));
         self.p.ar.sym_text.insert(id, SymText::Spelled(text));
-        Source::sym_expr(id, crate::program::Post::None)
+        Source::sym_expr(id, crate::program::Post::Fraction)
     }
 
     // Machinery several components build on.

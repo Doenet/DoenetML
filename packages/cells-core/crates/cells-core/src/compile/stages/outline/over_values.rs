@@ -176,9 +176,10 @@ impl Outlining<'_> {
     }
 
     /// Whether reference `p`, planned from template `t`, names a math
-    /// value by the type of what it names: a `<math>`'s or a `<mathInput>`'s
-    /// value (`$mi`, its handle prop), a prop of an element that stands for
-    /// an expression (`$f.minima`), or an entry inside one (`$f.minima[2]`).
+    /// value by the type of what it names: a prop of an element that
+    /// stands for an expression (`$f.minima`), or an entry inside one
+    /// (`$f.minima[2]`). A `<math>`'s or a `<mathInput>`'s value is one
+    /// value, one entry (D81).
     fn names_math_value(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.iter().all(EntryIndex::in_handle) {
@@ -198,9 +199,11 @@ impl Outlining<'_> {
         };
         let rt = self.rd().template_up(t, whole.hops);
         let ty = self.outlined(rt).elems[x.index()].component_type;
+        // A math, or a math input, is one value, so one entry (D81): a
+        // list over its value reads it as one.
         match whole.prop {
-            None => ty.handle_sel().is_some(),
-            Some(rp) if rp.of != ty => false,
+            None => false,
+            Some(rp) if rp.of != ty || Some(rp.sel) == ty.handle_sel() => false,
             Some(rp) => match rp.sel {
                 PropSel::At(PropAt::Position(i)) => !ty.lists_entries() && ty.expr_of(i).is_some(),
                 _ => false,

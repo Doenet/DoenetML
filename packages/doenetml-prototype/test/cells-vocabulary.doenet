@@ -109,6 +109,8 @@
         <numberList>1 2 3</numberList> <textList>a b</textList>
         <mathList name="ml">x y+1</mathList> $ml[2]
         <booleanList>true false</booleanList>
+        <list>1 2 3</list> <list type="text">a b</list>
+        <tupleList>(1,2) (3,4)</tupleList>
         <integer>3.7</integer> <intComma>25236501.35</intComma>
         <pluralize>dog</pluralize>
     </p>
@@ -283,6 +285,7 @@
     <math anchor="(2,3)" positionFromAnchor="upperRight" draggable="false">x^2</math>
     <text anchor="$P1">origin</text>
     <integer>2</integer> <intComma>2000</intComma> <pluralize>dog</pluralize>
+    <list>1 2</list> <tupleList>(1,2) (3,4)</tupleList>
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
 </graph>
