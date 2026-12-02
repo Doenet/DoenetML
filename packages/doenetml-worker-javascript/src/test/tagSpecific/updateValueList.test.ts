@@ -445,7 +445,27 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(loaded.diagnostics()).eqls([]);
     });
 
-    it("to append to a list of references, target a list of its own written in it", async () => {
+    it("to append to a list of references, target a list of its own written in it, untyped (D85's idiom)", async () => {
+        // the empty `<list>` takes the type of the list it is written in
+        // (D46.16 amendment, #2735)
+        const doenetML = `
+    <text name="a">x</text>
+    <text name="b">y</text>
+    <list name="l">$a $b <list name="l2"/></list>
+    <updateValue name="add" target="$l2" newValue="$l2 z" />
+    <p name="pl">$l</p>
+    `;
+        let loaded = await load(doenetML);
+        await loaded.click("add");
+        expect(await loaded.text("pl")).eq("x, y, z");
+        await loaded.click("add");
+        expect(await loaded.text("pl")).eq("x, y, z, z");
+        expect(loaded.diagnostics()).eqls([]);
+        loaded = await loaded.reload();
+        expect(await loaded.text("pl")).eq("x, y, z, z");
+    });
+
+    it("to append to a list of references, target a list of its own written in it, with type", async () => {
         const doenetML = `
     <text name="a">x</text>
     <text name="b">y</text>
