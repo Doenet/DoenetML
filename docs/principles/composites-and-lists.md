@@ -326,7 +326,7 @@ of a repeat holding the group and the list.
   no items is a list of maths. An empty list adds no items (D82) but takes part in every type
   check with its type: `<list>$e <text>hi</text></list>` of an empty `<list name="e"/>` is
   `e0076`, as is an empty `<textList>` beside an empty `<numberList>`. A reference that names
-  nothing (`$nothing`) is not a list: it is a blank of no type. **Decided** (D46 item 16 amended, #2735; not yet done): a `<list>`
+  nothing (`$nothing`) is not a list: it is a blank of no type. **Decided** (D46 item 16 amended, #2735; done by #2753): a `<list>`
   with no `type` and nothing written, written as an item of a list, takes that list's type
   (`<list>$a $b <list name="l2"/></list>` of texts makes `l2` a text list).
 - **An input written as an item is an error** (`doenet-e0100`, D46 part 2 item 1, amended): an

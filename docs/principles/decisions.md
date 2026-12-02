@@ -3036,7 +3036,8 @@ and that `<list>` would be content, not a collection.
     empty can depend on a value (`<sequence length="$n">`), so letting emptiness decide the type
     would make a type error appear and vanish. Actions that add items (#2690) also need the type
     of an empty list.
-    **Amendment (decided December 2026, #2735):** a `<list>` with no `type` and no content
+    **Amendment (decided December 2026, #2735; done by #2753, which also gives an empty list in a
+    list of objects or content that kind):** a `<list>` with no `type` and no content
     written, written directly as an item of a `<list>` or typed list, takes that list's type
     (through nested such lists; math when every list in the chain is so). So
     `<list name="l">$a $b <list name="l2"/></list>` of texts makes `l2` a text list, as D85's
@@ -4210,7 +4211,12 @@ can't fix. A collection with items of different types is not a list (COLL-4, D46
    name (path) of its source, or none; no host breaks, and hosts can show names.
 7. Positional typing (TYPE-2's per-index types) and most of `e0091`'s cases go away.
 
-Issue: #2721.
+Issue: #2721. **Done by #2752** (closing #2721): fields by path, resolved from the answer at load
+and as the document runs; a component with several values is one field holding a list; new
+`doenet-e0101` (a field naming nothing, several things, a non-response, an entry of one value)
+and `doenet-e0102` (the singular with several responses, or a retired positional name); an index
+right after the record is `w0188` at error level; the submitted event names each source.
+Leftovers #2756.
 
 ## D85. A list is set as a whole, by an action or a bound input (decided, December 2026; #2689)
 
@@ -4259,6 +4265,10 @@ Issue: #2721.
    #2747 item 7): a math is one value (D81) and one entry (D46.9), so the input shows it, an
    entry of one item is written into it, and another count snaps back (item 3). No diagnostic.
 
-Implementation: PR 73 (#2689); **#2733** did items 2, 3, 5, 7 and 8 for a bound `<mathInput list>`;
+Implementation: **#2755** (PR 73, closing #2689) for `<updateValue>`: `newValue` built at load as a
+list of the target's entry type; a write it can't apply is the new `doenet-w0223`, on click,
+naming why (entries from elsewhere and how to append, a `<sequence>`/`fixed` list, `maxNumber`, an
+entry that is fixed), an info when a value decides it (DIAG-2); an index past the last entry is
+`w0043` as an info. **#2733** did items 2, 3, 5, 7 and 8 for a bound `<mathInput list>`;
 #2734 for item 6.
 

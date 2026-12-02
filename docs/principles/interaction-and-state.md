@@ -483,7 +483,9 @@ another case (PR 49, #2647).
 **An answer's `<label>` labels its one written input** (D66 decision 2; done by #2671): with
 several inputs, or an input with a label of its own, it labels none, with **`doenet-w0209`**. Left
 (#2580): an input written inside a `<group>` in the answer, or with `copy`, doesn't take it, with no
-warning. **Fixed by #2658** (D70): a boolean answer no longer credits "false" for plain text
+warning. **Fixed by #2751:** a copied or extended answer's own `<label>` labels its input (it
+took the source's). **Left** (#2754): a copy's own hidden `<label>` should leave its input
+unlabeled; it falls through to the source's. **Fixed by #2658** (D70): a boolean answer no longer credits "false" for plain text
 whose operand the boolean–number rule blanks (`<award>$b = 1</award>`) or that names nothing: the
 logic is missing, and a missing value equals nothing.
 
