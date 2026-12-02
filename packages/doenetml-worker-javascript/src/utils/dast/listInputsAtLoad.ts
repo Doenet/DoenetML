@@ -25,6 +25,18 @@ export function convertListInputsAtLoad({
 }) {
     const byIdx = new Map<number, SerializedComponent>();
     const copies: SerializedComponent[] = [];
+    /** The list inputs bound elsewhere (`bindValueTo`, or a reference). */
+    const bound: SerializedComponent[] = [];
+
+    /**
+     * Whether `child` is a child of an input that isn't its content: its
+     * `<label>`, `<description>` or `<shortDescription>`.
+     */
+    function isNotContent(child: SerializedComponent) {
+        return ["label", "description", "shortDescription"].includes(
+            child.componentType,
+        );
+    }
 
     /** Whether `list` is written on `component` as true. */
     function listWritten(component: SerializedComponent) {
@@ -51,6 +63,23 @@ export function convertListInputsAtLoad({
         };
         if (component.componentType !== "_copy") {
             component.componentType = LIST_INPUT;
+            // its content is its own list when written as text alone, or
+            // nothing (beside its label and descriptions), and it isn't
+            // bound elsewhere: it takes any count;
+            // bound to a math (`bindValueTo="$m"`, `<mathInput list>$m
+            // </mathInput>`), the math is one value (D81), and holds no
+            // list written to it (`MathListInput`); bound to a list input,
+            // it takes any count too (below)
+            if (
+                attributeOf(component, "bindValueTo") === undefined &&
+                (component.children ?? []).every(
+                    (child) => typeof child === "string" || isNotContent(child),
+                )
+            ) {
+                component.doenetAttributes.ownContent = true;
+            } else {
+                bound.push(component);
+            }
             return;
         }
         const created: any = component.attributes!._createComponentOfType;
@@ -135,6 +164,35 @@ export function convertListInputsAtLoad({
                 makeListInput(copy);
                 changed = true;
             }
+        }
+    }
+
+    // bound to one reference to a list input (`bindValueTo="$ml"`,
+    // `<mathInput list>$ml</mathInput>`), it writes to that list, which
+    // takes any count (D85 item 7): not a math of one value
+    for (const component of bound) {
+        const attribute: any = attributeOf(component, "bindValueTo");
+        const content: unknown[] =
+            attribute === undefined
+                ? (component.children ?? [])
+                : (attribute.children ?? attribute.component?.children ?? []);
+        const written = content.filter((child) =>
+            typeof child === "string"
+                ? child.trim() !== ""
+                : !isNotContent(child as SerializedComponent),
+        );
+        const only: any = written.length === 1 ? written[0] : undefined;
+        const ref: any =
+            only?.componentType === "_copy" && only.extending
+                ? unwrapSource(only.extending)
+                : undefined;
+        if (
+            ref &&
+            ref.nodeIdx >= 0 &&
+            !(ref.unresolvedPath?.length > 0) &&
+            isListInput(byIdx.get(ref.nodeIdx))
+        ) {
+            component.doenetAttributes!.ownContent = true;
         }
     }
 }

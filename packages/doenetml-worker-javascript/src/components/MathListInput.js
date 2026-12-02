@@ -72,6 +72,10 @@ export default class MathListInput extends MathInput {
                     variablesOptional: true,
                 };
             }
+            dependencies.ownContent = {
+                dependencyType: "doenetAttribute",
+                attributeName: "ownContent",
+            };
             return dependencies;
         };
         const valueInverse = value.inverseDefinition;
@@ -88,6 +92,25 @@ export default class MathListInput extends MathInput {
                     ? dependencyValues.mathChild[0]
                     : dependencyValues.bindValueTo;
             const listContent = bound?.stateValues.listContent;
+            // Bound to a math that is one value (`bindValueTo="$m"` of
+            // `<math name="m">1</math>`), several items would make it hold
+            // a list, which a math can't (D81): the input snaps back
+            // (INT-1), as `<updateValue target="$m">` given several values
+            // can't apply (D85). Its own content takes any count.
+            if (
+                !listContent &&
+                bound &&
+                !dependencyValues.ownContent &&
+                itemsOfValue(bound.stateValues.value?.tree ?? "\uff3f")
+                    .length <= 1 &&
+                itemsOfValue(
+                    convertValueToMathExpression(
+                        desiredStateVariableValues.value,
+                    ).tree,
+                ).length > 1
+            ) {
+                return { success: false };
+            }
             if (listContent) {
                 const items = itemsOfValue(
                     convertValueToMathExpression(

@@ -329,10 +329,10 @@ describe("Boolean tag tests @group1", async () => {
     it("boolean with lists and sequences", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <boolean name="t1"><math>1,2</math> = <mathList>1 2</mathList></boolean>
-    <boolean name="t2"><math>1,2</math> = <mathList unordered>2 1</mathList></boolean>
-    <boolean name="t3"><math unordered>1,2</math> = <mathList>2 1</mathList></boolean>
-    <boolean name="t4"><math unordered>1,2</math> = <mathList unordered>2 1</mathList></boolean>
+    <boolean name="t1"><mathList>1,2</mathList> = <mathList>1 2</mathList></boolean>
+    <boolean name="t2"><mathList>1,2</mathList> = <mathList unordered>2 1</mathList></boolean>
+    <boolean name="t3"><mathList unordered>1,2</mathList> = <mathList>2 1</mathList></boolean>
+    <boolean name="t4"><mathList unordered>1,2</mathList> = <mathList unordered>2 1</mathList></boolean>
     <boolean name="t5"><numberList>1 2</numberList> = <mathList>1 2</mathList></boolean>
     <boolean name="t6"><mathList unordered>1 2</mathList> = <mathList>2 1</mathList></boolean>
     <boolean name="t7"><numberList unordered>1 2</numberList> = <mathList>2 1</mathList></boolean>
@@ -348,13 +348,13 @@ describe("Boolean tag tests @group1", async () => {
     <boolean name="t17"><text>a,b</text> = <textList>a b</textList></boolean>
     <boolean name="t18"><mathList>1 2</mathList> = <sequence from="1" to="2" /></boolean>
     <boolean name="t19"><numberList>1 2</numberList> = <sequence from="1" to="2" /></boolean>
-    <boolean name="t20"><math>1, 2</math> = <sequence from="1" to="2" /></boolean>
+    <boolean name="t20"><mathList>1, 2</mathList> = <sequence from="1" to="2" /></boolean>
     <boolean name="t21"><textList>d f</textList> = <sequence type="letters" from="d" to="f" step="2" /></boolean>
     <boolean name="t22"><mathList>2x 3x</mathList> = <sequence type="math" from="2x" step="x" length="2" /></boolean>
 
 
 
-    <boolean name="f1"><math>1,2</math> = <mathList>2 1</mathList></boolean>
+    <boolean name="f1"><mathList>1,2</mathList> = <mathList>2 1</mathList></boolean>
     <boolean name="f2"><mathList>1 2</mathList> = <mathList>2 1</mathList></boolean>
     <boolean name="f3"><numberList>1 2</numberList> = <mathList>2 1</mathList></boolean>
     <boolean name="f4"><numberList>1 2</numberList> = <numberList>2 1</numberList></boolean>
@@ -419,7 +419,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "1",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -455,7 +455,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "<math>1</math>",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -491,7 +491,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "<number>1</number>",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -533,7 +533,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "3",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: false,
                 isElementCaseInsensitive: false,
             },
@@ -648,7 +648,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "2x",
-                set: "<math>x+x, y/2</math>",
+                set: "<mathList>x+x, y/2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -678,7 +678,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "<math>2x</math>",
-                set: "<math>x+x, y/2</math>",
+                set: "<mathList>x+x, y/2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -714,7 +714,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "2x",
-                set: "<math>x+X, y/2</math>",
+                set: "<mathList>x+X, y/2</mathList>",
                 isElement: false,
                 isElementCaseInsensitive: true,
             },
@@ -738,7 +738,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "x",
-                set: "<math>x+X, y/2</math>",
+                set: "<mathList>x+X, y/2</mathList>",
                 isElement: false,
                 isElementCaseInsensitive: false,
             },

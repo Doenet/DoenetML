@@ -1290,7 +1290,7 @@ describe("Repeats whose template is one value @group4", () => {
 <booleanInput name="bi" prefill="true" />
 <function name="f" variables="t" symbolic="$bi">t^2 + a</function>
 <function name="g" variables="s t">s t</function>
-<math name="pair">2, 5</math>
+<math name="pair">7</math>
 <mathList name="l">1 2</mathList>
 <p name="p"><repeat name="r" for="$l" valueName="v"><math>$$f($v)</math></repeat></p>
 <p name="p2"><repeat name="r2" for="$l" valueName="v"><math>$$g($pair) + $v</math></repeat></p>
@@ -1315,8 +1315,9 @@ describe("Repeats whose template is one value @group4", () => {
             });
             expect(texts).toEqual({
                 p: "NaN, NaN",
-                // a math holding a list is one value, one argument, at which a
-                // function of two variables has none (option D)
+                // a math is one value, one argument, at which a function of
+                // two variables has none (option D; a math written `2, 5` is
+                // `doenet-e0098`, D81)
                 p2: "＿ + 1, ＿ + 2",
                 p3: "|＿| + ＿ + 1, |＿| + ＿ + 2",
             });

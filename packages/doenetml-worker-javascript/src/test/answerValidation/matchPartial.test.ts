@@ -216,8 +216,8 @@ describe("match partial validation tests @group2", async () => {
     it("match partial with ordered and unordered list", async () => {
         const doenetML = `
   <setup>
-    <math name="ordered">1,2,3</math>
-    <math name="unordered" unordered>1,2,3</math>
+    <mathList name="ordered">1,2,3</mathList>
+    <mathList name="unordered" unordered>1,2,3</mathList>
   </setup>
 
   <mathInput list name="resp" />
@@ -666,11 +666,11 @@ describe("match partial validation tests @group2", async () => {
   <answer name="ansP">
     <award>
       <when matchPartial>
-        <math>
+        <mathList>
           $x, $y, $z
-        </math>
+        </mathList>
         =
-        <math>x,y,z</math>
+        <mathList>x,y,z</mathList>
       </when>
     </award>
   </answer>
@@ -681,11 +681,11 @@ describe("match partial validation tests @group2", async () => {
   <answer name="ansPEP">
   <award>
     <when matchPartial matchByExactPositions>
-      <math>
+      <mathList>
         $x, $y, $z
-      </math>
+      </mathList>
       =
-      <math>x,y,z</math>
+      <mathList>x,y,z</mathList>
     </when>
   </award>
 </answer>
@@ -696,11 +696,11 @@ describe("match partial validation tests @group2", async () => {
   <answer name="ansPU">
     <award>
       <when matchPartial>
-        <math unordered="true">
+        <mathList unordered="true">
           $x, $y, $z
-        </math>
+        </mathList>
         =
-        <math>x,y,z</math>
+        <mathList>x,y,z</mathList>
       </when>
     </award>
   </answer>
@@ -710,11 +710,11 @@ describe("match partial validation tests @group2", async () => {
    <answer name="ansS">
    <award>
      <when>
-       <math>
+       <mathList>
          $x, $y, $z
-       </math>
+       </mathList>
        =
-       <math>x,y,z</math>
+       <mathList>x,y,z</mathList>
      </when>
    </award>
  </answer>
@@ -724,11 +724,11 @@ describe("match partial validation tests @group2", async () => {
     <answer name="ansU">
     <award>
       <when>
-        <math unordered="true">
+        <mathList unordered="true">
           $x, $y, $z
-        </math>
+        </mathList>
         =
-        <math>x,y,z</math>
+        <mathList>x,y,z</mathList>
       </when>
     </award>
   </answer>
