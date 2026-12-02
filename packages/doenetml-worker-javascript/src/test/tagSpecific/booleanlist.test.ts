@@ -540,7 +540,9 @@ describe("BooleanList tag tests @group3", async () => {
             booleans: [false, true, true, false, true, true, true, false],
             pName: "p2",
             // the hidden child is not drawn, but keeps its place (D29)
-            text: "false, true, true, false, true, true, false",
+            // a reference to the hidden list is hidden with it (D9,
+            // D66 decision 1); the `extend` with `hide="false"` is shown
+            text: "false, true, true, false",
         });
 
         await test_booleanList({
@@ -549,7 +551,7 @@ describe("BooleanList tag tests @group3", async () => {
             name: "bl3",
             booleans: [false, true, true, false, true, true],
             pName: "p3",
-            text: "false, true, true, false, true",
+            text: "false, true",
         });
     });
 

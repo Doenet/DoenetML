@@ -284,7 +284,12 @@ export default class Label extends InlineComponent {
                         "value",
                         "hasLatex",
                         "renderAsMath",
-                        "hidden",
+                        // A child is left out when it has a `hide` of its
+                        // own, not when it is hidden only with the label, or
+                        // with what the label labels: a hidden point's
+                        // `<label>` is still its label (CTX-11, #571), and
+                        // `hidden` would ask where the label is drawn (#1463).
+                        "hiddenIgnoreParent",
                         "valueMissing",
                     ],
                     variablesOptional: true,
@@ -319,7 +324,7 @@ export default class Label extends InlineComponent {
                 let valueFromComponentConverter = function (comp) {
                     if (typeof comp !== "object") {
                         return comp.toString();
-                    } else if (comp.stateValues.hidden) {
+                    } else if (comp.stateValues.hiddenIgnoreParent) {
                         return "";
                     } else if (comp.stateValues.valueMissing) {
                         // A missing child reads as a blank (D37), as in a
@@ -362,7 +367,7 @@ export default class Label extends InlineComponent {
                 ) {
                     if (typeof comp !== "object") {
                         return comp.toString();
-                    } else if (comp.stateValues.hidden) {
+                    } else if (comp.stateValues.hiddenIgnoreParent) {
                         return "";
                     } else if (comp.stateValues.valueMissing) {
                         return MISSING_TEXT;

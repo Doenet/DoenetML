@@ -2800,7 +2800,11 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # one type when one is content an author may take for a value (D46): `m`, an
 # `<m>` ($mTag: `m`, `me` or `men`) beside a math, which a `<math>` around it
 # reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
-# reads as text; `no` otherwise. $mTag is `m` when $wrap isn't `m`.
+# reads as text; `type`, for a `<list>` only, one of them a reference, $emptyRef
+# as written (`$l2`), to an empty `<list>` written with no `type`, so a list
+# of $emptyTag, which a list naming it doesn't type (TYPE-1, #2735): `type`
+# written on it, $suggestedType, the type of the other, makes them one type;
+# `no` otherwise. $mTag is `m` when $wrap isn't `m`.
 reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
         [type] `type="{ $first }"`
         [group] a `<group>` of { $firstCount } components
@@ -2818,6 +2822,7 @@ reorder-items-of-several-types = `<{ $component }>` takes items of one type, but
     }.{ $wrap ->
         [m] {" "}`<{ $mTag }>` shows LaTeX; it isn't a math. To sort or shuffle it with other maths, write `<math><{ $mTag }>…</{ $mTag }></math>` (or `<math>$mm</math>` for an `<{ $mTag }>` named `mm`), which reads its LaTeX as math.
         [label] {" "}A `<label>` shows its content; it isn't a text. To sort or shuffle it with other texts, write `<text><label>…</label></text>` (or `<text>$l</text>` for a `<label>` named `l`), which reads it as text.
+        [type] {" "}`{ $emptyRef }` is an empty `<list>` with no `type`, so a list of `<{ $emptyTag }>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<{ $suggestedType }>`s, write `type="{ $suggestedType }"` on it.
        *[other] {""}
     }
 

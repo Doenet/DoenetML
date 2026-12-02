@@ -74,6 +74,44 @@ child is.
 <p>One more: <math>$m+1</math></p>
 ```
 
+#### References to a hidden component
+
+A component written with `hide` is hidden wherever it is referenced, whatever
+kind of component it is (inputs and answers aside, below): a `<math>{:dn}`, a
+`<point>{:dn}`, a `<group>{:dn}`, a `<select>{:dn}`, a `<repeat>{:dn}`, a
+`<sequence>{:dn}` or another list. A reference written with its own `hide` is
+hidden or shown as it says, so `<group extend="$g" hide="false"/>{:dn}` shows a
+hidden group.
+
+Hiding that comes from where a component sits does not carry to a reference.
+A reference to a component inside a hidden `<section>{:dn}` or `<p>{:dn}`, or
+inside a `<setup>{:dn}`, is shown. To define something once and show it only
+elsewhere, put it in a `<setup>{:dn}`.
+
+A reference to one part of a hidden component, such as `$s[1]` of a hidden
+`<select>{:dn}` or `$l[2]` of a hidden list, or to a property of it, such as
+`$P.x`, is shown.
+
+Inputs and answers are the exception. A bare reference to an input is its
+value, not the input, so it is a reference to a property and is shown:
+`$mi` of a `<mathInput name="mi" hide>{:dn}` shows the value entered. A second
+input made with `<mathInput extend="$mi"/>{:dn}` is the input itself, and is
+hidden with it. Likewise, `$a` of an `<answer name="a" hide>{:dn}` shows its
+submitted response (a blank until one is submitted).
+
+```doenet-editor-horiz
+<group name="hidden" hide><text>in a hidden group</text></group>
+<setup>
+  <group name="defined"><text>defined in a setup</text></group>
+</setup>
+<numberList name="nums" hide>1 2 3</numberList>
+
+<p>Hidden: $hidden</p>
+<p>Shown with its own <c>hide</c>: <group extend="$hidden" hide="false"/></p>
+<p>Shown from a setup: $defined</p>
+<p>One entry of a hidden list: $nums[2]</p>
+```
+
 ### Making an independent copy: `copy` and `copyWithState`
 
 An `extend` is the same component again. To make a new component that starts
@@ -144,6 +182,26 @@ shows the case its own conditions select, as `cc` does.
 
 A copy of a property, such as `<math copy="$P.x"/>{:dn}`, has no DoenetML to
 write again, so it holds the value the property had when the copy was made.
+
+#### Changing `fixed` through a reference
+
+An input bound to a reference's `fixed`, or an `<updateValue>{:dn}` that
+targets it, changes it this way:
+
+- an `extend` shares `x`'s `fixed`, so changing it changes `x`'s, and it can
+  be turned on and off again, also when it makes another type
+  (`<number extend="$x"/>{:dn}`). It shares `x`'s `fixLocation` the same way.
+  A component inside an extend of a container does the same with what it
+  extends;
+- a `copy` has its own `fixed`, so changing it changes only the copy;
+- a reference with `fixed` written on it changes only that;
+- a reference to a property (`<math extend="$m.value"/>{:dn}`,
+  `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`, or
+  `<math extend="$mi"/>{:dn}`, as a reference to an input is its value), or to
+  an entry of a list (`<math extend="$ml[1]"/>{:dn}`, `$ml[1].fixed{:dn}`)
+  can't change it: the input snaps back. The
+  entries of a `<sequence>{:dn}` are fixed, and a reference to one can't unfix
+  it.
 
 <Callout type="info">
 **DoenetML naming convention:**

@@ -975,7 +975,9 @@ describe("MathList tag tests @group3", async () => {
             maths: ["x", "a", "b", "c", "y", "a", "b", "c"],
             pName: "p2",
             // the hidden child is not drawn, but keeps its place (D29)
-            text: "x, a, b, c, a, b, c",
+            // a reference to the hidden list is hidden with it (D9,
+            // D66 decision 1); the `extend` with `hide="false"` is shown
+            text: "x, a, b, c",
         });
 
         await test_mathList({
@@ -984,7 +986,7 @@ describe("MathList tag tests @group3", async () => {
             name: "ml3",
             maths: ["x", "a", "b", "c", "y", "a"],
             pName: "p3",
-            text: "x, a, b, c, a",
+            text: "x, a",
         });
     });
 

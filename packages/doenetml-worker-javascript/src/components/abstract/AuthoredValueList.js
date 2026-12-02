@@ -556,8 +556,17 @@ export default class AuthoredValueList extends ValueListComponent {
                     base: stateVariableDefinitions[attributeName],
                     sourceDependency:
                         extendedListContextDependency(attributeName),
+                    // a write to `fixed` through a property (`$P.xs`) is
+                    // refused (D65 decision 1)
+                    sourceIsPropertyOf: (component, stateValues) =>
+                        extendedListContextDependency(attributeName)(
+                            component,
+                            stateValues,
+                        ) !== undefined &&
+                        stateValues.extendListSourceIsProperty === true,
                     stateVariablesDeterminingDependencies: [
                         "extendListSourceIdx",
+                        "extendListSourceIsProperty",
                     ],
                 });
         }
@@ -3476,11 +3485,18 @@ function entrySourceStateDefinitions({
             ...stateVariableDefinitions[arrayName],
             variableName: arrayName,
         })),
+        // A reference to one entry's `fixed` or `fixLocation` (`$ml[1].fixed`)
+        // reads its entry of these (`listEntryPropertyPath`), as a boolean,
+        // also where it is made a component (`<booleanInput>$ml[1].fixed
+        // </booleanInput>`, `<boolean extend="$ml[1].fixed"/>`), which
+        // stopped the document without a type here. No write goes through:
+        // one to a list entry's `fixed` is refused (D65 decision 1).
         ...contextArrays.map(([, arrayName]) => ({
             variableName: arrayName,
             isArray: true,
             entryPrefixes: [arrayName],
             forRenderer: true,
+            shadowingInstructions: { createComponentOfType: "boolean" },
         })),
     ];
     // only the properties of each array of its own; the rest is the group's
@@ -3820,10 +3836,7 @@ export function returnEntryPresentationArrays(listClass) {
                         if (entryVariable === "hidden") {
                             // Hidden with the list, by the source's own
                             // `hide`, or by a hidden container of the source
-                            // inside the list (`hiddenByContainer`). A
-                            // reference to the whole list (`$l`), which the
-                            // list's `hide` does not hide (`hideIsOwn`), still
-                            // hides that entry.
+                            // inside the list (`hiddenByContainer`).
                             return Boolean(
                                 dependencyValues.listValue ||
                                 presentation.hide ||

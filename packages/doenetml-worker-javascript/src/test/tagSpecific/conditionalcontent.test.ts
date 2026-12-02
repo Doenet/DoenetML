@@ -1257,10 +1257,12 @@ describe("Conditional content tag tests @group2", async () => {
       <else><text>mouse</text></else>
     </conditionalContent></p>
     <p name="pa1">a1: <text extend="$cc1" /></p>
-    <p name="pb1">b1: <text extend="$cc1" /></p>
+    <p name="pb1">b1: <text extend="$cc2" /></p>
     `,
         });
 
+        // a reference to a hidden conditionalContent is hidden with it (D9,
+        // D66 decision 1, #246)
         async function check_items(item: string, hidden: string[]) {
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -1274,7 +1276,7 @@ describe("Conditional content tag tests @group2", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx(`pa1`)].stateValues
                     .text,
-            ).eq(`a1: ${item}`);
+            ).eq(`a1: ${hidden.includes("a") ? "" : item}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx(`pb`)].stateValues
                     .text,
@@ -1282,7 +1284,7 @@ describe("Conditional content tag tests @group2", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx(`pb1`)].stateValues
                     .text,
-            ).eq(`b1: ${item}`);
+            ).eq(`b1: ${hidden.includes("b") ? "" : item}`);
         }
 
         await check_items("mouse", ["b"]);

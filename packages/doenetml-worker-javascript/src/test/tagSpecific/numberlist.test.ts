@@ -671,7 +671,9 @@ describe("NumberList tag tests @group4", async () => {
             numbers: [4, 1, 2, 3, 5, 1, 2, 3],
             pName: "p2",
             // the hidden child is not drawn, but keeps its place (D29)
-            text: "4, 1, 2, 3, 1, 2, 3",
+            // a reference to the hidden list is hidden with it (D9,
+            // D66 decision 1); the `extend` with `hide="false"` is shown
+            text: "4, 1, 2, 3",
         });
 
         await test_numberList({
@@ -680,7 +682,7 @@ describe("NumberList tag tests @group4", async () => {
             name: "nl3",
             numbers: [4, 1, 2, 3, 5, 1],
             pName: "p3",
-            text: "4, 1, 2, 3, 1",
+            text: "4, 1",
         });
     });
 
