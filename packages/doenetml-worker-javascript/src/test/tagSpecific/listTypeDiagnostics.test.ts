@@ -319,22 +319,25 @@ describe("list type diagnostics @group3", async () => {
         expect(await typeOf("l7")).eq("mathList");
         expect(await textOf("p7")).eq("1");
         expect(await textOf("p8")).eq("0 1");
-        expect(codes(diagnostics.errors)).eqls(Array(7).fill("doenet-e0076"));
+        expect(codes(diagnostics.errors)).eqls(Array(6).fill("doenet-e0076"));
         expect(diagnostics.errors[0].message).contain(
             "a `<atom>` and a `<math>`",
         );
         expect(diagnostics.errors[1].message).contain(
             "a `<text>` and a `<math>`",
         );
-        expect(diagnostics.errors[5].message).contain(
+        expect(diagnostics.errors[4].message).contain(
             "a `<atom>` and a `<math>`",
         );
-        expect(diagnostics.errors[6].message).contain(
+        expect(diagnostics.errors[5].message).contain(
             "a `<atom>` and a `<text>`",
         );
-        for (const name of ["l2", "l3", "l4", "l5", "l9"]) {
+        for (const name of ["l2", "l3", "l4", "l9"]) {
             expect(await typeOf(name), name).eq("_error");
         }
+        // an empty `<list>` written in a list of atoms takes its kind, an
+        // empty collection (D46 part 1 item 16's amendment, #2735)
+        expect(await typeOf("l5")).eq("list");
         expect(diagnostics.warnings).eqls([]);
     });
 
