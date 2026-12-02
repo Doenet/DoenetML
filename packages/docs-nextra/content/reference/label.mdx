@@ -44,6 +44,11 @@ A `<label>{:dn}` can contain math and text markup such as `<em>{:dn}`, `<c>{:dn}
 A `<label>{:dn}` can be written as a child of the component it labels, or placed
 elsewhere in the document and linked to an input or answer with the `for` attribute.
 
+A hidden component keeps its label. A `<point hide>{:dn}` with a `<label>{:dn}` child
+still has that label, so `$P.label` shows it, and so does a copy or an `extend` of the
+point written with `hide="false"`. Only a `<label hide>{:dn}` leaves the component
+unlabeled.
+
 <AttrPropDisplay name='label'/>
 
 ## Examples

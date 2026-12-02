@@ -1833,6 +1833,87 @@ export default class Copy extends CompositeComponent {
             returnCopyReplacementsToHideDefinitions(),
         );
 
+        // A component's own `hide` carries to every reference to it (D9,
+        // D66 decision 1, #246). A reference to a plain component makes a
+        // copy of it, which takes its `hide` with its other attributes. A
+        // reference to a whole composite (`$g` of a `<group>`, a `<select>`,
+        // a `<repeat>`, …), or one that makes a type other than the
+        // composite's (`<text extend="$g"/>`), is made of copies of the
+        // composite's replacements instead, which have no `hide` of their
+        // own. So the copy is hidden when the composite has a `hide` of its
+        // own, and its replacements with it (`sourceCompositeHidden`).
+        // - A `hide` written on the reference is its own, and is passed to
+        //   what it makes (`acceptAnyAttribute`), so `hide="false"` shows it.
+        // - Hiding from the composite's container or a `<setup>` does not
+        //   carry: only the composite's `hide` is read, not its `hidden`.
+        // - A reference to part of the composite (`$r[1]`, `$s.t`) or to a
+        //   property of it is not hidden by this, as an entry referenced on
+        //   its own is not hidden by its list's `hide` (D29 rule 4).
+        // - A named reference of the composite's own type (`<group
+        //   name="g2" extend="$g"/>`) shadows the composite's `hide`, so
+        //   `$g2` reads `g2`'s `hide` here and is hidden too. A name does not
+        //   resolve to a `_copy` itself, so `$x2` of `<group name="x2"
+        //   extend="$s"/>` for a hidden `<select>` reads the created group's
+        //   `hide` (false), not the `_copy`'s `referentHide`, and is shown:
+        //   a known gap. The `_copy` case below is kept for safety; no
+        //   test reaches it.
+        stateVariableDefinitions.referentHide = {
+            stateVariablesDeterminingDependencies: [
+                "extendedComponent",
+                "usedReplacements",
+                "unresolvedPath",
+            ],
+            returnDependencies: function ({ stateValues }) {
+                const target = stateValues.extendedComponent;
+                if (
+                    !target ||
+                    !stateValues.usedReplacements ||
+                    stateValues.unresolvedPath?.length > 0 ||
+                    this.svComponent?.attributes?.hide !== undefined
+                ) {
+                    return {};
+                }
+                return {
+                    targetHide: {
+                        dependencyType: "stateVariable",
+                        componentIdx: target.componentIdx,
+                        variableName:
+                            target.componentType === "_copy"
+                                ? "referentHide"
+                                : "hide",
+                        variablesOptional: true,
+                    },
+                };
+            },
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    referentHide: Boolean(dependencyValues.targetHide),
+                },
+            }),
+        };
+
+        for (const variableName of ["hidden", "hiddenIgnoreParent"]) {
+            const baseDefinition = stateVariableDefinitions[variableName];
+            stateVariableDefinitions[variableName] = {
+                ...baseDefinition,
+                returnDependencies: (args) => ({
+                    ...baseDefinition.returnDependencies(args),
+                    referentHide: {
+                        dependencyType: "stateVariable",
+                        variableName: "referentHide",
+                    },
+                }),
+                definition(args) {
+                    if (!args.dependencyValues.referentHide) {
+                        return baseDefinition.definition(args);
+                    }
+                    return {
+                        setValue: { [variableName]: true },
+                    };
+                },
+            };
+        }
+
         return stateVariableDefinitions;
     }
 

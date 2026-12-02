@@ -74,6 +74,44 @@ child is.
 <p>One more: <math>$m+1</math></p>
 ```
 
+#### References to a hidden component
+
+A component written with `hide` is hidden wherever it is referenced, whatever
+kind of component it is (inputs and answers aside, below): a `<math>{:dn}`, a
+`<point>{:dn}`, a `<group>{:dn}`, a `<select>{:dn}`, a `<repeat>{:dn}`, a
+`<sequence>{:dn}` or another list. A reference written with its own `hide` is
+hidden or shown as it says, so `<group extend="$g" hide="false"/>{:dn}` shows a
+hidden group.
+
+Hiding that comes from where a component sits does not carry to a reference.
+A reference to a component inside a hidden `<section>{:dn}` or `<p>{:dn}`, or
+inside a `<setup>{:dn}`, is shown. To define something once and show it only
+elsewhere, put it in a `<setup>{:dn}`.
+
+A reference to one part of a hidden component, such as `$s[1]` of a hidden
+`<select>{:dn}` or `$l[2]` of a hidden list, or to a property of it, such as
+`$P.x`, is shown.
+
+Inputs and answers are the exception. A bare reference to an input is its
+value, not the input, so it is a reference to a property and is shown:
+`$mi` of a `<mathInput name="mi" hide>{:dn}` shows the value entered. A second
+input made with `<mathInput extend="$mi"/>{:dn}` is the input itself, and is
+hidden with it. Likewise, `$a` of an `<answer name="a" hide>{:dn}` shows its
+submitted response (a blank until one is submitted).
+
+```doenet-editor-horiz
+<group name="hidden" hide><text>in a hidden group</text></group>
+<setup>
+  <group name="defined"><text>defined in a setup</text></group>
+</setup>
+<numberList name="nums" hide>1 2 3</numberList>
+
+<p>Hidden: $hidden</p>
+<p>Shown with its own <c>hide</c>: <group extend="$hidden" hide="false"/></p>
+<p>Shown from a setup: $defined</p>
+<p>One entry of a hidden list: $nums[2]</p>
+```
+
 ### Making an independent copy: `copy` and `copyWithState`
 
 An `extend` is the same component again. To make a new component that starts

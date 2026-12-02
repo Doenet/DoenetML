@@ -425,6 +425,37 @@ export default class ValueRef extends BaseComponent {
             markStale: () => ({ updateParentRenderedChildren: true }),
         };
 
+        // Whether the reference is hidden for a parent that reads its
+        // children while ignoring its own hiding (a `<label>`'s value, a
+        // `<choice>`'s text): as `hidden`, but not with its parent, and with
+        // the composite that made it only by that composite's own hiding.
+        // So `$P` in the `<label>` of another point is left out of the label
+        // when `P` is hidden, as it is not drawn there, and kept when the
+        // label's object is hidden (#571).
+        const hiddenDefinition = stateVariableDefinitions.hidden;
+        stateVariableDefinitions.hiddenIgnoreParent = {
+            stateVariablesDeterminingDependencies: ["referentInfo"],
+            returnDependencies(args) {
+                const dependencies = hiddenDefinition.returnDependencies.call(
+                    this,
+                    args,
+                );
+                delete dependencies.parentHidden;
+                delete dependencies.valueMissing;
+                dependencies.sourceCompositeHidden = {
+                    ...dependencies.sourceCompositeHidden,
+                    variableName: "hiddenIgnoreParent",
+                };
+                return dependencies;
+            },
+            definition: (args) => {
+                const result = hiddenDefinition.definition(args);
+                return {
+                    setValue: { hiddenIgnoreParent: result.setValue.hidden },
+                };
+            },
+        };
+
         // The composite expander sets this directly on every replacement of
         // a composite that withholds some of them, so it must exist here.
         stateVariableDefinitions.isInactiveCompositeReplacement =

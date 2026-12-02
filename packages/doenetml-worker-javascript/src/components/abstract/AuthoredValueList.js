@@ -3836,10 +3836,7 @@ export function returnEntryPresentationArrays(listClass) {
                         if (entryVariable === "hidden") {
                             // Hidden with the list, by the source's own
                             // `hide`, or by a hidden container of the source
-                            // inside the list (`hiddenByContainer`). A
-                            // reference to the whole list (`$l`), which the
-                            // list's `hide` does not hide (`hideIsOwn`), still
-                            // hides that entry.
+                            // inside the list (`hiddenByContainer`).
                             return Boolean(
                                 dependencyValues.listValue ||
                                 presentation.hide ||

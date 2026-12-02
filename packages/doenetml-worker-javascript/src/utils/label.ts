@@ -382,7 +382,7 @@ export function returnLabelStateVariableDefinitions({
                 labelChild: {
                     dependencyType: "child",
                     childGroups: ["labels"],
-                    variableNames: ["value", "hasLatex", "hidden"],
+                    variableNames: ["value", "hasLatex", "hide"],
                     dontRecurseToShadows: true,
                 },
                 // Note: assuming component has a labelIsName attribute
@@ -476,7 +476,14 @@ export function returnLabelStateVariableDefinitions({
                 ];
 
             if (labelChild) {
-                if (labelChild.stateValues.hidden) {
+                // A `<label hide>` leaves the object unlabeled. The label's
+                // own `hide` is read, not its `hidden`: a label hidden only
+                // with the object it labels still labels it, so a reference
+                // or a copy that shows the object shows the label (CTX-11,
+                // #571). Reading `hidden` would also ask where the object is
+                // drawn, a cycle while a `<section>` still wraps loose text
+                // holding `$x.label` into a paragraph (#1463).
+                if (labelChild.stateValues.hide) {
                     return {
                         setValue: {
                             label: "",
@@ -749,7 +756,7 @@ export function returnLabelStateVariableDefinitions({
      * child's markup (`<em>`, `<delete>`, math), which the `label` string
      * drops. `null` when `label` is not the value of a `<label>` child: when
      * it comes from `labelIsName`, an essential value or the parent, or when
-     * the child is hidden or holds only an empty `\(\)` (where `label` is
+     * the child has a `hide` of its own or holds only an empty `\(\)` (where `label` is
      * `""`). A reference then makes a label from the string. When `label`
      * comes from the shadow source (`$ti2` of `$ti`, which has no `<label>`
      * child of its own), it is the source's `<label>` child, so `$ti2.label`
@@ -760,7 +767,7 @@ export function returnLabelStateVariableDefinitions({
             labelChild: {
                 dependencyType: "child",
                 childGroups: ["labels"],
-                variableNames: ["value", "hasLatex", "hidden"],
+                variableNames: ["value", "hasLatex", "hide"],
                 dontRecurseToShadows: true,
             },
             labelFromShadowSource: {
@@ -793,7 +800,7 @@ export function returnLabelStateVariableDefinitions({
                 ];
             if (
                 !labelChild ||
-                labelChild.stateValues.hidden ||
+                labelChild.stateValues.hide ||
                 (labelChild.stateValues.hasLatex &&
                     labelChild.stateValues.value === "\\(\\)")
             ) {
