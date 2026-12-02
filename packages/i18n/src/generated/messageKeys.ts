@@ -320,6 +320,7 @@ export type MessageKey =
     | "attract-to-without-nearest-point"
     | "constrain-to-without-nearest-point"
     | "constrain-to-interior-without-nearest-point"
+    | "angle-not-a-number"
     | "choice-input-label-position-ignored"
     | "choice-input-indices-count-mismatch"
     | "pretzel-indices-count-mismatch"
@@ -1070,6 +1071,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attract-to-without-nearest-point",
     "constrain-to-without-nearest-point",
     "constrain-to-interior-without-nearest-point",
+    "angle-not-a-number",
     "choice-input-label-position-ignored",
     "choice-input-indices-count-mismatch",
     "pretzel-indices-count-mismatch",

@@ -662,14 +662,15 @@ describe("Conditional content tag tests @group2", async () => {
         // `d` is no name of the document, so it is a property. Every case
         // holds several components, so a property after `cc` names nothing
         // whichever is shown, a warning at load (D41 decision 3,
-        // `doenet-w0191`).
+        // `doenet-w0191`). Each message names the container as the
+        // reference does (`cc2`, a copy of `cc`).
         expect(warnings.map((w) => w.message)).eqls([
             '`$cc.d`: a property after the case shown by `cc` passes into it only when it holds one component, and cases 1 and 2 and the `<else>` hold several. Give the component you mean a name in each, such as `name="P"`, and write `$cc.P.d`.',
-            '`$cc2.d`: a property after the case shown by `cc` passes into it only when it holds one component, and cases 1 and 2 and the `<else>` hold several. Give the component you mean a name in each, such as `name="P"`, and write `$cc2.P.d`.',
+            '`$cc2.d`: a property after the case shown by `cc2` passes into it only when it holds one component, and cases 1 and 2 and the `<else>` hold several. Give the component you mean a name in each, such as `name="P"`, and write `$cc2.P.d`.',
         ]);
         expect(errors.map((e) => e.message)).eqls([
-            "`$cc2.c` can't be used: case 2 of `cc` has no `c`, so what it names would change with what is shown. Give it one, or use a name every case has.",
-            "`$cc3.c` can't be used: case 2 of `cc` has no `c`, so what it names would change with what is shown. Give it one, or use a name every case has.",
+            "`$cc2.c` can't be used: case 2 of `cc2` has no `c`, so what it names would change with what is shown. Give it one, or use a name every case has.",
+            "`$cc3.c` can't be used: case 2 of `cc3` has no `c`, so what it names would change with what is shown. Give it one, or use a name every case has.",
             "`$cc.c` can't be used: case 2 of `cc` has no `c`, so what it names would change with what is shown. Give it one, or use a name every case has.",
         ]);
         expect(errors.map((e) => e.code)).eqls([

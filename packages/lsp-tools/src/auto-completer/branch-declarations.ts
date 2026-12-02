@@ -14,10 +14,13 @@
  * Whether the name then resolves is decided at load by the every-branch,
  * same-tag rule (`branchDeclaration` in
  * `doenetml-worker-javascript/src/utils/dast/typeChangeAtLoad.ts`): every
- * branch must declare it, once, with the same tag. Otherwise it is an error
- * (D74): `doenet-e0093` when a branch lacks it or `doenet-e0094` when the
- * tags differ. This module mirrors that rule on the raw DAST the language server
- * has, so autocomplete offers exactly the names that resolve.
+ * branch must declare it, once, with the same tag, and collections with
+ * the same item type, whatever their tags (D74's amendment). Otherwise it
+ * is an error (D74): `doenet-e0093` when a branch lacks it or
+ * `doenet-e0094` when the tags or item types differ. This module mirrors
+ * that rule on the raw DAST the language server has, so autocomplete offers
+ * the names that resolve (leaving out collections of different tags whose
+ * item types it can't read from what is written).
  *
  * The mirror is deliberately conservative: anything the language server
  * cannot decide from the DoenetML as written (a branch written with `copy`
@@ -305,10 +308,11 @@ function declarationsBelow(
  * - `"none"`: no branch declares `names[0]`;
  * - the declaring elements, one per branch (more for a nested branch
  *   container), when every branch declares the path once and the last
- *   name with the same tag, so that the reference resolves to the active
- *   branch's;
+ *   name with the same tag, or as collections of one item type
+ *   (`collectionItemType`, D74's amendment), so that the reference
+ *   resolves to the active branch's;
  * - `null` otherwise: a branch lacks it (`doenet-e0093`), the tags differ
- *   (`doenet-e0094`), a branch declares it twice, a child beside the
+ *   or collections' known item types do (`doenet-e0094`), a branch declares it twice, a child beside the
  *   branches declares it (`doenet-w0105` with the branches'), the
  *   container has no branches, or what a branch holds is not read here
  *   and is written with an element named `names[0]`.
@@ -360,10 +364,120 @@ export function branchDeclarations(
         result.push(...declared);
     }
     const tag = result[0].name;
-    if (result.some((element) => element.name !== tag)) {
+    const itemTypes = result.map(collectionItemType);
+    if (
+        itemTypes.every((type) => type !== undefined) &&
+        itemTypes.some((type) => type !== itemTypes[0])
+    ) {
+        // collections whose items are known to be of different types,
+        // whatever their tags (`doenet-e0094`)
         return null;
     }
+    if (result.some((element) => element.name !== tag)) {
+        // A collection is compared as "a collection of T", not by its tag
+        // (D74's amendment): a `<repeat>` of maths in one branch and a
+        // `<select>` of maths in another declare the name alike.
+        const itemType = collectionItemType(result[0]);
+        if (
+            itemType === undefined ||
+            result.some((element) => collectionItemType(element) !== itemType)
+        ) {
+            return null;
+        }
+    }
     return result;
+}
+
+/**
+ * Tags that make their content themselves or hold any number of
+ * components, so that an item written as one is not one value of a known
+ * type (`collectionItemType`).
+ */
+const COMPOSITE_TAGS = new Set([
+    "group",
+    "repeat",
+    "repeatForSequence",
+    "select",
+    "selectFromSequence",
+    "selectRandomNumbers",
+    "selectPrimeNumbers",
+    "sampleRandomNumbers",
+    "samplePrimeNumbers",
+    "conditionalContent",
+    "case",
+    "else",
+    "option",
+    "collect",
+    "sort",
+    "shuffle",
+    "module",
+    "setup",
+    "sequence",
+    "list",
+]);
+
+/**
+ * The one tag of the components among `nodes`, when they are only elements
+ * (blank text aside), each of one tag that is no composite and is not
+ * written with `copy` or `extend`; otherwise `undefined`.
+ */
+function oneTagOf(nodes: DastNodes[]): string | undefined {
+    let tag: string | undefined;
+    for (const node of nodes) {
+        if (node.type === "text" && node.value.trim() === "") continue;
+        if (node.type !== "element") return undefined;
+        if (
+            COMPOSITE_TAGS.has(node.name) ||
+            node.name.endsWith("List") ||
+            isWrittenAsCopy(node) ||
+            (tag !== undefined && node.name !== tag)
+        ) {
+            return undefined;
+        }
+        tag = node.name;
+    }
+    return tag;
+}
+
+/**
+ * The type of the items of the collection `element`, when the DoenetML
+ * says it plainly, mirroring `collectionItemType` in
+ * `typeChangeAtLoad.ts`, conservatively: a `<repeat>` (or
+ * `<repeatForSequence>`) whose template is components of one tag, or a
+ * `<select>` that picks several whose options each hold components of one
+ * tag, the same for every option. `undefined` otherwise (also when not
+ * known from what is written, as for a bare `$v` in a repeat), so the name
+ * is not offered.
+ */
+export function collectionItemType(element: DastElement): string | undefined {
+    if (isWrittenAsCopy(element)) {
+        return undefined;
+    }
+    if (element.name === "repeat" || element.name === "repeatForSequence") {
+        return oneTagOf(element.children as DastNodes[]);
+    }
+    if (
+        element.name === "select" &&
+        branchContainerKind(element) === undefined
+    ) {
+        let tag: string | undefined;
+        for (const child of element.children) {
+            if (child.type === "text" && child.value.trim() === "") continue;
+            if (child.type !== "element" || child.name !== "option") {
+                return undefined;
+            }
+            if (isWrittenAsCopy(child)) {
+                return undefined;
+            }
+            const held = oneTagOf(child.children as DastNodes[]);
+            if (held === undefined || (tag !== undefined && held !== tag)) {
+                return undefined;
+            }
+            tag = held;
+        }
+        return tag;
+    }
+    return undefined;
 }
 
 /**
