@@ -77,10 +77,11 @@ child is.
 #### References to a hidden component
 
 A component written with `hide` is hidden wherever it is referenced, whatever
-kind of component it is: a `<math>{:dn}`, a `<point>{:dn}`, a `<group>{:dn}`, a
-`<select>{:dn}`, a `<repeat>{:dn}`, a `<sequence>{:dn}` or another list. A
-reference written with its own `hide` is hidden or shown as it says, so
-`<group extend="$g" hide="false"/>{:dn}` shows a hidden group.
+kind of component it is (inputs and answers aside, below): a `<math>{:dn}`, a
+`<point>{:dn}`, a `<group>{:dn}`, a `<select>{:dn}`, a `<repeat>{:dn}`, a
+`<sequence>{:dn}` or another list. A reference written with its own `hide` is
+hidden or shown as it says, so `<group extend="$g" hide="false"/>{:dn}` shows a
+hidden group.
 
 Hiding that comes from where a component sits does not carry to a reference.
 A reference to a component inside a hidden `<section>{:dn}` or `<p>{:dn}`, or
@@ -90,6 +91,13 @@ elsewhere, put it in a `<setup>{:dn}`.
 A reference to one part of a hidden component, such as `$s[1]` of a hidden
 `<select>{:dn}` or `$l[2]` of a hidden list, or to a property of it, such as
 `$P.x`, is shown.
+
+Inputs and answers are the exception. A bare reference to an input is its
+value, not the input, so it is a reference to a property and is shown:
+`$mi` of a `<mathInput name="mi" hide>{:dn}` shows the value entered. A second
+input made with `<mathInput extend="$mi"/>{:dn}` is the input itself, and is
+hidden with it. Likewise, `$a` of an `<answer name="a" hide>{:dn}` shows its
+submitted response (a blank until one is submitted).
 
 ```doenet-editor-horiz
 <group name="hidden" hide><text>in a hidden group</text></group>
