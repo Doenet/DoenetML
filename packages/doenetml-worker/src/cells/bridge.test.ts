@@ -405,6 +405,40 @@ describe("missing values", () => {
         // The element that names nothing still builds: a warning, no box.
         expect(byName(root, "_error")).toEqual([]);
     });
+
+    it("sends a box made for a parser error with the children it keeps (ADR 0096)", async () => {
+        // `</grap` is no closing tag: the graph cannot show the parser's
+        // error, so it is a box, which keeps its point.
+        const bridge = await load(
+            `<p><math name="m">x+1</p>\n<graph name="g"><point name="P">(1,2)</point></grap\n`,
+        );
+        const root = bridge.flatDast();
+        const errors = root.elements.filter(
+            (e: any) => e?.type === "error",
+        ) as any[];
+        const kept = errors.filter((e) => e.children !== undefined);
+        // The math and the graph, each with no message of its own; the
+        // parser's error nodes among their children say what is wrong.
+        expect(kept.map((e) => e.message)).toEqual(["", ""]);
+        const shown = kept.map((e) =>
+            e.children.map((c: any) =>
+                typeof c === "string"
+                    ? c
+                    : (root.elements[c.id] as any).type === "error"
+                      ? "<error>"
+                      : `<${(root.elements[c.id] as any).name}>`,
+            ),
+        );
+        expect(shown[0]).toEqual(["<error>", "x+1"]);
+        expect(shown[1].filter((c: string) => c !== "<error>")).toEqual([
+            "<point>",
+        ]);
+        expect(
+            errors
+                .filter((e) => e.children === undefined)
+                .every((e) => e.message.startsWith("Invalid DoenetML")),
+        ).toBe(true);
+    });
 });
 
 describe("renderer actions", () => {

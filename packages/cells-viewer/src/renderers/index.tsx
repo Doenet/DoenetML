@@ -172,24 +172,36 @@ export function Component({ idx, inGraph }: { idx: number; inGraph: boolean }) {
         case "sequenceValue":
             return <NumberView idx={idx} />;
         case "_error":
-            return <ErrorBox idx={idx} />;
+            return <ErrorBox idx={idx} inGraph={inGraph} />;
         default:
             return null;
     }
 }
 
 /** The box an element that could not be built stands as (ADR 0013): the
- * message of the error diagnostic about its DAST node. */
-function ErrorBox({ idx }: { idx: number }) {
+ * message of the error diagnostic about its DAST node. A box made for a
+ * parser error keeps its children and shows them after it; one with no
+ * error of its own shows no message, as the error node among its children
+ * shows the parser's (ADR 0096). */
+function ErrorBox({ idx, inGraph }: { idx: number; inGraph: boolean }) {
     const store = useStore();
     const node = store.comps.node(idx);
     const d = store.diagnostics.find(
         (d) => d.kind === "error" && d.node === node,
     );
+    const kept = store.comps.children(idx).length > 0;
+    const message =
+        d || !kept ? (
+            <span className="error-box" data-comp={idx} role="alert">
+                {d ? d.message : "error"}
+            </span>
+        ) : null;
+    if (!kept) return message;
     return (
-        <span className="error-box" data-comp={idx} role="alert">
-            {d ? d.message : "error"}
-        </span>
+        <>
+            {message}
+            <Children idx={idx} inGraph={inGraph} />
+        </>
     );
 }
 

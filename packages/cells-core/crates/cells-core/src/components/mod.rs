@@ -807,10 +807,7 @@ impl ComponentType {
                 format!("{}{k}", self.given_coords().map_or("", |c| c[j])).into()
             }
             PropSel::At(PropAt::List) | PropSel::TableList => list_name().into(),
-            PropSel::At(PropAt::Sequence(i)) => list
-                .and_then(|l| l.sequences.get(i).copied())
-                .unwrap_or("")
-                .into(),
+            PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
                 let named = |parts: &[&str]| self.parts_sel(parts) == sel;
                 if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
@@ -840,7 +837,7 @@ impl ComponentType {
         if list.names.contains(&name) {
             return Some(PropAt::List);
         }
-        if let Some(i) = list.sequences.iter().position(|&s| s == name) {
+        if let Some(i) = self.shape().sequence_position(name) {
             return Some(PropAt::Sequence(i));
         }
         let index = |s: &str| s.parse::<usize>().ok().filter(|&k| k >= 1);

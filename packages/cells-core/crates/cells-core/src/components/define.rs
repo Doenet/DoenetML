@@ -840,6 +840,8 @@ pub(crate) const fn sequence_only(names: &'static [&'static str]) -> super::List
         interactive: false,
         rendered: true,
         sequences: names,
+        point_sequences: &[],
+        groups: &[],
         live: None,
     }
 }
@@ -1139,7 +1141,9 @@ macro_rules! component {
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
                 $(, rendered: $lcrendered:literal)?
-                $(, sequences: [$($lcseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($lcseq:ident),+ $(,)?])?
+                $(, point_sequences: [$($lcpseq:ident),+ $(,)?])?
+                $(, groups: [$($lcgroup:ident : [$($lcgmember:ident),+ $(,)?]),+ $(,)?])? $(,)?)?
         })?
         $(alternate_names { $($afrom:ident : $ato:ident),* $(,)? })?
         $(presentation { $($prname:ident),* $(,)? })?
@@ -1251,6 +1255,12 @@ macro_rules! component {
                     sequences: &[
                         $($($(stringify!($lvseq),)+)?)?
                         $($($(stringify!($lcseq),)+)?)?
+                    ],
+                    point_sequences: &[
+                        $($($(stringify!($lcpseq),)+)?)?
+                    ],
+                    groups: &[
+                        $($($((stringify!($lcgroup), &[$(stringify!($lcgmember)),+]),)+)?)?
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                 }))?

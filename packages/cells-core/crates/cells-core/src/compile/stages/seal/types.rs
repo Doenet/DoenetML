@@ -766,9 +766,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     Some(rp) => rp.sel_on(Role::ListPoint.ty()),
                     None => Role::ListPoint.ty().default_sel(),
                 };
-                let n = sel.map_or(0, |sel| sel_len(sel, 2, Some(0)).unwrap_or(0));
+                let point = Role::ListPoint.ty().shape();
+                let n = sel.map_or(0, |sel| sel_len(sel, 2, point, Some(0)).unwrap_or(0));
                 cells.types = vec![PortType::Num; n];
-                cells.shape = sel.and_then(|sel| sel_shape(sel, 2));
+                cells.shape = sel.and_then(|sel| sel_shape(sel, 2, point));
                 return Ok(cells);
             }
             Walk::Missing => {
@@ -798,14 +799,14 @@ impl<'s, 'a> Types<'s, 'a> {
                         Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
                             len: byte(*len as usize),
                         }),
-                        _ => sel_shape(sel, shape.width()),
+                        _ => sel_shape(sel, shape.width(), shape),
                     }
                 }
-                _ => sel_shape(sel, shape.width()),
+                _ => sel_shape(sel, shape.width(), shape),
             };
             cells.join_shape(leaf_shape, k == 0);
             let n_points = n_public.map(|n| shape.list_len(n));
-            let Some(len) = sel_len(sel, shape.width(), n_points) else {
+            let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
                 // As many as the referent has: known only when built.
                 cells.known = false;
                 continue;
@@ -1250,30 +1251,34 @@ impl Cells {
     }
 }
 
-/// How the cells `sel` names sit in an expression (ADR 0089): a point's
-/// coordinates (`Parts`) and an entry of more than one cell a tuple, a
-/// list's points or values a list of entries `width` cells each; one cell
-/// none.
-fn sel_shape(sel: PropSel, width: usize) -> Option<LeafShape> {
+/// How the cells `sel` names sit in an expression (ADR 0089), on an
+/// element of list shape `shape` whose entries are `width` cells: a
+/// point's coordinates (`Parts`) and an entry of more than one cell a
+/// tuple, a list's points or values a list of entries `width` cells each
+/// (a named sequence's, its own: ADR 0091); one cell none.
+fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> {
     match sel {
         PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) | PropSel::TableList => None,
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
         PropSel::At(PropAt::List) => Some(LeafShape::List { width: byte(width) }),
-        PropSel::At(PropAt::Sequence(_)) => Some(LeafShape::List { width: 1 }),
+        PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
+            width: byte(shape.sequence_width(s)),
+        }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
     }
 }
 
-/// How many cells `sel` is, given how many points the element's list holds
-/// (`None` when only a build knows).
-fn sel_len(sel: PropSel, width: usize, n_points: Option<usize>) -> Option<usize> {
+/// How many cells `sel` is on an element of list shape `shape` whose
+/// entries are `width` cells, given how many points its list holds (`None`
+/// when only a build knows).
+fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>) -> Option<usize> {
     Some(match sel {
         PropSel::At(PropAt::Position(_)) | PropSel::At(PropAt::Coord(..)) => 1,
         PropSel::At(PropAt::Item(_)) => width,
         PropSel::At(PropAt::List) => width * n_points?,
-        PropSel::At(PropAt::Sequence(_)) => n_points?,
+        PropSel::At(PropAt::Sequence(s)) => shape.sequence_width(s) * n_points?,
         PropSel::Parts { len, .. } => len as usize,
         // Not slots: the build refuses it by name.
         PropSel::TableList => 0,

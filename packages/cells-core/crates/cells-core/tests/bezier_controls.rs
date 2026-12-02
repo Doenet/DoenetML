@@ -17,15 +17,23 @@ fn get(doc: &Document, name: &str, seq: &str, k: usize) -> f64 {
     doc.cells[at(doc, name, seq, k).index()]
 }
 
+/// The cells of point `k` (from 1) of named sequence of points `seq` of
+/// `name`, x then y: two cells an entry (ADR 0091).
+fn point_at(doc: &Document, name: &str, seq: &str, k: usize) -> [cells_core::CellIdx; 2] {
+    let c = doc.resolve_path(name).unwrap();
+    let cells = doc.prop_cells(c, seq).unwrap();
+    [cells[2 * (k - 1)], cells[2 * (k - 1) + 1]]
+}
+
+/// The sequence of points holding a control vector, toward the previous
+/// point (`side` 0) or the next (1).
+const SIDES: [&str; 2] = ["previousControls", "nextControls"];
+
 /// Drag a control vector, toward the previous point (`side` 0) or the
 /// next (1), of point `k` of `name`; whether anything changed.
 fn drag(doc: &mut Document, name: &str, k: usize, side: usize, to: (f64, f64)) -> bool {
-    let [x, y] = [
-        ["previousControlX", "previousControlY"],
-        ["nextControlX", "nextControlY"],
-    ][side];
     let t = doc.request_points(&[PointRequest {
-        cells: [at(doc, name, x, k), at(doc, name, y, k)],
+        cells: point_at(doc, name, SIDES[side], k),
         values: [to.0, to.1],
     }]);
     !t.changed.is_empty()
@@ -38,11 +46,8 @@ fn set_direction(doc: &mut Document, name: &str, k: usize, code: f64) -> bool {
 }
 
 fn vector(doc: &Document, name: &str, k: usize, side: usize) -> (f64, f64) {
-    let [x, y] = [
-        ["previousControlX", "previousControlY"],
-        ["nextControlX", "nextControlY"],
-    ][side];
-    (get(doc, name, x, k), get(doc, name, y, k))
+    let [x, y] = point_at(doc, name, SIDES[side], k);
+    (doc.cells[x.index()], doc.cells[y.index()])
 }
 
 const NONE: f64 = 0.0;
@@ -71,10 +76,7 @@ fn a_symmetric_control_moves_both_sides_and_none_moves_neither() {
     }
     // A control point's drag writes its vector.
     let t = doc.request_points(&[PointRequest {
-        cells: [
-            at(&doc, "g.c", "previousControlPointX", 1),
-            at(&doc, "g.c", "previousControlPointY", 1),
-        ],
+        cells: point_at(&doc, "g.c", "previousControlPoints", 1),
         values: [0., 0.],
     }]);
     assert!(t.dropped.is_empty());
@@ -116,7 +118,8 @@ fn a_direction_is_state_and_each_side_then_its_own() {
     assert_eq!(vector(&doc, "g.c", 3, 1), (1., 1.));
     assert!(drag(&mut doc, "g.c", 3, 1, (-4., 2.)));
     assert_eq!(vector(&doc, "g2.c", 3, 1), (-4., 2.));
-    assert_close!(get(&doc, "g.c", "nextControlPointX", 3), -9.);
+    let [x, _] = point_at(&doc, "g.c", "nextControlPoints", 3);
+    assert_close!(doc.cells[x.index()], -9.);
     // The second made symmetric: its written vector, the next side its
     // opposite; and made both, its next side its own state.
     assert!(set_direction(&mut doc, "g.c", 2, SYMMETRIC));

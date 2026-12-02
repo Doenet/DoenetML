@@ -240,11 +240,14 @@ pub(crate) enum BoxState {
     Live,
     /// Boxed where it failed, or, `dead`, under a box: no build makes a
     /// dead element, and a reference to it reads as undefined. `row` is
-    /// the element as the build sees it.
+    /// the element as the build sees it. A box that `keeps` its children
+    /// (one made for a parser error, ADR 0096) holds them in its row, and
+    /// they are planned and built as any element's.
     Boxed {
         row: Box<Elem>,
         by: Stage,
         dead: bool,
+        keeps: bool,
     },
 }
 
@@ -343,6 +346,12 @@ impl Tables {
     pub(crate) fn is_box(&self, e: ElemId) -> bool {
         matches!(self.boxes[e.index()], BoxState::Boxed { .. })
     }
+
+    /// Whether element `e` is a box whose contents are not built: any
+    /// box but one that keeps its children (ADR 0096).
+    pub(crate) fn hides_contents(&self, e: ElemId) -> bool {
+        matches!(self.boxes[e.index()], BoxState::Boxed { keeps: false, .. })
+    }
 }
 
 impl<'t> TemplateRef<'t> {
@@ -357,6 +366,11 @@ impl<'t> TemplateRef<'t> {
             self.tables.boxes[e.index()],
             BoxState::Boxed { dead: true, .. }
         )
+    }
+
+    /// Whether element `e` is a box whose contents are not built.
+    pub(crate) fn hides_contents(self, e: ElemId) -> bool {
+        self.tables.hides_contents(e)
     }
 
     /// Element `e` as built: its box's row when it is a box, else its own.

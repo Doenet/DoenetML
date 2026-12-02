@@ -468,6 +468,7 @@ fn prop_names(t: ComponentType) -> Vec<&'static str> {
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
+        names.extend(list.point_sequences.iter().copied());
     }
     names
 }

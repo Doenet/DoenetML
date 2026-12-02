@@ -1184,13 +1184,13 @@ const curveReaders: Record<string, Reader> = {
             (c) => CONTROL_DIRECTIONS[x.cells.value(c)],
         ),
     controlVectors: (_g, x) =>
-        controlPairs(x, "previousControl", "nextControl", M),
+        controlPairs(x, "previousControls", "nextControls", M),
     numericalControlVectors: (_g, x) =>
-        controlPairs(x, "previousControl", "nextControl", (v) => v),
+        controlPairs(x, "previousControls", "nextControls", (v) => v),
     controlPoints: (_g, x) =>
-        controlPairs(x, "previousControlPoint", "nextControlPoint", M),
+        controlPairs(x, "previousControlPoints", "nextControlPoints", M),
     numericalControlPoints: (_g, x) =>
-        controlPairs(x, "previousControlPoint", "nextControlPoint", (v) => v),
+        controlPairs(x, "previousControlPoints", "nextControlPoints", (v) => v),
 };
 
 /** A Bézier control's direction, by the code the cells core holds it as
@@ -1198,23 +1198,24 @@ const curveReaders: Record<string, Reader> = {
 const CONTROL_DIRECTIONS = ["none", "both", "previous", "next", "symmetric"];
 
 /** Each through point's pair of control vectors or points, toward the
- * previous point and the next, from the curve's named sequences
- * `${prev}X`, `${prev}Y`, `${next}X`, `${next}Y` (ADR 0091). */
+ * previous point and the next, from the curve's named sequences of points
+ * `prev` and `next`, two cells a point (ADR 0091). */
 function controlPairs(
     x: Ctx,
     prev: string,
     next: string,
     as: (v: number) => unknown,
 ): unknown[] {
-    const [px, py, nx, ny] = [
-        `${prev}X`,
-        `${prev}Y`,
-        `${next}X`,
-        `${next}Y`,
-    ].map((name) => Array.from(x.cells.propCells(x.idx, name)));
-    return px.map((_, k) => [
-        [as(x.cells.value(px[k])), as(x.cells.value(py[k]))],
-        [as(x.cells.value(nx[k])), as(x.cells.value(ny[k]))],
+    const [p, n] = [prev, next].map((name) =>
+        Array.from(x.cells.propCells(x.idx, name)),
+    );
+    const point = (cells: number[], k: number) => [
+        as(x.cells.value(cells[2 * k])),
+        as(x.cells.value(cells[2 * k + 1])),
+    ];
+    return Array.from({ length: p.length / 2 }, (_, k) => [
+        point(p, k),
+        point(n, k),
     ]);
 }
 
@@ -2637,8 +2638,9 @@ for (const type of ["callAction", "updateValue", "triggerSet"]) {
 
 /** The state an `_error` carries to its renderer (`Error.js`), read off
  * the record of the error it was built as: an element the cells core
- * boxed for an error the current core makes too (ADR 0096). It has no
- * children, so no child error repeats its message. */
+ * boxed for an error the current core makes too (ADR 0096). Only a box
+ * made for a parser error keeps its children, and such a box has a record
+ * of its own only for an unknown tag, whose message no child repeats. */
 const ERROR_STATE: Record<string, (r: DiagnosticRecord) => unknown> = {
     message: (r) => r.message,
     code: (r) => r.code ?? null,
@@ -3189,8 +3191,13 @@ export async function createTestCoreCells({
         for (const k of next) {
             if (table.componentType(k) === "_error") {
                 // What the parser marked as an error stands as one in
-                // the current core too (ADR 0096).
-                if (diagnostics.fromParser(table.node(k))) continue;
+                // the current core too (ADR 0096), and an element boxed
+                // for one keeps its children, which may show another.
+                if (diagnostics.fromParser(table.node(k))) {
+                    const e = errorShownBy(k, seen);
+                    if (e !== null) return e;
+                    continue;
+                }
                 return k;
             }
             const e = errorShownBy(k, seen);

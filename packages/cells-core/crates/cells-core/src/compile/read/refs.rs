@@ -8,6 +8,11 @@ use crate::compile::*;
 /// the last element its path named.
 pub(in crate::compile) type RefTarget = (Option<ComponentType>, Option<(TemplateId, ElemId)>);
 
+/// A point sequence a reference reads (ADR 0091): its position among the
+/// list's sequences, and the indices left to name its point and
+/// coordinate.
+type PointSequence<'a> = (usize, Vec<&'a [NodeId]>);
+
 /// Reference plans: name lookup through template scopes and `$a.b[k].c` paths,
 /// run by outlining, parsing and planning (ADR 0031, "Code more than one stage
 /// runs"). Writes only the reference arena.
@@ -640,6 +645,63 @@ impl<'a> SourceReader<'a> {
                         // found once per type and spelling (`prop_sel`).
                         let sel = ar.prop_sel(self.dast, component_type, names[i]);
                         let prop_of = |sel| RefProp::of(component_type, sel);
+                        // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
+                        // `$c.nextControls[2].x`: a point of a named
+                        // sequence of points, and `$c.controlVectors[2][2]`
+                        // the same, a group naming the sequence by its
+                        // second index (ADR 0091). Any index of the point
+                        // is an entry of the whole sequence (ADR 0041).
+                        if let Some((s, indices)) = self.point_sequence(
+                            ar,
+                            t,
+                            scope,
+                            component_type,
+                            sel,
+                            names[i],
+                            part,
+                            display,
+                        )? {
+                            let mut indices = indices.into_iter();
+                            let Some(point) = indices.next() else {
+                                if i + 1 != parts.len() {
+                                    return Err(Error::PathTooDeep(display.to_string()));
+                                }
+                                prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
+                                break;
+                            };
+                            let coord = match (indices.next(), parts.get(i + 1)) {
+                                (Some(expr), None) => {
+                                    Some(self.plan_entry_index(ar, t, scope, expr, display)?)
+                                }
+                                (None, Some(_)) if i + 2 == parts.len() => Some(
+                                    IndexPlan::constant(match d.strings.get(names[i + 1]).trim() {
+                                        "x" | "1" => 1,
+                                        "y" | "2" => 2,
+                                        _ => {
+                                            return Err(Error::PathTooDeep(display.to_string()));
+                                        }
+                                    }),
+                                ),
+                                (None, None) => None,
+                                _ => return Err(Error::PathTooDeep(display.to_string())),
+                            };
+                            if indices.next().is_some() {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            let point = self.plan_entry_index(ar, t, scope, point, display)?;
+                            prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
+                            entries.push(EntryIndex {
+                                index: point,
+                                width: 2,
+                            });
+                            if let Some(coord) = coord {
+                                entries.push(EntryIndex {
+                                    index: coord,
+                                    width: 1,
+                                });
+                            }
+                            break;
+                        }
                         // `$l.numbers[k]`: an entry of a value list, its
                         // count known only to the build (ADR 0041); or of
                         // one of its named sequences, `$s.means[2]` (ADR
@@ -1162,6 +1224,56 @@ impl<'a> SourceReader<'a> {
             node: m,
         };
         Ok(ar.push_ref(plan))
+    }
+
+    /// The named sequence of points `name` (with `sel`, its prop on
+    /// `component_type`) reads, by its position, and the indices of
+    /// `part` that name its point and coordinate: the sequence's own, or,
+    /// for a group of them (`controlVectors`, ADR 0091), those after the
+    /// second, which picks the group's sequence and must be a literal
+    /// (`$c.controlVectors[k][2]` is `$c.nextControls[k]`). None when
+    /// `name` is neither.
+    #[allow(clippy::too_many_arguments)]
+    fn point_sequence(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        component_type: ComponentType,
+        sel: Option<PropSel>,
+        name: StrId,
+        part: crate::dast::PathPart,
+        display: Written<'_>,
+    ) -> Result<Option<PointSequence<'a>>> {
+        let d: &'a Dast = self.dast;
+        let shape = component_type.shape();
+        if let Some(PropSel::At(PropAt::Sequence(s))) = sel {
+            return Ok((shape.sequence_width(s) == 2).then(|| (s, d.part_indices(part).collect())));
+        }
+        let written = d.strings.get(name).trim();
+        let Some(&(_, members)) = component_type
+            .list()
+            .and_then(|l| l.groups.iter().find(|(g, _)| *g == written))
+        else {
+            return Ok(None);
+        };
+        let mut indices: Vec<&[NodeId]> = d.part_indices(part).collect();
+        if indices.len() < 2 {
+            return Err(Error::Unsupported(format!(
+                "'${display}': both of a curve's control vectors or points at a through point, \
+                 or all of them: name a side's ({})",
+                members.join(", ")
+            )));
+        }
+        let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;
+        let Some(j) = side.entry_in(members.len()) else {
+            return Err(Error::DynamicIndex(display.to_string()));
+        };
+        let s = shape
+            .sequence_position(members[j - 1])
+            .expect("a group names the list's sequences");
+        indices.remove(1);
+        Ok(Some((s, indices)))
     }
 
     /// The index of an entry of a port's sequence (`$P[k]`,

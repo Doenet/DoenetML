@@ -227,11 +227,11 @@ impl Boxes<'_> {
                 .zip(&tpl.tables.ref_child_plans)
             {
                 let under_box = match rc.owner {
-                    Some(e) => tpl.is_box(e),
+                    Some(e) => tpl.hides_contents(e),
                     None => tpl
                         .outlined
                         .parent
-                        .is_some_and(|(pt, pe)| view(pt).is_box(pe)),
+                        .is_some_and(|(pt, pe)| view(pt).hides_contents(pe)),
                 };
                 if *plan == RefChildPlan::Boxed && under_box {
                     dead.insert(rc.node);
@@ -261,7 +261,42 @@ impl Boxes<'_> {
         self.mark(
             &mut tables[t.index()].boxes,
             e,
-            BoxState::Boxed { row, by, dead },
+            BoxState::Boxed {
+                row,
+                by,
+                dead,
+                keeps: false,
+            },
+        );
+    }
+
+    /// Makes `e`, an element holding one of the parser's error nodes, a
+    /// box that keeps its children (ADR 0096): an `_error` element with no
+    /// props or body, whose children outlining made as any element's are
+    /// planned and built, and shown inside it, as the current core's
+    /// `_error` keeps and renders the children of what it replaced.
+    pub(in crate::compile) fn make_box_keeping_children(
+        &mut self,
+        templates: &[Outlined],
+        tables: &mut [Tables],
+        t: TemplateId,
+        e: ElemId,
+    ) {
+        let by = self.stage;
+        let el = &templates[t.index()].elems[e.index()];
+        let row = Box::new(Elem {
+            children: el.children.clone(),
+            ..el.as_box()
+        });
+        self.mark(
+            &mut tables[t.index()].boxes,
+            e,
+            BoxState::Boxed {
+                row,
+                by,
+                dead: false,
+                keeps: true,
+            },
         );
     }
 }

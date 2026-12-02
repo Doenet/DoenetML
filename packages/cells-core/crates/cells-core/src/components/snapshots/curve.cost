@@ -9,3 +9,5 @@ a spline through points, which a drag moves: cells 454 · essential 12 · consta
 control vectors written as vectors: cells 873 · essential 32 · constant 9 · instrs 24 · components 4
 a control vector direction it does not know is an error: cells 10 · essential 4 · constant 6 · instrs 0 · components 3
 its control directions, vectors and points, by its points (ADR 0091): cells 880 · essential 31 · constant 9 · instrs 29 · components 4
+a control vector or point by its side and point, or by the current core's indexing (ADR 0091): cells 460 · essential 27 · constant 9 · instrs 17 · components 9
+both control vectors at a point, or all of them, wait for a decision (ADR 0091): cells 436 · essential 8 · constant 12 · instrs 12 · components 5

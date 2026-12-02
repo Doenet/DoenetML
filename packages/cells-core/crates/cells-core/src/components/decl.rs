@@ -975,6 +975,20 @@ pub struct ListProp {
     /// name and one cell per entry, after the entries, in this order: a
     /// `<shuffle>`'s `componentOrder`, a `<tally>`'s `categories`.
     pub sequences: &'static [&'static str],
+    /// The list's named sequences of points over the element's own ports
+    /// (ADR 0091, amended), each public by its name and two cells per
+    /// entry, x then y, after the one-cell sequences, in this order: a
+    /// curve's `previousControls`, its `nextControls`. `$c.nextControls[2]`
+    /// is a point, `$c.nextControls[2][1]` and `$c.nextControls[2].x` its
+    /// first coordinate. Each counts after the one-cell sequences in
+    /// [`PropAt::Sequence`].
+    pub point_sequences: &'static [&'static str],
+    /// Names for several named sequences read entry first, then sequence
+    /// (ADR 0091, amended): `controlVectors: [previousControls,
+    /// nextControls]` makes `$c.controlVectors[k][j]` the `j`-th's entry
+    /// `k`, the reference planner reading it as that sequence indexed by
+    /// `k` (`$c.controlVectors[2][1]` is `$c.previousControls[2]`).
+    pub groups: &'static [(&'static str, &'static [&'static str])],
     /// A capped list (ADR 0041, decision 2, a dynamic sequence): the table
     /// prop holding its live length. Its entries are as many as its cap,
     /// those past the live length the missing value; an entry's row hides
@@ -1087,7 +1101,8 @@ pub enum PropAt {
     /// The list as a whole (`throughPoints`).
     List,
     /// One of the list's named sequences as a whole, by its position
-    /// among them ([`ListProp::sequences`]).
+    /// among them: [`ListProp::sequences`], then
+    /// [`ListProp::point_sequences`].
     Sequence(usize),
 }
 
