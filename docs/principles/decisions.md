@@ -4136,6 +4136,10 @@ two types for one thing, and special cases in every list, operator and answer.
    (its value is a `<list type="math">`, so `$mi[2]` is an entry, REF-1a); a plain `<mathInput>`
    rejects a top-level comma as invalid input. A `<textInput>` keeps commas as text (a text is one
    text); a `<textInput list>`, if added, needs its own separator.
+   **On an `extend` or `copy`** (decided December 2026, #2764 item 1): an extend is the same input
+   as its source (REF-2), so `list` written on it is `e0056` (REF-7, D76 item 4); a copy is an
+   input of its own (CPY-1), so its own written `list` decides (`list="false"` makes a plain
+   input), and one that writes none keeps its source's (CTX-9).
 4. **Answers** compare lists through a list input and a `<list>` in the award (`unordered`,
    partial credit, systems of equations), D55's type following the input.
 5. **Operators** that would make a list into a math (`<math>$l + 1</math>`) are a type mismatch
@@ -4301,4 +4305,23 @@ naming why (entries from elsewhere and how to append, a `<sequence>`/`fixed` lis
 entry that is fixed), an info when a value decides it (DIAG-2); an index past the last entry is
 `w0043` as an info. **#2733** did items 2, 3, 5, 7 and 8 for a bound `<mathInput list>`;
 #2734 for item 6.
+
+## D86. A cascade step's own `aggregateScores`, and a section's title color (decided, December 2026; #2757)
+
+**Why.** `<cascade>` sets `childrenAggregateScores`, which a step's own `aggregateScores="false"`
+can't override, so an author can't keep a step with nothing to answer (an `<aside>` of
+explanation) from being scored, and its title turns the completed color as soon as it is
+revealed. A component's own written attribute decides over what it sits in (CTX), and an
+attribute silently overruled is what DIAG-1 rules out.
+
+1. **A step's written `aggregateScores="false"` wins over the cascade.** The step is complete as
+   soon as it is reached, and its answers don't gate the cascade.
+2. **`colorCorrectness="false"` on a section also turns off its title's completion color.** It
+   already means "don't show correctness colors" for the answers in it; no new attribute.
+3. **Nothing to score is still complete**, green included, so a text-only step meant to show as
+   done still does.
+4. **Only tags that take `aggregateScores` can opt out** (sections, `<div>`, `<span>`). A `<p>`,
+   `<graph>` or `<tabular>` step is wrapped in a `<div>` to opt out.
+
+Implementation: #2757.
 
