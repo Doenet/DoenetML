@@ -114,8 +114,11 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
 
 ## Consequences
 
-- `regularPolygon.test.ts` passes 29 of 29 (from 4); `curve.bezier.test.ts`
-  14 of 26 (from 1). `regular_polygon.spec.rs`, `curve.spec.rs`,
+- `regularPolygon.test.ts` passed 29 of 29 (from 4) before `cells`
+  retired the typed list tags; now 5, the other 24 refused only for their
+  `<pointList extend="$rp.vertices">` (`doenet-e0002`), and 29 with it
+  written `<list type="point">`. `curve.bezier.test.ts` passes 14 of 26
+  (from 1). `regular_polygon.spec.rs`, `curve.spec.rs`,
   `tests/bezier_controls.rs`, `tests/geometry_triage.rs` and the bridge
   tests hold the rules.
 - A regular polygon has no list prop: `$rp.x1` and the like name nothing;
