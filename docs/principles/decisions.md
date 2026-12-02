@@ -3307,8 +3307,9 @@ repeat it.
 target's type before the sugar reads `newValue`; a disagreeing `type` is
 `doenet-e0096`, targets of two types `doenet-e0097`, `true` on a number or math target the
 boolean–number mix `w0203`. **Left:** composite targets the pass doesn't read (`<collect>`,
-`<sequence>`, a wrapper made by `extend`/`copy`) and a `<choiceInput>` target (#2706); a `fixed`
-target refused silently (#2693, PR 76).
+`<sequence>`, a wrapper made by `extend`/`copy`) and a `<choiceInput>` target (#2706; decided December 2026: `newValue`
+is read as a text and selects the choice with that text; no match is a warning naming the
+choices; with `selectMultiple`, a list of texts); a `fixed` target refused silently (#2693, PR 76).
 
 ## D55. An answer's type comes from its input (decided, Tier 1; November 2026; done by #2648)
 

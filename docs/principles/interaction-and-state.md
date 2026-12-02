@@ -364,8 +364,11 @@ property has its type. Authors don't write `type`.
 one type **`doenet-e0097`** (nothing changes), and `newValue="true"` on a number or math target is
 the boolean–number mix `w0203`, a blank. **Left** (#2706): a target the pass doesn't read (a
 `<collect>`, a `<sequence>`, a wrapper made by `extend`/`copy`) still reads `newValue` as a math
-or the written `type`; a `<choiceInput>` target is ignored (`w0044`), where it should select the
-choice with that text (proposed). A `fixed` target is still refused silently (#2693).
+or the written `type`; a `<choiceInput>` target is ignored (`w0044`). **Decided** (December 2026,
+#2706 item 2): an input stands for what it holds (REF-1a), so `newValue` is read as a text and
+selects the choice with that text, as a reader clicking it would; a text matching no choice is a
+warning naming the choices, and nothing changes; with `selectMultiple`, `newValue` is a list of
+texts (D85). A `fixed` target is still refused silently (#2693).
 
 **A list target** (decided December 2026, D85, #2689): a list is one target, set as a whole, with
 `newValue` read as a list of its entry type (`newValue="$l 4"` appends 4). The number of entries
