@@ -267,10 +267,10 @@ fn entry_wire(
 /// it names a value of another type (REF-5, ADR 0064 §3): shown as a text
 /// in a text list; a type mix, the missing value with a warning, where a
 /// boolean meets a number or a math (D47) or a number, a math, a text or
-/// a point meets a boolean (D47, D68); refused where a text is read as a
-/// number or a math, until a text is parsed as one, as
-/// `<number>$t</number>` is (ADR 0064, Migration step 1). `None` for an
-/// entry of the list's type, or one the records don't type.
+/// a point meets a boolean (D47, D68); in a number list, a text the
+/// number it writes (`SymKind::TextAsNumber`); refused where a text is
+/// read as a math, until a text is parsed as one (ADR 0064 §3). `None`
+/// for an entry of the list's type, or one the records don't type.
 fn fit_entry(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -286,9 +286,16 @@ fn fit_entry(
             let message = ctx.boolean_as_number(p);
             Some(ctx.type_mix(Some(p), &message))
         }
-        (EntryKind::Number | EntryKind::Math, ValueKind::Text) => {
+        // A text is the number it writes, as math reads it, else missing
+        // (REF-5, D69; ADR 0064 §3).
+        (EntryKind::Number, ValueKind::Text) => {
+            let held = wiring.hidden(Source::reference(p));
+            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);
+            Some(Source::computed(op, vec![held]))
+        }
+        (EntryKind::Math, ValueKind::Text) => {
             return Err(crate::error::Error::Unsupported(format!(
-                "a text value ({}) used as a number in <{}>",
+                "a text value ({}) used as a math in <{}>",
                 ctx.ref_shown(p),
                 ctx.component_type().tag()
             )));
@@ -428,6 +435,14 @@ pub(crate) mod evaluate {
             input: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // How its value shows (ADR 0058): its own, else its
+            // function's (ADR 0095).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
             ..anchor
         }
         attributes {

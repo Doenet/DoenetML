@@ -545,3 +545,28 @@ fn for_answer_inputs_are_the_answers_inputs() {
     assert_eq!(credit(&doc, "ans3"), 1.0);
     assert_eq!(reference::check(&doc), None);
 }
+
+/// An answer's inputs of more than one type give its awards no one type
+/// to compare (D55, ADR 0076 §4): an error at each award, naming the
+/// chain from the award to the inputs.
+#[test]
+fn inputs_of_several_types_are_an_error_naming_the_chain() {
+    let doc = load(
+        r#"<answer name="a"><mathInput name="m"/><booleanInput name="b"/>
+             <award><when>$m=1</when></award><award><when>$b</when></award></answer>"#,
+    )
+    .unwrap();
+    let errors: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-type-several")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert!(
+        errors[0].contains("<award>'s content takes the type of <answer name=\"a\">'s content")
+            && errors[0].contains("(<boolean>, <math>)"),
+        "{}",
+        errors[0]
+    );
+}

@@ -12,11 +12,13 @@ impl Seal<'_> {
     pub(super) fn gather_used_names(&mut self) {
         for r in &self.ar.refs {
             for step in &r.steps {
-                if let Step::Iface(cid, id) = *step {
+                if let Step::Iface(cid, id) = step {
                     let def = &mut self.choice_seals[cid.index()];
-                    if let std::collections::hash_map::Entry::Vacant(v) = def.used_at.entry(id) {
+                    if let std::collections::hash_map::Entry::Vacant(v) =
+                        def.used_at.entry(id.clone())
+                    {
                         v.insert(IfaceIdx::from_index(def.used.len()));
-                        def.used.push(self.names.text(id).to_string());
+                        def.used.push(self.names.path_text(id));
                     }
                 }
             }
@@ -66,6 +68,28 @@ impl Seal<'_> {
                         .collect();
                     if let Some(per_branch) = per_branch {
                         iface.insert(name.to_string(), (component_type, per_branch));
+                    }
+                }
+                // A path a reference uses (`$cc.h.P`): the element it names
+                // in each branch, all of one type.
+                for path in self.choice_seals[cid].used_at.keys() {
+                    if path.len() < 2 {
+                        continue;
+                    }
+                    let mut component_type = None;
+                    let per_branch: Option<Vec<ElemId>> = def
+                        .branches
+                        .iter()
+                        .map(|&b| match self.names.at_path(b, path) {
+                            NameHit::One(x) => {
+                                let ty = self.view(b).row(x).component_type;
+                                (*component_type.get_or_insert(ty) == ty).then_some(x)
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    if let (Some(per_branch), Some(ty)) = (per_branch, component_type) {
+                        iface.insert(self.names.path_text(path), (ty, per_branch));
                     }
                 }
             }
@@ -119,8 +143,17 @@ impl Seal<'_> {
         } else {
             let mut first: Option<(usize, ComponentType)> = None;
             let mut reason = String::new();
+            // The path a reference spelled the name by.
+            let path = self.choice_seals[cid.index()]
+                .used_at
+                .keys()
+                .find(|p| self.names.path_text(p) == name);
             for (b, &tpl) in def.branches.iter().enumerate() {
-                match self.names.at(tpl, ROOT_SCOPE, name) {
+                let hit = match path {
+                    Some(path) => self.names.at_path(tpl, path),
+                    None => self.names.at(tpl, ROOT_SCOPE, name),
+                };
+                match hit {
                     NameHit::One(x) => {
                         let component_type = self.view(tpl).row(x).component_type;
                         match first {

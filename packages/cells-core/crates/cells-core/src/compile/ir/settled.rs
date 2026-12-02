@@ -114,6 +114,10 @@ pub(in crate::compile) struct Settled {
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
     pub(in crate::compile) for_answer: HashMap<(TemplateId, ElemId), Vec<(InputKey, RefId)>>,
+    /// Every place that wants another place's type, resolved by the
+    /// dependency graph once outlining is done (ADR 0076 §4).
+    pub(in crate::compile) same_as:
+        HashMap<crate::compile::read::same_as::Node, crate::compile::read::same_as::Resolved>,
 }
 
 /// A recorded cross-element read: the reader, and the reference to what it

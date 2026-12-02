@@ -654,7 +654,11 @@ fn every_place_wants_something() {
             t.places().contains(&place),
             "{t:?} has no {place:?} to override"
         );
-        if let Want::SameAs(other) = want {
+        // The graph's own places (an owner, the inputs written in it) are
+        // on every element.
+        if let Want::SameAs(other) = want
+            && !matches!(other, Place::Owner | Place::Inputs)
+        {
             assert!(
                 t.places().contains(&other),
                 "{t:?}'s {place:?} names {other:?}"

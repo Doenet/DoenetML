@@ -1518,9 +1518,11 @@ mod tests {
         // in its refusal (`$t`, or the `<text>` child).
         // ADR 0053 (sweep 5) added `content_joined`, an `<updateValue
         // type="text">`'s new value of text and references joined.
+        // ADR 0095 added `may_be_number`, whether an operator's operand
+        // may hold a number as it runs, so a sum of numbers is a number.
         // ADR 0096 added `warn_with`, a coded warning with the values of
         // its message's blanks.
-        const PLAN_CTX_METHODS: usize = 54;
+        const PLAN_CTX_METHODS: usize = 55;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

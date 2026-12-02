@@ -321,7 +321,26 @@ The three questions this section held were decided by the user
   pass, a cycle is an error that names the chain of places, and so is a
   place whose chain ends in no type. Settling again until nothing
   changes stays only as the fallback for a list written in a list
-  (`settle_lists`, `docs/list-plan.md`). Open: the graph.
+  (`settle_lists`, `docs/list-plan.md`).
+  **Done** (2026-12-02), `compile/read/same_as.rs`: built once outlining
+  is done, from every place whose want is `Want::SameAs`. Two places
+  exist for the graph alone: `Place::Owner` (an award's answer) and
+  `Place::Inputs` (the one type the inputs written in an element share,
+  through composites, D84 item 8). An answer's content is the same as
+  its inputs and an award's the same as its owner's; a literal `type`
+  ends a chain (TYPE-5), and an attribute that wants a component has its
+  referent's type (an `<updateValue>`'s `target`). One pass follows each
+  chain once (`order`); a cycle is `cells-type-cycle`, naming the chain.
+  A chain that ends at types of no one type (an answer's inputs a
+  `<mathInput>` and a `<booleanInput>`) is an error, `cells-type-several`
+  (decided by the user, 2026-12-02), at the outermost place on it (each
+  award), naming the chain and the types; the planner's default stands
+  in its place. A place with nothing to take a type from (an answer with
+  no input written, which makes its own) is no such chain, and keeps its
+  default.
+  `answer_inputs_kind` reads the graph. No declared relation can form a
+  cycle yet; the pass is checked on a graph of its own. Inputs inside a
+  composite in an answer wait for the core to take a composite there.
 - **Deferred:** the declarations' export and `packages/static-assets`'
   schema. The schema is eventually replaced by this core's type facts.
 

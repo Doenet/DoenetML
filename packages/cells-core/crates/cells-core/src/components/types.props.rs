@@ -693,6 +693,12 @@ impl ComponentType {
 }
 
 impl PropType {
+    /// Whether a value of this type is a number (an integer is one): what
+    /// reads a text as the number it writes (REF-5, D69; ADR 0064 §3).
+    pub(crate) fn is_number(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
     /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of
     /// a list; a coordinate of a point or a vector; an entry of a math,
     /// itself a math. `None` for a type with no entries (a scalar index is
@@ -792,18 +798,6 @@ impl PropType {
             Is(t) => Some(super::is_a(t, C::Text)),
             ListOf(t) => Some(super::is_a(t, C::Text)),
             ByElement | Code => None,
-        }
-    }
-}
-
-impl ComponentType {
-    /// What an input of the type gives an answer, as planning reads values:
-    /// the type it *is* (D55: an answer's type follows its input). `None`
-    /// for a type that is no input.
-    pub(crate) fn input_value_kind(self) -> Option<crate::compile::api::ValueKind> {
-        match self.typing()?.stands_in? {
-            super::StandsIn::IsItsValue { ty, .. } => Is(ty).value_kind(),
-            super::StandsIn::Shows { .. } => None,
         }
     }
 }
