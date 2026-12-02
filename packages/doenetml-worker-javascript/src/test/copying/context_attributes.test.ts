@@ -456,6 +456,14 @@ describe("Fixed and fixLocation of references @group4", () => {
                 afterTrue: [false, false],
                 afterFalse: [false, false],
             },
+            // a bare reference to an input is its value (REF-1a): refused
+            {
+                doenetML: `<mathInput name="m" /><math extend="$m" name="r" />`,
+                target: "$r.fixed",
+                names: ["m", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
             // made of another type, or a list made of a property: refused
             {
                 doenetML: `<math name="m">1</math><number extend="$m.value" name="r" />`,
@@ -1025,6 +1033,109 @@ describe("Fixed and fixLocation of references @group4", () => {
             expect(await list.stateValues.entryFixed, name).eqls(
                 await list.stateValues.booleans,
             );
+        }
+    });
+
+    // `$ml[1].fixed` made a component (an input's child, an `extend`)
+    // stopped the document: "Cannot read properties of undefined (reading
+    // 'length')". It reads the entry's `fixed`, as a value reference to it
+    // does, and a write to it is refused, as one through the entry is
+    // (D65 decision 1).
+    it("a component made from one entry's fixed or fixLocation reads it, and a write to it is refused", async () => {
+        for (const list of [
+            `<mathList name="ml"><math fixed="$f">1</math><math>2</math></mathList>`,
+            `<numberList name="ml"><number fixed="$f">1</number><number>2</number></numberList>`,
+            `<textList name="ml"><text fixed="$f">a</text><text>b</text></textList>`,
+            `<booleanList name="ml"><boolean fixed="$f">true</boolean><boolean>false</boolean></booleanList>`,
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <booleanInput name="f" />
+    ${list}
+    <boolean name="v1">$ml[1].fixed</boolean>
+    <boolean name="v2">$ml[2].fixed</boolean>
+    <boolean name="e1" extend="$ml[1].fixed" />
+    <boolean name="e2" extend="$ml[2].fixed" />
+    <booleanInput name="i1">$ml[1].fixed</booleanInput>
+    <booleanInput name="i2">$ml[2].fixed</booleanInput>
+    <booleanInput name="b1" bindValueTo="$ml[1].fixed" />
+    <booleanInput name="l1">$ml[1].fixLocation</booleanInput>
+    <boolean name="l2" extend="$ml[1].fixLocation" />
+    `,
+            });
+            const values = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: Record<string, boolean> = {};
+                for (const name of [
+                    "f",
+                    "v1",
+                    "v2",
+                    "e1",
+                    "e2",
+                    "i1",
+                    "i2",
+                    "b1",
+                    "l1",
+                    "l2",
+                ]) {
+                    result[name] =
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.value;
+                }
+                return result;
+            };
+            const unfixed = {
+                f: false,
+                v1: false,
+                v2: false,
+                e1: false,
+                e2: false,
+                i1: false,
+                i2: false,
+                b1: false,
+                l1: false,
+                l2: false,
+            };
+            const fixed = {
+                ...unfixed,
+                f: true,
+                v1: true,
+                e1: true,
+                i1: true,
+                b1: true,
+            };
+            expect(await values(), list).eqls(unfixed);
+
+            // the entry's source fixed: each form of the first entry's
+            // `fixed` follows it, and nothing else does
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("f"),
+                core,
+            });
+            expect(await values(), list).eqls(fixed);
+
+            // a write through either input is refused: it snaps back
+            for (const name of ["i1", "b1"]) {
+                await updateBooleanInputValue({
+                    boolean: false,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+                expect(await values(), `${list}, ${name}`).eqls(fixed);
+            }
+            for (const name of ["i2", "l1"]) {
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+                expect(await values(), `${list}, ${name}`).eqls(fixed);
+            }
         }
     });
 

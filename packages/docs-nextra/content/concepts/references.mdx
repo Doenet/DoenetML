@@ -157,9 +157,10 @@ targets it, changes it this way:
 - a `copy` has its own `fixed`, so changing it changes only the copy;
 - a reference with `fixed` written on it changes only that;
 - a reference to a property (`<math extend="$m.value"/>{:dn}`,
-  `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`) or to an
-  entry of a list
-  (`<math extend="$ml[1]"/>{:dn}`) can't change it: the input snaps back. The
+  `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`, or
+  `<math extend="$mi"/>{:dn}`, as a reference to an input is its value), or to
+  an entry of a list (`<math extend="$ml[1]"/>{:dn}`, `$ml[1].fixed{:dn}`)
+  can't change it: the input snaps back. The
   entries of a `<sequence>{:dn}` are fixed, and a reference to one can't unfix
   it.
 

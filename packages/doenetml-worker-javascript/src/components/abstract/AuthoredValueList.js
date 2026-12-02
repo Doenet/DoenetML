@@ -2993,11 +2993,18 @@ function entrySourceStateDefinitions({
             ...stateVariableDefinitions[arrayName],
             variableName: arrayName,
         })),
+        // A reference to one entry's `fixed` or `fixLocation` (`$ml[1].fixed`)
+        // reads its entry of these (`listEntryPropertyPath`), as a boolean,
+        // also where it is made a component (`<booleanInput>$ml[1].fixed
+        // </booleanInput>`, `<boolean extend="$ml[1].fixed"/>`), which
+        // stopped the document without a type here. No write goes through:
+        // one to a list entry's `fixed` is refused (D65 decision 1).
         ...contextArrays.map(([, arrayName]) => ({
             variableName: arrayName,
             isArray: true,
             entryPrefixes: [arrayName],
             forRenderer: true,
+            shadowingInstructions: { createComponentOfType: "boolean" },
         })),
     ];
     // only the properties of each array of its own; the rest is the group's
