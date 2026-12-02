@@ -4076,7 +4076,22 @@ two types for one thing, and special cases in every list, operator and answer.
 
 1. **A math holds one value.** A top-level comma in a `<math>` (outside brackets: tuples,
    intervals, sets and function arguments are unaffected) is an error at load suggesting a
-   `<list>`. Inside a list it is `doenet-e0098` since #2708; everywhere else is a follow-up.
+   `<list>`. Inside a list it is `doenet-e0098` since #2708; everywhere else is #2748 (PR 81
+   part 2), a math attribute included. **Amended December 2026, on review of #2748:**
+   - **Any text read as one math value**, not only `<math>`: the content of `<number>` and
+     `<integer>` (which read text as a math does, D66 decision 6) and the content and `coords` of
+     `<point>`, `<vector>` and `<interval>`, which on `main` were silently broken (a 1-D point
+     holding the list `1, 2`; `NaN`). For an object the message suggests brackets (`(1, 2)`); for
+     a number, a `<list>` written **in place of** the `<number>` (a number can't hold a list),
+     or, where the comma may be a thousands separator (`1,000`), the number without it.
+   - **A `<math>` in error is not a list**, so it never makes an answer a list answer, written
+     (`<award><math>1,2</math></award>`), copied (`<math copy="$m"/>`) or referenced (`$m`):
+     the answer gets a plain `<mathInput>` (D55, TYPE-1: the input follows the type written, and
+     a `<math>` is one value; REF-1: the forms agree), and the award's value is missing, so no
+     credit until the author writes the `<list>` the error suggests (DIAG-5). This retires
+     #2740's reading of such a math as a list; its other list sources stay.
+   - **A comma in `assumptions`** is the error too, suggesting `and` (it was read as "and",
+     undocumented).
 2. **Several values are a `<list>`** (D46 part 1). Each math in a list is one entry (D46.9).
 3. **Inputs:** `<mathInput list>`, a literal attribute decided at load, makes a list of maths
    (its value is a `<list type="math">`, so `$mi[2]` is an entry, REF-1a); a plain `<mathInput>`
