@@ -1499,7 +1499,10 @@ export function DocViewer({
                 // routine autosave — it need not know a flush occurred. This
                 // response is the completion signal a lifecycle coordinator
                 // (e.g. a PreTeXt page unmounting an off-screen viewer) waits
-                // for: once it arrives, tearing the viewer down loses nothing.
+                // for: once it arrives, tearing the viewer down loses nothing —
+                // except while `stateSaveHeld` is set (#2759), when the flush
+                // reports nothing and the acknowledgement goes out all the
+                // same, so the work done since the failed restore is lost.
                 //
                 // `hadState: false` means the viewer held no state beyond what
                 // it was initialized with (e.g. its core was never created), so

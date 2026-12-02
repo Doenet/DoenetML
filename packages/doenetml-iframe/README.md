@@ -599,10 +599,12 @@ the hold, by restoring the work. A rebuild of the viewer (a new
 `doenetML`, attempt, or a retry) ends it too, and its own `getState` request
 raises it again if the answer is the same.
 
-A windowed viewer (`maxLiveViewers`) parked while it is holding has no report
-to restore from, so the work done during the hold is gone when the student
-scrolls back; the restored viewer asks for its state again and, if the answer
-is the same, holds again.
+A windowed viewer (`maxLiveViewers`) parked while it is holding has captured
+no report since the failure, so the work done during the hold is gone when
+the student scrolls back. If it reported nothing before the failure either,
+the restored viewer asks for its state again and, if the answer is the same,
+holds again; otherwise it restores from its last report from before the
+failure.
 
 The hold covers what goes to the host only. A viewer with
 `flags.allowLocalState` still writes the browser's own IndexedDB copy, and

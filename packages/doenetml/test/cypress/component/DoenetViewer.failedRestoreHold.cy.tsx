@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { DoenetViewer } from "../../../src/doenetml-inline-worker";
 import {
     captureReports,
@@ -20,7 +20,7 @@ import {
 // So while such a document stands, nothing is reported: not on the save
 // debounce, not on `SPLICE.flushState`, not on a page hide. The reader is
 // offered the way out beside the notice, and only that — or a later answer that
-// does restore the work — ends the hold.
+// does restore the work, or a rebuild — ends the hold.
 
 const DOC = `<p>Enter text: <textInput name="ti" /></p>
 <p>You typed: $ti.value</p>`;
@@ -226,6 +226,127 @@ describe("DoenetViewer holds state saves after a failed restore", () => {
 
             cy.contains("button", REPLACE_BUTTON).click();
             aReportCarries(reports, "fresh work");
+        });
+    });
+
+    it("holds saves for state in an older format answered to `SPLICE.getState`", () => {
+        cy.window().then((win) => {
+            const listener = (e: MessageEvent) => {
+                if (e.data?.subject !== "SPLICE.getState") {
+                    return;
+                }
+                win.removeEventListener("message", listener);
+                win.postMessage(
+                    {
+                        subject: "SPLICE.getState.response",
+                        message_id: e.data.message_id,
+                        state: {
+                            cid: e.data.cid,
+                            data_format_version: "0.7.0",
+                            coreState: "{}",
+                            coreInfo: "{}",
+                        },
+                    },
+                    "*",
+                );
+            };
+            win.addEventListener("message", listener);
+        });
+        captureReports().then((reports) => {
+            mountRestoringViewer();
+            cy.contains("saved by an earlier version of Doenet", {
+                timeout: VIEWER_TIMEOUT,
+            }).should("exist");
+            cy.contains("button", REPLACE_BUTTON).should("exist");
+
+            typeText("fresh work");
+            flushState("held-flush");
+            noReportCarries(reports, "fresh work");
+        });
+    });
+
+    it("does not hold on an LTI platform code, even one carrying a message", () => {
+        answerGetStateWith({
+            error: {
+                code: "unsupported_subject",
+                message: "Not supported inside Rich Content Editor",
+            },
+        });
+        captureReports().then((reports) => {
+            mountRestoringViewer();
+            cy.contains("Enter text:", { timeout: VIEWER_TIMEOUT }).should(
+                "exist",
+            );
+            cy.wait(SETTLE);
+            cy.contains("button", REPLACE_BUTTON).should("not.exist");
+
+            typeText("platform work");
+            flushState("platform-flush");
+            aReportCarries(reports, "platform work");
+        });
+    });
+
+    it("ends the hold on a rebuild that is not answered with an error", () => {
+        let requests = 0;
+        cy.window().then((win) => {
+            const listener = (e: MessageEvent) => {
+                if (e.data?.subject !== "SPLICE.getState") {
+                    return;
+                }
+                requests++;
+                if (requests > 1) {
+                    // The rebuilt document's request: nothing saved for it.
+                    win.removeEventListener("message", listener);
+                    return;
+                }
+                win.postMessage(
+                    {
+                        subject: "SPLICE.getState.response",
+                        message_id: e.data.message_id,
+                        error: { code: 500, message: "storage hiccup" },
+                    },
+                    "*",
+                );
+            };
+            win.addEventListener("message", listener);
+        });
+
+        function Rebuildable() {
+            const [attempt, setAttempt] = useState(1);
+            return (
+                <div>
+                    <button
+                        data-test="new-attempt"
+                        onClick={() => setAttempt((a) => a + 1)}
+                    >
+                        new attempt
+                    </button>
+                    <DoenetViewer
+                        doenetML={DOC}
+                        attemptNumber={attempt}
+                        addVirtualKeyboard={false}
+                        flags={{ allowLoadState: true }}
+                    />
+                </div>
+            );
+        }
+
+        captureReports().then((reports) => {
+            cy.mount(<Rebuildable />);
+            cy.contains("button", REPLACE_BUTTON, {
+                timeout: VIEWER_TIMEOUT,
+            }).should("exist");
+
+            cy.get('[data-test="new-attempt"]').click();
+            cy.wrap(null, { timeout: VIEWER_TIMEOUT }).should(() => {
+                expect(requests, "the rebuild asked again").to.eq(2);
+            });
+            cy.contains("storage hiccup").should("not.exist");
+            cy.contains("button", REPLACE_BUTTON).should("not.exist");
+
+            typeText("rebuilt work");
+            flushState("rebuilt-flush");
+            aReportCarries(reports, "rebuilt work");
         });
     });
 
