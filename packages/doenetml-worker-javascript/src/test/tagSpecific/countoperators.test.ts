@@ -237,7 +237,8 @@ describe("Counting operator tag tests @group4", async () => {
                 core,
                 resolvePathToNodeIdx,
                 name: "pCategories",
-                text: "1",
+                // the category is the math as first written
+                text: "2/2",
             });
 
             const { infos } = await messagesFor(`

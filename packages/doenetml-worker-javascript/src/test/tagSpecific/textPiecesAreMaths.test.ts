@@ -264,17 +264,104 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
-    it("two maths with numerical values are equal by value beside a letter", async () => {
-        // as `<searchSorted>` and `<sort>` place them, and as they are with
-        // no letter in the list
+    it("equality is pair by pair, as the order is", async () => {
+        // Two values with a numerical value are equal by it, one with and one
+        // without differ, two without are compared by their text: another
+        // item in the list does not change how two compare.
         await expectTexts(
             `
-<p name="p1"><indexOf target="4/2">1 2 x</indexOf></p>
-<p name="p2"><searchSorted target="4/2">1 2 x</searchSorted></p>
-<p name="p3"><tally>1/2 0.5 x</tally></p>
-<p name="p4"><tally categories="x 1">x 1 x</tally></p>
+<p name="p1"><indexOf target="0.5">1/2 x</indexOf></p>
+<p name="p2"><indexOf target="0.5">1/2 3</indexOf></p>
+<p name="p3"><indexOf target="4/2">1 2 x</indexOf></p>
+<p name="p4"><searchSorted target="4/2">1 2 x</searchSorted></p>
+<p name="p5"><tally>1/2 0.5 x</tally></p>
+<p name="p6"><tally categories="x 1">x 1 x</tally></p>
+<p name="p7"><tally categories="0.5 x">1/2 x x</tally></p>
+<p name="p8"><tally type="text" categories="1 x">1 x 1.0</tally></p>
+<p name="p9"><indexOf target="x">1/2 x</indexOf></p>
 `,
-            { p1: "2", p2: "2", p3: "2, 1", p4: "2, 1" },
+            {
+                p1: "1",
+                p2: "1",
+                p3: "2",
+                p4: "2",
+                p5: "2, 1",
+                p6: "2, 1",
+                p7: "1, 2",
+                // as text, `1.0` is not `1`
+                p8: "1, 1",
+                p9: "2",
+            },
         );
+    });
+
+    it("equal values keep the order they were written in", async () => {
+        await expectTexts(
+            `
+<p name="p1"><sortIndices>2 4/2 x 2</sortIndices></p>
+<p name="p2"><sort>2 4/2 x 2</sort></p>
+<p name="p3"><argMin>4/2 2 x</argMin></p>
+<p name="p4"><argMax>x 4/2 2</argMax></p>
+`,
+            { p1: "1, 2, 4, 3", p2: "2, 4/2, 2, x", p3: "1", p4: "1" },
+        );
+    });
+
+    it("<tally>: categories keep the values' type, after a reload too", async () => {
+        const doenetML = `
+<tally name="t1">1 10 2 1</tally>
+<p name="p1">$t1.categories</p>
+<p name="q1"><sort>$t1.categories</sort></p>
+<tally name="t2"><math>1/2</math><math>x</math></tally>
+<p name="p2">$t2.categories</p>
+<tally name="t3"><number>1</number><math>x</math></tally>
+<p name="p3">$t3.categories</p>
+<tally name="t4"><number>2</number><number>1</number></tally>
+<p name="p4">$t4.categories</p>
+<tally name="t5" type="text">b a</tally>
+<p name="p5">$t5.categories</p>
+`;
+        const expected = {
+            p1: ["1, 2, 10", "mathList"],
+            p2: ["1/2, x", "mathList"],
+            p3: ["1, x", "mathList"],
+            p4: ["1, 2", "numberList"],
+            p5: ["a, b", "textList"],
+        };
+        for (const asLists of [true, false]) {
+            let initialState: string | undefined = undefined;
+            for (const pass of ["first", "reloaded"]) {
+                setListFormsEnabled(asLists);
+                try {
+                    const { core, resolvePathToNodeIdx, scoreState } =
+                        await createTestCore({ doenetML, initialState });
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    for (const [name, [text, type]] of Object.entries(
+                        expected,
+                    )) {
+                        const p =
+                            stateVariables[await resolvePathToNodeIdx(name)];
+                        const label = `${name}, asLists ${asLists}, ${pass}`;
+                        expect(p.stateValues.text, label).eq(text);
+                        const child = p.activeChildren[0];
+                        expect(
+                            stateVariables[child.componentIdx].componentType,
+                            label,
+                        ).eq(type);
+                    }
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("q1")]
+                            .stateValues.text,
+                    ).eq("1, 2, 10");
+                    await core.saveImmediately();
+                    initialState = scoreState.state;
+                } finally {
+                    setListFormsEnabled(true);
+                }
+            }
+        }
     });
 });

@@ -168,8 +168,9 @@ The categories a `<tally>{:dn}` inferred are readable back, so a chart or a tabl
 driven off the same component that did the counting.
 
 Their type is decided by what is written, before anything is counted. With `categories`
-written, they are of the `type` they are read as, texts by default. Otherwise they are
-numbers when every value is a number by its tag (a `<number>{:dn}`), and texts otherwise:
-a `<math>{:dn}`, and text written without `type`, which is maths, is counted by its value,
-but its category is a text. A `<number>{:dn}` beside a `<text>{:dn}` is an error, as in a
+written, they are of the `type` they are read as, texts by default. Otherwise they are of
+the type of the values: numbers when every value is a number by its tag (a
+`<number>{:dn}`), maths when there are maths among them (a `<math>{:dn}`, or text written
+without `type`, so `<tally>1 2 1</tally>{:dn}` has the categories `1, 2` as maths), and
+texts for texts. A `<number>{:dn}` beside a `<text>{:dn}` is an error, as in a
 [`<sort>{:dn}`](sort): give each type a `<tally>{:dn}` of its own.

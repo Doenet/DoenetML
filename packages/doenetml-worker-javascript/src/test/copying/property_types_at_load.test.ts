@@ -237,7 +237,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
         expect(d.errors).eqls([e0065("point", "$an.value", "text")]);
     });
 
-    it("a tally's categories are numbers when every value is a number by its tag, else texts", async () => {
+    it("a tally's categories are of its values' type: numbers, else maths, else texts", async () => {
         const d = await load(`
 <mathList name="ml"/>
 <tally name="numbers"><number>2</number><number>1</number><number>2</number></tally>
@@ -248,29 +248,36 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p2">$maths.categories</p>
 <p name="p3">$pieces.categories</p>
 <p name="p4"><point extend="$numbers.categories[1]"/></p>
-<p name="p5"><point extend="$maths.categories[1]"/></p>
+<p name="p5"><text extend="$maths.categories[1]"/></p>
 <p name="p6"><point extend="$empty.categories[1]"/></p>
 `);
         expect((await d.shown("p1")).text).eq("1, 2");
-        // A math is counted by its value, but its category is a text, as
-        // its tag decides (TYPE-1).
+        // A math's category is a math, as the values are (D44: number and
+        // math are one type); text pieces with no `type` are maths (D46
+        // part 1 item 8).
         expect((await d.shown("p2")).text).eq("1, 2");
         expect((await d.shown("p3")).text).eq("7, 8");
-        // held as texts, though counted by value
         const stateVariables = await d.core.returnAllStateVariables(
             false,
             true,
         );
+        for (const name of ["p2", "p3"]) {
+            const p = stateVariables[await d.resolvePathToNodeIdx(name)];
+            expect(
+                stateVariables[p.activeChildren[0].componentIdx].componentType,
+            ).eq("mathList");
+        }
         expect(
-            stateVariables[await d.resolvePathToNodeIdx("maths")].stateValues
-                .categories,
+            stateVariables[
+                await d.resolvePathToNodeIdx("maths")
+            ].stateValues.categories.map((c: any) => c.toString()),
         ).eqls(["1", "2"]);
         expect(d.errors).eqls([
             e0065("point", "$numbers.categories[1]", "number"),
-            e0065("point", "$maths.categories[1]", "text"),
-            // the categories of a tally with no values yet (#2594 item 8)
-            e0065("point", "$empty.categories[1]", "text"),
         ]);
+        // A math can be shown as a text; and the categories of a tally of a
+        // math list with no values yet (#2594 item 8) are maths, so a
+        // `<point>` of one is missing until it is a tuple, not an error.
     });
 
     it("a mix of numbers and texts is an error at load in a tally and in markers (D45 decision 6)", async () => {

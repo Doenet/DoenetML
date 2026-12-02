@@ -122,6 +122,8 @@ export function extractComparableValue({
                 componentIdx: component.componentIdx,
                 numericalValue,
                 textValue: component.stateValues.value.toString(),
+                // what a `<tally>` reports as the category of a math
+                mathValue: component.stateValues.value,
             },
             stillNumeric: isRealNumber(numericalValue),
         };
@@ -236,9 +238,8 @@ function hasRealNumericalValue(value) {
  * and booleans have no numerical value, so they are ordered by their text
  * alone, as before.
  *
- * Only the order. Whether two values are equal (`<indexOf>`, `<tally>`) is
- * `compareForMatching`, which agrees with it on two values with a numerical
- * value and compares any other two by their text.
+ * Two values are equal (`<indexOf>`, `<tally>`) exactly when this places
+ * them together (`valuesAreEqual`).
  */
 export function compareForOrdering(a, b, numeric) {
     if (numeric) {
@@ -257,19 +258,16 @@ export function compareForOrdering(a, b, numeric) {
 
 /**
  * Whether two extracted values are equal, for the operators that match a
- * value (`<indexOf>`, `<tally>`): `compareExtractedValues`, except that two
- * values that both have a numerical value are compared by it even when not
- * every value in the list has one, as `compareForOrdering` places them. So
- * `<indexOf target="4/2">1 2 x</indexOf>` is `2`, as it is without the `x`,
- * and `<searchSorted>` and `<indexOf>` agree. A value with a numerical value
- * and one without (the math `1` and the text category `1`) are compared by
- * their text.
+ * value (`<indexOf>`, `<tally>`'s counts and categories): exactly when
+ * `compareForOrdering` places them together. So equality is decided pair by
+ * pair, as the order is, and one item cannot change how the others compare
+ * (D46 part 1 item 8): two values that both have a numerical value are equal
+ * by it (`<indexOf target="0.5">1/2 x</indexOf>` is `1`, as it is without
+ * the `x`); a value with one and a value without one differ (the math `2`
+ * and the text `2`); two values without one are compared by their text.
  */
-export function compareForMatching(a, b, numeric) {
-    if (!numeric && hasRealNumericalValue(a) && hasRealNumericalValue(b)) {
-        return compareExtractedValues(a, b, true);
-    }
-    return compareExtractedValues(a, b, numeric);
+export function valuesAreEqual(a, b, numeric) {
+    return compareForOrdering(a, b, numeric) === 0;
 }
 
 /**
