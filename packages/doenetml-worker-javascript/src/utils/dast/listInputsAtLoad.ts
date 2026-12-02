@@ -219,7 +219,9 @@ export function convertListInputsAtLoad({
  * item 7). A chooser that picks another count, or a count given by a
  * reference, is a collection (COLL-1), and a group of several holds several
  * (COLL-3): a list holding one is written entry by entry, its count fixed
- * (D85 item 3).
+ * (D85 item 3). Each authored list with a component written in it is
+ * marked too (`doenetAttributes.componentWritten`): its entries aren't its
+ * own, though the component shows nothing now (D85 item 3).
  */
 export function markWholeContentReferencesAtLoad({
     serializedComponents,
@@ -268,6 +270,23 @@ export function markWholeContentReferencesAtLoad({
             const written = children.filter(
                 (child) => typeof child !== "string" || child.trim() !== "",
             );
+            // a component written in it (beside a `<setup>`), even one that
+            // shows nothing now (an empty `<group>`, a `<conditionalContent>`
+            // showing no case): its entries aren't its own, and a write can't
+            // add or remove one, so its count is fixed (D85 item 3;
+            // `entriesOwn`)
+            if (
+                written.some(
+                    (child) =>
+                        typeof child === "object" &&
+                        child.componentType !== "setup",
+                )
+            ) {
+                component.doenetAttributes = {
+                    ...component.doenetAttributes,
+                    componentWritten: true,
+                };
+            }
             const only = written.length === 1 ? written[0] : undefined;
             if (
                 typeof only === "object" &&

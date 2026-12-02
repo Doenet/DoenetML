@@ -627,9 +627,10 @@ export default class AuthoredValueList extends ValueListComponent {
 
         // Whether the list's entries are its own (D85 item 2): literal
         // pieces of its own text, or none. Not when any entry comes from
-        // elsewhere: a component or reference among its children (`$a`), a
-        // composite among them, an `extend` or `copy` of another list, or an
-        // array it shadows (`$P.xs`).
+        // elsewhere: a component or reference written among its children
+        // (`$a`), even one showing nothing now (an empty `<group>`; marked
+        // at load, `componentWritten`), a composite among them, an `extend`
+        // or `copy` of another list, or an array it shadows (`$P.xs`).
         stateVariableDefinitions.entriesOwn = {
             returnDependencies: () => ({
                 children: {
@@ -653,10 +654,15 @@ export default class AuthoredValueList extends ValueListComponent {
                     dependencyType: "doenetAttribute",
                     attributeName: "extendsList",
                 },
+                componentWritten: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "componentWritten",
+                },
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
                     entriesOwn:
+                        dependencyValues.componentWritten !== true &&
                         dependencyValues.shadow === null &&
                         dependencyValues.copyListViaComposite == null &&
                         dependencyValues.extendListViaComposite == null &&
