@@ -234,16 +234,33 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         expect(codes(diagnostics.warnings)).eqls([]);
     });
 
-    it("not in other surroundings: a <sort>, a <math>, a <tally>", async () => {
+    it("not in other surroundings: a <sort>, a <shuffle>, a <group> in a list, a <math>, a <tally>", async () => {
         const { typeOf, diagnostics } = await load(`
     <text name="a">x</text>
     <sort name="s"><list name="s1"/></sort>
     <math name="m"><list name="m1"/></math>
     <tally name="t"><list name="t1"/></tally>
+    <sort name="sa">$a <list name="sa1"/></sort>
+    <shuffle name="ha">$a <list name="ha1"/></shuffle>
+    <list name="g">$a <group><list/></group></list>
     `);
         expect(await typeOf("s1")).eq("mathList");
         expect(await typeOf("m1")).eq("mathList");
         expect(await typeOf("t1")).eq("mathList");
-        expect(codes(diagnostics.errors)).eqls([]);
+        // beside a text, still a list of maths: not written directly in a
+        // list, so it takes no type from the items around it
+        expect(await typeOf("sa1")).eq("mathList");
+        expect(await typeOf("ha1")).eq("mathList");
+        expect(await typeOf("g")).eq("_error");
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0076",
+            "doenet-e0076",
+            "doenet-e0076",
+        ]);
+        expect(diagnostics.errors.map((error) => error.message)).eqls([
+            "`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own.",
+            "`<sort>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<sort>` of its own.",
+            "`<shuffle>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<shuffle>` of its own.",
+        ]);
     });
 });
