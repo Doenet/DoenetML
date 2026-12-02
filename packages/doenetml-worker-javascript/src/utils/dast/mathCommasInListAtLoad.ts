@@ -612,7 +612,9 @@ export function mathCommasAtLoad({
             created === undefined
                 ? undefined
                 : componentInfoObjects.allComponentClasses[created];
-        if (!componentClass) {
+        // a `<mathInput list>`'s maths are a list (D81 item 3), as when
+        // written plainly (`visit`)
+        if (!componentClass || created === LIST_INPUT_TYPE) {
             return;
         }
         const attributesObj = componentClass.createAttributesObject();
@@ -626,7 +628,6 @@ export function mathCommasAtLoad({
                 !["math", "coords", "point"].includes(
                     attributesObj[name]?.createComponentOfType ?? "",
                 ) ||
-                (created === LIST_INPUT_TYPE && name === "prefill") ||
                 !mathHasCommaOutsideBrackets(attr.children ?? [])
             ) {
                 continue;

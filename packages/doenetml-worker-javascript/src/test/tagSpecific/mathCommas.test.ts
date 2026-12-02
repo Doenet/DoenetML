@@ -215,8 +215,14 @@ describe("A comma in an authored math @group3", async () => {
 <text name="t">a, b</text>
 <textList name="tl">a, b</textList>
 <textInput name="ti" prefill="a, b"/>
+<math name="x">1</math><math name="y">2</math>
+<mathInput list name="l3" bindValueTo="$x, $y"/>
+<mathInput name="l4" extend="$l1" prefill="5, 6" bindValueTo="$x, $y"/>
+<mathInput list name="l5" copy="$l1" bindValueTo="$x, $y"/>
 `);
+        // also on a list input made with `extend` or `copy`
         expect(codes()).eqls([]);
+        expect((await sv("l3")).stateValues.numItems).eq(2);
         expect((await sv("l1")).stateValues.numItems).eq(2);
         expect((await sv("l2")).stateValues.numItems).eq(2);
         expect((await sv("t")).stateValues.value).eq("a, b");
