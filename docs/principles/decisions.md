@@ -2996,6 +2996,16 @@ and that `<list>` would be content, not a collection.
    `1, 2, 3`. Detecting numbers was rejected: numbers are floating point, so `1/3` would turn into
    `0.3333…`, and the display would flip as a piece changed (`1/2, 3` showing `0.5, 3`, then
    `1/2, 3, x`). `type="number"` asks for numbers.
+   **Amended December 2026, on review of #2758: the same for the tags that compare or count
+   items.** `<sort>`, `<shuffle>`, `<sortIndices>`, the counting operators (`<tally>`, …) and the
+   list-index operators (`<indexOf>`, `<argMin>`, `<argMax>`, `<searchSorted>`) read text pieces
+   as maths unless `type` says otherwise, replacing their own "numbers, else texts" reading
+   (`inferTypeFromStrings`). On `main` that reading made `<sort>10 9 x</sort>` the texts
+   `10, 9, x`, `<sort>(3,4) (1,2)</sort>` strings, and `<indexOf target="b">a b c</indexOf>` `0`
+   (the target a math, the items texts). As maths they are `9, 10, x`, tuples, and `2`; maths with
+   no numerical value are ordered by their text, so `<sort>b a c</sort>` is still `a, b, c`.
+   Words need `type="text"`, as in a `<list>` (`<sort>banana apple</sort>` as maths shows
+   `a p p l e`). The converter (#2457) writes `type="text"` where 0.7 read the pieces as texts.
 
 9. **A math is one entry; several values are a `<list>`** (revised November 2026, on review of
    #2708; it first said a math whose value is a list is always merged). `mergeMathLists` is
