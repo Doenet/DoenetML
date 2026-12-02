@@ -91,7 +91,7 @@ not supported, and using it is a diagnostic.
 | REF-8 | 1 | Holds |
 | REF-9 | 2 | N/A |
 | REF-10 | 2 | Holds since §3: `<math extend="$m" simplify="none"/>` re-reads m's text with its own setting, as does a property extend |
-| CPY-1 to CPY-8 | 1, 2 | `copy` and `copyWithState` hold (ADR 0056). **Partial**: a container copy of an element in another template is refused, as a container extend of one is; a copy of a prop that is not one value is refused; `copySource` stays refused |
+| CPY-1 to CPY-8 | 1, 2 | `copy` and `copyWithState` hold (ADR 0056). **Partial**: a copy of a prop that is not one value is refused; `copySource` stays refused |
 
 ### Values and attributes
 
