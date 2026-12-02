@@ -229,6 +229,53 @@ describe("DoenetViewer holds state saves after a failed restore", () => {
         });
     });
 
+    it("holds every viewer with a request open on an unaddressed error", () => {
+        // An error quoting no `message_id` is taken by whichever request is
+        // open, on every viewer on the page — so each of them holds.
+        let requests = 0;
+        cy.window().then((win) => {
+            const listener = (e: MessageEvent) => {
+                if (e.data?.subject !== "SPLICE.getState") {
+                    return;
+                }
+                requests++;
+                if (requests < 2) {
+                    return;
+                }
+                win.removeEventListener("message", listener);
+                win.postMessage(
+                    {
+                        subject: "SPLICE.getState.response",
+                        message_id: null,
+                        error: { code: 500, message: "storage unavailable" },
+                    },
+                    "*",
+                );
+            };
+            win.addEventListener("message", listener);
+        });
+        cy.mount(
+            <div>
+                <DoenetViewer
+                    doenetML={DOC}
+                    activityId="A"
+                    addVirtualKeyboard={false}
+                    flags={{ allowLoadState: true }}
+                />
+                <DoenetViewer
+                    doenetML={DOC}
+                    activityId="B"
+                    addVirtualKeyboard={false}
+                    flags={{ allowLoadState: true }}
+                />
+            </div>,
+        );
+        cy.contains("storage unavailable", {
+            timeout: VIEWER_TIMEOUT,
+        }).should("exist");
+        cy.get(`button:contains('${REPLACE_BUTTON}')`).should("have.length", 2);
+    });
+
     it("offers no hold when the viewer saves no state", () => {
         answerGetStateWith({
             error: { code: 500, message: "storage unavailable" },

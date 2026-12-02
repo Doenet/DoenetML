@@ -382,12 +382,15 @@ If there is no saved state, no response is needed. To surface a load
 failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,
 either quoting the request's `message_id` or leaving it out — an error is
-the one reply the viewer will take unaddressed, since the worst it costs is
-a notice the next usable answer clears. Prefer quoting it even so: an
-unaddressed error is taken by whichever request is open when it lands, on
-every viewer on the page, including one a rebuild opened after the error was
-sent. A reply quoting a *different* id is ignored, since that id belongs to
-some other request.
+the one reply the viewer will take unaddressed, since it puts no one's work
+into another's document. Quote it whenever you can, though: an unaddressed
+error is taken by whichever request is open when it lands, on every viewer
+on the page, including one a rebuild opened after the error was sent. Each
+of those viewers shows the notice and stops reporting (see
+[A failed restore holds saving](#a-failed-restore-holds-saving)) until a
+usable answer reaches it or the student replaces the saved work — so a
+viewer whose host has nothing saved for it stays held. A reply quoting a
+*different* id is ignored, since that id belongs to some other request.
 
 The `message` is shown to the student **beside** the document, not in place
 of it: the request stays open until an answer carries usable state, so an

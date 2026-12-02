@@ -1246,7 +1246,10 @@ export function DocViewer({
                 // unaddressed answer carrying STATE would be restored by all
                 // of them, putting one reader's saved work into another's
                 // document. An unaddressed error costs a notice beside the
-                // document that the next usable answer clears.
+                // document, and the hold on saving that goes with it (#2759),
+                // until a usable answer or the reader's replace ends both —
+                // on every viewer with a request open, which is why hosts are
+                // asked to quote the id.
                 const isUnaddressedError =
                     openRequestId !== null &&
                     (e.data.message_id === undefined ||
