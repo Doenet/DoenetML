@@ -99,6 +99,76 @@ fn of_entry(entry: ComponentType) -> Option<ComponentType> {
         })
 }
 
+/// A hint about a `<list>` with no `type` written as text alone, a list of
+/// maths (D46 part 1, items 5 and 13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Hint {
+    /// Its pieces are all words, one of several letters, which math reads
+    /// as a product (`red` is `r·e·d`): `type="text"` (`doenet-i0062`).
+    Words(String),
+    /// Its pieces are all tuples (`doenet-i0063` where it is in a graph,
+    /// which draws none of them): `type="point"`.
+    Tuples(String),
+}
+
+/// The hint for a `<list>` with no `type` whose content is `text` alone,
+/// if any: its pieces split as its entries are (at the commas outside
+/// brackets where there is one, else at the spaces).
+pub(crate) fn hint(text: &str) -> Option<Hint> {
+    let pieces = split_pieces(text);
+    if pieces.is_empty() {
+        return None;
+    }
+    if pieces.iter().all(|p| p.chars().all(char::is_alphabetic)) {
+        return pieces
+            .iter()
+            .find(|p| p.chars().count() > 1 && *p != "pi")
+            .map(|p| Hint::Words(p.clone()));
+    }
+    let tuple = |p: &str| {
+        p.starts_with('(') && p.ends_with(')') && split_pieces(&p[1..p.len() - 1]).len() > 1
+    };
+    pieces
+        .iter()
+        .all(|p| tuple(p))
+        .then(|| Hint::Tuples(pieces[0].clone()))
+}
+
+/// `text` split as a list's text is: at the commas outside brackets where
+/// there is one, else at the white space outside them.
+fn split_pieces(text: &str) -> Vec<String> {
+    let at_top = |sep: &dyn Fn(char) -> bool| {
+        let (mut out, mut piece, mut depth) = (Vec::new(), String::new(), 0i32);
+        let mut any = false;
+        for c in text.chars() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => {}
+            }
+            if depth <= 0 && sep(c) {
+                any = true;
+                out.push(std::mem::take(&mut piece));
+            } else {
+                piece.push(c);
+            }
+        }
+        out.push(piece);
+        (any, out)
+    };
+    let (commas, by_commas) = at_top(&|c| c == ',');
+    let pieces = if commas {
+        by_commas
+    } else {
+        at_top(&char::is_whitespace).1
+    };
+    pieces
+        .into_iter()
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "list.spec.rs"]
 mod spec;
