@@ -304,6 +304,34 @@ ${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} nam
         }
     });
 
+    it("a copy of what drops an angle reports it once", async () => {
+        // A copy of the point copies its constraint, whose angles are
+        // copies, not pieces of text: it names the `deg` as the original
+        // does, so `doenet-w0222` is reported once, not again as a value.
+        for (const tag of ["constrainToAngles", "attractToAngles"]) {
+            const { core } = await createTestCore({
+                doenetML: `
+<graph>
+  <point name="P" x="1" y="3"><${tag}>45 deg</${tag}></point>
+  <point extend="$P" name="Q"/>
+  <point copy="$P" name="R"/>
+</graph>
+`,
+            });
+            await core.returnAllStateVariables(false, true);
+            expect(
+                (core as any).core.diagnostics
+                    .filter((d: any) => d.code === "doenet-w0222")
+                    .map((d: any) => [
+                        d.position?.start.line,
+                        d.args.reason,
+                        d.args.dropped.list,
+                    ]),
+                tag,
+            ).eqls([[3, "text", ["`deg`"]]]);
+        }
+    });
+
     it("a list among other angles gives its items as angles", async () => {
         // a list used in `<constrainToAngles>` gives its items, beside the
         // other angles written there (decided 2026-12-01), the text split
