@@ -216,7 +216,7 @@ does, and is saved as any write is.
   first shown. The first seed is never seen.
 - Saved state gains `made` flags and differing snapshots. A copy whose
   source nobody changed adds nothing.
-- `CONTEXT.md`: *Copy* names what a component-level reference makes, which
+- `GLOSSARY.md`: *Copy* names what a component-level reference makes, which
   this ADR calls an extend. Rename that entry *Extend*, and add *Copy* (an
   extend that shares nothing), *Copy with state* (one seeded where an extend
   shares) and *Made* (a copy with state that has taken its snapshot).
