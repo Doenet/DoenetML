@@ -1,0 +1,405 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    submitAnswer,
+    updateMathInputValue,
+    updateSelectedIndices,
+    updateTextInputValue,
+} from "../utils/actions";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * An `<answer>`'s responses are a record, reached by name (D84,
+ * Doenet/DoenetML#2721): a field is the path that reaches the response's
+ * source, resolved from the answer as a reference written there would be; a
+ * component with several values is one field holding a list; no index right
+ * after the record; the singular names the one response of an answer that
+ * has one; and the submitted event names each response's source.
+ */
+describe("An answer's responses are a record reached by name (D84) @group4", () => {
+    function errors(core: any) {
+        return getDiagnosticsByType(core).errors.map(
+            (e) => `${e.code}: ${e.message}`,
+        );
+    }
+
+    async function textOf(
+        core: any,
+        resolvePathToNodeIdx: (name: string) => Promise<number>,
+        name: string,
+    ) {
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        return stateVariables[await resolvePathToNodeIdx(name)].stateValues
+            .text;
+    }
+
+    it("a field is reached by the name of the response's input, and the submitted one is a snapshot", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<answer name="a">
+  <mathInput name="mi"/><textInput name="ti"/>
+  <award><when>$mi = x and $ti = hi</when></award>
+</answer>
+<p name="cm">$a.currentResponses.mi</p>
+<p name="ct">$a.currentResponses.ti</p>
+<p name="sm">$a.submittedResponses.mi</p>
+<p name="st"><text extend="$a.submittedResponses.ti"/></p>
+`,
+        });
+        expect(errors(core)).eqls([]);
+        await updateMathInputValue({
+            latex: "x",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await updateTextInputValue({
+            text: "hi",
+            componentIdx: await resolvePathToNodeIdx("ti"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "cm")).eq("x");
+        expect(await textOf(core, resolvePathToNodeIdx, "ct")).eq("hi");
+        expect(await textOf(core, resolvePathToNodeIdx, "sm")).eq("＿");
+
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "y",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "cm")).eq("y");
+        expect(await textOf(core, resolvePathToNodeIdx, "sm")).eq("x");
+        expect(await textOf(core, resolvePathToNodeIdx, "st")).eq("hi");
+    });
+
+    it("a name two responses share is reached by its path, and alone is ambiguous", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<section name="sec1"><mathInput name="m"/></section>
+<section name="sec2"><mathInput name="m"/></section>
+<answer name="a"><award><when>$sec1.m = 1 and $sec2.m = 2</when></award></answer>
+<p name="p1">$a.currentResponses.sec1.m</p>
+<p name="p2">$a.submittedResponses.sec2.m</p>
+<p name="p3">$a.currentResponses.m</p>
+<p name="p4">$a.currentResponses.nothing</p>
+`,
+        });
+        expect(errors(core)).eqls([
+            "doenet-e0101: `$a.currentResponses.m` names nothing: more than one component is named `m`, so `m` doesn't say which response it is. Write the path that reaches the one you mean, such as `$a.currentResponses.sec1.m`.",
+            "doenet-e0101: `$a.currentResponses.nothing` names nothing: nothing named `nothing` is reached from the answer. A field of `currentResponses` is the name of an input, or of another component, whose value the answer records.",
+        ]);
+        await updateMathInputValue({
+            latex: "1",
+            componentIdx: await resolvePathToNodeIdx("sec1.m"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "2",
+            componentIdx: await resolvePathToNodeIdx("sec2.m"),
+            core,
+        });
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("1");
+        expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("2");
+    });
+
+    it("a component that is not one of the answer's responses is no field", async () => {
+        const { core } = await createTestCore({
+            doenetML: `
+<mathInput name="other"/>
+<answer name="a"><mathInput name="mi"/><award><when>$mi = 1</when></award></answer>
+<p>$a.currentResponses.other</p>
+`,
+        });
+        expect(errors(core)).eqls([
+            "doenet-e0101: `$a.currentResponses.other` names nothing: `other` isn't one of the answer's responses. A field of `currentResponses` is the name of an input, or of another component, whose value the answer records.",
+        ]);
+    });
+
+    it("an input a repeat makes is reached through its iteration", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<answer name="a">
+  <repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat>
+  <considerAsResponses>$r[1].mi $r[2].mi</considerAsResponses>
+  <award><when>$r[1].mi = 1 and $r[2].mi = 2</when></award>
+</answer>
+<p name="p1">$a.currentResponses.r[1].mi</p>
+<p name="p2">$a.submittedResponses.r[2].mi</p>
+<p name="p3"><math extend="$a.currentResponses.r[2].mi"/></p>
+`,
+        });
+        expect(errors(core)).eqls([]);
+        await updateMathInputValue({
+            latex: "7",
+            componentIdx: await resolvePathToNodeIdx("r[2].mi"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("＿");
+        expect(await textOf(core, resolvePathToNodeIdx, "p3")).eq("7");
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("7");
+    });
+
+    it("a choiceInput selecting several is one field holding a list", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<answer name="a">
+  <choiceInput name="ci" selectMultiple>
+    <choice credit="1">x</choice><choice>y</choice><choice>z</choice>
+  </choiceInput>
+</answer>
+<p name="p1">$a.submittedResponses.ci</p>
+<p name="p2">$a.submittedResponses.ci[2]</p>
+<p name="p3">$a.submittedResponse</p>
+<p name="n">$a.numResponses</p>
+`,
+        });
+        expect(errors(core)).eqls([]);
+        await updateSelectedIndices({
+            componentIdx: await resolvePathToNodeIdx("ci"),
+            selectedIndices: [1, 3],
+            core,
+        });
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const answer =
+            stateVariables[await resolvePathToNodeIdx("a")].stateValues;
+        expect(answer.submittedResponses).eqls([["x", "z"]]);
+        expect(answer.numResponses).eq(1);
+        expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("x, z");
+        expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("z");
+        expect(await textOf(core, resolvePathToNodeIdx, "p3")).eq("x, z");
+        expect(await textOf(core, resolvePathToNodeIdx, "n")).eq("1");
+    });
+
+    it("a mathInput list is one field holding a list of maths, also through considerAsResponses", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<answer name="a">
+  <mathInput name="mi" list/>
+  <award><when>$mi = <list>1 2</list></when></award>
+</answer>
+<mathInput name="mi2" list/>
+<answer name="b">
+  <considerAsResponses>$mi2</considerAsResponses>
+  <award><when>$mi2 = <list>1 2</list></when></award>
+</answer>
+<p name="p1">$a.submittedResponses.mi</p>
+<p name="p2">$a.submittedResponse</p>
+<p name="p3">$b.currentResponses.mi2</p>
+`,
+        });
+        expect(errors(core)).eqls([]);
+        await updateMathInputValue({
+            latex: "1,2",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "3,4",
+            componentIdx: await resolvePathToNodeIdx("mi2"),
+            core,
+        });
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const responsesOf = async (name: string, variable: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues[
+                variable
+            ].map((response: any) => response.map((entry: any) => entry.tree));
+        expect(await responsesOf("a", "submittedResponses")).eqls([[1, 2]]);
+        expect(await responsesOf("b", "currentResponses")).eqls([[3, 4]]);
+        expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("1, 2");
+        expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("1, 2");
+        expect(await textOf(core, resolvePathToNodeIdx, "p3")).eq("3, 4");
+        // a `<list type="math">` (D81 item 3)
+        const p1 =
+            stateVariables[await resolvePathToNodeIdx("p1")].activeChildren;
+        expect(
+            p1.map(
+                (child: any) =>
+                    stateVariables[child.componentIdx]?.componentType,
+            ),
+        ).eqls(["mathList"]);
+        expect(
+            (core as any).core._components[await resolvePathToNodeIdx("a")]
+                .doenetAttributes.propertyTypes.submittedResponses,
+        ).eq("mathList");
+    });
+
+    it("an index right after the record is an error at load", async () => {
+        const { core } = await createTestCore({
+            doenetML: `
+<answer name="a">
+  <mathInput name="mi"/><textInput name="ti"/>
+  <award><when>$mi = x and $ti = hi</when></award>
+</answer>
+<p>$a.currentResponses[2]</p>
+<p><math extend="$a.submittedResponses[1]"/></p>
+`,
+        });
+        expect(errors(core)).eqls([
+            "doenet-w0188: `$a.currentResponses[2]` names nothing: an `<answer>`'s responses are a record, reached by name, and an index never selects one of them. To refer to a response, write the name of its input after a `.`, such as `$a.currentResponses.ti`.",
+            "doenet-w0188: `$a.submittedResponses[1]` names nothing: an `<answer>`'s responses are a record, reached by name, and an index never selects one of them. To refer to a response, write the name of its input after a `.`, such as `$a.submittedResponses.mi`.",
+        ]);
+    });
+
+    it("the singular names the one response, is an error with several, and positional names are retired", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<answer name="one"><mathInput name="m1"/><award><when>$m1 = 1</when></award></answer>
+<answer name="two">
+  <mathInput name="mi"/><mathInput name="mj"/>
+  <award><when>$mi = 1 and $mj = 2</when></award>
+</answer>
+<p name="p1">$one.currentResponse</p>
+<p name="p2">$one.currentResponses</p>
+<p>$two.submittedResponse</p>
+<p>$one.submittedResponse1</p>
+`,
+        });
+        expect(errors(core)).eqls([
+            "doenet-e0102: `$two.submittedResponse` names nothing: `submittedResponse` is the one response of an answer that has one, and this answer has several. Write the name of the response's input after `submittedResponses`, such as `$two.submittedResponses.mi`, and name the input if it has no name.",
+            "doenet-e0102: `$one.submittedResponse1` names nothing: an answer's responses are reached by name, not by position. Write the name of the response's input after `submittedResponses`, such as `$one.submittedResponses.m1`, and name the input if it has no name.",
+        ]);
+        await updateMathInputValue({
+            latex: "5",
+            componentIdx: await resolvePathToNodeIdx("m1"),
+            core,
+        });
+        // a record of one response stands for it (COLL-3)
+        expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("5");
+        expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("5");
+    });
+
+    it("responses of one type make a list", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<answer name="a">
+  <mathInput name="x"/><mathInput name="y"/>
+  <award><when>$x = 1 and $y = 2</when></award>
+</answer>
+<list name="l" extend="$a.submittedResponses"/>
+`,
+        });
+        expect(errors(core)).eqls([]);
+        for (const [name, latex] of [
+            ["x", "1"],
+            ["y", "2"],
+        ]) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const l = stateVariables[await resolvePathToNodeIdx("l")];
+        expect(l.componentType).eq("mathList");
+        expect(l.stateValues.maths.map((m: any) => m.tree)).eqls([1, 2]);
+    });
+
+    it("a submitted field is kept through a reload", async () => {
+        const doenetML = `
+<answer name="a">
+  <mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput>
+  <award><when>$mi = x</when></award>
+</answer>
+<p name="p1">$a.submittedResponses.mi</p>
+<p name="p2">$a.submittedResponses.ci</p>
+`;
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+        await updateMathInputValue({
+            latex: "x+1",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await updateSelectedIndices({
+            componentIdx: await resolvePathToNodeIdx("ci"),
+            selectedIndices: [1, 2],
+            core,
+        });
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "y",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await core.saveImmediately();
+
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("x + 1");
+        expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("p, q");
+        const answer = (core as any).core._components[
+            await resolvePathToNodeIdx("a")
+        ];
+        const fields = await answer.stateValues._submittedResponseFields;
+        expect(fields[0].tree).eqls(["+", "x", 1]);
+        expect(fields[1]).eqls(["p", "q"]);
+    });
+
+    it("the submitted event gives the path of each response's source", async () => {
+        const events: Record<string, any>[] = [];
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<section name="sec1"><mathInput name="m"/></section>
+<section name="sec2"><mathInput name="m"/></section>
+<answer name="a">
+  <mathInput name="mi"/>
+  <repeat name="r" for="1" valueName="v"><mathInput name="ri"/></repeat>
+  <considerAsResponses>$sec1.m $sec2.m $r[1].ri <math>1+1</math></considerAsResponses>
+  <award><when>$mi = 1</when></award>
+</answer>
+`,
+            sendEvent: (payload) => events.push(payload),
+        });
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        await core.core!.processQueue.runExclusive(async () => {});
+        const submitted = events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => JSON.parse(e.result));
+        expect(submitted.length).eq(1);
+        expect(submitted[0].response.length).eq(5);
+        expect(submitted[0].responseSources).eqls([
+            "mi",
+            "sec1.m",
+            "sec2.m",
+            "r[1].ri",
+            null,
+        ]);
+    });
+});

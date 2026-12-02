@@ -771,6 +771,9 @@ export async function createChildrenThenComponent({
             ...(refResolution.standIn
                 ? { standIn: refResolution.standIn }
                 : {}),
+            ...(refResolution.responseSlot
+                ? { responseSlot: refResolution.responseSlot }
+                : {}),
         };
     }
 

@@ -2744,10 +2744,11 @@ describe("Cascade tag tests @group4", async () => {
 
         await submitAnswer({ componentIdx: choiceAnsIdx, core });
 
+        // nothing chosen: one response, missing (D84, D52 decision 1)
         let stateVariables = await getStateVariables(core);
         expect(
             stateVariables[choiceAnsIdx].stateValues.submittedResponses,
-        ).eqls([]);
+        ).eqls(["\uff3f"]);
         expect(stateVariables[wIdx].stateValues.numCompleted).eq(0);
 
         await updateSelectedIndices({

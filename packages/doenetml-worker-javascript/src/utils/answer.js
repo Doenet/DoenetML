@@ -662,7 +662,9 @@ export function returnStandardAnswerStateVariableDefinition() {
                 // look for a dependency on a submitted response
                 if (
                     Object.keys(selfDependencies.stateValues).find(
-                        (x) => x.substring(0, 17) === "submittedResponse",
+                        (x) =>
+                            x.substring(0, 17) === "submittedResponse" ||
+                            x.startsWith("_submittedResponseField"),
                     )
                 ) {
                     diagnostics.push(
