@@ -631,6 +631,18 @@ impl<'a> PlanCtx<'_, 'a> {
         not_a_boolean(&self.p.rd.dast.macro_display(plan.node), kind)
     }
 
+    /// Reference `p` as an author wrote it (`$t`), or the element child it
+    /// stands for (`<text>`), for a message.
+    pub(crate) fn ref_shown(&self, p: RefId) -> String {
+        let plan = &self.p.ar.refs[p.index()];
+        let shown = display_of(self.p.rd.dast, plan);
+        if plan.node == NodeId::NONE {
+            shown
+        } else {
+            format!("${shown}")
+        }
+    }
+
     /// Why reference `p`, a boolean, is not a number, suggesting
     /// `convertBoolean` (D47).
     pub(crate) fn boolean_as_number(&self, p: RefId) -> String {
@@ -664,6 +676,19 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn warn(&mut self, code: &'static str, message: &str) -> Warned {
         let node = self.node();
         self.p.ar.warn(node, code, message)
+    }
+
+    /// [`Self::warn`], with the values that fill the coded message's
+    /// blanks, by name.
+    pub(crate) fn warn_with(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = self.node();
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_with(node, code, message, args)
     }
 
     /// Says the math text planned from here on binds `names` (a

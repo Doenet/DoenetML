@@ -5,6 +5,8 @@ Amended by ADR 0046: a reference that names nothing is a warning and the
 missing value, not an error on its element.
 Amended 2026-11-23: a cycle boxes the component it names, and the
 document loads (see the amendment at the end).
+Amended by ADR 0096: the parser's error nodes are lint findings, each of
+its own severity, an error standing as an `_error`.
 
 Every diagnostic the core reports about a document (an error, a warning,
 an info, an accessibility finding) is computed by one pure function of the
