@@ -116,6 +116,35 @@ impl Engine {
         Ok(self.push(e))
     }
 
+    /// The number `text` is, read as math reads text (D66 decision 6:
+    /// `1/2` is 0.5, `pi` is π; `1e3` is the product `1·e·3`, no literal),
+    /// stored nowhere, so a tick may read a text this way as often as it
+    /// changes. The missing value for text that is no real number (an
+    /// infinity is one), blank text included (D69: a number from a text that is no number is
+    /// missing).
+    pub fn number_of_text(&mut self, text: &str) -> f64 {
+        let text = text.trim();
+        // Plain decimals, the common case, without the parser.
+        if !text.is_empty()
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'+'))
+            && let Ok(v) = text.parse::<f64>()
+        {
+            return v;
+        }
+        let x = match self.convert_text(text) {
+            Ok(Expr::Blank) | Err(_) => f64::NAN,
+            Ok(e) if has_blank(&e) => f64::NAN,
+            Ok(e) => real(me::evaluate_to_constant(&e)),
+        };
+        if x.is_nan() {
+            crate::program::MISSING
+        } else {
+            x
+        }
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
@@ -315,46 +344,83 @@ impl Engine {
     /// for, a transposed one while one row is; anything else becomes a
     /// matrix, as the current core's matrix input resizes a bound value.
     pub fn resize_matrix(&mut self, h: Handle, rows: u32, cols: u32) -> Handle {
+        self.resize_matrix_from(h, rows, cols, None)
+    }
+
+    /// `h` made `rows` by `cols` as [`Engine::resize_matrix`] makes it, an
+    /// entry the resize adds taken from `memory` at its row and column
+    /// where it has one (a bound matrix input's largest grid, ADR 0094),
+    /// else blank.
+    pub fn resize_matrix_from(
+        &mut self,
+        h: Handle,
+        rows: u32,
+        cols: u32,
+        memory: Option<Handle>,
+    ) -> Handle {
         let e = self.exprs[h.index()].clone();
-        let resized = |xs: Vec<Expr>, n: u32| -> Vec<Expr> {
+        let memory = memory.map(|m| self.exprs[m.index()].clone());
+        let fill = |r: u32, c: u32| {
+            memory
+                .as_ref()
+                .and_then(|m| grid_entry(m, r, c))
+                .unwrap_or(Expr::Blank)
+        };
+        let resized = |xs: Vec<Expr>, n: u32, at: &dyn Fn(u32) -> Expr| -> Vec<Expr> {
             let mut xs = xs;
-            xs.resize(n as usize, Expr::Blank);
+            let have = xs.len() as u32;
+            xs.truncate(n as usize);
+            xs.extend((have..n).map(at));
             xs
         };
         let out = match e {
             Expr::Seq(kind, xs) if is_vector(kind) && cols == 1 => {
-                Expr::Seq(kind, resized(xs, rows))
+                Expr::Seq(kind, resized(xs, rows, &|r| fill(r, 0)))
             }
             Expr::Pow(base, t) if is_transpose(&base, &t) && rows == 1 => match *base {
-                Expr::Seq(kind, xs) => Expr::Pow(Box::new(Expr::Seq(kind, resized(xs, cols))), t),
+                Expr::Seq(kind, xs) => Expr::Pow(
+                    Box::new(Expr::Seq(kind, resized(xs, cols, &|c| fill(0, c)))),
+                    t,
+                ),
                 _ => unreachable!("a transpose of a vector"),
             },
             Expr::Prime(base)
                 if rows == 1 && matches!(&*base, Expr::Seq(k, _) if is_vector(*k)) =>
             {
                 match *base {
-                    Expr::Seq(kind, xs) => {
-                        Expr::Prime(Box::new(Expr::Seq(kind, resized(xs, cols))))
-                    }
+                    Expr::Seq(kind, xs) => Expr::Prime(Box::new(Expr::Seq(
+                        kind,
+                        resized(xs, cols, &|c| fill(0, c)),
+                    ))),
                     _ => unreachable!("a transpose of a vector"),
                 }
             }
             e => {
                 let old = e.clone();
                 let m = me::Mat::generate(rows, cols, |r, c| {
-                    match grid_of(&old) {
-                        Grid::Matrix(m) => m.get(r, c).cloned(),
-                        Grid::Column(xs) if c == 0 => xs.get(r as usize).cloned(),
-                        Grid::Row(xs) if r == 0 => xs.get(c as usize).cloned(),
-                        Grid::One(x) if r == 0 && c == 0 => Some(x.clone()),
-                        _ => None,
-                    }
-                    .unwrap_or(Expr::Blank)
+                    grid_entry(&old, r, c).unwrap_or_else(|| fill(r, c))
                 });
                 Expr::Matrix(m)
             }
         };
         self.push(out)
+    }
+
+    /// The largest grid a bound matrix input has had (ADR 0094): `h`
+    /// read as a grid ([`Engine::matrix_size`]) over `memory`, the grid
+    /// before, as large as both, each entry `h`'s where it has one, else
+    /// `memory`'s, else blank.
+    pub fn remember_grid(&mut self, memory: Option<Handle>, h: Handle) -> Handle {
+        let (r1, c1) = self.matrix_size(h);
+        let (r0, c0) = memory.map_or((0, 0), |m| self.matrix_size(m));
+        let now = self.exprs[h.index()].clone();
+        let before = memory.map(|m| self.exprs[m.index()].clone());
+        let m = me::Mat::generate(r0.max(r1), c0.max(c1), |r, c| {
+            grid_entry(&now, r, c)
+                .or_else(|| before.as_ref().and_then(|b| grid_entry(b, r, c)))
+                .unwrap_or(Expr::Blank)
+        });
+        self.push(Expr::Matrix(m))
     }
 
     /// The cell each entry of a matrix's template is, by row, when the
@@ -464,12 +530,11 @@ impl Engine {
     /// scalar's first entry is `d` itself. None for an index that names
     /// no entry. A matrix's row `k` takes `d`'s entries, as many as its
     /// columns (one alone for one column); a transposed vector's one row
-    /// takes them all, still transposed (ADR 0060).
+    /// takes them all, still transposed (ADR 0060). The blank expression
+    /// is a scalar: a blank entry of a vector a bound matrix input grew
+    /// takes what is typed into its box.
     pub fn with_entry(&mut self, h: Handle, k: f64, d: Handle) -> Option<Handle> {
         let e = &self.exprs[h.index()];
-        if matches!(e, Expr::Blank) {
-            return None;
-        }
         let dx = &self.exprs[d.index()];
         let d_entries = || match Self::entries_of(dx) {
             Some(xs) => xs.to_vec(),
@@ -740,6 +805,67 @@ impl Engine {
     /// The blank expression, `＿`.
     pub fn blank(&mut self) -> Handle {
         self.push(Expr::Blank)
+    }
+
+    /// The numerator and the denominator of `h` as a fraction input's
+    /// boxes show them, as the current core splits a value: a quotient's
+    /// two operands, a negated quotient's with the sign in the numerator,
+    /// the blank in both for the blank, anything else over 1.
+    fn fraction_parts(&self, h: Handle) -> (Expr, Expr) {
+        match &self.exprs[h.index()] {
+            Expr::Div(a, b) => ((**a).clone(), (**b).clone()),
+            Expr::Neg(x) if matches!(&**x, Expr::Div(..)) => {
+                let Expr::Div(a, b) = &**x else {
+                    unreachable!("matched above")
+                };
+                (Expr::Neg(a.clone()), (**b).clone())
+            }
+            Expr::Blank => (Expr::Blank, Expr::Blank),
+            e => (e.clone(), number(1.0)),
+        }
+    }
+
+    /// The fraction of a numerator and a denominator: their quotient, the
+    /// blank when both are blank.
+    fn fraction_of(&mut self, num: Expr, den: Expr) -> Handle {
+        if matches!((&num, &den), (Expr::Blank, Expr::Blank)) {
+            return self.blank();
+        }
+        self.push(Expr::Div(Box::new(num), Box::new(den)))
+    }
+
+    /// The numerator (or, with `den`, the denominator) of `h`, as a
+    /// fraction input's box shows it ([`Self::fraction_parts`]).
+    pub fn fraction_part(&mut self, h: Handle, den: bool) -> Handle {
+        let (n, d) = self.fraction_parts(h);
+        self.push(if den { d } else { n })
+    }
+
+    /// `h` with its numerator (or, with `den`, its denominator) replaced
+    /// by `d`: the fraction a fraction input bound to `h` writes when a
+    /// student types into that box.
+    pub fn with_fraction_part(&mut self, h: Handle, den: bool, d: Handle) -> Handle {
+        let (n, m) = self.fraction_parts(h);
+        let d = self.exprs[d.index()].clone();
+        if den {
+            self.fraction_of(n, d)
+        } else {
+            self.fraction_of(d, m)
+        }
+    }
+
+    /// `h` as a fraction input's fraction: its numerator over its
+    /// denominator ([`Self::fraction_parts`]), the blank when both are
+    /// blank (`＿/＿` too), as the current core's.
+    pub fn as_fraction(&mut self, h: Handle) -> Handle {
+        if matches!(&self.exprs[h.index()], Expr::Div(..)) {
+            let (n, d) = self.fraction_parts(h);
+            if !matches!((&n, &d), (Expr::Blank, Expr::Blank)) {
+                return h;
+            }
+        }
+        let (n, d) = self.fraction_parts(h);
+        self.fraction_of(n, d)
     }
 
     /// Whether `h` is or holds the blank expression.
@@ -1163,6 +1289,18 @@ fn grid_of(e: &Expr) -> Grid<'_> {
             _ => Grid::One(e),
         },
         _ => Grid::One(e),
+    }
+}
+
+/// Entry (`r`, `c`), from 0, of `e` read as a grid ([`grid_of`]); none
+/// past its size.
+fn grid_entry(e: &Expr, r: u32, c: u32) -> Option<Expr> {
+    match grid_of(e) {
+        Grid::Matrix(m) => m.get(r, c).cloned(),
+        Grid::Column(xs) if c == 0 => xs.get(r as usize).cloned(),
+        Grid::Row(xs) if r == 0 => xs.get(c as usize).cloned(),
+        Grid::One(x) if r == 0 && c == 0 => Some(x.clone()),
+        _ => None,
     }
 }
 

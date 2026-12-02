@@ -223,6 +223,23 @@ impl<'c> Stamp<'c> {
         if let (Expr::Cell(_), Post::None, [true]) = (self.c.plans.arena.get(id), post, &math[..]) {
             return Def::Alias(leaves[0]);
         }
+        // One reference to a value of several cells alone, read as the
+        // tuple of them (a math input bound to a point, ADR 0089): the
+        // tuple of its cells, whose inverse writes each (ADR 0064 §1), as
+        // a build makes it.
+        if let (
+            Expr::Cell(_),
+            Post::None,
+            [Some((crate::compile::ir::expr::LeafShape::Tuple { .. }, n))],
+        ) = (self.c.plans.arena.get(id), post, &shaped[..])
+            && let Ok(n) = u8::try_from(*n)
+            && usize::from(n) == leaves.len()
+        {
+            return Def::Op(
+                GraphOp::Spec(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 })),
+                leaves,
+            );
+        }
         if leaves.len() > crate::limits::MAX_REFERENCES {
             self.fail(Error::BadMath {
                 text: self.sym_text(id),

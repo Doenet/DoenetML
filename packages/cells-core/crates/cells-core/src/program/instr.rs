@@ -243,10 +243,24 @@ pub enum SymKind {
     /// How many rows (or, with `cols`, columns) input 0 has, read as a
     /// matrix input reads a value: a matrix's, a tuple's or vector's as a
     /// column, a transposed one's as a row, else 1 by 1. Its inverse
-    /// writes input 0 resized ([`Engine::resize_matrix`](crate::sym::Engine::resize_matrix)).
+    /// writes input 0 resized ([`Engine::resize_matrix`](crate::sym::Engine::resize_matrix));
+    /// with `remembers`, input 1 is the largest grid the value has had
+    /// (a bound matrix input's, ADR 0094): an entry the resize adds is
+    /// its entry there, and the inverse writes it too, the value merged
+    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)).
     MatrixSize {
         /// Columns rather than rows.
         cols: bool,
+        /// Input 1 is the largest grid, which a resize fills from.
+        remembers: bool,
+    },
+    /// The numerator (or, with `den`, the denominator) of the value input
+    /// 0 holds, as a bound `<fractionInput>`'s box shows it
+    /// ([`Engine::fraction_part`](crate::sym::Engine::fraction_part)).
+    /// Its inverse writes input 0 with that part replaced.
+    FractionPart {
+        /// The denominator rather than the numerator.
+        den: bool,
     },
     // A list over a math value (ADR 0063).
     /// Entry `k` (input 1) of the value input 0 holds, read as a list's
@@ -273,6 +287,13 @@ pub enum SymKind {
     /// data only when it reads as a number (ADR 0067). Reads the strings
     /// and makes none.
     TextNumber,
+    /// The number the text of input 0 (a string id) is, read as math reads
+    /// text (D66 decision 6: `1/2` is 0.5, `pi` is π, no JavaScript
+    /// literals such as `1e3` or `Infinity`), else the missing value: a
+    /// `<number>` of a text, a number list's text entry (REF-5, ADR 0064
+    /// §3; D69: a text that is no number is missing). Reads the strings and
+    /// makes none.
+    TextAsNumber,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -445,6 +466,10 @@ pub enum Post {
         /// Simplified after.
         simplify: bool,
     },
+    /// Its numerator over its denominator, the blank when both are blank
+    /// ([`Engine::as_fraction`](crate::sym::Engine::as_fraction)): a
+    /// `<fractionInput>`'s fraction, as the current core's.
+    Fraction,
 }
 
 impl Post {
@@ -491,6 +516,7 @@ impl Post {
                 let h = engine.matrix(h, rows, cols);
                 if simplify { engine.simplify(h) } else { h }
             }
+            Post::Fraction => engine.as_fraction(h),
             Post::Reduce {
                 op,
                 population,
@@ -574,7 +600,10 @@ impl SymKind {
                 ..
             } => 1,
             SymKind::Entry | SymKind::ListItem => 1,
-            SymKind::MatrixSize { .. } => 1,
+            SymKind::MatrixSize {
+                remembers: true, ..
+            } => 0b11,
+            SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).
@@ -612,6 +641,7 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextEquals { .. }
                 | SymKind::TextNumber
+                | SymKind::TextAsNumber
                 | SymKind::Letters
                 | SymKind::LetterNumber
         )
@@ -671,6 +701,7 @@ impl SymKind {
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
+                | SymKind::FractionPart { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -815,9 +846,11 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
-            OpSpec::Sym(SymKind::MatrixSize { .. }) => 1,
+            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
+            OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
+            OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
@@ -1051,19 +1084,24 @@ mod arity {
             OpSpec::Sym(SymKind::MergeExtrema),
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
-            OpSpec::Sym(SymKind::MatrixSize { cols: true }),
+            OpSpec::Sym(SymKind::MatrixSize {
+                cols: true,
+                remembers: true,
+            }),
             OpSpec::Sym(SymKind::ListItem),
             OpSpec::Sym(SymKind::ListCount),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
             }),
             OpSpec::Sym(SymKind::TextNumber),
+            OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
+            OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
         ]);
         ops
@@ -1170,12 +1208,14 @@ mod arity {
                     SymKind::TallyDistinct { .. } => 52,
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
+                    SymKind::FractionPart { .. } => 55,
+                    SymKind::TextAsNumber => 56,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 83;
+    const N_TAGS: usize = 85;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

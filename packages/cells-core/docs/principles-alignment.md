@@ -156,8 +156,9 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 
 1. **Type the value ports (§2.1 to §2.5).** Done by ADR 0064's
    migration, without `PortType::Bool`, which ADR 0064 §4 still plans,
-   and a `<sort>` or `<shuffle>` of mixed types is `e0076` (COLL-4).
-   Left: a text parsed as a number (ADR 0064 §3), refused until then.
+   and a `<sort>` or `<shuffle>` of mixed types is `e0076` (COLL-4). A
+   number reads a text as the number it writes (ADR 0064 §3). Left: a
+   text inside math text and a math made from a text, still refused.
 2. **`$$f(…)` (S to refuse, M to honor).** Read the DAST `function` node.
    Until it is evaluated, refuse it with a location.
 3. **A literal index that names nothing (S; §2.11).** Report `$l[0]` and
