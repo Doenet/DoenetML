@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1 and 2 done, steps 3 and 4 begun (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1 and 2 done, steps 3 to 5 begun (2026-12-02). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -103,6 +103,16 @@ Each step leaves the suite passing.
 
 5. **Writes (D85):** a list target set as a whole; another count only
    where the entries are the list's own.
+   **Done** (2026-12-02), in part. `<updateValue target="$l">` reads
+   `newValue` as a list (its text split as a list's, or another list's
+   entries) and plans both as tuples (`list_tuple`), so the tuple's
+   inverse writes each entry, through what an entry reads, when the
+   counts agree, and nothing when they don't (the request is dropped).
+   `target="$l[2]"` was already one entry. Not yet: another count where
+   the entries are the list's own (a list's count is static in the core,
+   ADR 0041, so this needs a structural count), `doenet-w0223` at the
+   click, `<mathInput list>` (D85 item 5), and items 6 to 9.
+
 6. **An answer's responses as a record (D84)**, when the core has
    `currentResponses`.
 7. **The typed tags go** when `main` removes them.

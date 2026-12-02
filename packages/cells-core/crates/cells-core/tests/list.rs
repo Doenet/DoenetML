@@ -155,3 +155,36 @@ fn a_list_of_components_holds_them_as_items() {
             .contains(&"doenet-e0076".to_string())
     );
 }
+
+/// A list target is set as a whole (D85): `newValue` read as a list, each
+/// entry written through its own inverse when the counts agree (to what
+/// an entry reads, too), none when they don't; one entry is one target.
+#[test]
+fn an_update_value_sets_a_list_as_a_whole() {
+    let mut doc = load(
+        r#"<number name="a">1</number>
+           <p name="p"><list name="l" type="number">$a 2 3</list></p>
+           <p name="q"><list name="m">x, y</list></p>
+           <list name="src">u+1 v</list>
+           <updateValue name="u1" target="$l" newValue="4 5 6"/>
+           <updateValue name="u2" target="$l" newValue="7 8"/>
+           <updateValue name="u3" target="$m" newValue="$src"/>
+           <updateValue name="u4" target="$l[2]" newValue="9"/>"#,
+    )
+    .unwrap();
+    let press = |doc: &mut cells_core::Document, n: &str| {
+        let u = doc.resolve_path(n).unwrap();
+        doc.trigger(u)
+    };
+    press(&mut doc, "u1");
+    assert_eq!(text(&doc, "p"), "4, 5, 6");
+    assert_eq!(v(&doc, "a", "value"), 4.0);
+    // Another count: the entries come from elsewhere, so nothing changes.
+    assert!(!press(&mut doc, "u2").dropped.is_empty());
+    assert_eq!(text(&doc, "p"), "4, 5, 6");
+    press(&mut doc, "u3");
+    assert_eq!(text(&doc, "q"), "u + 1, v");
+    press(&mut doc, "u4");
+    assert_eq!(text(&doc, "p"), "4, 9, 6");
+    assert_eq!(reference::check(&doc), None);
+}

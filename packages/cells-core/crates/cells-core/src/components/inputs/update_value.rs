@@ -5,7 +5,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::document::ActionView;
 use crate::error::Result;
-use crate::program::Post;
+use crate::program::{Post, SymKind};
 use crate::tick::Request;
 
 component! {
@@ -60,6 +60,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
+    // A list target is set as a whole (D85).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(entries) = ctx.reference_entries(*p)
+    {
+        let target_expr = list_tuple(ctx, &mut wiring, &entries)?;
+        let new_value = list_new_value(ctx, &mut wiring, attrs.newValue)?;
+        wiring.set_planned(Planned {
+            target: Wire::absent(),
+            newValue: new_value,
+            triggerWhen: when,
+            hide: if pressed_otherwise {
+                Wire::constant(1.0)
+            } else {
+                Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0))
+            },
+            targetExpr: target_expr,
+        });
+        return Ok(wiring);
+    }
     // A target that may hold an expression: that expression, as a bound
     // math input's (its math cell itself, which a request writes). A
     // point, two cells, only as the tuple of them (ADR 0089), which a
@@ -103,6 +122,69 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         targetExpr: target_expr,
     });
     Ok(wiring)
+}
+
+/// A list's entries as one tuple (D85): a hidden port per entry and the
+/// tuple of them, whose inverse writes each entry a value of as many
+/// entries changes, and none for a value of another count, which the
+/// entries can't take (D85 item 3).
+fn list_tuple(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entries: &[ListEntry],
+) -> Result<Wire> {
+    let n = u8::try_from(entries.len()).map_err(|_| {
+        crate::error::Error::Unsupported("a list of more than 255 entries set as a whole".into())
+    })?;
+    let mut ports = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let source = match entry {
+            ListEntry::Ref(q) => Source::reference(*q),
+            other => {
+                let id = ctx.entry_math(other).ok_or_else(|| {
+                    crate::error::Error::Unsupported("an entry that is no value".into())
+                })?;
+                ctx.plan_expr(id)
+            }
+        };
+        ports.push(wiring.hidden(source));
+    }
+    Ok(Wire::computed(
+        OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }),
+        ports,
+    ))
+}
+
+/// A list target's `newValue`, read as a list (D85 item 1): another
+/// list's entries, or its text split as a list's is (`1 3`, `x + 1, y`),
+/// as one tuple.
+fn list_new_value(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    v: Option<ValueChildren>,
+) -> Result<Wire> {
+    let Some(v) = v else {
+        return Ok(Wire::absent());
+    };
+    let entries: Vec<ListEntry> = match &v.value {
+        ChildValue::Reference(p) => match ctx.reference_entries(*p) {
+            Some(entries) => entries,
+            None => vec![ListEntry::Ref(*p)],
+        },
+        ChildValue::Text { text, .. } => crate::components::values::list::split_pieces(text)
+            .into_iter()
+            .enumerate()
+            .map(|(k, piece)| ListEntry::Text(k as u32, piece))
+            .collect(),
+        ChildValue::Blank => return Ok(Wire::absent()),
+        ChildValue::Math => {
+            return Err(crate::error::Error::Unsupported(
+                "a list's new value of text and references: write the list it is and reference it"
+                    .into(),
+            ));
+        }
+    };
+    list_tuple(ctx, wiring, &entries)
 }
 
 /// Its `newValue`: a literal (`true` and `false` are 1 and 0), one

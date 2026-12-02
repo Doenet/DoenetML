@@ -150,7 +150,7 @@ pub(crate) fn hint(text: &str) -> Option<Hint> {
 
 /// `text` split as a list's text is: at the commas outside brackets where
 /// there is one, else at the white space outside them.
-fn split_pieces(text: &str) -> Vec<String> {
+pub(crate) fn split_pieces(text: &str) -> Vec<String> {
     let at_top = |sep: &dyn Fn(char) -> bool| {
         let (mut out, mut piece, mut depth) = (Vec::new(), String::new(), 0i32);
         let mut any = false;
