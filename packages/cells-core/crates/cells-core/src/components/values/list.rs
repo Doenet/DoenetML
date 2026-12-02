@@ -15,6 +15,9 @@ component! {
     tags: ["list"],
     flags: [copyable],
     settle: ListByEntry(settled),
+    // Whether a renderer shows the entries separated by commas, as every
+    // list it may settle as reads.
+    presentation { asList }
     attributes {
         // The entry type, a literal tag name (D63.4).
         r#type: Text,
@@ -40,6 +43,24 @@ const TYPES: [(&str, Option<ComponentType>); 7] = [
     ("vector", None),
     ("interval", Some(ComponentType::IntervalList)),
 ];
+
+/// The tags `<list>` replaced (D46 part 1, item 6), each with the
+/// `<list>` an author writes instead.
+const RETIRED: [(&str, &str); 7] = [
+    ("mathList", "<list>"),
+    ("tupleList", "<list>"),
+    ("numberList", "<list type=\"number\">"),
+    ("textList", "<list type=\"text\">"),
+    ("booleanList", "<list type=\"boolean\">"),
+    ("pointList", "<list type=\"point\">"),
+    ("intervalList", "<list type=\"interval\">"),
+];
+
+/// What an author writes for `tag`, a typed list's tag that `<list>`
+/// replaced.
+pub(crate) fn retired(tag: &str) -> Option<&'static str> {
+    RETIRED.iter().find(|(t, _)| *t == tag).map(|&(_, w)| w)
+}
 
 /// What a `<list>` settles as.
 #[derive(Debug, Clone, PartialEq, Eq)]

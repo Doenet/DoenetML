@@ -72,7 +72,7 @@ macro_rules! value_list {
             component! {
                 $(#[$doc])*
                 tags: [$tag $(, $alt)*],
-                flags: [copyable],
+                flags: [copyable, internal],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
                 // its one child (ADR 0073).

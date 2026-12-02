@@ -381,7 +381,13 @@ impl<'a> Outlining<'a> {
             Some(p) => p.child_type(tag),
             None => ComponentType::from_tag(tag),
         }
-        .ok_or_else(|| Error::UnsupportedTag(tag.to_string()))?;
+        .ok_or_else(|| match crate::components::values::list::retired(tag) {
+            Some(written) => Error::RetiredListTag {
+                tag: tag.to_string(),
+                written: written.to_string(),
+            },
+            None => Error::UnsupportedTag(tag.to_string()),
+        })?;
         // `<group rendered="c">` is a conditional content with one case.
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR

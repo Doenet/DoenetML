@@ -557,7 +557,7 @@ fn an_index_after_an_iteration_names_a_component_of_it_by_place() {
 #[test]
 fn a_repeat_over_a_repeat_with_a_body_is_refused() {
     let (code, m) = load_error(
-        r#"<mathList name="m">11 22 33 44</mathList>
+        r#"<list name="m">11 22 33 44</list>
         <repeatForSequence from="2" to="3" valueName="i" name="rounded"><round>$m[$i]</round></repeatForSequence>
         <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>"#,
     );

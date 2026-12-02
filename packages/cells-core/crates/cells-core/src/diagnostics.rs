@@ -134,7 +134,7 @@ impl Error {
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid
-            UnsupportedTag(_) => "doenet-e0002",
+            UnsupportedTag(_) | RetiredListTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
             DuplicateName(_) => "cells-duplicate-name",
             // reference-multiple-referents

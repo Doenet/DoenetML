@@ -50,7 +50,7 @@ fn a_piece_may_be_a_reference() {
 #[test]
 fn a_reference_to_a_list_is_its_entries() {
     let doc = load(
-        r#"<mathList name="ml">1 2</mathList>
+        r#"<list name="ml">1 2</list>
            <sequence name="s" from="5" to="6"/>
            <number name="n7">7</number>
            <p name="p"><repeat for="$ml $s $n7 x" valueName="n"><math>$n^2</math></repeat></p>

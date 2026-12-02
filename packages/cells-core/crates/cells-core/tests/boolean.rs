@@ -282,9 +282,8 @@ fn child_elements_are_unsupported_by_name() {
         assert_eq!(code, "cells-unsupported", "{msg}");
         msg
     };
-    let msg =
-        unsupported(r#"<boolean><mathList>1 2</mathList> = <mathList>1 2</mathList></boolean>"#);
-    assert!(msg.contains("<mathList>"), "{msg}");
+    let msg = unsupported(r#"<boolean><list>1 2</list> = <list>1 2</list></boolean>"#);
+    assert!(msg.contains("<list>"), "{msg}");
     let msg = unsupported(r#"<boolean><text>a</text> = a</boolean>"#);
     assert!(msg.contains("<text>"), "{msg}");
 }

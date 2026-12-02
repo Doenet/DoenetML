@@ -117,12 +117,13 @@ fn words_and_tuples_in_a_graph_get_a_hint() {
     assert!(codes(r#"<list name="l">(1,2) (3,4)</list>"#).is_empty());
 }
 
-/// A `<tupleList>` is a math list (D46 part 1, item 11).
+/// A list of tuples is a math list (D46 part 1, item 11), what a
+/// `<tupleList>` was.
 #[test]
-fn a_tuple_list_is_a_math_list() {
-    let doc = load(r#"<p name="p"><tupleList name="l">(1,2) (3,4)</tupleList></p>"#).unwrap();
+fn a_list_of_tuples_is_a_math_list() {
+    let doc = load(r#"<p name="p"><list name="l">(1,2) (3,4)</list></p>"#).unwrap();
     assert_eq!(
-        ty(r#"<tupleList name="l">(1,2)</tupleList>"#),
+        ty(r#"<list name="l">(1,2)</list>"#),
         ComponentType::MathList
     );
     assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
@@ -187,4 +188,24 @@ fn an_update_value_sets_a_list_as_a_whole() {
     press(&mut doc, "u4");
     assert_eq!(text(&doc, "p"), "4, 9, 6");
     assert_eq!(reference::check(&doc), None);
+}
+
+/// The typed lists' tags are gone (D46 part 1, item 6): each is
+/// `doenet-e0002`, naming the `<list>` to write instead.
+#[test]
+fn a_typed_lists_tag_names_the_list_to_write() {
+    for (tag, written) in [
+        ("mathList", "<list>"),
+        ("numberList", r#"<list type="number">"#),
+        ("pointList", r#"<list type="point">"#),
+        ("tupleList", "<list>"),
+    ] {
+        let doc = load(&format!("<{tag}>1 2</{tag}>")).unwrap();
+        let d = doc
+            .diagnostics()
+            .iter()
+            .find(|d| d.code == "doenet-e0002")
+            .unwrap_or_else(|| panic!("{tag}: {:?}", doc.diagnostics()));
+        assert!(d.message.contains(written), "{tag}: {}", d.message);
+    }
 }

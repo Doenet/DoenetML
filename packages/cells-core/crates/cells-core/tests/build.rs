@@ -356,7 +356,7 @@ fn a_copys_own_hide_wins_over_the_inherited_one() {
 #[test]
 fn a_point_list_with_nothing_has_no_points() {
     // A list of its own points (ADR 0041), none given.
-    let doc = load_ok(r#"<graph><pointList name="ps"/></graph>"#);
+    let doc = load_ok(r#"<graph><list type="point" name="ps"/></graph>"#);
     assert_eq!(doc.value("ps", "numPoints"), Some(0.0));
 }
 

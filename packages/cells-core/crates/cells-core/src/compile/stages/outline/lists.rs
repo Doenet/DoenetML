@@ -43,6 +43,12 @@ impl Outlining<'_> {
             match results[k].take().expect("each list settled") {
                 Ok(s) => {
                     self.list_hint(t, e);
+                    // A list that reads as one reference is over a value or
+                    // not by what it names, as the typed list it settled as
+                    // (ADR 0063).
+                    if self.may_be_over_value(node, s.ty) {
+                        self.over_values.push((t, e));
+                    }
                     if let Some(written) = s.unknown_type {
                         let error = Error::ListTypeUnknown(written);
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));

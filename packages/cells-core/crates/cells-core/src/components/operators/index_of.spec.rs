@@ -56,7 +56,7 @@ spec! {
 
     // A text is a string id, which no number comparison orders.
     case "a text operand is refused" {
-        doenet r#"<textList name="tl">pear apple</textList>
+        doenet r#"<list type="text" name="tl">pear apple</list>
                   <argMin name="a">$tl</argMin>"#;
         diagnostics["cells-unsupported"]
     }

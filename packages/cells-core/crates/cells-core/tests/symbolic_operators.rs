@@ -247,14 +247,14 @@ fn the_input_signature_reads_an_operator_over_math() {
 #[test]
 fn scans_over_math_are_expressions_per_element() {
     let doc = load(
-        r#"<mathList name="ml">x y z</mathList>
+        r#"<list name="ml">x y z</list>
            <p name="sum"><cumulativeSum>$ml</cumulativeSum></p>
            <p name="prod"><cumulativeProduct>$ml</cumulativeProduct></p>
            <p name="lo"><cumulativeMin>$ml</cumulativeMin></p>
            <p name="hi"><cumulativeMax>$ml</cumulativeMax></p>
            <p name="diff"><differences>$ml</differences></p>
            <p name="nums"><cumulativeSum>30 45 12</cumulativeSum></p>
-           <mathList name="nl">10 20 30</mathList>
+           <list name="nl">10 20 30</list>
            <p name="numList"><cumulativeSum>$nl</cumulativeSum></p><p name="foldSum"><sum>$nl</sum></p>
            <p name="forced"><cumulativeSum forceSymbolic>1 2 3</cumulativeSum></p>
            <p name="numeric"><cumulativeSum forceNumeric>1 x 3</cumulativeSum></p>"#,

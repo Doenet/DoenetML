@@ -15,15 +15,15 @@ fn text(doc: &Document, name: &str) -> String {
 #[test]
 fn a_text_of_a_text_list_is_its_entries_joined() {
     let doc = load(
-        r#"<textList name="tl">apple banana</textList>
+        r#"<list type="text" name="tl">apple banana</list>
            <text name="t">$tl</text>
-           <numberList name="nl">1 2.5 3</numberList>
+           <list type="number" name="nl">1 2.5 3</list>
            <text name="n">$nl</text>
-           <booleanList name="bl">true false</booleanList>
+           <list type="boolean" name="bl">true false</list>
            <text name="b">$bl</text>
-           <mathList name="ml">x y+1</mathList>
+           <list name="ml">x y+1</list>
            <text name="m">$ml</text>
-           <textList name="one">pear</textList>
+           <list type="text" name="one">pear</list>
            <text name="o">$one</text>
            <p name="pt">Text: $tl.text</p>
            <p name="pn">$nl.text</p>"#,
@@ -44,7 +44,7 @@ fn a_joined_text_follows_its_entries() {
     let mut doc = load(
         r#"<textInput name="ti" prefill="kiwi"><label>t</label></textInput>
            <numberInput name="ni" value="2"><label>n</label></numberInput>
-           <textList name="tl">apple $ti</textList>
+           <list type="text" name="tl">apple $ti</list>
            <text name="t">$tl</text>
            <text name="n">$ni</text>"#,
     )
@@ -71,8 +71,8 @@ fn a_joined_text_follows_its_entries() {
 fn equal_joined_texts_compare_equal() {
     let mut doc = load(
         r#"<textInput name="ti" prefill="b"><label>t</label></textInput>
-           <textList name="l1">a $ti</textList>
-           <textList name="l2">a b</textList>
+           <list type="text" name="l1">a $ti</list>
+           <list type="text" name="l2">a b</list>
            <text name="t1">$l1</text>
            <text name="t2">$l2</text>
            <boolean name="same">$t1 = $t2</boolean>"#,
@@ -89,7 +89,7 @@ fn a_sort_of_texts_is_alphabetical() {
     let doc = load(
         r#"<p name="p"><sort>
              <text>banana</text> <text>apple</text>
-             <textList>grape cherry</textList> <text>passion fruit</text>
+             <list type="text">grape cherry</list> <text>passion fruit</text>
            </sort></p>
            <p name="bare"><sort>10 2 x</sort></p>
            <p name="typed"><sort type="text">orange apple above</sort></p>"#,
@@ -113,8 +113,8 @@ fn a_sort_of_texts_numbers_and_maths_is_a_type_mix() {
     let (code, message) = load_error(
         r#"<p name="p"><sort>
              <text>b</text> <number>3</number> <math>5</math>
-             <textList>1 z 15 orange</textList> <math>x</math> <number>222</number>
-             <mathList>8 u</mathList> <numberList>99 765</numberList>
+             <list type="text">1 z 15 orange</list> <math>x</math> <number>222</number>
+             <list>8 u</list> <list type="number">99 765</list>
            </sort></p>"#,
     );
     assert_eq!(code, "doenet-e0076");
@@ -126,7 +126,7 @@ fn a_sort_of_texts_numbers_and_maths_is_a_type_mix() {
     let doc = load(
         r#"<p name="p"><sort>
              <number>3</number> <math>5</math> <number>222</number>
-             <mathList>8 1/2</mathList> <numberList>99 765</numberList>
+             <list>8 1/2</list> <list type="number">99 765</list>
            </sort></p>"#,
     )
     .unwrap();
@@ -138,9 +138,9 @@ fn a_sort_of_texts_numbers_and_maths_is_a_type_mix() {
 fn a_sort_of_maths_compares_values_or_text() {
     let doc = load(
         r#"<p name="v"><sort><math>pi</math> <math>1</math> <number>-3</number>
-             <mathList>1/e sin(2)</mathList></sort></p>
+             <list>1/e sin(2)</list></sort></p>
            <p name="t"><sort type="math">z b a x</sort></p>
-           <p name="mixed"><sort><math>y</math> <mathList>2 a 1</mathList></sort></p>"#,
+           <p name="mixed"><sort><math>y</math> <list>2 a 1</list></sort></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "v"), "-3, 1/e, sin(2), 1, π");

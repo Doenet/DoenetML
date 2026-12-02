@@ -14,7 +14,7 @@ fn rigid_polygon_rotates_about_its_centroid_when_one_vertex_is_dragged() {
              <point name="p1">(3,7)</point><point name="p2">(-4,-1)</point><point name="p3">(8,2)</point><point name="p4">(-3,4)</point>
              <polygon vertices="$p1 $p2 $p3 $p4" name="pg" rigid/>
            </graph>
-           <graph name="g2"><polygon extend="$g1.pg" name="pg"/><pointList extend="$pg.vertices" name="vs"/></graph>
+           <graph name="g2"><polygon extend="$g1.pg" name="pg"/><list type="point" extend="$pg.vertices" name="vs"/></graph>
            <graph extend="$g2" name="g3"/>"#,
     )
     .unwrap();

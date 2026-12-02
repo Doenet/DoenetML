@@ -9,7 +9,7 @@ use common::*;
 
 #[test]
 fn line_through_two_points_and_its_point_list() {
-    let mut doc = load_unpruned(r#"<graph name="g"><point name="a">(1,2)</point><point name="b">(4,7)</point><line name="l" through="$a $b"/><pointList extend="$l.points" name="Ps"/></graph>"#).unwrap();
+    let mut doc = load_unpruned(r#"<graph name="g"><point name="a">(1,2)</point><point name="b">(4,7)</point><line name="l" through="$a $b"/><list type="point" extend="$l.points" name="Ps"/></graph>"#).unwrap();
     assert_close!(v(&doc, "l", "slope"), 5.0 / 3.0);
     assert_close!(v(&doc, "l", "yintercept"), 2.0 - 5.0 / 3.0);
     assert_close!(v(&doc, "l", "xintercept"), 1.0 - 2.0 * 3.0 / 5.0);

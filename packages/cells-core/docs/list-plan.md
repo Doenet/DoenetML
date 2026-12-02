@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1 and 2 done, steps 3 to 6 begun (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1, 2 and 7 done, steps 3 to 6 begun (2026-12-02). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -128,6 +128,18 @@ Each step leaves the suite passing.
    input), and the submitted event naming each source (item 6).
 
 7. **The typed tags go** when `main` removes them.
+   **Done** (2026-12-02, by the user's decision, ahead of `main`, which
+   still loads them at `bec101e`). The typed lists are internal types a
+   `<list>` settles as: their tags (`mathList`, `tupleList`,
+   `numberList`, `textList`, `booleanList`, `pointList`,
+   `intervalList`) are `doenet-e0002`, naming the `<list>` to write
+   (`list::retired`). A `<list>` takes `asList` itself, and one that
+   reads as one reference with `type` beside its name is still settled
+   over a value (ADR 0063). Every test, spec, golden document and fixture
+   was rewritten to `<list>` (a `<mathList>` holding a boolean, a text or
+   a number among its items now writes `type="math"`, since `<list>` types
+   itself by them, D46 part 1, item 2). The renderers still see the
+   typed lists' names (`mathList`, …), which the contracts key on.
 
 ## Earlier open items, against the principles
 

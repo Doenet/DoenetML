@@ -134,7 +134,7 @@ methods. Rules for planners:
   one reference or math text: a `<number>`'s, a `<text>`'s), `List` (a
   list's entries: pieces of text split at the spaces outside any bracket
   pair, each reference and each element child, a component of the
-  list, the entries of the sequence it names, a `<numberList>`'s; ADR
+  list, the entries of the sequence it names, a `<list type="number">`'s; ADR
   0041, read through `PlanCtx::list_entries`), or, the
   default, `Rendered` (built as components). Groups of element children
   follow the kind (`children: Math { constraints: [ConstrainTo,

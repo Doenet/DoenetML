@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn a_name_its_prop_and_an_entry() {
-        let src = r#"<point name="P">(1,2)</point><numberList name="l">1 2</numberList>
+        let src = r#"<point name="P">(1,2)</point><list type="number" name="l">1 2</list>
             <math name="m">x+1</math><boolean name="b">true</boolean>
             <p>$P $P.x $l $l[2] $m $b $P[1] $nothing</p>"#;
         assert_eq!(

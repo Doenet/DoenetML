@@ -88,7 +88,7 @@ fn a_written_literal_number_is_saved_and_restored() {
 fn a_number_reading_a_math_cell_evaluates_it() {
     let mut doc = load(
         r#"<mathInput name="mi" prefill="1, 2, 3"/>
-           <mathList name="ml">4 5 6</mathList>
+           <list name="ml">4 5 6</list>
            <function name="f">x^4-8x^2+8</function>
            <number name="n0">7</number>
            <number name="n1" extend="$mi[2]"/>
