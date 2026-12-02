@@ -114,3 +114,29 @@ fn a_deprecation_is_a_coded_warning_and_leaves_nothing_behind() {
     assert!(!warnings[0].args.is_empty());
     assert_eq!(boxes(&doc), 0);
 }
+
+#[test]
+fn a_blank_short_description_or_label_counts_for_nothing() {
+    let doc = load(
+        "<graph><shortDescription>   </shortDescription></graph>\n\
+         <graph><shortDescription>ok</shortDescription></graph>\n\
+         <mathInput><label><m>  </m></label></mathInput>\n\
+         <mathInput><label><m>x</m></label></mathInput>\n\
+         <mathInput labelIsName/>\n\
+         <mathInput name=\"named\" labelIsName/>\n\
+         <mathInput name=\"off\" labelIsName=\"false\"/>",
+    )
+    .unwrap();
+    let found = codes(&doc, DiagnosticKind::Accessibility);
+    assert_eq!(
+        found,
+        [
+            "doenet-a0001",
+            "doenet-a0003",
+            "doenet-a0003",
+            "doenet-a0003"
+        ],
+        "{:?}",
+        doc.diagnostics()
+    );
+}

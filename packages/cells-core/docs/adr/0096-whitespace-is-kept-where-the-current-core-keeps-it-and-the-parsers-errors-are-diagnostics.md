@@ -92,6 +92,15 @@ document loaded as if the markup were fine.
    parse is not one the author finished writing, and the current core
    hides it the same way.
 
+4. **A blank `<shortDescription>` or `<label>` counts for nothing in the
+   accessibility lint**, as the current core reads the text of the last
+   one, trimmed: a child holding only whitespace (or elements holding
+   only whitespace, `<label><m> </m></label>`) is no description. A
+   reference in one is not blank, whatever it names: lint cannot read
+   what it makes. `labelIsName` labels an input only with a name the
+   author wrote (the normalizer's own start with `_`), unless written
+   `false`.
+
 ## Consequences
 
 - The diagnostics tests that read the parser's errors and deprecations
