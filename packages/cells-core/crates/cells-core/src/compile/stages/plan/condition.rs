@@ -472,6 +472,30 @@ impl CondParser<'_> {
         self.kinds.iter().find(|k| k.p == p).copied()
     }
 
+    /// The node of a text reference in operand `a`, and whether it is the
+    /// operand alone, for one the typing tells but the text condition's
+    /// reading by name did not (`$a.response` of a text answer).
+    fn text_in(&self, a: &Operand) -> Option<(NodeId, bool)> {
+        let toks = &self.toks[a.span.clone()];
+        toks.iter().find_map(|tok| match tok {
+            Token::Cell(p) => self
+                .kind_of(*p)
+                .filter(|k| k.kind == ValueKind::Text)
+                .map(|k| (k.node, toks.len() == 1)),
+            _ => None,
+        })
+    }
+
+    /// A refusal of text `m` in a condition other than a text compared
+    /// with `=` or `!=`: a condition compares a text as a text, never as
+    /// the number or the expression it writes.
+    fn text_refused(&self, m: NodeId) -> Error {
+        Error::Unsupported(format!(
+            "a text value (${}) in a condition: a text value compares only as `$t = text`, `$t != text` or `$t = $u`",
+            self.dast.macro_display(m)
+        ))
+    }
+
     /// The node of the boolean reference operand `a` is alone, if it is one.
     fn boolean_ref(&self, a: &Operand) -> Option<NodeId> {
         match &self.toks[a.span.clone()] {
@@ -623,6 +647,9 @@ impl CondParser<'_> {
                 let message = boolean_as_number(&self.dast.macro_display(m));
                 return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
             }
+            if let Some((m, _)) = self.text_in(&a) {
+                return Err(self.text_refused(m));
+            }
             let a = self.number(cp, wiring, &a);
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
@@ -645,6 +672,20 @@ impl CondParser<'_> {
             let display = self.dast.macro_display(m);
             let message = boolean_as_number(&display);
             return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+        }
+        // A text compared alone is compared as a text, never as the number
+        // it writes (D58): ordered, it can never hold, a type mix; `=` and
+        // `!=` compare texts only where the text condition reads them.
+        if let Some((m, alone)) = self.text_in(&a).or_else(|| self.text_in(&b)) {
+            if alone && rel != "=" && rel != "!=" {
+                let message = format!(
+                    "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
+                    self.dast.macro_display(m)
+                );
+                cp.ar.warn(m, "cells-type-mix-order", &message);
+                return Ok(wiring.hidden(Source::constant(crate::program::MISSING)));
+            }
+            return Err(self.text_refused(m));
         }
         // A side that is one reference to a math written `unordered` makes
         // the comparison unordered.

@@ -170,12 +170,12 @@ const RESOLVE_FAILURES: &[Findings] = &[
         ],
     ),
     (
-        // A number reads a text as the number it writes; a math made
-        // from a text is not built yet.
-        "extend-text-as-math",
-        r#"<text name="t">a</text><math name="n" extend="$t"/>"#,
+        // A number or a math reads a text as what it writes; a text made
+        // from a number is not built yet.
+        "extend-number-as-text",
+        r#"<number name="n">3</number><text name="t" extend="$n"/>"#,
         &[
-            "cannot extend a <text> (extend=\"$t\") as a <math>: a <text> is not a <math>, and this core cannot make one of it yet",
+            "cannot extend a <number> (extend=\"$n\") as a <text>: a <number> is not a <text>, and this core cannot make one of it yet",
         ],
     ),
     (

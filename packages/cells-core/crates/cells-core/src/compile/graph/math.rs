@@ -62,10 +62,24 @@ impl<'c> Stamp<'c> {
         done
     }
 
-    /// The node a reference inside math names, and the reference's label:
-    /// one cell, and not text, else a failure (the missing value stands
-    /// in).
+    /// The node a reference inside math lowered to numbers names, and the
+    /// reference's label: one cell, else a failure (the missing value
+    /// stands in). A text is the number it writes, read in the tick
+    /// (`SymKind::TextAsNumber`; REF-5, ADR 0064 §3), as a build reads it:
+    /// the read carries the reference's label.
     fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
+        let (target, label) = self.one_ref(p, t);
+        if self.value_type(target) == PortType::Text {
+            let number = self.op(t, OpSpec::Sym(SymKind::TextAsNumber), vec![target]);
+            self.label(number, target, &label);
+            return (number, Label::new());
+        }
+        (target, label)
+    }
+
+    /// The node a reference inside math names, and the reference's label:
+    /// one cell, else a failure (the missing value stands in).
+    fn one_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
         let target = match nodes[..] {
             [one] => self.or_missing(one),
@@ -77,12 +91,6 @@ impl<'c> Stamp<'c> {
                 self.or_missing(None)
             }
         };
-        if self.value_type(target) == PortType::Text {
-            self.fail(Error::Unsupported(format!(
-                "a text value (${}) inside math",
-                self.c.ref_display(p)
-            )));
-        }
         (target, label)
     }
 
@@ -274,7 +282,7 @@ impl<'c> Stamp<'c> {
             let targets = match self.c.plans.leaf_shapes.get(&p) {
                 None => {
                     shaped.push(None);
-                    let (target, label) = self.math_ref(p, t);
+                    let (target, label) = self.one_ref(p, t);
                     vec![(target, label)]
                 }
                 Some(&shape) => {
@@ -306,6 +314,16 @@ impl<'c> Stamp<'c> {
                 }
             };
             for (target, label) in targets {
+                // A text is the expression it writes, parsed in the tick
+                // (REF-5, ADR 0064 §3), as a build binds it: the parse
+                // reads the text through the reference's label.
+                if self.value_type(target) == PortType::Text {
+                    let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![target]);
+                    self.label(parsed, target, &label);
+                    math.push(true);
+                    leaves.push(self.leaf(parsed, t, &[]));
+                    continue;
+                }
                 let (target, is_math) = match self.math_target(target) {
                     Some(m) => (m, true),
                     None => (target, false),

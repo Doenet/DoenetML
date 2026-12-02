@@ -145,6 +145,15 @@ impl Engine {
         }
     }
 
+    /// The expression `text` is, read as math reads text, stored once
+    /// (the engine keeps one handle per expression): a text inside math
+    /// (REF-5, ADR 0064 §3). Text that is no math is the blank expression,
+    /// shown as `＿`, as an unparsable `<mathInput>` is.
+    pub fn math_of_text(&mut self, text: &str) -> Handle {
+        let e = self.convert_text(text).unwrap_or(Expr::Blank);
+        self.push(e)
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
@@ -1193,8 +1202,10 @@ fn parser() -> TextToAst {
 /// functions, and no scientific notation, as DoenetML's
 /// `parseScientificNotation` is off by default (`2E+3` is `2·E + 3`).
 pub(crate) fn text_options() -> TextToAstOptions {
-    let mut opts = TextToAstOptions::default();
-    opts.parse_scientific_notation = false;
+    let mut opts = TextToAstOptions {
+        parse_scientific_notation: false,
+        ..Default::default()
+    };
     for f in DOENET_APPLIED {
         if !opts.applied_function_symbols.iter().any(|g| g == f) {
             opts.applied_function_symbols.push(f.to_string());

@@ -243,6 +243,19 @@ its own, one per principle code, so the switch is a rename
    (`<number>$t + 1</number>`) and a math made from a text, which need a
    text parsed as an expression. Test:
    `ref_5_a_number_reads_a_text_as_math_does`.
+   2026-12-02, §3's text parse for a math: a text inside symbolic math
+   (`<math>$t + 1</math>`), a `<math extend>` of a text or a
+   `<textInput>`, and a math list's text entry read it as the expression
+   it writes, the blank where it is no math (`SymKind::TextAsMath`, a
+   leaf the build and the template graph bind to the parse; the engine
+   keeps one handle per expression). The type pass makes math with a text
+   leaf symbolic (`math_leaf`); math lowered to numbers reads a text leaf
+   as the number it writes (`SymKind::TextAsNumber`), so
+   `<number>$t + 1</number>` is 4 for `3`. A condition still compares a
+   text only as a text (D58): a text the typing tells but the reading by
+   name misses, a text answer's response now among them (`ref_type`), is
+   the order type mix alone and refused elsewhere. Test:
+   `ref_5_a_math_reads_a_text_as_the_expression_it_writes`.
 5. Done (2026-11-30, ADR 0076 step 6): an answer's type comes from its
    input (D55): `<answer><textInput/>…</answer>` is a text answer
    (`answer_inputs_kind`).

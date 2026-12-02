@@ -469,14 +469,40 @@ fn ref_5_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(text(&doc, "ml"), "＿, 2");
     assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
     assert_eq!(warned(&doc, "cells-type-mix"), 6);
-    for src in [
-        r#"<text name="t">7</text><mathList name="l">$t 4</mathList>"#,
-        r#"<mathList name="l"><text>7</text> 4</mathList>"#,
-    ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
-        assert!(message.contains("a text value"), "{src}: {message}");
-    }
+}
+
+/// REF-5, ADR 0064 §3: a math reads a text as the expression it writes,
+/// in every form (inside math text, made from a text, a math list's
+/// entry), and as the text changes; a text that is no math is the blank.
+/// Math lowered to numbers reads it as the number it writes.
+#[test]
+fn ref_5_a_math_reads_a_text_as_the_expression_it_writes() {
+    let mut doc = load(
+        r#"<text name="t">x^2</text><text name="sum">2+3</text><text name="bad">)(</text>
+           <p name="inside"><math>$t + 1</math></p>
+           <math name="made" extend="$t"/><p name="shown">$made</p>
+           <math name="m5">$sum</math><number name="n5">$m5</number>
+           <p name="list"><mathList>$t <text>y</text> 1</mathList></p>
+           <p name="blank"><math>$bad + 1</math></p>
+           <number name="lowered">$sum + 1</number>
+           <textInput name="ti" prefill="a"/><p name="typed"><math>2$ti</math></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "inside"), "x² + 1");
+    assert_eq!(text(&doc, "shown"), "x²");
+    assert_eq!(v(&doc, "n5", "value"), 5.0);
+    assert_eq!(text(&doc, "list"), "x², y, 1");
+    assert_eq!(text(&doc, "blank"), "＿ + 1");
+    assert_eq!(v(&doc, "lowered", "value"), 6.0);
+    assert_eq!(text(&doc, "typed"), "2 a");
+    let id = doc.intern("b+c");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(text(&doc, "typed"), "2 (b + c)");
 }
 
 /// REF-5, D66 decision 6, D69: a number reads a text as the number it
