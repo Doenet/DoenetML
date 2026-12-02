@@ -19,7 +19,8 @@ vi.mock("hyperformula");
  *   with `extend`): a blank, naming the attribute, suggesting the fix that
  *   fits it;
  * - what a tag's sugar makes a math of (`<mathInput>1, 2</mathInput>`,
- *   `<function>`, `newValue` for a math target): a blank, naming the tag.
+ *   `<function>`, `newValue` for a math target): a blank, naming the tag
+ *   (and, for `newValue`, the attribute).
  *
  * Commas inside brackets are one value; `<m>`, texts and a `<mathInput
  * list>`'s own content and `prefill` keep theirs.
@@ -238,6 +239,9 @@ describe("A comma in an authored math @group3", async () => {
 <mathInput list name="two">$x, $y</mathInput>
 <mathInput list name="one" prefill="1"/>
 <mathInput list name="toList" bindValueTo="$one"/>
+<mathInput list name="labeled"><label>L</label>1</mathInput>
+<mathInput list name="one2" prefill="1"/>
+<mathInput list name="labeledToList"><label>L</label>$one2</mathInput>
 `);
         await type("mi", "1, 2");
         expect((await sv("m")).stateValues.value.tree).eq(1);
@@ -249,6 +253,9 @@ describe("A comma in an authored math @group3", async () => {
         // its own content takes any count
         await type("own", "1, 2, 3");
         expect((await sv("own")).stateValues.numItems).eq(3);
+        // a label is not content: its own content still
+        await type("labeled", "1, 2");
+        expect((await sv("labeled")).stateValues.numItems).eq(2);
         // bound to two maths, two items go to them
         await type("two", "3, 4");
         expect((await sv("x")).stateValues.value.tree).eq(3);
@@ -256,5 +263,7 @@ describe("A comma in an authored math @group3", async () => {
         // bound to a list input, it is that list, which takes any count
         await type("toList", "5, 6, 7");
         expect((await sv("one")).stateValues.numItems).eq(3);
+        await type("labeledToList", "8, 9");
+        expect((await sv("one2")).stateValues.numItems).eq(2);
     });
 });

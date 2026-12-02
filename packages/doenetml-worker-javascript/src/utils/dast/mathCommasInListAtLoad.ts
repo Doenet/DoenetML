@@ -177,8 +177,11 @@ function writtenContent(
  * interval, a set, a function's arguments, `\{…\}`, `\left(…\right)`) are
  * one value, and a reference among the text is opaque, as above.
  *
- * - a `<math>` written anywhere is made the error, in its place, as in a
- *   list, and the message suggests a `<list>` (`<list>1, 2</list>`);
+ * - a `<math>` written anywhere: the message suggests a `<list>`
+ *   (`<list>1, 2</list>`); it is made the error in its place, as in a list,
+ *   where its parent shows a child's error (a `<p>`, a section, the
+ *   document), and a blank elsewhere (an award, a `<graph>`, a `<setup>`),
+ *   so that parent isn't lost (DIAG-5, `showsChildError`);
  * - a math attribute (`prefill="1, 2"`, `x="1, 2"`) is made a blank (`＿`):
  *   an attribute's value can't be several, so the message names the
  *   attribute and suggests the fix that fits it (`<mathInput list>` for a
@@ -186,7 +189,8 @@ function writtenContent(
  * - a math the sugar of another tag makes from what is written in it
  *   (`<mathInput>1, 2</mathInput>`, `<function>x, y</function>`, `<updateValue
  *   newValue="1, 2">` with a math target, an award's text when the answer
- *   isn't a list) is made a blank, naming the tag written (`afterSugar`).
+ *   isn't a list) is made a blank, naming the tag written, or the attribute
+ *   it was written in (`newValue`) (`afterSugar`).
  *
  * Not judged: the math of a `<mathInput list>` (its content and `prefill`
  * are a list, D81 item 3), a math in a list of maths or numbers (above),

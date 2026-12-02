@@ -609,8 +609,8 @@ describe("list tag tests @group3", async () => {
     });
 
     // A math whose value is a list only when the document runs (an operator
-    // that computes one, a math input given `1, 2`) is one entry, for now
-    // (option D). A written `<math>` can't hold one (`doenet-e0098`).
+    // that computes one) is one entry, for now (option D). A written
+    // `<math>` can't hold one (`doenet-e0098`), nor can a plain `<mathInput>`.
     it("a math whose value is a list at run time is one entry", async () => {
         const { core, resolvePathToNodeIdx, textOf, diagnostics } = await load(`
     <convertSetToList name="m">{2, 3}</convertSetToList>

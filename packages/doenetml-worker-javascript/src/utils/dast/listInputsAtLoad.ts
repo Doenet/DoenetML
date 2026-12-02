@@ -28,6 +28,16 @@ export function convertListInputsAtLoad({
     /** The list inputs bound elsewhere (`bindValueTo`, or a reference). */
     const bound: SerializedComponent[] = [];
 
+    /**
+     * Whether `child` is a child of an input that isn't its content: its
+     * `<label>`, `<description>` or `<shortDescription>`.
+     */
+    function isNotContent(child: SerializedComponent) {
+        return ["label", "description", "shortDescription"].includes(
+            child.componentType,
+        );
+    }
+
     /** Whether `list` is written on `component` as true. */
     function listWritten(component: SerializedComponent) {
         const attribute: any = attributeOf(component, "list");
@@ -54,7 +64,8 @@ export function convertListInputsAtLoad({
         if (component.componentType !== "_copy") {
             component.componentType = LIST_INPUT;
             // its content is its own list when written as text alone, or
-            // nothing, and it isn't bound elsewhere: it takes any count;
+            // nothing (beside its label and descriptions), and it isn't
+            // bound elsewhere: it takes any count;
             // bound to a math (`bindValueTo="$m"`, `<mathInput list>$m
             // </mathInput>`), the math is one value (D81), and holds no
             // list written to it (`MathListInput`); bound to a list input,
@@ -62,7 +73,7 @@ export function convertListInputsAtLoad({
             if (
                 attributeOf(component, "bindValueTo") === undefined &&
                 (component.children ?? []).every(
-                    (child) => typeof child === "string",
+                    (child) => typeof child === "string" || isNotContent(child),
                 )
             ) {
                 component.doenetAttributes.ownContent = true;
@@ -165,8 +176,10 @@ export function convertListInputsAtLoad({
             attribute === undefined
                 ? (component.children ?? [])
                 : (attribute.children ?? attribute.component?.children ?? []);
-        const written = content.filter(
-            (child) => typeof child !== "string" || child.trim() !== "",
+        const written = content.filter((child) =>
+            typeof child === "string"
+                ? child.trim() !== ""
+                : !isNotContent(child as SerializedComponent),
         );
         const only: any = written.length === 1 ? written[0] : undefined;
         const ref: any =
