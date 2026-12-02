@@ -25,6 +25,7 @@ import type { ComponentInfoObjects } from "../componentInfoObjects";
 import { listSplittingOf } from "@doenet/parser/list-separation";
 import { codedDiagnostic, DiagnosticError } from "../diagnostics";
 import { convertToErrorComponent } from "./errors";
+import { literalText } from "./choiceErrorsAtLoad";
 import { allComponents } from "./copiedAwards";
 import { writtenComponentType } from "../listTypes";
 import { unwrapSource } from "./convertNormalizedDast";
@@ -128,7 +129,7 @@ function hasCommaOutsideBrackets(math: SerializedComponent) {
  * suggestion, or `undefined` when a child is neither text nor a reference.
  */
 function writtenContent(
-    math: SerializedComponent,
+    math: { children?: (SerializedComponent | string)[] },
     sources: readonly string[] | undefined,
 ) {
     let content = "";
@@ -333,6 +334,75 @@ export function mathCommasAtLoad({
                 });
             }
         }
+        if (!afterSugar && component.componentType === "_copy") {
+            judgeCopyAttributes(component);
+        }
+    }
+
+    /**
+     * A math attribute written on a tag made with `extend` or `copy`
+     * (`<math extend="$m" assumptions="x > 0, y > 0"/>`) is made when the
+     * reference is, so it is still the text written: judged here, as it
+     * would be on the tag written plainly.
+     */
+    function judgeCopyAttributes(copy: SerializedComponent) {
+        const created = literalText(
+            copy.attributes?._createComponentOfType as any,
+        );
+        const componentClass =
+            created === undefined
+                ? undefined
+                : componentInfoObjects.allComponentClasses[created];
+        if (!componentClass) {
+            return;
+        }
+        const attributesObj = componentClass.createAttributesObject();
+        const copyAttributesObj =
+            componentInfoObjects.allComponentClasses._copy.createAttributesObject();
+        for (const [name, attribute] of Object.entries(copy.attributes ?? {})) {
+            const attr: any = attribute;
+            if (
+                attr.type !== "unresolved" ||
+                Object.hasOwn(copyAttributesObj, name) ||
+                attributesObj[name]?.createComponentOfType !== "math" ||
+                (created === LIST_INPUT_TYPE && name === "prefill") ||
+                !commaOutsideBrackets(attr.children ?? [])
+            ) {
+                continue;
+            }
+            const items = writtenContent(attr, sources);
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "error",
+                    code: "doenet-e0098",
+                    args: {
+                        where: "attribute",
+                        component: tagOf({
+                            ...copy,
+                            componentType: created!,
+                        }),
+                        attribute: name,
+                        fix: fixOf(created!, name),
+                        hasItems: items === undefined ? "no" : "yes",
+                        items: items ?? "",
+                    } as any,
+                    position: attr.position ?? copy.position,
+                    sourceDoc: attr.sourceDoc ?? copy.sourceDoc,
+                }),
+            );
+            // the blank (an attribute written empty is an error of its
+            // own, `doenet-e0072`)
+            attr.children = ["\uff3f"];
+        }
+    }
+
+    /** The fix the message suggests for the math attribute `attribute`. */
+    function fixOf(componentType: string, attribute: string) {
+        return attribute === "prefill" && inherits(componentType, "mathInput")
+            ? "listInput"
+            : attribute === "assumptions"
+              ? "and"
+              : "brackets";
     }
 
     function judge(
@@ -355,13 +425,7 @@ export function mathCommasAtLoad({
                     where: "attribute",
                     component: tag,
                     attribute,
-                    fix:
-                        attribute === "prefill" &&
-                        inherits(hostComponent.componentType, "mathInput")
-                            ? "listInput"
-                            : attribute === "assumptions"
-                              ? "and"
-                              : "brackets",
+                    fix: fixOf(hostComponent.componentType, attribute),
                 },
             });
             return;
