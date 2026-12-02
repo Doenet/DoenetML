@@ -12,6 +12,7 @@ import {
     returnSimplifyExpandOnCompareWarning,
 } from "../utils/answer";
 import { answerContentType } from "../utils/answerContentType";
+import { hasCommaOutsideBrackets } from "../utils/dast/listsInMathAtLoad";
 
 export default class Award extends BaseComponent {
     static componentType = "award";
@@ -228,6 +229,15 @@ export default class Award extends BaseComponent {
             excludeFromSchema: true,
         };
 
+        // Set by `answerTypesAtLoad.ts`, not by authors, as `_answerType`
+        // is: the `<answer>` this award belongs to compares a list of maths
+        // (D81 item 4, Doenet/DoenetML#2710), so plain text with a comma
+        // outside brackets is a `<mathList>`.
+        attributes._listAnswer = {
+            createPrimitiveOfType: "boolean",
+            excludeFromSchema: true,
+        };
+
         attributes.splitSymbols = {
             createComponentOfType: "boolean",
             createStateVariable: "splitSymbols",
@@ -364,6 +374,21 @@ export default class Award extends BaseComponent {
                 } else {
                     type = "math";
                 }
+            }
+
+            // In an answer that compares a list of maths, content with a
+            // comma outside brackets (`<award>2, -5</award>`) is a list of
+            // maths, one entry between each comma (D81 items 2 and 4), not
+            // a math holding a list.
+            const listAnswer = (
+                componentAttributes._listAnswer ?? parentAttributes._listAnswer
+            )?.value;
+            if (
+                type === "math" &&
+                listAnswer &&
+                hasCommaOutsideBrackets(matchedChildren)
+            ) {
+                type = "mathList";
             }
 
             return {

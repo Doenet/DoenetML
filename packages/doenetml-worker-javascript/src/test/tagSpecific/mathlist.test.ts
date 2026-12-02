@@ -1525,16 +1525,28 @@ describe("MathList tag tests @group3", async () => {
     <mathList name="ml"><math>a</math> <math>b</math><math>c</math></mathList>
 
     <p>Math list as math: <math name="m">$ml</math></p>
+    <p>Math list in brackets: <math name="mb">($ml)</math></p>
     <p>Math list as text: <text name="t">$ml</text></p>
 
     `,
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
+        // a math is one value, so a list in it outside brackets is a type
+        // mismatch, a blank (D81 item 5); in brackets it is its items (D82)
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
-        ).eqls(["list", "a", "b", "c"]);
+        ).eq("＿");
+        expect(
+            core.core!.diagnostics.filter(
+                (diagnostic: any) => diagnostic.code === "doenet-w0203",
+            ).length,
+        ).eq(1);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mb")].stateValues.value
+                .tree,
+        ).eqls(["tuple", "a", "b", "c"]);
         expect(
             stateVariables[await resolvePathToNodeIdx("t")].stateValues.value,
         ).eq("a, b, c");
@@ -1634,7 +1646,7 @@ describe("MathList tag tests @group3", async () => {
 
     <p name="p"><mathList extend="$mp.excludeMatches" name="ml" /></p>
 
-    <mathInput name="mi">$mp.excludeMatches</mathInput>
+    <mathInput list name="mi">$mp.excludeMatches</mathInput>
 
     `,
         });

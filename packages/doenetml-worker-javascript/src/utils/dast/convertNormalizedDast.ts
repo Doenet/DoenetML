@@ -69,6 +69,11 @@ import {
 } from "./reorderedItemsAtLoad";
 import { checkActionTargetsAtLoad } from "./actionTargetsAtLoad";
 import { checkBooleanNumberMixAtLoad } from "./booleanNumberMixAtLoad";
+import { checkListsInMathAtLoad } from "./listsInMathAtLoad";
+import {
+    markWholeContentReferencesAtLoad,
+    convertListInputsAtLoad,
+} from "./listInputsAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
 import { renameMatrixRowsAndColumnsAtLoad } from "./matrixRowsAtLoad";
@@ -973,6 +978,14 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
+    // `list` on a `<mathInput>` is literal, decided now (TYPE-1): a
+    // `<mathInput list>` is made the input whose value is a list, before
+    // anything reads its type (after the inputs written where they aren't
+    // shown, whose error names the tag written).
+    convertListInputsAtLoad({
+        serializedComponents: expandedRoot,
+    });
+
     // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
     // it is made the typed list of that type, before anything reads it: the
     // sugar, which splits its text by its type, and the checks after it,
@@ -1345,6 +1358,21 @@ export async function normalizedDastToSerializedComponents(
     diagnostics.push(...booleanNumberMix.diagnostics);
     nComponents = booleanNumberMix.nComponents;
 
+    // A math is one value (D81), so a list in a `<math>` outside brackets
+    // (`<math>$l + 1</math>`, a bare `<math>$l</math>`) is a type mismatch:
+    // a warning at load and a blank in its place (D47, D81 item 5). After
+    // the boolean check, which leaves a list of booleans its blank, and
+    // before the list forms and value references, while each reference is
+    // still a `_copy`.
+    const listsInMath = checkListsInMathAtLoad({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+        sources: normalized_root.sources,
+        nComponents,
+    });
+    diagnostics.push(...listsInMath.diagnostics);
+    nComponents = listsInMath.nComponents;
+
     // After sugar, which splits the text of a `<sort>` or `<shuffle>` into
     // the values it reads, and before the value references, so that a
     // reference among the children of a list made here is one.
@@ -1403,6 +1431,15 @@ export async function normalizedDastToSerializedComponents(
         componentInfoObjects,
         nComponents,
     }).nComponents;
+
+    // A list whose whole content is one reference (`<list>$ml</list>`)
+    // passes a write as a whole to the list it gives (D85 amended). After
+    // the value references, so that the reference is still a `_copy`, a
+    // composite, only where it gives a list or a component of its own.
+    markWholeContentReferencesAtLoad({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+    });
 
     // After everything that reads an attribute component's written text, an
     // attribute that is only a literal becomes the literal.

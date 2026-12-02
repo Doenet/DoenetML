@@ -69,6 +69,22 @@ constrain-to-without-nearest-point = Cannot constrain to a `<{ $component }>` as
 
 constrain-to-interior-without-nearest-point = Cannot constrain to interior of a `<{ $component }>` as it doesn't have a nearestPoint state variable.
 
+# Angles of a `<constrainToAngles>` or `<attractToAngles>` ($componentType)
+# with no numerical value, which are dropped. $dropped is an "and" list of
+# them, each in backticks (DoenetML, so in English): as written for $reason
+# `text`, when they are pieces of the text the angles are written as, split
+# by commas, or by spaces when there is no comma (`3 pi / 4` is 3, `pi`,
+# `/` and 4); as their math value for $reason `value`, when they are values,
+# such as a referenced math `t`. `3pi/4`, `45deg` and `pi/4` are DoenetML and
+# stay as they are.
+angle-not-a-number = { $droppedCount ->
+        [one] { $dropped } is not a number, so the `<{ $componentType }>` ignores it.
+       *[other] { $dropped } are not numbers, so the `<{ $componentType }>` ignores them.
+    } { $reason ->
+        [text] Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.
+       *[value] An angle is a number of radians, such as `pi/4`, or an `<angle>`.
+    }
+
 ## `<choiceInput>`
 
 # Translators: `labelPosition` is an attribute name and stays in English.
@@ -1203,6 +1219,13 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   item of several components, as a `<group>` of several or an iteration of
 #   a `<repeat>` holding several, which no property or index after `$l[1]`
 #   reaches into). The argument is a blank.
+# - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
+#   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
+#   $source as written, `$l`) or a tag written there ($form `tag`, $source
+#   the tag, `<sequence>`). A math is one value (D81); in brackets a list is
+#   its items, and a function takes them as its arguments.
+# - `mathInputBoundToList`: a plain `<mathInput>` bound to a list, which
+#   holds one math; `<mathInput list>` holds a list.
 # The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
 # DoenetML, so they stay in English.
 boolean-number-mix = { $reason ->
@@ -1255,6 +1278,11 @@ boolean-number-mix = { $reason ->
                *[other] To use its { $property }, write `{ $source }.{ $property }`.
             }
         }
+        [listInMath] { $form ->
+            [tag] This `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write it in brackets, as a tuple, or give its items to a function; to use one item, write it outside the `<math>`, give it a name, and write that name followed by `[1]`.
+           *[other] `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `({ $source })`, or give them to a function, such as `$$f({ $source })`; to use one item, write `{ $source }[1]`.
+        }
+        [mathInputBoundToList] A `<mathInput>` holds one math, and `{ $source }` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{ $source }</mathInput>`.
         [functionGivenNotValues] { $itemType ->
             [several] `{ $source }` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name="P"`, and write `{ $source }[1].P`.
             [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
@@ -1411,6 +1439,13 @@ list-text-entry-holds-comma = The entry `{ $entry }` of { $component ->
         [none] this list
        *[other] this `<{ $component }>`
     } holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
+
+# An info (D81 item 3): a math is one value, so a `<mathInput>` refuses what
+# the reader entered when it is a list, items separated by a comma outside
+# brackets (`1, 2`), as invalid input. It is an info while that is what is
+# entered. `<mathInput list>` takes a list; `<mathInput>` and `list` are
+# DoenetML, which stays in English.
+math-input-entered-list = What was entered in this `<mathInput>` is a list, items separated by a comma outside brackets, and a `<mathInput>` takes one value, so it is refused. To take a list, write `<mathInput list>`; for one value made of several, such as a point, the reader writes it in brackets, `(1, 2)`.
 
 # An editor hint, not a run-time diagnostic: in a list separated by spaces
 # (`<mathList>`, `<textList>` and the other list tags), a reference written
@@ -2816,6 +2851,16 @@ award-content-type-mix =
     { $isReference ->
         [false] This `<{ $contentType }>` is compared with the answer's `<{ $input }>`, which gives a `{ $inputType }`, so it can never earn credit. Write it as a `{ $inputType }`, or use an input of its type.
        *[true] `{ $reference }` gives a `{ $type }`, which is compared with the answer's `<{ $input }>`, which gives a `{ $inputType }`, so it can never earn credit. Compare a `{ $inputType }`, or use an input that gives a `{ $type }`.
+    }
+
+# A list of maths in an award (D81 item 4), compared with the answer's
+# `<mathInput>`, which takes one value and refuses a list entered (D81 item
+# 3). $ownContent is `true` when the content is written directly in the
+# `<answer>` and `false` when it is in an `<award>`. Tags stay in English.
+award-list-compared-with-one-value =
+    { $ownContent ->
+        [true] The content of this `<answer>` is a list, which is compared with its `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`.
+       *[false] This `<award>` holds a list, which is compared with the answer's `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`.
     }
 
 # An answer with more than one input compares an award's content with none of

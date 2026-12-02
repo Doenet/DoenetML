@@ -3410,7 +3410,8 @@ Enter any letter:
             answerName: "userx",
             answers: [
                 { latex: "a", credit: 1 },
-                { latex: "c,d", credit: 0 },
+                // a list, which a plain `<mathInput>` refuses (D81 item 3)
+                { latex: "c,d", credit: 0, overrideResponse: "\uff3f" },
                 { latex: "q", credit: 1 },
                 { latex: "1", credit: 0 },
                 { latex: "R", credit: 1 },

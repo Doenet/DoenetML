@@ -611,9 +611,11 @@ describe("list tag tests @group3", async () => {
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
+        // a plain `<mathInput>` takes one value, so a list typed in it is
+        // refused (D81 item 3): the input is blank
         expect(await textOf("n")).eq("3");
-        expect(await textOf("p3")).eq("7, 8");
-        expect(await textOf("p")).eq("1, 2, 3, 7, 8");
+        expect(await textOf("p3")).eq("＿");
+        expect(await textOf("p")).eq("1, 2, 3, ＿");
     });
 
     // D46 part 1 item 12: every `<list>` takes `asList`. Its default is set

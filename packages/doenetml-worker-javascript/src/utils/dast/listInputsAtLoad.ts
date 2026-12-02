@@ -1,0 +1,227 @@
+/**
+ * `list` on a `<mathInput>` is a literal attribute, decided when the
+ * document loads (TYPE-1, D81 item 3, #2709 item 2): a `<mathInput list>`
+ * is made a `_mathListInput` (`MathListInput.js`), whose value is a list of
+ * maths, marked as written as `<mathInput>` (`doenetAttributes.writtenAs`),
+ * so messages name the tag the author wrote. `list="false"` is a plain
+ * `<mathInput>`. A reference in `list` is `doenet-e0090` when the attribute
+ * is read, as for any literal attribute, and the input is a plain one.
+ *
+ * A `<mathInput>` written with `extend` or `copy` of a list input is a list
+ * input too (REF-7, CPY-1), as is one written with `list` itself.
+ *
+ * Before anything reads what type an input's value is.
+ */
+import type { SerializedComponent } from "./types";
+import { attributeOf, literalText } from "./choiceErrorsAtLoad";
+import { unwrapSource } from "./convertNormalizedDast";
+
+export const LIST_INPUT = "_mathListInput";
+
+export function convertListInputsAtLoad({
+    serializedComponents,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+}) {
+    const byIdx = new Map<number, SerializedComponent>();
+    const copies: SerializedComponent[] = [];
+
+    /** Whether `list` is written on `component` as true. */
+    function listWritten(component: SerializedComponent) {
+        const attribute: any = attributeOf(component, "list");
+        if (attribute === undefined) {
+            return false;
+        }
+        if (attribute.type === "primitive") {
+            return attribute.primitive?.value === true;
+        }
+        const children = attribute.children ?? attribute.component?.children;
+        return (
+            Array.isArray(children) &&
+            children.every((child: unknown) => typeof child === "string") &&
+            (children.length === 0 ||
+                children.join("").trim().toLowerCase() === "true")
+        );
+    }
+
+    function makeListInput(component: SerializedComponent) {
+        component.doenetAttributes = {
+            ...component.doenetAttributes,
+            writtenAs: "mathInput",
+        };
+        if (component.componentType !== "_copy") {
+            component.componentType = LIST_INPUT;
+            return;
+        }
+        const created: any = component.attributes!._createComponentOfType;
+        if (created.type === "primitive") {
+            created.primitive = { ...created.primitive, value: LIST_INPUT };
+        } else if (created.type === "component") {
+            created.component.children = [LIST_INPUT];
+        } else {
+            created.children = [LIST_INPUT];
+        }
+    }
+
+    function visit(component: SerializedComponent) {
+        byIdx.set(component.componentIdx, component);
+        // a reference to a tag written with `extend` or `copy` names the
+        // component it makes
+        const createdIdx = component.attributes?._createComponentIdx;
+        if (createdIdx !== undefined) {
+            const idx = Number(literalText(createdIdx));
+            if (Number.isInteger(idx)) {
+                byIdx.set(idx, component);
+            }
+        }
+        if (component.componentType === "mathInput" && listWritten(component)) {
+            makeListInput(component);
+        } else if (
+            component.componentType === "_copy" &&
+            component.attributes?._createComponentOfType !== undefined &&
+            literalText(component.attributes._createComponentOfType) ===
+                "mathInput"
+        ) {
+            copies.push(component);
+        }
+        for (const child of component.children ?? []) {
+            if (typeof child === "object") {
+                visit(child);
+            }
+        }
+        for (const attribute of Object.values(component.attributes ?? {})) {
+            if (attribute.type === "component") {
+                visit(attribute.component);
+            }
+        }
+    }
+    for (const component of serializedComponents) {
+        if (typeof component === "object") {
+            visit(component);
+        }
+    }
+
+    /** Whether `component` is a list input (or is made one). */
+    function isListInput(component: SerializedComponent | undefined) {
+        if (component === undefined) {
+            return false;
+        }
+        if (component.componentType === LIST_INPUT) {
+            return true;
+        }
+        return (
+            component.componentType === "_copy" &&
+            component.attributes?._createComponentOfType !== undefined &&
+            literalText(component.attributes._createComponentOfType) ===
+                LIST_INPUT
+        );
+    }
+
+    // a copy of a copy is decided once the one it copies is
+    for (let changed = true; changed;) {
+        changed = false;
+        for (const copy of copies) {
+            if (isListInput(copy)) {
+                continue;
+            }
+            const ref: any = copy.extending
+                ? unwrapSource(copy.extending as any)
+                : undefined;
+            const source =
+                ref && ref.nodeIdx >= 0 && !(ref.unresolvedPath?.length > 0)
+                    ? byIdx.get(ref.nodeIdx)
+                    : undefined;
+            if (listWritten(copy) || isListInput(source)) {
+                makeListInput(copy);
+                changed = true;
+            }
+        }
+    }
+}
+
+/**
+ * A group, or a one-shown-thing, written as a list's whole content: it
+ * stands for what it holds or shows (D85 item 7, D72, COLL-3).
+ */
+const WRITTEN_ONE_SHOWN = ["group", "conditionalContent", "select"];
+
+/**
+ * Mark each authored list whose whole content is one reference
+ * (`<mathList>$mi</mathList>`, `<list>$ml</list>`, and the reference an
+ * `extend` or `copy` of a list is made with), nothing else written beside
+ * it, with that reference (`doenetAttributes.wholeContentReference`), and
+ * each whose whole content is one authored list written in it
+ * (`<list><mathList>1 2</mathList></list>`) with that list
+ * (`doenetAttributes.wholeContentComponent`). Such a list passes a write as
+ * a whole to the list the reference gives, or to the list written, whose
+ * rule decides the count (D85 amended, item 3; `wholeContentList` in
+ * `AuthoredValueList.js`). After the value references, while the reference
+ * is still a `_copy` (a composite) only where it gives a list or a component.
+ * A group or one-shown-thing written as the whole content (a
+ * `<conditionalContent>`, a `<select>`) is marked as a reference is: it
+ * stands for the one list it shows now, if it does (D85 item 7).
+ */
+export function markWholeContentReferencesAtLoad({
+    serializedComponents,
+    componentInfoObjects,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+    componentInfoObjects: { allComponentClasses: Record<string, any> };
+}) {
+    function visit(component: SerializedComponent) {
+        const children = component.children ?? [];
+        // an authored list (`AuthoredValueList`), the class that says
+        // whether it takes a write as a whole
+        if (
+            componentInfoObjects.allComponentClasses[component.componentType]
+                ?.listTakesWholeWrite !== undefined
+        ) {
+            const written = children.filter(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            );
+            const only = written.length === 1 ? written[0] : undefined;
+            if (
+                typeof only === "object" &&
+                ((only.componentType === "_copy" &&
+                    only.extending !== undefined) ||
+                    WRITTEN_ONE_SHOWN.includes(only.componentType))
+            ) {
+                // a reference, or a group or one-shown-thing written there
+                // (`<list><conditionalContent>…</conditionalContent></list>`),
+                // which stands for the one list it shows now, if it does
+                // (D85 item 7; `wholeContentShown`)
+                component.doenetAttributes = {
+                    ...component.doenetAttributes,
+                    wholeContentReference: only.componentIdx,
+                };
+            } else if (
+                typeof only === "object" &&
+                componentInfoObjects.allComponentClasses[only.componentType]
+                    ?.listTakesWholeWrite !== undefined
+            ) {
+                // an authored list written as the whole content
+                // (`<list><mathList>1 2</mathList></list>`, `<list><mathList
+                // extend="$ml"/></list>`) is that list itself
+                component.doenetAttributes = {
+                    ...component.doenetAttributes,
+                    wholeContentComponent: only.componentIdx,
+                };
+            }
+        }
+        for (const child of children) {
+            if (typeof child === "object") {
+                visit(child);
+            }
+        }
+        for (const attribute of Object.values(component.attributes ?? {})) {
+            if (attribute.type === "component") {
+                visit(attribute.component);
+            }
+        }
+    }
+    for (const component of serializedComponents) {
+        if (typeof component === "object") {
+            visit(component);
+        }
+    }
+}

@@ -112,7 +112,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pb"><collect componentType="boolean" from="$s" name="cb" /></p>
     <p name="pi"><collect componentType="interval" from="$s" name="ci" /></p>
 
-    <math name="mathCm">$cm</math>
+    <math name="mathCm">($cm)</math>
     <math name="mathCmPlus">$cm + 1</math>
     <p name="sumCn"><sum>$cn</sum></p>
     <p name="countCt"><count>$ct</count></p>
@@ -136,8 +136,10 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             pt: "apple, fig",
             pb: "true, false",
             pi: "(1, 2)",
-            mathCm: "x + 1, 3.14, (1, 2)",
-            mathCmPlus: "(x + 1, 3.14, (1, 2)) + 1",
+            // in brackets, a list is its items (D82); outside them a type
+            // mismatch (D81 item 5)
+            mathCm: "(x + 1, 3.14, (1, 2))",
+            mathCmPlus: "＿ + 1",
             sumCn: "7.5",
             countCt: "2",
             textCt: "apple, fig",
@@ -167,7 +169,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
         await expectTexts(core, resolvePathToNodeIdx, {
             pm: "y + 1, 3.1416, (1, 2)",
-            mathCm: "y + 1, 3.14, (1, 2)",
+            mathCm: "(y + 1, 3.14, (1, 2))",
             mlCm: "y + 1, 3.1416, (1, 2), z",
             pRef: "y + 1, 3.1416, (1, 2)",
             mCm1: "(y + 1)²",
@@ -508,7 +510,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pIndex">$sn[2] $sl[4] $st[1]</p>
     <p name="pCopy">$sn</p>
     <p name="pSum"><sum>$sn</sum></p>
-    <math name="mSm">$sm</math>
+    <math name="mSm">($sm)</math>
     <p name="nlSl"><numberList>$sl 0</numberList></p>
     `,
         });
@@ -523,7 +525,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             pIndex: "2 7 apple",
             pCopy: "1, 2, 3, 5",
             pSum: "11",
-            mSm: "1, e, π",
+            mSm: "(1, e, π)",
             nlSl: "2, 4, 7, 7, 0",
         });
         await expectRenderedText(core, resolvePathToNodeIdx, [
@@ -752,7 +754,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p2">[<shuffle>$a $b</shuffle>]</p>
     <p name="p3">[<sort name="st">$t z</sort>] [$st[2]]</p>
     <p name="p4">[<sort><number hide>4</number><number>2</number></sort>]</p>
-    <math name="m"><sort>$a 1 $b</sort></math>
+    <math name="m">(<sort>$a 1 $b</sort>)</math>
     `,
         });
 
@@ -761,7 +763,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             p2: "[3]",
             p3: "[z] [z]",
             p4: "[2]",
-            m: "1, 3, 5",
+            m: "(1, 3, 5)",
         });
     });
 
@@ -1221,7 +1223,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     it("an empty collect, and sort in parents that read values", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <math name="m"><sort>3 1 2</sort></math>
+    <math name="m">(<sort>3 1 2</sort>)</math>
     <math name="m2"><sort>3 1 2</sort> + 1</math>
     <number name="n"><sum><sort>3 1</sort></sum></number>
     <text name="t"><sort>b a</sort></text>
@@ -1232,8 +1234,10 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
 
         await expectTexts(core, resolvePathToNodeIdx, {
-            m: "1, 2, 3",
-            m2: "(1, 2, 3) + 1",
+            // in brackets, a list is its items (D82); outside them a type
+            // mismatch (D81 item 5)
+            m: "(1, 2, 3)",
+            m2: "＿ + 1",
             n: "4",
             t: "a, b",
             pe: "[]",

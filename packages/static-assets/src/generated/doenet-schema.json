@@ -97125,6 +97125,15 @@
                     "type": "math"
                 },
                 {
+                    "name": "list",
+                    "description": "Whether the input takes a list: items separated by commas. Its value is then a list of maths, so `$mi[2]` is an item and `$mi.numItems` counts them.",
+                    "values": [
+                        "true",
+                        "false"
+                    ],
+                    "type": "boolean"
+                },
+                {
                     "name": "unionFromU",
                     "description": "Whether \"U\" between sets is parsed as union.",
                     "defaultValue": false,

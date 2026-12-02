@@ -141,6 +141,16 @@ an empty list are a blank, with an info saying the list is empty. The same
 holds for a list written in the brackets rather than referenced:
 `<math>{<sequence length="$n"/>}</math>{:dn}` is `{}` when `n` is `0`.
 
+Outside brackets, a list in a `<math>{:dn}` is not one value, so it is a blank
+there, with a warning: `<math>$l + 1</math>{:dn}` is `＿ + 1`, and a bare
+`<math>$l</math>{:dn}` is `＿`, however many items `l` has, one or none
+included. That holds for a list written in the math too, such as
+`<math><sequence length="1"/> + 1</math>{:dn}`. In brackets it is fine, also
+inside an operation: `<math>($l) + 1</math>{:dn}` is `5 + 1` for a list of `5`.
+To add up the items, use `<sum>$l</sum>{:dn}`; to use one, an index, `$l[1]`.
+A [`<mathInput list>{:dn}`](mathInput.mdx#attribute-example-list) takes a list
+from the reader.
+
 A point's or vector's coordinates written in brackets take a list's items as
 coordinates the same way: `<point>($l, 7)</point>{:dn}` is the point
 `(1, 2, 7)` for `<list name="l">1 2</list>{:dn}`, and `(7)` when `l` is empty.

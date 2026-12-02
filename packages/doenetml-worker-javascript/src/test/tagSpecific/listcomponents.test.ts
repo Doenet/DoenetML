@@ -51,9 +51,9 @@ describe("List operator results as children @group4", async () => {
 
     <p name="pWhich">$which</p>
     <p name="pInline">The draws are in $which.</p>
-    <math name="mWhich">$which</math>
+    <math name="mWhich">($which)</math>
     <math name="mExpr">$which + 1</math>
-    <math name="mPerm">$perm</math>
+    <math name="mPerm">($perm)</math>
     <text name="tCum">$cum</text>
     <p name="pSum"><sum>$which</sum></p>
     <p name="pCount"><count>$which</count></p>
@@ -76,9 +76,11 @@ describe("List operator results as children @group4", async () => {
         await expectTexts(core, resolvePathToNodeIdx, {
             pWhich: "2, 3, 4",
             pInline: "The draws are in 2, 3, 4.",
-            mWhich: "2, 3, 4",
-            mExpr: "(2, 3, 4) + 1",
-            mPerm: "3, 1, 2, 4",
+            // in brackets, a list is its items (D82); outside them, a type
+            // mismatch, a blank (D81 item 5)
+            mWhich: "(2, 3, 4)",
+            mExpr: "＿ + 1",
+            mPerm: "(3, 1, 2, 4)",
             tCum: "30, 75, 87, 147",
             pText: "3, 1, 2, 4",
             pSum: "9",
@@ -115,18 +117,10 @@ describe("List operator results as children @group4", async () => {
         });
 
         for (const [n, which, mExpr, sum, count, indexed, chained] of [
-            [
-                "5",
-                "2, 3, 4, 5, 5",
-                "(2, 3, 4, 5, 5) + 1",
-                "19",
-                "5",
-                "3",
-                "2, 5, 9, 14, 19",
-            ],
-            ["1", "2", "2 + 1", "2", "1", "＿", "2"],
+            ["5", "2, 3, 4, 5, 5", "＿ + 1", "19", "5", "3", "2, 5, 9, 14, 19"],
+            ["1", "2", "＿ + 1", "2", "1", "＿", "2"],
             ["0", "", "＿ + 1", "＿", "＿", "＿", ""],
-            ["2", "2, 3", "(2, 3) + 1", "5", "2", "3", "2, 5"],
+            ["2", "2, 3", "＿ + 1", "5", "2", "3", "2, 5"],
         ]) {
             await updateMathInputValue({
                 latex: n,
@@ -136,7 +130,12 @@ describe("List operator results as children @group4", async () => {
             await expectTexts(core, resolvePathToNodeIdx, {
                 pWhich: which,
                 pInline: `The draws are in ${which}.`,
-                mWhich: which === "" ? "＿" : which,
+                mWhich:
+                    which === ""
+                        ? "＿"
+                        : which.includes(",")
+                          ? `(${which})`
+                          : which,
                 mExpr,
                 pSum: sum,
                 pCount: count,
@@ -186,7 +185,7 @@ describe("List operator results as children @group4", async () => {
     <tally name="t" displayDecimals="1">1 2 2</tally>
     <p name="p">$cum</p>
     <p name="pNoList">$cumNoList</p>
-    <math name="m">$cum</math>
+    <math name="m">($cum)</math>
     <p name="pRef">$cum[2]</p>
     <p name="pCopy"><cumulativeSum extend="$cum" /></p>
     <p name="pT">$t</p>
@@ -197,7 +196,7 @@ describe("List operator results as children @group4", async () => {
         await expectTexts(core, resolvePathToNodeIdx, {
             p: "1.2, 3.6, 7",
             pNoList: "136",
-            m: "1.23, 3.58, 7.04",
+            m: "(1.23, 3.58, 7.04)",
             pRef: "3.6",
             pCopy: "1.2, 3.6, 7",
             pT: "1, 2",

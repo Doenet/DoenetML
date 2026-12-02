@@ -1135,11 +1135,11 @@ describe("Repeat tag tests @group1", async () => {
     <setup>
         <sequence name="s" from="2" length="$number" step="$step" />
     </setup>
-    <math name="math1">
+    <math name="math1">(
       <repeat for="$s" valueName="n">
         <point>($n, sin($n))</point>
       </repeat>
-    </math>
+    )</math>
     `,
         });
 
@@ -1155,7 +1155,9 @@ describe("Repeat tag tests @group1", async () => {
                 true,
             );
             // The repeat is a list of its points (`RepeatPointList.js`),
-            // which the math reads as one list of vectors.
+            // which the math reads in brackets as a tuple of
+            // vectors (D82); outside brackets it would be a mismatch
+            // (D81 item 5).
             const value =
                 stateVariables[await resolvePathToNodeIdx("math1")].stateValues
                     .value.tree;
@@ -1166,7 +1168,7 @@ describe("Repeat tag tests @group1", async () => {
                       ? [value]
                       : value.slice(1);
             if (numPoints > 1) {
-                expect(value[0]).eq("list");
+                expect(value[0]).eq("tuple");
             }
             expect(items.length).eq(numPoints);
 
