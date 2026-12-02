@@ -503,7 +503,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <math name="m">$mi</math>
     <p name="pn"><sort name="sn">3 1 $mi 2</sort></p>
     <p name="pm"><sort name="sm"><math>e</math><math>pi</math><math>1</math></sort></p>
-    <p name="pt"><sort name="st">kiwi apple fig</sort></p>
+    <p name="pt"><sort name="st" type="text">kiwi apple fig</sort></p>
     <p name="pb"><sort name="sb" type="boolean">true false true</sort></p>
     <p name="pl"><sort name="sl">$nl 4 $nl[1]</sort></p>
     <p name="pRef"><sort name="sr">$m 3 $nl</sort></p>
@@ -752,7 +752,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <text name="t" hide>q</text>
     <p name="p1">[<sort>$a 1 $b</sort>]</p>
     <p name="p2">[<shuffle>$a $b</shuffle>]</p>
-    <p name="p3">[<sort name="st">$t z</sort>] [$st[2]]</p>
+    <p name="p3">[<sort name="st" type="text">$t z</sort>] [$st[2]]</p>
     <p name="p4">[<sort><number hide>4</number><number>2</number></sort>]</p>
     <math name="m">(<sort>$a 1 $b</sort>)</math>
     `,
@@ -1145,7 +1145,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         ).match(/^\[(1, 3|3, 1)\]$/);
     });
 
-    it("sort reads text as values of the type it looks like", async () => {
+    it("sort reads text as maths unless type says otherwise", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><sort>10 9 100 2</sort></p>
@@ -1156,18 +1156,20 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p6"><sort>pi 3 sqrt(10)</sort></p>
     <p name="p7"><sort>1/2 0.4</sort></p>
     <text name="q">q</text>
-    <p name="p8"><sort>$q z a</sort></p>
+    <p name="p8"><sort type="text">$q z a</sort></p>
     `,
         });
 
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "2, 9, 10, 100",
-            p2: "10, 2, a, b",
-            p3: "(1, 2), 2, x",
+            // maths with a numerical value first, by it, then the others
+            // by their text (D46 part 1 item 8)
+            p2: "2, 10, a, b",
+            p3: "2, (1, 2), x",
             p4: "false, true, true",
             p5: "10, 100, 9",
-            p6: "3, 3.14, 3.16",
-            p7: "0.4, 0.5",
+            p6: "3, π, sqrt(10)",
+            p7: "0.4, 1/2",
             p8: "a, q, z",
         });
     });

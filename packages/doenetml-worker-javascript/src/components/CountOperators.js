@@ -3,6 +3,7 @@ import CountingBaseListOperator from "./abstract/CountingBaseListOperator";
 import {
     comparableValueFromRaw,
     compareExtractedValues,
+    compareForOrdering,
     returnBreakStringsIntoTypeSugarInstruction,
 } from "../utils/listValues";
 import { returnListTypeAttribute } from "../utils/listIndexOperators";
@@ -125,7 +126,7 @@ function distinctValues(values, numeric) {
             distinct.push({ ...value, isNumeric: numeric });
         }
     }
-    distinct.sort((a, b) => compareExtractedValues(a, b, numeric));
+    distinct.sort((a, b) => compareForOrdering(a, b, numeric));
     return distinct;
 }
 
@@ -159,12 +160,12 @@ export class Tally extends CountingBaseListOperator {
         //
         // Bare string children are a separate question with a separate answer:
         // they are read by the sugar below, from the attribute rather than
-        // from this state variable, and when it is absent they are read as
-        // whatever their content is. Writing `type` overrides that.
+        // from this state variable, and when it is absent they are maths
+        // (D46 part 1 item 8). Writing `type` overrides that.
         attributes.type = {
             ...returnListTypeAttribute(),
             description:
-                "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text. Also overrides how `categories` is read, which is otherwise text.",
+                'Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type="text"` to count words. Also overrides how `categories` is read, which is otherwise text.',
         };
 
         attributes.categories = {
@@ -204,10 +205,9 @@ export class Tally extends CountingBaseListOperator {
         // of them may be advertised. `categories` resolves this variable
         // through `parentStateVariable`, and falls back to text — the reading
         // that survives comparison against values of any type. Bare string
-        // children resolve the *attribute*, in sugar, and fall back to what
-        // their content looks like, so `<tally>1 2 10</tally>` counts three
-        // numbers while `<tally>a b</tally>` counts two words, neither of them
-        // needing a `type`.
+        // children resolve the *attribute*, in sugar, and fall back to maths
+        // (D46 part 1 item 8), so `<tally>1 2 10</tally>` counts three maths
+        // by their values, and `<tally type="text">a b</tally>` two words.
         //
         // Declaring text as the attribute's default would publish it to the
         // schema, and the generated reference would then promise bare children

@@ -1,6 +1,9 @@
 import ListIndexBaseOperator from "./abstract/ListIndexBaseOperator";
 import ListIndexBaseListOperator from "./abstract/ListIndexBaseListOperator";
-import { compareExtractedValues } from "../utils/listValues";
+import {
+    compareExtractedValues,
+    compareForOrdering,
+} from "../utils/listValues";
 
 /**
  * Operators that report a position within a list.
@@ -57,7 +60,7 @@ function indexOfExtreme({ values, numeric, wantSmaller }) {
 
     let bestInd = 0;
     for (let ind = 1; ind < values.length; ind++) {
-        let comparison = compareExtractedValues(
+        let comparison = compareForOrdering(
             values[ind],
             values[bestInd],
             numeric,
@@ -193,7 +196,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
             }
             if (
                 previous !== null &&
-                compareExtractedValues(previous, value, numeric) > 0
+                compareForOrdering(previous, value, numeric) > 0
             ) {
                 return "unsortedValues";
             }
@@ -285,7 +288,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
                     if (dependencyValues.allowUnsorted) {
                         let count = 0;
                         for (const value of values) {
-                            const comparison = compareExtractedValues(
+                            const comparison = compareForOrdering(
                                 value,
                                 target,
                                 numeric,
@@ -303,7 +306,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
 
                     let index = 1;
                     for (let [ind, value] of values.entries()) {
-                        let comparison = compareExtractedValues(
+                        let comparison = compareForOrdering(
                             value,
                             target,
                             numeric,

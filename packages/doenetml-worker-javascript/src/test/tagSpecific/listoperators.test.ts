@@ -743,13 +743,16 @@ describe("List operator tag tests @group4", async () => {
         it("each target is judged by its own comparison", async () => {
             // One operator, two comparisons: the numeric target compares
             // numerically against a list that is in numerical order and gets a
-            // position, while the non-numeric one compares as text against a
-            // list that is not in text order and gets 0.
+            // position. The non-numeric one is ordered as `<sort>` orders
+            // maths, those with a numerical value first, by it, and the others
+            // after them (D46 part 1 item 8): the list is in that order too,
+            // and `b` goes after both. As text, `2 10` is out of order, and
+            // `type="text"` gets 0.
             const { text, warnings } = await resultsFor(`
     <p name="p"><searchSorted type="math" target="5 b">2 10</searchSorted></p>
     `);
-            expect(text).eq("2, 0");
-            expect(warnings.filter(notSorted).length).eq(1);
+            expect(text).eq("2, 3");
+            expect(warnings.filter(notSorted).length).eq(0);
         });
 
         it("many targets on an unsorted list report once", async () => {

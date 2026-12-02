@@ -30,7 +30,8 @@ describe("one description of a collection at load @group4", () => {
     }
 
     it("text written in a sort is the items its sugar makes, in a list before the sugar", async () => {
-        // `3 1 2` is three numbers, so a text beside them is another type
+        // `3 1 2` is three maths (D46 part 1 item 8), so a text beside them
+        // is another type
         const mixed = await load(`
 <sort name="so">3 1 2</sort>
 <p><list name="l">$so <text>hi</text></list></p>`);
@@ -51,13 +52,18 @@ describe("one description of a collection at load @group4", () => {
         const { diagnostics, textOf, typeOf } = await load(`
 <sort name="so">3 1 2</sort>
 <shuffle name="sh"><math>x</math><math>y</math></shuffle>
+<sort name="tu">(3,4) (1,2)</sort>
 <p name="p"><list name="l">$so[2] $so[3]</list></p>
-<p><list name="l2">$sh[1] <math>z</math></list></p>`);
-        // typed from the items, with no `doenet-w0213`
+<p><list name="l2">$sh[1] <math>z</math></list></p>
+<p name="p3"><list name="l3">$tu[1] $tu[2]</list></p>`);
+        // typed from the items, with no `doenet-w0213`: text pieces are
+        // maths (D46 part 1 item 8), tuples too
         expect(diagnostics).toEqual([]);
-        expect(await typeOf("l")).toBe("numberList");
+        expect(await typeOf("l")).toBe("mathList");
         expect(await textOf("p")).toBe("2, 3");
         expect(await typeOf("l2")).toBe("mathList");
+        expect(await typeOf("l3")).toBe("mathList");
+        expect(await textOf("p3")).toBe("(1, 2), (3, 4)");
     });
 
     it("an index into numbers and maths is a math, whichever is first", async () => {
@@ -100,10 +106,10 @@ describe("one description of a collection at load @group4", () => {
             (d: any) => d.type === "error" || d.type === "warning",
         );
         expect(errors.map((d: any) => d.code)).toEqual(["doenet-e0076"]);
-        // any of the items may be picked, so the message names a number,
+        // any of the items may be picked, so the message names a math,
         // not the `3` written first (DIAG-3), and doesn't ask for a `type`
         // on this `<sort>`, which holds no text to read
-        expect(errors[0].message).toContain("a `<number>` and a `<text>`");
+        expect(errors[0].message).toContain("a `<math>` and a `<text>`");
         expect(errors[0].message).not.toContain("`3`");
         expect(errors[0].message).not.toContain("`type`");
     });

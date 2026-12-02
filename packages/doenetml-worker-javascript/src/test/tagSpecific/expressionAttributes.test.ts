@@ -782,7 +782,7 @@ describe("Lists held by what searches for them @group4", () => {
 <indexOf name="ofOperator" target="$sp">1 2 3</indexOf>
 <textList name="tl">b c</textList>
 <indexOf name="asText" type="text" target="$tl">a b c</indexOf>
-<indexOf name="textAsNumbers" target="$tl">a b c</indexOf>
+<indexOf name="textAsMaths" target="$tl">a b c</indexOf>
 <mathList name="ml">x 2</mathList>
 <indexOf name="asMath" type="math" target="$ml">2 x</indexOf>
 <booleanList name="bl">true false</booleanList>
@@ -799,7 +799,7 @@ describe("Lists held by what searches for them @group4", () => {
                 "ss",
                 "ofOperator",
                 "asText",
-                "textAsNumbers",
+                "textAsMaths",
                 "asMath",
                 "asBoolean",
                 "ofLetters",
@@ -811,7 +811,7 @@ describe("Lists held by what searches for them @group4", () => {
                 "ss",
                 "ofOperator",
                 "asText",
-                "textAsNumbers",
+                "textAsMaths",
                 "asMath",
                 "asBoolean",
                 "ofLetters",
@@ -822,7 +822,9 @@ describe("Lists held by what searches for them @group4", () => {
         expect(values.sp.targets).toEqual(["1", "2", "3"]);
         expect(values.ofOperator.targets).toEqual(["3", "1", "2"]);
         expect(values.asText.targets).toEqual(["b", "c"]);
-        expect(values.textAsNumbers.targets).toEqual(["NaN", "NaN"]);
+        // with no `type`, the targets are maths, as text pieces are (D46
+        // part 1 item 8)
+        expect(values.textAsMaths.targets).toEqual(["b", "c"]);
         expect(values.asMath.targets).toEqual(["x", "2"]);
         expect(values.ofLetters.targets).toEqual(["b", "c", "d"]);
         expect(values.ofCapped.targets).toEqual(["3", "1"]);
@@ -880,9 +882,9 @@ describe("Lists held by what searches for them @group4", () => {
         // While its case is not active, `$cc.shown` names nothing: one
         // thing, missing, so the target is a blank (D37), which never
         // equals anything.
-        expect(steps[0].ofShown.targets).toEqual(["NaN"]);
+        expect(steps[0].ofShown.targets).toEqual(["＿"]);
         expect(steps[1].ofShown.targets).toEqual(["4", "5"]);
-        expect(steps[2].ofShown.targets).toEqual(["NaN"]);
+        expect(steps[2].ofShown.targets).toEqual(["＿"]);
         expect(steps[0].ofIteration.targets).toEqual(["2", "9"]);
         expect(steps[0]["rp[1].ri"].targets).toEqual(["1", "7"]);
         expect(steps[0]["rp[2].ri"].targets).toEqual(["2", "7"]);

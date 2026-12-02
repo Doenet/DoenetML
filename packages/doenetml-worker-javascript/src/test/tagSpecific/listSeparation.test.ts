@@ -219,7 +219,8 @@ describe("Separating the entries of a list @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("and1")].stateValues
                 .value,
         ).eq(true);
-        expect(texts.sorted).eq("2, 4, 10");
+        // maths, kept as written (D46 part 1 item 8)
+        expect(texts.sorted).eq("2, 3 + 1, 10");
     });
 
     it("a copy that gives a sort a type reads its text as the sort does", async () => {
@@ -239,10 +240,12 @@ describe("Separating the entries of a list @group4", async () => {
         );
         expect(texts.p1).eq("b a, c");
         expect(texts.p2).eq("b a, c");
-        expect(texts.p3).eq("2, 4, 10");
+        expect(texts.p3).eq("2, 3 + 1, 10");
         expect(texts.p4).eq("10, 2, 3 + 1");
-        expect(texts.p5).eq("3, 3, 5, 10");
-        expect(texts.p6).eq("(1 + 2), 10, 3, 5");
+        expect(texts.p5).eq("1 + 2, 3, 5, 10");
+        // the texts, with the number `$x` before them: a value with a
+        // numerical value is ordered first (D46 part 1 item 8)
+        expect(texts.p6).eq("5, (1 + 2), 10, 3");
     });
 
     it("sizes and grids take either separator", async () => {

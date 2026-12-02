@@ -1762,7 +1762,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         // type was worked out from its values. On `main` before #2440 both
         // were `(0, 0)`.
         const d = await setup(`
-<tally name="t">1 2 2</tally>
+<tally name="t" type="number">1 2 2</tally>
 <tally name="e"></tally>
 <graph><point extend="$t.categories" name="Q"/><point extend="$e.categories" name="R"/></graph>
 `);

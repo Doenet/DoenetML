@@ -1,0 +1,250 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { setListFormsEnabled } from "../../utils/dast/listForms";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * Pieces of text are maths unless `type` says otherwise (D46 part 1 item 8,
+ * amended December 2026) in every tag that reads its text through
+ * `returnBreakStringsIntoTypeSugarInstruction`: `<sort>`, `<shuffle>`,
+ * `<sortIndices>`, `<tally>`, and `<indexOf>`, `<argMin>`, `<argMax>` and
+ * `<searchSorted>`. They were read as numbers when every piece named one,
+ * and as texts otherwise. Maths with no numerical value are ordered by their
+ * text, after those with one.
+ *
+ * Each document is loaded with `<sort>` and `<shuffle>` built as lists where
+ * they can be, and as composites, and again from the state it saved, and
+ * what an author sees must be the same every time.
+ */
+describe("text pieces are maths in sort, shuffle and the list operators @group4", () => {
+    afterEach(() => {
+        setListFormsEnabled(true);
+    });
+
+    async function read(
+        doenetML: string,
+        names: string[],
+        {
+            asLists = true,
+            initialState,
+        }: { asLists?: boolean; initialState?: string } = {},
+    ) {
+        setListFormsEnabled(asLists);
+        try {
+            const { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({ doenetML, initialState });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const texts: Record<string, string> = {};
+            for (const name of names) {
+                texts[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.text;
+            }
+            const componentTypeOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].componentType;
+            const diagnostics = getDiagnosticsByType(core);
+            await core.saveImmediately();
+            return {
+                texts,
+                componentTypeOf,
+                codes: [...diagnostics.errors, ...diagnostics.warnings].map(
+                    (d) => d.code,
+                ),
+                state: scoreState.state,
+            };
+        } finally {
+            setListFormsEnabled(true);
+        }
+    }
+
+    /**
+     * The text of each `<p>` in `names`, which must be `expected`, with no
+     * error or warning, in both builds and after a reload.
+     */
+    async function expectTexts(
+        doenetML: string,
+        expected: Record<string, string>,
+    ) {
+        const names = Object.keys(expected);
+        for (const asLists of [true, false]) {
+            const first = await read(doenetML, names, { asLists });
+            expect(first.texts, `asLists ${asLists}`).eqls(expected);
+            expect(first.codes, `asLists ${asLists}`).eqls([]);
+            const reloaded = await read(doenetML, names, {
+                asLists,
+                initialState: first.state,
+            });
+            expect(reloaded.texts, `asLists ${asLists}, reloaded`).eqls(
+                expected,
+            );
+        }
+    }
+
+    it("<sort>: letters, numbers beside a letter, tuples and words", async () => {
+        await expectTexts(
+            `
+<p name="p1"><sort>b a c</sort></p>
+<p name="p2"><sort>10 9 x</sort></p>
+<p name="p3"><sort>(3,4) (1,2)</sort></p>
+<p name="p4"><sort>banana apple</sort></p>
+<p name="p5"><sort type="text">banana apple</sort></p>
+<p name="p6"><sort type="text">10 9 x</sort></p>
+<p name="p7"><sort>3 1 2</sort></p>
+<p name="p8"><sort>1/3 1/4</sort></p>
+`,
+            {
+                p1: "a, b, c",
+                // maths with no numerical value after, by their text
+                p2: "9, 10, x",
+                p3: "(1, 2), (3, 4)",
+                // words need `type="text"`, as in a `<list>`
+                p4: "a p p l e, b a n a n a",
+                p5: "apple, banana",
+                p6: "10, 9, x",
+                p7: "1, 2, 3",
+                // kept as written, not turned into decimals
+                p8: "1/4, 1/3",
+            },
+        );
+    });
+
+    it("an index into a sort of tuples is a math, in a list", async () => {
+        const doenetML = `
+<sort name="so">(1,2) (3,4)</sort>
+<p name="p"><list name="l">$so[1] $so[2]</list></p>
+<shuffle name="sh">(5,6) (7,8)</shuffle>
+<p name="p2"><list name="l2">$sh[1] $sh[2]</list></p>
+`;
+        for (const asLists of [true, false]) {
+            const first = await read(doenetML, ["p", "p2"], { asLists });
+            // no `doenet-i0065`, no `doenet-w0213`
+            expect(first.codes).eqls([]);
+            expect(first.texts.p).eq("(1, 2), (3, 4)");
+            expect(await first.componentTypeOf("l")).eq("mathList");
+            expect(await first.componentTypeOf("l2")).eq("mathList");
+            expect(first.texts.p2.split(", (").length).eq(2);
+
+            const reloaded = await read(doenetML, ["p", "p2"], {
+                asLists,
+                initialState: first.state,
+            });
+            expect(reloaded.codes).eqls([]);
+            expect(reloaded.texts).eqls(first.texts);
+            expect(await reloaded.componentTypeOf("l")).eq("mathList");
+        }
+    });
+
+    it("<shuffle>: tuples and letters are maths", async () => {
+        const doenetML = `
+<p name="p1"><shuffle name="sh1">(1,2) (3,4)</shuffle></p>
+<p name="p2"><shuffle name="sh2">10 9 x</shuffle></p>
+<p name="p3"><shuffle name="sh3" type="text">banana apple</shuffle></p>
+`;
+        for (const asLists of [true, false]) {
+            const first = await read(doenetML, ["p1", "p2", "p3"], {
+                asLists,
+            });
+            expect(first.codes).eqls([]);
+            expect(first.texts.p1.split(", (").sort()).eqls([
+                "(1, 2)",
+                "3, 4)",
+            ]);
+            expect(first.texts.p2.split(", ").sort()).eqls(["10", "9", "x"]);
+            expect(first.texts.p3.split(", ").sort()).eqls(["apple", "banana"]);
+            const reloaded = await read(doenetML, ["p1", "p2", "p3"], {
+                asLists,
+                initialState: first.state,
+            });
+            expect(reloaded.texts).eqls(first.texts);
+        }
+
+        // the items are maths: a `<text>` beside them is another type
+        const { codes } = await read(
+            `<shuffle name="sh">a b</shuffle><list>$sh <text>c</text></list>`,
+            [],
+        );
+        expect(codes).eqls(["doenet-e0076"]);
+    });
+
+    it("<sortIndices>: the order <sort> puts maths in", async () => {
+        await expectTexts(
+            `
+<p name="p1"><sortIndices>10 9 x</sortIndices></p>
+<p name="p2"><sortIndices>(3,4) (1,2)</sortIndices></p>
+<p name="p3"><sortIndices>b a c</sortIndices></p>
+<p name="p4"><sortIndices type="text">10 9 x</sortIndices></p>
+`,
+            {
+                p1: "2, 1, 3",
+                p2: "2, 1",
+                p3: "2, 1, 3",
+                p4: "1, 2, 3",
+            },
+        );
+    });
+
+    it("<tally>: categories in the order <sort> gives, counted by value", async () => {
+        await expectTexts(
+            `
+<tally name="t1">10 9 x 9</tally>
+<p name="p1">$t1.categories: $t1</p>
+<tally name="t2">2x 2*x 2x</tally>
+<p name="p2">$t2.categories: $t2</p>
+<tally name="t3" type="text">apple fig apple</tally>
+<p name="p3">$t3.categories: $t3</p>
+<tally name="t4">(1,2) (1,2) (3,4)</tally>
+<p name="p4">$t4.categories: $t4</p>
+`,
+            {
+                p1: "9, 10, x: 2, 1, 1",
+                p2: "2 x: 3",
+                p3: "apple, fig: 2, 1",
+                p4: "(1, 2), (3, 4): 2, 1",
+            },
+        );
+    });
+
+    it("<indexOf>: the target is a math, as the items are", async () => {
+        await expectTexts(
+            `
+<p name="p1"><indexOf target="b">a b c</indexOf></p>
+<p name="p2"><indexOf target="(1,2)">(3,4) (1,2)</indexOf></p>
+<p name="p3"><indexOf target="1/2">0.5 1</indexOf></p>
+<p name="p4"><indexOf type="text" target="b">a b c</indexOf></p>
+<p name="p5"><indexOf type="text" target="apple">banana apple</indexOf></p>
+`,
+            { p1: "2", p2: "2", p3: "1", p4: "2", p5: "2" },
+        );
+    });
+
+    it("<argMin> and <argMax>: in the order <sort> gives", async () => {
+        await expectTexts(
+            `
+<p name="p1"><argMin>10 9 x</argMin></p>
+<p name="p2"><argMax>10 9 x</argMax></p>
+<p name="p3"><argMin>b a c</argMin></p>
+<p name="p4"><argMin type="text">10 9 x</argMin></p>
+`,
+            { p1: "2", p2: "3", p3: "2", p4: "1" },
+        );
+    });
+
+    it("<searchSorted>: maths sorted as <sort> sorts them", async () => {
+        await expectTexts(
+            `
+<p name="p1"><searchSorted target="9.5">9 10 x</searchSorted></p>
+<p name="p2"><searchSorted target="b">a b c</searchSorted></p>
+<p name="p3"><searchSorted target="y">9 10 x z</searchSorted></p>
+`,
+            { p1: "2", p2: "2", p3: "4" },
+        );
+    });
+});
