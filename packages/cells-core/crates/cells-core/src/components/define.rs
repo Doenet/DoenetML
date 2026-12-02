@@ -1520,6 +1520,9 @@ macro_rules! component {
     (@settle FromMathText($f:path)) => {
         $crate::components::Settle::FromMathText($f)
     };
+    (@settle ListByEntry($f:path)) => {
+        $crate::components::Settle::ListByEntry($f)
+    };
     (@settle CollectsByAttr($attr:ident, $from:ident)) => {
         $crate::components::Settle::CollectsByAttr(stringify!($attr), stringify!($from))
     };

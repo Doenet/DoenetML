@@ -513,3 +513,35 @@ fn an_answers_type_follows_its_input() {
     assert_eq!(credit(&doc, "c"), 1.0);
     assert_eq!(reference::check(&doc), None);
 }
+
+/// `forAnswer` (ADR 0094): the inputs outside an answer that name it are
+/// its inputs, a response each, in document order; a reference its whens
+/// read is a response only where `referencesAreResponses` names it; an
+/// input naming no answer is ignored; an answer with content compares its
+/// first `forAnswer` input.
+#[test]
+fn for_answer_inputs_are_the_answers_inputs() {
+    let mut doc = load(
+        r#"<mathInput name="mi1" forAnswer="$ans1"/><mathInput name="mi2" forAnswer="$ans1"/>
+           <math name="a">x</math><math name="b">y</math>
+           <answer name="ans1"><award><when>$mi1=$a and $mi2=$b</when></award></answer>
+           <mathInput name="mi3" forAnswer="$nothing"/><mathInput name="mi4" forAnswer="$ans2"/>
+           <mathInput name="mi5"/>
+           <answer name="ans2"><award referencesAreResponses="$mi5"><when>$mi3=$a and $mi4=$b and $mi5=$a</when></award></answer>
+           <mathInput name="mi6" forAnswer="$ans3"/>
+           <answer name="ans3">x+1</answer>"#,
+    )
+    .unwrap();
+    let id = |doc: &Document, n: &str| doc.resolve_path(n).unwrap();
+    assert_eq!(inputs(&doc, "ans1"), vec![id(&doc, "mi1"), id(&doc, "mi2")]);
+    assert_eq!(inputs(&doc, "ans2"), vec![id(&doc, "mi4"), id(&doc, "mi5")]);
+    assert_eq!(inputs(&doc, "ans3"), vec![id(&doc, "mi6")]);
+    type_into(&mut doc, "mi1", "x");
+    type_into(&mut doc, "mi2", "y");
+    submit(&mut doc, "ans1");
+    assert_eq!(credit(&doc, "ans1"), 1.0);
+    type_into(&mut doc, "mi6", "x+1");
+    submit(&mut doc, "ans3");
+    assert_eq!(credit(&doc, "ans3"), 1.0);
+    assert_eq!(reference::check(&doc), None);
+}

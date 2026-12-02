@@ -679,6 +679,14 @@ pub(crate) enum Settle {
     /// first) names, which must be copyable, under what the second names
     /// (a `<collect componentType from>`).
     CollectsByAttr(&'static str, &'static str),
+    /// Its type, a typed list, from its literal `type` and the types of
+    /// its items (a `<list>`), settled once names resolve.
+    ListByEntry(
+        fn(
+            Option<&str>,
+            &[ComponentType],
+        ) -> crate::error::Result<crate::components::values::list::Settled>,
+    ),
 }
 
 /// What `extend="$x.prop"` makes of the value for an element of a type

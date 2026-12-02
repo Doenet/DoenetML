@@ -222,8 +222,20 @@ its own, one per principle code, so the switch is a rename
    boolean among its operands are type mixes; a reference through an
    index or an interface name is typed by the typing stage; and a
    boolean attribute given a number (`hide="$n"`) is a type mix.
-5. Open: an answer's type comes from its input (D55):
-   `<answer><textInput/>…</answer>` is refused without `type="text"`.
+   2026-12-02, the paths those left: a value list's entry of another type
+   (`plan_list_as`, `fit_entry`) is shown as a text in a text list, a type
+   mix where a boolean meets a number or math or a number, math, text or
+   point meets a boolean, and refused where a text would be a number or a
+   math; `<textList>$n hi</textList>` showed `name` (the string id 3),
+   and `<numberList>$b 2</numberList>` `1, 2`. A `hide` display setting
+   given a number or a text is a type mix (`plan_display`, `fit_boolean`;
+   `hide="$t"` failed a debug assertion in the type pass). A `<text>` of a
+   math shows its expression (`text::shown`), `x + 1`, not the `NaN` it is
+   lowered to. Tests: `tests/principles.rs` (`ref_5_a_text_shows_*`,
+   `ref_5_d47_d68_a_list_entry_*`, `d47_d68_hide_*`).
+5. Done (2026-11-30, ADR 0076 step 6): an answer's type comes from its
+   input (D55): `<answer><textInput/>…</answer>` is a text answer
+   (`answer_inputs_kind`).
 3. Begun (2026-11-24): an input made from a value
    (`<mathInput extend="$m"/>`) is refused, `cells-input-from-value`
    (`e0062`), suggesting `bindValueTo` and `prefill`

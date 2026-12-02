@@ -32,11 +32,18 @@ component! {
         expr: by_planner { interactive, rendered, expr_of: expr },
         // How many entries its value holds (ADR 0041, inside the handle).
         numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094).
+        valueChanged: by_planner { interactive },
+    }
+    alternate_names {
+        immediateValueChanged: valueChanged,
     }
     attributes {
         prefill: Content,
         bindValueTo: Ref,
     }
+    params { VALUE_CHANGED }
     children: Value,
     planner: Plan(plan),
 }
@@ -70,8 +77,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value)
     {
         wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             value: evaluated().into(),
             expr: Source::Leaf(Leaf::Scope(ScopeConst::Seed(*p))).into(),
+        });
+        return Ok(wiring);
+    }
+    // Bound to a point (or a vector's tail, head or displacement), a
+    // value of two cells: the tuple of them, inside math (ADR 0089), its
+    // expression; typing a tuple writes each coordinate.
+    if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = value
+        && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)
+        && let Some(id) = ctx.operand_expr(&value)
+    {
+        wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            value: evaluated().into(),
+            expr: Source::Flow(Flow::MathHandle(id, Post::None)).into(),
         });
         return Ok(wiring);
     }
@@ -92,6 +114,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => Wire::absent(),
         };
         wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             value: value.into(),
             expr,
         });
@@ -115,6 +138,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         )
     };
     wiring.set_planned(Planned {
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value: evaluated().into(),
         expr: Source::Leaf(Leaf::GivenMath(tree)).into(),
     });

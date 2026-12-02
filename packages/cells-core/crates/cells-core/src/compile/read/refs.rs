@@ -361,7 +361,10 @@ impl<'a> SourceReader<'a> {
         }
     }
 
-    /// `plan_ref`, failing on a reference that names nothing.
+    /// `plan_ref`, failing on a reference that names nothing. Once the
+    /// names are final, the path is walked once and a later plan of the
+    /// same reference from the same place is a copy of it
+    /// ([`Arenas::freeze_walks`]).
     pub(in crate::compile) fn plan_ref_naming(
         &self,
         ar: &mut Arenas,
@@ -369,6 +372,30 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         m: NodeId,
     ) -> Result<RefId> {
+        let key = (t, scope, m);
+        if let Some(walked) = ar.walks.as_ref().and_then(|w| w.get(&key)) {
+            let _s = crate::trace::tally("plan ref, walked");
+            return match walked.clone() {
+                Ok(plan) => Ok(ar.push_ref(plan)),
+                Err(e) => Err(e),
+            };
+        }
+        let r = self.walk_ref(ar, t, scope, m);
+        if ar.walks.is_some() {
+            let walked = match &r {
+                Ok(p) => Ok(ar.refs[p.index()].clone()),
+                Err(e) => Err(e.clone()),
+            };
+            if let Some(w) = &mut ar.walks {
+                w.insert(key, walked);
+            }
+        }
+        r
+    }
+
+    /// The walk [`plan_ref_naming`](Self::plan_ref_naming) caches: a
+    /// reference's path, element by element, then its prop and entries.
+    fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         let _s = crate::trace::tally("plan ref");
         let d = self.dast;
         let g = crate::trace::tally("parts");

@@ -22,10 +22,87 @@ impl Outlining<'_> {
                     && el.node != NodeId::NONE
             })
             .collect();
+        self.collect_for_answer();
         for (t, e) in answers {
             // An answer the planner refuses is boxed then; what is made
             // for it here dies with it.
             let _ = self.add_answer_children_of(t, e);
+        }
+    }
+
+    /// Each answer's `forAnswer` inputs (ADR 0094): every input outside an
+    /// answer whose `forAnswer` names it, in document order, with a
+    /// reference to the input from the answer. An input in another
+    /// template than its answer, or naming no answer, is ignored, as the
+    /// current core ignores an invalid `forAnswer`.
+    fn collect_for_answer(&mut self) {
+        let d = self.dast;
+        let made = self.work.to_plan.clone();
+        for (t, x) in made {
+            let el = &self.outlined(t).elems[x.index()];
+            let node = el.node;
+            if node == NodeId::NONE
+                || el.cloned
+                || !matches!(
+                    el.component_type.response(),
+                    Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
+                )
+            {
+                continue;
+            }
+            let Some(a) = d.attr(node, "forAnswer") else {
+                continue;
+            };
+            let [m] = d.attr_children(a) else { continue };
+            if d.kind(*m) != NodeKind::Macro {
+                continue;
+            }
+            let Ok(p) = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, x, *m)
+            else {
+                continue;
+            };
+            let Some((at, answer)) = self.rd().static_target(&self.ar, t, p) else {
+                continue;
+            };
+            let is_answer = self.outlined(at).elems[answer.index()]
+                .component_type
+                .def()
+                .machinery
+                == Some(Machinery::Answer);
+            // An input inside its answer is its input already.
+            let inside = {
+                let mut stack = vec![answer];
+                let mut found = false;
+                while let Some(k) = stack.pop() {
+                    if at != t {
+                        break;
+                    }
+                    for ch in &self.outlined(t).elems[k.index()].children {
+                        if let Child::Elem(c) = *ch {
+                            found |= c == x;
+                            stack.push(c);
+                        }
+                    }
+                }
+                found
+            };
+            if at != t || !is_answer || inside {
+                continue;
+            }
+            let name = d.str(node).to_string();
+            let r = self.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(x)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("(the <{name}> for this answer)").into()),
+                node: NodeId::NONE,
+            });
+            self.settled
+                .for_answer
+                .entry((t, answer))
+                .or_default()
+                .push(((0, x), r));
         }
     }
 
@@ -94,10 +171,58 @@ impl Outlining<'_> {
         }
         let needs_input =
             !self.rd().content_nodes(el).is_empty() || forms.iter().any(|f| f.when.is_none());
-        if needs_input && d.attr(el, "response").is_none() && inputs.is_empty() {
+        // Its `forAnswer` inputs (ADR 0094) are its inputs: a response
+        // each, first, in document order; then its whens' references
+        // only where an award's `referencesAreResponses` names them.
+        let for_answer = self
+            .settled
+            .for_answer
+            .get(&(t, e))
+            .cloned()
+            .unwrap_or_default();
+        if needs_input
+            && d.attr(el, "response").is_none()
+            && inputs.is_empty()
+            && for_answer.is_empty()
+        {
             self.add_implicit_input(t, e, Role::ImplicitInput);
         }
         let mut keys = Vec::new();
+        for &(key, _) in &for_answer {
+            let r = self.add_response(t, e);
+            keys.push((key, r));
+            self.settled
+                .answer_responses
+                .entry((t, e))
+                .or_default()
+                .push((key, r));
+        }
+        let mut also = Vec::new();
+        if !for_answer.is_empty() {
+            for form in &forms {
+                let Some(a) = form
+                    .attr_els()
+                    .into_iter()
+                    .find_map(|el| d.attr(el, "referencesAreResponses"))
+                else {
+                    continue;
+                };
+                for &n in d.attr_children(a) {
+                    if d.kind(n) != NodeKind::Macro {
+                        continue;
+                    }
+                    let p = Reader::new(self.dast, &self.settled).plan_ref(
+                        &mut self.ar,
+                        t,
+                        form.e,
+                        n,
+                    )?;
+                    if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
+                        also.push(key);
+                    }
+                }
+            }
+        }
         for form in &forms {
             let Some((w, w_el)) = form.when else {
                 continue;
@@ -117,6 +242,9 @@ impl Outlining<'_> {
                 if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                     let r = match keys.iter().find(|(k, _)| *k == key) {
                         Some(&(_, r)) => r,
+                        // With `forAnswer` inputs, a reference is a
+                        // response only where it is named so.
+                        None if !for_answer.is_empty() && !also.contains(&key) => continue,
                         None => {
                             let r = self.add_response(t, e);
                             keys.push((key, r));

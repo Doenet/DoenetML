@@ -210,7 +210,9 @@ fn a_type_by_element_is_one_the_tag_cannot_type() {
                 t.structure_kind().is_some()
                     || t.entries_by_type()
                     || t.list_entry() == Some(EntryKind::Any)
-                    || t == C::Response,
+                    || t == C::Response
+                    // A `<list>`, settled as a typed list at load.
+                    || matches!(t.def().settle, Some(crate::components::Settle::ListByEntry(_))),
                 "{t:?}"
             );
         }

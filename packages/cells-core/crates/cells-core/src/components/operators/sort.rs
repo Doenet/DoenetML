@@ -7,16 +7,22 @@
 //! `Choose` over the operands by its position's order, so a write through
 //! a shuffled entry lands on the operand it shows.
 //!
+//! A `<sort>`'s or `<shuffle>`'s operands have one type, decided at load
+//! (COLL-4): numbers and maths (one type, D44), texts, booleans, or points
+//! and vectors. A mix is `doenet-e0076` (`one_type`). Bare text is split at
+//! spaces and read as `type` says (`number`, `math`, `text`, `boolean`),
+//! else as the type of the components beside it, else as numbers when
+//! every piece is a real number to the engine, else as text.
+//!
 //! The operands hold one kind of value, which the compile decides from the
 //! records (ADR 0053): points, when one is a point or a vector (every
 //! operand then one, its displacement for a vector); else booleans, when
 //! every one is; else texts, when one is text or a boolean (each other
-//! operand then its text, made in the tick, compared as text); else
+//! operand then its text, made in the tick, compared as text: only a
+//! `<sortIndices>` or a `<tally>` still reads such a mix); else
 //! expressions, when one can be math (each operand then a math cell,
 //! compared by value when every one evaluates to a number, else by its
-//! text); else numbers. Bare text is split at spaces and read as numbers
-//! when every piece is a real number to the engine, else as text, unless
-//! `type` says (`number`, `math`, `text`, `boolean`).
+//! text); else numbers.
 //!
 //! A sort or shuffle of points or booleans decides its entries' kind
 //! itself (ADR 0053, `ListShape`): an entry of a point is two cells, so
@@ -177,8 +183,12 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         .filter(|s| !s.is_empty());
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
     let n = entries.len();
+    let written = how.r#type.is_some();
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries);
-    let ops = operands_of(ctx, entries, pieces)?;
+    let mut ops = operands_of(ctx, entries, pieces)?;
+    if out != Out::Indices {
+        one_type(ty, &mut ops, written)?;
+    }
     let mode = mode_of(ty, &ops)?;
     let mut wiring = match (out, mode) {
         (Out::Indices, _) => ElemWiring::with_list(ty, n),
@@ -273,6 +283,89 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         );
     }
     Ok(wiring)
+}
+
+/// The type a `<sort>` or `<shuffle>` compares by, for COLL-4: a number
+/// and a math are one (D44), a point and a vector one (a vector is read
+/// by its displacement).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ItemType {
+    Number,
+    Text,
+    Boolean,
+    Point,
+}
+
+impl ItemType {
+    fn of(kind: ValueKind) -> Option<ItemType> {
+        match kind {
+            ValueKind::Number | ValueKind::Math => Some(ItemType::Number),
+            ValueKind::Text => Some(ItemType::Text),
+            ValueKind::Boolean => Some(ItemType::Boolean),
+            ValueKind::Point => Some(ItemType::Point),
+            ValueKind::List => None,
+        }
+    }
+
+    fn named(self) -> &'static str {
+        match self {
+            ItemType::Number => "number",
+            ItemType::Text => "text",
+            ItemType::Boolean => "boolean",
+            ItemType::Point => "point",
+        }
+    }
+}
+
+/// COLL-4: the operands of a `<sort>` or `<shuffle>` of type `ty` have one
+/// type, decided at load, else `doenet-e0076`. A piece of bare text is
+/// read as the type of the components beside it, so it changes `ops`
+/// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two
+/// maths); when `type` is `written`, the pieces have that type and count
+/// among the types.
+fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
+    let mut types: Vec<ItemType> = Vec::new();
+    for o in ops.iter() {
+        let counts = written || !matches!(o.entry, ListEntry::Text(..));
+        if let Some(t) = ItemType::of(o.kind).filter(|_| counts)
+            && !types.contains(&t)
+        {
+            types.push(t);
+        }
+    }
+    match types[..] {
+        [] => Ok(()),
+        [t] => {
+            if !written {
+                let all_numbers = ops.iter().all(|o| match &o.entry {
+                    ListEntry::Text(_, text) => real_number(text).is_some(),
+                    _ => true,
+                });
+                let piece = match t {
+                    ItemType::Number if all_numbers => ValueKind::Number,
+                    ItemType::Number => ValueKind::Math,
+                    ItemType::Text => ValueKind::Text,
+                    ItemType::Boolean => ValueKind::Boolean,
+                    // A piece of text is no point: `mode_of` refuses it.
+                    ItemType::Point => return Ok(()),
+                };
+                for o in ops.iter_mut() {
+                    if matches!(o.entry, ListEntry::Text(..)) {
+                        o.kind = piece;
+                    }
+                }
+            }
+            Ok(())
+        }
+        _ => Err(Error::ListKindsMix {
+            tag: ty.tag().into(),
+            kinds: types
+                .iter()
+                .map(|t| t.named())
+                .collect::<Vec<_>>()
+                .join(", "),
+        }),
+    }
 }
 
 /// What the operands `ops` of an element of type `ty` are read as, one

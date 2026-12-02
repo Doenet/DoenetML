@@ -94,13 +94,29 @@ impl Outlining<'_> {
         if self.ar.refs[p.index()].names_nothing() {
             return Ok(());
         }
-        let r = self
-            .rd()
-            .plan_elem_target(&self.ar, t, p)
-            .ok_or_else(|| Error::UncopyableType("graph from another scope".into()))?;
         // A referent that is itself a copy has its clones first; one that
         // is a box has none to clone.
-        self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p).map(drop))?;
+        let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
+        // The referent: an element of this template, or of another the
+        // path reaches (a group copied into a case), whose children are
+        // cloned here and read through the path.
+        let (rt, r) = match self.rd().plan_elem_target(&self.ar, t, p) {
+            Some(r) => (t, r),
+            None => {
+                let plan = &self.ar.refs[p.index()];
+                let ends_at_elem =
+                    matches!(plan.steps.last(), Some(Step::Elem(_))) && plan.prop.is_none();
+                match target {
+                    (Some(_), Some(at)) if ends_at_elem => at,
+                    _ => {
+                        let tag = self.outlined(t).elems[e.index()].component_type.tag();
+                        return Err(Error::UncopyableType(format!(
+                            "<{tag}> from where its path cannot name one element"
+                        )));
+                    }
+                }
+            }
+        };
         Reader::new(self.dast, &self.settled).referent_type(
             &self.ar,
             self.boxes.visible(&self.tables),
@@ -110,13 +126,13 @@ impl Outlining<'_> {
             p,
         )?;
         let scope = self.rd().child_scope(t, e);
-        self.work
-            .clones
-            .maps
-            .entry((t, e))
-            .or_default()
-            .insert(r, e);
-        let kids = self.clone_children(t, r, scope, &[(r, e)], e)?;
+        let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+        let map = self.work.clones.maps.entry((t, e)).or_default();
+        map.from = rt;
+        map.path = (rt != t).then_some(p);
+        map.unlinked = unlinked;
+        map.elems.insert(r, e);
+        let kids = self.clone_children(t, rt, r, scope, &[(r, e)], e)?;
         // The clones come first, then the copy's own children.
         self.outlined_mut(t).elems[e.index()]
             .children
@@ -124,9 +140,12 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Clones, in template `t`, of the children of `from`, an element of
+    /// template `ft`: `t`'s own, or the one the copy's path reaches.
     pub(super) fn clone_children(
         &mut self,
         t: TemplateId,
+        ft: TemplateId,
         from: ElemId,
         scope: ElemId,
         copied: &[(ElemId, ElemId)],
@@ -134,17 +153,18 @@ impl Outlining<'_> {
     ) -> Result<Vec<Child>> {
         // The copy being made, at the head of the originals cloned so far.
         let root = copied[0].1;
-        let kids = self.outlined(t).elems[from.index()].children.clone();
+        let path = self.work.clones.maps[&(t, root)].path;
+        let kids = self.outlined(ft).elems[from.index()].children.clone();
         let mut out = Vec::with_capacity(kids.len());
         for ch in kids {
             match ch {
                 Child::Elem(c) => {
                     // A copy among the children has its clones first; a
                     // clone takes the type outlining settled for its original.
-                    if self.is_container_copy(t, c) {
-                        self.expand_container_copy(t, c)?;
+                    if self.is_container_copy(ft, c) {
+                        self.expand_container_copy(ft, c)?;
                     }
-                    let el = self.rd().outlined_elem(t, c)?;
+                    let el = self.rd().outlined_elem(ft, c)?;
                     let (component_type, name) = (el.component_type, el.name);
                     let repeat = matches!(el.body, Body::Repeat { .. });
                     if repeat || component_type.def().machinery == Some(Machinery::Collect) {
@@ -158,7 +178,7 @@ impl Outlining<'_> {
                     // up to that copy; any other up to the copy.
                     let stop = self
                         .clone_stops
-                        .get(&(t, c))
+                        .get(&(ft, c))
                         .and_then(|s| copied.iter().find(|(o, _)| o == s))
                         .map_or(root, |&(_, n)| n);
                     let ne = self.push_elem_visible_to(
@@ -176,11 +196,21 @@ impl Outlining<'_> {
                         prop: None,
                         entries: Vec::new(),
                         display: RefDisplay::Spelled(
-                            format!("(copy of {})", self.rd().elem_label(t, c)).into(),
+                            format!("(copy of {})", self.rd().elem_label(ft, c)).into(),
                         ),
                         node: NodeId::NONE,
                     };
                     let ep = self.ar.push_ref(plan);
+                    // An original in another template is named through the
+                    // copy's path.
+                    let ep = match path {
+                        Some(path) => Reader::new(self.dast, &self.settled).rebase_ref_through(
+                            &mut self.ar,
+                            path,
+                            ep,
+                        ),
+                        None => ep,
+                    };
                     let copy = self.outlined(t).elems[root.index()].copy;
                     {
                         let el = &mut self.outlined_mut(t).elems[ne.index()];
@@ -188,12 +218,13 @@ impl Outlining<'_> {
                         el.cloned = true;
                         el.copy = copy;
                     }
-                    self.work.clones.of.insert((t, ne), (c, root));
+                    self.work.clones.of.insert((t, ne), ((ft, c), root));
                     self.work
                         .clones
                         .maps
-                        .entry((t, root))
-                        .or_default()
+                        .get_mut(&(t, root))
+                        .expect("the copy's map")
+                        .elems
                         .insert(c, ne);
                     // The clone took its original's row: it reads it (ADR
                     // 0032), and is boxed with it should the original be
@@ -201,17 +232,21 @@ impl Outlining<'_> {
                     record_read(&mut self.work.reads, t, ne, ep);
                     let child_scope = if name != StrId::NONE { ne } else { scope };
                     let copied = [copied, &[(c, ne)]].concat();
-                    let sub = self.clone_children(t, c, child_scope, &copied, ne)?;
+                    let sub = self.clone_children(t, ft, c, child_scope, &copied, ne)?;
                     self.outlined_mut(t).elems[ne.index()].children = sub;
                     self.work.to_plan.push((t, ne));
                     out.push(Child::Elem(ne));
                 }
                 // A copy's `$ref` child is its own, planned as its
-                // original's and naming the clones (ADR 0056).
-                Child::Macro(id) if self.outlined(t).elems[root.index()].copy.unlinked() => {
+                // original's and naming the clones (ADR 0056); so is one
+                // cloned from another template, which is read through the
+                // copy's path.
+                Child::Macro(id)
+                    if self.outlined(t).elems[root.index()].copy.unlinked() || ft != t =>
+                {
                     let RefChild {
                         node, has_index, ..
-                    } = self.outlined(t).ref_children[id.index()];
+                    } = self.outlined(ft).ref_children[id.index()];
                     let tpl = self.outlined_mut(t);
                     let nid = RefChildId::from_index(tpl.ref_children.len());
                     tpl.ref_children.push(RefChild {
@@ -220,7 +255,10 @@ impl Outlining<'_> {
                         has_index,
                     });
                     self.work.macros.push((t, nid));
-                    self.work.clones.ref_children.insert((t, nid), (id, root));
+                    self.work
+                        .clones
+                        .ref_children
+                        .insert((t, nid), ((ft, id), root));
                     out.push(Child::Macro(nid));
                 }
                 other => out.push(other),
