@@ -1179,6 +1179,11 @@ export async function replaceCompositeChildren({
                     firstInd: childInd,
                     lastInd: childInd + replacements.length - 1,
                     asList: await child.stateValues.asList,
+                    // a composite whose replacements are a list, whatever
+                    // its `asList` (D82, COMP-2)
+                    ...(child.constructor.replacementsAreAList
+                        ? { isList: true }
+                        : {}),
                     potentialListComponents: replacementsCanBeInList,
                 });
             }

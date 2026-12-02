@@ -3640,6 +3640,10 @@ describe("Point tag tests @group4", async () => {
 
     // gap not so relevant any more with new sugar, but test still works
     it("sugar coords with defining gap", async () => {
+        // A list written beside other values in a coordinate is a list in a
+        // math outside brackets, a type mismatch for every count (D81 item
+        // 5, PR F decisions of #2509): a blank with `doenet-w0203`, which
+        // the number of its items doesn't change.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <mathInput name="n"/>
@@ -3650,61 +3654,30 @@ describe("Point tag tests @group4", async () => {
     `,
         });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let x1 =
-            core.core!.components![await resolvePathToNodeIdx("P")].attributes
-                .xs.component.activeChildren[0];
-        let math1 = x1.definingChildren[0];
-        let math1Name = math1.componentIdx;
-        let math2 = x1.definingChildren[2];
-        let math2Name = math2.componentIdx;
-
-        expect(x1.definingChildren.map((x) => x.componentIdx)).eqls([
-            math1Name,
-            await resolvePathToNodeIdx("seq"),
-            math2Name,
-        ]);
-        // The sequence is a list component, which stays a child however
-        // many entries it has, and the math reads its entries as children.
-        expect(x1.activeChildren.map((x) => x.componentIdx)).eqls([
-            math1Name,
-            await resolvePathToNodeIdx("seq"),
-            math2Name,
-        ]);
+        async function xs() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[
+                await resolvePathToNodeIdx("P")
+            ].stateValues.xs.map((x: any) => x.tree);
+        }
+        expect(await xs()).eqls([["*", 5, "＿", 1], 4]);
         expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(4);
+            core
+                .core!.diagnostics.filter(
+                    (diagnostic: any) => diagnostic.type === "warning",
+                )
+                .map((diagnostic: any) => diagnostic.code),
+        ).eqls(["doenet-w0203"]);
 
         await updateMathInputValue({
             latex: "2",
             componentIdx: await resolvePathToNodeIdx("n"),
             core,
         });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(x1.definingChildren.map((x) => x.componentIdx)).eqls([
-            math1Name,
-            await resolvePathToNodeIdx("seq"),
-            math2Name,
-        ]);
-        expect(x1.activeChildren.map((x) => x.componentIdx)).eqls([
-            math1Name,
-            await resolvePathToNodeIdx("seq"),
-            math2Name,
-        ]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(4);
+        expect(await xs()).eqls([["*", 5, "＿", 1], 4]);
     });
 
     async function test_reciprocal_points(

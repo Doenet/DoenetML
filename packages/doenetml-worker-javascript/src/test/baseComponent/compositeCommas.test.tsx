@@ -421,14 +421,21 @@ describe("Automatic commas inside a <math> @group3", () => {
         const latex = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues.latex;
 
-        expect(await latex("alone")).eq("1, 2");
+        // A list written in a math outside brackets is a type mismatch, the
+        // blank with `doenet-w0203`, for every count (F decisions 1, D81 item
+        // 5); in brackets it is its items (D82). Each case still loads
+        // without hanging, which is what this test guards.
+        expect(await latex("alone")).eq("＿");
         expect(await latex("inParens")).eq("\\left( 1, 2 \\right)");
-        expect(await latex("stringLeft")).eq("3 \\left( 1, 2 \\right)");
-        expect(await latex("componentLeft")).eq("3 \\left( 1, 2 \\right)");
-        expect(await latex("componentRight")).eq(
-            "\\left( 1, 2 \\right) \\cdot 3",
-        );
-        expect(await latex("bothSides")).eq("3 + \\left( 1, 2 \\right) + 4");
+        expect(await latex("stringLeft")).eq("3 ＿");
+        expect(await latex("componentLeft")).eq("3 ＿");
+        expect(await latex("componentRight")).eq("＿ \\cdot 3");
+        expect(await latex("bothSides")).eq("3 + ＿ + 4");
+        expect(
+            core.core!.diagnostics.filter(
+                (diagnostic: any) => diagnostic.code === "doenet-w0203",
+            ).length,
+        ).eq(5);
     });
 });
 

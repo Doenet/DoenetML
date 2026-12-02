@@ -33,6 +33,11 @@ export default class Repeat extends CompositeComponent {
     // A collection: its attributes are not properties (D41 decision 2).
     static attributesAreProperties = false;
 
+    // Its replacements are a list, whatever its `asList`, which says only
+    // how they are shown: in a `<math>` its iterations are separate entries
+    // (D82, COMP-2).
+    static replacementsAreAList = true;
+
     static componentDocs = {
         summary: "Repeats template content for each item in a source",
     };

@@ -497,8 +497,14 @@ describe("inputs written where they are not shown @group4", async () => {
         const tags = ["sum", "tally", "math", "text", "label", "list"];
         const forms = ["$mi", "$g", `<group extend="$g"/>`];
         // a tally counts its items, written apart, without a comma
+        // and a math takes a list in brackets (D82): outside them it is a
+        // mismatch (D81 item 5)
         const repeatForms = (tag: string) =>
-            tag === "tally" ? ["$a $b", "$r"] : ["$a, $b", "$r"];
+            tag === "tally"
+                ? ["$a $b", "$r"]
+                : tag === "math"
+                  ? ["($a, $b)", "($r)"]
+                  : ["$a, $b", "$r"];
         const doenetML =
             `<group name="g"><mathInput name="mi" prefill="7"/></group>
     <repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat>
@@ -539,7 +545,7 @@ describe("inputs written where they are not shown @group4", async () => {
         const expected = (value: string) => ({
             sum: [value, value, value, "3", "3"],
             tally: ["1", "1", "1", "1, 1", "1, 1"],
-            math: [value, value, value, "1, 2", "1, 2"],
+            math: [value, value, value, "(1, 2)", "(1, 2)"],
             text: [value, value, value, "1, 2", "1, 2"],
             label: [value, value, value, "1, 2", "1, 2"],
             list: [value, value, value, "1, 2", "1, 2"],

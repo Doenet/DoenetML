@@ -70,7 +70,7 @@ describe("PeriodicSet tag tests @group3", async () => {
     it("match given periodic set", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <p>Offsets: <mathInput name="o"/></p>
+    <p>Offsets: <mathInput list name="o"/></p>
     <p>Period: <mathInput name="p" /></p>
     <answer name="ans">
       <award>
@@ -294,10 +294,10 @@ describe("PeriodicSet tag tests @group3", async () => {
     it("match copied periodic sets", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <p>Offsets: <mathInput name="offsets" /></p>
+    <p>Offsets: <mathInput list name="offsets" /></p>
     <p>Period: <mathInput name="period" /></p>
     
-    <p>Offsets 2: <mathInput name="offsets2" /></p>
+    <p>Offsets 2: <mathInput list name="offsets2" /></p>
     <p>Period 2: <mathInput name="period2" /></p>
     
     <periodicSet name="a"  offsets="$offsets.list" period="$period" />
@@ -1207,7 +1207,7 @@ describe("PeriodicSet tag tests @group3", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Period: <mathInput name="period" /></p>
-    <p>Offsets: <mathInput name="offsets" /></p>
+    <p>Offsets: <mathInput list name="offsets" /></p>
 
     <periodicSet period="$period" offsets="$offsets.list" name="pset" />
   

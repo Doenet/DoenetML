@@ -18,7 +18,7 @@ vi.mock("hyperformula");
  * 2. `$l[k].hidden` is true when the entry's `hide` is, or the list is hidden;
  * 3. a hidden entry is not drawn, so it is not in the text of what holds it,
  *    but it still counts for indices and wherever the list is read as a
- *    value (`<math>$l</math>`);
+ *    value (`<math>($l)</math>`);
  * 4. a reference to the entry (`$l[k]`), or to the whole list (`$l`), keeps
  *    the entry hidden; one made hidden only by the list's own `hide` is
  *    shown (CTX-8).
@@ -61,7 +61,7 @@ describe("A hidden entry of a list @group4", async () => {
     /**
      * Each list written with its first entry's source hidden, with the type
      * its entries are drawn as, the text of the list without that entry, and
-     * the text of `<math>$l</math>`, which includes it.
+     * the text of `<math>($l)</math>`, which includes it.
      */
     const lists = [
         {
@@ -187,7 +187,7 @@ describe("A hidden entry of a list @group4", async () => {
     <${holder} name="ref">$l</${holder}>
     <${holder} name="entry">$l[1] $l[2]</${holder}>
     <p name="props">$l[1].hide $l[1].hidden $l[2].hide $l[2].hidden $l.hide</p>
-    ${value ? `<math name="value">$l</math>` : ""}
+    ${value ? `<math name="value">($l)</math>` : ""}
     `,
             });
 
@@ -212,12 +212,14 @@ describe("A hidden entry of a list @group4", async () => {
                 (await textsOf(core, resolvePathToNodeIdx, ["props"])).props,
             ).eq("true true false false false");
 
-            // a value position counts the hidden entry
+            // a value position counts the hidden entry: a math takes the
+            // list in brackets (D82), as outside them it is a mismatch (D81
+            // item 5)
             if (value) {
                 expect(
                     (await textsOf(core, resolvePathToNodeIdx, ["value"]))
                         .value,
-                ).eq(value);
+                ).eq(`(${value})`);
             }
         });
     }
@@ -765,7 +767,7 @@ describe("Hidden content nested inside a list @group4", async () => {
     <booleanInput name="h" />
     <p name="p"><sort name="l"><number>3</number><group hide="$h"><number>2</number></group><group hide="$h"><number>4</number></group><number>1</number></sort></p>
     <p name="entries">$l[1] $l[2] $l[3] $l[4]</p>
-    <math name="value">$l</math>
+    <math name="value">($l)</math>
     `,
         });
 
@@ -787,7 +789,7 @@ describe("Hidden content nested inside a list @group4", async () => {
         expect(await texts()).eqls({
             p: "1, 2, 3, 4",
             entries: "1 2 3 4",
-            value: "1, 2, 3, 4",
+            value: "(1, 2, 3, 4)",
         });
 
         await updateBooleanInputValue({
@@ -798,7 +800,7 @@ describe("Hidden content nested inside a list @group4", async () => {
         expect(await texts()).eqls({
             p: "1, 3",
             entries: "1 2 3 4",
-            value: "1, 2, 3, 4",
+            value: "(1, 2, 3, 4)",
         });
     });
     it("an entry of a list in a sort or shuffle that stays a composite has the entry's properties", async () => {
