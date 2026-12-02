@@ -3,7 +3,8 @@
 //! accessibility rules, by what each type needs ([`Needs`]): a `<graph>`
 //! needs a `<shortDescription>` child or `decorative`; an input needs one,
 //! or a `<label>` child, a `label` attribute or `labelIsName`; and a
-//! side-by-side's sizes in absolute units, read as relative (ADR 0089).
+//! side-by-side's sizes in absolute units, read as relative (ADR 0089);
+//! and what the parser's error nodes say (ADR 0096).
 //! Lint reads attributes with [`Dast::attr_peek`], which records no read.
 
 use std::collections::BTreeMap;
@@ -14,7 +15,9 @@ use crate::diagnostics::Diagnostic;
 
 /// The lint's diagnostics for `dast`, in node order.
 pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
-    NodeId::below(dast.len())
+    // What the parser marked as an error, a warning or an info (ADR 0096).
+    let parsed = dast.parse_errors().iter().map(Diagnostic::parse);
+    let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element)
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
         .flat_map(|(n, t)| {
@@ -22,7 +25,10 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
                 crate::components::containers::layout::absolute_sizes(dast, n, t),
             )
         })
-        .collect()
+        .collect();
+    list.extend(parsed);
+    crate::diagnostics::sort(&mut list);
+    list
 }
 
 fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<Diagnostic> {

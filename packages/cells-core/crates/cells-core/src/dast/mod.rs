@@ -13,8 +13,10 @@
 mod attrs;
 mod binary;
 mod json;
+mod parse_errors;
 
 pub use attrs::{AttrValue, LiteralAttrs};
+pub use parse_errors::{ParseError, Severity};
 
 use std::collections::HashMap;
 
@@ -200,6 +202,8 @@ pub struct Dast {
     /// Per index expression: range into `children` of its value nodes.
     idx_c_start: Vec<u32>,
     idx_c_count: Vec<u32>,
+    /// The parser's error nodes, by node ([`ParseError`]).
+    parse_errors: Vec<ParseError>,
 }
 
 crate::index::index_type! {
@@ -254,6 +258,11 @@ impl Dast {
             &self.idx_c_count,
         ] {
             h = words(h, xs);
+        }
+        // What the parser's error nodes say is part of the source.
+        for e in &self.parse_errors {
+            let text = format!("{:?}", e);
+            h = words(h, &text.bytes().map(u32::from).collect::<Vec<_>>());
         }
         h
     }

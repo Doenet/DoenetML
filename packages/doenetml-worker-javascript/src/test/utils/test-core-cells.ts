@@ -52,6 +52,7 @@ import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
 import { latexToText } from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
+import { printDoenetMLrange, type DiagnosticRecord } from "@doenet/utils";
 import {
     cellLayout,
     colLayout,
@@ -2481,6 +2482,32 @@ for (const type of ["callAction", "updateValue", "triggerSet"]) {
     };
 }
 
+/** The state an `_error` carries to its renderer (`Error.js`), read off
+ * the record of the error it was built as: an element the cells core
+ * boxed for an error the current core makes too (ADR 0096). It has no
+ * children, so no child error repeats its message. */
+const ERROR_STATE: Record<string, (r: DiagnosticRecord) => unknown> = {
+    message: (r) => r.message,
+    code: (r) => r.code ?? null,
+    args: (r) => r.args ?? null,
+    showMessage: () => true,
+    rangeMessage: (r) =>
+        r.position?.start.line === undefined
+            ? ""
+            : "Found on " + printDoenetMLrange(r.position) + ".",
+    rangeArgs: (r) =>
+        r.position?.start.line === undefined
+            ? null
+            : {
+                  span:
+                      r.position.start.line === r.position.end.line
+                          ? "line"
+                          : "lines",
+                  startLine: String(r.position.start.line),
+                  endLine: String(r.position.end.line),
+              },
+};
+
 /** State variables a type does not have, as the current core's does not:
  * a test asking whether one is there finds it is not. */
 const ABSENT: Record<string, string[]> = {
@@ -2972,7 +2999,12 @@ export async function createTestCoreCells({
             ...(r === null ? [] : [r]),
         ];
         for (const k of next) {
-            if (table.componentType(k) === "_error") return k;
+            if (table.componentType(k) === "_error") {
+                // What the parser marked as an error stands as one in
+                // the current core too (ADR 0096).
+                if (diagnostics.fromParser(table.node(k))) continue;
+                return k;
+            }
             const e = errorShownBy(k, seen);
             if (e !== null) return e;
         }
@@ -2984,7 +3016,14 @@ export async function createTestCoreCells({
         componentType: string,
         name: string,
     ): unknown {
-        if (componentType === "_error") throw errorGap(idx);
+        if (componentType === "_error") {
+            // An error the current core makes too: the state its `_error`
+            // carries to the renderer, read off the error's record.
+            const record = diagnostics.errorRecord(table.node(idx));
+            const read = record && ERROR_STATE[name];
+            if (read) return read(record);
+            throw errorGap(idx);
+        }
         // The text (or LaTeX) of what holds an element the core built as
         // an error leaves that element out: the gap is the error's.
         if (name === "text" || name === "latex") {
