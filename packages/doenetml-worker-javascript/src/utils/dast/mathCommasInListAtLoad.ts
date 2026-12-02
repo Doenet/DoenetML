@@ -33,7 +33,6 @@ import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { hasCommaOutsideBrackets as commaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT as LIST_INPUT_TYPE } from "./listInputsAtLoad";
 import { documentReferents } from "./valueReferences";
-import { collectionDescriber } from "./collectionsAtLoad";
 
 /**
  * Whether `content`, the children of a math as written, has a comma outside
@@ -386,11 +385,12 @@ export function mathCommasAtLoad({
         host:
             { component: SerializedComponent; attribute?: string } | undefined,
     ) {
-        // `newValue` for a list target is a list (D85 item 1):
-        // `<updateValue target="$l" newValue="1, 2">` sets two entries
+        // `newValue` for a `<mathInput list>` target is a list, as typed
+        // into it (D85 item 5): `<updateValue target="$mi" newValue="1, 2">`
+        // sets two items (`markListInputTargets`)
         if (
             attributeName === "newValue" &&
-            owner?.doenetAttributes?.newValueIsList
+            owner?.doenetAttributes?.newValueKeepsCommas
         ) {
             return;
         }
@@ -713,40 +713,65 @@ export function mathCommasAtLoad({
     }
 
     /**
-     * Mark each `<updateValue>` whose target is a list (a collection, a
-     * property holding several values such as `$P.xs`, a `<mathInput
-     * list>`, or a one-shown-thing that may show one; `namesList`), read
-     * from the DoenetML (TYPE-1): its `newValue` is a list (D85 item 1), not
-     * judged here.
+     * Mark each `<updateValue>` whose target is a `<mathInput list>`
+     * (`$mi`, read from the DoenetML, TYPE-1): its `newValue` is what is
+     * typed into the input (D85 item 5), a list whose commas separate items
+     * (D81 item 3), so it is not judged. Any other target decides how
+     * `newValue` is read (D54): a list target's (`<mathList>`, `<list>`, …)
+     * is built at load as a list of its entry type (D85 item 1,
+     * `updateValueTypesAtLoad.ts`), a list, not a math, so not judged
+     * either; a math target's (`$P.xs` too, one tuple) is one math, and a
+     * top-level comma in it is the error.
+     *
+     * Its own mark (`newValueKeepsCommas`), not `newValueIsList`, which
+     * says `newValue` was built as a list.
      */
-    function markListTargets() {
+    function markListInputTargets() {
         const updates = allComponents(serializedComponents).filter(
             (component) => component.componentType === "updateValue",
         );
         if (updates.length === 0) {
             return;
         }
-        const { namesList } = collectionDescriber({
+        const referents = documentReferents({
+            serializedComponents,
             componentInfoObjects,
-            referents: documentReferents({
-                serializedComponents,
-                componentInfoObjects,
-                typeRepeatValues: true,
-            }),
+            typeRepeatValues: true,
         });
+        const allClasses = componentInfoObjects.allComponentClasses as Record<
+            string,
+            any
+        >;
         for (const update of updates) {
             const references: SerializedComponent[] =
                 (update.attributes?.target as any)?.references ?? [];
-            if (references.length === 1 && namesList(references[0])) {
+            if (references.length !== 1) {
+                continue;
+            }
+            const ref: any = references[0].extending
+                ? unwrapSource(references[0].extending as any)
+                : undefined;
+            if (
+                !ref ||
+                ref.nodeIdx < 0 ||
+                (ref.unresolvedPath ?? []).length > 0
+            ) {
+                continue;
+            }
+            const referentType = referents.referentType(ref.nodeIdx);
+            if (
+                referentType !== undefined &&
+                allClasses[referentType]?.valueListEntryType !== undefined
+            ) {
                 update.doenetAttributes = {
                     ...update.doenetAttributes,
-                    newValueIsList: true,
+                    newValueKeepsCommas: true,
                 };
             }
         }
     }
     if (!afterSugar) {
-        markListTargets();
+        markListInputTargets();
     }
 
     for (const component of serializedComponents) {

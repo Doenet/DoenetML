@@ -173,17 +173,21 @@ describe("A comma in an authored math @group3", async () => {
     });
 
     // D85 item 1: `newValue` for a list target is a list, not one math
+    // The target decides how `newValue` is read (D54): a `<mathInput list>`
+    // takes what is typed into it (D85 item 5), a list target's `newValue`
+    // is built as a list (D85 item 1), and a math target's (`$P.xs` too,
+    // one tuple) is one math, where a top-level comma is the error
     it("newValue for a list target keeps its commas", async () => {
         const { core, sv, codes } = await load(`
 <mathInput list name="mi"/>
 <updateValue name="u" target="$mi" newValue="4, 5"/>
 <point name="P"/>
-<updateValue name="v" target="$P.xs" newValue="1, 2"/>
+<updateValue name="v" target="$P.xs" newValue="(1, 2)"/>
 <mathList name="l">3</mathList>
-<updateValue target="$l" newValue="1, 2"/>
+<updateValue name="w" target="$l" newValue="1, 2"/>
 `);
         expect(codes()).eqls([]);
-        for (const name of ["u", "v"]) {
+        for (const name of ["u", "v", "w"]) {
             await core.requestAction({
                 componentIdx: (await sv(name)).componentIdx,
                 actionName: "updateValue",
@@ -194,6 +198,21 @@ describe("A comma in an authored math @group3", async () => {
         expect((await sv("P")).stateValues.xs.map((x: any) => x.tree)).eqls([
             1, 2,
         ]);
+        expect((await sv("l")).stateValues.maths.map((x: any) => x.tree)).eqls([
+            1, 2,
+        ]);
+    });
+
+    it("newValue for a math target, a point's xs among them, is one math", async () => {
+        const { codes, messages } = await load(`
+<point name="P"/>
+<updateValue target="$P.xs" newValue="1, 2"/>
+<math name="m">3</math>
+<updateValue target="$m" newValue="1, 2"/>
+`);
+        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+        expect(messages()[0]).contains("`newValue`");
+        expect(messages()[0]).contains("`(1, 2)`");
     });
 
     // one cause, one diagnostic (DIAG-5): the math is the error, and the
