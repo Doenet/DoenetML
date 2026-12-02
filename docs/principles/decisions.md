@@ -3535,8 +3535,20 @@ Each follows the recommendation in #2509, except where noted.
    Decisions 1–3 **done by #2742**: a property reference or a type-changing `extend` of a
    property or entry refuses a write to `fixed`, and a type-changing `extend` of a component
    passes it to the source; the first write wins for points, repeats made a list and the
-   rectangle (#1510); an unnamed answer's `rootName` is its `stateId`. Leftovers #2750
-   (polygons' first write, `fixLocation` through a property, section and document events).
+   rectangle (#1510); an unnamed answer's `rootName` is its `stateId`. Leftovers #2750.
+
+   **Decided December 2026 (#2750 items 1–3, 8):**
+   - **The first write wins per component** for now: the polygon, polyline and every other
+     component writing coordinates to one value order their inverses so the first write lands
+     last. A core-wide rule waits for the cells core, where a drag's writes are one transaction.
+   - **`fixLocation` through a property reference is refused**, as `fixed` is (decision 1): a
+     property is a value, not the component. `disabled`, `hidden` and `draggable` are unchanged.
+   - **Every event gets a stable identity** (`rootName`, else the `stateId`) **and a field naming
+     its kind of object** (`answer`, `section`, `document`), so doenet.org records answers by
+     kind. A host change, low priority; until then section and document events stay as they are.
+   - **A bare reference to a hidden input or answer is shown** (D9's exception): it is the
+     input's value (REF-1a), and a value reference is shown (VAL-1, D29 rule 4).
+     `<mathInput extend="$mi"/>`, the input again, is hidden with it.
 4. **Copy replacement ids derived from the sources' `stateId`s** (#2485 item 3): left to the new
    core.
 5. **D34 is accepted** (#2408): a text's `isLatex` decides how it is read as math.
