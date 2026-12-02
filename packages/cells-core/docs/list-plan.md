@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1 and 2 done, step 3 begun (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1 and 2 done, steps 3 and 4 begun (2026-12-02). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -90,6 +90,17 @@ Each step leaves the suite passing.
    out) and `doenet-w0213`.
 4. **Lists of objects and content** (D46 part 2, D83): a `<list>` of
    components with no typed list is a collection of them.
+   **Done** (2026-12-02), in part. A `<list>` whose items have no typed
+   list (lines, `<p>`s, a group kept whole, which counts as content)
+   settles as `ComponentType::ItemList` (`components/values/item_list.rs`,
+   role `ItemList`): shown as a `<group>` is, its tag the renderer's;
+   `numItems` its count of items; `$l[k]` with a literal `k` its `k`-th
+   element child, `cells-no-entry` past them (D75). Content beside a
+   value is `doenet-e0076`. Not yet: an index only the run decides, an
+   item written as a reference (`<list>$a1 $a2</list>`), a list of
+   components in a list flattened (COLL-4), a `<sort>` or `<shuffle>` of
+   one, and D83's `type` naming any tag.
+
 5. **Writes (D85):** a list target set as a whole; another count only
    where the entries are the list's own.
 6. **An answer's responses as a record (D84)**, when the core has

@@ -77,6 +77,16 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     if items.is_empty() {
         return Ok(out);
     }
+    // A composite of several written as an item (a `<group>`) is kept
+    // whole: content, as a `<p>` is (D46 part 2, item 12).
+    let items: Vec<ComponentType> = items
+        .iter()
+        .map(|&t| match t.type_decl() {
+            crate::components::TypeDecl::ByElement => ComponentType::ItemList,
+            _ => t,
+        })
+        .collect();
+    let items = &items[..];
     let entry = crate::components::types::join(items).ok_or_else(|| {
         let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
         tags.dedup();
@@ -85,8 +95,9 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
             kinds: tags.join(", "),
         }
     })?;
-    out.ty = of_entry(entry)
-        .ok_or_else(|| Error::Unsupported(format!("a <list> of <{}>s", entry.tag())))?;
+    // Items of a type with no typed list (objects, content) make a list
+    // of those components (D46 part 2).
+    out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
     Ok(out)
 }
 

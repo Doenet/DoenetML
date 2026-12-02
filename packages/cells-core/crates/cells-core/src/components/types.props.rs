@@ -646,6 +646,8 @@ impl ComponentType {
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
             SortIndices | BinCounts => &[],
+            // How many items it holds (D46 part 2).
+            ItemList => &[("numItems", Is(Integer))],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],
             SampleMultivariateRandomNumber => &[

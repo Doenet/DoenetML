@@ -949,6 +949,50 @@ impl<'a> SourceReader<'a> {
                     ));
                     continue;
                 }
+                // `$l[2]` of a list of components (D46 part 2): its item
+                // at that place, an element child; a literal index only.
+                if prop.is_none() && ek.plays(Role::ItemList) {
+                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    let k = index
+                        .constant_value()
+                        .ok_or_else(|| Error::DynamicIndex(display.to_string()))?;
+                    let item = usize::try_from(k)
+                        .ok()
+                        .and_then(|k| k.checked_sub(1))
+                        .and_then(|k| {
+                            self.outlined(cur_t).elems[e.index()]
+                                .children
+                                .iter()
+                                .filter(|c| !matches!(c, Child::Text(_)))
+                                .nth(k)
+                        });
+                    match item {
+                        Some(&Child::Elem(x)) => {
+                            steps.push(Step::Elem(x));
+                            at = At::Elem(x);
+                        }
+                        Some(_) => {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' names an item of a <list> written as a reference: name the component it names instead"
+                            )));
+                        }
+                        // Past its items (D75).
+                        None => {
+                            let n = self.outlined(cur_t).elems[e.index()]
+                                .children
+                                .iter()
+                                .filter(|c| !matches!(c, Child::Text(_)))
+                                .count();
+                            return Err(Error::NoEntry {
+                                display: display.to_string(),
+                                entry: k,
+                                referent: self.elem_label(cur_t, e),
+                                has: format!("has {n} items"),
+                            });
+                        }
+                    }
+                    continue;
+                }
                 // The step's kind is the body's (ADR 0032, decision 5): the
                 // build walks what the kind says and asks no type.
                 match self.outlined(cur_t).elems[e.index()].body {

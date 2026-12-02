@@ -127,3 +127,31 @@ fn a_tuple_list_is_a_math_list() {
     );
     assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
 }
+
+/// A `<list>` of objects or content is a list of those components (D46
+/// part 2, the list plan, step 4): shown as its items, counted by
+/// `numItems`, and `$l[k]` its `k`-th item; a group of several is one
+/// item, kept whole; content beside a value is `doenet-e0076`.
+#[test]
+fn a_list_of_components_holds_them_as_items() {
+    let doc = load(
+        r#"<graph><list name="l"><line through="(0,0) (1,1)"/><line through="(0,1) (1,3)"/></list></graph>
+           <number name="s">$l[2].slope</number><number name="n">$l.numItems</number>
+           <div name="d"><list name="c"><group><p>a</p><p>b</p></group><p>c</p></list></div>
+           <number name="m">$c.numItems</number>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "s", "value"), 2.0);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    assert_eq!(text(&doc, "d"), "abc");
+    assert_eq!(v(&doc, "m", "value"), 2.0);
+    // A group kept whole is one item, so there is no third.
+    assert!(
+        codes(r#"<list name="l"><group><p>a</p><p>b</p></group><p>c</p></list><p>$l[3]</p>"#)
+            .contains(&"cells-no-entry".to_string())
+    );
+    assert!(
+        codes(r#"<list name="l"><p>a</p><math>b</math></list>"#)
+            .contains(&"doenet-e0076".to_string())
+    );
+}
