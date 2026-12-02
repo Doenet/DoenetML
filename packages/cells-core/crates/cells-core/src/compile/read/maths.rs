@@ -167,16 +167,10 @@ impl SourceReader<'_> {
                 continue;
             }
             let p = self.plan_ref(ar, t, scope, m)?;
-            // A text cell holds a string id, which is not a number: refused
-            // here where the plan reaches an element; a path past an
-            // interface name is refused by the type pass (ADR 0032).
-            let is_text = crate::trace::tally("is text").run(|| self.ref_is_text(ar, t, p));
-            if is_text {
-                return Err(Error::Unsupported(format!(
-                    "a text value (${}) inside math",
-                    self.dast.macro_display(m)
-                )));
-            }
+            // A text is the expression it writes, which the build parses in
+            // the tick in symbolic math (`SymKind::TextAsMath`); the type
+            // pass refuses one in math lowered to numbers, which would read
+            // its string id (`check_leaves`).
             // A boolean read as a number is a type mix, unless a
             // condition or `convertBoolean` reads it (D47).
             let p = if !ar.booleans_in_math
