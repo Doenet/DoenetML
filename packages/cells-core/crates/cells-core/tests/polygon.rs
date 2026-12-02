@@ -98,7 +98,7 @@ fn self_referencing_shapes_are_not_cycles() {
 fn a_point_list_extending_a_repeats_points_is_over_them() {
     let mut doc = load(
         r#"<graph><repeat name="r" for="1 2 3" valueName="v"><point name="P">(0, 1)</point></repeat>
-             <pointList name="vs" extend="$r"/></graph>"#,
+             <list type="point" name="vs" extend="$r"/></graph>"#,
     )
     .unwrap();
     assert_eq!(v(&doc, "vs", "numPoints"), 3.0);

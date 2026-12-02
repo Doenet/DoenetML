@@ -719,7 +719,7 @@ otherwise.
    (state, the literal its first value) and its item a vertex wired from
    its table (`derived_items`), so it may be extended and cloned in a
    copied container; a repeat-like type names its items
-   (`items_named`: `$rp.vertices`, `$rp.vertex2`), and a `<pointList>`
+   (`items_named`: `$rp.vertices`, `$rp.vertex2`), and a `<list type="point">`
    extending one is a point list over its points. A points list may
    declare named sequences (a curve's Bézier controls).
 5. **Dynamic sequences.** The capped list with a live length: point

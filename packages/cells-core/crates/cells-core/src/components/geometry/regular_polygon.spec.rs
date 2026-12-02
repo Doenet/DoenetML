@@ -136,7 +136,7 @@ spec! {
         doenet r#"<graph><regularPolygon name="p" numVertices="4"/>
                   <point name="v2" extend="$p.vertex2"/>
                   <point name="v3" extend="$p.vertices[3]"/>
-                  <pointList name="vs" extend="$p.vertices"/></graph>"#;
+                  <list type="point" name="vs" extend="$p.vertices"/></graph>"#;
         expect {
             "v2.coords" = (0, 1), "v3.coords" = (-1, 0), "vs.numPoints" = 4,
             "vs[4].coords" = (0, -1),

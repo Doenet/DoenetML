@@ -62,7 +62,7 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
 4. **A repeat-like type names its items.** A type declares the names its
    iterations' items go by (`items_named { names: [vertices], one:
    vertex }`): `$rp.vertices` is `$rp`, `$rp.vertices[2]` and
-   `$rp.vertex2` are `$rp[2]`. A `<pointList>` that extends a repeat-like
+   `$rp.vertex2` are `$rp[2]`. A `<list type="point">` that extends a repeat-like
    element holding a point per iteration (`extend="$rp.vertices"`) is
    settled as `PointListOverIterations`, a point list over those points
    (ADR 0075's machinery), its points shown and a drag of one writing the

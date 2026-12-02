@@ -125,7 +125,7 @@ is done by ADR 0083, by lowering rather than an `Evaluate`.
 inlined as its function's formula at its inputs when the function is a
 plain formula; others stay refused where written.
 
-2026-12-02 (ADR 0091): a `<pointList>` that extends a repeat-like element
+2026-12-02 (ADR 0091): a `<list type="point">` that extends a repeat-like element
 holding a point per iteration (`extend="$r"`, `extend="$rp.vertices"` of
 a `<regularPolygon>`) is settled by the same machinery as a point list
 over those points (`PointListOverIterations`). A shape over a repeat's

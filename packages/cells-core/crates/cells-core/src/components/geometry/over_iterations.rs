@@ -1,7 +1,7 @@
 //! A `<polyline>` or `<polygon>` whose `vertices` name a structural
 //! sequence of points (ADR 0075): a repeat whose iterations each hold one
 //! point (`vertices="$r"`), or another such shape (`extend="$g1.pg"`, a
-//! clone in a copied container). A `<pointList>` that extends one
+//! clone in a copied container). A `<list type="point">` that extends one
 //! (`extend="$rp.vertices"` of a `<regularPolygon>`, ADR 0091) is one too. Outlining settles it once names resolve
 //! (`settle_over_iterations`), and it is a repeat-like type (ADR 0041,
 //! step 4): its count, `numVertices`, aliases the source's count, a
@@ -83,15 +83,15 @@ const _: () = assert!(
     "the two shapes over iterations share a table"
 );
 
-/// A `<pointList>` of the points of a repeat's iterations (ADR 0091): one
-/// that extends a repeat-like element holding a point per iteration
-/// (`extend="$rp.vertices"`), its points that element's, which a drag of
-/// one writes.
+/// A list of the points of a repeat's iterations (ADR 0091): a `<list
+/// type="point">` that extends a repeat-like element holding a point per
+/// iteration (`extend="$rp.vertices"`), its points that element's, which
+/// a drag of one writes.
 pub(crate) mod point_list {
     use super::*;
 
     component! {
-        /// A `<pointList>` of the points of a repeat's iterations.
+        /// A list of points of a repeat's iterations.
         tags: ["pointList"],
         flags: [internal, copyable, located],
         structure: Repeat { count: numPoints },
