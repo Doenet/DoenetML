@@ -454,6 +454,7 @@ impl ComponentType {
             OverValuePointList => Presents(PointList),
             PolylineOverIterations => Presents(Polyline),
             PolygonOverIterations => Presents(Polygon),
+            PointListOverIterations => Presents(PointList),
             BoundMatrixInput => Presents(MatrixInput),
             StructuralSequence | StructuralLetterSequence => Presents(Sequence),
 

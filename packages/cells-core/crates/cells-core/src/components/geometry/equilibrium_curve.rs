@@ -51,6 +51,18 @@ component! {
         attribute: through,
         interactive: true,
         rendered: true,
+        // A curve's (ADR 0091).
+        sequences: [
+            vectorControlDirections,
+            previousControlX,
+            previousControlY,
+            nextControlX,
+            nextControlY,
+            previousControlPointX,
+            previousControlPointY,
+            nextControlPointX,
+            nextControlPointY,
+        ],
     }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.

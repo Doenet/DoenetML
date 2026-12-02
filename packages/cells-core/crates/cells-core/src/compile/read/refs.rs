@@ -334,6 +334,24 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What `name` names of element `e` of template `t` when it names its
+    /// iterations' items ([`crate::components::ComponentDef::items_named`], ADR 0091): all of
+    /// them (`vertices`, None), or the one numbered (`vertex2`, Some(2));
+    /// nothing for a name its type has a prop of, or for a type with no
+    /// such names.
+    fn item_by_name(&self, t: TemplateId, e: ElemId, name: &str) -> Option<Option<i64>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let named = el.component_type.def().items_named?;
+        if !matches!(el.body, Body::Repeat { .. }) || el.component_type.prop_index(name).is_some() {
+            return None;
+        }
+        if named.names.contains(&name) {
+            return Some(None);
+        }
+        let k: i64 = name.strip_prefix(named.one)?.parse().ok()?;
+        (k >= 1).then_some(Some(k))
+    }
+
     pub(in crate::compile) fn plan_ref(
         &self,
         ar: &mut Arenas,
@@ -541,6 +559,25 @@ impl<'a> SourceReader<'a> {
                             .ok_or_else(|| Error::UnknownName(display.to_string()))?;
                         steps.push(Step::Elem(e));
                         at = At::Elem(e);
+                    }
+                    // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
+                    // repeat-like type's items by the names it gives them
+                    // (ADR 0091), read as `$rp` and `$rp[2]` are.
+                    At::Elem(e)
+                        if let Some(k) = (!after_iface)
+                            .then(|| self.item_by_name(cur_t, e, name))
+                            .flatten() =>
+                    {
+                        if let (Some(k), &Body::Repeat { template }) =
+                            (k, &self.outlined(cur_t).elems[e.index()].body)
+                        {
+                            if d.part_indices(part).next().is_some() {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            steps.push(Step::Iter(IndexPlan::constant(k)));
+                            cur_t = template;
+                            at = At::Iteration;
+                        }
                     }
                     // A descendant of the component: `$g.p`.
                     At::Elem(e)

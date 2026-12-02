@@ -4,7 +4,7 @@
  * core action (`submit`, `trigger`, or one by name). The core never sees a
  * renderer action.
  */
-import { vertexCells } from "./contracts";
+import { CONTROL_DIRECTIONS, vertexCells } from "./contracts";
 import { CellsTable } from "./table";
 
 export type Effect =
@@ -97,6 +97,12 @@ const movePoint: Resolver = (t, c, { x, y }) =>
           }
         : { kind: "none" };
 
+/** The cells of a curve's named sequence `name`, one per through point
+ * (ADR 0091), or its through points' (`throughPoints`, two each). */
+function curveCells(table: CellsTable, c: number, name: string): number[] {
+    return Array.from(table.core.prop_cells(c, name));
+}
+
 /** A curve's through point dragged, as the current core's
  * moveThroughPoint (`throughPointInd` its 0-based index, `throughPoint`
  * where to). */
@@ -105,9 +111,55 @@ const moveThroughPoint: Resolver = (
     c,
     { throughPointInd, throughPoint },
 ) => {
-    const at = listPoints(t, c)[Number(throughPointInd)];
+    const cells = curveCells(t, c, "throughPoints");
+    const k = Number(throughPointInd);
+    const at: Point | undefined =
+        2 * k + 1 < cells.length ? [cells[2 * k], cells[2 * k + 1]] : undefined;
     return at && throughPoint
         ? movePoints([[at, [throughPoint[0], throughPoint[1]]]])
+        : { kind: "none" };
+};
+
+/** A curve's control vector dragged, as the current core's
+ * moveControlVector (`controlVectorInds` its through point and side, 0
+ * toward the previous point and 1 toward the next, `controlVector` where
+ * to): the core writes what gives it, as the point's direction says, and
+ * drops a drag of a side the spline gives (ADR 0091). */
+const moveControlVector: Resolver = (
+    t,
+    c,
+    { controlVectorInds, controlVector },
+) => {
+    const [k, side] = (controlVectorInds ?? []).map(Number);
+    const names =
+        side === 0
+            ? ["previousControlX", "previousControlY"]
+            : ["nextControlX", "nextControlY"];
+    const [x, y] = names.map((n) => curveCells(t, c, n)[k]);
+    return x !== undefined && y !== undefined && controlVector
+        ? movePoints([
+              [
+                  [x, y],
+                  [controlVector[0], controlVector[1]],
+              ],
+          ])
+        : { kind: "none" };
+};
+
+/** A through point's control direction changed, as the current core's
+ * changeVectorControlDirection (`throughPointInd`, `direction` by name):
+ * state the core keeps, unless the curve has no `<bezierControls>`. */
+const changeVectorControlDirection: Resolver = (
+    t,
+    c,
+    { throughPointInd, direction },
+) => {
+    const cell = curveCells(t, c, "vectorControlDirections")[
+        Number(throughPointInd)
+    ];
+    const code = CONTROL_DIRECTIONS.indexOf(String(direction).toLowerCase());
+    return cell !== undefined && code >= 0
+        ? { kind: "request", pairs: [[cell, code]] }
         : { kind: "none" };
 };
 
@@ -343,11 +395,32 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     // A vertex drag turns and scales it about its center (the core's
-    // inverse); a whole drag moves it.
+    // inverse). Its vertices are its iterations' points (ADR 0091), each
+    // inverted alone, so a drag of several asks for what the current
+    // core's movePolygon sets from them: the center, the mean of every
+    // vertex (one not dragged where it is), and the first vertex dragged.
     regularPolygon: {
-        movePolygon: polygonDrag((t, c, { pointCoords }) =>
-            movePoints(vertexMoves(listPoints(t, c), pointCoords)),
-        ),
+        movePolygon: polygonDrag((t, c, { pointCoords }) => {
+            const vertices = listPoints(t, c);
+            const moves = vertexMoves(vertices, pointCoords);
+            if (moves.length <= 1) {
+                return movePoints(moves);
+            }
+            let [sx, sy] = [0, 0];
+            vertices.forEach(([xc, yc], i) => {
+                const at = (pointCoords as Record<string, Point>)[i];
+                sx += at ? at[0] : t.value(xc);
+                sy += at ? at[1] : t.value(yc);
+            });
+            const n = vertices.length;
+            return movePoints([
+                [
+                    [cellOf(t, c, "cx"), cellOf(t, c, "cy")],
+                    [sx / n, sy / n],
+                ],
+                moves[0],
+            ]);
+        }),
     },
     // A vertex drag moves that vertex; a whole drag moves all three, as a
     // polygon's.
@@ -452,8 +525,18 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     },
     // A curve's through point dragged (ADR 0049), as the current core's
     // moveThroughPoint; an equilibrium curve switches its flag too.
-    curve: { moveThroughPoint },
-    equilibriumCurve: { moveThroughPoint, switchCurve: switchFlag("stable") },
+    // Its Bézier controls dragged and their directions changed (ADR 0091).
+    curve: {
+        moveThroughPoint,
+        moveControlVector,
+        changeVectorControlDirection,
+    },
+    equilibriumCurve: {
+        moveThroughPoint,
+        moveControlVector,
+        changeVectorControlDirection,
+        switchCurve: switchFlag("stable"),
+    },
     // A fraction input's box (ADR 0045): typed into as a math input.
     _fractionInputComponent: {
         updateValue: (t, c, args) =>

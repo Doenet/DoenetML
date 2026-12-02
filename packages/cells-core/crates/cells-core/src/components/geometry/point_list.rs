@@ -19,6 +19,8 @@ component! {
     tags: ["pointList"],
     flags: [copyable, located, internal],
     over_value: OverValuePointList,
+    // Extending a repeat's points, a point list over them (ADR 0091).
+    over_iterations: PointListOverIterations,
     extend_value: List,
     default_prop: points,
     props {

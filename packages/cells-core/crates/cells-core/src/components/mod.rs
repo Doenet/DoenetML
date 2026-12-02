@@ -385,6 +385,9 @@ component_types! {
     /// `<vectorField>`: arrows of a function's two outputs over a graph
     /// (ADR 0092).
     VectorField => geometry::field::VECTOR_FIELD,
+    /// A `<pointList>` of a repeat's points: one extending a
+    /// `<regularPolygon>`'s vertices (ADR 0091).
+    PointListOverIterations => geometry::over_iterations::point_list::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

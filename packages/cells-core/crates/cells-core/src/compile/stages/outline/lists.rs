@@ -49,6 +49,11 @@ impl Outlining<'_> {
                     if self.may_be_over_value(node, s.ty) {
                         self.over_values.push((t, e));
                     }
+                    // A list of points that extends a repeat's points is
+                    // over them or not by what it names (ADR 0091).
+                    if s.ty.over_iterations().is_some() {
+                        self.over_iterations.push((t, e));
+                    }
                     if let Some(written) = s.unknown_type {
                         let error = Error::ListTypeUnknown(written);
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));
