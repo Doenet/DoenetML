@@ -380,9 +380,12 @@ export function decideAnswerTypesAtLoad({
      * of a `<select>` or `<conditionalContent>`. A composite's content is
      * shown as if written in its place (COMP-1, #1874). A `<setup>` shows
      * nothing. (`awardsInComposite` in `Answer.js` reads the same awards.)
+     * With `keepCollections`, a collection written in it (a `<collect>`,
+     * a `<sequence>`) is kept as one thing, as `isListContent` reads it.
      */
     function contentOfComposite(
         c: SerializedComponent,
+        keepCollections = false,
     ): (SerializedComponent | string)[] {
         if (!isWrittenComposite(c) || isTag(c, "setup")) {
             return [];
@@ -394,6 +397,8 @@ export function decideAnswerTypesAtLoad({
                     found.push(child);
                 } else if (isTag(child, "setup")) {
                     continue;
+                } else if (keepCollections && isWrittenCollection(child)) {
+                    found.push(child);
                 } else if (
                     isWrittenComposite(child) ||
                     ["option", "case", "else"].some((tag) => isTag(child, tag))
@@ -589,8 +594,10 @@ export function decideAnswerTypesAtLoad({
      * or a bare reference to one, holds entries that what is written says
      * are not maths: a `<collect componentType="text">`, a `<sequence
      * type="letters">`, a `<select>` whose options hold a text or a boolean,
-     * a `<repeat>` whose template does. A typed list (`<textList>`) is read
-     * by its tag (`typedContent`); an entry not known is not counted.
+     * a `<repeat>` whose template does, also through a `<group>` holding
+     * only it. A typed list (`<textList>`) is read by its tag (by
+     * `typedContent` when written in the content); an entry not known is
+     * not counted.
      */
     function holdsEntriesNotMath(content: (SerializedComponent | string)[]) {
         const written = content.filter((c) => !isBlank(c));
@@ -599,12 +606,30 @@ export function decideAnswerTypesAtLoad({
         }
         let node: SerializedComponent | undefined = written[0];
         const seen = new Set<number>();
-        while (node && isBareReference(node)) {
+        // through references, and composites (a `<group>`) holding one thing,
+        // read as if written in place, to the list
+        while (
+            node &&
+            (isBareReference(node) ||
+                (isWrittenComposite(node) &&
+                    !isWrittenCollection(node) &&
+                    !["select", "repeat"].includes(node.componentType)))
+        ) {
             if (seen.has(node.componentIdx)) {
                 return false;
             }
             seen.add(node.componentIdx);
-            node = sourceOf(node);
+            if (isBareReference(node)) {
+                node = sourceOf(node);
+            } else {
+                const held = contentOfComposite(node, true).filter(
+                    (c) => !isBlank(c),
+                );
+                if (held.length !== 1 || typeof held[0] !== "object") {
+                    return false;
+                }
+                node = held[0];
+            }
         }
         if (!node) {
             return false;
@@ -653,7 +678,9 @@ export function decideAnswerTypesAtLoad({
                 ),
             );
         }
-        return false;
+        // a typed list reached through a composite (`<textList>` in a
+        // `<group>`); one written in the content is read by `typedContent`
+        return notMath(tagOfComponent(node));
     }
 
     /**
@@ -673,7 +700,11 @@ export function decideAnswerTypesAtLoad({
         ) {
             return true;
         }
-        const expanded = expandComposites(written).filter((c) => !isBlank(c));
+        // a collection held by a `<group>` is read as one, as if written in
+        // its place, not expanded to what is written in it
+        const expanded = expandComposites(written, true).filter(
+            (c) => !isBlank(c),
+        );
         if (expanded.some((c) => typeof c === "string")) {
             return hasCommaOutsideBrackets(expanded);
         }
@@ -690,11 +721,25 @@ export function decideAnswerTypesAtLoad({
      */
     function expandComposites(
         content: (SerializedComponent | string)[],
+        keepCollections = false,
     ): (SerializedComponent | string)[] {
         return content.flatMap((c) =>
-            typeof c === "object" && isWrittenComposite(c)
-                ? contentOfComposite(c).filter((x) => !isBlank(x))
+            typeof c === "object" &&
+            isWrittenComposite(c) &&
+            !(keepCollections && isWrittenCollection(c))
+                ? contentOfComposite(c, keepCollections).filter(
+                      (x) => !isBlank(x),
+                  )
                 : [c],
+        );
+    }
+
+    /** A collection written out (`<collect>`, `<sequence>`), not a reference. */
+    function isWrittenCollection(c: SerializedComponent) {
+        return (
+            c.componentType !== "_copy" &&
+            collectionTagAsWritten(c, componentAt, componentInfoObjects) !==
+                undefined
         );
     }
 

@@ -467,6 +467,11 @@ describe("List awards @group2", async () => {
             "<math name='m'>1, 2</math><math copy='$m' name='c'/><answer>$c</answer>",
             "<math name='m'>1, 2</math><answer><award><math copy='$m'/></award></answer>",
             "<group name='g'><math>1, 2</math></group><group copy='$g' name='c'/><answer>$c</answer>",
+            // a copy of a copy
+            "<math name='m'>1, 2</math><math copy='$m' name='c1'/><math copy='$c1' name='c2'/><answer>$c2</answer>",
+            // a collection held by a group is read as one
+            "<p name='p'><math>1</math><math>2</math></p><group name='g'><collect componentType='math' from='$p'/></group><answer>$g</answer>",
+            "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/></group></award></answer>",
         ]) {
             const { stateVariables, answers, inputOf, enter } =
                 await load(doenetML);
@@ -601,8 +606,15 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award>$r</award></answer>
     <answer><mathInput/><award><sequence type="letters" length="2"/></award></answer>
     <answer><mathInput/><award><select numToSelect="2"><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select></award></answer>
+    <group name="gc"><collect from="$g" componentType="text"/></group>
+    <group name="gr">$c</group>
+    <answer><mathInput/><award>$gc</award></answer>
+    <answer><mathInput/><award>$gr</award></answer>
+    <answer><mathInput/><award><group><sequence type="letters" length="2"/></group></award></answer>
+    <answer><mathInput/><award><group><textList>a b</textList></group></award></answer>
     `);
-        expect(codes()).eqls([]);
+        // the `<textList>` gets w0205, as one written in place does
+        expect(codes()).eqls(["doenet-w0205"]);
     });
 
     it("doenet-w0221 for a list written to hold maths, or whose entries aren't known", async () => {
@@ -614,7 +626,8 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award>$s</award></answer>
     <answer><mathInput/><award><sequence length="2"/></award></answer>
     <answer><mathInput/><award><pointList>(1,2) (3,4)</pointList></award></answer>
+    <answer><mathInput/><award><group><collect from="$g" componentType="math"/></group></award></answer>
     `);
-        expect(codes()).eqls(Array(5).fill("doenet-w0221"));
+        expect(codes()).eqls(Array(6).fill("doenet-w0221"));
     });
 });
