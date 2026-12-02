@@ -56,14 +56,14 @@ import {
     COUNT_PROPERTIES_NOT_ON_LIST,
     writtenComponentType,
 } from "../listTypes";
+import { collectionWritten } from "./collectionsAtLoad";
 import {
-    PICK_ATTRIBUTES,
     attributeOf,
-    collectionWritten,
+    copyPicksOne,
     isOnePickChooserWritten,
     literalText,
     refOf,
-} from "./collectionsAtLoad";
+} from "./oneShownAtLoad";
 
 /**
  * The reference `reference`, as written, with `numItems` in place of the
@@ -1411,66 +1411,6 @@ function withIndex(
           ? `.${corrected}${source.substring(nameEnd, end)}`
           : source.substring(at, end);
     return `${dollars}${source.substring(start, at)}${index}${rest}`;
-}
-
-/**
- * Whether `node`, a tag written with `copy` or `extend` of a chooser or
- * sampler (a `_copy` making one), picks one: its own `numToSelect` or
- * `numSamples` written as a literal `1`, or, with none written, what it
- * copies picks one (an extend is the same chooser, REF-7; a copy without one
- * takes its source's, CPY-1). `componentAt` finds the component a reference
- * resolved to. The resolver can't see the source's attribute
- * (`branch_container_kind` in Rust), but the DoenetML decides it.
- */
-function copyPicksOne(
-    node: SerializedComponent,
-    componentAt: (idx: number) => SerializedComponent | undefined,
-    componentInfoObjects: ComponentInfoObjects,
-    seen: Set<number> = new Set(),
-): boolean {
-    if (node.componentType !== "_copy" || seen.has(node.componentIdx)) {
-        return false;
-    }
-    seen.add(node.componentIdx);
-    const chooser = literalText(node.attributes?._createComponentOfType);
-    const componentClass =
-        chooser === undefined
-            ? undefined
-            : (componentInfoObjects.allComponentClasses as Record<string, any>)[
-                  chooser
-              ];
-    if (!componentClass) {
-        return false;
-    }
-    const pickAttribute = PICK_ATTRIBUTES.find(
-        (name) => name in componentClass.createAttributesObject(),
-    );
-    if (!pickAttribute) {
-        return false;
-    }
-    const written = attributeOf(node, pickAttribute);
-    if (written !== undefined) {
-        return literalText(written)?.trim() === "1";
-    }
-    const ref = refOf(node);
-    const target =
-        ref && ref.nodeIdx >= 0 && !((ref.unresolvedPath?.length ?? 0) > 0)
-            ? componentAt(ref.nodeIdx)
-            : undefined;
-    if (!target) {
-        return false;
-    }
-    if (target.componentType === "_copy") {
-        return (
-            literalText(target.attributes?._createComponentOfType) ===
-                chooser &&
-            copyPicksOne(target, componentAt, componentInfoObjects, seen)
-        );
-    }
-    return (
-        target.componentType === chooser &&
-        isOnePickChooserWritten(target, componentInfoObjects)
-    );
 }
 
 /**

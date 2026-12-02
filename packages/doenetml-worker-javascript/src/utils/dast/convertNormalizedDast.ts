@@ -1201,6 +1201,7 @@ export async function normalizedDastToSerializedComponents(
     // references (`oneShownIndexAtLoad.ts`).
     const restoreIndicesIntoWhatIsShown = readIndexIntoWhatIsShownAtLoad(
         sugarResult.components,
+        componentInfoObjects,
     );
 
     // After sugar, which makes an `<else>` a `<case>`, and before the list
