@@ -233,7 +233,8 @@ const EXPECTED_REQUESTS = [
     "vector.tailX",
     "vector.headY",
     "rectangle.list[0]",
-    "regularPolygon.list[0]",
+    // A whole drag asks for its center (ADR 0091).
+    "regularPolygon.cx",
     "triangle.list[0]",
     "equilibriumPoint.x",
     "equilibriumPoint.stable",
@@ -285,7 +286,8 @@ const EXPECTED_READS = [
     "vector.x",
     "vector.tailY",
     "rectangle.list[0]",
-    "regularPolygon.list[0]",
+    // Its vertices are its iterations' points (ADR 0091).
+    "regularPolygon.verticesDraggable",
     "angle.radians",
     "triangle.list[0]",
     "clampFunction.samples",

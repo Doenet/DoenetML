@@ -65,6 +65,9 @@ struct Outlining<'a> {
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,
+    /// By (template, copy), the container copies holding a clone of a
+    /// repeat whose items follow its table (ADR 0091): at most one each.
+    derived_clones: HashSet<(TemplateId, ElemId)>,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -109,6 +112,7 @@ impl<'a> Outlining<'a> {
             over_iterations: Vec::new(),
             clone_stops: HashMap::new(),
             ref_copies: HashSet::new(),
+            derived_clones: HashSet::new(),
         }
     }
 
@@ -326,7 +330,7 @@ impl<'a> Outlining<'a> {
     /// repeat-like type with an item of its own (a matrix input's row, a
     /// repeat over its columns; ADR 0045): a template whose one child is
     /// that item, made the same way in turn.
-    fn add_item_body(&mut self, t: TemplateId, it: ElemId) {
+    pub(super) fn add_item_body(&mut self, t: TemplateId, it: ElemId) {
         let ty = self.outlined(t).elems[it.index()].component_type;
         let Some(item) = ty.def().item else { return };
         if !matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. })) {
@@ -417,8 +421,10 @@ impl<'a> Outlining<'a> {
                 Some(StructureKind::Repeat { .. })
             );
         // An extend of a repeat would need its template cloned, which no
-        // stage does; refused rather than built empty (REF-7).
-        if repeats && d.attr(el, "extend").is_some() {
+        // stage does; refused rather than built empty (REF-7). A type
+        // whose items follow its table alone (ADR 0091) has nothing in
+        // its body to clone: its copy aliases the table.
+        if repeats && !component_type.def().flags.derived_items && d.attr(el, "extend").is_some() {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its iterations instead, as $r[2]"
             )));

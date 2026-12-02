@@ -57,6 +57,10 @@ pub struct ComponentDef {
     /// iteration of a repeat-like element, settled once names resolve
     /// (ADR 0075): a polyline whose count follows the repeat's.
     pub over_iterations: Option<ComponentType>,
+    /// The names a repeat-like type's iterations' items go by, as a
+    /// list's points do (ADR 0091): `$rp.vertices` is `$rp`,
+    /// `$rp.vertices[2]` and `$rp.vertex2` are `$rp[2]`.
+    pub items_named: Option<ItemsNamed>,
     /// What a child element of a tag is under an element of the type, in
     /// place of what the tag alone makes it (ADR 0055): a `<matrix>`'s
     /// `<row>` is a `<matrixRow>`.
@@ -806,6 +810,15 @@ pub struct Structural {
     pub is: ComponentType,
 }
 
+/// The names of a repeat-like type's items ([`ComponentDef::items_named`]).
+#[derive(Debug, Clone, Copy)]
+pub struct ItemsNamed {
+    /// The names of them all: `vertices`.
+    pub names: &'static [&'static str],
+    /// The name of one, before its 1-based number: `vertex`.
+    pub one: &'static str,
+}
+
 /// The component a repeat-like type makes per iteration (ADR 0040,
 /// decision 3): of an ordinary type, wired by a function beside the
 /// repeat over the iteration's position and the repeat's own ports
@@ -1169,6 +1182,11 @@ pub struct Flags {
     /// A division that is collapsible, and starts closed, unless it says
     /// otherwise (an aside, a proof).
     pub collapsible: bool,
+    /// A repeat-like type whose items are wired from its table alone, no
+    /// state of their own (ADR 0091): a copy that aliases its table, an
+    /// `extend` of it or a clone in a copied container, has the same
+    /// items, so it may be copied (a `<regularPolygon>`).
+    pub derived_items: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

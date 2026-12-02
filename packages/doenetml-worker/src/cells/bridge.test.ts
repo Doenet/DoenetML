@@ -1305,6 +1305,18 @@ describe("step 3 components", () => {
             want.forEach((v, j) => expect(got[j]).toBeCloseTo(v));
         near(turned[0], [0, 3]);
         near(turned[1], [-3, 0]);
+        // A whole drag moves it, its turn and size kept (ADR 0091).
+        payload = send("regularPolygon", "movePolygon", {
+            pointCoords: [
+                [1, 4],
+                [-2, 1],
+                [1, -2],
+                [4, 1],
+            ],
+        });
+        const moved = changed(payload, "regularPolygon").numericalVertices;
+        near(moved[0], [1, 4]);
+        near(moved[2], [1, -2]);
     });
 });
 

@@ -343,11 +343,32 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     // A vertex drag turns and scales it about its center (the core's
-    // inverse); a whole drag moves it.
+    // inverse). Its vertices are its iterations' points (ADR 0091), each
+    // inverted alone, so a drag of several asks for what the current
+    // core's movePolygon sets from them: the center, the mean of every
+    // vertex (one not dragged where it is), and the first vertex dragged.
     regularPolygon: {
-        movePolygon: polygonDrag((t, c, { pointCoords }) =>
-            movePoints(vertexMoves(listPoints(t, c), pointCoords)),
-        ),
+        movePolygon: polygonDrag((t, c, { pointCoords }) => {
+            const vertices = listPoints(t, c);
+            const moves = vertexMoves(vertices, pointCoords);
+            if (moves.length <= 1) {
+                return movePoints(moves);
+            }
+            let [sx, sy] = [0, 0];
+            vertices.forEach(([xc, yc], i) => {
+                const at = (pointCoords as Record<string, Point>)[i];
+                sx += at ? at[0] : t.value(xc);
+                sy += at ? at[1] : t.value(yc);
+            });
+            const n = vertices.length;
+            return movePoints([
+                [
+                    [cellOf(t, c, "cx"), cellOf(t, c, "cy")],
+                    [sx / n, sy / n],
+                ],
+                moves[0],
+            ]);
+        }),
     },
     // A vertex drag moves that vertex; a whole drag moves all three, as a
     // polygon's.

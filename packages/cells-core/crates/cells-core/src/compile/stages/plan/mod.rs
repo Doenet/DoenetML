@@ -259,6 +259,11 @@ impl<'a> Planning<'a> {
             // plan.
             ElemShape::Cloned => {
                 self.plan_bare_copy(t, e);
+                // A clone of a repeat whose items follow its table (ADR
+                // 0091) wires its own item from its aliased table.
+                if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. }) {
+                    self.plan_iteration_names(t, e);
+                }
                 Ok(())
             }
             // The synthesized root; the other synthesized elements are
