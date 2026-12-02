@@ -550,8 +550,17 @@ export default class AuthoredValueList extends ValueListComponent {
                     base: stateVariableDefinitions[attributeName],
                     sourceDependency:
                         extendedListContextDependency(attributeName),
+                    // a write to `fixed` through a property (`$P.xs`) is
+                    // refused (D65 decision 1)
+                    sourceIsPropertyOf: (component, stateValues) =>
+                        extendedListContextDependency(attributeName)(
+                            component,
+                            stateValues,
+                        ) !== undefined &&
+                        stateValues.extendListSourceIsProperty === true,
                     stateVariablesDeterminingDependencies: [
                         "extendListSourceIdx",
+                        "extendListSourceIsProperty",
                     ],
                 });
         }

@@ -416,6 +416,23 @@ describe("Fixed and fixLocation of references @group4", () => {
                 afterTrue: [true, true],
                 afterFalse: [false, false],
             },
+            // and so does one made of another type
+            {
+                doenetML: `<math name="m">1</math><number extend="$m" name="r" />`,
+                target: "$r.fixed",
+                names: ["m", "r"],
+                afterTrue: [true, true],
+                afterFalse: [false, false],
+            },
+            // a reference with fixed written on it, here as a reference,
+            // changes only that
+            {
+                doenetML: `<boolean name="b">false</boolean><math name="m">1</math><math extend="$m.value" fixed="$b" name="r" />`,
+                target: "$r.fixed",
+                names: ["m", "r"],
+                afterTrue: [false, true],
+                afterFalse: [false, false],
+            },
             // a copy has its own
             {
                 doenetML: `<math name="m">1</math><math copy="$m" name="r" />`,
@@ -439,7 +456,44 @@ describe("Fixed and fixLocation of references @group4", () => {
                 afterTrue: [false, false],
                 afterFalse: [false, false],
             },
+            // made of another type, or a list made of a property: refused
+            {
+                doenetML: `<math name="m">1</math><number extend="$m.value" name="r" />`,
+                target: "$r.fixed",
+                names: ["m", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
+            {
+                doenetML: `<point name="P">(1,2)</point><mathList extend="$P.xs" name="r" />`,
+                target: "$r.fixed",
+                names: ["P", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
+            {
+                doenetML: `<polygon name="pg" vertices="(1,2) (3,4) (5,6)" /><pointList extend="$pg.vertices" name="r" />`,
+                target: "$r.fixed",
+                names: ["pg", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
+            // through a reference to a property reference: refused
+            {
+                doenetML: `<point name="P">(1,2)</point><math extend="$P.x" name="r1" /><math extend="$r1" name="r" />`,
+                target: "$r.fixed",
+                names: ["P", "r1", "r"],
+                afterTrue: [false, false, false],
+                afterFalse: [false, false, false],
+            },
             // a list entry: refused
+            {
+                doenetML: `<mathList name="ml">1 2</mathList><number extend="$ml[1]" name="r" />`,
+                target: "$r.fixed",
+                names: ["ml", "r"],
+                afterTrue: [false, false],
+                afterFalse: [false, false],
+            },
             {
                 doenetML: `<mathList name="ml">1 2</mathList><math extend="$ml[1]" name="r" />`,
                 target: "$r.fixed",

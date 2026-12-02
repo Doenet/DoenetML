@@ -46,8 +46,10 @@ export function returnUnorderedListStateVariableDefinitions() {
         },
     };
 
-    // Find the component extended to create the list
+    // Find the component extended to create the list, and whether what the
+    // list extends is a property of it (`$P.xs`: a path is left after it)
     stateVariableDefinitions.extendListSourceIdx = {
+        additionalStateVariablesDefined: ["extendListSourceIsProperty"],
         stateVariablesDeterminingDependencies: ["extendListViaComposite"],
         returnDependencies({ stateValues }) {
             if (stateValues.extendListViaComposite) {
@@ -56,6 +58,11 @@ export function returnUnorderedListStateVariableDefinitions() {
                         dependencyType: "stateVariable",
                         componentIdx: stateValues.extendListViaComposite,
                         variableName: "extendIdx",
+                    },
+                    unresolvedPath: {
+                        dependencyType: "stateVariable",
+                        componentIdx: stateValues.extendListViaComposite,
+                        variableName: "unresolvedPath",
                     },
                 };
             } else {
@@ -71,10 +78,17 @@ export function returnUnorderedListStateVariableDefinitions() {
                     setValue: {
                         extendListSourceIdx:
                             dependencyValues.extendListSourceIdx,
+                        extendListSourceIsProperty:
+                            (dependencyValues.unresolvedPath?.length ?? 0) > 0,
                     },
                 };
             } else {
-                return { setValue: { extendListSourceIdx: null } };
+                return {
+                    setValue: {
+                        extendListSourceIdx: null,
+                        extendListSourceIsProperty: false,
+                    },
+                };
             }
         },
     };
