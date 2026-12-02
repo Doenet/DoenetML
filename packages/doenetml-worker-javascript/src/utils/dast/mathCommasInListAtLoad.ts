@@ -32,6 +32,26 @@ import { unwrapSource } from "./convertNormalizedDast";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { hasCommaOutsideBrackets as commaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT as LIST_INPUT_TYPE } from "./listInputsAtLoad";
+import { documentReferents } from "./valueReferences";
+import { listReferenceReader } from "./listArgumentsAtLoad";
+
+/**
+ * Whether `content`, the children of a math as written, has a comma outside
+ * brackets (`hasCommaOutsideBrackets`, braces read as brackets in LaTeX
+ * too). A LaTeX control symbol is not a comma: `\,` is a thin space
+ * (`\int x\,dx`, `1\,000`), and `\\` a line break.
+ */
+export function mathHasCommaOutsideBrackets(
+    content: readonly (SerializedComponent | string)[],
+) {
+    return commaOutsideBrackets(
+        content.map((child) =>
+            typeof child === "string"
+                ? child.replace(/\\(\\|[,;:! ])/g, " ")
+                : child,
+        ),
+    );
+}
 
 /**
  * Make each `<math>` written with a comma outside brackets as a child of a
@@ -164,7 +184,7 @@ function writtenContent(
  *   attribute and suggests the fix that fits it (`<mathInput list>` for a
  *   `prefill`, `and` for `assumptions`, brackets otherwise);
  * - a math the sugar of another tag makes from what is written in it
- *   (`<mathInput>1, 2</mathInput>`, `<number>1, 2</number>`, `<updateValue
+ *   (`<mathInput>1, 2</mathInput>`, `<function>x, y</function>`, `<updateValue
  *   newValue="1, 2">` with a math target, an award's text when the answer
  *   isn't a list) is made a blank, naming the tag written (`afterSugar`).
  *
@@ -300,6 +320,14 @@ export function mathCommasAtLoad({
         host:
             { component: SerializedComponent; attribute?: string } | undefined,
     ) {
+        // `newValue` for a list target is a list (D85 item 1):
+        // `<updateValue target="$l" newValue="1, 2">` sets two entries
+        if (
+            attributeName === "newValue" &&
+            owner?.doenetAttributes?.newValueIsList
+        ) {
+            return;
+        }
         // a list compared with an answer's plain `<mathInput>` is reported
         // already (`doenet-w0221`, `answerTypesAtLoad.ts`), and the math the
         // award's sugar makes of it is what that compares
@@ -313,7 +341,7 @@ export function mathCommasAtLoad({
             component.componentType === "math" &&
             !(owner && owner.componentType === LIST_INPUT_TYPE) &&
             !(owner && isMathOrNumberList(owner.componentType)) &&
-            commaOutsideBrackets(component.children ?? [])
+            mathHasCommaOutsideBrackets(component.children ?? [])
         ) {
             judge(component, owner, attributeName, host);
             return;
@@ -377,7 +405,7 @@ export function mathCommasAtLoad({
                 Object.hasOwn(copyAttributesObj, name) ||
                 attributesObj[name]?.createComponentOfType !== "math" ||
                 (created === LIST_INPUT_TYPE && name === "prefill") ||
-                !commaOutsideBrackets(attr.children ?? [])
+                !mathHasCommaOutsideBrackets(attr.children ?? [])
             ) {
                 continue;
             }
@@ -462,6 +490,43 @@ export function mathCommasAtLoad({
                     : "list",
             },
         });
+    }
+
+    /**
+     * Mark each `<updateValue>` whose target is a list (a collection, a
+     * property holding several values such as `$P.xs`, a `<mathInput
+     * list>`, or a one-shown-thing that may show one; `namesList`), read
+     * from the DoenetML (TYPE-1): its `newValue` is a list (D85 item 1), not
+     * judged here.
+     */
+    function markListTargets() {
+        const updates = allComponents(serializedComponents).filter(
+            (component) => component.componentType === "updateValue",
+        );
+        if (updates.length === 0) {
+            return;
+        }
+        const { namesList } = listReferenceReader({
+            componentInfoObjects,
+            referents: documentReferents({
+                serializedComponents,
+                componentInfoObjects,
+                typeRepeatValues: true,
+            }),
+        });
+        for (const update of updates) {
+            const references: SerializedComponent[] =
+                (update.attributes?.target as any)?.references ?? [];
+            if (references.length === 1 && namesList(references[0])) {
+                update.doenetAttributes = {
+                    ...update.doenetAttributes,
+                    newValueIsList: true,
+                };
+            }
+        }
+    }
+    if (!afterSugar) {
+        markListTargets();
     }
 
     for (const component of serializedComponents) {

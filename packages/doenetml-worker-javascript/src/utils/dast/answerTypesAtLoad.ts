@@ -62,6 +62,7 @@ import { listReferenceReader } from "./listArgumentsAtLoad";
 import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
 import { hasCommaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT } from "./listInputsAtLoad";
+import { mathHasCommaOutsideBrackets } from "./mathCommasInListAtLoad";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 import { sequenceEntryComponentType } from "../sequence";
 
@@ -580,16 +581,35 @@ export function decideAnswerTypesAtLoad({
         );
     }
 
+    /**
+     * Whether `content` is one `<math>` written with a comma outside
+     * brackets, or a bare reference or copy of one (`$m`, `<math
+     * copy="$m"/>`).
+     */
+    function isOneMathWithComma(content: (SerializedComponent | string)[]) {
+        const written = content.filter((c) => !isBlank(c));
+        if (written.length !== 1 || typeof written[0] !== "object") {
+            return false;
+        }
+        const [c] = written;
+        if (isMathWithComma(c)) {
+            return true;
+        }
+        if (c.componentType !== "_copy") {
+            return false;
+        }
+        const source = sourceOf(c);
+        return source !== undefined && isMathWithComma(source);
+    }
+
     /** A `<math>` written with a comma outside brackets (see above). */
     function isMathWithComma(c: SerializedComponent) {
         if (c.componentType !== "math") {
             return false;
         }
-        const format = attributeOf(c, "format");
-        const latex =
-            format !== undefined &&
-            literalText(format)?.trim().toLowerCase() === "latex";
-        return hasCommaOutsideBrackets(c.children ?? [], latex);
+        // read as `doenet-e0098` reads it, which makes it a blank
+        // (`\,` is a thin space; `x_{1,2}` is one value)
+        return mathHasCommaOutsideBrackets(c.children ?? []);
     }
 
     /**
@@ -1086,6 +1106,12 @@ export function decideAnswerTypesAtLoad({
                         ) ||
                         holdsEntriesNotMath(content)
                     ) {
+                        continue;
+                    }
+                    // a `<math>` written with a comma, or a reference or
+                    // copy of one, is `doenet-e0098` at that math, its
+                    // cause, and a blank here (one cause, one diagnostic)
+                    if (isOneMathWithComma(content)) {
                         continue;
                     }
                     // the math the sugar makes of it holds the comma, which

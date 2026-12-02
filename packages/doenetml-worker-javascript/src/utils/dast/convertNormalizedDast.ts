@@ -1091,7 +1091,7 @@ export async function normalizedDastToSerializedComponents(
     removeCopiedAwardMarks(sugarResult.components);
 
     // A math the sugar made from what is written in a tag
-    // (`<mathInput>1, 2</mathInput>`, `<number>1, 2</number>`) with a comma
+    // (`<mathInput>1, 2</mathInput>`, `<function>x, y</function>`) with a comma
     // outside brackets is the same error, naming that tag.
     diagnostics.push(
         ...mathCommasAtLoad({

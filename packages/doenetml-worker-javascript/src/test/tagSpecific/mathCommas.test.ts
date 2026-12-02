@@ -78,8 +78,11 @@ describe("A comma in an authored math @group3", async () => {
 <math name="m10">(1, 2</math>
 <math name="a">(1, 2)</math>
 <math name="m11">$a</math>
+<math name="m12" format="latex">\\int x\\,dx</math>
 `);
         expect(codes()).eqls([]);
+        // `\,` is a thin space in LaTeX, not a comma
+        expect((await sv("m12")).componentType).eq("math");
         for (const name of ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8"]) {
             expect((await sv(name)).componentType, name).eq("math");
             expect((await sv(name)).stateValues.value.tree[0], name).not.eq(
@@ -162,6 +165,41 @@ describe("A comma in an authored math @group3", async () => {
         expect((await sv("x")).stateValues.value.tree).eq(3);
     });
 
+    // D85 item 1: `newValue` for a list target is a list, not one math
+    it("newValue for a list target keeps its commas", async () => {
+        const { core, sv, codes } = await load(`
+<mathInput list name="mi"/>
+<updateValue name="u" target="$mi" newValue="4, 5"/>
+<point name="P"/>
+<updateValue name="v" target="$P.xs" newValue="1, 2"/>
+<mathList name="l">3</mathList>
+<updateValue target="$l" newValue="1, 2"/>
+`);
+        expect(codes()).eqls([]);
+        for (const name of ["u", "v"]) {
+            await core.requestAction({
+                componentIdx: (await sv(name)).componentIdx,
+                actionName: "updateValue",
+                args: {},
+            });
+        }
+        expect((await sv("mi")).stateValues.numItems).eq(2);
+        expect((await sv("P")).stateValues.xs.map((x: any) => x.tree)).eqls([
+            1, 2,
+        ]);
+    });
+
+    // one cause, one diagnostic (DIAG-5): the math is the error, and the
+    // award comparing it with a plain input isn't also `doenet-w0221`
+    it("a math with a comma in an award with a plain input is reported once", async () => {
+        const { codes } = await load(`
+<math name="m">1, 2</math>
+<answer><mathInput/><award><math>1, 2</math></award></answer>
+<answer><mathInput/><award>$m</award></answer>
+`);
+        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+    });
+
     it("a mathInput list keeps its own commas; m, text and textList are not maths", async () => {
         const { sv, codes } = await load(`
 <mathInput list name="l1" prefill="1, 2"/>
@@ -198,6 +236,8 @@ describe("A comma in an authored math @group3", async () => {
 <mathInput list name="own">1, 2</mathInput>
 <math name="x">1</math><math name="y">2</math>
 <mathInput list name="two">$x, $y</mathInput>
+<mathInput list name="one" prefill="1"/>
+<mathInput list name="toList" bindValueTo="$one"/>
 `);
         await type("mi", "1, 2");
         expect((await sv("m")).stateValues.value.tree).eq(1);
@@ -213,5 +253,8 @@ describe("A comma in an authored math @group3", async () => {
         await type("two", "3, 4");
         expect((await sv("x")).stateValues.value.tree).eq(3);
         expect((await sv("y")).stateValues.value.tree).eq(4);
+        // bound to a list input, it is that list, which takes any count
+        await type("toList", "5, 6, 7");
+        expect((await sv("one")).stateValues.numItems).eq(3);
     });
 });
