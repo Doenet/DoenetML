@@ -60,6 +60,36 @@ describe("one description of a collection at load @group4", () => {
         expect(await typeOf("l2")).toBe("mathList");
     });
 
+    it("an index into numbers and maths is a math, whichever is first", async () => {
+        // the items are of one type, math (D46), so what is picked is a
+        // math, which may be `$m` or the `<math>`, not the first item's
+        // `<number>`, which would show `x` as `NaN`
+        const { diagnostics, textOf, typeOf } = await load(`
+<math name="m">x</math>
+<sort name="so">3 $m 2</sort>
+<shuffle name="sh"><number>1</number><math>y</math></shuffle>
+<select name="sel" numToSelect="2"><option><number>1</number></option><option><math>z</math></option></select>
+<p name="p"><list name="l">$so[3]</list></p>
+<p name="p2"><list name="l2">$sh[1] $sh[2]</list></p>
+<p name="p3"><list name="l3">$sel[1] $sel[2]</list></p>`);
+        expect(diagnostics).toEqual([]);
+        expect(await typeOf("l")).toBe("mathList");
+        expect(await textOf("p")).toBe("x");
+        expect(await typeOf("l2")).toBe("mathList");
+        expect((await textOf("p2")).split(", ").sort()).toEqual(["1", "y"]);
+        expect(await typeOf("l3")).toBe("mathList");
+        expect((await textOf("p3")).split(", ").sort()).toEqual(["1", "z"]);
+    });
+
+    it("an index into items of two types is not read", async () => {
+        // either may be picked, so the list's type can't be read
+        const { diagnostics, typeOf } = await load(`
+<select name="sel" numToSelect="2"><option><text>a</text></option><option><math>x</math></option></select>
+<p><list name="l">$sel[1]</list></p>`);
+        expect(diagnostics).toEqual(["doenet-w0213"]);
+        expect(await typeOf("l")).toBe("mathList");
+    });
+
     it("an index into a sort is one of its items in a sort too (COLL-4)", async () => {
         const { diagnostics } = await load(`
 <sort name="so">3 1 2</sort>

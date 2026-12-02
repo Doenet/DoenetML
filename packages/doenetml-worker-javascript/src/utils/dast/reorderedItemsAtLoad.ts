@@ -1475,7 +1475,9 @@ export function itemReader({
      * What an index into `node` picks (`itemsOfCopy`), when `node` is a
      * collection whose items an index picks among, else `undefined`: one of
      * its items, read as the first when the DoenetML gives them as all of
-     * one type, or not known.
+     * one type and tag, as the tag they share when they are of one type but
+     * not one tag (`$so[3]` of `<sort>3 $m 2</sort>` is a math, which may
+     * be `$m`, not a number), or not known.
      */
     function itemPickedFrom(
         node: SerializedComponent | undefined,
@@ -1490,12 +1492,24 @@ export function itemReader({
         }
         const found = itemsOf(node, seen);
         const types = new Set(found.items.map((item) => typeOf(item)));
-        return found.unknown ||
+        if (
+            found.unknown ||
             found.items.length === 0 ||
             types.size !== 1 ||
             types.has(undefined)
-            ? UNKNOWN
-            : { items: [found.items[0]], unknown: false };
+        ) {
+            return UNKNOWN;
+        }
+        const first = found.items[0];
+        const tag = sharedTag(found.items);
+        return {
+            items: [
+                tag === undefined || tag === first.tag
+                    ? first
+                    : { kind: "one", tag },
+            ],
+            unknown: false,
+        };
     }
 
     const sugared = new Map<
@@ -1831,8 +1845,20 @@ export function itemReader({
         ) {
             return undefined;
         }
+        return sharedTag(found.items);
+    }
+
+    /**
+     * The tag the items `items`, all of one type (`typeOf`), share: the tag
+     * of each, or, for values of tags built on one another, the widest
+     * (integer, then number, then math), and for objects of tags built on
+     * one, that one (D44 decisions 2 and 3, D46: a `<number>` beside a
+     * `<math>` is a math). `undefined` for items of several components or
+     * content of several tags, or an item whose type isn't known.
+     */
+    function sharedTag(items: Item[]): string | undefined {
         const tags = new Set<string>();
-        for (const item of found.items) {
+        for (const item of items) {
             if (item.kind !== "one" || typeOf(item) === undefined) {
                 return undefined;
             }
@@ -1841,7 +1867,7 @@ export function itemReader({
         if (tags.size === 1) {
             return [...tags][0];
         }
-        const key = typeOf(found.items[0])!;
+        const key = typeOf(items[0])!;
         if (key === "math") {
             for (const widest of ["integer", "number"]) {
                 if ([...tags].every((tag) => inherits(tag, widest))) {
