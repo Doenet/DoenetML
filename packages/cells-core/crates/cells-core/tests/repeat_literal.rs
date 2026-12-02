@@ -24,7 +24,7 @@ fn one_iteration_per_piece_of_its_type() {
     )
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    assert_eq!(text(&doc, "m"), "x^2 + 1, y^2 + 1");
+    assert_eq!(text(&doc, "m"), "x² + 1, y² + 1");
     assert_eq!(text(&doc, "n"), "10, 12");
     assert_eq!(text(&doc, "t"), "hello, there");
     assert_eq!(text(&doc, "b"), "false, true");
@@ -58,7 +58,7 @@ fn a_reference_to_a_list_is_its_entries() {
     )
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    assert_eq!(text(&doc, "p"), "1^2, 2^2, 5^2, 6^2, 7^2, x^2");
+    assert_eq!(text(&doc, "p"), "1², 2², 5², 6², 7², x²");
     assert_eq!(text(&doc, "q"), "25, 36, 81");
     assert_eq!(reference::check(&doc), None);
 }

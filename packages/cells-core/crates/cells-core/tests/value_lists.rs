@@ -57,7 +57,7 @@ fn a_write_through_a_math_entry_lands_on_its_piece() {
     assert_eq!(text(&doc, "p"), "x, y, z");
     let h = doc.parse_math("w^2").unwrap();
     set_unchecked(&mut doc, "c", "math2", h);
-    assert_eq!(text(&doc, "p"), "x, w^2, z");
+    assert_eq!(text(&doc, "p"), "x, w², z");
     assert_eq!(reference::check(&doc), None);
 }
 
