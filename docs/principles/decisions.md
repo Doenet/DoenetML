@@ -390,7 +390,7 @@ source's effective value. A reader's write to a reference's `fixed` stays on the
 ## D9. Is a reference to a hidden component hidden?
 
 **Decided (D66): (a).** A component's own `hide` carries to every reference to it; hiding from an
-ancestor or a `<setup>` doesn't. #246.
+ancestor or a `<setup>` doesn't. #246. **Done by #2746:** composites and lists carry it too; a reference to a part or a property, a bare reference to an input (its value) included, is shown. Left (#2750): hiding through a named copy.
 
 **Today** the answer depends on what is hidden, and how it is referenced (**[probe]**, and #2265):
 
@@ -3531,6 +3531,12 @@ Each follows the recommendation in #2509, except where noted.
    dragged) is the same question.
 3. **An event's identity across a reload** (#2365, D30): a component with no root name is reported
    by its `stateId`.
+
+   Decisions 1–3 **done by #2742**: a property reference or a type-changing `extend` of a
+   property or entry refuses a write to `fixed`, and a type-changing `extend` of a component
+   passes it to the source; the first write wins for points, repeats made a list and the
+   rectangle (#1510); an unnamed answer's `rootName` is its `stateId`. Leftovers #2750
+   (polygons' first write, `fixLocation` through a property, section and document events).
 4. **Copy replacement ids derived from the sources' `stateId`s** (#2485 item 3): left to the new
    core.
 5. **D34 is accepted** (#2408): a text's `isLatex` decides how it is read as math.
@@ -3618,7 +3624,8 @@ each following the recommendation except where noted:
 18. **A `<module>`'s declared boolean written with no value is `true`** (#2013), as for a built-in
     attribute, and a declared number left empty is `e0072` (COMP-13).
 
-**Done so far:** decisions 2 and 15 by #2671 (with #1874, #1873, #2097, #1853, #1279, #1565 from
+**Done so far:** decision 1 by #2746 (closing #246; no migration warning, by the user's
+decision), decision 16 by #2749 (closing #1490); decisions 2 and 15 by #2671 (with #1874, #1873, #2097, #1853, #1279, #1565 from
 the sweep); decision 14 by #2634 (closing #2630 and #388); decision 3 by #2725 (closing #1910,
 #1911, #1858, #1857): a `{…}` after a reference is text, so `$x{z}` shows `7{z}`, and the v0.6
 upgrade still turns the braces into the element form. No hint is added for a `{` after a reference (December 2026): the braces didn't work properly in 0.7, so no 0.7 document relied on them. Also from the sweep, by #2724: #1958,

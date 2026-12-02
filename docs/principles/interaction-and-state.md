@@ -297,9 +297,10 @@ The index is still exposed outside the core, in two places:
   counts, so a host has a reason to match them across a reload, and can't (D30);
 - the viewer's DOM ids are built from it.
 
-Whether those should use a stable key is decision D30. On doenet.org, an unnamed answer made by a
-copy is recorded under its index-based `rootName`, so its submissions can split across a reload
-(#2365).
+Whether those should use a stable key is decision D30. **Fixed by #2742** (D65 decision 3): an
+unnamed answer's `rootName` is its `stateId`, the same on every load, so its submissions no
+longer split. **Left** (#2750): section and document events identify their object only by
+`componentIdx`; DOM ids of unnamed components are still index-based.
 
 ---
 
