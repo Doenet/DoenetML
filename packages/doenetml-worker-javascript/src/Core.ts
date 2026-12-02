@@ -1,5 +1,6 @@
 import type { RootNameChanges } from "@doenet/doenetml-worker";
 import ParameterStack from "./ParameterStack";
+import { fieldPathOfResponseSource } from "./utils/responseFieldPath";
 import { codedDiagnostic } from "./utils/diagnostics";
 // `Numerics.js` is still JavaScript; cast at the import site once.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -497,6 +498,21 @@ export default class Core {
             // reach core through `svComponent.coreFunctions`.
             getStateVariableValue: this.getStateVariableValue, // bound above
             addDiagnostic: this.addDiagnostic.bind(this),
+            // The path of the source of an `<answer>`'s response, from the
+            // answer, for the `submitted` event (D84 item 6).
+            fieldPathOfResponseSource: ({
+                answerIdx,
+                sourceIdx,
+            }: {
+                answerIdx: number;
+                sourceIdx: number;
+            }) =>
+                fieldPathOfResponseSource({
+                    rootNames: this.rootNames,
+                    resolvePath: this.resolvePath,
+                    answerIdx,
+                    sourceIdx,
+                }),
             // Whether the component at `componentIdx` is withheld from what
             // is shown (a case not shown, an iteration a repeat no longer
             // has), for an action not to act on it (SAVE-4, #2152). An index

@@ -669,10 +669,13 @@ export type MessageKey =
     | "attribute-written-as-reference"
     | "sort-by-prop-names-nothing"
     | "answer-responses-of-several-types"
+    | "answer-response-field-names-nothing"
+    | "answer-response-singular-of-several"
     | "property-type-undecided"
     | "answer-type-disagrees-with-input"
     | "update-value-type-disagrees-with-target"
     | "update-value-targets-of-several-types"
+    | "update-value-list-not-set"
     | "award-content-type-mix"
     | "award-list-compared-with-one-value"
     | "award-content-several-inputs"
@@ -1420,10 +1423,13 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attribute-written-as-reference",
     "sort-by-prop-names-nothing",
     "answer-responses-of-several-types",
+    "answer-response-field-names-nothing",
+    "answer-response-singular-of-several",
     "property-type-undecided",
     "answer-type-disagrees-with-input",
     "update-value-type-disagrees-with-target",
     "update-value-targets-of-several-types",
+    "update-value-list-not-set",
     "award-content-type-mix",
     "award-list-compared-with-one-value",
     "award-content-several-inputs",

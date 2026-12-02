@@ -322,6 +322,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0220": "component-size-past-all-the-space",
     "doenet-w0221": "award-list-compared-with-one-value",
     "doenet-w0222": "angle-not-a-number",
+    "doenet-w0223": "update-value-list-not-set",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
@@ -423,6 +424,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0098": "list-math-child-with-commas",
     "doenet-e0099": "list-type-unknown",
     "doenet-e0100": "input-written-where-not-shown",
+    "doenet-e0101": "answer-response-field-names-nothing",
+    "doenet-e0102": "answer-response-singular-of-several",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

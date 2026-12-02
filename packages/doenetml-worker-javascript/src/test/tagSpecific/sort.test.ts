@@ -1761,7 +1761,7 @@ describe("Sort tag tests @group4", async () => {
     });
 
     it("keeps a copy whose source is rebuilt under the same index", async () => {
-        // The first submission rebuilds `$ans.submittedResponse1` under the
+        // The first submission rebuilds `$ans.submittedResponse` under the
         // same component index, deleting its sorted copy, while the indices
         // sorted stay the same.
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1769,7 +1769,7 @@ describe("Sort tag tests @group4", async () => {
     <answer name="ans"><mathInput name="mi" /><award><math>x</math></award></answer>
     <p name="pList"><sort name="s">
         <math>1</math><math>2</math><math>3</math>
-        <math extend="$ans.submittedResponse1" />
+        <math extend="$ans.submittedResponse" />
         <math>4</math><math>5</math><math>6</math>
     </sort></p>
     <p name="pCopy">$s</p>

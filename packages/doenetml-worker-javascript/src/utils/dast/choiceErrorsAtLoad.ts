@@ -163,7 +163,7 @@ export function attributeOf(component: SerializedComponent, name: string) {
  * it is written as anything else (`""`, `1`, `1>0`, a reference), which is
  * read when the document runs.
  */
-function literalBoolean(attribute: SerializedAttribute) {
+export function literalBoolean(attribute: SerializedAttribute) {
     const attr: any = attribute;
     if (attr.type === "primitive") {
         return typeof attr.primitive.value === "boolean"

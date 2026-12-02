@@ -108,6 +108,8 @@
     "doenet-e0098": "list-math-child-with-commas",
     "doenet-e0099": "list-type-unknown",
     "doenet-e0100": "input-written-where-not-shown",
+    "doenet-e0101": "answer-response-field-names-nothing",
+    "doenet-e0102": "answer-response-singular-of-several",
     "doenet-i0001": "line-segment-attributes-ignored-with-endpoints",
     "doenet-i0002": "line-segment-midpoint-offset-without-midpoint",
     "doenet-i0003": "line-segment-attributes-ignored-with-endpoint-and-midpoint",
@@ -377,5 +379,6 @@
     "doenet-w0219": "component-size-em-is-percentage",
     "doenet-w0220": "component-size-past-all-the-space",
     "doenet-w0221": "award-list-compared-with-one-value",
-    "doenet-w0222": "angle-not-a-number"
+    "doenet-w0222": "angle-not-a-number",
+    "doenet-w0223": "update-value-list-not-set"
 }

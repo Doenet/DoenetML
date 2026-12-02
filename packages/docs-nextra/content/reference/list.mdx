@@ -73,6 +73,19 @@ of an empty `<list name="e"/>{:dn}` is a mix of types, an error, and
 `<list>$t</list>{:dn}` of an empty `<list name="t" type="text"/>{:dn}` is a
 list of texts.
 
+An empty `<list>{:dn}` with no `type`, written directly in another list, takes
+that list's type instead, so that a list of references can have one of its own
+to add to: in `<list name="l">$a $b <list name="l2"/></list>{:dn}`, with `a`
+and `b` texts, `l2` is a list of texts. This reaches through other such lists
+(`<textList><list><list/></list></textList>{:dn}` is all texts), and is a list
+of maths when every list around it is also empty with no `type`. It doesn't
+reach through a reference: `<list>$a $e</list>{:dn}`, with `<list name="e"/>{:dn}`
+written elsewhere, is still a mix of types, since a list's type belongs to
+where it is written; write `type="text"` on `e`. Nor does it apply in a
+`<sort>{:dn}`, a `<math>{:dn}` or other surroundings, which read a list rather
+than hold it, nor to a list with something in it, and a `type` written on the
+empty list always wins.
+
 A `<list>{:dn}` made with `extend` or `copy` takes the type of what it is made
 from: `<list extend="$P.xs"/>{:dn}` is a list of maths and
 `<list extend="$poly.vertices"/>{:dn}` a list of points.

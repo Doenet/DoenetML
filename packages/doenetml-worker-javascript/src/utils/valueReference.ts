@@ -610,6 +610,8 @@ export function serializeValueReference({
     stateId,
     responseMarks = {},
     copiesReferent = false,
+    entryOfWholeArray = false,
+    wholeArrayHoldsOneValue = false,
 }: ValueReferencePlan & {
     /** The referent's variable the author's reference resolved to. */
     referencedVariable: string;
@@ -622,6 +624,17 @@ export function serializeValueReference({
     responseMarks?: Record<string, any>;
     /** Whether the reference stands for a copy of `target` (`copiesReferent`). */
     copiesReferent?: boolean;
+    /**
+     * Whether the copy read the whole array this is an entry of (`$mi` of a
+     * `<mathInput list>`, one reference for each entry), not the entry
+     * itself (`$mi[1]`), whose references are otherwise alike.
+     */
+    entryOfWholeArray?: boolean;
+    /**
+     * Whether that whole array holds its referent's one value, not a list
+     * (`selectedValues` of a `<choiceInput>` selecting one).
+     */
+    wholeArrayHoldsOneValue?: boolean;
 }) {
     const description = describeReferentVariable(target, referencedVariable);
     const doenetAttributes: Record<string, any> = {
@@ -638,6 +651,10 @@ export function serializeValueReference({
             ...(description?.listEntryPosition === undefined
                 ? {}
                 : { listEntryPosition: description.listEntryPosition }),
+            ...(entryOfWholeArray ? { entryOfWholeArray: true } : {}),
+            ...(wholeArrayHoldsOneValue
+                ? { wholeArrayHoldsOneValue: true }
+                : {}),
             ...(description?.listEntryContextVariables
                 ? {
                       listEntryContextVariables:

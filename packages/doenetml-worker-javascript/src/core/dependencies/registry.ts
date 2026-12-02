@@ -38,6 +38,7 @@ import {
     AdapterSourceDependency,
 } from "./adapterDependencies";
 import { ReferentDependency } from "./referentDependency";
+import { ComponentAtPathDependency } from "./componentAtPathDependency";
 import {
     CountAmongSiblingsDependency,
     NearestPrecedingSiblingDependency,
@@ -93,6 +94,7 @@ export const dependencyTypeClasses: ReadonlyArray<DependencyClass> = [
     RefResolutionIndexDependencies,
     RefResolutionDependency,
     ReferentDependency,
+    ComponentAtPathDependency,
     AttributeRefResolutions,
     ComponentsReferencingAttributeDependency,
     StringsFromReferenceAttribute,

@@ -23,6 +23,23 @@ const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
+/**
+ * The tree of a response of an answer: of a response holding a list of maths
+ * (a `<mathInput list>`'s, D84), the list as one tree (`＿` when empty), to
+ * compare with what is entered.
+ */
+function responseTree(response: any) {
+    if (Array.isArray(response)) {
+        const trees = response.map((entry: Expression) => entry.tree);
+        return trees.length === 0
+            ? "\uff3f"
+            : trees.length === 1
+              ? trees[0]
+              : ["list", ...trees];
+    }
+    return response.tree;
+}
+
 async function test_math_answer({
     doenetML,
     answers,
@@ -69,12 +86,12 @@ async function test_math_answer({
     );
     expect(
         stateVariables[answerIdx].stateValues.currentResponses.map(
-            (x: Expression) => x.tree,
+            responseTree,
         ),
     ).eqls([currentResponse]);
     expect(
         stateVariables[answerIdx].stateValues.submittedResponses.map(
-            (x: Expression) => x.tree,
+            responseTree,
         ),
     ).eqls(submittedResponses);
     expect(stateVariables[mathInputIdx].stateValues.value.tree).eqls(
@@ -134,12 +151,12 @@ async function test_math_answer({
         );
         expect(
             stateVariables[answerIdx].stateValues.currentResponses.map(
-                (x: Expression) => x.tree,
+                responseTree,
             ),
         ).eqls([currentResponse]);
         expect(
             stateVariables[answerIdx].stateValues.submittedResponses.map(
-                (x: Expression) => x.tree,
+                responseTree,
             ),
         ).eqls(submittedResponses);
         expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(
@@ -173,12 +190,12 @@ async function test_math_answer({
         );
         expect(
             stateVariables[answerIdx].stateValues.currentResponses.map(
-                (x: Expression) => x.tree,
+                responseTree,
             ),
         ).eqls([currentResponse]);
         expect(
             stateVariables[answerIdx].stateValues.submittedResponses.map(
-                (x: Expression) => x.tree,
+                responseTree,
             ),
         ).eqls(submittedResponses);
         expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(
@@ -408,7 +425,7 @@ async function test_choice_answer({
     submitFirst?: boolean;
     skipInitialCheck?: boolean;
 }) {
-    let submittedResponses: string[] = [];
+    let submittedResponses: (string | string[])[] = [];
     let submittedCredit = 0;
     let selectedValues: string[] = [];
     let selectedIndices: number[] = [];
@@ -424,6 +441,14 @@ async function test_choice_answer({
 
     if (!choiceInputIdx) {
         throw Error("Don't have choiceInput name");
+    }
+
+    // A `<choiceInput>` is one response (D84): what is selected, a list of
+    // it when it selects several, and a blank when nothing is.
+    const selectMultiple =
+        stateVariables[choiceInputIdx].stateValues.selectMultiple;
+    function asRecorded(values: string[]) {
+        return selectMultiple ? [values] : [values[0] ?? "\uff3f"];
     }
 
     indexByName = { ...indexByName };
@@ -448,7 +473,7 @@ async function test_choice_answer({
             submittedCredit,
         );
         expect(stateVariables[answerIdx].stateValues.currentResponses).eqls(
-            selectedValues,
+            asRecorded(selectedValues),
         );
         expect(stateVariables[answerIdx].stateValues.submittedResponses).eqls(
             submittedResponses,
@@ -464,7 +489,7 @@ async function test_choice_answer({
     if (submitFirst) {
         // submit no answer
         await submitAnswer({ componentIdx: answerIdx, core });
-        submittedResponses = selectedValues;
+        submittedResponses = asRecorded(selectedValues);
         submittedCredit = 0;
         numSubmissions++;
 
@@ -474,7 +499,7 @@ async function test_choice_answer({
             `Expected response ${selectedValues} to have credit ${submittedCredit}, got credit ${stateVariables[answerIdx].stateValues.creditAchieved}`,
         );
         expect(stateVariables[answerIdx].stateValues.currentResponses).eqls(
-            selectedValues,
+            asRecorded(selectedValues),
         );
         expect(stateVariables[answerIdx].stateValues.submittedResponses).eqls(
             submittedResponses,
@@ -541,7 +566,7 @@ async function test_choice_answer({
             submittedCredit,
         );
         expect(stateVariables[answerIdx].stateValues.currentResponses).eqls(
-            selectedValues,
+            asRecorded(selectedValues),
         );
         expect(stateVariables[answerIdx].stateValues.submittedResponses).eqls(
             submittedResponses,
@@ -558,7 +583,7 @@ async function test_choice_answer({
 
         // submit
         await submitAnswer({ componentIdx: answerIdx, core });
-        submittedResponses = selectedValues;
+        submittedResponses = asRecorded(selectedValues);
         submittedCredit = credit;
         numSubmissions++;
 
@@ -568,7 +593,7 @@ async function test_choice_answer({
             `Expected response ${selectedValues} to have credit ${submittedCredit}, got credit ${stateVariables[answerIdx].stateValues.creditAchieved}`,
         );
         expect(stateVariables[answerIdx].stateValues.currentResponses).eqls(
-            selectedValues,
+            asRecorded(selectedValues),
         );
         expect(stateVariables[answerIdx].stateValues.submittedResponses).eqls(
             submittedResponses,
@@ -871,6 +896,7 @@ async function test_answer_multiple_inputs({
     answers,
     answerName = "answer1",
     inputs,
+    listResponse = false,
 }: {
     doenetML: string;
     answers: {
@@ -885,7 +911,23 @@ async function test_answer_multiple_inputs({
     }[];
     answerName?: string;
     inputs: { type: "math" | "number" | "text" | "boolean"; name?: string }[];
+    /**
+     * Whether the inputs' values are one response holding a list of them
+     * (a list marked `isResponse`, D84), rather than one response each.
+     */
+    listResponse?: boolean;
 }) {
+    // the responses, one per input: of one response holding a list, its
+    // entries
+    function asResponses(responses: any[]) {
+        if (!listResponse || responses.length === 0) {
+            return responses;
+        }
+        expect(responses.length).eq(1);
+        expect(Array.isArray(responses[0])).eq(true);
+        return [...responses[0]];
+    }
+
     let fromLatexBase = latexToMathFactory();
     let fromLatex = (x: string) => fromLatexBase(normalizeLatexString(x));
     let currentResponses = inputs.map((input) => {
@@ -956,15 +998,16 @@ async function test_answer_multiple_inputs({
         1e-14,
     );
     expect(
-        stateVariables[answerIdx].stateValues.currentResponses.map(
+        asResponses(stateVariables[answerIdx].stateValues.currentResponses).map(
             (x: Expression, i: number) =>
                 inputs[i].type === "math" ? x.tree : x,
         ),
     ).eqls(currentResponses);
     expect(
-        stateVariables[answerIdx].stateValues.submittedResponses.map(
-            (x: Expression, i: number) =>
-                inputs[i].type === "math" ? x.tree : x,
+        asResponses(
+            stateVariables[answerIdx].stateValues.submittedResponses,
+        ).map((x: Expression, i: number) =>
+            inputs[i].type === "math" ? x.tree : x,
         ),
     ).eqls(submittedResponses);
     if (inputs.every((x) => x.type !== "number")) {
@@ -1034,12 +1077,16 @@ async function test_answer_multiple_inputs({
         );
         expect(
             transformOutputValues(
-                stateVariables[answerIdx].stateValues.currentResponses,
+                asResponses(
+                    stateVariables[answerIdx].stateValues.currentResponses,
+                ),
             ),
         ).eqls(currentResponses);
         expect(
             transformOutputValues(
-                stateVariables[answerIdx].stateValues.submittedResponses,
+                asResponses(
+                    stateVariables[answerIdx].stateValues.submittedResponses,
+                ),
             ),
         ).eqls(submittedResponses);
 
@@ -1068,12 +1115,16 @@ async function test_answer_multiple_inputs({
         );
         expect(
             transformOutputValues(
-                stateVariables[answerIdx].stateValues.currentResponses,
+                asResponses(
+                    stateVariables[answerIdx].stateValues.currentResponses,
+                ),
             ),
         ).eqls(currentResponses);
         expect(
             transformOutputValues(
-                stateVariables[answerIdx].stateValues.submittedResponses,
+                asResponses(
+                    stateVariables[answerIdx].stateValues.submittedResponses,
+                ),
             ),
         ).eqls(submittedResponses);
     }
@@ -1525,11 +1576,6 @@ describe("Answer tag tests @group4", async () => {
             `
     <answer name="ans">
         <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
-        <award><when>$ans.submittedResponse1=5</when></award>
-    </answer>`,
-            `
-    <answer name="ans">
-        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
         <award><when>$ans.submittedResponses=5</when></award>
     </answer>`,
         ];
@@ -1613,10 +1659,11 @@ describe("Answer tag tests @group4", async () => {
             );
         }
 
+        // a field of the record, reached by the input's name (D84)
         let doenetML = `
     <answer name="ans">
-        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
-        <award><when>$ans.submittedResponse2=5</when></award>
+        <mathInput name="mi"><shortDescription>Enter answer</shortDescription></mathInput>
+        <award><when>$ans.submittedResponses.mi=5</when></award>
     </answer>`;
 
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1625,7 +1672,6 @@ describe("Answer tag tests @group4", async () => {
         await check_award_based_on_submitted_response(
             core,
             resolvePathToNodeIdx,
-            false,
         );
     });
 
@@ -1635,15 +1681,24 @@ describe("Answer tag tests @group4", async () => {
     it("award depending on current response is an error at load", async () => {
         const doenetMLs = [
             `<answer name="ans"><mathInput /><award><when>$ans.currentResponse=5</when></award></answer>`,
-            `<answer name="ans"><mathInput /><award><when>$ans.currentResponse1=5</when></award></answer>`,
-            `<answer name="ans"><mathInput /><award><when>$ans.currentResponse2=5</when></award></answer>`,
             `<answer name="ans"><mathInput /><award><when>$ans.currentResponses=5</when></award></answer>`,
+            `<answer name="ans"><mathInput name="mi" /><award><when>$ans.currentResponses.mi=5</when></award></answer>`,
         ];
 
         for (let doenetML of doenetMLs) {
             const { core } = await createTestCore({ doenetML });
             const errors = getDiagnosticsByType(core).errors;
             expect(errors.map((error) => error.code)).eqls(["doenet-e0005"]);
+        }
+
+        // a positional name is retired (D84): an error at load, before any
+        // cycle
+        for (const name of ["currentResponse1", "currentResponse2"]) {
+            const { core } = await createTestCore({
+                doenetML: `<answer name="ans"><mathInput /><award><when>$ans.${name}=5</when></award></answer>`,
+            });
+            const errors = getDiagnosticsByType(core).errors;
+            expect(errors.map((error) => error.code)).eqls(["doenet-e0102"]);
         }
     });
 
@@ -1807,6 +1862,7 @@ describe("Answer tag tests @group4", async () => {
                 { type: "math", name: "mi1" },
                 { type: "math", name: "mi2" },
             ],
+            listResponse: true,
         });
     });
 
@@ -1901,6 +1957,7 @@ describe("Answer tag tests @group4", async () => {
                 { type: "number", name: "mi1" },
                 { type: "number", name: "mi2" },
             ],
+            listResponse: true,
         });
     });
 
@@ -2110,6 +2167,7 @@ describe("Answer tag tests @group4", async () => {
                 { type: "text", name: "ti1" },
                 { type: "text", name: "ti2" },
             ],
+            listResponse: true,
         });
     });
 
@@ -2230,6 +2288,7 @@ describe("Answer tag tests @group4", async () => {
                 { type: "boolean", name: "bi1" },
                 { type: "boolean", name: "bi2" },
             ],
+            listResponse: true,
         });
     });
 

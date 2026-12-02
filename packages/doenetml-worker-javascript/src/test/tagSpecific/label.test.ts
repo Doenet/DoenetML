@@ -1970,6 +1970,93 @@ describe("Label tag tests @group2", async () => {
         expect(input.labelChildInd).eq(-1);
     });
 
+    it("an answer's input takes the label of its own answer, not of the answer's source", async () => {
+        // The input of a copy (or extend) of an answer is a copy of the
+        // source answer's input, but it is labeled by the answer it is in,
+        // whose label can differ from the source's.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<boolean name="h">true</boolean>
+<p><answer name="src"><label>Source</label><award>1</award></answer></p>
+<p><answer name="ext" extend="$src"><label>Extend's label</label></answer></p>
+<p><answer name="cp" copy="$src"><label>Copy's label</label></answer></p>
+<p><answer name="src2"><label hide="$h">Hidden label</label><award>1</award></answer></p>
+<p><answer name="cp2" copy="$src2"><label>Shown label</label></answer></p>
+<p><answer name="e"><label>E</label><mathInput /><award>1</award></answer></p>
+<p><answer name="cp3" copy="$e"><label>E2</label></answer></p>
+<setup>
+  <module name="mm">
+    <setup><number name="x">0</number></setup>
+    <updateValue name="show" target="$x" newValue="1" />
+    <div name="d" hide="$x < 1">
+      <p><answer name="ans"><label>Estimate <em>p</em></label><award>1</award></answer></p>
+    </div>
+  </module>
+</setup>
+<module name="m" copy="$mm" />
+            `,
+        });
+
+        async function inputLabel(answerName: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const answer =
+                stateVariables[await resolvePathToNodeIdx(answerName)];
+            const input =
+                stateVariables[
+                    answer.activeChildren[
+                        answer.stateValues.inputChildIndices[0]
+                    ].componentIdx
+                ].stateValues;
+            return {
+                label: input.label,
+                labelFromParent: input.labelFromParent,
+            };
+        }
+
+        expect(await inputLabel("src")).eqls({
+            label: "Source",
+            labelFromParent: true,
+        });
+        expect(await inputLabel("ext")).eqls({
+            label: "Extend's label",
+            labelFromParent: true,
+        });
+        expect(await inputLabel("cp")).eqls({
+            label: "Copy's label",
+            labelFromParent: true,
+        });
+        // the source's input is unlabeled, the copy's is not
+        expect((await inputLabel("src2")).label).eq("");
+        expect(await inputLabel("cp2")).eqls({
+            label: "Shown label",
+            labelFromParent: true,
+        });
+        // the same for an answer's one written input, which its label labels
+        expect(await inputLabel("e")).eqls({
+            label: "E",
+            labelFromParent: true,
+        });
+        expect(await inputLabel("cp3")).eqls({
+            label: "E2",
+            labelFromParent: true,
+        });
+
+        // In a module copy, the input is labeled by the copy's answer, so
+        // the renderer shows that answer's <label> child, with its markup,
+        // once the div is shown
+        await updateValue({
+            componentIdx: await resolvePathToNodeIdx("m.show"),
+            core,
+        });
+        expect(await inputLabel("m.ans")).eqls({
+            label: "Estimate p",
+            labelFromParent: true,
+        });
+    });
+
     describe("a reference to a label keeps its markup", () => {
         type StateVariables = Awaited<
             ReturnType<

@@ -557,6 +557,12 @@ reference-index-selects-nothing = `{ $reference }`: an index cannot select anyth
 # $suggestion is the reference with that index replaced by `.` and the child's
 # name (or `x`, for a child with no name), followed by the arguments when
 # $reference has them. Tags, references and attributes stay as written.
+# $container is `record` for an index right after an `<answer>`'s
+# `currentResponses` or `submittedResponses` (D84), a record of its responses
+# reached by name ($component is then `answer`, $child `named` when the
+# response at that place comes from a named input, else `unnamed`, also when
+# the index isn't a number or no response is at that place, and $suggestion
+# the record followed by `.` and that name, or `x`).
 
 reference-index-selects-child =
     { $container ->
@@ -575,15 +581,22 @@ reference-index-selects-child =
             [one] one component
            *[other] { $count } components
         }, and an index passes into it only when it holds one.
+        [record] `{ $reference }` names nothing: an `<{ $component }>`'s responses are a record, reached by name, and an index never selects one of them.
        *[group] `{ $reference }` names nothing: the `<group>` holds { $count ->
             [0] no components
             [one] one component
            *[other] { $count } components
         }, and an index passes into a group only when it holds one.
-    } An index never selects a child. { $child ->
-        [named] To refer to the child, write `{ $suggestion }`.
-        [unnamed] To refer to the child, give it a name, such as `name="x"`, and write `{ $suggestion }`.
-       *[none] To refer to a child, give it a name and write that name after a `.`.
+    } { $container ->
+        [record] { $child ->
+            [named] To refer to a response, write the name of its input after a `.`, such as `{ $suggestion }`.
+           *[other] To refer to a response, name its input, such as `name="x"`, and write `{ $suggestion }`.
+        }
+       *[other] An index never selects a child. { $child ->
+            [named] To refer to the child, write `{ $suggestion }`.
+            [unnamed] To refer to the child, give it a name, such as `name="x"`, and write `{ $suggestion }`.
+           *[none] To refer to a child, give it a name and write that name after a `.`.
+        }
     }
 
 # An index on a component whose values are reached through one of its
@@ -2743,7 +2756,11 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # one type when one is content an author may take for a value (D46): `m`, an
 # `<m>` ($mTag: `m`, `me` or `men`) beside a math, which a `<math>` around it
 # reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
-# reads as text; `no` otherwise. $mTag is `m` when $wrap isn't `m`.
+# reads as text; `type`, for a `<list>` only, one of them a reference, $emptyRef
+# as written (`$l2`), to an empty `<list>` written with no `type`, so a list
+# of $emptyTag, which a list naming it doesn't type (TYPE-1, #2735): `type`
+# written on it, $suggestedType, the type of the other, makes them one type;
+# `no` otherwise. $mTag is `m` when $wrap isn't `m`.
 reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
         [type] `type="{ $first }"`
         [group] a `<group>` of { $firstCount } components
@@ -2761,6 +2778,7 @@ reorder-items-of-several-types = `<{ $component }>` takes items of one type, but
     }.{ $wrap ->
         [m] {" "}`<{ $mTag }>` shows LaTeX; it isn't a math. To sort or shuffle it with other maths, write `<math><{ $mTag }>…</{ $mTag }></math>` (or `<math>$mm</math>` for an `<{ $mTag }>` named `mm`), which reads its LaTeX as math.
         [label] {" "}A `<label>` shows its content; it isn't a text. To sort or shuffle it with other texts, write `<text><label>…</label></text>` (or `<text>$l</text>` for a `<label>` named `l`), which reads it as text.
+        [type] {" "}`{ $emptyRef }` is an empty `<list>` with no `type`, so a list of `<{ $emptyTag }>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<{ $suggestedType }>`s, write `type="{ $suggestedType }"` on it.
        *[other] {""}
     }
 
@@ -2803,6 +2821,44 @@ sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a
 # `<conditionalContent>`. The tags stay in English.
 answer-responses-of-several-types = An `<answer>` reads a response from this `<conditionalContent>` that is a `<{ $firstType }>` in one case and a `<{ $secondType }>` in another, but a response has one type, decided from what is written. Give it one type in every case.
 
+# A field of an `<answer>`'s record of responses (D84) that names nothing:
+# `$a.submittedResponses.m`, where the field (`m`, $field) is the path that
+# reaches a response's source, resolved from the answer as a reference
+# written in it would be. $reference is the reference as written, with its
+# `$`; $record is `currentResponses` or `submittedResponses`. $reason is
+# `noReferent` when the path names nothing, `ambiguous` when it names more
+# than one component (`m` where `sec1.m` and `sec2.m` are both responses),
+# `notResponse` when what it names isn't one of the answer's responses (also
+# a property of a source, `mi.value`), `entry` when it reads an entry ($index)
+# of a response whose source ($source, the path without the index) holds one
+# value, no list (`ci[2]` of a `<choiceInput>` selecting one), and `index`
+# when the path has an index ($index, as written) that is no position
+# (`ci[0]`, `ci[1.5]`). $suggestion is, for `ambiguous`, the reference with a
+# path that reaches one of them (`$a.submittedResponses.sec1.m`), and for
+# `entry` the reference to the whole response (`$a.submittedResponses.ci`).
+# References, names and tags stay in English.
+answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason ->
+        [ambiguous] more than one component is named `{ $field }`, so `{ $field }` doesn't say which response it is. Write the path that reaches the one you mean, such as `{ $suggestion }`.
+        [index] `[{ $index }]` is no position: an index counts from 1, so it is a whole number, 1 or more.
+        [entry] `{ $source }` is a response holding one value, not a list, so it has no entry `[{ $index }]`. Write `{ $suggestion }` for its value.
+        [notResponse] `{ $field }` isn't one of the answer's responses. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
+       *[noReferent] nothing named `{ $field }` is reached from the answer. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
+    }
+
+# `$a.submittedResponse` or `$a.currentResponse` (singular, $property) names
+# the one response of an answer that has one (D84). $reason is `several`
+# when the answer has several responses, so the singular names none, or
+# `positional` for a retired positional name such as `submittedResponse2`
+# ($property as written). $record is `submittedResponses` or
+# `currentResponses`; $reference the reference as written, with its `$`;
+# $suggestion the reference with the record and a field, such as
+# `$a.submittedResponses.mi` (the first named input, else `mi`). References
+# and names stay in English.
+answer-response-singular-of-several = { $reason ->
+        [positional] `{ $reference }` names nothing: an answer's responses are reached by name, not by position.
+       *[several] `{ $reference }` names nothing: `{ $property }` is the one response of an answer that has one, and this answer has several.
+    } Write the name of the response's input after `{ $record }`, such as `{ $suggestion }`, and name the input if it has no name.
+
 # A reference reads a property whose type isn't decided from what is written
 # (TYPE-3), so it is an error in place of the reference. $source is the
 # reference as written (DoenetML, which stays in English). $what is
@@ -2839,6 +2895,37 @@ update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typ
 # and $firstType and $secondType the types each reads `newValue` as. All are
 # DoenetML, which stays in English.
 update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{ $reference }`, may be a `<{ $firstTag }>` or a `<{ $secondTag }>`, but `newValue` is one value, read as one type, so this `<updateValue>` changes nothing. Give what the `target` names one type in every case or option.
+
+# An `<updateValue>` whose `target` is a list sets the list as a whole (D85,
+# #2689), and the list can't take the value, so nothing changes. $reference
+# is the `target` as written (with its `$`). $reason is `count` when the
+# list's entries come from elsewhere, so their number is fixed at $count
+# (and the new value has $numEntries): $sources lists what they come from,
+# as written (references such as `$a`, or tags such as `<math>`), and is
+# empty when that is not known here. It is `maxNumber` when the new value
+# has $numEntries entries, more than the list's `maxNumber`, $maxNumber.
+# It is `fixed` for a fixed list, `contentFixed` for a list whose whole
+# content is another list that is fixed (`<list>$fixedList</list>`), and
+# `computed` for a list whose entries are computed from other values (a
+# `<sequence>`, `<collect>`, `<sort>` or `<shuffle>`), which takes no value.
+# It is `entryFixed` when some of the entries the list takes from elsewhere
+# can't be written (a fixed component, an entry of a `<sequence>`, a point
+# fixed in place), so the others aren't written either. All but the
+# numbers are DoenetML, which stays in English.
+update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
+        [count] { $sourcesCount ->
+            [0] its entries come from elsewhere
+           *[other] its entries come from { $sources }
+        }, so it can't change how many it has ({ $count }), and the new value has { $numEntries }. Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.
+        [maxNumber] it holds at most { $maxNumber } { $maxNumber ->
+            [one] entry
+           *[other] entries
+        } (`maxNumber`), and the new value has { $numEntries }.
+        [fixed] it is fixed.
+        [contentFixed] its content is another list, which is fixed.
+        [entryFixed] some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.
+       *[computed] its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.
+    }
 
 # The content of an `<award>` (or written in the `<answer>`) is of another type
 # than the input it is compared with (ANS-4, D55), so it never earns credit.

@@ -93,6 +93,13 @@ export type SerializedRefResolution = {
      * of the part to start at (`namesAfterCollectionsAtLoad.ts`).
      */
     standIn?: { origin: number; from: number };
+    /**
+     * For a field of an `<answer>`'s record of responses
+     * (`$a.submittedResponses.mi`, D84), the answer's field slot it reads
+     * (`responseRecordAtLoad.ts`): the record written, the variable of the
+     * slots, and the slot (from 1).
+     */
+    responseSlot?: { record: string; variable: string; slot: number };
 };
 
 export interface SerializedRefResolutionPathPart {

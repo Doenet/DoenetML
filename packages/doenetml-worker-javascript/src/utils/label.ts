@@ -612,6 +612,29 @@ export function returnLabelStateVariableDefinitions({
                     },
                 };
             } else if (
+                // Before the shadow source: an input that an `<answer>` made
+                // from sugar, or the answer's one written input with no label
+                // of its own (`labelFromAnswer`), is labeled by the answer it
+                // is in. In a copy or extend of the answer, the input is a
+                // copy of the source answer's input, but the answer's label
+                // can differ from the source's (a `<label>` of its own, where
+                // the source's is hidden or different), and the renderer shows
+                // the answer's `<label>` child only when `labelFromParent` is
+                // set.
+                dependencyValues.getLabelFromParentIfSugared &&
+                (dependencyValues.createdFromSugar ||
+                    dependencyValues.labelFromAnswer) &&
+                dependencyValues.parentLabel
+            ) {
+                return {
+                    setValue: {
+                        label: dependencyValues.parentLabel,
+                        labelHasLatex: dependencyValues.parentLabelHasLatex,
+                        labelFromParent: true,
+                        labelFromShadowSource: false,
+                    },
+                };
+            } else if (
                 typeof dependencyValues.shadowSource?.stateValues.label ===
                 "string"
             ) {
@@ -639,20 +662,6 @@ export function returnLabelStateVariableDefinitions({
                                 .labelHasLatex,
                         ),
                         labelFromParent: false,
-                        labelFromShadowSource: false,
-                    },
-                };
-            } else if (
-                dependencyValues.getLabelFromParentIfSugared &&
-                (dependencyValues.createdFromSugar ||
-                    dependencyValues.labelFromAnswer) &&
-                dependencyValues.parentLabel
-            ) {
-                return {
-                    setValue: {
-                        label: dependencyValues.parentLabel,
-                        labelHasLatex: dependencyValues.parentLabelHasLatex,
-                        labelFromParent: true,
                         labelFromShadowSource: false,
                     },
                 };
