@@ -4203,16 +4203,30 @@ its `asList`. `(<sequence asList="false"/>)` is the tuple `(1, 2, 3)`, not the p
 Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. Leftovers in
 #2722 (a written `{}`, `\left\{ \right\}`, a 3-endpoint interval, and angle brackets).
 
-## D83. `type` on a `<list>` takes any tag name (proposed, November 2026)
+## D83. `type` on a `<list>` names a value type, an object tag, or `content` (decided, December 2026)
 
 **Why.** D46 part 1 item 16 types every list, an empty one included. A list meant to hold
 objects or content, empty until an action fills it (`addItem`, #2690), needs a way to say so, but
 `type` takes only `math`, `number`, `text`, `boolean`, `point`, `vector`, `interval` (item 11).
 
-**Proposed:** `type` takes any tag name, as D63.4 says a type named in an attribute is (matched
-exactly, `w0197` for another letter case): `<list type="atom"/>` is a list of atoms (an object
-type, with the tags built on it, D46 part 2); a content tag (`type="p"`) means content, which is
-one type. A tag that is neither (`type="group"`, an input, a composite) is `e0099`. Issue: #2720.
+**Decided** (refining the November proposal, which took any tag name):
+1. **Values:** `math`, `number`, `text`, `boolean`. A value type says how entries are read and
+   held, not which tags may be items: integer, number and math are one type (D44 decision 3), so
+   a `<number>` or `<integer>` item in `type="math"`, or a `<math>` item in `type="number"`
+   (holding its numerical value, as `<number extend="$m"/>` does, REF-5), converts and is no
+   error. `type="number"` changes how text is read (`1/3` is `0.333…`). **No `type="integer"`**:
+   a strict integer list would bring back the mismatches D44 removed, and a converting one would
+   round silently; it is `e0099`, suggesting `type="number"`.
+2. **Objects:** any object tag (D46 part 2), matched as D63.4 says (exactly, `w0197` for another
+   letter case). It admits that tag and the tags built on it, decided by the tag written, never
+   by a value (TYPE-1): `type="polygon"` takes `<triangle>` and `<rectangle>`; `type="triangle"`
+   takes only triangles (and tags built on `<triangle>`), not a `<polygon>` with three vertices.
+3. **Content:** `type="content"`, since content is one type (D46). A content tag's name
+   (`type="p"`, `type="section"`) is `e0099`, suggesting `type="content"`: naming a tag would
+   suggest a distinction that doesn't exist.
+4. **Anything else** (`type="group"`, an input, a composite) is `e0099`.
+
+Issue: #2720.
 
 ## D84. An answer's responses are a record, reached by name (decided, December 2026)
 
