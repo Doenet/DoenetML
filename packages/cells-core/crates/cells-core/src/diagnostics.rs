@@ -246,7 +246,7 @@ impl Error {
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
-            MathListInList(_) => "doenet-e0098",
+            MathListInList(_) | MathCommas(_) => "doenet-e0098",
             ListTypeUnknown(_) => "doenet-e0099",
             OtherRelease { .. } => "cells-other-release",
             Banned(_) => "cells-banned",
