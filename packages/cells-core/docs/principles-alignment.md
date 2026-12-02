@@ -32,7 +32,15 @@ Method: the rule documents' changes since `cf6c3df` were read against the
 code. Every claim marked **[probe]** was checked by loading a document
 through `testing::test_utils::load` and reading the diagnostics and the
 core's `rendered_text`. The open items of the earlier review were probed
-again. No code changed in this round.
+again.
+
+The probes ran at `a3aec1b`. `cells` then took about 350 commits that
+change rows below and were not probed again: `copy` and `copyWithState`
+(ADR 0056, so NAME-3 and CPY-1 to CPY-8 hold where they were N/A), a
+bare reference to a container as a copy of it (ADR 0093, REF-1 for `$p`
+and `$g`), `<list>` settled at load as a typed list, and a math as one
+entry (the list plan, steps 1 and 2; D46 part 1, D81). The type rows of
+§2 were probed again and are fixed (§2).
 
 ## 1. The short version
 
@@ -43,16 +51,16 @@ list with commas (COMP-2), and D74's names are errors at load, as the
 principle now asks.
 
 The probes found **thirteen kinds of silent wrong answer**, five of them
-new under the old principles too (§2). The worst share one cause: a value
-of one type read where another is wanted is not checked.
-`<text>$n</text>` of the number 3 shows `name`, the interned string with
-id 3. `<number>$t</number>` shows a string id, and a `<sort>` of texts
-sorts string ids. In `compile/ir/port.rs` a port's type is `Num`, `Text`
-or `Math`: a boolean is a `Num`, and `Num` is also the bottom ("what a
-port is until something it reads says otherwise"). So a text that
-aliases a number joins to `Text`, and nothing distinguishes a boolean
-from a number. The operator path refuses a text operand
-(`compile/stages/seal/types.rs`); the alias and list paths do not.
+new under the old principles too (§2). The worst shared one cause, now
+fixed: a value of one type read where another is wanted was not checked.
+At `a3aec1b`, `<text>$n</text>` of the number 3 showed `name`, the
+interned string with id 3; `<number>$t</number>` showed a string id, and
+a `<sort>` of texts sorted string ids. In `compile/ir/port.rs` a port's
+type is `Num`, `Text` or `Math`: a boolean is a `Num`, and `Num` is also
+the bottom ("what a port is until something it reads says otherwise").
+So a text that aliased a number joined to `Text`. ADR 0064's migration
+now decides each such read while planning, from what the referent is
+(`ref_value_kind`), on every path these probes reach.
 
 Three ADRs now differ from a decided principle and need a maintainer
 call (§4): ADR 0046 against D75 and D70, ADR 0021's boxing against
@@ -63,6 +71,12 @@ D81.
 
 Ordered by how badly an author is misled. Each is **[probe]**. "New"
 means wrong under the principles at D67 too.
+
+**Rows 1 to 5 are fixed** by ADR 0064's migration, most of it merged
+after `a3aec1b`, and its 2026-12-02 step, which reached a value list's
+entries, a `hide` given a number or a text (it failed a debug assertion),
+and a `<text>` of a math (`NaN`). Left of row 3: a sort of a text and a
+number is `1, b`, where COLL-4 wants `e0076`.
 
 | # | Written | Shows | The principles want | Where |
 |---|---|---|---|---|
@@ -140,11 +154,10 @@ Diagnostics that tell an author nothing: a one-pick `<select>` of a
 
 Sizes are estimates: S is under about 50 lines, M a few files.
 
-1. **Type the value ports (M; §2.1 to §2.5).** Give a boolean its own
-   port type, and keep `Num` out of the bottom role: an alias joins only
-   with the types REF-5 relates, through a conversion (number to text, a
-   boolean shown as its word), and everything else is `w0203` with a blank
-   or a located refusal. One change fixes the five worst rows.
+1. **Type the value ports (§2.1 to §2.5).** Done by ADR 0064's
+   migration, without `PortType::Bool`, which ADR 0064 §4 still plans.
+   Left: a `<sort>` of mixed types as `e0076` (COLL-4), and a text parsed
+   as a number (ADR 0064 §3), refused until then.
 2. **`$$f(…)` (S to refuse, M to honor).** Read the DAST `function` node.
    Until it is evaluated, refuse it with a location.
 3. **A literal index that names nothing (S; §2.11).** Report `$l[0]` and

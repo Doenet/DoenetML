@@ -427,6 +427,76 @@ fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     assert_eq!(v(&doc, "nb", "value"), 0.0);
 }
 
+/// REF-5, D68 decision 4: a text shows a number, a boolean, a math or a
+/// point as its text: never the string a number's cell would be read as.
+#[test]
+fn ref_5_a_text_shows_a_value_of_another_type() {
+    let doc = load(
+        r#"<number name="n">3.5</number><boolean name="b">true</boolean>
+           <math name="m">x+1</math><math name="m3">3</math><math name="tu">(1,2)</math>
+           <point name="P">(1,2)</point>
+           <text name="tn">$n</text><text name="tb">$b</text><text name="tm">$m</text>
+           <text name="tm3">$m3</text><text name="ttu">$tu</text><text name="tp">$P</text>"#,
+    )
+    .unwrap();
+    for (name, shown) in [
+        ("tn", "3.5"),
+        ("tb", "true"),
+        ("tm", "x + 1"),
+        ("tm3", "3"),
+        ("ttu", "(1, 2)"),
+        ("tp", "(1, 2)"),
+    ] {
+        assert_eq!(text(&doc, name), shown, "{name}");
+    }
+}
+
+/// REF-5, D47, D68: a list's entry of another type than its entries is
+/// converted where the principles allow (a text list shows a number, a
+/// boolean or a math), a type mix where a boolean meets a number or a
+/// number or a text meets a boolean, and refused where a text would be
+/// read as a number, as `<number>$t</number>` is: never a string id read
+/// as a number, or a number as a string id.
+#[test]
+fn ref_5_d47_d68_a_list_entry_of_another_type() {
+    let doc = load(
+        r#"<number name="n">3</number><boolean name="b">true</boolean><math name="m">x</math>
+           <text name="t">true</text>
+           <textList name="tl">$n $b $m <number>4</number> hi</textList>
+           <numberList name="nl">$b <boolean>false</boolean> 2</numberList>
+           <mathList name="ml">$b 2</mathList>
+           <booleanList name="bl">true $n $t <text>true</text> $b</booleanList>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "tl"), "3, true, x, 4, hi");
+    assert_eq!(text(&doc, "nl"), "＿, ＿, 2");
+    assert_eq!(text(&doc, "ml"), "＿, 2");
+    assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
+    assert_eq!(warned(&doc, "cells-type-mix"), 6);
+    for src in [
+        r#"<text name="t">7</text><numberList name="l">$t 4</numberList>"#,
+        r#"<numberList name="l"><text>7</text> 4</numberList>"#,
+        r#"<mathList name="l"><text>7</text> 4</mathList>"#,
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "cells-unsupported", "{src}");
+        assert!(message.contains("a text value"), "{src}: {message}");
+    }
+}
+
+/// D47 decision 4, D68: `hide` is true or false, so a number or a text
+/// given it is a type mix, the missing value, which hides nothing (D70).
+#[test]
+fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
+    let doc = load(
+        r#"<number name="n">1</number><text name="t">true</text>
+           <p name="p"><math hide="$n">x</math> <math hide="$t">y</math> z</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x y z");
+    assert_eq!(warned(&doc, "cells-type-mix"), 2);
+}
+
 /// D58: a text ordered against a number can never hold: missing, with a
 /// warning of its own. `=` compares texts as before.
 #[test]

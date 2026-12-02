@@ -66,9 +66,34 @@ impl Planning<'_> {
                     None,
                 )?,
             };
+            let source = if def.name == "hide" {
+                self.fit_boolean(t, source)
+            } else {
+                source
+            };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
         Ok(())
+    }
+
+    /// `source`, a setting that is true or false (`hide`), where it is one
+    /// reference to a value of another type: the missing value, with a
+    /// type-mix warning where it is written (D47 decision 4, D68), as a
+    /// declared boolean attribute's is (`hide="$n"`, `hide="$t"`). The
+    /// missing value hides nothing (D70).
+    fn fit_boolean(&mut self, t: TemplateId, source: Source) -> Source {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
+        let kind = match self.rd.ref_value_kind(&self.ar, t, p) {
+            Some(
+                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
+            ) => kind,
+            _ => return source,
+        };
+        let node = self.ar.refs[p.index()].node;
+        let message = crate::compile::read::not_a_boolean(&self.rd.dast.macro_display(node), kind);
+        self.ar.type_mix(node, &message)
     }
 
     /// Setting `name` of the referent of `node`'s sole child, when its

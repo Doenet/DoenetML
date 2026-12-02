@@ -66,28 +66,58 @@ fn of_reference(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Ele
             }
         }
         None => match ctx.entry_kind(&one) {
-            Some(k @ (ValueKind::Number | ValueKind::Math | ValueKind::Boolean)) => {
-                super::joined(&mut wiring, vec![one], k == ValueKind::Boolean).into()
-            }
-            // A point's or a vector's coordinates show as the tuple they
-            // are, `(1, 2)` (ADR 0064 §2): its text as a math's.
-            Some(ValueKind::Point) => match ctx.operand_expr(&Source::reference(p)) {
-                Some(id) => {
-                    let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-                    let op = OpSpec::Sym(SymKind::Join {
-                        n: 1,
-                        kinds: 0,
-                        booleans: false,
-                    });
-                    Source::computed(op, vec![math]).into()
-                }
-                None => Source::reference(p).into(),
-            },
-            _ => Source::reference(p).into(),
+            Some(kind) => shown(ctx, &mut wiring, p, kind)
+                .unwrap_or_else(|| Source::reference(p))
+                .into(),
+            None => Source::reference(p).into(),
         },
     };
     wiring.set_planned(Planned { value });
     wiring
+}
+
+/// Reference `p`, read as `kind`, shown as a text through a hidden port of
+/// `wiring` (REF-5, ADR 0064 §3): a number as shown, a boolean as `true`
+/// or `false` (D68), a math as its expression prints, a point's or a
+/// vector's coordinates as the tuple they are, `(1, 2)` (ADR 0064 §2).
+/// `None` for a text, which is itself, and for what has no text.
+pub(crate) fn shown(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: crate::compile::api::RefId,
+    kind: ValueKind,
+) -> Option<Source> {
+    match kind {
+        ValueKind::Number | ValueKind::Boolean => Some(super::joined(
+            wiring,
+            vec![ListEntry::Ref(p)],
+            kind == ValueKind::Boolean,
+        )),
+        // The expression, as a math list's entry reads one, not the number
+        // a math is lowered to: a math with a free symbol holds no number
+        // (`x + 1`, not `NaN`).
+        ValueKind::Math => {
+            let id = ctx.entry_math(&ListEntry::Ref(p))?;
+            let math = wiring.hidden(Source::sym_expr(id, Post::None));
+            let op = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: false,
+            });
+            Some(Source::computed(op, vec![math]))
+        }
+        ValueKind::Point => {
+            let id = ctx.operand_expr(&Source::reference(p))?;
+            let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+            let op = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: false,
+            });
+            Some(Source::computed(op, vec![math]))
+        }
+        ValueKind::Text | ValueKind::List => None,
+    }
 }
 
 fn mixed() -> Error {

@@ -575,8 +575,31 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Why reference `p`, of `kind`, is not true or false, suggesting the
     /// comparison meant (D47, D68).
     pub(crate) fn not_a_boolean(&self, p: RefId, kind: ValueKind) -> String {
-        let node = self.p.ar.refs[p.index()].node;
-        not_a_boolean(&self.p.rd.dast.macro_display(node), kind)
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.node == NodeId::NONE {
+            // An element child, which no reference names.
+            let shown = display_of(self.p.rd.dast, plan);
+            let (what, test) = match kind {
+                ValueKind::Text => ("a text", "$name = true"),
+                _ => ("a number", "$name != 0"),
+            };
+            return format!(
+                "{shown} is {what}, not true or false. To test it, name it and write a comparison such as `{test}`"
+            );
+        }
+        not_a_boolean(&self.p.rd.dast.macro_display(plan.node), kind)
+    }
+
+    /// Reference `p` as an author wrote it (`$t`), or the element child it
+    /// stands for (`<text>`), for a message.
+    pub(crate) fn ref_shown(&self, p: RefId) -> String {
+        let plan = &self.p.ar.refs[p.index()];
+        let shown = display_of(self.p.rd.dast, plan);
+        if plan.node == NodeId::NONE {
+            shown
+        } else {
+            format!("${shown}")
+        }
     }
 
     /// Why reference `p`, a boolean, is not a number, suggesting
