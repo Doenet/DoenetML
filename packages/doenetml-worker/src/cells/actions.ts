@@ -567,6 +567,28 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     image: coreActs(["imageClicked", "imageFocused"]),
 };
 
+// A container's button submitting every answer it holds (ADR 0097): the
+// core's action of that name.
+for (const type of [
+    "document",
+    "section",
+    "p",
+    "div",
+    "span",
+    "ol",
+    "ul",
+    "li",
+]) {
+    RENDERER_ACTIONS[type] = {
+        ...RENDERER_ACTIONS[type],
+        submitAllAnswers: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAllAnswers",
+        }),
+    };
+}
+
 /** Renderer actions that are the core's actions of the same names. */
 function coreActs(names: string[]): Record<string, Resolver> {
     return Object.fromEntries(

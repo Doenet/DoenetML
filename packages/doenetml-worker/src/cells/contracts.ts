@@ -1184,6 +1184,11 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => ({
             creditAchieved: r.num(c, "credit"),
             numSubmissions: r.num(c, "numSubmissions"),
+            // Section-wide check work (ADR 0097).
+            justSubmitted: r.bool(c, "justSubmitted"),
+            numAttemptsLeft: r.num(c, "numAttemptsLeft"),
+            disabled: r.bool(c, "disabled"),
+            delegateCheckWork: r.bool(c, "delegateCheckWork"),
         }),
     },
     slider: {
@@ -1862,6 +1867,49 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
     },
 };
+
+// A container's section-wide check work (ADR 0097), when it is under one
+// or holds one (its answers' own buttons suppressed): whether it shows the
+// button submitting the answers it holds, whether they were just
+// submitted, its credit, and its submissions and attempts. Its button's
+// labels are its attributes, as written.
+for (const type of [
+    "document",
+    "section",
+    "p",
+    "div",
+    "span",
+    "ol",
+    "ul",
+    "li",
+]) {
+    const contract = CONTRACTS[type];
+    const props = contract.props;
+    CONTRACTS[type] = {
+        ...contract,
+        props: (r, c, inGraph) => ({
+            ...(props?.(r, c, inGraph) ?? {}),
+            ...(r.bool(c, "suppressAnswerSubmitButtons")
+                ? checkWorkProps(r, c)
+                : {}),
+        }),
+    };
+}
+
+/** What a renderer shows of a container's section-wide check work. */
+function checkWorkProps(r: Reads, c: number): Record<string, unknown> {
+    return {
+        createSubmitAllButton: r.bool(c, "createSubmitAllButton"),
+        suppressAnswerSubmitButtons: true,
+        justSubmitted: r.bool(c, "justSubmitted"),
+        creditAchieved: r.num(c, "creditAchieved"),
+        numSubmissions: r.num(c, "numSubmissions"),
+        numAttemptsLeft: r.num(c, "numAttemptsLeft"),
+        submitLabel: r.table.attr(c, "submitLabel") ?? "Check Work",
+        submitLabelNoCorrectness:
+            r.table.attr(c, "submitLabelNoCorrectness") ?? "Submit Response",
+    };
+}
 
 // Whether a click on a text, a number or an image presses something, as
 // the core says (ADR 0092): the renderer then shows it as clickable and

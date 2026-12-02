@@ -171,6 +171,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                 Collection::SectionsThrough | Collection::Gathered
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
+                | (AggOp::JustSubmitted, Collection::ScoredItems)
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -1551,10 +1552,11 @@ macro_rules! component {
     (@scored Skip) => {
         $crate::components::Scored::Skip
     };
-    (@scored Item($credit:ident, $weight:ident)) => {
+    (@scored Item($credit:ident, $weight:ident, $just:ident)) => {
         $crate::components::Scored::Item {
             credit: $crate::components::define::at(PROPS, stringify!($credit)),
             weight: $crate::components::define::at(PROPS, stringify!($weight)),
+            just_submitted: $crate::components::define::at(PROPS, stringify!($just)),
         }
     };
     (@scored Aggregates($weight:ident, $when:ident)) => {

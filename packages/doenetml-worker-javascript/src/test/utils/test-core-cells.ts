@@ -255,12 +255,6 @@ function choiceInputFlag(x: { cells: Cells; idx: number }, name: string) {
         : false;
 }
 
-/** Answers submitted, each with its responses as they were at the
- * submission (`justSubmitted`): kept here, since the core has no cell for
- * it. An answer is just submitted while its responses are unchanged, as
- * the current core's is while what its credit reads is. */
-const justSubmitted = new Map<number, string>();
-
 /** An answer's current responses: each input's, a choice input's the
  * chosen choice's text, or none. */
 function currentResponsesOf(cells: Cells, answer: number): unknown[] {
@@ -276,21 +270,21 @@ function currentResponsesOf(cells: Cells, answer: number): unknown[] {
     );
 }
 
-/** An answer's current responses, as one key to compare. */
-function responsesKey(cells: Cells, answer: number): string {
-    return JSON.stringify(
-        currentResponsesOf(cells, answer).map((r: any) => r?.tree ?? r),
-    );
-}
-
 const answerReaders: Record<string, Reader> = {
     creditAchieved: (g) => {
         const c = g("credit");
         return Number.isNaN(c) ? 0 : c;
     },
     numSubmissions: (g) => g("numSubmissions"),
-    justSubmitted: (_g, x) =>
-        justSubmitted.get(x.idx) === responsesKey(x.cells, x.idx),
+    // Whether its responses are the ones it last submitted, and its check
+    // work and attempts, its own or a section-wide check work's (ADR 0097).
+    justSubmitted: (g) => g("justSubmitted") !== 0,
+    maxNumAttempts: (g) => g("maxNumAttempts"),
+    numAttemptsLeft: (g) => g("numAttemptsLeft"),
+    disabled: (g) => g("disabled") !== 0,
+    delegateCheckWork: (g) => g("delegateCheckWork") !== 0,
+    delegateCheckWorkToAncestor: (g) => g("delegateCheckWorkToAncestor") !== 0,
+    delegateCheckWorkToInput: (g) => g("delegateCheckWorkToInput") !== 0,
     // A copy of an answer (a clone in a copied problem) shares its
     // referent's inputs, which stand under the referent.
     inputChildren: (_g, x) =>
@@ -2484,6 +2478,48 @@ const answerShowsCorrectness = (x: Ctx, a: number): boolean => {
     }
     return !(attrFlag(x.cells, a, "handGraded") ?? false);
 };
+/** The container whose section-wide check work an input shows the
+ * correctness of (ADR 0097), as the current core's
+ * `descendantColorCorrectnessBasedOnIdx`: when the nearest container that
+ * may hold one suppresses its answers' buttons, the container making the
+ * button above it, unless that one colors its answers separately (a
+ * literal attribute the renderer reads); else null. */
+function checkWorkShownBy(x: Ctx): number | null {
+    const t = x.cells.table;
+    const flag = (c: number, prop: string): boolean | undefined => {
+        const cell = x.cells.propCells(c, prop);
+        return cell.length === 0 ? undefined : x.cells.value(cell[0]) !== 0;
+    };
+    let c = t.parent(x.idx);
+    while (c !== null && flag(c, "suppressAnswerSubmitButtons") === undefined)
+        c = t.parent(c);
+    if (c === null || !flag(c, "suppressAnswerSubmitButtons")) return null;
+    while (c !== null && !flag(c, "createSubmitAllButton")) c = t.parent(c);
+    if (c === null) return null;
+    return (attrFlag(x.cells, c, "colorAnswersSeparately") ?? false) ? null : c;
+}
+/** What an input shows of the container whose check work it is under
+ * (ADR 0097), else of the answer that reads it. */
+function inputShownReader(
+    read: (x: Ctx, answer: number) => unknown,
+    bySection: (x: Ctx, section: number) => unknown,
+    name: string,
+): Reader {
+    const byAnswer = inputAnswerReader(read, name);
+    return (g, x) => {
+        const s = checkWorkShownBy(x);
+        return s === null ? byAnswer(g, x) : bySection(x, s);
+    };
+}
+/** Whether a container shows the correctness of what it holds: its
+ * attribute, or its nearest ancestor's giving one, else true. */
+const containerShowsCorrectness = (x: Ctx, s: number): boolean => {
+    for (let c: number | null = s; c !== null; c = x.cells.table.parent(c)) {
+        const v = attrFlag(x.cells, c, "showCorrectness");
+        if (v !== undefined) return v;
+    }
+    return true;
+};
 for (const type of [
     "booleanInput",
     "textInput",
@@ -2494,27 +2530,104 @@ for (const type of [
 ]) {
     STATE[type] = {
         ...STATE[type],
-        creditAchieved: inputAnswerReader((x, a) => {
-            const c = x.cells.value(x.cells.propCells(a, "credit")[0]);
-            return Number.isNaN(c) ? 0 : c;
-        }, "creditAchieved"),
-        justSubmitted: inputAnswerReader(
-            (x, a) => justSubmitted.get(a) === responsesKey(x.cells, a),
+        creditAchieved: inputShownReader(
+            (x, a) => {
+                const c = x.cells.value(x.cells.propCells(a, "credit")[0]);
+                return Number.isNaN(c) ? 0 : c;
+            },
+            (x, s) => {
+                const cfcw = x.cells.propCells(s, "creditAchievedForCheckWork");
+                const v = cfcw.length === 0 ? NaN : x.cells.value(cfcw[0]);
+                return Number.isNaN(v)
+                    ? x.cells.value(x.cells.propCells(s, "creditAchieved")[0])
+                    : v;
+            },
+            "creditAchieved",
+        ),
+        justSubmitted: inputShownReader(
+            (x, a) =>
+                x.cells.value(x.cells.propCells(a, "justSubmitted")[0]) !== 0,
+            (x, s) =>
+                x.cells.value(x.cells.propCells(s, "justSubmitted")[0]) !== 0,
             "justSubmitted",
         ),
-        showCorrectness: inputAnswerReader(
+        showCorrectness: inputShownReader(
             answerShowsCorrectness,
+            containerShowsCorrectness,
             "showCorrectness",
         ),
-        colorCorrectness: inputAnswerReader(
+        colorCorrectness: inputShownReader(
             (x, a) =>
                 (attrFlag(x.cells, a, "colorCorrectness") ?? true) &&
                 answerShowsCorrectness(x, a),
+            (x, s) =>
+                (attrFlag(x.cells, s, "colorCorrectness") ?? true) &&
+                containerShowsCorrectness(x, s),
             "colorCorrectness",
         ),
     };
 }
 // A button's label, as the bridge shows it.
+/** The containers that may hold a section-wide check work (ADR 0097), by
+ * the tag the author wrote. */
+const CHECK_WORK_TAGS = [
+    "document",
+    "p",
+    "div",
+    "span",
+    "ol",
+    "ul",
+    "li",
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+];
+/** A container's section-wide check work (ADR 0097): its button, its
+ * submissions and attempts, whether what it holds was just submitted, and
+ * its credit when it aggregates scores. How it shows correctness and its
+ * button's labels are literal attributes a renderer reads. */
+const checkWorkReaders: Record<string, Reader> = {
+    sectionWideCheckWork: (g) => g("sectionWideCheckWork") !== 0,
+    numSubmissions: (g) => g("numSubmissions"),
+    maxNumAttempts: (g) => g("maxNumAttempts"),
+    numAttemptsLeft: (g) => g("numAttemptsLeft"),
+    createSubmitAllButton: (g) => g("createSubmitAllButton") !== 0,
+    suppressAnswerSubmitButtons: (g) => g("suppressAnswerSubmitButtons") !== 0,
+    justSubmitted: (g) => g("justSubmitted") !== 0,
+    // The credit its button reports where its score does not answer it;
+    // the missing value (the current core's null) elsewhere.
+    creditAchievedForCheckWork: (g) => {
+        const v = g("creditAchievedForCheckWork");
+        return Number.isNaN(v) ? null : v;
+    },
+    creditAchieved: (g) => g("creditAchieved"),
+    percentCreditAchieved: (g) => g("percentCreditAchieved"),
+    aggregateScores: (g) => g("aggregateScores") !== 0,
+    weight: (g) => g("weight"),
+    showCorrectness: (_g, x) => containerShowsCorrectness(x, x.idx),
+    submitLabel: (_g, x) =>
+        x.cells.table.attr(x.idx, "submitLabel") ?? "Check Work",
+    submitLabelNoCorrectness: (_g, x) =>
+        x.cells.table.attr(x.idx, "submitLabelNoCorrectness") ??
+        "Submit Response",
+};
+for (const type of CHECK_WORK_TAGS) {
+    STATE[type] = { ...STATE[type], ...checkWorkReaders };
+}
 for (const type of ["callAction", "updateValue", "triggerSet"]) {
     STATE[type] = {
         ...STATE[type],
@@ -2777,6 +2890,9 @@ const FIELDS: Record<
  * typing into them, ADR 0045). */
 const STRUCTURE: Record<string, string[]> = {
     matrixInput: ["activeChildren", "numRows", "numColumns"],
+    // An answer's inputs are its structure too (a test finds them from a
+    // snapshot it took before typing into them).
+    answer: ["inputChildren"],
 };
 
 /** The current core's name of each button's press, carried out as the
@@ -2846,6 +2962,13 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     label: ["labelClicked", "labelFocused"],
     image: ["imageClicked", "imageFocused"],
 };
+// A container's button submitting the answers it holds (ADR 0097).
+for (const type of CHECK_WORK_TAGS) {
+    BRIDGE_ACTIONS[type] = [
+        ...(BRIDGE_ACTIONS[type] ?? []),
+        "submitAllAnswers",
+    ];
+}
 
 function stripPositions(o: any): any {
     if (Array.isArray(o)) return o.map(stripPositions);
@@ -2980,9 +3103,6 @@ export async function createTestCoreCells({
         throw new CellsCoreGap(`load: ${String(e)}`);
     }
     const table = new CellsTable(core, wasm.memory);
-    // A new document has no answer just submitted: what an earlier test's
-    // core left here names components of another document.
-    justSubmitted.clear();
     // What the core reports, and the gap behind a component it built as
     // an error (`cells-diagnostics.ts`).
     const diagnostics = new CellsDiagnostics(
@@ -3554,10 +3674,6 @@ export async function createTestCoreCells({
                         );
                     core.submit(componentIdx);
                     table.reload();
-                    justSubmitted.set(
-                        componentIdx,
-                        responsesKey(cells, componentIdx),
-                    );
                     return;
                 default:
                     throw new CellsCoreGap(
