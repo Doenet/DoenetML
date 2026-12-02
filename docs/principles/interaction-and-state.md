@@ -136,6 +136,12 @@ ACT-2a's "never silent".
 ## 2. Saved state and reload
 
 ### SAVE-1: a reload restores exactly what the reader saw (Tier 2; to authors, "your work is still there")
+**Saved work the viewer can't read is never overwritten silently** (done by #2763, closing
+#2759): after a restore the host reports as failed, or of state in a format the viewer can't
+read, the viewer holds every state report (and score) until the reader chooses "Replace saved
+work with this", or a later usable restore arrives, so a truncated or unreadable row can still be
+repaired. Documented for hosts under `SPLICE.getState`.
+
 Evidence:
 - `T/utils/statePersistenceContents.test.ts:88`, `:200-336` (a revealed solution, an opened hint,
   a paginator page, a slider, a graph's pan, a code editor);
