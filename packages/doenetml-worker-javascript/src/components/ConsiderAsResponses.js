@@ -54,6 +54,9 @@ export default class ConsiderAsResponses extends BaseComponent {
                         "componentTypeAsResponse",
                         // and what it reads, the response's source (D84)
                         "referentInfo",
+                        // the reference that made it, which the value
+                        // references made for the entries of one list share
+                        "responseMadeBy",
                         // a component with several values is one response
                         // holding a list of them (D84)
                         "items",

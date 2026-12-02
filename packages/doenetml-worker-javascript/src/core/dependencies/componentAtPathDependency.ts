@@ -43,22 +43,38 @@ export class ComponentAtPathDependency extends Dependency {
             downstreamComponentTypes: [],
         };
 
+        // Within the origin first: an answer made with `extend` or `copy`
+        // holds components of its own named as its source's are, which a
+        // search that may leave the origin finds in the source instead
+        // (`$a2.submittedResponses.mi` of `<answer name="a2" extend="$a"/>`
+        // reads `a2`'s `mi`, not `a`'s); then as a reference written in the
+        // origin would be.
         let resolution: any;
-        try {
-            resolution = core.resolvePath!(
-                { path: this.definition.path },
-                this.origin,
-                false,
-            );
-        } catch (err) {
-            const name = resolutionErrorName(err);
-            if (
-                name.includes("NoReferent") ||
-                name.includes("NonUniqueReferent")
-            ) {
-                return none;
+        for (const skipParentSearch of [true, false]) {
+            try {
+                resolution = core.resolvePath!(
+                    { path: this.definition.path },
+                    this.origin,
+                    skipParentSearch,
+                );
+                if (skipParentSearch && resolution.nodeIdx === this.origin) {
+                    // nothing within the origin by that name
+                    resolution = undefined;
+                    continue;
+                }
+                break;
+            } catch (err) {
+                const name = resolutionErrorName(err);
+                if (name.includes("NonUniqueReferent")) {
+                    return none;
+                }
+                if (!name.includes("NoReferent")) {
+                    throw err;
+                }
             }
-            throw err;
+        }
+        if (resolution === undefined) {
+            return none;
         }
 
         const watch = (indices: number[]) => {

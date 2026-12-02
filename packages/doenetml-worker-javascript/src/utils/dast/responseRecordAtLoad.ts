@@ -30,8 +30,15 @@
  *   `submittedResponse2`, `currentResponse1`, … are retired, with the same
  *   error.
  *
- * Only an `<answer>` written as a tag has field slots here: a field of an
- * answer made with `extend` or `copy` is left as it was, and names nothing.
+ * - **An index that is no position** (`ci[0]`, `ci[1.5]`) is the same error
+ *   (`doenet-e0101`, `reason: index`).
+ *
+ * An answer made with `extend` or `copy` and nothing of its own has its
+ * source's names, so its fields are resolved from its source and its slots
+ * are the source's (the run time resolves each from the answer itself). One
+ * with content of its own, and a field with an index decided as the
+ * document runs (`r[$i].mi`), are deferred: the names up to that index are
+ * checked, and the reference is left as it was, naming nothing.
  */
 import type { DiagnosticRecord } from "@doenet/utils";
 import type { SerializedComponent } from "./types";
@@ -242,6 +249,70 @@ export function responseRecordAtLoad({
         return undefined;
     }
 
+    /**
+     * The `<answer>` tag an answer made with `extend` or `copy` (`copy`) is
+     * made again from, through any chain of them, when none adds content of
+     * its own; else `undefined`.
+     */
+    function sourceAnswerOf(
+        copy: SerializedComponent,
+    ): SerializedComponent | undefined {
+        let node: SerializedComponent | undefined = copy;
+        const seen = new Set<number>();
+        while (node?.componentType === "_copy") {
+            if (seen.has(node.componentIdx) || !node.extending) {
+                return undefined;
+            }
+            seen.add(node.componentIdx);
+            const ownContent = (node.children ?? []).some(
+                (child) => typeof child === "object" || child.trim() !== "",
+            );
+            const source: any = unwrapSource(node.extending as any);
+            if (
+                ownContent ||
+                !source ||
+                source.nodeIdx < 0 ||
+                (source.unresolvedPath ?? []).length > 0
+            ) {
+                return undefined;
+            }
+            node =
+                componentsByIdx.get(source.nodeIdx) ??
+                madeByCopyOf.get(source.nodeIdx);
+        }
+        return node && inherits(node.componentType, "answer")
+            ? node
+            : undefined;
+    }
+
+    /** `index`, as written, when it is a number (`0`, `1.5`, `-1`). */
+    function numberWritten(index: any): string | undefined {
+        const value = index?.value;
+        if (
+            Array.isArray(value) &&
+            value.length === 1 &&
+            typeof value[0] === "string" &&
+            /^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$/.test(value[0])
+        ) {
+            return value[0].trim();
+        }
+        return undefined;
+    }
+
+    // the `_copy` that makes each component made with `extend` or `copy`
+    // (`<answer name="a2" extend="$a"/>`), by the index of what it makes
+    const madeByCopyOf = new Map<number, SerializedComponent>();
+    for (const node of componentsByIdx.values()) {
+        const made: any = node.attributes?._createComponentIdx;
+        if (
+            node.componentType === "_copy" &&
+            made?.type === "primitive" &&
+            typeof made.primitive?.value === "number"
+        ) {
+            madeByCopyOf.set(made.primitive.value, node);
+        }
+    }
+
     for (const copy of [...componentsByIdx.values()]) {
         if (copy.componentType !== "_copy" || !copy.extending) {
             continue;
@@ -254,7 +325,10 @@ export function responseRecordAtLoad({
         if (path.length === 0) {
             continue;
         }
-        const answer = componentsByIdx.get(ref.nodeIdx);
+        // the answer, or the `_copy` that makes it (`<answer extend="$a"/>`,
+        // which makes the component the reference resolves to)
+        const answer =
+            componentsByIdx.get(ref.nodeIdx) ?? madeByCopyOf.get(ref.nodeIdx);
         const answerTag = answer
             ? answer.componentType === "_copy"
                 ? reader.tagOfComponent(answer)
@@ -263,14 +337,20 @@ export function responseRecordAtLoad({
         if (!answer || !answerTag || !inherits(answerTag, "answer")) {
             continue;
         }
-        // an `<answer>` made with `extend` or `copy`, whose field slots
-        // aren't resolved here (deferred): only the singular, the
-        // positional names and an index are checked
+        // an `<answer>` made with `extend` or `copy`: its fields are its
+        // source's, when it has no content of its own (below)
         const madeByCopy = answer.componentType === "_copy";
         const first = path[0];
         const reference = () =>
             doenetMLReferenceAsWritten(ref.originalPath, sources);
-        const answerName = nameOf(answer) ?? "a";
+        const createdName: any = answer.attributes?._createComponentName;
+        const answerName =
+            nameOf(answer) ??
+            (createdName?.type === "primitive" &&
+            typeof createdName.primitive?.value === "string"
+                ? createdName.primitive.value
+                : undefined) ??
+            "a";
 
         if (
             first.name in SINGULARS ||
@@ -337,28 +417,58 @@ export function responseRecordAtLoad({
             continue;
         }
 
-        if (path.length < 2 || !resolvePath || madeByCopy) {
+        if (path.length < 2 || !resolvePath) {
             continue;
+        }
+        // The answer whose field slots these are: an answer made with
+        // `extend` or `copy` and nothing of its own is its source again, with
+        // the same names, so its fields are resolved from the source and its
+        // slots are the source's, which it is made with; the run time
+        // resolves each from the answer itself (`componentAtPath`).
+        const holder = madeByCopy ? sourceAnswerOf(answer) : answer;
+        if (!holder) {
+            // one with content of its own (deferred): left as it was
+            continue;
+        }
+        if (madeByCopy) {
+            // the copy has its source's slots, typed as they are
+            // (`propertyTypesAtLoad.ts`)
+            answer.doenetAttributes ??= {};
+            answer.doenetAttributes.responseFields =
+                holder.doenetAttributes.responseFields ??= [];
         }
 
         const fieldPath = path.slice(1);
-        if (
-            fieldPath.some((part: any) =>
-                (part.index ?? []).some(
-                    (index: any) => literalIndex(index) === undefined,
-                ),
-            )
-        ) {
-            // an index decided as the document runs (`r[$i].mi`) isn't a
-            // field path (deferred): left as it was, naming nothing
-            continue;
-        }
-        const flatPath: FlatPathPart[] = fieldPath.map((part: any) => ({
+        // an index written as a number that is no position (`ci[0]`,
+        // `ci[1.5]`): the DoenetML proves the field names nothing (D75)
+        const noPosition = fieldPath
+            .flatMap((part: any) => part.index ?? [])
+            .map(numberWritten)
+            .find(
+                (written: string | undefined) =>
+                    written !== undefined &&
+                    literalIndex({ value: [written] }) === undefined,
+            );
+        // the first part with an index decided as the document runs
+        // (`r[$i].mi`), which isn't a field path (deferred): only the names
+        // up to it are checked, and the reference is left as it was, naming
+        // nothing
+        const runTimeAt = fieldPath.findIndex((part: any) =>
+            (part.index ?? []).some(
+                (index: any) => literalIndex(index) === undefined,
+            ),
+        );
+        const flatPath: FlatPathPart[] = (
+            runTimeAt === -1 ? fieldPath : fieldPath.slice(0, runTimeAt + 1)
+        ).map((part: any, ind: number) => ({
             type: "flatPathPart",
             name: part.name,
-            index: (part.index ?? []).map((index: any) => ({
-                value: [literalIndex(index)!],
-            })),
+            index:
+                ind === runTimeAt
+                    ? []
+                    : (part.index ?? []).map((index: any) => ({
+                          value: [literalIndex(index)!],
+                      })),
         }));
         const fieldAsWritten = flatPath
             .map(
@@ -375,7 +485,7 @@ export function responseRecordAtLoad({
          */
         const disambiguated = () => {
             const last = flatPath[flatPath.length - 1].name;
-            for (const response of infoOf(answer)?.responses ?? []) {
+            for (const response of infoOf(holder)?.responses ?? []) {
                 const node =
                     response.source === undefined
                         ? undefined
@@ -394,7 +504,9 @@ export function responseRecordAtLoad({
             return `sec1.${fieldAsWritten}`;
         };
 
-        const report = (reason: "noReferent" | "ambiguous" | "notResponse") =>
+        const report = (
+            reason: "noReferent" | "ambiguous" | "notResponse" | "index",
+        ) =>
             makeError(
                 copy,
                 codedDiagnostic({
@@ -406,17 +518,23 @@ export function responseRecordAtLoad({
                         field: fieldAsWritten,
                         record,
                         suggestion: `$${answerName}.${record}.${disambiguated()}`,
+                        index: noPosition ?? "",
                     },
                     position: copy.position,
                     sourceDoc: copy.sourceDoc,
                 }),
             );
 
+        if (noPosition !== undefined) {
+            report("index");
+            continue;
+        }
+
         let resolution: ReturnType<ResolvePath>;
         try {
             resolution = resolvePath(
                 { path: flatPath },
-                answer.componentIdx,
+                holder.componentIdx,
                 false,
             );
         } catch (err) {
@@ -430,8 +548,13 @@ export function responseRecordAtLoad({
             }
             continue;
         }
+        if (runTimeAt !== -1) {
+            // the names up to an index decided as the document runs name
+            // something; the field itself is deferred
+            continue;
+        }
 
-        const info = infoOf(answer);
+        const info = infoOf(holder);
         const responses = info?.responses ?? [];
         const allSourcesKnown =
             info !== undefined &&
@@ -491,7 +614,7 @@ export function responseRecordAtLoad({
         // `<repeat>`, a `<group>`) may have responses it makes that aren't
         // read here, so a source not among those read is not proved to be
         // no response (D75 item 3).
-        const holdsComposite = (answer.children ?? []).some(
+        const holdsComposite = (holder.children ?? []).some(
             (child) =>
                 typeof child === "object" &&
                 (child.componentType === "group" ||
@@ -542,7 +665,7 @@ export function responseRecordAtLoad({
                   ];
 
         const fields: ResponseField[] =
-            (answer.doenetAttributes.responseFields ??= []);
+            (holder.doenetAttributes.responseFields ??= []);
         const keyOf = (f: ResponseField) =>
             JSON.stringify([f.path.map((p) => [p.name, p.index]), f.entry]);
         const field: ResponseField = {

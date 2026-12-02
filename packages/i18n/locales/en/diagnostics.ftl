@@ -2822,12 +2822,15 @@ answer-responses-of-several-types = An `<answer>` reads a response from this `<c
 # `$`; $record is `currentResponses` or `submittedResponses`. $reason is
 # `noReferent` when the path names nothing, `ambiguous` when it names more
 # than one component (`m` where `sec1.m` and `sec2.m` are both responses),
-# and `notResponse` when what it names isn't one of the answer's responses.
-# $suggestion is, for `ambiguous`, the reference with a path that reaches
-# one of them (`$a.submittedResponses.sec1.m`).
+# and `notResponse` when what it names isn't one of the answer's responses,
+# and `index` when the path has an index ($index, as written) that is no
+# position (`ci[0]`, `ci[1.5]`). $suggestion is, for `ambiguous`, the
+# reference with a path that reaches one of them
+# (`$a.submittedResponses.sec1.m`).
 # References, names and tags stay in English.
 answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason ->
         [ambiguous] more than one component is named `{ $field }`, so `{ $field }` doesn't say which response it is. Write the path that reaches the one you mean, such as `{ $suggestion }`.
+        [index] `[{ $index }]` is no position: an index counts from 1, so it is a whole number, 1 or more.
         [notResponse] `{ $field }` isn't one of the answer's responses. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
        *[noReferent] nothing named `{ $field }` is reached from the answer. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
     }
