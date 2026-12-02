@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1 and 2 done, steps 3 to 5 begun (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1 and 2 done, steps 3 to 6 begun (2026-12-02). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -115,6 +115,18 @@ Each step leaves the suite passing.
 
 6. **An answer's responses as a record (D84)**, when the core has
    `currentResponses`.
+   **Done** (2026-12-02), in part. `$a.submittedResponses.mi` and
+   `$a.currentResponses.mi` reach the response the answer records for
+   the input the field names, resolved from the answer as a reference
+   is (`response_at`): the `response` it made for an input its whens
+   read, else its own response when it reads its one input itself.
+   `$a.submittedResponse` (and the record alone) names its one response;
+   of several, `doenet-e0102`. A field naming none is `doenet-e0101`; an
+   index after the record is refused. Not yet: a field that is a path
+   (`sec1.m`, `r[2].mi`), a response for every input written in the
+   answer (D84 item 8; today only those its whens read, or its one
+   input), and the submitted event naming each source (item 6).
+
 7. **The typed tags go** when `main` removes them.
 
 ## Earlier open items, against the principles

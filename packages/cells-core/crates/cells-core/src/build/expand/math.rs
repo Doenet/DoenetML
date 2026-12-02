@@ -495,7 +495,7 @@ impl<'c> Builder<'c> {
                     .map(|&a| self.lower_shared(a, scope))
                     .collect::<Vec<_>>();
                 match f {
-                    Func::Round => self.math_op(OpSpec::Round, &xs, scope),
+                    Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
                     Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
                     // More than two arguments fold from the left.

@@ -9,8 +9,10 @@
 //! over a number cell (the scalar operator in the tick), since those are
 //! two computations of it.
 //!
-//! The engine is the reference: where the two differ, the lowering is the
-//! one to change.
+//! The engine is the reference, as the core calls it (`sym::Engine`, its
+//! workarounds included): where the two differ, the lowering is the one to
+//! change, or, where the engine is wrong, a workaround in
+//! `sym::workarounds` and a request in `docs/math-expressions-requests.md`.
 
 use super::*;
 use crate::sym::Engine;
@@ -165,65 +167,12 @@ const TEXTS: &[&str] = &[
     "0/0",
 ];
 
-/// Where the lowering is known to differ from the engine, and why: each is
-/// an open decision (follow the engine, or change the engine), not a
-/// tolerance. A case is named by its function's spelling and arguments as
-/// written, or by its text.
-fn known(name: Option<&str>, args: &str, text: &str) -> Option<Known> {
-    // The engine evaluates no function of an infinity, nor one at a pole,
-    // and has no value where `f64` gives a limit: `exp(-infinity)` is 0
-    // and `log(0)` is -infinity lowered, nothing in the engine.
-    const POLES: &[(&str, &str)] = &[
-        ("log", "0"),
-        ("ln", "0"),
-        ("log10", "0"),
-        ("csc", "0"),
-        ("cot", "0"),
-        ("acot", "0"),
-        ("arccot", "0"),
-        ("csch", "0"),
-        ("coth", "0"),
-        ("atanh", "1"),
-        ("atanh", "-1"),
-        ("arctanh", "1"),
-        ("arctanh", "-1"),
-    ];
-    if let Some(name) = name {
-        if args.contains("infinity") {
-            return Some(Known::Rule(
-                "the engine evaluates no function of an infinity",
-            ));
-        }
-        if POLES.contains(&(name, args)) {
-            return Some(Known::Rule("the engine has no value at a pole"));
-        }
-        // The tick's `Round` rounds a half up, as JavaScript's
-        // `Math.round`; the engine, and the fold of a literal
-        // (`Func::eval`), round it away from zero.
-        if name == "round" && matches!(args, "-0.5" | "-2.5") && text.contains('$') {
-            return Some(Known::Exact("the Round operator rounds a negative half up"));
-        }
-        return None;
-    }
-    Some(Known::Exact(match text {
-        // The engine reads `2^-1` as `2^(-) · 1`; legacy math-expressions
-        // reads it as `2^(-1)`.
-        "2^-1" => "the engine misreads a signed exponent",
-        // The engine reads `^` left to right, `(2^3)^2`.
-        "2^3^2" => "the engine's ^ is left-associative",
-        _ => return None,
-    }))
-}
-
-/// Why a case may disagree: an exact case must still disagree, so the
-/// list is shortened when one is settled; a rule covers many cases, some
-/// of which agree. The reason is for the reader, and for a settled case's
-/// report.
-#[derive(Debug, Clone, Copy)]
-enum Known {
-    Exact(&'static str),
-    Rule(#[allow(dead_code)] &'static str),
-}
+/// Cases where the lowering is known to differ from the engine, by label
+/// (`sin(0.7)`, `sin($a), a = 0.7`, or the text), each with why: an open
+/// decision, not a tolerance. Where the engine is the one to change, the
+/// core works around it (`sym::workarounds`) and the request is listed in
+/// `docs/math-expressions-requests.md`, so nothing is listed here.
+const KNOWN: &[(&str, &str)] = &[];
 
 /// The engine's value of `text`, as a `<math>` reads it.
 fn engine_value(text: &str) -> f64 {
@@ -254,32 +203,23 @@ fn agree(a: f64, b: f64) -> bool {
 /// The cases checked, their failures collected.
 #[derive(Default)]
 struct Parity {
-    /// Disagreements not listed in [`known`].
+    /// Disagreements not listed in [`KNOWN`].
     unexpected: Vec<String>,
-    /// Cases [`known`] lists exactly that now agree.
+    /// Cases [`KNOWN`] lists exactly that now agree.
     settled: Vec<String>,
 }
 
 impl Parity {
-    /// Check one case: `source`'s `n` against the engine's `engine_text`.
-    /// `name` and `args` are the function's spelling and arguments, if
-    /// the case is a call.
-    fn check(
-        &mut self,
-        label: &str,
-        source: &str,
-        engine_text: &str,
-        name: Option<&str>,
-        args: &str,
-    ) {
+    /// Check one case, `label`: `source`'s `n` against the engine's
+    /// `engine_text`.
+    fn check(&mut self, label: &str, source: &str, engine_text: &str) {
         let want = engine_value(engine_text);
         let got = lowered_value(source);
         let agrees = matches!(got, Ok(g) if agree(g, want));
-        match (known(name, args, label), agrees) {
-            (Some(Known::Exact(why)), true) => {
-                self.settled.push(format!("{label}: now agrees ({why})"))
-            }
-            (Some(_), false) | (None, true) | (Some(Known::Rule(_)), true) => {}
+        let known = KNOWN.iter().find(|(case, _)| *case == label);
+        match (known, agrees) {
+            (Some((_, why)), true) => self.settled.push(format!("{label}: now agrees ({why})")),
+            (Some(_), false) | (None, true) => {}
             (None, false) => self.unexpected.push(match got {
                 Ok(g) => format!("{label}: lowered {g}, engine {want}"),
                 Err(e) => format!("{label}: lowered refused ({e}), engine {want}"),
@@ -323,8 +263,6 @@ fn a_function_of_one_argument_is_the_engines_value() {
                     &text,
                     &format!(r#"<number name="n">{text}</number>"#),
                     &text,
-                    Some(name),
-                    arg,
                 );
                 // Over a number cell: the operator, in the tick.
                 parity.check(
@@ -333,8 +271,6 @@ fn a_function_of_one_argument_is_the_engines_value() {
                         r#"<number name="a">{arg}</number><number name="n">{name}($a)</number>"#
                     ),
                     &text,
-                    Some(name),
-                    arg,
                 );
             }
         }
@@ -367,8 +303,6 @@ fn a_function_of_several_arguments_is_the_engines_value() {
                     &text,
                     &format!(r#"<number name="n">{text}</number>"#),
                     &text,
-                    Some(name),
-                    list,
                 );
                 let first = list.split(',').next().unwrap();
                 let rest = &list[first.len()..];
@@ -378,8 +312,6 @@ fn a_function_of_several_arguments_is_the_engines_value() {
                         r#"<number name="a">{first}</number><number name="n">{name}($a{rest})</number>"#
                     ),
                     &text,
-                    Some(name),
-                    list,
                 );
             }
         }
@@ -391,13 +323,7 @@ fn a_function_of_several_arguments_is_the_engines_value() {
 fn constants_numbers_and_arithmetic_are_the_engines_values() {
     let mut parity = Parity::default();
     for text in TEXTS {
-        parity.check(
-            text,
-            &format!(r#"<number name="n">{text}</number>"#),
-            text,
-            None,
-            "",
-        );
+        parity.check(text, &format!(r#"<number name="n">{text}</number>"#), text);
     }
     parity.report();
 }

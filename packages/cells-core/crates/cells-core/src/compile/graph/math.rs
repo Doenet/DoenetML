@@ -152,7 +152,7 @@ impl<'c> Stamp<'c> {
                 let mut xs: Vec<GraphNode> =
                     args.iter().map(|&a| self.lower_shared(a, t)).collect();
                 match f {
-                    Func::Round => self.math_op(OpSpec::Round, xs, t),
+                    Func::Round => self.math_op(OpSpec::RoundMath, xs, t),
                     Func::Floor => self.math_op(OpSpec::Floor, xs, t),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), xs, t),
                     // More than two arguments fold from the left.

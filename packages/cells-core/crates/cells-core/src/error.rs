@@ -188,6 +188,16 @@ pub enum Error {
     /// 0076 §4): the chain.
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
+    /// A field of an answer's responses naming none of them
+    /// (`doenet-e0101`, D84).
+    #[error("'${0}' names no response of the answer: name an input it records")]
+    NoResponse(String),
+    /// An answer's one response named where it has several
+    /// (`doenet-e0102`, D84 item 3).
+    #[error(
+        "'${0}' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi"
+    )]
+    SeveralResponses(String),
     /// A place whose chain of "same as" places ends at types that are no
     /// one type (ADR 0076 §4): the chain and the types.
     #[error("{chain}, which are of more than one type ({types}): give them one type")]

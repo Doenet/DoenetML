@@ -49,7 +49,7 @@ impl ParseOpts {
             opts.function_symbols = f.clone();
         }
         me::TextToAst::new(opts)
-            .convert(text)
+            .convert(&super::workarounds::regroup_powers(text))
             .map_err(|e| e.to_string())
     }
 }

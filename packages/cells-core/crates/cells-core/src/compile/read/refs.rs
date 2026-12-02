@@ -440,6 +440,37 @@ impl<'a> SourceReader<'a> {
                 {
                     self.outlined_elem(cur_t, e)?;
                 }
+                // An answer's responses, reached by name (D84).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Some(record) = response_names(name)
+                    && self.outlined(cur_t).elems[e.index()]
+                        .component_type
+                        .def()
+                        .machinery
+                        == Some(Machinery::Answer)
+                {
+                    if d.part_indices(part).next().is_some() {
+                        return Err(Error::Banned(format!(
+                            "'${display}' indexes an answer's responses, a record reached by name: name the input, as $a.{name}.mi"
+                        )));
+                    }
+                    let field = (record.0 && i + 1 < parts.len()).then(|| names[i + 1]);
+                    let used = i + 1 + usize::from(field.is_some());
+                    if used != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let (x, sel) = self.response_at(cur_t, e, record.1, field, display)?;
+                    if x != e {
+                        steps.push(Step::Elem(x));
+                    }
+                    at = At::Elem(x);
+                    prop = Some(RefProp::of(
+                        self.outlined(cur_t).elems[x.index()].component_type,
+                        sel,
+                    ));
+                    break;
+                }
                 let choice_here = match at {
                     At::Elem(e) if !after_iface => {
                         match self.outlined(cur_t).elems[e.index()].body {
@@ -1500,6 +1531,68 @@ fn named_entry(name: &str) -> Option<i64> {
             .parse::<i64>()
             .ok()
             .filter(|&k| k >= 1),
+    }
+}
+
+/// Whether `name` after an answer reaches its responses (D84): `(record,
+/// submitted)`, `record` for `submittedResponses` and `currentResponses`
+/// (a field names the response), `submitted` for the submitted ones.
+fn response_names(name: &str) -> Option<(bool, bool)> {
+    match name {
+        "submittedResponses" => Some((true, true)),
+        "currentResponses" => Some((true, false)),
+        "submittedResponse" => Some((false, true)),
+        "currentResponse" => Some((false, false)),
+        _ => None,
+    }
+}
+
+impl SourceReader<'_> {
+    /// The response answer `e` of template `t` records, and its prop, for
+    /// `$a.submittedResponses.mi` (`field`, the input's name, resolved as
+    /// a reference from the answer is) or, with no field, its one response
+    /// (D84 items 1 and 3): the `response` it made for that input, else its
+    /// own when it reads its one input itself. `doenet-e0101` for a field
+    /// naming no response of it, `doenet-e0102` for no field with several.
+    fn response_at(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        submitted: bool,
+        field: Option<StrId>,
+        display: Written<'_>,
+    ) -> Result<(ElemId, PropSel)> {
+        let made: &[(InputKey, ElemId)] = self
+            .settled
+            .answer_responses
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice);
+        let prop_of = |x: ElemId| {
+            let ty = self.outlined(t).elems[x.index()].component_type;
+            let name = if submitted { "submitted" } else { "response" };
+            ty.resolve_prop(name)
+                .map(|sel| (x, sel))
+                .ok_or_else(|| Error::Internal(format!("<{}> has no `{name}`", ty.tag())))
+        };
+        let Some(field) = field else {
+            return match made {
+                [] => prop_of(e),
+                [(_, r)] => prop_of(*r),
+                _ => Err(Error::SeveralResponses(display.to_string())),
+            };
+        };
+        let none =
+            || Error::NoResponse(format!("{display}.{}", self.dast.strings.get(field).trim()));
+        let key = self.lookup(t, e, field)?.ok_or_else(none)?;
+        if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
+            return prop_of(r);
+        }
+        // An answer that reads its one input itself: its own response.
+        let input = &self.outlined(t).elems[key.1.index()];
+        if made.is_empty() && key.0 == 0 && input.component_type.response().is_some() {
+            return prop_of(e);
+        }
+        Err(none())
     }
 }
 
