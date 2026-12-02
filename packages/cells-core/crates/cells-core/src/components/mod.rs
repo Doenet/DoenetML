@@ -1516,7 +1516,9 @@ mod tests {
         // capture.
         // ADR 0064 §3 added `ref_shown`, a list entry of another type named
         // in its refusal (`$t`, or the `<text>` child).
-        const PLAN_CTX_METHODS: usize = 52;
+        // ADR 0053 (sweep 5) added `content_joined`, an `<updateValue
+        // type="text">`'s new value of text and references joined.
+        const PLAN_CTX_METHODS: usize = 53;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

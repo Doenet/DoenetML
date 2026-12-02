@@ -139,6 +139,20 @@ impl<'a> SourceReader<'a> {
         responses.iter().find(|(k, _)| *k == key).map(|&(_, r)| r)
     }
 
+    /// The inputs outside answer `e` of template `t` that name it with
+    /// `forAnswer` (ADR 0094), as outlining collected them: each input's
+    /// key and a reference to it from the answer.
+    pub(in crate::compile) fn for_answer(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(InputKey, RefId)] {
+        self.settled
+            .for_answer
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
     /// Choice `cid` as outlining made it.
     pub(in crate::compile) fn choice(&self, cid: ChoiceId) -> &'a ChoiceDef {
         &self.settled.choices[cid.index()]

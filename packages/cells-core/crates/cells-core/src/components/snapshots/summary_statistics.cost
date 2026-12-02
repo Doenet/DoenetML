@@ -4,5 +4,5 @@ one value: no spread: cells 17 · essential 0 · constant 17 · instrs 0 · comp
 math children by their value, a value that is no finite number passed over: cells 24 · essential 0 · constant 24 · instrs 0 · components 6
 a text is data when it reads as a number: cells 35 · essential 0 · constant 35 · instrs 0 · components 5
 none: a count of 0 and no value for the rest: cells 5 · essential 0 · constant 5 · instrs 0 · components 3
-follows its operands: cells 19 · essential 1 · constant 5 · instrs 13 · components 4
+follows its operands: cells 20 · essential 2 · constant 5 · instrs 13 · components 4
 which statistics show: the default, a selection unioned, in order: cells 57 · essential 0 · constant 57 · instrs 0 · components 5

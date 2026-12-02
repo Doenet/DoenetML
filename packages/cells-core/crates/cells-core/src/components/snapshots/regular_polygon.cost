@@ -6,6 +6,6 @@ a hexagon of a given inradius: cells 30 · essential 9 · constant 6 · instrs 3
 a center and a vertex; the sizes are not used: cells 19 · essential 8 · constant 5 · instrs 1 · components 4
 one vertex: the center a circumradius to its left: cells 24 · essential 9 · constant 5 · instrs 2 · components 3
 two adjacent vertices, counterclockwise: cells 20 · essential 8 · constant 4 · instrs 1 · components 3
-the circumradius, bound to an input, scales it: cells 28 · essential 9 · constant 6 · instrs 4 · components 4
+the circumradius, bound to an input, scales it: cells 29 · essential 10 · constant 6 · instrs 4 · components 4
 a circumradius from a number, which a vertex drag writes: cells 25 · essential 9 · constant 6 · instrs 2 · components 4
 a number of vertices that is no literal is not supported: cells 8 · essential 4 · constant 4 · instrs 0 · components 4
