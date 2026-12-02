@@ -48,7 +48,7 @@ spec! {
         doenet r#"<number name="n">1</number>
                   <point name="p">(1, 2)</point>
                   <callAction name="ca" target="$p" actionName="notAnAction"><label>go</label></callAction>"#;
-        diagnostics["cells-no-such-action"]
+        diagnostics["doenet-w0102"]
         act("ca", "trigger")
         expect { "p.x" = 1, "n.value" = 1 }
     }

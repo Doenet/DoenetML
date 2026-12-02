@@ -2,6 +2,8 @@
 //! source and what outlining settled, read-only; and [`Arenas`], what they
 //! append to (ADR 0031, "Code more than one stage runs").
 
+use std::collections::BTreeMap;
+
 use crate::compile::*;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
@@ -275,15 +277,28 @@ impl Arenas {
         code: &'static str,
         message: &str,
     ) -> Warned {
+        self.warn_with(node, code, message, BTreeMap::new())
+    }
+
+    /// [`Self::warn`], with the values that fill the coded message's
+    /// blanks.
+    pub(in crate::compile) fn warn_with(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+        args: BTreeMap<&'static str, String>,
+    ) -> Warned {
         // A node planned twice (an extend's attribute, read again by its
         // planner) warns once.
         // A code of the current core's infos (`doenet-i…`) is reported as
         // one (an angle between three lines, ADR 0080).
-        let d = if code.starts_with("doenet-i") {
+        let mut d = if code.starts_with("doenet-i") {
             Diagnostic::info(code, Some(node), message.into())
         } else {
             Diagnostic::warning(code, Some(node), message.into())
         };
+        d.args = args;
         if !self
             .warnings
             .iter()
