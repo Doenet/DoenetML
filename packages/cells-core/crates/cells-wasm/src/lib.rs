@@ -60,6 +60,8 @@ pub struct Core {
     timings: cells_core::LoadTimings,
     last_rebuilt: bool,
     last_rebuild_error: Option<String>,
+    /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
+    last_warnings: String,
 }
 
 #[wasm_bindgen]
@@ -100,6 +102,7 @@ impl Core {
             timings,
             last_rebuilt: false,
             last_rebuild_error: None,
+            last_warnings: "[]".into(),
         })
     }
 
@@ -152,6 +155,17 @@ impl Core {
     /// a mathInput's `expr` cell.
     pub fn parse_math(&mut self, text: &str) -> Result<f64, JsError> {
         self.doc.parse_math(text).map_err(|e| JsError::new(&e))
+    }
+
+    /// Parse math text typed into math input `input`: a list where it is a
+    /// `<mathInput list>` (D81 item 3), else one value.
+    pub fn parse_math_for(&mut self, input: u32, text: &str) -> Result<f64, JsError> {
+        if (input as usize) >= self.doc.n_components() {
+            return Err(JsError::new("no such component"));
+        }
+        self.doc
+            .parse_math_for(CompIdx::new(input), text)
+            .map_err(|e| JsError::new(&e))
     }
 
     /// The string id of `text` as a cell value, interning it if new: the
@@ -418,6 +432,7 @@ impl Core {
         let tick = tick(&mut self.doc);
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
+        self.last_warnings = serde_json::to_string(&tick.warnings).unwrap_or_else(|_| "[]".into());
         raw_cells(tick.changed)
     }
 
@@ -497,6 +512,13 @@ impl Core {
 
     pub fn last_rebuild_error(&self) -> Option<String> {
         self.last_rebuild_error.clone()
+    }
+
+    /// The last tick's warnings as the document ran, a JSON array of
+    /// diagnostics: an `<updateValue>` whose write changed nothing
+    /// (`doenet-w0223`, D85).
+    pub fn last_warnings(&self) -> String {
+        self.last_warnings.clone()
     }
 
     /// The text a component shows (the current core's `text`), through the

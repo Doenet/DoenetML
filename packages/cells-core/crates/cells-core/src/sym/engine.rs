@@ -840,6 +840,15 @@ impl Engine {
 
     /// The tuple of the expressions `hs`, in order: a `<math>` written as
     /// a tuple, of its entries (ADR 0064 §1).
+    pub fn list(&mut self, hs: &[Handle]) -> Handle {
+        let e = Expr::Seq(
+            me::expr::SeqKind::List,
+            hs.iter().map(|h| self.exprs[h.index()].clone()).collect(),
+        );
+        self.push(e)
+    }
+
+    /// The tuple of `hs`.
     pub fn tuple(&mut self, hs: &[Handle]) -> Handle {
         let e = Expr::Seq(
             me::expr::SeqKind::Tuple,

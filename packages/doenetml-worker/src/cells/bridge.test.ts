@@ -2418,8 +2418,8 @@ describe("a cascade (ADR 0062)", () => {
 });
 
 describe("a list over a math value (ADR 0063, D81)", () => {
-    it("draws a math input as one entry, and a list prop an entry per entry", async () => {
-        const bridge = await load(`<mathInput name="mi" prefill="1, x, 3"/>
+    it("draws a list input's items as entries, and a list prop an entry per entry", async () => {
+        const bridge = await load(`<mathInput name="mi" list prefill="1, x, 3"/>
 <p><list>$mi</list></p>
 <p><sum>$mi</sum></p>
 <graph><function name="f">x^4-8x^2+8</function><list type="point" extend="$f.minima"/></graph>`);
@@ -2433,8 +2433,9 @@ describe("a list over a math value (ADR 0063, D81)", () => {
                     .map((c) => (root.elements[c.id] as any).data.props.latex),
             );
         };
-        // A math input is one value, so one entry of a list (D81).
-        expect(drawn()).toEqual([["1, x, 3"], ["1 + x + 3"]]);
+        // A `<mathInput list>`'s value is a list, whose items a list takes
+        // (D81 item 3), rebuilt as their count changes.
+        expect(drawn()).toEqual([["1", "x", "3"], ["1 + x + 3"]]);
         expect(byName(root, "point")).toHaveLength(2);
         const [mi] = byName(root, "mathInput");
         bridge.dispatch({
@@ -2443,7 +2444,7 @@ describe("a list over a math value (ADR 0063, D81)", () => {
             componentIdx: mi.data.id,
             args: { text: "a, b" },
         });
-        expect(drawn()).toEqual([["a, b"], ["a + b"]]);
+        expect(drawn()).toEqual([["a", "b"], ["a + b"]]);
     });
 });
 

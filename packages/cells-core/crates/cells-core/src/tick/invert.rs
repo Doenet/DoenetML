@@ -415,9 +415,14 @@ impl RequestEngine<'_> {
                 // that changes, an expression to a math cell, its value to
                 // a number; the rest stay. Any other value is dropped.
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::Tuple { .. }) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Tuple { .. } | SymKind::ListOf { .. }
+                    ) =>
                 {
-                    let SymKind::Tuple { n, kinds } = self.program.syms[s.index()].kind else {
+                    let (SymKind::Tuple { n, kinds } | SymKind::ListOf { n, kinds }) =
+                        self.program.syms[s.index()].kind
+                    else {
                         unreachable!("matched above")
                     };
                     let inputs = self.program.operands_at(start, n as usize);

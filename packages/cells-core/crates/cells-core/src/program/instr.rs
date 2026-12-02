@@ -349,6 +349,16 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
+    /// The list of its `n` inputs, as [`SymKind::Tuple`] is the tuple of
+    /// them: a `<mathInput list>` bound to a `<list>`, over its entries'
+    /// cells (D85 item 5). Its inverse writes each entry a desired list of
+    /// `n` entries changes; one of another count is dropped.
+    ListOf {
+        /// How many inputs.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
     /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
@@ -718,7 +728,7 @@ impl SymKind {
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
-            SymKind::Tuple { .. } => u64::MAX,
+            SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -740,7 +750,7 @@ impl SymKind {
     /// ([`SymKind::typed`]): one that reads text, and a tuple, whose
     /// inputs may be numbers or math cells.
     pub fn reads_kinds(self) -> bool {
-        self.reads_text() || matches!(self, SymKind::Tuple { .. })
+        self.reads_text() || matches!(self, SymKind::Tuple { .. } | SymKind::ListOf { .. })
     }
 
     /// Whether it reads text inputs: a join, an order, a text equality.
@@ -788,6 +798,10 @@ impl SymKind {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
             },
+            SymKind::ListOf { n, .. } => SymKind::ListOf {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+            },
             SymKind::JoinWith { n, sep, .. } => SymKind::JoinWith {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
@@ -815,6 +829,7 @@ impl SymKind {
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
+                | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
                 // Its first output, the pieces as one value (ADR 0061),
@@ -971,7 +986,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
-            OpSpec::Sym(SymKind::Tuple { n, .. }) => *n as usize,
+            OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             _ => unreachable!(),
         }
@@ -1340,6 +1355,7 @@ mod arity {
                     SymKind::FractionPart { .. } => 55,
                     SymKind::TextAsNumber => 56,
                     SymKind::TextAsMath => 57,
+                    SymKind::ListOf { .. } => 58,
                 }
             }
             _ => return None,

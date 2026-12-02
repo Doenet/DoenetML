@@ -354,6 +354,7 @@ pub(super) const fn definition(
             style_palette: false,
             collapsible: false,
             derived_items: false,
+            warns_when_dropped: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -627,6 +628,11 @@ impl ComponentDef {
     }
     pub(super) const fn collapsible(mut self) -> Self {
         self.flags.collapsible = true;
+        self
+    }
+    /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).
+    pub(super) const fn warns_when_dropped(mut self) -> Self {
+        self.flags.warns_when_dropped = true;
         self
     }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).

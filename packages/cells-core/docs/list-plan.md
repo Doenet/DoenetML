@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1, 2 and 7 done, steps 3 to 6 begun (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1 to 7 done, but for the open items each names (2026-12-02). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -91,6 +91,15 @@ Each step leaves the suite passing.
    `settle_lists` for a `<list>` with no `type` written as text alone).
    Open: `doenet-w0212` (an `<li>` in a `<list>` is boxed today, not left
    out) and `doenet-w0213`.
+   **Done** (2026-12-02): an `<li>` written directly in a `<list>` is left
+   out with `doenet-w0212` (outlining and the record both skip it,
+   `list::leaves_out`); an untyped `<list>` with an item whose type the
+   load can't read (a reference the typing stage reads as `Unknown`, a
+   choice whose branches are of no one type) is a list of maths with
+   `doenet-w0213`. Every such reference the core accepts today is refused
+   for another reason first, so `w0213` has no document that reaches it
+   yet.
+
 4. **Lists of objects and content** (D46 part 2, D83): a `<list>` of
    components with no typed list is a collection of them.
    **Done** (2026-12-02), in part. A `<list>` whose items have no typed
@@ -103,6 +112,15 @@ Each step leaves the suite passing.
    item written as a reference (`<list>$a1 $a2</list>`), a list of
    components in a list flattened (COLL-4), a `<sort>` or `<shuffle>` of
    one, and D83's `type` naming any tag.
+   **Done** (2026-12-02), but for `<sort>` and `<shuffle>`: items written
+   as references (`<list>$c1 $c2</list>`, its `$ref` children added in
+   order when it settles, `$l[2]` the referent); a list of components in
+   it flattened into its items (`list_items`); `$l[$k]` an item by an
+   index the run decides (`Collection::Items`, over its children, where
+   none is a nested list); and `type` naming any object or content tag
+   (D83), `doenet-e0099` for an input, a composite or a group. Open: a
+   `<sort>` or `<shuffle>` of a list of components, as the core sorts and
+   shuffles values only, components of any kind not yet.
 
 5. **Writes (D85):** a list target set as a whole; another count only
    where the entries are the list's own.
@@ -115,6 +133,23 @@ Each step leaves the suite passing.
    the entries are the list's own (a list's count is static in the core,
    ADR 0041, so this needs a structural count), `doenet-w0223` at the
    click, `<mathInput list>` (D85 item 5), and items 6 to 9.
+   **Done** (2026-12-02), but for item 8. A list of its own literal pieces
+   (with no attribute but `name`, `type`, `asList`) that an element
+   writes as a whole (`target="$l"`, a `<mathInput list>`'s
+   `bindValueTo`) is laid out over a value of its own, an essential math
+   cell holding the list of its pieces (`settle_written_lists`,
+   `plan_over`), so a write takes any count (item 2). `<mathInput list>`
+   (literal): its value a list, `Document::parse_math_for` reading what is
+   typed as one (the worker and the viewer parse through it); a `<list>`
+   over it takes its items (D81 item 3); bound to a list it writes the
+   list whole, entry by entry through `SymKind::ListOf` where the entries
+   come from elsewhere, any count where it is over a value (items 5, 7);
+   bound to one value it sees a list of one (item 9). A press whose write
+   is dropped warns `doenet-w0223` (`TickOutcome::warnings`, the wasm's
+   `last_warnings`). An edit giving a point another dimension already
+   snapped back (item 6). Open: item 8, a count up to `maxNumber`: a list
+   with `maxNumber` keeps its count, so any other count snaps back, not
+   only one past it.
 
 6. **An answer's responses as a record (D84)**, when the core has
    `currentResponses`.
@@ -129,6 +164,13 @@ Each step leaves the suite passing.
    (`sec1.m`, `r[2].mi`), a response for every input written in the
    answer (D84 item 8; today only those its whens read, or its one
    input), and the submitted event naming each source (item 6).
+   **Done** (2026-12-02), but for an index in a field. A field is a path
+   of names from the answer (`$a.submittedResponses.sec1.m`); an answer
+   that makes responses makes one for every input written in it (item 8),
+   planned after those its awards read; `Document::answer_response_names`
+   (and the wasm's) names each response's input for a host's submit event
+   (item 6). Open: `r[2].mi`, an input in a `<repeat>` inside an answer,
+   which waits for the core to take a composite in an answer.
 
 7. **The typed tags go** when `main` removes them.
    **Done** (2026-12-02, by the user's decision, ahead of `main`, which

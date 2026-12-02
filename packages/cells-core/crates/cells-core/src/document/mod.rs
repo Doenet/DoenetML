@@ -283,6 +283,24 @@ impl Document {
         self.parse_saved_math(text)
     }
 
+    /// Parse math text typed into math input `input`: a list where the
+    /// input is a `<mathInput list>`, whose value is a list of maths (D81
+    /// item 3), else one value, as [`parse_math`](Self::parse_math).
+    pub fn parse_math_for(
+        &mut self,
+        input: CompIdx,
+        text: &str,
+    ) -> std::result::Result<f64, String> {
+        let list = self
+            .attr_text(input, "list")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
+        if list {
+            self.parse_saved_math(text)
+        } else {
+            self.parse_math(text)
+        }
+    }
+
     /// Parse math text a document saved, as it was saved: no value it held
     /// is refused on reading it back.
     pub(crate) fn parse_saved_math(&mut self, text: &str) -> std::result::Result<f64, String> {

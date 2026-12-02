@@ -462,7 +462,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             let handle = NaN;
             if (!blank) {
                 try {
-                    handle = t.core.parse_math(String(text));
+                    handle = t.core.parse_math_for(c, String(text));
                 } catch {
                     // Text that does not parse changes nothing; the renderer
                     // keeps what was typed.

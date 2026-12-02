@@ -4,10 +4,11 @@
 //! else math; outlining then makes it the typed list of that type
 //! ([`settled`]), so a `<list>` does all a typed list does.
 
-use crate::compile::api::{ElemWiring, PlanCtx};
+use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
+use crate::program::{OpSpec, SymKind};
 
 component! {
     /// `<list>`: settled by outlining as the typed list of its entry type
@@ -76,6 +77,54 @@ pub(crate) fn is_list(ty: ComponentType) -> bool {
         ty.def().settle,
         Some(crate::components::Settle::ListByEntry(_))
     )
+}
+
+/// A list's entries as one value (D85): a hidden port per entry and the
+/// tuple of them, or with `list` the list of them, whose inverse writes
+/// each entry a value of as many entries changes, through what the entry
+/// reads, and none for a value of another count, which the entries can't
+/// take (D85 item 3).
+pub(crate) fn entries_op(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entries: &[ListEntry],
+    list: bool,
+) -> Result<Wire> {
+    let n = u8::try_from(entries.len())
+        .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
+    let mut ports = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let source = match entry {
+            // An entry that holds math: its expression, which a write
+            // through it writes, as a bound math input's (a symbolic
+            // `<math>`'s value is no number).
+            ListEntry::Ref(_) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
+                match ctx.entry_math(entry) {
+                    Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
+                    None => return Err(Error::Unsupported("an entry that is no value".into())),
+                }
+            }
+            ListEntry::Ref(q) => Source::reference(*q),
+            other => {
+                let id = ctx
+                    .entry_math(other)
+                    .ok_or_else(|| Error::Unsupported("an entry that is no value".into()))?;
+                // Lowered where numeric, else a math cell, as a `<math>`'s
+                // entries are (ADR 0064 §1).
+                match ctx.plan_expr(id) {
+                    Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)),
+                    planned => planned,
+                }
+            }
+        };
+        ports.push(wiring.hidden(source));
+    }
+    let kind = if list {
+        SymKind::ListOf { n, kinds: 0 }
+    } else {
+        SymKind::Tuple { n, kinds: 0 }
+    };
+    Ok(Wire::computed(OpSpec::Sym(kind), ports))
 }
 
 /// What a `<list>` settles as.

@@ -42,6 +42,8 @@ component! {
     attributes {
         prefill: Content,
         bindValueTo: Ref,
+        // Its value a list of maths, decided at load (D81 item 3).
+        list: LiteralFlag,
     }
     params { VALUE_CHANGED }
     children: Value,
@@ -72,6 +74,45 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, None) => Source::given(ComponentType::MathInput.prop_defs()[VALUE].default),
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+    // A list input bound to a list: the list of its entries, which typing
+    // writes as a whole (D85 item 5), entry by entry where the counts
+    // agree, and not at all where they don't.
+    // Bound to one value, it sees a list of one entry (D85 item 9).
+    // Bound to a list over a value (its own pieces, another list input):
+    // that value, a list, which typing writes whole, any count (D85).
+    if matches!(attrs.list, Some(Some(true)))
+        && let Some(p) = attrs.bindValueTo
+        && ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(crate::components::values::over_value::is_over_value)
+    {
+        let bound = Source::reference(p);
+        let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
+            Source::Flow(Flow::MathHandle(id, Post::None)).into()
+        });
+        wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            value: evaluated().into(),
+            expr,
+        });
+        return Ok(wiring);
+    }
+    if matches!(attrs.list, Some(Some(true)))
+        && let Some(p) = attrs.bindValueTo
+    {
+        let entries = ctx
+            .reference_entries(p)
+            .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
+        let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
+        wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            value: evaluated().into(),
+            expr,
+        });
+        return Ok(wiring);
+    }
     if attrs.bindValueTo.is_none()
         && blank
         && let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value)

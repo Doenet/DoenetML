@@ -268,3 +268,55 @@ fn a_list_of_components_takes_references_nesting_and_a_dynamic_index() {
             .contains(&"doenet-e0076".to_string())
     );
 }
+
+/// A list of its own pieces set as a whole takes any count (D85 item 2);
+/// one whose entries come from elsewhere keeps its count, the press
+/// warning `doenet-w0223` (item 3); a `<mathInput list>` is a list of
+/// maths a `<list>` takes the items of (D81 item 3), and bound to a list
+/// writes it as a whole (D85 items 5, 7), or bound to one math sees a
+/// list of one (item 9).
+#[test]
+fn a_list_of_its_own_pieces_takes_any_count_and_a_list_input_writes_whole() {
+    let mut doc = load(
+        r#"<p name="p"><list name="l" type="number">1 2 3</list></p><number name="n">$l.numItems</number>
+           <updateValue name="u" target="$l" newValue="4 5"/>
+           <number name="a">1</number><list name="fromA" type="number">$a 2</list>
+           <updateValue name="ua" target="$fromA" newValue="7 8 9"/>
+           <p name="q"><list name="m">x y</list></p><mathInput name="mi" list bindValueTo="$m"/>
+           <mathInput name="src" list prefill="1, x, 3"/><p name="r"><list name="ov">$src</list></p>
+           <math name="second">$src[2]</math>
+           <updateValue name="uo" target="$ov" newValue="c d"/>
+           <math name="one">x</math><mathInput name="mo" list bindValueTo="$one"/>"#,
+    )
+    .unwrap();
+    let press = |doc: &mut cells_core::Document, n: &str| {
+        let u = doc.resolve_path(n).unwrap();
+        doc.trigger(u)
+    };
+    assert_eq!(
+        (text(&doc, "p"), v(&doc, "n", "value")),
+        ("1, 2, 3".into(), 3.0)
+    );
+    press(&mut doc, "u");
+    assert_eq!(
+        (text(&doc, "p"), v(&doc, "n", "value")),
+        ("4, 5".into(), 2.0)
+    );
+    let out = press(&mut doc, "ua");
+    assert!(
+        out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+        "{:?}",
+        out.warnings
+    );
+    assert_eq!(v(&doc, "a", "value"), 1.0);
+    type_into(&mut doc, "mi", "a, b, c");
+    assert_eq!(text(&doc, "q"), "a, b, c");
+    assert_eq!(text(&doc, "r"), "1, x, 3");
+    assert_eq!(text(&doc, "second"), "x");
+    press(&mut doc, "uo");
+    assert_eq!(text(&doc, "r"), "c, d");
+    type_into(&mut doc, "mo", "y");
+    assert_eq!(text(&doc, "one"), "y");
+    type_into(&mut doc, "mo", "a, b");
+    assert_eq!(text(&doc, "one"), "y");
+}

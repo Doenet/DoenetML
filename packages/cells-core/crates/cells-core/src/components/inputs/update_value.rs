@@ -5,7 +5,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::document::ActionView;
 use crate::error::Result;
-use crate::program::{Post, SymKind};
+use crate::program::Post;
 use crate::tick::Request;
 
 component! {
@@ -17,6 +17,7 @@ component! {
     /// text; hidden when something else presses it (`triggerWhen`,
     /// `triggerWith`, a click or focus on what it names, ADR 0042).
     tags: ["updateValue"],
+    flags: [warns_when_dropped],
     triggers { when: triggerWhen }
     props {
         // Pressing it, or its `<triggerSet>`, requests it (`trigger`).
@@ -60,12 +61,36 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
-    // A list target is set as a whole (D85).
-    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
-        && let Some(entries) = ctx.reference_entries(*p)
-    {
-        let target_expr = list_tuple(ctx, &mut wiring, &entries)?;
-        let new_value = list_new_value(ctx, &mut wiring, attrs.newValue)?;
+    // A list target is set as a whole (D85): through its entries, or,
+    // over a value (its own pieces, a list input's), through that value,
+    // any count.
+    let over_value = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+        ctx.reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(crate::components::values::over_value::is_over_value)
+    };
+    let list_target = match &attrs.target {
+        Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
+            .operand_expr(source)
+            .map(|id| Wire::from(Source::Flow(Flow::MathHandle(id, Post::None)))),
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => match ctx.reference_entries(*p) {
+            Some(entries) => Some(crate::components::values::list::entries_op(
+                ctx,
+                &mut wiring,
+                &entries,
+                false,
+            )?),
+            None => None,
+        },
+        _ => None,
+    };
+    if let Some(target_expr) = list_target {
+        let whole = matches!(
+            &attrs.target,
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p)
+        );
+        let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
         wiring.set_planned(Planned {
             target: Wire::absent(),
             newValue: new_value,
@@ -124,37 +149,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// A list's entries as one tuple (D85): a hidden port per entry and the
-/// tuple of them, whose inverse writes each entry a value of as many
-/// entries changes, and none for a value of another count, which the
-/// entries can't take (D85 item 3).
-fn list_tuple(
-    ctx: &mut PlanCtx<'_, '_>,
-    wiring: &mut ElemWiring,
-    entries: &[ListEntry],
-) -> Result<Wire> {
-    let n = u8::try_from(entries.len()).map_err(|_| {
-        crate::error::Error::Unsupported("a list of more than 255 entries set as a whole".into())
-    })?;
-    let mut ports = Vec::with_capacity(entries.len());
-    for entry in entries {
-        let source = match entry {
-            ListEntry::Ref(q) => Source::reference(*q),
-            other => {
-                let id = ctx.entry_math(other).ok_or_else(|| {
-                    crate::error::Error::Unsupported("an entry that is no value".into())
-                })?;
-                ctx.plan_expr(id)
-            }
-        };
-        ports.push(wiring.hidden(source));
-    }
-    Ok(Wire::computed(
-        OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }),
-        ports,
-    ))
-}
-
 /// A list target's `newValue`, read as a list (D85 item 1): another
 /// list's entries, or its text split as a list's is (`1 3`, `x + 1, y`),
 /// as one tuple.
@@ -162,6 +156,7 @@ fn list_new_value(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     v: Option<ValueChildren>,
+    list: bool,
 ) -> Result<Wire> {
     let Some(v) = v else {
         return Ok(Wire::absent());
@@ -184,7 +179,7 @@ fn list_new_value(
             ));
         }
     };
-    list_tuple(ctx, wiring, &entries)
+    crate::components::values::list::entries_op(ctx, wiring, &entries, list)
 }
 
 /// Its `newValue`: a literal (`true` and `false` are 1 and 0), one

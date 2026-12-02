@@ -45,6 +45,7 @@ macro_rules! over_value {
                 alternate_names {
                     numValues: numComponents,
                     numPoints: numComponents,
+                    numItems: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
@@ -105,6 +106,33 @@ fn plan_over(
     let p = match (extend, children) {
         (Some(p), []) => p,
         (None, [ListPiece::Reference(p)]) => *p,
+        // A list of its own pieces, written as a whole (D85 item 2): the
+        // list of them, an essential math cell a write changes, any count.
+        (None, pieces) if pieces.iter().all(|x| matches!(x, ListPiece::Text(_))) => {
+            let text: Vec<&str> = pieces
+                .iter()
+                .map(|x| match x {
+                    ListPiece::Text(t) => t.as_str(),
+                    _ => unreachable!("checked above"),
+                })
+                .collect();
+            let tree = if text.is_empty() {
+                None
+            } else {
+                Some(
+                    crate::sym::Engine::new()
+                        .parse_given(&text.join(", "))
+                        .map_err(|reason| Error::BadMath {
+                            text: text.join(", "),
+                            reason,
+                        })?,
+                )
+            };
+            return Ok((
+                Source::Leaf(Leaf::GivenMath(tree)).into(),
+                Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+            ));
+        }
         _ => {
             return Err(Error::Internal(
                 "a list over a math value reads one reference".into(),
@@ -118,6 +146,16 @@ fn plan_over(
         Source::sym_expr(id, Post::None).into(),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
     ))
+}
+
+/// Whether `ty` is a list over a math value, whose count follows it: one
+/// written as a whole reads its value as a list (D85).
+pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as C;
+    matches!(
+        ty,
+        C::OverValueMathList | C::OverValueNumberList | C::OverValuePointList
+    )
 }
 
 /// Entry `k` of the owner's value, read as a list's.

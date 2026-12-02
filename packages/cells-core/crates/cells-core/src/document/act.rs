@@ -160,7 +160,21 @@ impl Document {
             return TickOutcome::default();
         };
         let fired = fired.into_inner();
-        self.tick_and_follow(&requests, &[], false, &fired)
+        // Read before the tick, which may rebuild and number the
+        // components anew.
+        let warns = self.component_type(comp).def().flags.warns_when_dropped;
+        let node = self.components.dast_node[comp.index()];
+        let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        // An `<updateValue>` whose write its target can't take changes
+        // nothing, which it says (D85 item 3, `doenet-w0223`).
+        if warns && !out.dropped.is_empty() {
+            out.warnings.push(crate::Diagnostic::warning(
+                "doenet-w0223",
+                (node != NodeId::NONE).then_some(node),
+                "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),
+            ));
+        }
+        out
     }
 
     /// A tick, and its follow-ups (ADR 0042): each button the tick
@@ -352,6 +366,7 @@ impl Document {
 /// changed cell.
 fn fold(out: &mut TickOutcome, tick: TickOutcome) {
     out.dropped.extend(tick.dropped);
+    out.warnings.extend(tick.warnings);
     out.rebuild_passes += tick.rebuild_passes;
     if tick.rebuild_error.is_some() {
         out.rebuild_error = tick.rebuild_error;

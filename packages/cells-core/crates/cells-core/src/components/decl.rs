@@ -1194,6 +1194,9 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
+    /// A press whose write its target can't take says so, a warning as
+    /// the document runs (`doenet-w0223`, D85): an `<updateValue>`.
+    pub warns_when_dropped: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
