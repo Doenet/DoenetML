@@ -2925,7 +2925,11 @@ sort-item-of-several = { $itemKind ->
 # branch has no component of that name: what it names would change with the
 # branch shown, so it is an error (D74), shown in the reference's place. The
 # arguments are those of `reference-name-missing-in-branch`, which this
-# replaces.
+# replaces. $kind is `property` when $name is a property after a name,
+# $holder, that is a collection in every branch, with different tags
+# (whether or not its item types match; the D74 amendment), and the tag it has
+# in that branch, $holderType, which stays in English, has no such property;
+# $branch is then `case`, `else` or `option`.
 
 reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branch ->
         [else] the `<else>`
@@ -2936,26 +2940,46 @@ reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branc
     } of { $hasName ->
         [true] `{ $container }`
        *[other] the `<{ $container }>`
-    } has no `{ $name }`, so what it names would change with what is shown. Give it one, or use a name every { $branch ->
-        [option] option
-        [item] item
-        [someItem] item
-       *[other] case
-    } has.
+    } { $kind ->
+        [property] has `{ $holder }` as a `<{ $holderType }>`, which has no property `{ $name }`, so what it names would change with what is shown. Use a property `{ $holder }` has in every { $branch ->
+            [option] option
+           *[other] case
+        }.
+       *[name] has no `{ $name }`, so what it names would change with what is shown. Give it one, or use a name every { $branch ->
+            [option] option
+            [item] item
+            [someItem] item
+           *[other] case
+        } has.
+    }
 
 # As `reference-name-missing-in-some-branch`, where two branches declare $name
 # with different tags, $firstType and $secondType, which stay in English. The
 # arguments are those of `reference-name-types-differ-in-branches`, which this
-# replaces. $branch is `case`, `option` or `item`.
+# replaces. $branch is `case`, `option` or `item`. $kind is `items` when each
+# branch declares $name as a collection whose items are of one type, and two
+# of those item types, $firstItemType and $secondItemType, differ (a
+# collection is compared by its item type, not its tag, D74's amendment);
+# they stay in English.
 
-reference-name-type-changes-with-branch = `{ $reference }` can't be used: `{ $name }` is a `<{ $firstType }>` in one { $branch ->
-        [option] option
-        [item] item of the `for`
-       *[other] case
-    } of { $hasName ->
-        [true] `{ $container }`
-       *[other] the `<{ $container }>`
-    } and a `<{ $secondType }>` in another, so its type would change with what is shown. Use the same type, or different names.
+reference-name-type-changes-with-branch = `{ $reference }` can't be used: `{ $name }` { $kind ->
+        [items] holds `<{ $firstItemType }>` items in one { $branch ->
+            [option] option
+            [item] item of the `for`
+           *[other] case
+        } of { $hasName ->
+            [true] `{ $container }`
+           *[other] the `<{ $container }>`
+        } and `<{ $secondItemType }>` items in another, so the type of its items would change with what is shown. Use the same type, or different names.
+       *[tags] is a `<{ $firstType }>` in one { $branch ->
+            [option] option
+            [item] item of the `for`
+           *[other] case
+        } of { $hasName ->
+            [true] `{ $container }`
+           *[other] the `<{ $container }>`
+        } and a `<{ $secondType }>` in another, so its type would change with what is shown. Use the same type, or different names.
+    }
 
 # An index after a `<conditionalContent>` or a `<select>` that picks one,
 # which reaches into what the case or pick shown holds (D72), where that

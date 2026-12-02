@@ -527,7 +527,8 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         // (D72), so a name after it is written after the select. A select
         // written with `extend` picks as many as its source: one that picks
         // one is not a collection either, so an index after it reaches into
-        // the pick, which holds a different type in each option.
+        // the pick, which holds a different type in each option. The
+        // message names `s2`, as the reference is written.
         for (const [numToSelect, s] of [
             ["", "$s"],
             [`numToSelect="2"`, "$s[1]"],
@@ -546,8 +547,8 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
             ).eqls([
                 `\`${s}.x\` can't be used: \`x\` is a \`<math>\` in one option of \`s\` and a \`<text>\` in another, so its type would change with what is shown. Use the same type, or different names.`,
                 numToSelect
-                    ? "`$s2[1].x` can't be used: `x` is a `<math>` in one option of `s` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names."
-                    : "`$s2[1].x` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<math>` and another a `<text>`. Hold one type in each.",
+                    ? "`$s2[1].x` can't be used: `x` is a `<math>` in one option of `s2` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names."
+                    : "`$s2[1].x` can't be used: an index after `s2` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<math>` and another a `<text>`. Hold one type in each.",
             ]);
         }
     });
