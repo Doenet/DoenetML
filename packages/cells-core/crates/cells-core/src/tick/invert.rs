@@ -456,6 +456,32 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A bound fraction input's box: the value it is bound to
+                // with that part replaced (the blank's parts are blank),
+                // to what it reads; a blank box written blank.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::FractionPart { .. }
+                    ) =>
+                {
+                    let SymKind::FractionPart { den } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let (cur, d) = (self.cells[input.index()], desired[0].unwrap());
+                    let engine = &mut *self.sym.engine;
+                    let blank = |engine: &mut crate::sym::Engine, v: f64| {
+                        if v.is_nan() {
+                            engine.blank()
+                        } else {
+                            Handle::from_value(v)
+                        }
+                    };
+                    let (h, d) = (blank(engine, cur), blank(engine, d));
+                    produced.write(input, engine.with_fraction_part(h, den, d).to_value());
+                    true
+                }
                 // A matrix input's size, read from a value it is bound to
                 // (ADR 0045, ADR 0060): the value resized, written to what
                 // it reads; dropped for a size that is no whole number.
@@ -465,12 +491,18 @@ impl RequestEngine<'_> {
                         SymKind::MatrixSize { .. }
                     ) =>
                 {
-                    let SymKind::MatrixSize { cols } = self.program.syms[s.index()].kind else {
+                    let SymKind::MatrixSize { cols, remembers } = self.program.syms[s.index()].kind
+                    else {
                         unreachable!("matched above")
                     };
                     let d = desired[0].unwrap();
-                    let input = self.program.operands_at(start, 1)[0];
-                    let cur = self.cells[input.index()];
+                    let inputs = self.program.operands_at(start, 1 + usize::from(remembers));
+                    let cur = self.cells[inputs[0].index()];
+                    // The largest grid it has had (ADR 0094), when it keeps one.
+                    let memory = remembers
+                        .then(|| self.cells[inputs[1].index()])
+                        .filter(|m| !m.is_nan())
+                        .map(Handle::from_value);
                     let engine = &mut *self.sym.engine;
                     let h = if cur.is_nan() {
                         engine.parse("").expect("the blank expression")
@@ -480,7 +512,14 @@ impl RequestEngine<'_> {
                     if d.is_finite() && d >= 0.0 && d.fract() == 0.0 {
                         let (r, c) = engine.matrix_size(h);
                         let (r, c) = if cols { (r, d as u32) } else { (d as u32, c) };
-                        produced.write(input, engine.resize_matrix(h, r, c).to_value());
+                        if remembers {
+                            let merged = engine.remember_grid(memory, h);
+                            let resized = engine.resize_matrix_from(h, r, c, Some(merged));
+                            produced.write(inputs[0], resized.to_value());
+                            produced.write(inputs[1], merged.to_value());
+                        } else {
+                            produced.write(inputs[0], engine.resize_matrix(h, r, c).to_value());
+                        }
                         true
                     } else {
                         false

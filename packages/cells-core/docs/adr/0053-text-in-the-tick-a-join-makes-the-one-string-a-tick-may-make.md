@@ -235,3 +235,8 @@ makes: a text piece as written, a reference's or a child's value.
   string up by text: the planner interns every string it can be, so it
   makes none (decision 3's one maker stays the join). `SymKind::
   LetterNumber` reads a text as its letters' number.
+- *Done 2026-12-01 (sweep 5, inputs):* an `<updateValue type="text">`'s
+  new value of text and references (`newValue="$hello hello"`) is a
+  concatenation, `JoinWith` with `Sep::Empty`, of its pieces
+  (`PlanCtx::content_joined`, as `children_joined` joins a label's
+  children); a literal is a given text, blank the empty text.

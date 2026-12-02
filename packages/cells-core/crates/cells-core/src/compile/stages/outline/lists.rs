@@ -69,7 +69,7 @@ impl Outlining<'_> {
     }
 
     /// The hint for `<list>` `e` of template `t`, an info, where it has no
-    /// `type` and its content is text alone ([`list::hint`]): words that
+    /// `type` and its content is text alone ([`list::hint`](crate::components::values::list::hint)): words that
     /// math reads as products, or tuples in a graph, which draws none.
     fn list_hint(&mut self, t: TemplateId, e: ElemId) {
         use crate::components::values::list::{self, Hint};

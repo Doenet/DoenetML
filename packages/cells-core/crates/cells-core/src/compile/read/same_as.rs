@@ -128,6 +128,13 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
         Place::Inputs => {
             let mut types = Vec::new();
             inputs_in(rd, t, &el.children, &mut types);
+            // And the inputs outside it that name it (`forAnswer`, ADR
+            // 0094).
+            for &(_, p) in rd.for_answer(t, e) {
+                if let Typed::Is(PropType::Is(x)) = rd.ref_type(ar, t, p) {
+                    types.push(input_value(x).unwrap_or(x));
+                }
+            }
             Edge::Leaf(crate::components::types::join(&types))
         }
         _ => match ty.wants(place) {
@@ -167,9 +174,7 @@ fn inputs_in(rd: Reader<'_>, t: TemplateId, children: &[Child], out: &mut Vec<Co
         let el = &rd.outlined(t).elems[c.index()];
         let ty = el.component_type;
         if el.node != NodeId::NONE && ty.response().is_some() {
-            if let Some(StandsIn::IsItsValue { ty, .. }) = ty.typing().and_then(|k| k.stands_in) {
-                out.push(ty);
-            }
+            out.extend(input_value(ty));
             continue;
         }
         if ty.wants(Place::Children) == Some(Want::SameAs(Place::Inputs)) {
@@ -187,6 +192,14 @@ fn inputs_in(rd: Reader<'_>, t: TemplateId, children: &[Child], out: &mut Vec<Co
             }
             _ => {}
         }
+    }
+}
+
+/// The type an input of type `ty` is: the value it stands in as.
+fn input_value(ty: ComponentType) -> Option<ComponentType> {
+    match ty.typing()?.stands_in? {
+        StandsIn::IsItsValue { ty, .. } => Some(ty),
+        StandsIn::Shows { .. } => None,
     }
 }
 

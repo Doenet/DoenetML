@@ -70,6 +70,18 @@ impl<'c> Builder<'c> {
         if let (Tree::Cell { cell, math: true }, Post::None) = (&tree, post) {
             return Ok(BuiltSource::Alias(*cell));
         }
+        // One reference to a value of several cells alone, read as the
+        // tuple of them (a math input bound to a point, ADR 0089): the
+        // tuple of its cells, whose inverse writes each (ADR 0064 §1), as
+        // the template graph makes it.
+        if let (Expr::Cell(_), Post::None, Tree::Shape(crate::sym::Shape::Tuple, xs)) =
+            (compiled.plans.arena.get(expr), post, &tree)
+            && xs.len() == leaves.len()
+            && xs.iter().all(|x| matches!(x, Tree::Cell { .. }))
+            && let Ok(n) = u8::try_from(leaves.len())
+        {
+            return Ok(self.op_source(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), &leaves));
+        }
         let template = SymTemplateId::from_index(self.sym_templates.len());
         self.sym_templates.push(tree);
         if leaves.len() > crate::limits::MAX_REFERENCES {
