@@ -3,9 +3,9 @@
 //! `unorderedCompare` matches them in any order, `matchByExactPositions`
 //! only where they stand, and a math written `unordered` alone on a side
 //! makes its comparison unordered. The flags are the comparison's, never
-//! the value's (`matchPartial.test.ts`). Lists here: a `<math>` written
-//! `(1,2,3)` is a tuple component, one cell per entry, until point, tuple
-//! and vector merge (ADR 0041, step 5).
+//! the value's (`matchPartial.test.ts`). The values here are tuples: a
+//! `<math>` is one value (D81), and a list answer is a `<mathInput list>`
+//! beside a `<list>`, which this core does not make yet.
 
 mod common;
 
@@ -15,8 +15,8 @@ use common::type_into;
 
 const DOC: &str = r#"
   <setup>
-    <math name="ordered">1,2,3</math>
-    <math name="unordered" unordered>1,2,3</math>
+    <math name="ordered">(1,2,3)</math>
+    <math name="unordered" unordered>(1,2,3)</math>
   </setup>
   <mathInput name="resp" />
   <answer name="ansP"><award matchPartial><when>$resp=$ordered</when></award></answer>
@@ -24,7 +24,7 @@ const DOC: &str = r#"
   <answer name="ansPU"><award matchPartial><when>$resp=$unordered</when></award></answer>
   <answer name="ansS"><award><when>$resp=$ordered</when></award></answer>
   <answer name="ansU"><award><when>$resp=$unordered</when></award></answer>
-  <answer name="ansUA" unorderedCompare><award matchPartial><when>$resp=1,2,3</when></award></answer>"#;
+  <answer name="ansUA" unorderedCompare><award matchPartial><when>$resp=(1,2,3)</when></award></answer>"#;
 
 const ANSWERS: [&str; 6] = ["ansP", "ansPEP", "ansPU", "ansS", "ansU", "ansUA"];
 
@@ -43,21 +43,21 @@ fn credits(doc: &mut Document, response: &str) -> Vec<f64> {
 #[test]
 fn entries_match_partly_in_order_or_in_any_order() {
     let mut doc = load(DOC).unwrap();
-    assert_eq!(credits(&mut doc, "1,2,3"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(credits(&mut doc, "(1,2,3)"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
     assert_eq!(
-        credits(&mut doc, "3,2,1"),
+        credits(&mut doc, "(3,2,1)"),
         [1.0 / 3.0, 1.0 / 3.0, 1.0, 0.0, 1.0, 1.0]
     );
     assert_eq!(
-        credits(&mut doc, "1,2"),
+        credits(&mut doc, "(1,2)"),
         [2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 0.0, 0.0, 2.0 / 3.0]
     );
     // The best common subsequence, unless only positions count.
     assert_eq!(
-        credits(&mut doc, "2,3"),
+        credits(&mut doc, "(2,3)"),
         [2.0 / 3.0, 0.0, 2.0 / 3.0, 0.0, 0.0, 2.0 / 3.0]
     );
-    assert_eq!(credits(&mut doc, "4,5,6"), [0.0; 6]);
+    assert_eq!(credits(&mut doc, "(4,5,6)"), [0.0; 6]);
 }
 
 #[test]

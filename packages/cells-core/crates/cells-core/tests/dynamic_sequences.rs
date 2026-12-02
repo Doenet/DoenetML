@@ -163,7 +163,7 @@ fn a_math_inputs_entries_are_inside_its_handle() {
     type_into(&mut doc, "my", "e");
     assert_eq!(expr(&doc, "m", "expr"), "(d, e, c)");
     // A longer list: four entries.
-    type_into(&mut doc, "m", "v, w, x, y");
+    type_into(&mut doc, "m", "(v, w, x, y)");
     assert_eq!(v(&doc, "n", "value"), 4.0);
     assert_eq!(expr(&doc, "x4", "expr"), "y");
     set(&mut doc, "k", "value", 4.0);
@@ -181,12 +181,12 @@ fn a_math_inputs_entries_are_inside_its_handle() {
 #[test]
 fn a_repeat_for_a_math_input_has_an_iteration_per_entry() {
     let mut doc = load(
-        r#"<mathInput name="m" prefill="1, x, 3"/>
+        r#"<mathInput name="m" prefill="(1, x, 3)"/>
            <p name="p"><repeat name="r" for="$m" valueName="v"><math simplify>2$v</math></repeat></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "2, 2 x, 6");
-    type_into(&mut doc, "m", "a, b");
+    type_into(&mut doc, "m", "(a, b)");
     assert_eq!(text(&doc, "p"), "2 a, 2 b");
     type_into(&mut doc, "m", "y");
     assert_eq!(text(&doc, "p"), "2 y");
@@ -265,30 +265,29 @@ fn a_clone_of_a_list_over_a_value_is_refused() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// An operator over one math value reduces its entries inside the value
-/// (ADR 0063): no rebuild, and a number where they are numbers.
+/// An operator reads a math input as one operand: a math is one value
+/// (D81, which retires ADR 0063's reduction of its entries), several are a
+/// list, and typing several values separated by commas is refused, as text
+/// that does not parse is, so the input keeps its value.
 #[test]
-fn an_operator_over_a_math_value_reduces_its_entries() {
+fn an_operator_reads_a_math_input_as_one_operand() {
     let mut doc = load(
-        r#"<mathInput name="mi" prefill="1, 2, 3"/>
-           <sum name="s">$mi</sum><mean name="m">$mi</mean><count name="c">$mi</count>
-           <max name="mx">$mi</max><median name="md">$mi</median>
-           <variance name="va" population>$mi</variance>
-           <list name="l">$mi</list><count name="cl">$l</count>"#,
+        r#"<mathInput name="mi" prefill="2"/>
+           <sum name="s">$mi 4</sum><mean name="m">$mi 4</mean><count name="c">$mi</count>
+           <max name="mx">$mi 4</max>
+           <list name="l">$mi 5</list><count name="cl">$l</count>"#,
     )
     .unwrap();
     assert_eq!(v(&doc, "s", "value"), 6.0);
-    assert_eq!(v(&doc, "m", "value"), 2.0);
-    assert_eq!(v(&doc, "c", "value"), 3.0);
-    assert_eq!(v(&doc, "mx", "value"), 3.0);
-    assert_eq!(v(&doc, "md", "value"), 2.0);
-    assert!(close(v(&doc, "va", "value"), 2.0 / 3.0));
-    assert_eq!(v(&doc, "cl", "value"), 3.0);
-    type_into(&mut doc, "mi", "x, y");
-    assert_eq!(expr(&doc, "s", "expr"), "x + y");
-    assert_eq!(v(&doc, "c", "value"), 2.0);
-    type_into(&mut doc, "mi", "4");
-    assert_eq!(v(&doc, "s", "value"), 4.0);
+    assert_eq!(v(&doc, "m", "value"), 3.0);
     assert_eq!(v(&doc, "c", "value"), 1.0);
+    assert_eq!(v(&doc, "mx", "value"), 4.0);
+    assert_eq!(v(&doc, "cl", "value"), 2.0);
+    type_into(&mut doc, "mi", "x");
+    assert_eq!(expr(&doc, "s", "expr"), "x + 4");
+    type_into(&mut doc, "mi", "5");
+    assert_eq!(v(&doc, "s", "value"), 9.0);
+    assert!(doc.parse_math("1, 2").is_err());
+    assert_eq!(v(&doc, "s", "value"), 9.0);
     assert_eq!(reference::check(&doc), None);
 }

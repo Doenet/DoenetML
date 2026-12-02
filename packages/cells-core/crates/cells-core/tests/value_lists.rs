@@ -91,13 +91,13 @@ fn a_math_in_a_list_is_one_entry() {
     assert_eq!(code, "doenet-e0098");
     assert!(message.contains("1, 2, 3"), "{message}");
     let doc = load(
-        r#"<math name="m">x, y</math>
+        r#"<math name="m">(x, y)</math>
            <p name="t"><list name="l"><math>(1,2)</math> $m</list></p>
            <number name="n">$l.numComponents</number>"#,
     )
     .unwrap();
     assert_eq!(v(&doc, "n", "value"), 2.0);
-    assert_eq!(text(&doc, "t"), "(1, 2), x, y");
+    assert_eq!(text(&doc, "t"), "(1, 2), (x, y)");
 }
 
 /// A list of no entries is the missing value where one value is read.

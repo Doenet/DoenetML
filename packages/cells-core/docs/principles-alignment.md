@@ -76,7 +76,9 @@ means wrong under the principles at D67 too.
 after `a3aec1b`, and its 2026-12-02 step, which reached a value list's
 entries, a `hide` given a number or a text (it failed a debug assertion),
 and a `<text>` of a math (`NaN`). Row 3's mix, a sort of a text and a
-number, is `doenet-e0076` since (COLL-4).
+number, is `doenet-e0076` since (COLL-4). Row 9 is fixed since as well:
+a comma outside brackets in a type's one math value is `doenet-e0098`,
+and a plain `<mathInput>` refuses one typed (D81 items 1 and 3).
 
 | # | Written | Shows | The principles want | Where |
 |---|---|---|---|---|
@@ -165,9 +167,14 @@ Sizes are estimates: S is under about 50 lines, M a few files.
    an index past a fixed end, as ADR 0046 already says.
 4. **Children inside a value or object extend (S; §2.8).** `e0057` with
    D71's suggestions; a `<label>` only on a tag that takes one.
-5. **A top-level comma in math (S; §2.9).** An error suggesting a list in
-   `<math>`, `<number>` and `<mathInput prefill>`; `cells-bad-math` already
-   does it for `<point>`.
+5. **A top-level comma in math (§2.9).** Done: `doenet-e0098` in the
+   content of a `<math>`, `<function>`, `<number>`, `<integer>`, `<point>`,
+   `<vector>`, `<interval>` and `<mathInput>`, and in a point's or a
+   vector's coordinates and a `prefill`, the element boxed (ADR 0021's
+   convention; #2748 keeps the tag, the attribute a blank); typed into a
+   plain `<mathInput>`, refused; a text read as math, the blank. Left:
+   `newValue` for a math target, `assumptions` (not read here), and
+   answers, which wait on `<mathInput list>`.
 6. **A written input where a value is read (S; §2.13).** Extend the
    refusal `<math>` and `<boolean>` have to lists, operators and `<ref>`,
    as `e0100`.

@@ -9,14 +9,14 @@ spec! {
     over_value;
 
     case "a math input in a list is one entry" {
-        doenet r#"<mathInput name="mi" prefill="1, x, 3"/>
+        doenet r#"<mathInput name="mi" prefill="(1, x, 3)"/>
                   <list name="l">$mi</list>
                   <list name="l2">$mi.value</list>"#;
         expect { "l.numComponents" = 1, "l2.numComponents" = 1 }
     }
 
     case "a math in a list is one entry" {
-        doenet r#"<math name="lm">1, 2, 3</math>
+        doenet r#"<math name="lm">(1, 2, 3)</math>
                   <list name="one">$lm</list>"#;
         expect { "one.numComponents" = 1 }
     }

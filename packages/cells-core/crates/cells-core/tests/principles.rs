@@ -471,6 +471,71 @@ fn ref_5_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(warned(&doc, "cells-type-mix"), 6);
 }
 
+/// D81 item 1: a math is one value, so a comma outside brackets in what a
+/// type reads as one math (a `<math>`, a `<number>`, a point's content or
+/// `coords`, a `<mathInput>`'s `prefill`) is `doenet-e0098` at load, saying
+/// what to write instead; that element is boxed and the rest renders.
+/// Commas inside brackets are one value, and `<m>` and texts keep theirs.
+#[test]
+fn d81_a_comma_in_a_math_is_an_error() {
+    for (src, message) in [
+        (
+            r#"<math>1, 2</math>"#,
+            "A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`, as `<list>1, 2</list>`; for one value such as a tuple, put it in brackets.",
+        ),
+        (
+            r#"<math name="a">x</math><math>$a, 2</math>"#,
+            "A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`, as `<list>$a, 2</list>`; for one value such as a tuple, put it in brackets.",
+        ),
+        (
+            r#"<number>1,000</number>"#,
+            "A `<number>` is one number, so it can't hold several values separated by commas (`1,000`). For the number 1000, write it without the comma, as `<number>1000</number>`. For several numbers, write a `<list>` in place of the `<number>`, as `<list>1,000</list>`, or `<list type=\"number\">1,000</list>`.",
+        ),
+        (
+            r#"<point>1, 2</point>"#,
+            "A `<point>` holds one value, so what is written in it can't be several values separated by commas (`1, 2`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        ),
+        (
+            r#"<point coords="3, 4"/>"#,
+            "`coords` on a `<point>` is one value, so it can't hold several values separated by commas (`coords=\"3, 4\"`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        ),
+        (
+            r#"<mathInput prefill="1, 2"/>"#,
+            "`prefill` on a `<mathInput>` is one value, so it can't hold several values separated by commas (`prefill=\"1, 2\"`). For an input that takes a list, write `<mathInput list>`.",
+        ),
+    ] {
+        assert_eq!(
+            load_error(src),
+            ("doenet-e0098", message.to_string()),
+            "{src}"
+        );
+    }
+    let doc = load(
+        r#"<setup><math name="m">1, 2</math><math name="n">3</math></setup>
+           <p name="p">$m $n</p>
+           <p name="ok"><math>(1, 2)</math> <math>[1, 2)</math> <math>{1, 2}</math> <math>f(1, 2)</math> <math>⟨1, 2⟩</math> <math format="latex">\int x\,dx</math> <m>1, 2</m> <text>a, b</text></p>
+           <text name="t">1, 2</text><p name="tm"><math>$t + 1</math></p>"#,
+    )
+    .unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .count();
+    assert_eq!(errors, 1);
+    assert_eq!(text(&doc, "p"), "＿ 3");
+    assert_eq!(
+        text(&doc, "ok"),
+        "(1, 2) [1, 2) {1, 2} f(1, 2) ⟨1, 2⟩ ∫ x dx 1, 2 a, b"
+    );
+    // A text of several values read as math is the blank, and so is
+    // typing several into a plain math input: it is refused (D81 item 3).
+    assert_eq!(text(&doc, "tm"), "＿ + 1");
+    let mut doc = doc;
+    assert!(doc.parse_math("1, 2").is_err());
+    assert!(doc.parse_math("(1, 2)").is_ok());
+}
+
 /// REF-5, ADR 0064 §3: a math reads a text as the expression it writes,
 /// in every form (inside math text, made from a text, a math list's
 /// entry), and as the text changes; a text that is no math is the blank.

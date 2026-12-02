@@ -190,8 +190,15 @@ pub enum Error {
     Unsupported(String),
     /// A `<math>` written in a list with a comma outside brackets
     /// (`doenet-e0098`): a math is one value (D81).
-    #[error("a <math> holding several values in a list: write them in the list itself, `{0}`")]
+    #[error(
+        "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
+    )]
     MathListInList(String),
+    /// A comma outside brackets in a type's one math value, its content or
+    /// an attribute (`doenet-e0098`, D81): the message says what to write
+    /// instead (`one_value::comma_message`).
+    #[error("{0}")]
+    MathCommas(String),
     /// Places that each take their type from the next, in a cycle (ADR
     /// 0076 §4): the chain.
     #[error("a type that depends on itself: {0}")]

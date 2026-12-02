@@ -189,7 +189,7 @@ impl Document {
                 ValueType::Number => raw.as_f64().unwrap_or(f64::NAN),
                 ValueType::Text => self.intern(raw.as_str().ok_or_else(bad)?),
                 ValueType::Math => self
-                    .parse_math(raw.as_str().ok_or_else(bad)?)
+                    .parse_saved_math(raw.as_str().ok_or_else(bad)?)
                     .map_err(Error::Unsupported)?,
             };
             match live {

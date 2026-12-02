@@ -519,7 +519,62 @@ impl Reader<'_> {
                 tag: String::new(),
             });
         }
+        self.one_value_commas(node, self.outlined(t).elems[e.index()].component_type)?;
         self.parse_node_record(ar, t, scope, node, planned_as)
+    }
+
+    /// A comma outside brackets in what element `node`, of type
+    /// `component_type`, reads as one math value, its content or an
+    /// attribute (D81 item 1): `doenet-e0098`, saying what to write instead
+    /// ([`one_value`](crate::components::one_value)). A `<mathInput list>`
+    /// keeps its commas.
+    fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
+        use crate::components::one_value::{comma_message, comma_outside_brackets};
+        let d = self.dast;
+        if d.attr_peek(node, "list").is_some() {
+            return Ok(());
+        }
+        // The text written, the references left out, and as written.
+        let written = |nodes: &[NodeId]| {
+            let (mut text, mut items) = (String::new(), String::new());
+            for &n in nodes {
+                match d.kind(n) {
+                    NodeKind::Text => {
+                        text.push_str(d.str(n));
+                        items.push_str(d.str(n));
+                    }
+                    NodeKind::Macro => {
+                        text.push(' ');
+                        items.push('$');
+                        items.push_str(&d.macro_display(n));
+                    }
+                    _ => {}
+                }
+            }
+            (text, items.trim().to_string())
+        };
+        let tag = d.str(node);
+        if let Some(fix) = component_type.content_one_value() {
+            let (text, items) = written(d.children(node));
+            if comma_outside_brackets(&text) {
+                return Err(Error::MathCommas(comma_message(tag, None, fix, &items)));
+            }
+        }
+        for a in d.attrs(node) {
+            let name = d.attr_name(a);
+            if let Some(fix) = component_type.attr_one_value(name) {
+                let (text, items) = written(d.attr_children(a));
+                if comma_outside_brackets(&text) {
+                    return Err(Error::MathCommas(comma_message(
+                        tag,
+                        Some(name),
+                        fix,
+                        &items,
+                    )));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The record of `node`, an element of type `component_type` (an

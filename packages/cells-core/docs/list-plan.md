@@ -77,10 +77,13 @@ Each step leaves the suite passing.
    **Done** (2026-12-02): `mergeMathLists` is gone, a `<math>` child with
    a comma outside brackets is `doenet-e0098`, and a reference to a math
    or a math input, or to its value, is one entry (`names_math_value`).
-   A list over a function's extrema stays over the value. Not yet: an
-   operator over a math input holding a list (`<sum>$mi</sum>`) still
-   reduces its items, where D81 item 5 makes it a mismatch once a plain
-   `<mathInput>` refuses a comma; and `<mathInput list>`.
+   A list over a function's extrema stays over the value. Also done
+   (2026-12-02): D81 item 1 outside lists, a comma outside brackets in a
+   type's one math value `doenet-e0098` (`components/one_value.rs`, read
+   by `parse_record`), and item 3, a plain `<mathInput>` refusing one
+   typed, so an operator over a math input reads one operand
+   (`an_operator_reads_a_math_input_as_one_operand`). Not yet:
+   `<mathInput list>`.
 3. **The hints and the warnings:** `doenet-i0062` (words read as
    products), `doenet-i0063` (tuples in a graph), `doenet-w0212` (an `<li>`
    in a `<list>`), `doenet-w0213` (an untyped list the load can't read).

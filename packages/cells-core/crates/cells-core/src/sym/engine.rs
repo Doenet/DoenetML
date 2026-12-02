@@ -148,9 +148,14 @@ impl Engine {
     /// The expression `text` is, read as math reads text, stored once
     /// (the engine keeps one handle per expression): a text inside math
     /// (REF-5, ADR 0064 §3). Text that is no math is the blank expression,
-    /// shown as `＿`, as an unparsable `<mathInput>` is.
+    /// shown as `＿`, as an unparsable `<mathInput>` is, and so is text of
+    /// several values separated by commas: a math is one value (D81).
     pub fn math_of_text(&mut self, text: &str) -> Handle {
-        let e = self.convert_text(text).unwrap_or(Expr::Blank);
+        let e = if crate::components::one_value::comma_outside_brackets(text) {
+            Expr::Blank
+        } else {
+            self.convert_text(text).unwrap_or(Expr::Blank)
+        };
         self.push(e)
     }
 
