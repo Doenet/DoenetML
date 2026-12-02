@@ -43,6 +43,13 @@
  * (`doenetAttributes.newValueCountDecided`), which decides its level
  * (DIAG-2). An entry (`$l[2]`) is one value of the entry type, as before.
  *
+ * **A `<mathInput list>` target** (also through a wrapper of one, or its
+ * `value`) is one value, a math, but `newValue` is what is typed into it
+ * (D85 item 5), a list whose commas separate items (D81 item 3). When every
+ * target is one, the `<updateValue>` is marked
+ * (`doenetAttributes.newValueKeepsCommas`), and a comma in `newValue` is not
+ * the error it is in a math (`mathCommasAtLoad`).
+ *
  * Reported here:
  *
  * - a written `type` that disagrees with the target's, or names no type
@@ -89,6 +96,8 @@ type FoundTarget = {
     tag: string;
     type: UpdateValueType;
     wholeList?: { entryType: string; sources: string[] };
+    /** A `<mathInput list>`, whose value is a list as typed into it. */
+    listInput?: true;
 };
 type Found = FoundTarget[] | undefined;
 
@@ -191,7 +200,29 @@ export function decideUpdateValueTypesAtLoad({
     }
 
     function one(tag: string | undefined): Found {
-        return tag === undefined ? undefined : [{ tag, type: readAs(tag) }];
+        return tag === undefined
+            ? undefined
+            : [
+                  isListInput(tag)
+                      ? { tag, type: readAs(tag), listInput: true }
+                      : { tag, type: readAs(tag) },
+              ];
+    }
+
+    /**
+     * Whether `tag` is an input whose value is a list (a `<mathInput
+     * list>`, also one made by `extend` or `copy` of one: made the list
+     * input before this runs, `listInputsAtLoad.ts`).
+     */
+    function isListInput(tag: string) {
+        return allClasses[tag]?.valueListEntryType !== undefined;
+    }
+
+    /** `found`, each marked as the list input it is, if `tag` is one. */
+    function asListInput(tag: string, found: Found): Found {
+        return found && isListInput(tag)
+            ? found.map((f) => ({ ...f, listInput: true }))
+            : found;
     }
 
     /** A reference `extending`, read as if written alone as `$…`. */
@@ -364,6 +395,13 @@ export function decideUpdateValueTypesAtLoad({
         tag: string,
         node: SerializedComponent | undefined,
     ): Found {
+        return asListInput(tag, leafAsTargetOf(tag, node));
+    }
+
+    function leafAsTargetOf(
+        tag: string,
+        node: SerializedComponent | undefined,
+    ): Found {
         const entryType = allClasses[tag]?.listEntryComponentType;
         if (typeof entryType === "string") {
             // the list itself, set as a whole (D85 item 1)
@@ -431,7 +469,13 @@ export function decideUpdateValueTypesAtLoad({
         if (!property || "undecided" in property) {
             return undefined;
         }
-        return one(property.type);
+        const found = one(property.type);
+        // the `value` of a list input is what is typed into it, as the
+        // input itself is (`$mi.value`)
+        return part.name.toLowerCase() === "value" &&
+            (part.index ?? []).length === 0
+            ? asListInput(tag, found)
+            : found;
     }
 
     /**
@@ -636,6 +680,17 @@ export function decideUpdateValueTypesAtLoad({
         if (found === undefined || found.length === 0) {
             writeType(written ?? writtenRaw ?? "math");
             continue;
+        }
+
+        // A `<mathInput list>` target (also through a wrapper of one, or
+        // its `value`): `newValue` is what is typed into it (D85 item 5), a
+        // list whose commas separate items (D81 item 3), so its commas are
+        // kept (`mathCommasAtLoad`). Only when every target is one.
+        if (found.every((f) => f.listInput)) {
+            update.doenetAttributes = {
+                ...(update.doenetAttributes ?? {}),
+                newValueKeepsCommas: true,
+            };
         }
 
         const reference = doenetMLReferenceAsWritten(

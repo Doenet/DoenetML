@@ -567,16 +567,33 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("q")).eq("rest");
     });
 
-    it("a math written with commas outside a list, or in a list's own text, is not an error", async () => {
+    // A math is one value everywhere (D81 item 1, #2709 item 1): a `<math>`
+    // written with commas outside a list is the error too. A list's own text
+    // is split at its commas.
+    it("a math written with commas outside a list is an error too; a list's own text is not", async () => {
         const { textOf, diagnostics } = await load(`
     <p name="p"><list name="l">1, 2</list></p>
     <p name="pn">$l.numItems</p>
     <p name="m"><math name="m">1, 2</math></p>
     `);
-        expect(diagnostics.errors).eqls([]);
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0098"]);
+        expect(diagnostics.errors[0].message).toContain("`<list>1, 2</list>`");
         expect(await textOf("p")).eq("1, 2");
         expect(await textOf("pn")).eq("2");
-        expect(await textOf("m")).eq("1, 2");
+    });
+
+    // #2709 item 4: before a comma in a math was an error, a list holding a
+    // reference to a math holding `2, 3` showed four items and had three.
+    // The math is the error now, and the list shows what it has.
+    it("a list holding a reference to a math written with commas shows its own count", async () => {
+        const { textOf, diagnostics } = await load(`
+    <math name="m">2, 3</math>
+    <p name="p"><list name="l">1 $m 4</list></p>
+    <p name="n">$l.numItems</p>
+    `);
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0098"]);
+        expect(await textOf("p")).eq("1, ＿, 4");
+        expect(await textOf("n")).eq("3");
     });
 
     // The blanks between references separate entries, as in a typed list.
@@ -591,12 +608,12 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("n")).eq("2");
     });
 
-    // A math whose value is a list only when the document runs (a math input
-    // given `1, 2`, a referenced `<math>` outside the list) is one entry, for
-    // now (option D).
+    // A math whose value is a list only when the document runs (an operator
+    // that computes one) is one entry, for now (option D). A written
+    // `<math>` can't hold one (`doenet-e0098`), nor can a plain `<mathInput>`.
     it("a math whose value is a list at run time is one entry", async () => {
         const { core, resolvePathToNodeIdx, textOf, diagnostics } = await load(`
-    <math name="m">2, 3</math>
+    <convertSetToList name="m">{2, 3}</convertSetToList>
     <mathInput name="mi" prefill="5"/>
     <p name="p"><list name="l">1 $m $mi</list></p>
     <p name="n">$l.numItems</p>
@@ -652,7 +669,8 @@ describe("list tag tests @group3", async () => {
 
     // D81: `$$f($l)` of a real list (a `<list>` or a typed list) gives its
     // items as the arguments, as `<evaluate input="$l">` reads them. A math
-    // holding a list is one argument (a math is one value).
+    // holding a list (computed: a written one is `doenet-e0098`) is one
+    // argument (a math is one value).
     it("a list given to a function call gives its items as the arguments", async () => {
         const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
@@ -661,7 +679,7 @@ describe("list tag tests @group3", async () => {
     <mathList name="ml">2 5</mathList>
     <numberList name="nl">2 5</numberList>
     <list name="one">3</list>
-    <math name="m">2, 5</math>
+    <convertSetToList name="m">{2, 5}</convertSetToList>
     <p name="p1">$$f($l)</p>
     <p name="p2">$$f($ml)</p>
     <p name="p3">$$f($nl)</p>

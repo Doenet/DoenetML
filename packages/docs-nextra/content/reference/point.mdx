@@ -11,6 +11,8 @@ component that renders a point on a `<graph>{:dn}`.
 
 An index selects a coordinate: `$P[2]{:dn}` is the second coordinate of `$P{:dn}`.
 
+A point is one value, so its coordinates are written in brackets, as a tuple: `<point>(1, 2)</point>{:dn}`, or `coords="(1, 2)"`. A comma outside brackets, as in `<point>1, 2</point>{:dn}` or `coords="1, 2"`, is an error. The coordinates can also be given as a list with `xs`: `<point xs="1 2"/>{:dn}`.
+
 
 <AttrPropDisplay name='point'/>
 

@@ -108,31 +108,6 @@ describe("List awards @group2", async () => {
             ],
         ],
         [
-            "a math holding a list",
-            "<answer><award><math>1,2</math></award></answer>",
-            [
-                ["1,2", 1],
-                ["2,1", 0],
-            ],
-        ],
-        [
-            "a math holding a list, unordered",
-            "<answer><award><math unordered>1,2</math></award></answer>",
-            [
-                ["1,2", 1],
-                ["2,1", 1],
-                ["1", 0],
-            ],
-        ],
-        [
-            "a reference to a math holding a list",
-            "<math name='m'>1,2</math><answer>$m</answer>",
-            [
-                ["1,2", 1],
-                ["2,1", 0],
-            ],
-        ],
-        [
             "list",
             "<answer><list>1 2</list></answer>",
             [
@@ -350,14 +325,6 @@ describe("List awards @group2", async () => {
                 ["x=1", 0],
             ],
         ],
-        [
-            "a system of equations, an unordered math",
-            "<answer><award><math unordered>x=1, y=2</math></award></answer>",
-            [
-                ["x=1,y=2", 1],
-                ["y=2,x=1", 1],
-            ],
-        ],
         // The docs examples (`guides/mathematical-questions.mdx`,
         // `reference/award2b.mdx`).
         [
@@ -432,8 +399,6 @@ describe("List awards @group2", async () => {
             "<answer><selectFromSequence numToSelect='2' to='5'/></answer>",
             "<answer>f(1,2), 3</answer>",
             "<answer>((1,2),3), 4</answer>",
-            "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
-            "<answer><award><math format='latex'>\\left(1,2\\right), 3</math></award></answer>",
             "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
         ]) {
             const { stateVariables, answers, inputOf } = await load(doenetML);
@@ -456,22 +421,11 @@ describe("List awards @group2", async () => {
         // there too
         for (const doenetML of [
             "<select name='s'><option><mathList>1 2</mathList></option></select><answer>$s</answer>",
-            "<select name='s'><option><math>1, 2</math></option></select><answer><award>$s</award></answer>",
             "<select name='s'><option>1, 2</option><option>1, 2</option></select><answer>$s</answer>",
             "<group name='g'><mathList>1 2</mathList></group><answer>$g</answer>",
             "<group name='g'>1, 2</group><answer>$g</answer>",
             "<boolean name='b'>true</boolean><conditionalContent name='c'><case condition='$b'><mathList>1 2</mathList></case></conditionalContent><answer>$c</answer>",
             "<select name='s'><option><mathList>1 2</mathList></option></select><group name='g'>$s</group><answer>$g</answer>",
-            "<answer><select><option><math>1, 2</math></option><option><mathList>1 2</mathList></option></select></answer>",
-            // one source named twice reads the same both times
-            "<math name='m'>1, 2</math><select name='s'><option>$m</option><option>$m</option></select><answer>$s</answer>",
-            "<math name='m'>1, 2</math><group name='p'>$m</group><answer><select><option>$m</option><option>$p</option></select></answer>",
-            // a copy with nothing of its own shows what it copies
-            "<math name='m'>1, 2</math><math copy='$m' name='c'/><answer>$c</answer>",
-            "<math name='m'>1, 2</math><answer><award><math copy='$m'/></award></answer>",
-            "<group name='g'><math>1, 2</math></group><group copy='$g' name='c'/><answer>$c</answer>",
-            // a copy of a copy
-            "<math name='m'>1, 2</math><math copy='$m' name='c1'/><math copy='$c1' name='c2'/><answer>$c2</answer>",
             // a collection held by a group is read as one
             "<p name='p'><math>1</math><math>2</math></p><group name='g'><collect componentType='math' from='$p'/></group><answer>$g</answer>",
             "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/></group></award></answer>",
@@ -487,7 +441,7 @@ describe("List awards @group2", async () => {
         }
         // one option a list and one not: not known at load
         const { stateVariables, answers, inputOf } = await load(
-            "<select name='s'><option><math>1, 2</math></option><option><math>3</math></option></select><answer>$s</answer>",
+            "<select name='s'><option><mathList>1 2</mathList></option><option><math>3</math></option></select><answer>$s</answer>",
         );
         expect(stateVariables[inputOf(answers[0])].componentType).eq(
             "mathInput",
@@ -497,6 +451,57 @@ describe("List awards @group2", async () => {
             "<group name='g'>$h</group><group name='h'>$g</group><answer><award>$g</award></answer>",
         );
         expect(cycle.codes()).toContain("doenet-e0005");
+    });
+
+    // A `<math>` is one value (D55, D81 item 1, TYPE-1), so a `<math>`
+    // written with a comma outside brackets is `doenet-e0098`, a blank in an
+    // award (#2709 item 1), not a list: the answer reading it, directly or
+    // through a reference, a copy or a chooser, gets a plain `<mathInput>`,
+    // and no credit until the author writes the `<list>` the error suggests.
+    it("a math with a comma in an award, or one it reads, is doenet-e0098, and the answer gets a plain input", async () => {
+        for (const doenetML of [
+            "<answer><award><math>1,2</math></award></answer>",
+            "<answer><award><math unordered>1,2</math></award></answer>",
+            "<answer><award><math unordered>x=1, y=2</math></award></answer>",
+            "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
+            "<answer><award><math format='latex'>\\left(1,2\\right), 3</math></award></answer>",
+            "<setup><math name='m'>1, 2</math></setup><answer><award>$m</award></answer>",
+            "<setup><math name='m'>1, 2</math></setup><answer><award><math copy='$m'/></award></answer>",
+            "<select name='s'><option><math>1, 2</math></option></select><answer><award>$s</award></answer>",
+            "<group name='g'><math>1, 2</math></group><group copy='$g' name='c'/><answer>$c</answer>",
+        ]) {
+            const { stateVariables, answers, inputOf, enter, codes } =
+                await load(doenetML);
+            expect(codes(), doenetML).eqls(["doenet-e0098"]);
+            expect(
+                stateVariables[inputOf(answers[0])]?.componentType,
+                doenetML,
+            ).eq("mathInput");
+            expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
+        }
+    });
+
+    // A `<math>` written in the document is shown as the error, and a
+    // reference to it is missing (DIAG-5): no credit. The answer reads a
+    // math, so it gets a plain `<mathInput>`, also for a bare reference.
+    it("a reference to a math in error is missing: no credit, and a plain input", async () => {
+        for (const doenetML of [
+            "<math name='m'>1,2</math><answer>$m</answer>",
+            "<math name='m'>1, 2</math><select name='s'><option>$m</option><option>$m</option></select><answer>$s</answer>",
+            "<math name='m'>1, 2</math><group name='p'>$m</group><answer><select><option>$m</option><option>$p</option></select></answer>",
+            "<math name='m'>1, 2</math><math copy='$m' name='c'/><answer>$c</answer>",
+            "<math name='m'>1, 2</math><answer><award><math copy='$m'/></award></answer>",
+            "<math name='m'>1, 2</math><math copy='$m' name='c1'/><math copy='$c1' name='c2'/><answer>$c2</answer>",
+        ]) {
+            const { stateVariables, answers, inputOf, codes, enter } =
+                await load(doenetML);
+            expect(codes(), doenetML).eqls(["doenet-e0098"]);
+            expect(
+                stateVariables[inputOf(answers[0])]?.componentType,
+                doenetML,
+            ).eq("mathInput");
+            expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
+        }
     });
 
     it("an answer copy of a list answer adds a list input too", async () => {
@@ -520,7 +525,7 @@ describe("List awards @group2", async () => {
         );
     });
 
-    it("the award's text is a mathList; a math written with a comma is kept", async () => {
+    it("the award's text is a mathList; a math written with a comma is kept, as the blank of doenet-e0098", async () => {
         const { core, resolvePathToNodeIdx } = await load(`
     <answer name="a1"><award name="aw1">1, 2</award></answer>
     <answer name="a2"><award name="aw2"><math>1, 2</math></award></answer>

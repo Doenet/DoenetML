@@ -767,20 +767,32 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes()).eqls([]);
     });
 
-    it("a plain mathInput whose value is a list still refuses another list entered", async () => {
-        // A math holding a comma is #2709 item 1 (PR H), so such a value
-        // can reach a plain input; the entry is still refused (D81 item 3).
-        const { tree, codes, type } = await load(`
+    it("a math with a comma for a plain mathInput is an error at load, and a list entered is still refused", async () => {
+        // A math holding a comma is an error at load (#2709 item 1,
+        // `doenet-e0098`): a `prefill` suggesting `<mathInput list>`, a
+        // `<math>` suggesting a `<list>`. So the inputs start blank, and a
+        // list entered is still refused (D81 item 3).
+        const { tree, codes, type, messages } = await load(`
     <mathInput name="mi" prefill="1, 2" />
-    <math name="m">1, 2</math>
+    <p><math name="m">1, 2</math></p>
     <mathInput name="bound" bindValueTo="$m" />
     `);
+        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+        expect(messages("doenet-e0098")[0]).eq(
+            '`prefill` on a `<mathInput>` is one value, so it can\'t hold several values separated by commas (`prefill="1, 2"`). For an input that takes a list, write `<mathInput list>`.',
+        );
+        expect(await tree("mi")).eq("＿");
+        expect(await tree("bound")).eq("＿");
         await type("mi", "3, 4");
         expect(await tree("mi")).eq("＿");
         await type("bound", "3, 4");
         expect(await tree("bound")).eq("＿");
-        expect(await tree("m")).eq("＿");
-        expect(codes()).eqls(["doenet-i0066", "doenet-i0066"]);
+        expect(codes()).eqls([
+            "doenet-e0098",
+            "doenet-e0098",
+            "doenet-i0066",
+            "doenet-i0066",
+        ]);
     });
 
     it("a plain mathInput bound to a list is bound to a blank", async () => {

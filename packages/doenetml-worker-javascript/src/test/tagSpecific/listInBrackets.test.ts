@@ -672,7 +672,7 @@ describe("A list in brackets @group3", async () => {
     <p name="p">
       <math name="A"><sequence length="0" /> + 1</math>
       <math name="B">x <sequence length="0" /> y</math>
-      <math name="C"><sequence length="0" />, <sequence length="2" /></math>
+      <math name="C"><sequence length="0" /> <sequence length="2" /></math>
       <math name="D">(<sequence length="0" />, 7)</math>
       <math name="E">$e + 1</math>
       <math name="F">[<sequence length="0" />]</math>
@@ -690,7 +690,7 @@ describe("A list in brackets @group3", async () => {
         const expected = {
             A: "＿ + 1",
             B: "x ＿ y",
-            C: "＿, ＿",
+            C: "＿ ＿",
             D: "7",
             E: "＿ + 1",
             F: "＿",
@@ -707,9 +707,11 @@ describe("A list in brackets @group3", async () => {
 
     it("a list's entry whose value is a list is one coordinate", async () => {
         // `$k` is one entry of `l` (D81), so `($l)` has two coordinates, as
-        // `($k, 3)` written out does; the math's own value merges them.
+        // `($k, 3)` written out does; the math's own value merges them. (A
+        // math whose value is a list is computed: a written one is
+        // `doenet-e0098`, D81.)
         const { core, resolvePathToNodeIdx } = await load(`
-    <math name="k">1, 2</math>
+    <convertSetToList name="k">{1, 2}</convertSetToList>
     <list name="l">$k <math>3</math></list>
     <graph>
       <point name="P">($l)</point>
@@ -736,8 +738,9 @@ describe("A list in brackets @group3", async () => {
             y: 9,
             core,
         });
-        expect(await xs("P")).eqls([8, 9]);
-        expect(await xs("Q")).eqls([8, 9, 7]);
+        // the operator takes no write, so the first coordinate stays
+        expect(await xs("P")).eqls([["list", 1, 2], 9]);
+        expect(await xs("Q")).eqls([["list", 1, 2], 9, 7]);
     });
 
     it("an input bound to the math types over the value it shows (INT-1)", async () => {
