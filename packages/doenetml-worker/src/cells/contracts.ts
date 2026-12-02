@@ -681,12 +681,19 @@ function valueLatex(r: Reads, c: number): string {
         return r.mathLatex(c);
     }
     if (NUMBER_TYPES.has(type)) {
+        // Rounded and written by its own number-display settings, as the
+        // current core's `latex` of it is.
+        const display = displaySettings(r.table, c, (cell) => r.cell(cell));
         // An operator over math holds an expression (ADR 0043).
         const expr = r.table.cell(c, "expr");
         if (expr !== undefined && !Number.isNaN(r.cell(expr))) {
-            return r.table.core.expr_latex(expr);
+            return r.table.core.display_latex(expr, display);
         }
-        return r.missing(c, "value") ? BLANK : mathNumber(r.num(c, "value"));
+        if (r.missing(c, "value")) return BLANK;
+        const value = r.num(c, "value");
+        return Number.isFinite(value)
+            ? r.table.core.number_display_latex(value, display)
+            : numberLatex(value);
     }
     if (type === "intComma") {
         return groupDigits(r.numText(c, "value", null));
@@ -695,14 +702,21 @@ function valueLatex(r: Reads, c: number): string {
     if (type === "text" || type === "textInput") {
         return `\\text{${r.text(c, "value")}}`;
     }
-    return childrenLatex(r, c);
+    // A list shows its items separated by commas, as the current core's
+    // `createDisplayedMathString` of a list does, unless `asList="false"`.
+    const asList = r.table.attrThrough(c, "asList");
+    const isList =
+        asList !== null
+            ? asList.trim().toLowerCase() !== "false"
+            : LIST_LIKE.has(type);
+    return childrenLatex(r, c, isList ? ", " : " ");
 }
 
 /** The LaTeX of math notation's children (`<m>`, `<mrow>`): text as written,
  * and a component it refers to as its value, each trimmed and the
  * nonblank ones joined by spaces, as the current core joins them
  * (`createInputStringFromChildren` with `createDisplayedMathString`). */
-export function childrenLatex(r: Reads, c: number): string {
+export function childrenLatex(r: Reads, c: number, separator = " "): string {
     return r.table
         .children(c)
         .map((child) =>
@@ -712,7 +726,7 @@ export function childrenLatex(r: Reads, c: number): string {
             ).trim(),
         )
         .filter((piece) => piece !== "")
-        .join(" ");
+        .join(separator);
 }
 
 /** The LaTeX of an `<md>`: each row's, after `\\notag `, joined by `\\\\`,
