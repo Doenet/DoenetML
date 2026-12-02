@@ -674,6 +674,7 @@ export type MessageKey =
     | "update-value-type-disagrees-with-target"
     | "update-value-targets-of-several-types"
     | "award-content-type-mix"
+    | "award-list-compared-with-one-value"
     | "award-content-several-inputs"
     | "award-content-for-answer-input"
     | "answer-label-not-on-input"
@@ -1424,6 +1425,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "update-value-type-disagrees-with-target",
     "update-value-targets-of-several-types",
     "award-content-type-mix",
+    "award-list-compared-with-one-value",
     "award-content-several-inputs",
     "award-content-for-answer-input",
     "answer-label-not-on-input",

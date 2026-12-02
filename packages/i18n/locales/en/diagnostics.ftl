@@ -2853,6 +2853,16 @@ award-content-type-mix =
        *[true] `{ $reference }` gives a `{ $type }`, which is compared with the answer's `<{ $input }>`, which gives a `{ $inputType }`, so it can never earn credit. Compare a `{ $inputType }`, or use an input that gives a `{ $type }`.
     }
 
+# A list of maths in an award (D81 item 4), compared with the answer's
+# `<mathInput>`, which takes one value and refuses a list entered (D81 item
+# 3). $ownContent is `true` when the content is written directly in the
+# `<answer>` and `false` when it is in an `<award>`. Tags stay in English.
+award-list-compared-with-one-value =
+    { $ownContent ->
+        [true] The content of this `<answer>` is a list, which is compared with its `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`.
+       *[false] This `<award>` holds a list, which is compared with the answer's `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`.
+    }
+
 # An answer with more than one input compares an award's content with none of
 # them (ANS-4, D55). $numInputs is how many inputs are written in it.
 # $ownContent is `true` when the content is written directly in the `<answer>`
