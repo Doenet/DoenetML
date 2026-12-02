@@ -51,6 +51,19 @@ export function convertListInputsAtLoad({
         };
         if (component.componentType !== "_copy") {
             component.componentType = LIST_INPUT;
+            // its content is its own list when written as text alone, or
+            // nothing, and it isn't bound elsewhere: it takes any count;
+            // bound to a math (`bindValueTo="$m"`, `<mathInput list>$m
+            // </mathInput>`), the math is one value (D81), and holds no
+            // list written to it (`MathListInput`)
+            if (
+                attributeOf(component, "bindValueTo") === undefined &&
+                (component.children ?? []).every(
+                    (child) => typeof child === "string",
+                )
+            ) {
+                component.doenetAttributes.ownContent = true;
+            }
             return;
         }
         const created: any = component.attributes!._createComponentOfType;

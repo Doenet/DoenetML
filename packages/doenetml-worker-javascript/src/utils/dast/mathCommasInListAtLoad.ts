@@ -29,6 +29,8 @@ import { allComponents } from "./copiedAwards";
 import { writtenComponentType } from "../listTypes";
 import { unwrapSource } from "./convertNormalizedDast";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
+import { hasCommaOutsideBrackets as commaOutsideBrackets } from "./listsInMathAtLoad";
+import { LIST_INPUT as LIST_INPUT_TYPE } from "./listInputsAtLoad";
 
 /**
  * Make each `<math>` written with a comma outside brackets as a child of a
@@ -74,7 +76,10 @@ export function mathCommasInListAtLoad({
             const error = new DiagnosticError({
                 code: "doenet-e0098",
                 args: {
+                    where: "list",
                     component,
+                    attribute: "",
+                    fix: "",
                     hasItems: items === undefined ? "no" : "yes",
                     items: items ?? "",
                 },
@@ -142,4 +147,253 @@ function writtenContent(
         content += doenetMLReferenceAsWritten(ref.originalPath, sources);
     }
     return content.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * A math is one value (D81 item 1), so a top-level comma in any math the
+ * author wrote is an error at load (`doenet-e0098`), decided from the text
+ * (TYPE-1), not only in a list (above). Commas inside brackets (a tuple, an
+ * interval, a set, a function's arguments, `\{…\}`, `\left(…\right)`) are
+ * one value, and a reference among the text is opaque, as above.
+ *
+ * - a `<math>` written anywhere is made the error, in its place, as in a
+ *   list, and the message suggests a `<list>` (`<list>1, 2</list>`);
+ * - a math attribute (`prefill="1, 2"`, `x="1, 2"`) is made a blank (`＿`):
+ *   an attribute's value can't be several, so the message names the
+ *   attribute and suggests the fix that fits it (`<mathInput list>` for a
+ *   `prefill`, `and` for `assumptions`, brackets otherwise);
+ * - a math the sugar of another tag makes from what is written in it
+ *   (`<mathInput>1, 2</mathInput>`, `<number>1, 2</number>`, `<updateValue
+ *   newValue="1, 2">` with a math target, an award's text when the answer
+ *   isn't a list) is made a blank, naming the tag written (`afterSugar`).
+ *
+ * Not judged: the math of a `<mathInput list>` (its content and `prefill`
+ * are a list, D81 item 3), a math in a list of maths or numbers (above),
+ * and `<m>`, `<me>`, `<md>`, which show LaTeX and hold no math (COMP-2).
+ * Text keeps its commas (a text is one text).
+ *
+ * Runs twice: before the sugar (`afterSugar` false), after the answers'
+ * and `<updateValue>`s' types are decided, which read a written `<math>`
+ * (an award's `<math>1, 2</math>` still makes the answer a list answer, so
+ * it gets a list input); and after the sugar (`afterSugar` true), for the
+ * maths the sugar made.
+ */
+export function mathCommasAtLoad({
+    serializedComponents,
+    componentInfoObjects,
+    sources,
+    afterSugar,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+    componentInfoObjects: ComponentInfoObjects;
+    sources?: readonly string[];
+    afterSugar: boolean;
+}) {
+    const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
+
+    function inherits(componentType: string, base: string) {
+        return componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: base,
+        });
+    }
+
+    /** A list of maths or numbers, whose math children are judged above. */
+    function isMathOrNumberList(componentType: string) {
+        return ["mathList", "numberList"].some((base) =>
+            inherits(componentType, base),
+        );
+    }
+
+    /** A tag as the author wrote it. */
+    function tagOf(component: SerializedComponent) {
+        const written = writtenComponentType(component);
+        if (written === LIST_INPUT_TYPE) {
+            return "mathInput";
+        }
+        return componentInfoObjects.componentTypeAsWritten(written) ?? written;
+    }
+
+    /**
+     * Whether `parent` shows the error of a child in error in its place
+     * (a `<p>`, a section, a list, the document). Any other parent would
+     * itself be made the error, losing what else it holds (an `<answer>`
+     * holding the award, a `<graph>` holding the point; DIAG-5), so there
+     * the math is a blank instead, and the error is reported at it.
+     */
+    function showsChildError(parent: SerializedComponent | undefined) {
+        return (
+            parent !== undefined &&
+            componentInfoObjects.allComponentClasses[parent.componentType]
+                ?.canDisplayChildErrors === true
+        );
+    }
+
+    function report({
+        math,
+        owner,
+        args,
+    }: {
+        math: SerializedComponent;
+        owner?: SerializedComponent;
+        args: Record<string, string>;
+    }) {
+        // a math the sugar made has no place of its own: the tag it was
+        // written in stands for it (DIAG-4)
+        const located = math.position ? math : (owner ?? math);
+        const items = writtenContent(math, sources);
+        const allArgs = {
+            component: "",
+            attribute: "",
+            fix: "",
+            ...args,
+            hasItems: items === undefined ? "no" : "yes",
+            items: items ?? "",
+        };
+        if (args.where === "math" && showsChildError(owner)) {
+            const error = new DiagnosticError({
+                code: "doenet-e0098",
+                args: allArgs,
+            });
+            const { component: errorComponent } = convertToErrorComponent(
+                math,
+                error,
+            );
+            for (const key of Object.keys(math)) {
+                delete (math as any)[key];
+            }
+            Object.assign(math, errorComponent);
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "error",
+                    code: "doenet-e0098",
+                    args: error.args as any,
+                    position: errorComponent.position,
+                    sourceDoc: errorComponent.sourceDoc,
+                }),
+            );
+            return;
+        }
+        diagnostics.push(
+            codedDiagnostic({
+                type: "error",
+                code: "doenet-e0098",
+                args: allArgs as any,
+                position: located.position,
+                sourceDoc: located.sourceDoc ?? math.sourceDoc,
+            }),
+        );
+        // the blank: a math with nothing in it
+        math.children = [];
+    }
+
+    /**
+     * Visit `component`, the child (`attributeName` undefined) or the
+     * attribute `attributeName` of `owner`; `host` is the tag written whose
+     * attribute or content a component the sugar makes belongs to.
+     */
+    function visit(
+        component: SerializedComponent,
+        owner: SerializedComponent | undefined,
+        attributeName: string | undefined,
+        host:
+            { component: SerializedComponent; attribute?: string } | undefined,
+    ) {
+        if (
+            component.componentType === "math" &&
+            !(owner && owner.componentType === LIST_INPUT_TYPE) &&
+            !(owner && isMathOrNumberList(owner.componentType)) &&
+            commaOutsideBrackets(component.children ?? [])
+        ) {
+            judge(component, owner, attributeName, host);
+            return;
+        }
+        // a component the sugar makes to hold an attribute's value
+        // (`newValue` of an `<updateValue>`) belongs to that attribute
+        const holder =
+            attributeName !== undefined &&
+            owner &&
+            component.componentType.startsWith("_")
+                ? { component: owner, attribute: attributeName }
+                : component.componentType.startsWith("_") && host
+                  ? host
+                  : { component };
+        for (const child of component.children ?? []) {
+            if (typeof child === "object") {
+                visit(child, component, undefined, holder);
+            }
+        }
+        for (const [name, attribute] of Object.entries(
+            component.attributes ?? {},
+        )) {
+            if (attribute.type === "component") {
+                visit(attribute.component, component, name, {
+                    component,
+                    attribute: name,
+                });
+            }
+        }
+    }
+
+    function judge(
+        math: SerializedComponent,
+        owner: SerializedComponent | undefined,
+        attributeName: string | undefined,
+        host:
+            { component: SerializedComponent; attribute?: string } | undefined,
+    ) {
+        const attribute =
+            attributeName ?? (afterSugar ? host?.attribute : undefined);
+        const hostComponent =
+            attributeName !== undefined ? owner : host?.component;
+        if (attribute !== undefined && hostComponent) {
+            const tag = tagOf(hostComponent);
+            report({
+                math,
+                owner: hostComponent,
+                args: {
+                    where: "attribute",
+                    component: tag,
+                    attribute,
+                    fix:
+                        attribute === "prefill" &&
+                        inherits(hostComponent.componentType, "mathInput")
+                            ? "listInput"
+                            : attribute === "assumptions"
+                              ? "and"
+                              : "brackets",
+                },
+            });
+            return;
+        }
+        if (!afterSugar || !hostComponent || hostComponent === math) {
+            // a `<math>` as written
+            report({
+                math,
+                owner,
+                args: { where: "math", component: "math" },
+            });
+            return;
+        }
+        // made by the sugar of `hostComponent` from what is written in it
+        report({
+            math,
+            owner: hostComponent,
+            args: {
+                where: "content",
+                component: tagOf(hostComponent),
+                fix: inherits(hostComponent.componentType, "mathInput")
+                    ? "listInput"
+                    : "list",
+            },
+        });
+    }
+
+    for (const component of serializedComponents) {
+        if (typeof component === "object") {
+            visit(component, undefined, undefined, undefined);
+        }
+    }
+
+    return diagnostics;
 }

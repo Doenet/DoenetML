@@ -1330,18 +1330,51 @@ list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don
 # tag stay in English.
 list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $piece }` is read as a product of variables, one per letter. For a list of words, write `<list type="text">`.
 
-# A `<math>` written with a comma outside brackets (`1, 2`) as a child of a
-# list of maths or numbers ($component, the list's tag as written: `list`,
-# `mathList`, `numberList`, …). A math is one value, and each `<math>` in a
-# list is one entry, so several values belong in the list itself, whose text
-# is split at its commas. Commas inside brackets (a tuple, an interval) are
-# fine. $items is the `<math>`'s content as written (`1, 2`, `$a, 2`), given
-# when $hasItems is `yes`. The tags and $items are DoenetML, which stays in
-# English.
-list-math-child-with-commas = A `<math>` is one value, and each `<math>` in a `<{ $component }>` is one entry, so it can't hold several values separated by commas. Write the items in the `<{ $component }>` itself{ $hasItems ->
-        [yes] , as `<{ $component }>{ $items }</{ $component }>`
-       *[other] {""}
-    }.
+# A math written with a comma outside brackets (`1, 2`): a math is one value
+# (D81), so it can't hold several. Commas inside brackets (a tuple, an
+# interval, a set) are fine. $where says where the math is written:
+# - `list`: a `<math>` as a child of a list of maths or numbers ($component,
+#   the list's tag as written: `list`, `mathList`, `numberList`, …), where
+#   each `<math>` is one entry, so the items belong in the list itself, whose
+#   text is split at its commas;
+# - `math`: a `<math>` anywhere else; several values are a `<list>`;
+# - `attribute`: the attribute $attribute of the tag $component, which holds
+#   one math; $fix is `listInput` (a `prefill` of a `<mathInput>`: a
+#   `<mathInput list>` takes a list), `and` (`assumptions`: several are
+#   joined with `and`) or `brackets` (one value such as a tuple);
+# - `content`: what is written in the tag $component, which holds one value;
+#   $fix is `listInput` (a `<mathInput>`) or `list`.
+# $items is the math's content as written (`1, 2`, `$a, 2`), given when
+# $hasItems is `yes`. The tags, attributes and $items are DoenetML, which
+# stays in English.
+list-math-child-with-commas = { $where ->
+        [list] A `<math>` is one value, and each `<math>` in a `<{ $component }>` is one entry, so it can't hold several values separated by commas. Write the items in the `<{ $component }>` itself{ $hasItems ->
+            [yes] , as `<{ $component }>{ $items }</{ $component }>`
+           *[other] {""}
+        }.
+        [attribute] `{ $attribute }` on a `<{ $component }>` is one value, so it can't hold several values separated by commas{ $hasItems ->
+            [yes] {" "}(`{ $attribute }="{ $items }"`)
+           *[other] {""}
+        }. { $fix ->
+            [listInput] For an input that takes a list, write `<{ $component } list>`.
+            [and] To give several, join them with `and`, as `x > 0 and y > 0`.
+           *[other] Write one value, or put a tuple in brackets, as `(1, 2)`.
+        }
+        [content] A `<{ $component }>` holds one value, so what is written in it can't be several values separated by commas{ $hasItems ->
+            [yes] {" "}(`{ $items }`)
+           *[other] {""}
+        }. { $fix ->
+            [listInput] For an input that takes a list, write `<{ $component } list>`.
+           *[other] For several values, write a `<list>`{ $hasItems ->
+                [yes] , as `<list>{ $items }</list>`
+               *[other] {""}
+            }; for one value such as a tuple, put it in brackets.
+        }
+       *[math] A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`{ $hasItems ->
+            [yes] , as `<list>{ $items }</list>`
+           *[other] {""}
+        }; for one value such as a tuple, put it in brackets.
+    }
 
 # A `<list>`'s `type` names no type of list (D76: an invalid attribute value is
 # an error). The `type` is ignored and the list's type is decided from what it

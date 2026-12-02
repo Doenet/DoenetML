@@ -54,7 +54,10 @@ import { markCompositesMakingNoSectioning } from "./sectionNumberingAtLoad";
 import { markCopiedAwards, removeCopiedAwardMarks } from "./copiedAwards";
 import { decideAnswerTypesAtLoad } from "./answerTypesAtLoad";
 import { decideListTypesAtLoad } from "./listTypesAtLoad";
-import { mathCommasInListAtLoad } from "./mathCommasInListAtLoad";
+import {
+    mathCommasAtLoad,
+    mathCommasInListAtLoad,
+} from "./mathCommasInListAtLoad";
 import { spreadListArgumentsAtLoad } from "./listArgumentsAtLoad";
 import { decideUpdateValueTypesAtLoad } from "./updateValueTypesAtLoad";
 import { markChoiceReferencesInChoiceInputs } from "./choiceReferencesAtLoad";
@@ -1054,6 +1057,19 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
+    // A math is one value (D81), so a `<math>` or a math attribute written
+    // with a comma outside brackets anywhere is an error too. After the
+    // answers' types are decided, which read a written `<math>` (an award's
+    // `<math>1, 2</math>` still makes a list answer, with a list input).
+    diagnostics.push(
+        ...mathCommasAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+            sources: normalized_root.sources,
+            afterSugar: false,
+        }),
+    );
+
     // A bare `$choice` in a `<choiceInput>` is whether the choice was
     // submitted, not the choice: it adds none (#2097).
     diagnostics.push(
@@ -1073,6 +1089,18 @@ export async function normalizedDastToSerializedComponents(
     nComponents = sugarResult.nComponents;
 
     removeCopiedAwardMarks(sugarResult.components);
+
+    // A math the sugar made from what is written in a tag
+    // (`<mathInput>1, 2</mathInput>`, `<number>1, 2</number>`) with a comma
+    // outside brackets is the same error, naming that tag.
+    diagnostics.push(
+        ...mathCommasAtLoad({
+            serializedComponents: sugarResult.components,
+            componentInfoObjects,
+            sources: normalized_root.sources,
+            afterSugar: true,
+        }),
+    );
 
     // console.log(
     //     "after apply sugar",
