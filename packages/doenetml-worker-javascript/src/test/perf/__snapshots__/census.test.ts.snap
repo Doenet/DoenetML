@@ -15,7 +15,7 @@ exports[`component census of the micro-documents > answer when $mi=x 1`] = `
   "copies": 0,
   "dependencies": 518,
   "shadows": 0,
-  "stateVariables": 397,
+  "stateVariables": 398,
   "stateVariablesResolved": 262,
 }
 `;
@@ -56,10 +56,10 @@ exports[`component census of the micro-documents > collect numbers x4 1`] = `
   },
   "components": 10,
   "copies": 1,
-  "dependencies": 855,
+  "dependencies": 847,
   "shadows": 0,
   "stateVariables": 595,
-  "stateVariablesResolved": 366,
+  "stateVariablesResolved": 365,
 }
 `;
 
@@ -75,7 +75,7 @@ exports[`component census of the micro-documents > inline $n 1`] = `
   "copies": 0,
   "dependencies": 225,
   "shadows": 0,
-  "stateVariables": 133,
+  "stateVariables": 134,
   "stateVariablesResolved": 96,
 }
 `;
@@ -130,7 +130,7 @@ exports[`component census of the micro-documents > math displayDigits=$n 1`] = `
   "copies": 0,
   "dependencies": 303,
   "shadows": 0,
-  "stateVariables": 251,
+  "stateVariables": 252,
   "stateVariablesResolved": 128,
 }
 `;
@@ -164,10 +164,10 @@ exports[`component census of the micro-documents > math extend=$P.x simplify 1`]
   },
   "components": 7,
   "copies": 1,
-  "dependencies": 502,
+  "dependencies": 504,
   "shadows": 1,
   "stateVariables": 517,
-  "stateVariablesResolved": 216,
+  "stateVariablesResolved": 217,
 }
 `;
 
@@ -184,7 +184,7 @@ exports[`component census of the micro-documents > number $n+1 1`] = `
   "copies": 0,
   "dependencies": 358,
   "shadows": 0,
-  "stateVariables": 257,
+  "stateVariables": 258,
   "stateVariablesResolved": 154,
 }
 `;
@@ -203,7 +203,7 @@ exports[`component census of the micro-documents > number 2$mi 1`] = `
   "copies": 0,
   "dependencies": 474,
   "shadows": 0,
-  "stateVariables": 381,
+  "stateVariables": 382,
   "stateVariablesResolved": 213,
 }
 `;
@@ -234,10 +234,10 @@ exports[`component census of the micro-documents > number extend=$n 1`] = `
   },
   "components": 4,
   "copies": 1,
-  "dependencies": 334,
+  "dependencies": 336,
   "shadows": 1,
-  "stateVariables": 208,
-  "stateVariablesResolved": 145,
+  "stateVariables": 209,
+  "stateVariablesResolved": 146,
 }
 `;
 
@@ -252,10 +252,10 @@ exports[`component census of the micro-documents > numberList $l[1] 1`] = `
   },
   "components": 4,
   "copies": 0,
-  "dependencies": 384,
+  "dependencies": 376,
   "shadows": 0,
   "stateVariables": 242,
-  "stateVariablesResolved": 172,
+  "stateVariablesResolved": 171,
 }
 `;
 
@@ -273,10 +273,10 @@ exports[`component census of the micro-documents > point $P 1`] = `
   },
   "components": 11,
   "copies": 1,
-  "dependencies": 811,
+  "dependencies": 813,
   "shadows": 1,
   "stateVariables": 738,
-  "stateVariablesResolved": 382,
+  "stateVariablesResolved": 383,
 }
 `;
 
@@ -314,10 +314,10 @@ exports[`component census of the micro-documents > repeat for mathList $x[1] x2 
   },
   "components": 6,
   "copies": 1,
-  "dependencies": 467,
+  "dependencies": 451,
   "shadows": 1,
-  "stateVariables": 425,
-  "stateVariablesResolved": 192,
+  "stateVariables": 423,
+  "stateVariablesResolved": 190,
 }
 `;
 
@@ -333,10 +333,10 @@ exports[`component census of the micro-documents > repeatForSequence $i^2 x4 1`]
   },
   "components": 7,
   "copies": 0,
-  "dependencies": 362,
+  "dependencies": 354,
   "shadows": 0,
-  "stateVariables": 352,
-  "stateVariablesResolved": 139,
+  "stateVariables": 350,
+  "stateVariablesResolved": 138,
 }
 `;
 
@@ -351,10 +351,10 @@ exports[`component census of the micro-documents > repeatForSequence literal x4 
   },
   "components": 6,
   "copies": 0,
-  "dependencies": 308,
+  "dependencies": 300,
   "shadows": 0,
-  "stateVariables": 290,
-  "stateVariablesResolved": 124,
+  "stateVariables": 289,
+  "stateVariablesResolved": 123,
 }
 `;
 
@@ -368,10 +368,10 @@ exports[`component census of the micro-documents > shuffle literal x4 1`] = `
   },
   "components": 3,
   "copies": 0,
-  "dependencies": 336,
+  "dependencies": 328,
   "shadows": 0,
-  "stateVariables": 215,
-  "stateVariablesResolved": 148,
+  "stateVariables": 214,
+  "stateVariablesResolved": 147,
 }
 `;
 
@@ -387,10 +387,10 @@ exports[`component census of the micro-documents > sort $l of 4 1`] = `
   },
   "components": 6,
   "copies": 1,
-  "dependencies": 735,
+  "dependencies": 713,
   "shadows": 1,
-  "stateVariables": 462,
-  "stateVariablesResolved": 305,
+  "stateVariables": 460,
+  "stateVariablesResolved": 303,
 }
 `;
 
@@ -410,7 +410,7 @@ exports[`component census of the micro-documents > text hide=$b, graph xMin=$n 1
   "copies": 0,
   "dependencies": 428,
   "shadows": 0,
-  "stateVariables": 323,
+  "stateVariables": 325,
   "stateVariablesResolved": 214,
 }
 `;
@@ -428,7 +428,7 @@ exports[`component census of the micro-documents > textList $mi a 1`] = `
   },
   "components": 6,
   "copies": 1,
-  "dependencies": 541,
+  "dependencies": 535,
   "shadows": 1,
   "stateVariables": 411,
   "stateVariablesResolved": 248,

@@ -269,7 +269,7 @@ describe("List operator results as children @group4", async () => {
         });
     });
 
-    it("a reference to a hidden operator shows its results", async () => {
+    it("a reference to a hidden operator is hidden with it, and its entries collected on their own are shown", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <booleanInput name="show" />
@@ -289,9 +289,12 @@ describe("List operator results as children @group4", async () => {
     `,
         });
 
-        for (const [show, pCollectList, pExtend] of [
-            [false, "", ""],
-            [true, "1, 3", "1, 3"],
+        // A reference to the operator, or to what holds such a reference,
+        // is hidden with it (D9, D66 decision 1). Its entries collected one
+        // by one take their own `hide`, not the operator's (D29 rule 4).
+        for (const [show, shown] of [
+            [false, ""],
+            [true, "1, 3"],
         ] as const) {
             if (show) {
                 await updateBooleanInputValue({
@@ -301,13 +304,13 @@ describe("List operator results as children @group4", async () => {
                 });
             }
             await expectTexts(core, resolvePathToNodeIdx, {
-                pRef: "1, 3",
+                pRef: shown,
                 pCollect: "1, 3",
-                pCollectList,
-                pExtend,
+                pCollectList: shown,
+                pExtend: shown,
                 pGroup: "",
                 pHidden: "",
-                pGroupOfRef: "1, 3",
+                pGroupOfRef: shown,
             });
             // The `text` of a copy of a `<p>` is blank on `main` too, so
             // read what its renderers show.
@@ -317,7 +320,7 @@ describe("List operator results as children @group4", async () => {
                     await core.returnAllStateVariables(false, true),
                     await resolvePathToNodeIdx("pRefOfRef"),
                 ),
-            ).eq("1, 3");
+            ).eq(shown);
         }
     });
 

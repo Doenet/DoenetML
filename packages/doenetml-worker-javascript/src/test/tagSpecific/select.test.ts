@@ -2515,10 +2515,9 @@ describe("Select tag tests @group2", async () => {
         expect(theList4).eqls(theList1);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
-    it("select with hide will hide replacements but not copies", async () => {
+    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // #246), so the second paragraph shows what the first does.
+    it("select with hide hides replacements and references", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p>Selects and hide</p>
@@ -2556,12 +2555,11 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
+    // A reference to a component named inside a hidden select is shown: the
+    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
     it("select with hide will hide named grandchildren replacements but not copies", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -2628,9 +2626,8 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${a}, , ${c}, ${d}, ${e}`);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
+    // A reference to a component named inside a hidden select is shown: the
+    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
     it("select with hide will hide named grandchildren replacements but not copies", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -2697,9 +2694,8 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${a}, , ${c}, ${d}, ${e}`);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
+    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // #246), so the second paragraph shows what the first does.
     it("selects hide dynamically", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -2744,7 +2740,7 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
 
         await updateBooleanInputValue({
             boolean: true,
@@ -2763,7 +2759,7 @@ describe("Select tag tests @group2", async () => {
         ).eq(`, ${d}`);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`, ${d}`);
 
         await updateBooleanInputValue({
             boolean: false,
@@ -2782,7 +2778,7 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
     });
 
     it("string and blank strings in options", async () => {

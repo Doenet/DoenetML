@@ -20,8 +20,9 @@ vi.mock("hyperformula");
  *    but it still counts for indices and wherever the list is read as a
  *    value (`<math>$l</math>`);
  * 4. a reference to the entry (`$l[k]`), or to the whole list (`$l`), keeps
- *    the entry hidden; one made hidden only by the list's own `hide` is
- *    shown (CTX-8).
+ *    the entry hidden; an entry referenced on its own and made hidden only
+ *    by the list's own `hide` is shown (CTX-8), while a reference to the
+ *    whole of a hidden list is hidden with it (D9, D66 decision 1).
  */
 describe("A hidden entry of a list @group4", async () => {
     /**
@@ -464,9 +465,10 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
     const contents = [
         { content: `<textList hide>q</textList> r`, text: " r" },
         { content: `<group hide><text>q</text></group> r`, text: " r" },
-        // a bare reference to a hidden list or group is shown (D9)
-        { content: `$tl r`, text: "q r" },
-        { content: `$g r`, text: "q r" },
+        // a reference to a hidden list or group is hidden with it (D9, D66
+        // decision 1)
+        { content: `$tl r`, text: " r" },
+        { content: `$g r`, text: " r" },
         // an entry referenced on its own is shown when only the list is
         // hidden (D29 rule 4), and an `extend` of a hidden list is hidden
         { content: `$tl[1] r`, text: "q r" },
@@ -475,8 +477,7 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
             content: `<group hide><textList>q</textList></group> r`,
             text: " r",
         },
-        // a bare reference to a hidden `<collect>` is hidden
-        // (`listHiddenWithReferences`)
+        // and so is a reference to a hidden `<collect>`
         { content: `$c r`, text: " r" },
         {
             content: `<collect hide componentType="text" from="$s"/> r`,
@@ -488,7 +489,7 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
             content: `<group hide><sequence from="1" to="2"/></group> r`,
             text: " r",
         },
-        { content: `$seq r`, text: "1, 2 r" },
+        { content: `$seq r`, text: " r" },
         {
             content: `<numberList hide><number>1</number></numberList> r`,
             text: " r",
@@ -510,7 +511,7 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
             content: `<group hide><repeatForSequence from="1" to="2" valueName="v"><point>($v,1)</point></repeatForSequence></group> r`,
             text: " r",
         },
-        { content: `$rs r`, text: "1, 2 r" },
+        { content: `$rs r`, text: " r" },
     ];
 
     for (const { content, text } of contents) {
