@@ -560,8 +560,9 @@ reference-index-selects-nothing = `{ $reference }`: an index cannot select anyth
 # $container is `record` for an index right after an `<answer>`'s
 # `currentResponses` or `submittedResponses` (D84), a record of its responses
 # reached by name ($component is then `answer`, $child `named` when the
-# response at that place comes from a named input, and $suggestion the record
-# followed by `.` and that name, or `x`).
+# response at that place comes from a named input, else `unnamed`, also when
+# the index isn't a number or no response is at that place, and $suggestion
+# the record followed by `.` and that name, or `x`).
 
 reference-index-selects-child =
     { $container ->
@@ -2822,10 +2823,11 @@ answer-responses-of-several-types = An `<answer>` reads a response from this `<c
 # `$`; $record is `currentResponses` or `submittedResponses`. $reason is
 # `noReferent` when the path names nothing, `ambiguous` when it names more
 # than one component (`m` where `sec1.m` and `sec2.m` are both responses),
-# and `notResponse` when what it names isn't one of the answer's responses,
-# and `index` when the path has an index ($index, as written) that is no
-# position (`ci[0]`, `ci[1.5]`). $suggestion is, for `ambiguous`, the
-# reference with a path that reaches one of them
+# `notResponse` when what it names isn't one of the answer's responses (also
+# a property of a source, `mi.value`, and an entry of a response that holds
+# no list, `ci[2]`), and `index` when the path has an index ($index, as
+# written) that is no position (`ci[0]`, `ci[1.5]`). $suggestion is, for
+# `ambiguous`, the reference with a path that reaches one of them
 # (`$a.submittedResponses.sec1.m`).
 # References, names and tags stay in English.
 answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason ->

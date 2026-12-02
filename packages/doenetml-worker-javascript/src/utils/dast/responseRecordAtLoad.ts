@@ -30,8 +30,8 @@
  *   `submittedResponse2`, `currentResponse1`, … are retired, with the same
  *   error.
  *
- * - **An index that is no position** (`ci[0]`, `ci[1.5]`) is the same error
- *   (`doenet-e0101`, `reason: index`).
+ * - **An index that is no position** (`ci[0]`, `ci[1.5]`) in a field is a
+ *   field that names nothing (`doenet-e0101`, `reason: index`).
  *
  * An answer made with `extend` or `copy` and nothing of its own has its
  * source's names, so its fields are resolved from its source and its slots
