@@ -7,7 +7,7 @@
  * `$b` is b's tag, an input what it holds (`$ti` of a `<textInput>` is a
  * text), a property the type its component declares or the DoenetML decides
  * (`$P.x` is a math, `$g.hide` a boolean), an entry of a list its entry type,
- * and a list each of its entries. A wrapper that stands for one component
+ * and a list the list itself, set as a whole (below). A wrapper that stands for one component
  * (COLL-3) is that component: a `<group>` holding one, each case of a
  * `<conditionalContent>`, each option of a `<select>`, and an iteration an
  * index picks (`$r[1]`, `$r[$i]`; every iteration is of the same template),
@@ -23,7 +23,27 @@
  *   `newValue` always was.
  *
  * What is decided is written as the `<updateValue>`'s `type`, as if the
- * author had written it. Reported here:
+ * author had written it.
+ *
+ * **A list target is the list, set as a whole** (D85 items 1 and 7,
+ * Doenet/DoenetML#2689): `$l` of a typed list (`<numberList>`, a `<list>`
+ * made one, a `<sequence>`, …), also through a wrapper of one, is one target,
+ * and `newValue` is a list of its entry type (ACT-2a). So `newValue` is
+ * built as the authored list of that type (`<numberList>`, `<textList>`,
+ * `<pointList>`, …, `LIST_TYPES`) in place of the one value it is otherwise:
+ * its text is split and its lists flattened exactly as the target's own
+ * content is (`"1 3"` and `"1, 3"` are two entries, `"$l 4"` appends 4, an
+ * empty `$l` adds nothing, COLL-4), by the list's own sugar, with nothing
+ * to keep in step here. It is marked (`doenetAttributes.newValueIsList`),
+ * and the `<updateValue>` writes the list's entries (`values`) to the
+ * target's `wholeListWrite`. What the target's entries come from, as written
+ * (`$a`, `<math>`), is recorded (`doenetAttributes.wholeListEntrySources`)
+ * for the warning when their number can't change (`doenet-w0223`), and
+ * whether `newValue` is written as literal text
+ * (`doenetAttributes.newValueCountDecided`), which decides its level
+ * (DIAG-2). An entry (`$l[2]`) is one value of the entry type, as before.
+ *
+ * Reported here:
  *
  * - a written `type` that disagrees with the target's, or names no type
  *   (`doenet-e0096`): the target's is used. A number and a math agree, as
@@ -52,6 +72,7 @@ import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { allComponents } from "./copiedAwards";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 import { typeHasProperty } from "./typeChangeAtLoad";
+import { LIST_TYPES, writtenComponentType } from "../listTypes";
 
 /** The types an `<updateValue>` reads `newValue` as. */
 export type UpdateValueType = "math" | "number" | "text" | "boolean";
@@ -61,9 +82,20 @@ const UPDATE_VALUE_TYPES = new Set(["math", "number", "text", "boolean"]);
 /**
  * What a target is found to be: the tags of the components it may change
  * (`tags`, with the type each is read as), or `undefined` when the DoenetML
- * isn't read here.
+ * isn't read here. A list, set as a whole (D85), has the type of its entries
+ * (`entryType`) and where they come from, as written (`sources`).
  */
-type Found = { tag: string; type: UpdateValueType }[] | undefined;
+type FoundTarget = {
+    tag: string;
+    type: UpdateValueType;
+    wholeList?: { entryType: string; sources: string[] };
+};
+type Found = FoundTarget[] | undefined;
+
+/** The authored list of entries of `entryType`, which `newValue` is built as. */
+function listTagOfEntryType(entryType: string) {
+    return LIST_TYPES[entryType === "integer" ? "number" : entryType];
+}
 
 /**
  * Decide the type of each `<updateValue>` in `serializedComponents` (see
@@ -176,6 +208,84 @@ export function decideUpdateValueTypesAtLoad({
         } as unknown as SerializedComponent;
     }
 
+    /**
+     * Where the entries of the list `node` come from, as the author wrote
+     * them (DIAG-3), for a warning that their number can't change (D85 item
+     * 3): each reference among its children (`$a`), each component written
+     * in it (`$c` by its name, else `<math>`, each said once), or the
+     * reference an `extend` or `copy` makes it
+     * from. A list whose whole content is one reference to a list written
+     * in the document passes a write to that list (D85 item 7), so it is
+     * followed there. None when its entries are its own (literal pieces).
+     */
+    function entrySourcesOf(
+        node: SerializedComponent,
+        seen: Set<number>,
+    ): string[] {
+        if (seen.has(node.componentIdx)) {
+            return [];
+        }
+        seen = new Set(seen).add(node.componentIdx);
+        const asWritten = (ref: any) =>
+            doenetMLReferenceAsWritten(ref?.originalPath, sources);
+        /** The list a reference `ref` names, when it is one written here. */
+        const listNamed = (ref: any) => {
+            if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length) {
+                return undefined;
+            }
+            const referent =
+                componentsByIdx.get(ref.nodeIdx) ??
+                copiesByCreatedIdx.get(ref.nodeIdx);
+            const tag = referentType(ref.nodeIdx);
+            return referent !== undefined &&
+                tag !== undefined &&
+                allClasses[tag]?.listEntryComponentType !== undefined
+                ? referent
+                : undefined;
+        };
+        if (node.componentType === "_copy" && node.extending) {
+            // an `extend` or `copy` of a list is that list (REF-2)
+            const ref: any = unwrapSource(node.extending as any);
+            const list = listNamed(ref);
+            return list ? entrySourcesOf(list, seen) : [asWritten(ref)];
+        }
+        const children = (node.children ?? []).filter(
+            (child) => typeof child !== "string" || child.trim() !== "",
+        );
+        const [only] = children;
+        if (
+            children.length === 1 &&
+            typeof only === "object" &&
+            only.componentType === "_copy" &&
+            only.extending
+        ) {
+            const list = listNamed(unwrapSource(only.extending as any));
+            if (list) {
+                return entrySourcesOf(list, seen);
+            }
+        }
+        const found: string[] = [];
+        for (const child of children) {
+            if (typeof child === "string") {
+                // a literal piece, the list's own
+                continue;
+            }
+            if (child.componentType === "_copy" && child.extending) {
+                found.push(asWritten(unwrapSource(child.extending as any)));
+            } else {
+                // a component written in it, by its name if the author
+                // gave it one (one made for it starts with `_`)
+                const name = (child.attributes?.name as any)?.primitive?.value;
+                found.push(
+                    typeof name === "string" && !name.startsWith("_")
+                        ? `$${name}`
+                        : `<${writtenComponentType(child)}>`,
+                );
+            }
+        }
+        return found;
+    }
+
     /** The components a wrapper holding `children` holds, as written. */
     function held(children: (SerializedComponent | string)[]) {
         return children.filter((child) =>
@@ -254,9 +364,19 @@ export function decideUpdateValueTypesAtLoad({
         tag: string,
         node: SerializedComponent | undefined,
     ): Found {
-        if (allClasses[tag]?.listEntryComponentType !== undefined) {
-            // each entry of a list
-            return one(tag);
+        const entryType = allClasses[tag]?.listEntryComponentType;
+        if (typeof entryType === "string") {
+            // the list itself, set as a whole (D85 item 1)
+            return [
+                {
+                    tag,
+                    type: readAs(tag),
+                    wholeList: {
+                        entryType,
+                        sources: node ? entrySourcesOf(node, new Set()) : [],
+                    },
+                },
+            ];
         }
         // The `<updateValue>` changes its `value` (an input's, what it
         // holds), of the type its component declares or the DoenetML
@@ -386,7 +506,7 @@ export function decideUpdateValueTypesAtLoad({
         } else {
             return undefined;
         }
-        const found: { tag: string; type: UpdateValueType }[] = [];
+        const found: FoundTarget[] = [];
         for (const children of wrappers) {
             // A name after it (`$r[2].b`) is of a component it holds.
             const [name, ...afterName] = after;
@@ -592,6 +712,52 @@ export function decideUpdateValueTypesAtLoad({
         }
 
         writeType(decided);
+
+        // A list target, set as a whole (D85): `newValue` is a list of its
+        // entry type, read as the list's own content is (see above). Only
+        // when every target is a list of one entry type; a mix (a case
+        // showing a list, another a math) is left one value.
+        const entryTypes = new Set(found.map((f) => f.wholeList?.entryType));
+        const listTag =
+            entryTypes.size === 1 && !entryTypes.has(undefined)
+                ? listTagOfEntryType([...entryTypes][0]!)
+                : undefined;
+        const newValueAttribute: any = attributeOf(update, "newValue");
+        if (listTag !== undefined) {
+            update.doenetAttributes = {
+                ...(update.doenetAttributes ?? {}),
+                newValueIsList: true,
+                // what the entries come from, named when their number
+                // can't change (`doenet-w0223`)
+                wholeListEntrySources: [
+                    ...new Set(found.flatMap((f) => f.wholeList!.sources)),
+                ],
+                // a count written as literal text is the author's; one
+                // from references can change (DIAG-2)
+                newValueCountDecided:
+                    newValueAttribute === undefined ||
+                    (newValueAttribute.type === "component" &&
+                        (newValueAttribute.component?.children ?? []).every(
+                            (child: unknown) => typeof child === "string",
+                        )),
+            };
+            if (
+                newValueAttribute?.type === "component" &&
+                newValueAttribute.component
+            ) {
+                update.attributes = {
+                    ...update.attributes,
+                    newValue: {
+                        ...newValueAttribute,
+                        component: {
+                            ...newValueAttribute.component,
+                            componentType: listTag,
+                        },
+                    },
+                };
+            }
+            continue;
+        }
 
         // `true` or `false` read as a number or a math is a type mix (D47
         // decisions 3 and 4, D54 decision 2), a blank, as a reference to a
