@@ -165,6 +165,7 @@ impl Error {
             Unsupported(_) => "cells-unsupported",
             ListKindsMix { .. } => "doenet-e0076",
             TypeCycle(_) => "cells-type-cycle",
+            TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) => "doenet-e0098",
             ListTypeUnknown(_) => "doenet-e0099",
             OtherRelease { .. } => "cells-other-release",

@@ -21,8 +21,14 @@ pub(in crate::compile) type Node = (TemplateId, ElemId, Place);
 pub(in crate::compile) enum Resolved<N = Node> {
     /// The type the chain ends at.
     Is(ComponentType),
-    /// The chain ends at no one type: the place's planner decides.
+    /// The chain ends where there is nothing to take a type from (an
+    /// answer with no input written, which makes its own): the place's
+    /// planner decides.
     Unknown,
+    /// The chain ends at types that are no one type (an answer's inputs of
+    /// several types): an error naming the chain, and the planner's
+    /// default in its place.
+    Several(Vec<N>, Vec<ComponentType>),
     /// The chain comes back to a node on it: the nodes of the cycle.
     Cycle(Vec<N>),
 }
@@ -31,6 +37,8 @@ pub(in crate::compile) enum Resolved<N = Node> {
 /// from.
 enum Edge<N> {
     Leaf(Option<ComponentType>),
+    /// Types that join at no one type.
+    Several(Vec<ComponentType>),
     To(N),
 }
 
@@ -53,13 +61,56 @@ pub(in crate::compile) fn resolve(
         }
     }
     let (out, cycles) = order(starts, |n| edge(rd, ar, n));
-    let errors = cycles
+    // Where a diagnostic goes: the place's element, or the nearest one
+    // around it written in the source.
+    let at = |n: &Node| {
+        let (t, mut e) = (n.0, n.1);
+        loop {
+            let el = &rd.outlined(t).elems[e.index()];
+            if el.node != NodeId::NONE {
+                return Some(el.node);
+            }
+            if el.name_scope == ROOT_SCOPE {
+                return None;
+            }
+            e = el.name_scope;
+        }
+    };
+    let mut errors: Vec<Diagnostic> = cycles
         .iter()
-        .map(|cycle| {
-            let node = rd.outlined(cycle[0].0).elems[cycle[0].1.index()].node;
-            Diagnostic::error(Some(node), &Error::TypeCycle(describe(rd, cycle)))
+        .map(|cycle| Diagnostic::error(at(&cycle[0]), &Error::TypeCycle(describe(rd, cycle))))
+        .collect();
+    // Each chain ending at several types, at the outermost place on it
+    // (each award, not again at its answer): a place no other such chain
+    // passes through.
+    let inner: HashSet<Node> = out
+        .values()
+        .filter_map(|r| match r {
+            Resolved::Several(chain, _) => Some(chain.iter().skip(1).copied()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    let mut several: Vec<(&Node, &Vec<Node>, &Vec<ComponentType>)> = out
+        .iter()
+        .filter_map(|(n, r)| match r {
+            Resolved::Several(chain, types) if !inner.contains(n) => Some((n, chain, types)),
+            _ => None,
         })
         .collect();
+    several.sort_by_key(|(n, _, _)| (n.0, n.1));
+    for (n, chain, types) in several {
+        let mut tags: Vec<String> = types.iter().map(|t| format!("<{}>", t.tag())).collect();
+        tags.sort();
+        tags.dedup();
+        errors.push(Diagnostic::error(
+            at(n),
+            &Error::TypeChainSeveral {
+                chain: describe_chain(rd, chain),
+                types: tags.join(", "),
+            },
+        ));
+    }
     (out, errors)
 }
 
@@ -84,8 +135,16 @@ fn order<N: Copy + Eq + std::hash::Hash>(
             match edge(at) {
                 Edge::Leaf(Some(ty)) => break Resolved::Is(ty),
                 Edge::Leaf(None) => break Resolved::Unknown,
+                Edge::Several(types) => break Resolved::Several(chain.clone(), types),
                 Edge::To(next) => {
                     if let Some(r) = out.get(&next) {
+                        // Into a chain ending at several types: this one,
+                        // to that end.
+                        if let Resolved::Several(rest, types) = r {
+                            let mut whole = chain.clone();
+                            whole.extend(rest.iter().skip_while(|&&n| n != next));
+                            break Resolved::Several(whole, types.clone());
+                        }
                         break r.clone();
                     }
                     match chain.iter().position(|&n| n == next) {
@@ -99,8 +158,17 @@ fn order<N: Copy + Eq + std::hash::Hash>(
                 }
             }
         };
-        for n in chain {
-            out.insert(n, end.clone());
+        for (k, n) in chain.iter().enumerate() {
+            // Each node on a chain ending at several types holds the chain
+            // from itself.
+            let r = match &end {
+                Resolved::Several(whole, types) => Resolved::Several(
+                    whole[whole.iter().position(|m| m == n).unwrap_or(k)..].to_vec(),
+                    types.clone(),
+                ),
+                r => r.clone(),
+            };
+            out.insert(*n, r);
         }
     }
     (out, cycles)
@@ -111,7 +179,9 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
     let el = rd.outlined(t).elems[e.index()].clone();
     let ty = el.component_type;
     // A literal `type` names the type the element's values are (TYPE-5).
-    if place == Place::Children
+    let written = el.node != NodeId::NONE;
+    if written
+        && place == Place::Children
         && matches!(ty.wants(Place::Attr("type")), Some(Want::Literal(_)))
         && let Some(a) = rd.dast.attr_peek(el.node, "type")
     {
@@ -135,7 +205,11 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
                     types.push(input_value(x).unwrap_or(x));
                 }
             }
-            Edge::Leaf(crate::components::types::join(&types))
+            match crate::components::types::join(&types) {
+                Some(ty) => Edge::Leaf(Some(ty)),
+                None if types.is_empty() => Edge::Leaf(None),
+                None => Edge::Several(types),
+            }
         }
         _ => match ty.wants(place) {
             Some(Want::SameAs(q)) => Edge::To((t, e, q)),
@@ -145,6 +219,9 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
                 let Place::Attr(name) = place else {
                     return Edge::Leaf(None);
                 };
+                if !written {
+                    return Edge::Leaf(None);
+                }
                 let Some(m) = rd
                     .dast
                     .attr_peek(el.node, name)
@@ -208,7 +285,11 @@ fn input_value(ty: ComponentType) -> Option<ComponentType> {
 fn describe(rd: Reader<'_>, cycle: &[Node]) -> String {
     let one = |&(t, e, place): &Node| {
         let el = &rd.outlined(t).elems[e.index()];
-        let name = rd.dast.strings.get(el.name);
+        let name = if el.name == StrId::NONE {
+            ""
+        } else {
+            rd.dast.strings.get(el.name)
+        };
         let who = if name.is_empty() {
             format!("<{}>", el.component_type.tag())
         } else {
@@ -218,12 +299,29 @@ fn describe(rd: Reader<'_>, cycle: &[Node]) -> String {
             Place::Attr(a) => format!("{who}'s `{a}`"),
             Place::Children | Place::Group(_) => format!("{who}'s content"),
             Place::Owner => format!("{who}'s owner"),
-            Place::Inputs => format!("{who}'s inputs"),
+            Place::Inputs => format!("the inputs written in {who}"),
         }
     };
     let mut parts: Vec<String> = cycle.iter().map(one).collect();
     parts.push(one(&cycle[0]));
     parts.join(" takes the type of ")
+}
+
+/// A chain, as an author reads it: each place taking the type of the
+/// next.
+fn describe_chain(rd: Reader<'_>, chain: &[Node]) -> String {
+    // An owner is a step of the graph, not a place an author wrote.
+    let chain: Vec<Node> = chain
+        .iter()
+        .copied()
+        .filter(|n| n.2 != Place::Owner)
+        .collect();
+    let mut s = describe(rd, &chain);
+    // `describe` closes a cycle; a chain ends where it ends.
+    if let Some(i) = s.rfind(" takes the type of ") {
+        s.truncate(i);
+    }
+    s
 }
 
 impl SourceReader<'_> {
@@ -277,5 +375,21 @@ mod tests {
         assert_eq!(out[&8], Resolved::Unknown);
         asked.sort();
         assert_eq!(asked, [1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    /// A chain into types that join at no one type resolves, from each
+    /// place on it, to the chain from that place and the types.
+    #[test]
+    fn a_chain_into_several_types_keeps_its_chain() {
+        let some = ComponentType::ALL[0];
+        let (out, cycles) = order(vec![1, 3], |n: u32| match n {
+            1 => Edge::To(2),
+            3 => Edge::To(2),
+            _ => Edge::Several(vec![some, some]),
+        });
+        assert!(cycles.is_empty());
+        assert_eq!(out[&1], Resolved::Several(vec![1, 2], vec![some, some]));
+        assert_eq!(out[&3], Resolved::Several(vec![3, 2], vec![some, some]));
+        assert_eq!(out[&2], Resolved::Several(vec![2], vec![some, some]));
     }
 }
