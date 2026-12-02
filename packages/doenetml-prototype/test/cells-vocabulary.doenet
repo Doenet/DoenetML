@@ -110,6 +110,7 @@
         <mathList name="ml">x y+1</mathList> $ml[2]
         <booleanList>true false</booleanList>
         <list>1 2 3</list> <list type="text">a b</list>
+        <list><ref to="https://doenet.org">a</ref><ref to="https://doenet.org">b</ref></list>
         <tupleList>(1,2) (3,4)</tupleList>
         <integer>3.7</integer> <intComma>25236501.35</intComma>
         <pluralize>dog</pluralize>
@@ -286,6 +287,7 @@
     <text anchor="$P1">origin</text>
     <integer>2</integer> <intComma>2000</intComma> <pluralize>dog</pluralize>
     <list>1 2</list> <tupleList>(1,2) (3,4)</tupleList>
+    <list><circle center="(6,1)" radius="1" /><circle center="(2,1)" radius="1" /></list>
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
 </graph>
