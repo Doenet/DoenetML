@@ -75,9 +75,9 @@ pub use values::MAX_TUPLE;
 /// entries come last, so no other type's discriminant depends on them.
 macro_rules! component_types {
     (
-        $($(#[$doc:meta])* $variant:ident => $def:expr,)*;
+        $($(#[$doc:meta])* $variant:ident => $def:path $([$tag:literal])?,)*;
         #[cfg(test)] {
-            $($(#[$tdoc:meta])* $tvariant:ident => $tdef:expr,)*
+            $($(#[$tdoc:meta])* $tvariant:ident => $tdef:path,)*
         }
     ) => {
         /// `repr(u16)` so the renderer can read the type column as a
@@ -88,7 +88,7 @@ macro_rules! component_types {
         pub enum ComponentType {
             $(
                 $(#[$doc])*
-                #[doc = concat!("\n\nDefined by [`", stringify!($def), "`](", stringify!($def), ").")]
+                #[doc = concat!("\n\nDefined by [`", stringify!($def), "`](", stringify!($def), ")" $(, ", as `<", $tag, ">`")?, ".")]
                 $variant,
             )*
             $(
@@ -109,7 +109,7 @@ macro_rules! component_types {
 
         /// Every type's row, indexed by discriminant.
         pub const COMPONENT_DEFS: &[ComponentDef] = &[
-            $($def,)*
+            $($def $(.get($tag))?,)*
             $(#[cfg(test)] $tdef,)*
         ];
 
@@ -226,10 +226,10 @@ component_types! {
     Caption => containers::blocks::caption::DEFINITION,
     Footnote => containers::blocks::footnote::DEFINITION,
     PostponeRenderContainer => containers::blocks::postpone_render_container::DEFINITION,
-    Abs => operators::abs::DEFINITION,
-    Sign => operators::abs::SIGN,
-    Floor => operators::abs::FLOOR,
-    Ceil => operators::abs::CEIL,
+    Abs => operators::abs::TAGS["abs"],
+    Sign => operators::abs::TAGS["sign"],
+    Floor => operators::abs::TAGS["floor"],
+    Ceil => operators::abs::TAGS["ceil"],
     Round => operators::round::DEFINITION,
     SetSmallToZero => operators::set_small_to_zero::DEFINITION,
     WrapNumberPeriodic => operators::wrap_number_periodic::DEFINITION,
