@@ -720,7 +720,7 @@ unlinked: `copy` from the written prefill, `copyWithState` from the source's sta
 (D33). A copy of another tag than its source's is made from the source's value (D26, REF-5) and
 is no error.
 
-**Known violations:** **fixed by #2716:** a written input was read as its value, or dropped, in
+**Fixed by #2773** (closing #2731): an input in a `<textInput>` is `e0100`; a copy through an iteration (`copy="$r[1].g"`) is read; an input made from an `<answer>` is `e0065`; a copy of an inline choice input pasting an input in a choice is `e0100`; `e0057` no longer beside `e0100`. **Known violations:** **fixed by #2716:** a written input was read as its value, or dropped, in
 lists, sorts, value tags, operators, the list operators, a `<matrix>`'s rows, a `<label>`, a
 `<ref>` and an inline choice; each is `e0100` now (a `<choiceInput>` in `<considerAsResponses>`
 stopped the document). **Left (#2731):** an input in a `<textInput>` is `w0107` from its sugar's

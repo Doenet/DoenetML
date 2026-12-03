@@ -3575,6 +3575,11 @@ Each follows the recommendation in #2509, except where noted.
    passes it to the source; the first write wins for points, repeats made a list and the
    rectangle (#1510); an unnamed answer's `rootName` is its `stateId`. Leftovers #2750.
 
+   **Done by #2776** (closing #2750, items 3, 4, 11 carried to #2781): the first write wins in
+   every graphical component (each inverse writes in reverse order; `<math>`'s too); `fixLocation`
+   through a property is refused; a reference to a named copy is hidden as the copy is; the
+   sectioning Cypress tests follow D66 decision 16.
+
    **Decided December 2026 (#2750 items 1–3, 8):**
    - **The first write wins per component** for now: the polygon, polyline and every other
      component writing coordinates to one value order their inverses so the first write lands
