@@ -217,6 +217,25 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
             "doenet-w0203: This `<line>` is read only as a `<math>`, which a `<number>` doesn't take, so it is a blank here. To use its slope, give it a name and write that name followed by `.slope`.",
         ]);
     });
+
+    it("an input, or a value that is a blank in the list, on a copy of a list replaces its entries, as in the list written alone", async () => {
+        const d = await load(`
+<numberList name="nl">1 2</numberList>
+<textList name="tl">a b</textList>
+<textInput name="ti" prefill="5"/>
+<mathInput name="mi" prefill="7"/>
+<boolean name="b">true</boolean>
+<numberList name="c" copy="$nl">$ti</numberList>
+<textList name="c2" copy="$tl">$mi</textList>
+<numberList name="c3" copy="$nl">$b</numberList>
+`);
+        expect(await d.stateValue("c", "numbers")).eqls([5]);
+        expect(await d.stateValue("c2", "texts")).eqls(["7"]);
+        // as `<numberList>$b</numberList>` is: a blank, with its warning
+        expect(d.diagnostics()).eqls([
+            "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
+        ]);
+    });
 });
 
 describe("A name among the entries a copy's own replace is an error at load (D75, #2707 item 3) @group4", () => {

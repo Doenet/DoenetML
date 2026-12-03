@@ -734,9 +734,11 @@ function markListCopyContentReplaced({
 /**
  * Whether a list of `listType` takes a child of `childType` as an entry,
  * as a copy of a value does (`isNotTakenByCopy` in `Copy.js`): one of its
- * child groups takes it as itself, or else what it stands in as (its
- * adapters, as `ChildMatcher` reads it), unless the list's entry can't be
- * made from it (`typeChangeRule`'s `unrelated`). A `<circle>` in a
+ * child groups takes it as itself, or else the list's entry can be made
+ * from it (anything but `typeChangeRule`'s `unrelated`: an input's value,
+ * or a blank with its own warning, as the list written alone has), or, for
+ * a list with no entry type, what it stands in as (its adapters, as
+ * `ChildMatcher` reads it). A `<circle>` in a
  * `<mathList>` or a `<point>` in a `<numberList>` is not one: it is an
  * invalid child, so a `copy` of a list given only that keeps its source's
  * entries (D78 decision 2).
@@ -777,9 +779,10 @@ function listTakesAsEntry(
             sourceType: childType,
             componentInfoObjects,
         });
-        if (!rule.allowed && rule.kind === "unrelated") {
-            return false;
-        }
+        // what it is made from (a `<textInput>`'s text in a `<numberList>`)
+        // or stands in as, if a blank (a `<boolean>`, with `doenet-w0203`),
+        // is taken, as in the list written alone
+        return !(!rule.allowed && rule.kind === "unrelated");
     }
     return adapterTypesOf(childType, componentInfoObjects).some(groupTakes);
 }
