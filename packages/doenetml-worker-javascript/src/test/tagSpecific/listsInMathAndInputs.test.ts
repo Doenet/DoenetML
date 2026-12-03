@@ -838,7 +838,8 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     it("a group holding one list and a setup is passed a write, as the load reads it (D85 item 7, COLL-3)", async () => {
         // a `<setup>`, blank text and a comment aren't counted: the group
         // holds one list and stands for it, so the write goes to that list,
-        // which takes any count. Also through a reference to the group
+        // which takes any count. Also through a reference to the group, and
+        // for the option of a one-pick select
         const doenetML = `
     <list name="gs"><group><mathList name="a">1 2</mathList><setup><number name="k">3</number></setup></group></list>
     <mathInput list name="igs">$gs</mathInput>
@@ -850,7 +851,10 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         <mathList name="d">1 2</mathList>
     </group></list>
     <mathInput list name="igc">$gc</mathInput>
+    <list name="so"><select><option><mathList name="e">1 2</mathList><setup><number name="k3">3</number></setup></option></select></list>
+    <mathInput list name="iso">$so</mathInput>
     <p name="pa">$a</p>
+    <p name="pe">$e</p>
     <p name="pb">$b</p>
     <p name="pd">$d</p>
     `;
@@ -861,6 +865,8 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pb")).eq("4, 5, 6");
         await loaded.type("igc", "3");
         expect(await loaded.text("pd")).eq("3");
+        await loaded.type("iso", "5, 6, 7");
+        expect(await loaded.text("pe")).eq("5, 6, 7");
         expect(loaded.codes()).eqls([]);
 
         // and after a reload
@@ -869,6 +875,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pa")).eq("7, 8, 9");
         expect(await loaded.text("pb")).eq("4, 5, 6");
         expect(await loaded.text("pd")).eq("3");
+        expect(await loaded.text("pe")).eq("5, 6, 7");
         await loaded.type("igs", "1");
         expect(await loaded.text("pa")).eq("1");
     });

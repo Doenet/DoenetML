@@ -2554,10 +2554,11 @@ export function checkTypeChangesAtLoad({
      * (D74 item 1), as a `<math>` and a `<group>` of two do; and a
      * `<select>` of several points beside a one-pick `<select>` of a point
      * are a collection and a point. For a one-shown-thing the wrapper's own
-     * tag is kept too (`own`): one-shown-things of one tag in every branch
-     * (a one-pick `<select>` of texts and one of numbers, nested choosers)
-     * are compared by that tag, as before they were read through, until
-     * nested choosers are decided (#2745).
+     * tag is kept too (`own`), read through or not: one-shown-things of one
+     * tag in every branch (a one-pick `<select>` of texts and one of
+     * numbers, or one of a math or a text and one of maths: nested
+     * choosers) are compared by that tag, as before wrappers were read
+     * through, until nested choosers are decided (#2745).
      */
     function standsFor(component: SerializedComponent): {
         type?: string;
@@ -2570,9 +2571,14 @@ export function checkTypeChangesAtLoad({
             type: declaredType(x),
             itemType: collectionItemType(x),
         });
+        // a one-shown-thing keeps its own tag, whether or not it is read
+        // through (nested choosers keep comparing by tag, #2745)
+        const kept = collections.showsOne(component)
+            ? { own: own(component) }
+            : {};
         const shown = collections.standsFor(component);
         if (shown === undefined || shown.length === 0) {
-            return own(component);
+            return { ...own(component), ...kept };
         }
         const each = shown.map((x) =>
             "entryTag" in x ? { type: x.entryTag } : own(x),
@@ -2583,13 +2589,8 @@ export function checkTypeChangesAtLoad({
                 type === each[0].type &&
                 itemType === each[0].itemType,
         )
-            ? {
-                  ...each[0],
-                  ...(collections.showsOne(component) && {
-                      own: own(component),
-                  }),
-              }
-            : own(component);
+            ? { ...each[0], ...kept }
+            : { ...own(component), ...kept };
     }
 
     /**
@@ -2866,9 +2867,9 @@ export function checkTypeChangesAtLoad({
                   }),
         );
         // Compared by what each stands for (`standsFor`, COLL-3); where
-        // that differs and every branch's is a one-shown-thing read through,
-        // by the tags written (`own`), as before they were read through
-        // (nested choosers, #2745; see `standsFor`).
+        // that differs and every branch's is a one-shown-thing, by the tags
+        // written (`own`), as before wrappers were read through (nested
+        // choosers, #2745; see `standsFor`).
         const compare = (
             declarations: {
                 type?: string;

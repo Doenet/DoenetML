@@ -347,17 +347,38 @@ ${uses}`;
         // one-shown-things of one tag in every branch (nested choosers)
         // are compared by their tag, as before they were read through: a
         // one-pick select of texts and one of numbers are alike (#2450),
-        // until nested choosers are decided (#2745)
-        {
+        // and so are one whose options hold a math and a text (not read
+        // through) and one of maths, until nested choosers are decided
+        // (#2745)
+        for (const first of [
+            `<select name="x"><option><text>a</text></option></select>`,
+            `<select name="x"><option><text>a</text></option><option><math>2</math></option></select>`,
+        ]) {
             const { diagnostics, textOf } = await load(
                 doenetMLOf(
-                    `<select name="x"><option><text>a</text></option></select>`,
+                    first,
                     `<select name="x"><option><number>1</number></option></select>`,
                     `<p name="p">$cc.x</p>`,
                 ),
             );
-            expect(diagnostics).toEqual([]);
-            expect(await textOf("p")).toBe("a");
+            expect(diagnostics, first).toEqual([]);
+            expect(["a", "2"], first).toContain(await textOf("p"));
+        }
+        // the same in a list made from it as in a list holding it: not
+        // `e0094`, only the list's own `e0076` (a `<mathList>` beside a
+        // `<textList>`, whichever is picked)
+        for (const uses of [
+            `<list name="l">$cc.x</list>`,
+            `<list name="l" extend="$cc.x"/>`,
+        ]) {
+            const { diagnostics } = await load(
+                doenetMLOf(
+                    `<select name="x"><option><mathList>1</mathList></option><option><textList>a</textList></option></select>`,
+                    `<select name="x"><option><mathList>2</mathList></option></select>`,
+                    uses,
+                ),
+            );
+            expect(diagnostics, uses).toEqual(["doenet-e0076"]);
         }
         // a tag made from a group of one math in one case and a text in
         // another is as one made from a math and a text (`doenet-e0066`, a

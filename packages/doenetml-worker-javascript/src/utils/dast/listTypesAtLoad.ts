@@ -446,8 +446,8 @@ export function decideListTypesAtLoad({
      * component, and a `<conditionalContent>` or a chooser that picks one,
      * whose every case or option holds one component of one tag, is that
      * tag; a wrapper of several is a container, its own tag. As there,
-     * one-shown-things of one tag in every branch, each read through
-     * (nested choosers, left to #2745), are alike whatever they show. Not
+     * one-shown-things of one tag in every branch (nested choosers, left
+     * to #2745), are alike whatever they show. Not
      * when any is a copy, whose tag isn't compared there.
      */
     function declaredWithDifferentTags(
@@ -495,7 +495,7 @@ export function decideListTypesAtLoad({
                 description.standsFor(component) !== undefined &&
                 shownKeys.size === 1 &&
                 tags.size === 1;
-            eachShowsOne &&= readThrough && description.showsOne(component);
+            eachShowsOne &&= description.showsOne(component);
             keys.add(readThrough ? [...shownKeys][0] : keyOf(component));
         }
         return keys.size > 1 && (!eachShowsOne || ownKeys.size > 1);
