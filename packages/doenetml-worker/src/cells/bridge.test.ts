@@ -2610,8 +2610,12 @@ describe("content and display (sweep 6)", () => {
             `<section name="s"><p name="p">Hi</p></section>`,
         );
         const root = bridge.flatDast();
-        for (const tag of ["section", "p"]) {
-            const [el] = byName(root, tag);
+        // A section is drawn as a division.
+        for (const [tag, drawn] of [
+            ["section", "division"],
+            ["p", "p"],
+        ]) {
+            const [el] = byName(root, drawn);
             const { payload } = bridge.dispatch({
                 component: tag,
                 actionName: "recordVisibilityChange",
