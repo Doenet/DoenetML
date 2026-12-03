@@ -134,10 +134,11 @@ export function decideListTypesAtLoad({
     });
     const { componentsByIdx, copiesByCreatedIdx, parentByIdx } = referents;
     // what each item is (COLL-4, D46), as every pass reads it
-    const reader = collectionDescriber({
+    const description = collectionDescriber({
         componentInfoObjects,
         referents,
-    }).reader;
+    });
+    const reader = description.reader;
     const properties = propertyTypeReader({ componentInfoObjects, referents });
     const allClasses = componentInfoObjects.allComponentClasses as Record<
         string,
@@ -435,10 +436,14 @@ export function decideListTypesAtLoad({
 
     /**
      * Whether the components `named`, of one name in each branch of a
-     * `<conditionalContent>` or `<select>`, are of different tags, so that
-     * a reference to the name is the error `doenet-e0094`
-     * (`typeChangeAtLoad.ts`): collections match when their items are of
-     * one type (the D74 amendment). Not when any is a copy, whose tag isn't
+     * `<conditionalContent>` or `<select>`, are of different types, so that
+     * a reference to the name is the error `doenet-e0094`, as the
+     * every-branch rule of `typeChangeAtLoad.ts` decides it: a collection
+     * (COLL-1, the description's `isCollection`) whose items are all of one
+     * type is "a collection of T" (the D74 amendment), and anything else is
+     * its tag. A `<group>`, a `<conditionalContent>` and a chooser that
+     * picks one are not collections (COLL-3, D72): they are compared by
+     * their tags, as there. Not when any is a copy, whose tag isn't
      * compared there.
      */
     function declaredWithDifferentTags(
@@ -451,21 +456,18 @@ export function decideListTypesAtLoad({
         if (new Set(named.map(({ componentType }) => componentType)).size < 2) {
             return false;
         }
-        const collections = named.every(
-            ({ componentType }) =>
-                componentInfoObjects.isCompositeComponent({
-                    componentType,
-                    includeNonStandard: true,
-                }) ||
-                allClasses[componentType]?.listEntryComponentType !== undefined,
-        );
-        if (!collections) {
-            return true;
-        }
         const keys = new Set(
-            named.flatMap((component) => {
+            named.map((component) => {
+                if (!description.isCollection(component)) {
+                    return `tag ${component.componentType}`;
+                }
                 const found = reader.itemsOf(component, seen);
-                return found.items.map((item) => reader.typeOf(item));
+                const types = new Set(
+                    found.items.map((item) => reader.typeOf(item)),
+                );
+                return !found.unknown && types.size === 1
+                    ? `collection of ${[...types][0]}`
+                    : `tag ${component.componentType}`;
             }),
         );
         return keys.size > 1;

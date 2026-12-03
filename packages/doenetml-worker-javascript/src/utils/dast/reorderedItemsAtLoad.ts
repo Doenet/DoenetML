@@ -1907,6 +1907,7 @@ export function itemReader({
     return {
         itemsOf,
         itemsOfChildren,
+        entryTag,
         eachComponent,
         typeOf,
         isOf,

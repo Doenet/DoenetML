@@ -134,4 +134,105 @@ ${repeat}`);
             expect(mixed.diagnostics, repeat).toEqual(["doenet-e0081"]);
         }
     });
+
+    it("a name in every branch is a collection only when it is one, in a list made from it as in a list holding it (D74 amendment, COLL-1, COLL-3)", async () => {
+        // a `<group>`, a `<conditionalContent>` and a one-pick `<select>`
+        // are not collections (COLL-3, D72): in one case beside a list in
+        // another, the name's type differs with the case shown, so
+        // `doenet-e0094`, in the tag form (`<list extend="$cc.x"/>`) as in
+        // the bare form (`<list>$cc.x</list>`, REF-1). The tag form took the
+        // two for collections of the same items, with no message
+        const doenetMLOf = (first: string, second: string, list: string) => `
+<boolean name="b">true</boolean>
+<conditionalContent name="cc"><case condition="$b">${first}</case><else>${second}</else></conditionalContent>
+${list}
+<p name="p">$l</p>`;
+        const lists = [
+            `<list name="l">$cc.x</list>`,
+            `<list name="l" extend="$cc.x"/>`,
+        ];
+        for (const [first, second] of [
+            [
+                `<group name="x"><math>1</math></group>`,
+                `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`,
+            ],
+            [
+                `<group name="x"><mathList>1 2</mathList></group>`,
+                `<mathList name="x">1 2</mathList>`,
+            ],
+            [
+                `<group name="x"><mathList>1 2</mathList></group>`,
+                `<sequence name="x" length="2"/>`,
+            ],
+            [
+                `<conditionalContent name="x"><case condition="true"><mathList>1 2</mathList></case></conditionalContent>`,
+                `<mathList name="x">1 2</mathList>`,
+            ],
+            [
+                `<select name="x"><option><mathList>1 2</mathList></option></select>`,
+                `<mathList name="x">1 2</mathList>`,
+            ],
+            [
+                `<repeat name="x" for="1 2" valueName="v"><point>($v, 1)</point></repeat>`,
+                `<select name="x"><option><point>(7, 7)</point></option></select>`,
+            ],
+            [
+                `<select name="x" numToSelect="2"><option><atom symbol="H"/></option><option><atom symbol="C"/></option></select>`,
+                `<group name="x"><atom symbol="O"/></group>`,
+            ],
+        ]) {
+            for (const list of lists) {
+                const { diagnostics } = await load(
+                    doenetMLOf(first, second, list),
+                );
+                expect(diagnostics, `${first} ${second} ${list}`).toEqual([
+                    "doenet-e0094",
+                ]);
+            }
+        }
+
+        // collections of the same items are alike whatever their tags
+        // (the D74 amendment): a select of two maths and a list of maths
+        for (const list of lists) {
+            const { diagnostics, textOf, typeOf } = await load(
+                doenetMLOf(
+                    `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`,
+                    `<mathList name="x">3 4</mathList>`,
+                    list,
+                ),
+            );
+            expect(diagnostics, list).toEqual([]);
+            expect(await typeOf("l")).toBe("mathList");
+            expect((await textOf("p")).split(", ").sort()).toEqual(["1", "2"]);
+        }
+    });
+
+    it("a tag made from a chooser follows the one definition of a one-shown-thing (D72 item 5, COLL-1)", async () => {
+        // `numToSelect` written as anything but a literal `1` (`01`) is a
+        // collection, so a `<math>` made from it is `doenet-e0064`, as a
+        // list holding it already read it (#2758); it was made from the
+        // pick. A literal `1`, with blanks or none, and a copy of a
+        // one-pick chooser, pick one
+        for (const chooser of [
+            `<select name="s" numToSelect="01"><option><math>1</math></option><option><math>2</math></option></select>`,
+            `<selectFromSequence name="s" numToSelect="01" from="1" to="1"/>`,
+        ]) {
+            const { diagnostics, typeOf } = await load(`
+${chooser}
+<math name="m" extend="$s"/>`);
+            expect(diagnostics, chooser).toEqual(["doenet-e0064"]);
+            expect(await typeOf("m")).toBe("_error");
+        }
+        for (const chooser of [
+            `<select name="s" numToSelect=" 1 "><option><math>1</math></option></select>`,
+            `<selectFromSequence name="s" from="1" to="1"/>`,
+            `<selectFromSequence name="s0" from="1" to="1"/><selectFromSequence name="s" copy="$s0"/>`,
+        ]) {
+            const { diagnostics, textOf } = await load(`
+${chooser}
+<math name="m" extend="$s"/>`);
+            expect(diagnostics, chooser).toEqual([]);
+            expect(await textOf("m")).toBe("1");
+        }
+    });
 });

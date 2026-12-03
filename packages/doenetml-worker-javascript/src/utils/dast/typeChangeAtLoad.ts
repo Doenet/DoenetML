@@ -94,6 +94,11 @@ import {
     type NameAfterCollection,
 } from "./namesAfterCollectionsAtLoad";
 import { collectionDescriber } from "./collectionsAtLoad";
+import {
+    copyPicksOne,
+    isOnePickChooserWritten,
+    pickAttributeOf,
+} from "./oneShownAtLoad";
 import type { DiagnosticRecord } from "@doenet/utils";
 
 /** What `doenetAttributes.typeChangeAtLoad` holds for an error. */
@@ -392,16 +397,6 @@ const HOLD_ANY_NUMBER = new Set([
     "intersection",
 ]);
 
-/** The selectors, by the attribute that says how many they pick. */
-const SELECTORS: Record<string, string> = {
-    select: "numToSelect",
-    selectFromSequence: "numToSelect",
-    selectRandomNumbers: "numToSelect",
-    selectPrimeNumbers: "numToSelect",
-    sampleRandomNumbers: "numSamples",
-    samplePrimeNumbers: "numSamples",
-};
-
 /**
  * In the names of a reference held to the every-branch rule (`namesOf`), an
  * index between two names (`$h[1].x`), which no name can be.
@@ -681,12 +676,24 @@ export function checkTypeChangesAtLoad({
         });
     }
 
+    /**
+     * The attribute that says how many a chooser or sampler of
+     * `componentType` picks (`numToSelect`, `numSamples`), read from its
+     * class as the description reads it (`pickAttributeOf`), or
+     * `undefined` for any other tag.
+     */
+    function pickAttribute(componentType: string) {
+        return (
+            pickAttributeOf(componentType, componentInfoObjects) ?? undefined
+        );
+    }
+
     /** Whether what a component of this type holds is read here. */
     function isHolder(componentType: string) {
         return (
             isComposite(componentType) ||
             HOLD_ANY_NUMBER.has(componentType) ||
-            Object.hasOwn(SELECTORS, componentType)
+            pickAttribute(componentType) !== undefined
         );
     }
 
@@ -746,7 +753,7 @@ export function checkTypeChangesAtLoad({
     function numPicked(component: SerializedComponent) {
         const attribute = attributeOf(
             component,
-            SELECTORS[component.componentType],
+            pickAttribute(component.componentType)!,
         );
         if (attribute === undefined) {
             return 1;
@@ -760,17 +767,10 @@ export function checkTypeChangesAtLoad({
 
     /**
      * The type of the components a list the document makes, such as a
-     * `<selectFromSequence>`, holds.
+     * `<selectFromSequence>`, holds: the description's (`entryTagOf`).
      */
     function entryType(component: SerializedComponent) {
-        const componentClass = allClasses[component.componentType];
-        if (componentClass?.listEntryTypeAttribute !== undefined) {
-            const type = sequenceEntryComponentType(
-                attributeOf(component, componentClass.listEntryTypeAttribute),
-            );
-            return type;
-        }
-        return componentClass?.listEntryComponentType;
+        return collections.entryTagOf(component);
     }
 
     /**
@@ -1643,15 +1643,18 @@ export function checkTypeChangesAtLoad({
             );
         }
 
-        if (Object.hasOwn(SELECTORS, componentType)) {
-            const picked = numPicked(x);
-            const notOne: NotOne | undefined =
-                picked === 1
-                    ? undefined
-                    : {
-                          reason: "numToSelect",
-                          attribute: SELECTORS[componentType],
-                      };
+        const picks = pickAttribute(componentType);
+        if (picks !== undefined) {
+            // one written to pick one is a one-shown-thing, by the one
+            // definition (D72 item 5, `isOnePickChooserWritten`): a
+            // `numToSelect` written as anything but a literal `1` (`01`,
+            // `$n`) is a collection (COLL-1)
+            const notOne: NotOne | undefined = isOnePickChooserWritten(
+                x,
+                componentInfoObjects,
+            )
+                ? undefined
+                : { reason: "numToSelect", attribute: picks };
             if (componentType === "select") {
                 return selectHolding(x, notOne, seen);
             }
@@ -2350,7 +2353,7 @@ export function checkTypeChangesAtLoad({
         if (
             indexText !== undefined &&
             /^\d+$/.test(indexText) &&
-            Object.hasOwn(SELECTORS, holder.componentType)
+            pickAttribute(holder.componentType) !== undefined
         ) {
             const picked = numPicked(holder);
             if (picked !== undefined && Number(indexText) > picked) {
@@ -5123,7 +5126,7 @@ export function checkTypeChangesAtLoad({
         if (
             !listClass ||
             type!.startsWith("_") ||
-            type! in SELECTORS ||
+            pickAttribute(type!) !== undefined ||
             listClass.listEntryComponentType === undefined
         ) {
             return undefined;
@@ -5282,7 +5285,7 @@ export function checkTypeChangesAtLoad({
         if (
             chooser === undefined ||
             chooser === "select" ||
-            !Object.hasOwn(SELECTORS, chooser) ||
+            pickAttribute(chooser) === undefined ||
             holdsError(node)
         ) {
             return undefined;
@@ -5296,11 +5299,12 @@ export function checkTypeChangesAtLoad({
         // what it copies, when that is the same chooser
         const fromTarget = target && chooserOf(target, seen);
         const copied = fromTarget?.chooser === chooser ? fromTarget : undefined;
-        const pickAttribute = attributeOf(node, SELECTORS[chooser]);
-        const picksOne =
-            pickAttribute === undefined
-                ? !isCopy || copied?.picksOne === true
-                : literalText(pickAttribute)?.trim() === "1";
+        // by the one definition of a one-shown-thing (D72 item 5): its own
+        // count written as a literal `1`, or, with none written, a copy's
+        // source picks one
+        const picksOne = isCopy
+            ? copyPicksOne(node, collections.componentAt, componentInfoObjects)
+            : isOnePickChooserWritten(node, componentInfoObjects);
         const typeAttributeName = allClasses[chooser]?.listEntryTypeAttribute;
         const sourceType: string | undefined =
             !isCopy ||

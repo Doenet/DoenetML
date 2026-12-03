@@ -19,7 +19,9 @@
  *   (`itemsOf`), and the one type they are all of, when the DoenetML says
  *   (`itemTypeOf`);
  * - **its count**, where the DoenetML decides it: how many entries a list
- *   the author writes holds (`listEntryCountAtLoad.ts`, `countOf`).
+ *   the author writes holds (`listEntryCountAtLoad.ts`, `countOf`);
+ * - **its entries' tag**, for a list (`entryTagOf`): its entry tag, or the
+ *   one its `type` gives (a `<sequence>`, a `<selectFromSequence>`).
  *
  * It also says whether a reference names a list (`namesList`: a
  * collection, a property holding several values, the value of an input
@@ -260,6 +262,15 @@ export function collectionDescriber({
         return types.size === 1 ? [...types][0] : undefined;
     }
 
+    /**
+     * The tag of the entries of `list`, a list the DoenetML or the document
+     * makes (a `<mathList>`, a `<sequence>` by its `type`, a
+     * `<selectFromSequence>`), if known, as the item reader reads them.
+     */
+    function entryTagOf(list: SerializedComponent): string | undefined {
+        return items().entryTag(list);
+    }
+
     const counts = new Map<
         SerializedComponent,
         { componentType: string; count: ListEntryCount }
@@ -380,6 +391,7 @@ export function collectionDescriber({
         isCollection,
         itemsOf,
         itemTypeOf,
+        entryTagOf,
         countOf,
         describe,
         namesList,
