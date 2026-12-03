@@ -80,7 +80,6 @@ import { unwrapSource } from "./convertNormalizedDast";
 import { typeChangeRule, unrelatedTypeChangeArgs } from "../typeChange";
 import { codedDiagnostic } from "../diagnostics";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
-import { sequenceEntryComponentType } from "../sequence";
 import { errorComponentState } from "./errors";
 import { holdsError, isAuthoredListType } from "./listEntryCountAtLoad";
 import { TAGS_MAKING_THEIR_CONTENT } from "../../components/abstract/Copy";
