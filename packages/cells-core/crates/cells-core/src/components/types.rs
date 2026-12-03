@@ -389,6 +389,8 @@ impl ComponentType {
             Evaluate | Abs | Sign | Floor | Ceil | Round | SetSmallToZero | Sum | Product
             | Mean | Median | Min | Max | Mod | Gcd | Lcm | Count | Variance
             | StandardDeviation | Matrix | Interval | SubsetOfReals => value(&[Math]),
+            // A point's coordinates, a math whose tuples are vectors.
+            Coords => value(&[Math]),
             ClampNumber | WrapNumberPeriodic => value(&[Number]),
             // An index is an integer.
             ArgMin | ArgMax | IndexOf | SearchSorted => value(&[Integer]),
@@ -429,6 +431,8 @@ impl ComponentType {
             | SummaryStatistics => object(),
             // A field drawn from its function (ADR 0092).
             SlopeField | VectorField => object(),
+            // What an answer records beside its inputs (ADR 0098).
+            ConsiderAsResponses => object(),
 
             // Lists (ADR 0041).
             NumberList

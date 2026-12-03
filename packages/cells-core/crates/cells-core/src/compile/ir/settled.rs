@@ -110,10 +110,24 @@ pub(in crate::compile) struct Settled {
     /// By (template, answer), the `response` outlining made for each input
     /// its whens read.
     pub(in crate::compile) answer_responses: HashMap<(TemplateId, ElemId), Vec<(InputKey, ElemId)>>,
+    /// By (body template, input), the `response` made for an input in a
+    /// `<repeat>` inside an answer, one per iteration, in that template,
+    /// with the answer that owns it (D84 item 8).
+    pub(in crate::compile) iteration_responses:
+        HashMap<(TemplateId, ElemId), (ElemId, (TemplateId, ElemId))>,
     /// By (template, answer), the inputs outside it that name it with
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
     pub(in crate::compile) for_answer: HashMap<(TemplateId, ElemId), Vec<(InputKey, RefId)>>,
+    /// By (template, answer), the `response` outlining made for each value
+    /// that is no input it records at submit (ADR 0098): one its awards'
+    /// `referencesAreResponses` or its `<considerAsResponses>` names, or,
+    /// where it has no response else, one its whens read. Each with the
+    /// reference that reads the live value.
+    pub(in crate::compile) value_responses: HashMap<(TemplateId, ElemId), Vec<(RefId, ElemId)>>,
+    /// The references in whens that stand for a value's response (ADR
+    /// 0098): the response's own value, whatever prop they name.
+    pub(in crate::compile) value_reads: HashSet<NodeId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:

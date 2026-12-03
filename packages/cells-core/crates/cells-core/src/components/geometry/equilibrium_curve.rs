@@ -34,6 +34,8 @@ component! {
         domainMaxClosed: by_planner,
         flipFunction: by_planner,
         variableForChild: by_planner,
+        splineForm: by_planner,
+        splineTension: by_planner,
         functionExpr2: by_planner,
         variable2: by_planner,
         domainMin2: by_planner,

@@ -37,6 +37,7 @@ import {
     Reads,
     inputShortDescription,
     label,
+    pointLabelPosition,
     SECTION_KINDS,
     sectionBoxed,
     TRANSPARENT,
@@ -49,7 +50,7 @@ import {
     vertexCells,
 } from "../../../../doenetml-worker/src/cells/contracts";
 import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
-import { latexToText } from "../../utils/math";
+import { latexToMathFactory, latexToText } from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
 import { printDoenetMLrange, type DiagnosticRecord } from "@doenet/utils";
@@ -131,6 +132,9 @@ type Reader = (get: Get, x: Ctx) => unknown;
 
 const M = (v: number) => me.fromAst(v);
 const pt = (get: Get, x: string, y: string) => [M(get(x)), M(get(y))];
+/** A point whose coordinate that is NaN is the blank (ADR 0100). */
+const blankPt = (get: Get, x: string, y: string) =>
+    [x, y].map((p) => (Number.isNaN(get(p)) ? me.fromAst(BLANK) : M(get(p))));
 const npt = (get: Get, x: string, y: string) => [get(x), get(y)];
 
 /** Items of an array prop: `[[x1, y1], [x2, y2], ...]` as prop names. */
@@ -279,6 +283,8 @@ const answerReaders: Record<string, Reader> = {
     // Whether its responses are the ones it last submitted, and its check
     // work and attempts, its own or a section-wide check work's (ADR 0097).
     justSubmitted: (g) => g("justSubmitted") !== 0,
+    // Whether it was ever submitted (ADR 0098).
+    responseHasBeenSubmitted: (g) => g("responseHasBeenSubmitted") !== 0,
     maxNumAttempts: (g) => g("maxNumAttempts"),
     numAttemptsLeft: (g) => g("numAttemptsLeft"),
     disabled: (g) => g("disabled") !== 0,
@@ -302,30 +308,39 @@ const answerReaders: Record<string, Reader> = {
                 componentType: x.cells.table.tag(i),
             })),
     currentResponses: (_g, x) => currentResponsesOf(x.cells, x.idx),
-    numResponses: (_g, x) => x.cells.core.answer_inputs(x.idx).length,
+    // Every response it records: its inputs', and the values it records
+    // (ADR 0098).
+    numResponses: (_g, x) => x.cells.core.answer_submitted(x.idx).length,
     submittedResponses: (g, x) => {
         if (g("numSubmissions") === 0) return [];
         const inputs = Array.from(
-            x.cells.core.answer_inputs(x.idx) as Uint32Array,
+            x.cells.core.answer_recorded_inputs(x.idx) as Uint32Array,
         );
         return Array.from(
             x.cells.core.answer_submitted(x.idx) as Uint32Array,
         ).flatMap((cell, k) =>
-            x.cells.table.tag(inputs[k]) === "choiceInput"
-                ? choiceResponses(x.cells, inputs[k], x.cells.value(cell))
-                : [
-                      x.cells.table.tag(inputs[k]) === "booleanInput"
-                          ? x.cells.value(cell) !== 0
-                          : x.cells.table.tag(inputs[k]) === "textInput"
-                            ? x.cells.text(cell)
-                            : exprOf(x.cells, cell),
-                  ],
+            // A value it records (no input): an expression, else a number.
+            inputs[k] === 0xffffffff
+                ? [
+                      x.cells.core.cell_holds(cell) === "math"
+                          ? exprOf(x.cells, cell)
+                          : x.cells.value(cell),
+                  ]
+                : x.cells.table.tag(inputs[k]) === "choiceInput"
+                  ? choiceResponses(x.cells, inputs[k], x.cells.value(cell))
+                  : [
+                        x.cells.table.tag(inputs[k]) === "booleanInput"
+                            ? x.cells.value(cell) !== 0
+                            : x.cells.table.tag(inputs[k]) === "textInput"
+                              ? x.cells.text(cell)
+                              : exprOf(x.cells, cell),
+                    ],
         );
     },
     // The `showCorrectness` flag is not modelled: the attribute on the
     // answer or its nearest ancestor giving one, else true unless the
-    // answer is hand graded.
-    showCorrectness: (_g, x) => {
+    // answer is hand graded (ADR 0098).
+    showCorrectness: (g, x) => {
         for (
             let c: number | null = x.idx;
             c !== null;
@@ -334,9 +349,9 @@ const answerReaders: Record<string, Reader> = {
             const v = attrFlag(x.cells, c, "showCorrectness");
             if (v !== undefined) return v;
         }
-        return !(attrFlag(x.cells, x.idx, "handGraded") ?? false);
+        return g("handGraded") === 0;
     },
-    handGraded: (_g, x) => attrFlag(x.cells, x.idx, "handGraded") ?? false,
+    handGraded: (g) => g("handGraded") !== 0,
     // Its `<label>` child's text, which the input it makes shows too
     // (ADR 0077).
     label: (_g, x) => label(x.cells.table, x.idx),
@@ -547,6 +562,8 @@ const vectorReaders: Record<string, Reader> = {
 };
 
 const rayReaders: Record<string, Reader> = {
+    // As the bridge draws it (ADR 0024).
+    label: latexLabel,
     endpoint: (g) => pt(g, "endpointX", "endpointY"),
     through: (g) => pt(g, "throughX", "throughY"),
     direction: (g) => pt(g, "directionX", "directionY"),
@@ -584,6 +601,8 @@ function measure(exprProp: string, prop: string): Reader {
 }
 
 const angleReaders: Record<string, Reader> = {
+    // As the bridge draws it (ADR 0024).
+    label: latexLabel,
     radians: measure("radiansExpr", "radians"),
     value: measure("radiansExpr", "radians"),
     angle: measure("radiansExpr", "radians"),
@@ -1155,6 +1174,9 @@ const curveReaders: Record<string, Reader> = {
     curveType: (g) => CURVE_TYPES[g("curveType")],
     parMin: (g) => g("parMin"),
     parMax: (g) => g("parMax"),
+    // Its spline's form and tension, as written (ADR 0100).
+    splineForm: (_g, x) => x.cells.text(x.cell("splineForm")!),
+    splineTension: (g) => g("splineTension"),
     numThroughPoints: (_g, x) =>
         x.cells.propCells(x.idx, "throughPoints").length / 2,
     numericalThroughPoints: (_g, x) => {
@@ -1225,7 +1247,9 @@ function controlPairs(
  */
 const STATE: Record<string, Record<string, Reader>> = {
     point: {
-        xs: (g) => pt(g, "x", "y"),
+        // A coordinate it has none of (the vertex of a parabola that is a
+        // line) is the blank, as the current core shows it.
+        xs: (g) => blankPt(g, "x", "y"),
         numericalXs: (g) => npt(g, "x", "y"),
         coords: (g) => me.fromAst(["vector", g("x"), g("y")]),
         x: (g) => M(g("x")),
@@ -1237,6 +1261,8 @@ const STATE: Record<string, Record<string, Reader>> = {
         // The text of its `<label>` child, a component (ADR 0024), else
         // its `label` attribute, as the bridge draws it.
         label: latexLabel,
+        // Where its label sits, as the bridge sends it.
+        labelPosition: (_g, x) => pointLabelPosition(x.cells.table, x.idx),
         // Whether any of its constraints applied (ADR 0080), and whether
         // a drag may move it (ADR 0070): 0/1 cells.
         constraintUsed: (g) => g("constraintUsed") === 1,
@@ -1303,6 +1329,8 @@ const STATE: Record<string, Record<string, Reader>> = {
                 ),
             ),
         numericalEndpoints: (g) => [npt(g, "x1", "y1"), npt(g, "x2", "y2")],
+        // As the bridge draws it (ADR 0024).
+        label: latexLabel,
         // A number in the current core; the length and midpoint are maths.
         slope: (g) => g("slope"),
         length: (g) => M(g("length")),
@@ -1597,6 +1625,8 @@ const STATE: Record<string, Record<string, Reader>> = {
     },
     // Values with entries inside a math (ADR 0041, decision 8).
     interval: mathReaders,
+    // A point's coordinates, a math whose tuples are vectors.
+    coords: mathReaders,
     // Math notation's LaTeX, and a point's, as the bridge writes them.
     // An `<m>`'s text is its LaTeX read as math, as the current core's
     // `MMeMen.js` makes it.
@@ -1768,7 +1798,11 @@ const STATE: Record<string, Record<string, Reader>> = {
         a: (g) => g("a"),
         b: (g) => g("b"),
         c: (g) => g("c"),
-        vertex: (g) => pt(g, "vertexX", "vertexY"),
+        // A vertex it has none of (a line, no parabola) is the blank, as
+        // the current core shows it.
+        vertex: (g) => blankPt(g, "vertexX", "vertexY"),
+        // Its equation, a math cell of the core (ADR 0100).
+        equation: (_g, x) => exprOf(x.cells, x.cell("equation")!),
     },
     // A choice (ADR 0077): its credit, its children's text, and whether
     // its input has it chosen, cells of the core.
@@ -2194,6 +2228,36 @@ STATE.image = {
     source: (_g, x) => x.cells.text(x.cell("source")!),
 };
 STATE.video = mediaReaders;
+// An equilibrium point and an endpoint are points, an equilibrium line a
+// line, each with its 0/1 setting a boolean in the current core.
+STATE.equilibriumPoint = {
+    ...STATE.point,
+    stable: (g) => g("stable") !== 0,
+};
+STATE.endpoint = { ...STATE.point, open: (g) => g("open") !== 0 };
+STATE.equilibriumLine = {
+    ...STATE.line,
+    stable: (g) => g("stable") !== 0,
+};
+// A graph is laid out as an image is, and what it shows is a 0/1 value of
+// each setting (ADR 0100), booleans in the current core.
+STATE.graph = {
+    ...STATE.graph,
+    ...mediaReaders,
+    ...Object.fromEntries(
+        [
+            "displayXAxis",
+            "displayYAxis",
+            "displayXAxisTicks",
+            "displayYAxisTicks",
+            "displayXAxisTickLabels",
+            "displayYAxisTickLabels",
+            "showNavigation",
+            "showBorder",
+            "fixAxes",
+        ].map((name): [string, Reader] => [name, (g) => g(name) !== 0]),
+    ),
+};
 STATE.sortIndices = numberListReaders("sortedIndices");
 STATE.binCounts = numberListReaders("countingResults");
 // A tally is a capped list (ADR 0086): its counts and categories stop at
@@ -2744,6 +2808,15 @@ const ANY_STATE: Record<string, Reader> = {
     // written) is not set.
     fixed: (g) => g("fixed") === 1,
     fixLocation: (g) => g("fixLocation") === 1,
+    // Whether its label, as its type reads it, holds math, which the
+    // current core's label writes between `\(` and `\)`.
+    labelHasLatex: (g, x) => {
+        const type = x.cells.table.componentType(x.idx);
+        const read = STATE[type]?.label;
+        if (!read) throw new CellsCoreGap(`state variable \`${type}.label\``);
+        const label = read(g, x);
+        return typeof label === "string" && label.includes("\\(");
+    },
 };
 
 /** The component fields the harness answers for every type: what a
@@ -2964,6 +3037,11 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     label: ["labelClicked", "labelFocused"],
     image: ["imageClicked", "imageFocused"],
 };
+// A click switching an equilibrium point, an endpoint or an equilibrium
+// line, as the bridge carries it out.
+BRIDGE_ACTIONS.equilibriumPoint = ["switchPoint"];
+BRIDGE_ACTIONS.endpoint = ["switchPoint"];
+BRIDGE_ACTIONS.equilibriumLine = ["switchLine"];
 // A container's button submitting the answers it holds (ADR 0097).
 for (const type of CHECK_WORK_TAGS) {
     BRIDGE_ACTIONS[type] = [
@@ -3639,9 +3717,18 @@ export async function createTestCoreCells({
                         let handle = NaN;
                         if (latex.trim() !== "") {
                             try {
-                                handle = core.parse_math(
-                                    me.fromLatex(latex).toString(),
-                                );
+                                // An input that keeps multi-letter symbols
+                                // whole (ADR 0098) parses as the core does.
+                                handle = core.splits_symbols(componentIdx)
+                                    ? core.parse_math(
+                                          me.fromLatex(latex).toString(),
+                                      )
+                                    : core.parse_math_for(
+                                          componentIdx,
+                                          latexToMathFactory({
+                                              splitSymbols: false,
+                                          })(latex).toString(),
+                                      );
                             } catch {
                                 handle = NaN;
                             }

@@ -9,7 +9,7 @@ use crate::components::define::*;
 use crate::components::prop::graph;
 use crate::error::Result;
 use crate::limits::byte;
-use crate::program::{SymKind, VecOp};
+use crate::program::{Post, SimplifyLevel, SymKind, VecOp};
 
 component! {
     /// `<parabola through="(1,2) (3,4)"/>`, `<parabola vertex="(1,2)"/>`:
@@ -30,6 +30,9 @@ component! {
         // Always 1: the bridge draws it as a `<function>`'s curve.
         curve: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
+        // `y = a x² + b x + c`, its numbers folded where they stand, as
+        // the current core's `equation`.
+        equation: by_planner,
     }
     combined_props {
         vertex: [vertexX, vertexY],
@@ -40,6 +43,8 @@ component! {
     }
     // Its style overrides (ADR 0084), over its style's.
     presentation { lineStyle, lineWidth }
+    // A point constrained to it goes to its nearest point (ADR 0100).
+    constrain_target { ports: [a, b, c], shape: Parabola }
     attributes {
         through: Points,
         vertex: Point,
@@ -122,6 +127,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             OpSpec::Sym(SymKind::SampleQuadratic),
             vec![at.a, at.b, at.c, at.xmin, at.xmax],
         ),
+        equation: ctx
+            .own_ports_expr(
+                &[at.a, at.b, at.c],
+                |n| format!("y = {} x^2 + {} x + {}", n[0], n[1], n[2]),
+                Post::Level {
+                    level: SimplifyLevel::NumbersPreserveOrder,
+                    expand: false,
+                },
+            )
+            .into(),
     });
     Ok(wiring)
 }

@@ -389,6 +389,11 @@ component_types! {
     /// A `<pointList>` of a repeat's points: one extending a
     /// `<regularPolygon>`'s vertices (ADR 0091).
     PointListOverIterations => geometry::over_iterations::point_list::DEFINITION,
+    /// `<considerAsResponses>` in an `<answer>`: the values it names are
+    /// responses the answer records at submit (ADR 0098).
+    ConsiderAsResponses => values::consider_as_responses::DEFINITION,
+    /// `<coords>`: a math whose tuples are vectors.
+    Coords => values::coords::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1531,7 +1536,9 @@ mod tests {
         // The list plan (step 4) added `component_rows`, a sort's or a
         // shuffle's components as its rows (D46 part 2), and `item_refs`,
         // the items of a list of components it is given by reference.
-        const PLAN_CTX_METHODS: usize = 59;
+        // ADR 0100 added `own_ports_expr`, a math cell over the element's
+        // own ports (a parabola's equation over its coefficients).
+        const PLAN_CTX_METHODS: usize = 60;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
@@ -1655,7 +1662,6 @@ mod tests {
         use super::ComponentType::*;
         &[
             Document,
-            Graph,
             Point,
             Number,
             NumberInput,

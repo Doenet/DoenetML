@@ -13,7 +13,7 @@ component! {
     tags: ["answer"],
     flags: [copyable, symbolic],
     list_item: Answer,
-    scored: Item(credit, weight, justSubmitted),
+    scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(response, submitted),
     default_prop: submitted,
     props {
@@ -36,6 +36,14 @@ component! {
         delegateCheckWorkToAncestor: by_planner { rendered, boolean },
         delegateCheckWorkToInput: by_planner { rendered, boolean },
         delegateCheckWork: computed(OpSpec::Max, [delegateCheckWorkToAncestor, delegateCheckWorkToInput]) { rendered, boolean },
+        // A hand-graded answer (ADR 0098): a literal 0/1, its credit 0,
+        // and what a cascade reads of it as its progress, `responded`: 1
+        // once the response it last submitted is not blank.
+        handGraded: by_planner { boolean },
+        responded: by_planner { boolean },
+        // Whether it was ever submitted (the current core's
+        // `responseHasBeenSubmitted`).
+        responseHasBeenSubmitted: by_planner { boolean },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
@@ -60,6 +68,10 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let mut requests = vec![view.request(at.submitted, view.value(at.response))];
     for child in view.children() {
         requests.extend(view.act(child, "submit"));
+    }
+    // Its responses in the iterations of a `<repeat>` in it (D84 item 8).
+    for r in view.responses_below() {
+        requests.extend(view.act(r, "submit"));
     }
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests

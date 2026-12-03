@@ -442,6 +442,12 @@ impl<'a> SourceReader<'a> {
         // Past an interface name only props follow, and names inside it,
         // which lengthen its path (`$cc.h.P`).
         let mut after_iface = false;
+        // A field of an answer's responses written with an index
+        // (`$a.submittedResponses.r[2].mi`): the answer it is of, whether
+        // it reads the submitted copy, and the length of the path to the
+        // answer; the path after it is walked as a reference from the
+        // answer is, and its input's response read at the end (D84).
+        let mut responses_from: Option<(TemplateId, ElemId, bool, usize)> = None;
         for (i, &part) in parts.iter().enumerate() {
             // An element outlined as a box (an earlier compile's, or one
             // outlining could not read) has no props, children or items: a
@@ -487,13 +493,13 @@ impl<'a> SourceReader<'a> {
                     if !record.0 && i + 1 != parts.len() {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
-                    if parts[i + 1..]
-                        .iter()
-                        .any(|&p| d.part_indices(p).next().is_some())
+                    if record.0
+                        && parts[i + 1..]
+                            .iter()
+                            .any(|&p| d.part_indices(p).next().is_some())
                     {
-                        return Err(Error::Unsupported(format!(
-                            "'${display}': an index in a field of an answer's responses"
-                        )));
+                        responses_from = Some((cur_t, e, record.1, steps.len()));
+                        continue;
                     }
                     let (x, sel) = self.response_at(cur_t, e, record.1, field, display)?;
                     if x != e {
@@ -1219,6 +1225,37 @@ impl<'a> SourceReader<'a> {
                 }
             }
         }
+        // The input a field with an index reaches: its response, the one
+        // that iteration holds, or the answer's own (D84).
+        if let Some((answer_t, answer, submitted, n)) = responses_from {
+            let none = || Error::NoResponse(display.to_string());
+            let At::Elem(x) = at else {
+                return Err(none());
+            };
+            if prop.is_some() || !entries.is_empty() {
+                return Err(none());
+            }
+            let name = if submitted { "submitted" } else { "response" };
+            let r = match self.settled.iteration_responses.get(&(cur_t, x)) {
+                Some(&(r, owner)) if owner == (answer_t, answer) => {
+                    *steps.last_mut().expect("a path to the input") = Step::Elem(r);
+                    r
+                }
+                _ if cur_t == answer_t => {
+                    let r = self
+                        .answer_response(answer_t, answer, (0, x))
+                        .ok_or_else(none)?;
+                    steps.truncate(n);
+                    steps.push(Step::Elem(r));
+                    r
+                }
+                _ => return Err(none()),
+            };
+            let ty = self.outlined(cur_t).elems[r.index()].component_type;
+            let sel = ty.resolve_prop(name).ok_or_else(none)?;
+            prop = Some(RefProp::of(ty, sel));
+            at = At::Elem(r);
+        }
         // A bare `$s` names the one option a select picks.
         if let (At::Elem(e), None, false) = (at, &prop, after_iface)
             && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
@@ -1238,8 +1275,22 @@ impl<'a> SourceReader<'a> {
         // settled: the path planned to the input is planned to the copy,
         // whose props the input's prop names.
         let (hops, steps) = match self.submitted(m) {
+            // In an iteration: that iteration's copy, the path's last
+            // element the response (D84 item 8).
+            Some(r) if steps.iter().any(|s| matches!(s, Step::Iter(_))) => {
+                let mut steps = steps;
+                *steps.last_mut().expect("a path to the input") = Step::Elem(r);
+                (hops, steps)
+            }
             Some(r) => (0, vec![Step::Elem(r)]),
             None => (hops, steps),
+        };
+        // One that stands for a value's response reads the response's own
+        // value, the prop it named recorded there (ADR 0098).
+        let prop = if self.settled.value_reads.contains(&m) {
+            None
+        } else {
+            prop
         };
         let _p = crate::trace::tally("push");
         let plan = RefPlan {

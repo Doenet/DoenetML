@@ -98,6 +98,9 @@ pub enum Shape {
     Union,
     /// An intersection of sets.
     Intersect,
+    /// An equation, its sides in order: `y = a x + b` (ADR 0100), the
+    /// one relation a tree with cell leaves says.
+    Equation,
 }
 
 impl<L: Copy> Tree<L> {

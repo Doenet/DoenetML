@@ -601,6 +601,9 @@ impl<'a> Outlining<'a> {
                 self.outlined_mut(t).elems[e.index()].children = kids;
             }
             _ if component_type.plays(Role::When) => {}
+            // What a `<considerAsResponses>` names its answer reads (ADR
+            // 0098); it holds no component.
+            _ if component_type.plays(Role::ConsiderAsResponses) => {}
             // A list's element children are components of it, each read
             // as a reference to it is (ADR 0041), beside its presentational
             // ones; its text and `$ref`s are pieces its record holds.
