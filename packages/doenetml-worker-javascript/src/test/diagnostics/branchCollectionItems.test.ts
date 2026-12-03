@@ -114,6 +114,45 @@ describe("an item type that can't be read at load is a warning", () => {
         );
     });
 
+    it("one in a nested case does not hide items of another type", async () => {
+        // the nested `<conditionalContent>` holds repeats of an unreadable
+        // type and of maths; the maths still differ from the texts
+        const unreadable = `<repeat name="x" for="$q" valueName="v">$v</repeat>`;
+        const maths = `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`;
+        await expectBoth(
+            group +
+                `<collect name="q" from="$g"/>` +
+                cc(
+                    `<conditionalContent><case condition="true">${unreadable}</case><else>${maths}</else></conditionalContent>`,
+                    `<textList name="x">a</textList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+            ["p"],
+            { texts: { p: "" }, diagnostics: ["error doenet-e0094"] },
+        );
+    });
+
+    it("one two cases deep is still a warning", async () => {
+        const inner = (a: string, b: string) =>
+            `<conditionalContent><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
+        await expectBoth(
+            group +
+                cc(
+                    inner(
+                        inner(
+                            `<collect name="x" from="$g"/>`,
+                            `<textList name="x">a</textList>`,
+                        ),
+                        `<textList name="x">b</textList>`,
+                    ),
+                    `<textList name="x">c</textList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+            ["p"],
+            { texts: { p: "" }, diagnostics: ["warning doenet-w0224"] },
+        );
+    });
+
     it("a property of the collection itself says nothing", async () => {
         await expectBoth(
             group +
@@ -140,6 +179,19 @@ describe("names inside the items of a collection", () => {
                 texts: { p: "" },
                 diagnostics: ["error doenet-e0094"],
             },
+        );
+    });
+
+    it("a repeat's value, named by valueName, is no false error", async () => {
+        // `y` is the value of each iteration in the first case, which isn't
+        // read at load, so it isn't compared: not "case 1 has no `y`"
+        await expectBoth(
+            cc(
+                `<repeat name="x" for="1 2" valueName="y"><math>$y</math></repeat>`,
+                `<repeat name="x" for="3 4" valueName="v"><math name="y">$v</math></repeat>`,
+            ) + `<p name="p">$cc.x[1].y</p>`,
+            ["p"],
+            { texts: { p: "1" }, diagnostics: [] },
         );
     });
 

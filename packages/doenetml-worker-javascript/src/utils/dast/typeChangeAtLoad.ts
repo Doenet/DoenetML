@@ -329,6 +329,12 @@ type VisibleDeclaration =
           itemType?: string;
           canBeAbsent: boolean;
           unknownBelow?: boolean;
+          /**
+           * Whether, in a branch container this stands for, the item type of
+           * a collection can't be read, `itemType` being that of those read
+           * (`itemTypeUnreadable`)
+           */
+          unreadableBelow?: boolean;
       }
     | { failure: BranchDeclaration }
     | {
@@ -2926,6 +2932,7 @@ export function checkTypeChangesAtLoad({
             itemType: declared.itemType,
             canBeAbsent: declared.canBeAbsent,
             ...(declared.unknownBelow && { unknownBelow: true }),
+            ...(declared.itemTypeUnreadable && { unreadableBelow: true }),
         };
     }
 
@@ -2984,6 +2991,28 @@ export function checkTypeChangesAtLoad({
                     below,
                 );
                 if (below.length === 0) {
+                    // Its value or index (`valueName`, `indexName`, a
+                    // `_placeholder` in the repeat's setup), whose type is
+                    // not read here: not compared, never a false `e0093`
+                    // (D75.3)
+                    const inSetup: VisibleDeclaration[] = [];
+                    visibleDeclarations(
+                        (component.children ?? []).filter(
+                            (child) =>
+                                typeof child === "object" &&
+                                child.componentType === "_repeatSetup",
+                        ),
+                        names.slice(1),
+                        visited,
+                        inSetup,
+                    );
+                    if (inSetup.length > 0) {
+                        return {
+                            type: undefined,
+                            canBeAbsent: false,
+                            unknownBelow: true,
+                        };
+                    }
                     return {
                         absent: { name: names[1], remaining: names.length - 1 },
                         ...standsFor(component),
@@ -3162,6 +3191,7 @@ export function checkTypeChangesAtLoad({
                       type?: string;
                       itemType?: string;
                       canBeAbsent: boolean;
+                      unreadableBelow?: boolean;
                   }),
         );
         // Compared by what each stands for (`standsFor`, COLL-3), nested
@@ -3171,6 +3201,7 @@ export function checkTypeChangesAtLoad({
                 type?: string;
                 itemType?: string;
                 canBeAbsent: boolean;
+                unreadableBelow?: boolean;
             }[],
         ): BranchDeclaration => {
             const knownTypes = declarations
@@ -3212,9 +3243,12 @@ export function checkTypeChangesAtLoad({
             // amendment), nor, for one whose item type can't be read, is a
             // tag compared in its place (#2745 item 1, D75.3)
             const collectionsAlike = allCollections && readableAlike;
+            // (a nested branch container's too, `unreadableBelow`, whose
+            // `itemType` is that of the ones it read)
             const unreadableAt = collectionsAlike
                 ? declarations.findIndex(
-                      ({ itemType }) => itemType === UNREADABLE_ITEM_TYPE,
+                      ({ itemType, unreadableBelow }) =>
+                          itemType === UNREADABLE_ITEM_TYPE || unreadableBelow,
                   )
                 : -1;
             // Collections whose item types are known and differ (a
@@ -3309,13 +3343,16 @@ export function checkTypeChangesAtLoad({
                 ...(collectionsAlike &&
                     knownDeclarations.length === declarations.length && {
                         // integer, number and math are one type: the
-                        // widest present (D44 decision 3); one that can't
-                        // be read makes them all so, to a container around
+                        // widest present (D44 decision 3). Of those read,
+                        // when some can't be (`itemTypeUnreadable`), so that
+                        // to a container around, they still differ from
+                        // another item type read there; unreadable when
+                        // none is read.
                         itemType:
-                            unreadableAt >= 0
+                            readableDeclarations.length === 0
                                 ? UNREADABLE_ITEM_TYPE
                                 : widestValueType(
-                                      knownDeclarations.map(
+                                      readableDeclarations.map(
                                           ({ itemType }) => itemType!,
                                       ),
                                   ),
