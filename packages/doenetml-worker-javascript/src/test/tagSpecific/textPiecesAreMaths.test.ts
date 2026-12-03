@@ -319,6 +319,23 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
+    it("<tally>: two categories written as the same math are repeated", async () => {
+        // `2x` and `2*x` are one math, so both count the same values, as
+        // they do under `type="math"`; with `type="text"` they are two texts.
+        for (const [type, text, codes] of [
+            ["", "2, 2", ["doenet-w0142"]],
+            [` type="math"`, "2, 2", ["doenet-w0142"]],
+            [` type="text"`, "1, 1", []],
+        ] as const) {
+            const { texts, codes: found } = await read(
+                `<p name="p"><tally${type} categories="2x 2*x">2x 2*x</tally></p>`,
+                ["p"],
+            );
+            expect(texts.p, type).eq(text);
+            expect(found, type).eqls(codes);
+        }
+    });
+
     it("equal values keep the order they were written in", async () => {
         await expectTexts(
             `

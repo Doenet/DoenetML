@@ -66,7 +66,9 @@ function hasRepeatedCategory(categories, numeric, typeWritten) {
 /**
  * Whether two declared categories are the same: as values are
  * (`valuesAreEqual`), pair by pair, so `categories="1 1.0"` names one number
- * twice, whatever else the list holds. With a `type` written on the
+ * twice, whatever else the list holds. A category written as text is the math
+ * it reads as (`categoryAsMath`), as it is when counting, so
+ * `categories="2x 2*x"` names one math twice. With a `type` written on the
  * `<tally>`, two written as text are the same only as text: with
  * `type="text"`, `categories="1 1.0"` are two.
  */
@@ -75,10 +77,23 @@ function categoriesAreEqual(category, other, numeric, typeWritten) {
         return compareExtractedValues(category, other, false) === 0;
     }
     return valuesAreEqual(
-        category,
-        other,
+        categoryAsMath(category),
+        categoryAsMath(other),
         numeric && category.isNumeric && other.isNumeric,
     );
+}
+
+/**
+ * A declared category as compared with a math: a category written as text
+ * with no `type` on the `<tally>` carries the text of the math it reads as
+ * (`mathText`, see `comparableCategory`), which is the text a math is
+ * compared by (`valuesAreEqual`), so `x+1` is `x + 1` and `2*x` is `2 x`.
+ * Any other category is itself.
+ */
+function categoryAsMath(category) {
+    return category.mathText === undefined
+        ? category
+        : { ...category, textValue: category.mathText };
 }
 
 /**
@@ -93,10 +108,9 @@ function valueIsInCategory(value, category, numeric) {
     if (category.fromText && !isRealNumber(value.numericalValue)) {
         // A math is compared with the math the category reads as, so
         // `categories="x+1"` counts the math `x+1`, whose text is `x + 1`.
-        if (value.mathValue !== undefined && category.mathText !== undefined) {
-            return value.textValue === category.mathText;
-        }
-        return compareExtractedValues(value, category, false) === 0;
+        const compared =
+            value.mathValue !== undefined ? categoryAsMath(category) : category;
+        return compareExtractedValues(value, compared, false) === 0;
     }
     return valuesAreEqual(value, category, numeric && category.isNumeric);
 }
