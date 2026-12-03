@@ -1162,11 +1162,24 @@ export function withDisplacementsWrittenWithTails(
                     args.workspace.writtenEntries = {};
                 }
                 const writtenEntries = args.workspace.writtenEntries;
+                // the entries an earlier piece of the same write was
+                // refused for
+                if (!args.workspace.refusedEntries) {
+                    args.workspace.refusedEntries = {};
+                }
+                const refused = args.workspace.refusedEntries;
                 const written = {};
                 for (const [arrayKey, value] of Object.entries(toChildren)) {
+                    if (refused[arrayKey]) {
+                        return { success: false };
+                    }
+                    const before = (await args.stateValues[arrayName])[
+                        arrayKey
+                    ];
                     const given = coordinatesValue(
                         convertValueToMathExpression(value),
                     );
+                    let displacement;
                     if (
                         !entryEditKeepsOwnDimension(
                             given,
@@ -1174,17 +1187,24 @@ export function withDisplacementsWrittenWithTails(
                             args.globalDependencyValues.numDimensions,
                         )
                     ) {
-                        return { success: false };
+                        // a write split by coordinate is refused whole, as
+                        // `graphicalEntryValuesDefinition` refuses it: the
+                        // vector is written what it had before the write
+                        refused[arrayKey] = true;
+                        if (writtenEntries[arrayKey] === undefined) {
+                            return { success: false };
+                        }
+                        displacement = before;
+                    } else {
+                        displacement = withNumDimensions(
+                            given,
+                            args.globalDependencyValues.numDimensions,
+                        );
                     }
-                    let displacement = withNumDimensions(
-                        given,
-                        args.globalDependencyValues.numDimensions,
-                    );
                     if (hasUnspecifiedCoordinate(displacement)) {
                         displacement = withSpecifiedCoordinates(
                             displacement,
-                            writtenEntries[arrayKey] ??
-                                (await args.stateValues[arrayName])[arrayKey],
+                            writtenEntries[arrayKey] ?? before,
                         );
                     }
                     writtenEntries[arrayKey] = displacement;

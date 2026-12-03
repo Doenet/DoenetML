@@ -628,6 +628,60 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         ]);
     });
 
+    // A vector copying a two-dimensional item of a `<vectorList>` beside a
+    // three-dimensional one shows the list's dimension, and is written as
+    // the item is. A write through `$S.displacement`, which writes each
+    // coordinate on its own, is refused whole: the item keeps every
+    // coordinate, rather than the first two.
+    for (const [description, items] of [
+        ["text", "(1,2) (3,4,5)"],
+        ["a vector", "$V (3,4,5)"],
+    ]) {
+        it(`a vector copying an item of a vectorList from ${description} keeps the item's dimension`, async () => {
+            const loaded = await load(`
+    <vector name="V">(1,2)</vector>
+    <vectorList name="vl">${items}</vectorList>
+    <vector name="S" extend="$vl[1]"/>
+    <vector name="S2" extend="$S"/>
+    <mathInput name="iS">$S</mathInput>
+    <mathInput name="iSd">$S.displacement</mathInput>
+    <updateValue name="u3" target="$S2" newValue="(7,8,9)"/>
+    <updateValue name="u2" target="$S2" newValue="(7,8)"/>
+    `);
+            const vectors = () => loaded.points("vl", "vectors");
+            await loaded.type("iSd", "(3,3,3)");
+            expect(await vectors()).eqls([
+                [1, 2, 0],
+                [3, 4, 5],
+            ]);
+            await loaded.type("iS", "(4,4,4)");
+            expect(await vectors()).eqls([
+                [1, 2, 0],
+                [3, 4, 5],
+            ]);
+            await loaded.type("iSd", "(3,3,0)");
+            expect(await vectors()).eqls([
+                [3, 3, 0],
+                [3, 4, 5],
+            ]);
+
+            await loaded.click("u3");
+            expect(await vectors()).eqls([
+                [3, 3, 0],
+                [3, 4, 5],
+            ]);
+            expect(loaded.messages("doenet-w0223")).eqls([
+                "This `<updateValue>` can't set `$S2`: it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
+            ]);
+            await loaded.click("u2");
+            expect(await vectors()).eqls([
+                [7, 8, 0],
+                [3, 4, 5],
+            ]);
+            expect(loaded.messages("doenet-w0223").length).eq(1);
+        });
+    }
+
     // A vector holding its own displacement, as a copy of an item of a
     // `<vectorList>` does, keeps its dimension.
     it("a vector holding its displacement keeps its dimension", async () => {

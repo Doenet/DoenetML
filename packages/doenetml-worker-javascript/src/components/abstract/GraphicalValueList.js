@@ -949,13 +949,20 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 args.workspace.writtenEntries = {};
             }
             const written = args.workspace.writtenEntries;
+            // The entries an earlier piece of the same write was refused for
+            if (!args.workspace.refusedEntries) {
+                args.workspace.refusedEntries = {};
+            }
+            const refused = args.workspace.refusedEntries;
             const desired = {};
             for (const [arrayKey, value] of Object.entries(
                 args.desiredStateVariableValues[arrayName],
             )) {
-                const current =
-                    written[arrayKey] ??
-                    (await args.stateValues[arrayName])[arrayKey];
+                if (refused[arrayKey]) {
+                    return { success: false };
+                }
+                const before = (await args.stateValues[arrayName])[arrayKey];
+                const current = written[arrayKey] ?? before;
                 // An edit can't change an entry's dimension (INT-1, D85
                 // item 6): more or fewer coordinates snap back, rather than
                 // keeping the first ones or filling in zeros. An entry's
@@ -967,23 +974,34 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                     convertValueToMathExpression(value),
                 );
                 let ownNumDimensions = coordinatesOf(current).length;
+                let keepsDimension;
                 if (listClass.entriesHaveListDimensions) {
                     ownNumDimensions = (
                         await args.stateValues.entryNumDimensions
                     )[arrayKey];
-                    if (
-                        !entryEditKeepsOwnDimension(
-                            entry,
-                            ownNumDimensions,
-                            numDimensions,
-                        )
-                    ) {
+                    keepsDimension = entryEditKeepsOwnDimension(
+                        entry,
+                        ownNumDimensions,
+                        numDimensions,
+                    );
+                } else {
+                    keepsDimension = editKeepsDimension(
+                        entry,
+                        ownNumDimensions,
+                    );
+                }
+                if (!keepsDimension) {
+                    // A write split by coordinate (`$S.displacement` of a
+                    // vector `S` copying the entry) is refused whole: the
+                    // pieces after this one too, and the coordinates an
+                    // earlier piece wrote snap back, the entry written the
+                    // value it had before the write.
+                    refused[arrayKey] = true;
+                    if (written[arrayKey] === undefined) {
                         return { success: false };
                     }
-                } else if (!editKeepsDimension(entry, ownNumDimensions)) {
-                    return { success: false };
-                }
-                if (hasUnspecifiedCoordinate(entry)) {
+                    entry = before;
+                } else if (hasUnspecifiedCoordinate(entry)) {
                     entry = withSpecifiedCoordinates(entry, current);
                 }
                 if (listClass.entriesHaveListDimensions) {

@@ -973,25 +973,41 @@ export default class UpdateValue extends InlineComponent {
             currentCount = numCoordinatesOf(current);
         }
         // an entry of a list of points has its own dimension (D53 item 1)
-        const listClass = component.constructor;
-        const listEntry =
+        let list = component;
+        let entryVariable = name;
+        let listClass = component.constructor;
+        let listEntry =
             listClass.entriesHaveListDimensions !== undefined &&
             component.state[name].arrayStateVariable ===
                 listClass.listValuesArrayName;
+        if (!listEntry) {
+            // a vector shadowing an entry of a vector list
+            // (`<vector extend="$vl[1]"/>`) is written as the entry is
+            const shadowed = await shadowedVectorListEntry(
+                component,
+                name,
+                ctx.components,
+            );
+            if (shadowed) {
+                ({ list, entryVariable } = shadowed);
+                listClass = list.constructor;
+                listEntry = true;
+            }
+        }
         const numEntries = numCoordinatesOf(value);
         let numDimensions;
         if (listEntry && listClass.entriesHaveListDimensions) {
             // an entry of a vector list shows the list's dimension; the
             // `<vector>` or text it comes from keeps its own, and is
             // written either (`entryEditKeepsOwnDimension`)
-            numDimensions = await component.stateValues.numDimensions;
-            const arrayKey = (await component.state[name].arrayKeys)?.[0];
-            const endpoints = (
-                await component.stateValues.entryChildEndpoints
-            )?.[arrayKey];
+            numDimensions = await list.stateValues.numDimensions;
+            const arrayKey = (await list.state[entryVariable].arrayKeys)?.[0];
+            const endpoints = (await list.stateValues.entryChildEndpoints)?.[
+                arrayKey
+            ];
             const ownNumDimensions = endpoints
                 ? coordinatesOf(endpoints.tail).length
-                : (await component.stateValues.entryNumDimensions)?.[arrayKey];
+                : (await list.stateValues.entryNumDimensions)?.[arrayKey];
             if (
                 Number.isFinite(ownNumDimensions) &&
                 currentCount === numDimensions
@@ -1223,4 +1239,41 @@ async function fixedCanChange({ list, reason, ctx }) {
         }
     }
     return false;
+}
+
+/**
+ * The entry of a vector list (`entriesHaveListDimensions`) whose value the
+ * displacement (`name`) of the vector `component` shadows, through copies
+ * (`<vector extend="$vl[1]"/>`, a copy of that): `{ list, entryVariable }`,
+ * or `null` when the displacement is not the entry's.
+ */
+async function shadowedVectorListEntry(component, name, components) {
+    if (name !== "displacement" && name !== "displacementCoords") {
+        return null;
+    }
+    let vector = component;
+    while (vector?.shadows && vector.state.displacementShadow) {
+        if (
+            (await vector.stateValues.sourceOfDisplacement) !== null ||
+            !(await vector.stateValues.basedOnDisplacement)
+        ) {
+            return null;
+        }
+        const next = components[vector.shadows.componentIdx];
+        const entryVariable = vector.shadows.propVariable;
+        if (entryVariable === undefined) {
+            vector = next;
+            continue;
+        }
+        const listClass = next?.constructor;
+        if (
+            listClass?.entriesHaveListDimensions &&
+            next.state[entryVariable]?.arrayStateVariable ===
+                listClass.listValuesArrayName
+        ) {
+            return { list: next, entryVariable };
+        }
+        return null;
+    }
+    return null;
 }
