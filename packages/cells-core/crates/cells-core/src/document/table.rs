@@ -364,13 +364,35 @@ impl Document {
             .and_then(value)
             .is_some_and(|v| v == 1.0)
         {
-            let kids: Vec<CompIdx> = self
+            // Its items: a copied list of components among its children
+            // its items (COLL-4).
+            let mut kids: Vec<CompIdx> = Vec::new();
+            let mut todo: Vec<CompIdx> = self
                 .children(c)
                 .filter_map(|ch| match ch {
                     Child::Component(k) => Some(k),
                     Child::Text(_) => None,
                 })
                 .collect();
+            todo.reverse();
+            while let Some(k) = todo.pop() {
+                if self
+                    .component_type(k)
+                    .plays(crate::components::Role::ItemList)
+                {
+                    let mut more: Vec<CompIdx> = self
+                        .children(k)
+                        .filter_map(|ch| match ch {
+                            Child::Component(k) => Some(k),
+                            Child::Text(_) => None,
+                        })
+                        .collect();
+                    more.reverse();
+                    todo.extend(more);
+                } else {
+                    kids.push(k);
+                }
+            }
             let n = kids.len();
             let start = ty.prop_defs().len() + n;
             let order = cells.get(start..start + n).unwrap_or(&[]);

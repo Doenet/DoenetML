@@ -81,6 +81,14 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
     wiring_of_type(ComponentType::Math, id, post)
 }
 
+/// What a type sharing a math's definition is among them: a `<math>`, or
+/// a `<coords>`, whose tuples are always vectors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MathKind {
+    /// A `<coords>`: `createVectors` always on.
+    Coords,
+}
+
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
 /// math's: an `<interval>`'s.
 pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
@@ -141,7 +149,11 @@ pub(crate) fn holds_entries(n: usize) -> bool {
 /// its text plans to (a number chain where it is numeric, which a request
 /// writes, a math cell where it is symbolic), and its expression the tuple
 /// of them, whose inverse writes each entry it changes.
-fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<ElemWiring> {
+fn with_entry_cells(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    entries: Vec<ExprId>,
+) -> Result<ElemWiring> {
     let n = entries.len();
     let Ok(n8) = u8::try_from(n) else {
         return Err(Error::Unsupported(format!("a tuple of {n} entries")));
@@ -155,7 +167,7 @@ fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<E
             planned => planned.into(),
         })
         .collect();
-    let mut wiring = ElemWiring::with_list(ComponentType::Math, n);
+    let mut wiring = ElemWiring::with_list(ty, n);
     wiring.set_sequence("entries", cells);
     let ports = wiring.sequence_ports("entries");
     let at = Props::PORTS;
@@ -168,16 +180,24 @@ fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<E
 
 /// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
 /// or a math cell, simplified or expanded as its attributes say.
+/// A `<coords>` (its variant, [`MathKind::Coords`]) is planned as a math
+/// whose tuples are vectors.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let ty = ctx.component_type();
+    let coords = ty
+        .def()
+        .variant
+        .and_then(|v| v.downcast_ref::<MathKind>())
+        .is_some_and(|k| *k == MathKind::Coords);
     Ok(match ctx.parsed_math()? {
-        ParsedMath::Entries(entries) => with_entry_cells(ctx, entries)?,
+        ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
         ParsedMath::Expr(id) => {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
             let post = level_post(attrs.simplify.as_deref(), attrs.expand)?
-                .with_shapes(attrs.createVectors, attrs.createIntervals);
-            wiring_of(id, post)
+                .with_shapes(attrs.createVectors || coords, attrs.createIntervals);
+            wiring_of_type(ty, id, post)
         }
     })
 }

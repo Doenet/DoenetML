@@ -480,10 +480,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.element_rows(self.t, self.e, pieces, n);
     }
 
-    /// The rows of a list of components: the element children `refs`
-    /// name, the components themselves (D46 part 2).
-    pub(crate) fn component_rows(&mut self, refs: &[RefId]) {
-        self.p.component_rows(self.t, self.e, refs);
+    /// A list of components' rows: its children as they stand, the
+    /// components written in it and the copies its references make (D46
+    /// part 2).
+    pub(crate) fn component_rows(&mut self) {
+        self.p.component_rows(self.t, self.e);
+    }
+
+    /// The items of the list of components reference `p` names, each a
+    /// reference to it; none where it names no such list (D46 part 2).
+    pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        self.p.item_refs(self.t, p)
     }
 
     /// An entry of a list read as math: a piece of text as written
@@ -893,6 +900,48 @@ impl<'a> PlanCtx<'_, 'a> {
         let text = format!("( {} ) / ( {} )", name(ra), name(rb));
         self.p.ar.sym_text.insert(id, SymText::Spelled(text));
         Source::sym_expr(id, crate::program::Post::Fraction)
+    }
+
+    /// A math cell of the expression `spell` writes over the element's own
+    /// ports `ports`, each a leaf of it written as the engine reads one
+    /// (`cellN<plan>`), then `post`: a parabola's equation over its
+    /// coefficients. Always symbolic: the engine reads the text.
+    pub(crate) fn own_ports_expr(
+        &mut self,
+        ports: &[Port],
+        spell: impl FnOnce(&[String]) -> String,
+        post: crate::program::Post,
+    ) -> Source {
+        let ty = self.elem().component_type;
+        let mut names = Vec::with_capacity(ports.len());
+        let mut leaves = Vec::with_capacity(ports.len());
+        for port in ports {
+            let plan = RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(self.e)],
+                prop: Some(RefProp::of(
+                    ty,
+                    crate::components::PropSel::At(crate::components::PropAt::Position(
+                        port.index(),
+                    )),
+                )),
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
+                node: NodeId::NONE,
+            };
+            let r = self.p.ar.push_ref(plan);
+            names.push(format!(
+                "({})",
+                crate::sym::engine::leaf_name(r.get(), false)
+            ));
+            leaves.push(self.p.ar.arena.push(Expr::Cell(r)));
+        }
+        let id = self.p.ar.arena.push(Expr::Written(leaves));
+        self.p
+            .ar
+            .sym_text
+            .insert(id, SymText::Spelled(spell(&names)));
+        Source::sym_expr(id, post)
     }
 
     // Machinery several components build on.

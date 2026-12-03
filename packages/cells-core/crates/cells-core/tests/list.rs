@@ -384,3 +384,27 @@ fn a_sort_or_shuffle_of_components_orders_them() {
             .contains(&"cells-unsupported".to_string())
     );
 }
+
+/// A `<sort>` or `<shuffle>` given components by reference holds copies
+/// of them, a list of components given so its items (COLL-4), and orders
+/// them as it does components written in it.
+#[test]
+fn a_sort_or_shuffle_of_components_by_reference() {
+    let doc = load(
+        r#"<graph><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
+             <sort name="s" sortByProp="slope">$steep $flat</sort>
+             <list name="l"><line through="(0,0) (1,5)"/><line through="(0,0) (1,2)"/></list>
+             <sort name="sl" sortByProp="slope">$l</sort></graph>
+           <number name="s1">$s[1].slope</number><number name="sl1">$sl[1].slope</number>
+           <number name="nl">$sl.numItems</number>
+           <list name="ps"><p>a</p><p>b</p><p>c</p></list><shuffle name="sh">$ps</shuffle>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "s1", "value"), 1.0);
+    assert_eq!(v(&doc, "sl1", "value"), 2.0);
+    assert_eq!(v(&doc, "nl", "value"), 2.0);
+    let mut shown: Vec<char> = text(&doc, "sh").chars().collect();
+    shown.sort();
+    assert_eq!(shown, ['a', 'b', 'c']);
+    assert_eq!(reference::check(&doc), None);
+}

@@ -114,6 +114,37 @@ impl ActionView<'_> {
         out
     }
 
+    /// The responses below the component that are not its children: an
+    /// answer's in the iterations of a `<repeat>` in it (D84 item 8), in
+    /// order.
+    pub fn responses_below(&self) -> Vec<CompIdx> {
+        let mut out = Vec::new();
+        let mut todo: Vec<CompIdx> = self.children().collect();
+        todo.reverse();
+        while let Some(c) = todo.pop() {
+            let mut kids: Vec<CompIdx> = self
+                .doc
+                .children(c)
+                .filter_map(|k| match k {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .collect();
+            for &k in &kids {
+                if self
+                    .doc
+                    .component_type(k)
+                    .plays(crate::components::Role::Response)
+                {
+                    out.push(k);
+                }
+            }
+            kids.reverse();
+            todo.extend(kids);
+        }
+        out
+    }
+
     /// The component its `target` names (a `Component` attribute), when
     /// that resolved to one.
     pub fn target(&self) -> Option<CompIdx> {

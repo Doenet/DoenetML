@@ -1568,11 +1568,13 @@ macro_rules! component {
     (@scored Skip) => {
         $crate::components::Scored::Skip
     };
-    (@scored Item($credit:ident, $weight:ident, $just:ident)) => {
+    (@scored Item($credit:ident, $weight:ident, $just:ident, $hand:ident, $responded:ident)) => {
         $crate::components::Scored::Item {
             credit: $crate::components::define::at(PROPS, stringify!($credit)),
             weight: $crate::components::define::at(PROPS, stringify!($weight)),
             just_submitted: $crate::components::define::at(PROPS, stringify!($just)),
+            hand_graded: $crate::components::define::at(PROPS, stringify!($hand)),
+            responded: $crate::components::define::at(PROPS, stringify!($responded)),
         }
     };
     (@scored Aggregates($weight:ident, $when:ident)) => {

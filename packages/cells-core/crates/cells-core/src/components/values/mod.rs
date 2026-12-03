@@ -16,6 +16,7 @@ use crate::program::{Post, SymKind};
 pub mod answer;
 pub mod award;
 pub mod boolean;
+pub(crate) mod coords;
 pub mod curve;
 pub(crate) mod formatted;
 pub(crate) mod function_operators;
@@ -29,6 +30,7 @@ pub(crate) mod pluralize;
 pub(crate) mod subset_of_reals;
 pub mod text;
 
+pub(crate) mod consider_as_responses;
 pub(crate) mod matrix;
 pub(crate) mod over_value;
 pub(crate) mod sequence;

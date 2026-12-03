@@ -88,6 +88,14 @@ spec! {
         expect { "c.samplesX" = 0, "c.samples" = -1 }
     }
 
+    case "its spline's tension, as written" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)"/>
+                    <curve name="u" splineForm="uniform" splineTension="0.4" through="(1, 2) (3, 4)"/>
+                  </graph>"#;
+        expect { "c.splineTension" = 0.8, "u.splineTension" = 0.4 }
+    }
+
     case "control vectors written as vectors" {
         doenet r#"<graph>
                     <curve name="c" through="(1, 2) (3, 4)">

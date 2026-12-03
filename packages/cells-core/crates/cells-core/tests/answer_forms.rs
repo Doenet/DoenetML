@@ -208,9 +208,16 @@ fn references_are_responses_when_they_name_the_inputs_read() {
     .unwrap();
     type_into(&mut doc, "mi1", "x");
     assert_eq!(credit_for(&mut doc, "mi2", "a", "2x"), 1.0);
-    let (code, m) = load_error(
+    // A point named so is recorded too (ADR 0098), here beside the input.
+    load(
         r#"<point name="P"/><mathInput name="mi"/>
-    <answer><award referencesAreResponses="$P"><when>$mi = $P.x</when></award></answer>"#,
+    <answer name="b"><award referencesAreResponses="$P"><when>$mi = $P.x</when></award></answer>"#,
+    )
+    .unwrap();
+    // An index into a group names no one value: refused.
+    let (code, m) = load_error(
+        r#"<group name="g"><point/></group><mathInput name="mi"/>
+    <answer><award referencesAreResponses="$g[1]"><when>$mi = 1</when></award></answer>"#,
     );
     assert!(
         code == "cells-unsupported" && m.contains("referencesAreResponses"),

@@ -428,7 +428,17 @@ impl<'c> Stamp<'c> {
         let ty = self.component_type(k);
         match ty.scored() {
             Some(Scored::Skip) => return None,
-            Some(Scored::Item { credit, .. }) => return Some(self.item_credit(k, credit)),
+            Some(Scored::Item {
+                credit,
+                hand_graded,
+                responded,
+                ..
+            }) => {
+                return Some(match self.item_progress(k, hand_graded, responded) {
+                    Some(progress) => progress,
+                    None => self.item_credit(k, credit),
+                });
+            }
             Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => {
                 return self.progress_slot(k);
             }
@@ -520,9 +530,18 @@ impl<'c> Stamp<'c> {
             };
             let (weight, credit, progress) = match self.component_type(k).scored() {
                 Some(Scored::Skip) => continue,
-                Some(Scored::Item { credit, weight, .. }) => {
+                Some(Scored::Item {
+                    credit,
+                    weight,
+                    hand_graded,
+                    responded,
+                    ..
+                }) => {
                     let credit = self.item_credit(k, credit);
-                    (self.slot(k, weight), credit, credit)
+                    let progress = self
+                        .item_progress(k, hand_graded, responded)
+                        .unwrap_or(credit);
+                    (self.slot(k, weight), credit, progress)
                 }
                 Some(Scored::Aggregates { weight, .. }) if self.aggregates_scores(k) => {
                     let credit = self.credit_slots(k).0;
@@ -736,6 +755,25 @@ impl<'c> Stamp<'c> {
                 out.push((gate, just));
             }
         }
+    }
+
+    /// The progress of item `k` where it is not its credit, as a build
+    /// reads it: a hand-graded answer's (its literal `hand_graded` flag
+    /// on) is `responded` (ADR 0098); None for any other.
+    fn item_progress(
+        &mut self,
+        k: Comp,
+        hand_graded: usize,
+        responded: usize,
+    ) -> Option<GraphNode> {
+        let Comp::Elem(t, e) = k else { return None };
+        if !matches!(
+            self.c.plans.templates[t.index()].plan(e).props.get(hand_graded),
+            Some(Source::Leaf(Leaf::Const(v))) if *v != 0.0
+        ) {
+            return None;
+        }
+        Some(self.item_credit(k, responded))
     }
 
     /// A scored item's credit, as a build reads it: no credit while NaN.

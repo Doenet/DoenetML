@@ -663,3 +663,27 @@ fn a_group_copied_across_templates_reads_through_its_path() {
     assert_eq!(v(&doc, "cc.h.k", "value"), 6.0);
     assert_eq!(v(&doc, "cc.j.n", "value"), 20.0);
 }
+
+/// A copy of an extend of a container takes what the whole chain writes:
+/// the extend's referent's attributes too (ADR 0056).
+#[test]
+fn a_copy_of_an_extended_container_takes_the_chains_attributes() {
+    for kind in ["copy", "copyWithState"] {
+        let doc = load(&format!(
+            r#"<graph name="g" xmax="5"><point name="A">(1,2)</point></graph>
+<graph extend="$g" name="g2" xmin="-3"/>
+<graph {kind}="$g2" name="g3"/>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        assert_eq!(
+            (
+                v(&doc, "g3", "xMin"),
+                v(&doc, "g3", "xMax"),
+                v(&doc, "g3.A", "x")
+            ),
+            (-3.0, 5.0, 1.0),
+            "{kind}"
+        );
+    }
+}

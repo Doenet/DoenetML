@@ -143,7 +143,14 @@ impl<'c> Builder<'c> {
                         };
                         items.iter().map(|&i| Resolved::Comp(i)).collect()
                     }
-                    Step::Item(Collection::ListPoints | Collection::Items, _) => {
+                    // A list of components' items: its children, a copied
+                    // list of components among them its items (COLL-4).
+                    Step::Item(Collection::Items, _) => {
+                        let mut items = Vec::new();
+                        self.list_items_of(c, &mut items);
+                        items
+                    }
+                    Step::Item(Collection::ListPoints, _) => {
                         let (s, n) = (
                             self.components.child_start[c.index()] as usize,
                             self.components.child_count[c.index()] as usize,
@@ -519,4 +526,25 @@ struct Walk<'c> {
 /// Index `k` (1-based) into `len` entries, when it is in range.
 pub(in crate::build) fn in_range(len: usize, k: i64) -> Option<usize> {
     (k >= 1 && k as u64 <= len as u64).then(|| (k - 1) as usize)
+}
+
+impl Builder<'_> {
+    /// The items of list of components `c` (D46 part 2), in order: its
+    /// children, a copied list of components among them its items in
+    /// its place (COLL-4).
+    fn list_items_of(&self, c: CompIdx, out: &mut Vec<Resolved>) {
+        let (s, n) = (
+            self.components.child_start[c.index()] as usize,
+            self.components.child_count[c.index()] as usize,
+        );
+        for e in &self.components.child_list[s..s + n] {
+            match e.as_comp() {
+                Some(x) if self.components.component_type[x.index()].plays(Role::ItemList) => {
+                    self.list_items_of(x, out);
+                }
+                Some(x) => out.push(Resolved::Comp(x)),
+                None => out.push(Resolved::Missing),
+            }
+        }
+    }
 }

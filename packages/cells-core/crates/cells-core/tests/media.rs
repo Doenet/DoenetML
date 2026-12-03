@@ -1,5 +1,6 @@
 //! `<image>` and `<video>` (ADR 0078): their layout settings, texts
-//! settled from their literal attributes.
+//! settled from their literal attributes; a `<graph>`'s, as an image's,
+//! and a `<curve>`'s spline form (ADR 0100).
 
 use cells_core::Document;
 use cells_core::testing::reference;
@@ -54,4 +55,34 @@ fn alignment_and_display_take_their_defaults_when_invalid() {
     assert_eq!(text(&doc, "left", "displayMode"), "inline");
     assert_eq!(text(&doc, "invalid", "horizontalAlign"), "center");
     assert_eq!(text(&doc, "invalid", "displayMode"), "block");
+}
+
+#[test]
+fn a_graph_is_laid_out_as_an_image() {
+    let doc = load(
+        r#"<graph name="g" />
+           <graph name="s" size="small" horizontalAlign="left" displayMode="inline" />"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "g", "size"), "medium");
+    assert_eq!(text(&doc, "g", "horizontalAlign"), "center");
+    assert_eq!(text(&doc, "g", "displayMode"), "block");
+    assert_eq!(text(&doc, "s", "size"), "small");
+    assert_eq!(text(&doc, "s", "horizontalAlign"), "left");
+    assert_eq!(text(&doc, "s", "displayMode"), "inline");
+}
+
+#[test]
+fn a_curve_keeps_its_spline_form() {
+    let doc = load(
+        r#"<graph>
+             <curve name="c" through="(1, 2) (3, 4)" />
+             <curve name="u" splineForm="uniform" through="(1, 2) (3, 4)" />
+             <curve name="f"><function>x^2</function></curve>
+           </graph>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "c", "splineForm"), "centripetal");
+    assert_eq!(text(&doc, "u", "splineForm"), "uniform");
+    assert_eq!(text(&doc, "f", "splineForm"), "centripetal");
 }
