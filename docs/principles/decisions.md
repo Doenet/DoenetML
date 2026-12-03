@@ -3017,7 +3017,7 @@ and that `<list>` would be content, not a collection.
    blanks); `matchBlanks` stays an `<answer>`'s own exception. **A value holding a blank goes
    after every other value**, in the order written, in `<sort>`, `<sortIndices>`,
    `<argMin>`/`<argMax>`, `<searchSorted>` and a tally's categories (`<sort>a+＿ b</sort>` is
-   `b, a + ＿`); done by #2765.
+   `b, a + ＿`). **Done by #2765**, the whole amendment (`inferTypeFromStrings` removed). Leftovers #2768 (a blank in `<argMin>`/`<argMax>`, an invalid `type` on `<indexOf>`, a copy changing a sort's `type`).
 
 9. **A math is one entry; several values are a `<list>`** (revised November 2026, on review of
    #2708; it first said a math whose value is a list is always merged). `mergeMathLists` is
