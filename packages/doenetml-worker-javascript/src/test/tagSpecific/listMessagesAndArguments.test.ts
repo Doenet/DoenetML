@@ -653,6 +653,29 @@ describe("list messages and arguments @group3", async () => {
                 ]),
             );
         });
+
+        it("an input or slider is given its value, also as what a group or conditionalContent shows", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f">x^2</function>
+    <slider name="s" from="2" to="5"/>
+    <choiceInput name="ci" preselectChoice="1"><choice>3</choice><choice>4</choice></choiceInput>
+    <group name="g"><slider from="2" to="5"/></group>
+    <conditionalContent name="cc"><case condition="true"><slider from="2" to="5"/></case></conditionalContent>
+    <p name="p1">$$f($s)</p>
+    <p name="p2"><evaluate function="$f" input="$s"/></p>
+    <p name="p3">$$f($ci)</p>
+    <p name="p4"><evaluate function="$f" input="$ci"/></p>
+    <p name="p5">$$f($g)</p>
+    <p name="p6">$$f($cc)</p>
+    `);
+            const texts: string[] = [];
+            for (const name of ["p1", "p2", "p3", "p4", "p5", "p6"]) {
+                texts.push(await textOf(name));
+            }
+            expect(texts).eqls(["4", "4", "9", "9", "4", "4"]);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        });
     });
 
     describe("a `<conditionalContent>` given to a function (item 12)", () => {
@@ -717,6 +740,58 @@ describe("list messages and arguments @group3", async () => {
             expect(await all()).eqls(["＿", "＿", "6", "6", "12"]);
             expect(diagnostics.errors).eqls([]);
             expect(diagnostics.warnings).eqls([]);
+        });
+
+        it("a name every branch declares as a list gives the shown list's items, as in an `<evaluate>`'s input, as it changes", async () => {
+            const { core, resolvePathToNodeIdx, textOf, diagnostics } =
+                await load(`
+    <function name="f" variables="x y">x+y</function>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><numberList name="x">1 2</numberList></case>
+      <else><p><mathList name="x">3 4</mathList></p></else>
+    </conditionalContent>
+    <select name="s"><option><mathList name="y">5 6</mathList></option></select>
+    <conditionalContent name="cc2">
+      <case condition="$b"><list name="z"><circle/><circle/></list></case>
+      <else><list name="z"><circle/></list></else>
+    </conditionalContent>
+    <p name="p1">$$f($cc.x)</p>
+    <p name="p2"><evaluate function="$f" input="$cc.x"/></p>
+    <p name="p3">$$f($s.y)</p>
+    <p name="p4">$$f($cc2.z)</p>
+    <p name="p5"><evaluate function="$f" input="$cc2.z"/></p>
+    `);
+            async function all() {
+                const texts: string[] = [];
+                for (const name of ["p1", "p2", "p3", "p4", "p5"]) {
+                    texts.push(await textOf(name));
+                }
+                return texts;
+            }
+            expect(await all()).eqls(["7", "7", "11", "＿", "＿"]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(await all()).eqls(["3", "3", "11", "＿", "＿"]);
+            expect(diagnostics.errors).eqls([]);
+            // a list of what aren't values is a blank, as one not in
+            // branches is
+            expect(
+                diagnostics.warnings.map(({ code, message, position }) => [
+                    code,
+                    message,
+                    position?.start.line,
+                ]),
+            ).eqls(
+                [16, 17].map((line) => [
+                    "doenet-w0203",
+                    "`$cc2.z` holds `<circle>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$cc2.z[1].` followed by the property's name.",
+                    line,
+                ]),
+            );
         });
 
         it("stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)", async () => {

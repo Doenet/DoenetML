@@ -12,12 +12,14 @@
  * is given as the reference too, as `<evaluate input="$cc">` reads it: a list
  * shown gives its items, one value is one argument, and nothing shown (no
  * case, or an empty one, D73) gives none. Which it shows can change as the
- * document runs; the `<mathList>` reads it then.
+ * document runs; the `<mathList>` reads it then. So does a name every case
+ * or option declares as a list (`$$f($cc.x)`): the shown list's items.
  *
  * Anything else is one argument: a math, even one whose value is a list
  * (`$$f($m)`, a math is one value), an entry (`$$f($l[1])`), a property of
  * one value (`$$f($P.x)`), a `<group>` of one (a wrapper, not a list,
- * COLL-3). A reference that is an argument by itself to what isn't a value
+ * COLL-3), an input or other value whose reference is its value (`$$f($s)`
+ * of a `<slider>`). A reference that is an argument by itself to what isn't a value
  * a function takes (`$$f($c)` of a `<circle>`, a `<group>` of several,
  * which is a container and not spread, D81 item 5, or a
  * one-shown-thing that can show either, a case of several components
@@ -53,6 +55,7 @@ import type { DiagnosticRecord } from "@doenet/utils";
 import { codedDiagnostic } from "../diagnostics";
 import { kindOfComponentType } from "../componentKinds";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
+import { literalText } from "./choiceErrorsAtLoad";
 
 /**
  * Give each argument of a function call in `serializedComponents` that is
@@ -123,10 +126,57 @@ export function spreadListArgumentsAtLoad({
             const reference = child.children.find(
                 (grandchild) => typeof grandchild === "object",
             );
-            return typeof reference === "object" && namesList(reference)
+            return typeof reference === "object" &&
+                (namesList(reference) ||
+                    namedListsInBranches(reference) !== undefined)
                 ? reference
                 : child;
         });
+    }
+
+    /**
+     * The lists `copy` names when it is a name that every case or option
+     * of the one-shown-thing it follows declares as a list (`$cc.x`,
+     * `$s.x`), so the shown one's items are the arguments, as `<evaluate
+     * input="$cc.x">` reads them; `undefined` otherwise, as for a name
+     * declared twice in a branch, or as something else in any.
+     */
+    function namedListsInBranches(
+        copy: SerializedComponent,
+    ): SerializedComponent[] | undefined {
+        const ref: any = copy.extending
+            ? unwrapSource(copy.extending as any)
+            : undefined;
+        const path: any[] = ref?.unresolvedPath ?? [];
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            path.length !== 1 ||
+            typeof path[0].name !== "string" ||
+            path[0].name === "" ||
+            (path[0].index ?? []).length > 0
+        ) {
+            return undefined;
+        }
+        const owner = collections.componentAt(ref.nodeIdx);
+        if (!owner || !collections.showsOne(owner)) {
+            return undefined;
+        }
+        const lists: SerializedComponent[] = [];
+        for (const branch of owner.children ?? []) {
+            if (typeof branch !== "object") {
+                continue;
+            }
+            if (!BRANCHES.includes(branch.componentType)) {
+                return undefined;
+            }
+            const named = namedIn(branch.children ?? [], path[0].name);
+            if (named.length !== 1 || !collections.isCollection(named[0])) {
+                return undefined;
+            }
+            lists.push(named[0]);
+        }
+        return lists.length > 0 ? lists : undefined;
     }
 
     const reader = collections.reader;
@@ -174,13 +224,50 @@ export function spreadListArgumentsAtLoad({
         return false;
     }
 
+    /**
+     * Whether a reference by itself to the one component `item` gives its
+     * value, of a type a function takes: an input or other value whose
+     * reference is its value (`variableForImplicitProp`, the copy's
+     * `implicitProp`), as `$$f($s)` of a `<slider>` or `<choiceInput>` is
+     * given its value. A value whose type is decided only as the document
+     * runs is given as it is.
+     */
+    function givesItsValue(item: { tag: string; propertyTypes?: any }) {
+        const itemClass = allClasses[item.tag];
+        const implicitProp = itemClass?.variableForImplicitProp;
+        if (!itemClass?.isValue || typeof implicitProp !== "string") {
+            return false;
+        }
+        const valueType =
+            item.propertyTypes?.[implicitProp] ??
+            componentInfoObjects.publicStateVariableInfo[item.tag]
+                ?.stateVariableDescriptions[implicitProp]
+                ?.createComponentOfType;
+        return (
+            typeof valueType !== "string" ||
+            allClasses[valueType] === undefined ||
+            takes(valueType) ||
+            standsInAs(valueType, "boolean")
+        );
+    }
+
     // A list whose items a function doesn't take, or a reference that is
     // an argument by itself to what isn't a value (see above).
     for (const evaluate of evaluates) {
         for (const { child, form } of argumentReferences(
             inputOf(evaluate)!.children,
         )) {
-            const { items, unknown } = reader.itemsOf(child, new Set());
+            const lists = namedListsInBranches(child);
+            const { items, unknown } = lists
+                ? {
+                      items: lists.flatMap(
+                          (list) => reader.itemsOf(list, new Set()).items,
+                      ),
+                      unknown: lists.some(
+                          (list) => reader.itemsOf(list, new Set()).unknown,
+                      ),
+                  }
+                : reader.itemsOf(child, new Set());
             if (unknown) {
                 continue;
             }
@@ -193,6 +280,7 @@ export function spreadListArgumentsAtLoad({
                       // one item, a list, and spreads.
                       form !== "shown" || item.how !== "emptyContent"
                     : allClasses[item.tag] !== undefined &&
+                      !(form !== "list" && givesItsValue(item)) &&
                       !takes(item.tag) &&
                       // values that are true or false are values: a list of
                       // them is `booleanNumberMixAtLoad.ts`'s
@@ -271,7 +359,10 @@ export function spreadListArgumentsAtLoad({
             if (child.componentType !== "_copy") {
                 return;
             }
-            if (namesList(child, false)) {
+            if (
+                namesList(child, false) ||
+                namedListsInBranches(child) !== undefined
+            ) {
                 found.push({ child, form: "list" });
             } else if (alone) {
                 const ref: any = unwrapSource(child.extending as any);
@@ -304,6 +395,35 @@ export function spreadListArgumentsAtLoad({
         }
         return found;
     }
+}
+
+/** The branches of a one-shown-thing. */
+const BRANCHES = ["case", "else", "option"];
+
+/**
+ * The components named `name` written in `components`, outside the
+ * template of a repeat there, whose names are its own.
+ */
+function namedIn(
+    components: (SerializedComponent | string)[],
+    name: string,
+): SerializedComponent[] {
+    const found: SerializedComponent[] = [];
+    for (const component of components) {
+        if (typeof component !== "object") {
+            continue;
+        }
+        const nameAttribute = component.attributes?.name;
+        if (nameAttribute && literalText(nameAttribute) === name) {
+            found.push(component);
+        } else if (
+            component.componentType !== "repeat" &&
+            component.componentType !== "repeatForSequence"
+        ) {
+            found.push(...namedIn(component.children ?? [], name));
+        }
+    }
+    return found;
 }
 
 /** The `<mathList>` an `<evaluate>` reads its inputs from, if any. */
