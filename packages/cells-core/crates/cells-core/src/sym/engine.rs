@@ -1324,6 +1324,11 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
         Shape::Matrix { rows, cols } => me::Mat::new(rows, cols, xs)
             .map(Expr::Matrix)
             .unwrap_or(Expr::Blank),
+        Shape::Equation if xs.len() >= 2 => Expr::Relation {
+            ops: vec![me::expr::RelOp::Eq; xs.len() - 1],
+            operands: xs,
+        },
+        Shape::Equation => Expr::Blank,
     }
 }
 
@@ -1535,6 +1540,10 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(xs)?,
         ),
         Expr::Union(xs) => Tree::Shape(Shape::Union, all(xs)?),
+        // An equation (ADR 0100); any other relation only the engine reads.
+        Expr::Relation { operands, ops } if ops.iter().all(|op| *op == me::expr::RelOp::Eq) => {
+            Tree::Shape(Shape::Equation, all(operands)?)
+        }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),

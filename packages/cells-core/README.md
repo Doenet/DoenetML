@@ -93,7 +93,8 @@ geometry `bestFitLine` (data from points or a list of points), `attractTo`,
 constraints (references to shapes; several constraints apply in order, ADR
 0080), `intersection`
 (of two lines or line segments), `parabola` (through 0 to 3 points, or a
-vertex and at most one), `equilibriumPoint`, `equilibriumLine` and
+vertex and at most one; its `equation`; a point constrained to it, ADR
+0100), `equilibriumPoint`, `equilibriumLine` and
 `endpoint`, `callAction` (a button calling another component's
 action: `submitAnswer`, a button's press; not one that adds, deletes or
 redraws components). A `callAction`, `updateValue` or `triggerSet` may be
@@ -119,7 +120,10 @@ diagnostics. A division's heading colors (and their contrast diagnostics),
 item's number lines up (`li`, an untitled list-item section, and the
 wrappers, answers and panels that forward the lead). A `graph`'s `xScale`
 and `yScale` (a request keeps the midpoint), `identicalAxisScales` with or
-without an `aspectRatio`, and its parent graph's ranges when nested.
+without an `aspectRatio`, and its parent graph's ranges when nested; its
+layout as an image's, and what it shows (its axes, ticks and tick labels,
+navigation, border, `fixAxes`), values a reference may give (ADR 0100).
+`coords`, a math whose tuples are vectors (ADR 0100).
 Values with entries inside a math (ADR 0041, decision 8): `interval`,
 a list of intervals, `matrix` (of its `<row>`s or `<column>`s, or one
 entry; a literal size, ADR 0055; `$A[i][j]` its entry, written back

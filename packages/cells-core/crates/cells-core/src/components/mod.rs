@@ -389,6 +389,8 @@ component_types! {
     /// A `<pointList>` of a repeat's points: one extending a
     /// `<regularPolygon>`'s vertices (ADR 0091).
     PointListOverIterations => geometry::over_iterations::point_list::DEFINITION,
+    /// `<coords>`: a math whose tuples are vectors.
+    Coords => values::coords::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1528,7 +1530,9 @@ mod tests {
         // warning with the values of its message's blanks.
         // ADR 0097 added `check_work_ancestor`, the prop of the nearest
         // container a section-wide check work may be under.
-        const PLAN_CTX_METHODS: usize = 57;
+        // ADR 0100 added `own_ports_expr`, a math cell over the element's
+        // own ports (a parabola's equation over its coefficients).
+        const PLAN_CTX_METHODS: usize = 58;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

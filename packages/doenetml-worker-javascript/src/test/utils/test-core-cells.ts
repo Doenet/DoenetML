@@ -131,6 +131,9 @@ type Reader = (get: Get, x: Ctx) => unknown;
 
 const M = (v: number) => me.fromAst(v);
 const pt = (get: Get, x: string, y: string) => [M(get(x)), M(get(y))];
+/** A point whose coordinate that is NaN is the blank (ADR 0100). */
+const blankPt = (get: Get, x: string, y: string) =>
+    [x, y].map((p) => (Number.isNaN(get(p)) ? me.fromAst(BLANK) : M(get(p))));
 const npt = (get: Get, x: string, y: string) => [get(x), get(y)];
 
 /** Items of an array prop: `[[x1, y1], [x2, y2], ...]` as prop names. */
@@ -1225,7 +1228,9 @@ function controlPairs(
  */
 const STATE: Record<string, Record<string, Reader>> = {
     point: {
-        xs: (g) => pt(g, "x", "y"),
+        // A coordinate it has none of (the vertex of a parabola that is a
+        // line) is the blank, as the current core shows it.
+        xs: (g) => blankPt(g, "x", "y"),
         numericalXs: (g) => npt(g, "x", "y"),
         coords: (g) => me.fromAst(["vector", g("x"), g("y")]),
         x: (g) => M(g("x")),
@@ -1597,6 +1602,8 @@ const STATE: Record<string, Record<string, Reader>> = {
     },
     // Values with entries inside a math (ADR 0041, decision 8).
     interval: mathReaders,
+    // A point's coordinates, a math whose tuples are vectors.
+    coords: mathReaders,
     // Math notation's LaTeX, and a point's, as the bridge writes them.
     // An `<m>`'s text is its LaTeX read as math, as the current core's
     // `MMeMen.js` makes it.
@@ -1768,7 +1775,11 @@ const STATE: Record<string, Record<string, Reader>> = {
         a: (g) => g("a"),
         b: (g) => g("b"),
         c: (g) => g("c"),
-        vertex: (g) => pt(g, "vertexX", "vertexY"),
+        // A vertex it has none of (a line, no parabola) is the blank, as
+        // the current core shows it.
+        vertex: (g) => blankPt(g, "vertexX", "vertexY"),
+        // Its equation, a math cell of the core (ADR 0100).
+        equation: (_g, x) => exprOf(x.cells, x.cell("equation")!),
     },
     // A choice (ADR 0077): its credit, its children's text, and whether
     // its input has it chosen, cells of the core.
@@ -2194,6 +2205,25 @@ STATE.image = {
     source: (_g, x) => x.cells.text(x.cell("source")!),
 };
 STATE.video = mediaReaders;
+// A graph is laid out as an image is, and what it shows is a 0/1 value of
+// each setting (ADR 0100), booleans in the current core.
+STATE.graph = {
+    ...STATE.graph,
+    ...mediaReaders,
+    ...Object.fromEntries(
+        [
+            "displayXAxis",
+            "displayYAxis",
+            "displayXAxisTicks",
+            "displayYAxisTicks",
+            "displayXAxisTickLabels",
+            "displayYAxisTickLabels",
+            "showNavigation",
+            "showBorder",
+            "fixAxes",
+        ].map((name): [string, Reader] => [name, (g) => g(name) !== 0]),
+    ),
+};
 STATE.sortIndices = numberListReaders("sortedIndices");
 STATE.binCounts = numberListReaders("countingResults");
 // A tally is a capped list (ADR 0086): its counts and categories stop at

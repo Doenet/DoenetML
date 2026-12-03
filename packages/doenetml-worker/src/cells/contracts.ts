@@ -674,6 +674,7 @@ function valueLatex(r: Reads, c: number): string {
     const type = r.table.componentType(c);
     if (
         type === "math" ||
+        type === "coords" ||
         type === "mathInput" ||
         type === "interval" ||
         type === "subsetOfReals"
@@ -1984,6 +1985,8 @@ const FIELD: Contract = inGraphOnly({
 });
 CONTRACTS.slopeField = FIELD;
 CONTRACTS.vectorField = FIELD;
+// A point's coordinates, a math whose tuples are vectors, drawn as one.
+CONTRACTS.coords = { ...CONTRACTS.math, name: () => "math" };
 
 /** What an image and a video draw their box by (ADR 0078). */
 function mediaLayout(r: Reads, c: number) {

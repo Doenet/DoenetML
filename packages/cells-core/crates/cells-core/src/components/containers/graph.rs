@@ -1,6 +1,7 @@
 //! `<graph>`: the container shapes are drawn in, its visible ranges, and
 //! their scales (ADR 0084).
 
+use super::media::layout;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -30,6 +31,24 @@ component! {
         yScale: computed(OpSpec::Vec(VecOp::Span), [ymin, ymax]),
         // Width over height.
         aspectRatio: by_planner,
+        // Its layout, as an image's (ADR 0078, ADR 0100): a size preset,
+        // its width in pixels, and how it aligns and displays.
+        size: by_planner,
+        width: by_planner,
+        horizontalAlign: by_planner,
+        displayMode: by_planner,
+        // What it shows, each a 0/1 value a reference may give (ADR 0100):
+        // a tick label shows as its axis's ticks do unless given.
+        displayXAxis: by_planner,
+        displayYAxis: by_planner,
+        displayXAxisTicks: by_planner,
+        displayYAxisTicks: by_planner,
+        displayXAxisTickLabels: by_planner,
+        displayYAxisTickLabels: by_planner,
+        showNavigation: by_planner,
+        showBorder: by_planner,
+        // Whether a pan or a zoom is refused: `fixAxes`, or `fixed`.
+        fixAxes: by_planner,
     }
     // The current core's names of the ranges (`$g.yMax`).
     alternate_names {
@@ -39,11 +58,6 @@ component! {
         yMax: ymax,
     }
     // How it is laid out and what it shows, which the renderer reads.
-    presentation {
-        size, width, horizontalAlign, displayMode, showBorder, showNavigation,
-        displayXAxis, displayYAxis, displayXAxisTicks, displayYAxisTicks,
-        displayXAxisTickLabels, displayYAxisTickLabels,
-    }
     attributes {
         xmin: Value,
         xmax: Value,
@@ -51,6 +65,19 @@ component! {
         ymax: Value,
         aspectRatio: Scalar,
         identicalAxisScales: LiteralFlag,
+        size: Text,
+        width: Text,
+        horizontalAlign: Text,
+        displayMode: Text,
+        displayXAxis: Flag(true),
+        displayYAxis: Flag(true),
+        displayXAxisTicks: Flag(true),
+        displayYAxisTicks: Flag(true),
+        displayXAxisTickLabels: OptFlag,
+        displayYAxisTickLabels: OptFlag,
+        showNavigation: Flag(true),
+        showBorder: Flag(true),
+        fixAxes: Flag(false),
     }
     planner: Plan(plan),
 }
@@ -71,6 +98,57 @@ pub const YMAX: usize = Props::AT.ymax;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let a = Attrs::of(ctx.record());
+    let l = layout(
+        ctx,
+        [
+            a.size.as_deref(),
+            a.width.as_deref(),
+            a.horizontalAlign.as_deref(),
+            a.displayMode.as_deref(),
+        ],
+        [
+            attr::size,
+            attr::width,
+            attr::horizontalAlign,
+            attr::displayMode,
+        ],
+        "medium",
+    );
+    let flag = |source: &Source, id: Attr| Wire::scalar(source.clone(), GivenId::Attr(id, 0));
+    // A tick label given, else as the axis's ticks.
+    let labels = |source: &Option<Source>, id: Attr, ticks: Port| match source {
+        Some(s) => flag(s, id),
+        None => Wire::own(ticks),
+    };
+    // `fixed` is planned after the planner, last in the table (ADR 0087).
+    let fixed = Port::table(
+        ComponentType::Graph
+            .hold_prop(0)
+            .expect("every type holds `fixed`"),
+    );
+    let fix_axes = flag(&a.fixAxes, attr::fixAxes);
+    let shows = Shows {
+        size: l.size,
+        width: l.width,
+        horizontal_align: l.horizontal_align,
+        display_mode: l.display_mode,
+        x_axis: flag(&a.displayXAxis, attr::displayXAxis),
+        y_axis: flag(&a.displayYAxis, attr::displayYAxis),
+        x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
+        y_ticks: flag(&a.displayYAxisTicks, attr::displayYAxisTicks),
+        x_labels: labels(
+            &a.displayXAxisTickLabels,
+            attr::displayXAxisTickLabels,
+            at.displayXAxisTicks,
+        ),
+        y_labels: labels(
+            &a.displayYAxisTickLabels,
+            attr::displayYAxisTickLabels,
+            at.displayYAxisTicks,
+        ),
+        navigation: flag(&a.showNavigation, attr::showNavigation),
+        border: flag(&a.showBorder, attr::showBorder),
+    };
     let given = [
         a.xmin.is_some(),
         a.xmax.is_some(),
@@ -98,6 +176,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         parent("ymin"),
         parent("ymax"),
     ) {
+        let fix_axes = wiring.hidden_wire(fix_axes);
         wiring.set_planned(Planned {
             xmin: xmin.into(),
             xmax: xmax.into(),
@@ -105,6 +184,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ymax: ymax.into(),
             aspectRatio: Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
                 .unwrap_or_else(|| Wire::constant(1.0)),
+            size: shows.size,
+            width: shows.width,
+            horizontalAlign: shows.horizontal_align,
+            displayMode: shows.display_mode,
+            displayXAxis: shows.x_axis,
+            displayYAxis: shows.y_axis,
+            displayXAxisTicks: shows.x_ticks,
+            displayYAxisTicks: shows.y_ticks,
+            displayXAxisTickLabels: shows.x_labels,
+            displayYAxisTickLabels: shows.y_labels,
+            showNavigation: shows.navigation,
+            showBorder: shows.border,
+            fixAxes: Wire::computed(OpSpec::Max, vec![fix_axes, fixed]),
         });
         return Ok(wiring);
     }
@@ -116,12 +208,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
                 .unwrap_or_else(|| Wire::constant(1.0))
         };
+        let fix_axes = wiring.hidden_wire(fix_axes);
         wiring.set_planned(Planned {
             xmin,
             xmax,
             ymin,
             ymax,
             aspectRatio: ratio,
+            size: shows.size,
+            width: shows.width,
+            horizontalAlign: shows.horizontal_align,
+            displayMode: shows.display_mode,
+            displayXAxis: shows.x_axis,
+            displayYAxis: shows.y_axis,
+            displayXAxisTicks: shows.x_ticks,
+            displayYAxisTicks: shows.y_ticks,
+            displayXAxisTickLabels: shows.x_labels,
+            displayYAxisTickLabels: shows.y_labels,
+            showNavigation: shows.navigation,
+            showBorder: shows.border,
+            fixAxes: Wire::computed(OpSpec::Max, vec![fix_axes, fixed]),
         });
         return Ok(wiring);
     };
@@ -193,12 +299,46 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None if y0 => op(w, OpSpec::Add, p2, twenty_r),
         None => ten_r,
     };
+    let fix_axes = wiring.hidden_wire(fix_axes);
     wiring.set_planned(Planned {
         xmin: Wire::own(xmin),
         xmax: Wire::own(xmax),
         ymin: Wire::own(ymin),
         ymax: Wire::own(ymax),
         aspectRatio: Wire::own(r),
+        size: shows.size,
+        width: shows.width,
+        horizontalAlign: shows.horizontal_align,
+        displayMode: shows.display_mode,
+        displayXAxis: shows.x_axis,
+        displayYAxis: shows.y_axis,
+        displayXAxisTicks: shows.x_ticks,
+        displayYAxisTicks: shows.y_ticks,
+        displayXAxisTickLabels: shows.x_labels,
+        displayYAxisTickLabels: shows.y_labels,
+        showNavigation: shows.navigation,
+        showBorder: shows.border,
+        fixAxes: Wire::computed(OpSpec::Max, vec![fix_axes, fixed]),
     });
     Ok(wiring)
 }
+
+/// What a graph shows and how it is laid out (ADR 0100).
+struct Shows {
+    size: Wire,
+    width: Wire,
+    horizontal_align: Wire,
+    display_mode: Wire,
+    x_axis: Wire,
+    y_axis: Wire,
+    x_ticks: Wire,
+    y_ticks: Wire,
+    x_labels: Wire,
+    y_labels: Wire,
+    navigation: Wire,
+    border: Wire,
+}
+
+#[cfg(test)]
+#[path = "graph.spec.rs"]
+mod spec;
