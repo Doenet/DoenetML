@@ -2014,13 +2014,6 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
-     * Whether a tag `writtenType` made from a `sourceType` reads the
-     * source's value (`variableForImplicitProp`, the `implicitProp` of
-     * `Copy.js`), as `<math extend="$ans"/>` of an `<answer>` reads its
-     * submitted response, whose type is decided when the document runs:
-     * when that variable makes `writtenType`, or no type of its own.
-     */
-    /**
      * Whether `componentType` is an input, which a reader edits (built on
      * `_input`, or a `<slider>` and the like, which stand for their value).
      */
@@ -2044,6 +2037,13 @@ export function checkTypeChangesAtLoad({
         );
     }
 
+    /**
+     * Whether a tag `writtenType` made from a `sourceType` reads the
+     * source's value (`variableForImplicitProp`, the `implicitProp` of
+     * `Copy.js`), as `<math extend="$ans"/>` of an `<answer>` reads its
+     * submitted response, whose type is decided when the document runs:
+     * when that variable makes `writtenType`, or no type of its own.
+     */
     function readsImplicitProp(sourceType: string, writtenType: string) {
         const variable = (allClasses[sourceType] as any)
             ?.variableForImplicitProp;
