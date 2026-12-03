@@ -3857,7 +3857,13 @@ nothing.
    (COLL-1). A `<group>` is not a one-shown-thing: it is a wrapper (COLL-3), which stands for its
    component only when it holds one. Every load pass that asks either question reads the same
    two predicates, and D85 item 7 (a write passed to the one list shown) uses their union: a
-   one-shown-thing, or a wrapper of one, whose content is one list. **Done by #2758** (`oneShownAtLoad.ts`: `isOneShownThingAtLoad`, `isWrapperOfOneAtLoad`; a one-pick `<selectFromSequence>` or sampler shows a value, never a list, so D85 item 7 never passes through it). Leftovers #2767 (the run time passing a write through any select by reference).
+   one-shown-thing, or a wrapper of one, whose content is one list. **Done by #2758** (`oneShownAtLoad.ts`: `isOneShownThingAtLoad`, `isWrapperOfOneAtLoad`; a one-pick `<selectFromSequence>` or sampler shows a value, never a list, so D85 item 7 never passes through it). **#2769** (closing #2767): the run time follows the load's reading, passing a write through a
+   `<select>` only when the load marked it as picking one, and through a group of one list and a
+   `<setup>`. The every-branch rule (D74) compares a name by what it stands for: a group of one
+   component is that component, a one-shown-thing whose every case holds one component of one tag
+   is that tag (`standsFor`), so `<group name="x"><math>1</math></group>` in one case and
+   `<math name="x">` in another match; the editor follows. Left (#2745): nested choosers compared
+   by their tag, the tag form agreeing with the bare one.
 
 Implementation: **done by #2679** (closing #2673). Leftovers done by #2698 (closing #2682); its own
 in #2700.
@@ -4324,7 +4330,13 @@ Leftovers #2756.
    option (b)): an edit giving a point, vector or other graphical object another dimension
    snaps back. A list's count is how much it holds; an object's dimension is the space it lives
    in. The forward direction still changes it. An edit applies or snaps back, never half: today
-   a point keeps the first coordinates and drops the rest (#2734).
+   a point keeps the first coordinates and drops the rest (#2734). **Done by #2770** (closing
+   #2734), for a bound input, `<updateValue>` (`w0223`'s `[dimension]` variant), whole writes to
+   `head`/`tail`/`displacement` and one point of a line or polygon; a `<matrixInput>` bound to a
+   vector can't resize it. An item of a `<pointList>` or `<collect>` keeps its own dimension (D53
+   item 1; no longer padded with `0`). `<point z="7">$Q</point>` of a 1D `Q`: the middle
+   coordinate is the point's own, as for `<point z="7">(3)</point>`, and a drag writes `Q` only
+   its own coordinate. Leftovers #2775 (a whole-list write to a point list, a decision).
 7. **A list whose whole content is one list passes the write to it whole** (decided December
    2026, on review of #2733): `<mathList>$mi</mathList>` of a `<mathInput list>`, `<list>$ml</list>`,
    and `<list extend="$ml"/>` are that list shown again (COLL-4 flattens it; an extend is the same
