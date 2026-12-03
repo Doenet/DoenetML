@@ -1,7 +1,8 @@
-//! `fixed` (and a graph's `fixAxes`) given by a reference: requests through
-//! the element are dropped while the flag is set, and the element follows
-//! its sources either way. A literal `fixed` makes its values constants. A
-//! circle's radius is requested through an input bound to it.
+//! `fixed` given by a reference: requests through the element are dropped
+//! while the flag is set, and the element follows its sources either way.
+//! A literal `fixed` makes its values constants. A circle's radius is
+//! requested through an input bound to it. A graph's `fixAxes` is its
+//! spec's.
 
 mod common;
 use common::*;
@@ -123,34 +124,6 @@ fn a_copy_fixed_on_its_own() {
     set(&mut doc, "b", "value", 0.0);
     assert_eq!(set(&mut doc, "m", "value", 4.0), 0);
     assert_eq!(v(&doc, "n", "value"), 4.0);
-}
-
-/// `Graph.xMin` refuses requests while `fixAxes` (or `fixed`) is set.
-#[test]
-fn graph_axes_with_dynamic_fix_axes_and_fixed() {
-    let mut doc = load(
-        r#"<booleanInput name="fa" prefill="true"/>
-           <booleanInput name="f" prefill="false"/>
-           <graph name="g" xmin="-5" fixAxes="$fa" fixed="$f"/>"#,
-    )
-    .unwrap();
-    assert_eq!(set(&mut doc, "g", "xmin", -3.0), 1);
-    assert_eq!(set(&mut doc, "g", "ymax", 3.0), 1);
-    set(&mut doc, "fa", "value", 0.0);
-    assert_eq!(set(&mut doc, "g", "xmin", -3.0), 0);
-    assert_eq!(v(&doc, "g", "xmin"), -3.0);
-    // Either flag holds the axes.
-    set(&mut doc, "f", "value", 1.0);
-    assert_eq!(set(&mut doc, "g", "xmin", -1.0), 1);
-    assert_eq!(v(&doc, "g", "xmin"), -3.0);
-}
-
-/// A literal `fixAxes` makes constants, like a literal `fixed`.
-#[test]
-fn graph_with_literal_fix_axes() {
-    let mut doc = load(r#"<graph name="g" fixAxes/>"#).unwrap();
-    assert_eq!(set(&mut doc, "g", "xmin", -3.0), 1);
-    assert_eq!(v(&doc, "g", "xmin"), -10.0);
 }
 
 /// A copy with a literal `fixed` refuses requests, like `fixed="$b"` while

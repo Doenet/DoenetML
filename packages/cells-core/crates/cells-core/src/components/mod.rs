@@ -1636,8 +1636,6 @@ mod tests {
         use super::ComponentType::*;
         &[
             Document,
-            Graph,
-            Point,
             Number,
             NumberInput,
             RepeatForSequence,
@@ -1650,10 +1648,8 @@ mod tests {
             Choice,
             P,
             ShortDescription,
-            Hint,
             Setup,
             StickyGroup,
-            Answer,
             Text,
             ConditionalContent,
             Case,
@@ -1672,13 +1668,10 @@ mod tests {
             Spreadsheet,
             Row,
             Cell,
-            Legend,
             ClampNumber,
             RepeatFor,
             FunctionIterates,
             Boolean,
-            Award,
-            When,
             TextInput,
             // Read at load into a scope's style table, which
             // `document/styles.test.rs` specifies (ADR 0084).

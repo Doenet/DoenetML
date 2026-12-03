@@ -1,8 +1,6 @@
 //! `fixed` and `fixLocation` as values (ADR 0087): a 0/1 prop of every
 //! type, a constant when the source decides it, a value a bound input may
-//! write when nothing gives it; the hold reads it. And a point constrained
-//! to a `<curve>`: ridden when the curve is a function's graph, refused
-//! when it is parametric or a spline.
+//! write when nothing gives it; the hold reads it.
 
 mod common;
 use common::*;
@@ -137,80 +135,6 @@ fn a_flag_no_reference_names_is_a_constant() {
     let doc = load_unpruned(r#"<graph><point name="P">(1,2)</point></graph>"#).unwrap();
     for flag in ["fixed", "fixLocation"] {
         assert!(doc.is_const(doc.cell("P", flag).unwrap()), "{flag}");
-    }
-}
-
-/// A point constrained to a curve that is a function's graph rides it, as
-/// it rides the function's.
-#[test]
-fn a_point_rides_a_curve_that_is_a_functions_graph() {
-    for curve in [
-        r#"<curve name="c"><function variables="u">u^2</function></curve>"#,
-        r#"<curve name="c">x^2</curve>"#,
-    ] {
-        let mut doc = load_unpruned(&format!(
-            r#"<graph>{curve}<point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#
-        ))
-        .unwrap();
-        let errors: Vec<_> = (doc.diagnostics().iter())
-            .filter(|d| d.kind != cells_core::DiagnosticKind::Accessibility)
-            .collect();
-        assert!(errors.is_empty(), "{curve}: {errors:?}");
-        assert_eq!(
-            (v(&doc, "P", "x"), v(&doc, "P", "y")),
-            (3.0, 9.0),
-            "{curve}"
-        );
-        set(&mut doc, "P", "x", -2.0);
-        assert_eq!(
-            (v(&doc, "P", "x"), v(&doc, "P", "y")),
-            (-2.0, 4.0),
-            "{curve}"
-        );
-    }
-}
-
-/// A function's graph's domain holds a point riding it.
-#[test]
-fn a_point_riding_a_curve_stays_in_its_functions_domain() {
-    let mut doc = load_unpruned(
-        r#"<graph><curve name="c"><function domain="[0,2]">x^2</function></curve>
-           <point name="P" x="1" y="5"><constrainTo>$c</constrainTo></point></graph>"#,
-    )
-    .unwrap();
-    assert_eq!(v(&doc, "c", "domainMax"), 2.0);
-    set(&mut doc, "P", "x", 5.0);
-    assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "y")), (2.0, 4.0));
-}
-
-/// A parametric curve and a spline are no target: the point is refused
-/// where it is written.
-#[test]
-fn a_point_constrained_to_a_parametric_curve_or_a_spline_is_refused() {
-    for (curve, says) in [
-        (
-            r#"<curve name="c">(t, t^2)</curve>"#,
-            "constrainTo a parametric <curve>",
-        ),
-        (
-            r#"<curve name="c"><function>(t, t^2)</function></curve>"#,
-            "constrainTo a parametric <curve>",
-        ),
-        (
-            r#"<curve name="c" through="(1,2) (3,4)"/>"#,
-            "constrainTo a <curve> through points",
-        ),
-    ] {
-        let doc = load_unpruned(&format!(
-            r#"<graph>{curve}<point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#
-        ))
-        .unwrap();
-        let found = doc.diagnostics().iter().find(|d| d.message.contains(says));
-        assert!(
-            found.is_some_and(|d| d.node.is_some()),
-            "{curve}: {:?}",
-            doc.diagnostics()
-        );
     }
 }
 

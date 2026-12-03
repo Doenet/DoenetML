@@ -202,3 +202,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     });
     Ok(wiring)
 }
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "graph.spec.rs"]
+mod spec;

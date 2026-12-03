@@ -506,3 +506,7 @@ fn ride_graph(
         [along, across, used]
     }))
 }
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "point.spec.rs"]
+mod spec;

@@ -4,7 +4,6 @@
 
 mod common;
 
-use cells_core::Error;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error};
 use cells_core::{Document, Request};
@@ -177,25 +176,6 @@ fn text_compares_by_id() {
     assert_eq!(v(&doc, "b2", "value"), 0.0);
     assert_eq!(v(&doc, "b3", "value"), 1.0);
     assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn text_in_an_award_when() {
-    let mut doc = load(
-        r#"<textInput name="ti"/>
-        <answer name="a"><award><when>$ti = rain</when></award></answer>"#,
-    );
-    // Out of scope unless the answer's planner admits text inputs: either
-    // way it must not load as a numeric comparison.
-    match doc {
-        Ok(ref mut doc) => {
-            type_text(doc, "ti", "rain");
-            doc.submit(doc.resolve_path("a").unwrap());
-            assert_eq!(v(doc, "a", "credit"), 1.0);
-        }
-        Err(Error::Unsupported(_)) => {}
-        Err(e) => panic!("{e}"),
-    }
 }
 
 #[test]
