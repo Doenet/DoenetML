@@ -184,8 +184,8 @@ describe("List Tag Tests", { tags: ["@group4"] }, function () {
         );
 
         // A `<sideBySide>` leading a list item is the one consumer of the signal
-        // that does more than suppress a top margin: it also switches its panels
-        // to the flex alignment a section's `<sideBySide>` has always used
+        // that does more than suppress a top margin: it also lays its panels
+        // out as top-aligned columns, and reports where the item's number goes
         // (`flex-start` here, because the leading panel's content is a block
         // `<choiceInput>` rather than a `<p>`). Same helper as the section-path
         // guard in `problem.cy.js`, so the two paths are pinned to one contract.
@@ -409,9 +409,66 @@ describe("List Tag Tests", { tags: ["@group4"] }, function () {
         });
 
         // The control: shown, the same paragraph still reports its baseline.
+        // The panels stay top-aligned all the same: the paragraph is not pushed
+        // down to the bottom of the graph beside it.
         verifySideBySideColumnTopAlignment({
             sideBySideId: "sbsShownPanel",
             expectedAlignment: "baseline",
+        });
+        cy.get(`#${cesc("shownPanel")}`).should(($p) => {
+            const graphTop = $p[0]
+                .closest("li")
+                .querySelector(".jxgbox")
+                .getBoundingClientRect().top;
+            expect(
+                Math.abs($p[0].getBoundingClientRect().top - graphTop),
+            ).to.be.lessThan(2.5);
+        });
+    });
+
+    // Default-sized graphs (425px wide) in a `<sideBySide>` leading a list item
+    // have to shrink to their panels, as they do outside a list. When the
+    // panels were row flexboxes, a graph kept its natural width (a flex item's
+    // `min-width: auto`) and ran into the next panel and past the right margin.
+    it("shrinks default-sized graphs to fit sideBySide panels in a list item", () => {
+        cy.viewport(800, 900);
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <ol>
+      <li name="li1">
+        <sideBySide name="sbsGraphs">
+          <graph name="g1" />
+          <graph name="g2" />
+        </sideBySide>
+      </li>
+    </ol>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get(`#${cesc("g2")}`).should("be.visible");
+
+        verifySideBySideColumnTopAlignment({
+            sideBySideId: "sbsGraphs",
+            expectedAlignment: "flex-start",
+        });
+
+        cy.get(`#${cesc("sbsGraphs")}`).should(($sbs) => {
+            const sbsRight = $sbs[0].getBoundingClientRect().right;
+            const graphs = [...$sbs[0].querySelectorAll(".jxgbox")].map((g) =>
+                g.getBoundingClientRect(),
+            );
+            expect(graphs).to.have.length(2);
+            // A bordered graph is 4px wider than its panel wherever it is
+            // (its 2px border is added to a 100% width), in or out of a list;
+            // the overflow this guards against was over 100px.
+            const tolerancePx = 5;
+            expect(graphs[0].right).to.be.at.most(graphs[1].left + tolerancePx);
+            expect(graphs[1].right).to.be.at.most(sbsRight + tolerancePx);
         });
     });
 

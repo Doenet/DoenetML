@@ -91,9 +91,17 @@ export default React.memo(function sideBySide(props: UseDoenetRendererProps) {
         styledChildren.push(
             <span
                 style={{
+                    // A column, not a row: in a row the panel's child is a flex
+                    // item whose `min-width: auto` keeps it at its natural
+                    // width, so a `<graph>` (425px by default) overflows its
+                    // panel instead of shrinking to it. A column stretches the
+                    // child to the panel's width, so its `max-width: 100%`
+                    // applies. The panel's first baseline is still its first
+                    // child's, which is what the list item's marker lines up
+                    // with.
                     ...(listItemInlineAlignment && {
                         display: "flex",
-                        alignItems: "flex-start",
+                        flexDirection: "column",
                     }),
                     marginInlineStart: `${thisMarginStart}%`,
                     marginInlineEnd: `${thisMarginEnd}%`,
@@ -111,8 +119,17 @@ export default React.memo(function sideBySide(props: UseDoenetRendererProps) {
             id={id}
             style={{
                 display: "flex",
+                // Panels sit at the top of the row whatever the alignment the
+                // list item asked for. `listItemInlineAlignment` only says where
+                // the list item's marker goes; using `baseline` here would
+                // line the panels up with each other by their baselines, and a
+                // panel with no text (a `<graph>`) takes its bottom edge as
+                // its baseline, so a leading `<p>` would be pushed down to the
+                // bottom of the graph beside it. With `flex-start` the row's
+                // baseline is still its first panel's, so a leading `<p>`
+                // keeps the marker on its first line.
                 ...(listItemInlineAlignment && {
-                    alignItems: listItemInlineAlignment,
+                    alignItems: "flex-start",
                 }),
                 maxWidth: "850px",
                 margin: getBlockMarginWithOptionalTopSuppression({
