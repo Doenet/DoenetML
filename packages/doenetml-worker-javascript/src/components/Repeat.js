@@ -1177,6 +1177,10 @@ async function addAndLinkAliasComponents(
         }
         const valueComponentIdx = nComponents++;
         valueComponentIdxByName[name] = valueComponentIdx;
+        // `type`, when written, types every item (D44 decision 4): a
+        // `<number>` item of `type="math"` is a math, as `<math
+        // extend="$n"/>` is, and a math of `type="number"` a number.
+        const madeAs = valueTypeWritten(component, components, sourceIdx);
 
         // Create reference with name `name` that will link to sources
         setupComponent.children.push({
@@ -1195,6 +1199,13 @@ async function addAndLinkAliasComponents(
                     name: "_createComponentName",
                     primitive: { type: "string", value: name },
                 },
+                ...(madeAs !== undefined && {
+                    _createComponentOfType: {
+                        type: "primitive",
+                        name: "_createComponentOfType",
+                        primitive: { type: "string", value: madeAs },
+                    },
+                }),
             },
             doenetAttributes: {},
             children: [],
@@ -1309,6 +1320,36 @@ function wrapperOfSeveralIdx(component, components) {
         wrapper?.componentIdx ??
         component.state.extendedComponent.value.componentIdx
     );
+}
+
+const NUMERIC_TYPES = ["math", "number", "integer"];
+
+/**
+ * The tag the value of the item `sourceIdx` of the `<repeat>` `component`
+ * is made as, when its `type` is written as `math` or `number` and the
+ * item is a value of another of the types integer, number and math (one
+ * type, D44 decision 3): `type` types every item (D44 decision 4).
+ * `undefined` otherwise, when the item is copied as it is.
+ */
+function valueTypeWritten(component, components, sourceIdx) {
+    const written = component.attributes.type?.primitive?.value;
+    if (written !== "math" && written !== "number") {
+        return undefined;
+    }
+    let itemType;
+    if (typeof sourceIdx === "string" && sourceIdx.includes("|")) {
+        // an entry of a list component: of its class's entry type, which
+        // for a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` is the
+        // class made for what it holds (`classForEntryType`)
+        itemType =
+            components[sourceComponentIdx(sourceIdx)]?.constructor
+                ?.listEntryComponentType;
+    } else if (typeof sourceIdx === "number") {
+        itemType = components[sourceIdx]?.componentType;
+    }
+    return NUMERIC_TYPES.includes(itemType) && itemType !== written
+        ? written
+        : undefined;
 }
 
 /**
