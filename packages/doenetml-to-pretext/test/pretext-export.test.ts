@@ -3,7 +3,7 @@ import util from "util";
 import { toXml as xastToXml } from "xast-util-to-xml";
 import { FlatDastRoot } from "@doenet/doenetml-worker";
 import { renderFlatDastToPretext } from "../src/utils/pretext/render-to-pretext";
-import { RunThroughCore } from "./utils/run-through-core";
+import { RunThroughCore, STARTUP_BUDGET_MS } from "./utils/run-through-core";
 
 const origLog = console.log;
 console.log = (...args) => {
@@ -19,41 +19,43 @@ function renderToPretextString(flatDast: FlatDastRoot) {
 }
 
 afterAll(async () => {
-    await coreRunner.close();
+    await coreRunner?.close();
 });
 
+// Starting the browser can fail or hang on a transient network problem (when
+// webdriverio has to download ChromeDriver or Chrome), so it is retried with
+// backoff. Each attempt is bounded by STARTUP_BUDGET_MS inside `ready()`, which
+// turns a hang into an error the loop can retry; the hook's own timeout must
+// cover every attempt, or vitest kills the hook before the retries happen —
+// which is how this hook used to fail, at 40 s, without ever retrying.
+const STARTUP_ATTEMPTS = 3;
+const STARTUP_RETRY_DELAY_MS = 1000;
+// Per attempt: the startup budget, plus up to 5 s ending a half-started
+// session, plus 8 s, more than any backoff before the next attempt (1 s, 2 s).
+const STARTUP_HOOK_TIMEOUT_MS =
+    STARTUP_ATTEMPTS *
+    (STARTUP_BUDGET_MS + 5000 + STARTUP_RETRY_DELAY_MS * 2 ** STARTUP_ATTEMPTS);
+
 beforeAll(async () => {
-    // Infrequently, the browser download can fail due to transient network issues.
-    // To mitigate this, we implement a retry mechanism with exponential backoff.
+    coreRunner = new RunThroughCore();
 
-    const maxRetries = 3;
-    const initialDelay = 1000; // 1 second
-    let lastError: Error | undefined;
-
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    for (let attempt = 1; ; attempt++) {
         try {
-            coreRunner = new RunThroughCore();
-            await coreRunner.processToFlatDast(`<p>Hi</p>`);
-
-            // Success - exit retry loop
-            break;
+            // `ready()` starts afresh after a failed attempt.
+            await coreRunner.ready();
+            return;
         } catch (e) {
-            await coreRunner.close(); // Ensure any partially initialized browser is closed before retrying
-
-            // If this is not the last attempt, wait before retrying
-            if (attempt < maxRetries) {
-                const delay = initialDelay * Math.pow(2, attempt);
-                console.warn(
-                    `Failed to download browser (attempt ${attempt + 1}/${maxRetries + 1}): ${e}`,
-                );
-                await new Promise((resolve) => setTimeout(resolve, delay));
-            } else {
-                // Last attempt failed - throw the error
+            if (attempt >= STARTUP_ATTEMPTS) {
                 throw e;
             }
+            const delay = STARTUP_RETRY_DELAY_MS * 2 ** (attempt - 1);
+            console.warn(
+                `Browser failed to start (attempt ${attempt}/${STARTUP_ATTEMPTS}), retrying in ${delay} ms: ${e}`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, delay));
         }
     }
-}, 40000);
+}, STARTUP_HOOK_TIMEOUT_MS);
 
 describe("Pretext export", async () => {
     let source: string;
