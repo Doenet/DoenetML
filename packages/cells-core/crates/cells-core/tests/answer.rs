@@ -669,3 +669,49 @@ fn a_field_is_a_path_and_every_written_input_is_a_response() {
         doc.diagnostics()
     );
 }
+
+/// Inputs inside content, a group or a `<repeat>` in an answer are its
+/// inputs (D84 item 8): a `<when>` reads each one's submitted copy, an
+/// input in a repeat one per iteration, and a field reaches it by its
+/// path from the answer, an index included (`.r[2].mi`).
+#[test]
+fn inputs_inside_composites_in_an_answer_are_its_responses() {
+    let mut doc = load(
+        r#"<answer name="g"><group name="grp"><mathInput name="gi"/></group>
+             <award><when>$grp.gi = 1</when></award></answer>
+           <math name="gr">$g.submittedResponses.grp.gi</math>
+           <answer name="p"><p>Type: <mathInput name="pi"/></p><award>x</award></answer>
+           <answer name="a"><repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat>
+             <award><when>$r[1].mi = 1 and $r[2].mi = 2</when></award></answer>
+           <math name="s2">$a.submittedResponses.r[2].mi</math>
+           <math name="c1">$a.currentResponses.r[1].mi</math>"#,
+    )
+    .unwrap();
+    let text = |doc: &Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    type_into(&mut doc, "gi", "1");
+    submit(&mut doc, "g");
+    assert_eq!(credit(&doc, "g"), 1.0);
+    assert_eq!(text(&doc, "gr"), "1");
+    type_into(&mut doc, "pi", "x");
+    submit(&mut doc, "p");
+    assert_eq!(credit(&doc, "p"), 1.0);
+    type_into(&mut doc, "r[1].mi", "1");
+    type_into(&mut doc, "r[2].mi", "2");
+    // Credit follows the submitted copies, not what is typed.
+    assert_eq!(credit(&doc, "a"), 0.0);
+    assert_eq!(text(&doc, "c1"), "1");
+    assert_eq!(text(&doc, "s2"), "＿");
+    submit(&mut doc, "a");
+    assert_eq!(credit(&doc, "a"), 1.0);
+    assert_eq!(text(&doc, "s2"), "2");
+    type_into(&mut doc, "r[2].mi", "3");
+    submit(&mut doc, "a");
+    assert_eq!(credit(&doc, "a"), 0.0);
+    // Each response's source, named as a field reaches it.
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(
+        doc.answer_response_names(a),
+        [Some("r[1].mi".to_string()), Some("r[2].mi".to_string())]
+    );
+    assert_eq!(reference::check(&doc), None);
+}

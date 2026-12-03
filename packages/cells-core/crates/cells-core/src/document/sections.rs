@@ -25,15 +25,34 @@ impl Document {
             Some((cells[submit.response], cells[submit.submitted]))
         };
         let mut out: Vec<(CellIdx, CellIdx)> = pair(answer).into_iter().collect();
-        for child in self.children(answer) {
-            if let Child::Component(r) = child
-                && self.component_type(r).plays(Role::Response)
-            {
-                let Some(pair) = pair(r) else { continue };
-                if !out.contains(&pair) {
+        // Its responses: its own children, and those in the iterations of
+        // a `<repeat>` in it (D84 item 8).
+        let mut todo: Vec<CompIdx> = self
+            .children(answer)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .collect();
+        todo.reverse();
+        while let Some(r) = todo.pop() {
+            if self.component_type(r).plays(Role::Response) {
+                if let Some(pair) = pair(r)
+                    && !out.contains(&pair)
+                {
                     out.push(pair);
                 }
+                continue;
             }
+            let mut kids: Vec<CompIdx> = self
+                .children(r)
+                .filter_map(|ch| match ch {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .collect();
+            kids.reverse();
+            todo.extend(kids);
         }
         out
     }
@@ -83,6 +102,7 @@ impl Document {
             .map(|input| {
                 let own = self.name(input)?.to_string();
                 let mut path = vec![own];
+                let mut below = input;
                 let mut at = self.parent(input);
                 while let Some(c) = at {
                     if c == answer {
@@ -90,8 +110,23 @@ impl Document {
                         return Some(path.join("."));
                     }
                     if let Some(n) = self.name(c) {
-                        path.push(n.to_string());
+                        // A repeat: the iteration the input is in, `r[2]`.
+                        let k = self
+                            .structure
+                            .repeats
+                            .iter()
+                            .find(|r| r.comp == c)
+                            .and_then(|r| {
+                                r.iter_scopes
+                                    .iter()
+                                    .position(|&s| s == self.components.scope[below.index()])
+                            });
+                        path.push(match k {
+                            Some(k) => format!("{n}[{}]", k + 1),
+                            None => n.to_string(),
+                        });
                     }
+                    below = c;
                     at = self.parent(c);
                 }
                 // Outside the answer: its own name.

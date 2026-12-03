@@ -69,12 +69,17 @@ impl<'a> Planning<'a> {
                 _ if text_child == Some(self.rd.owned_row(t, e, k).node) => {}
                 // The boolean a boolean answer compares with (ADR 0077).
                 ty if boolean_answer && ty.plays(Role::BooleanValue) => {}
-                other => {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside an <answer>",
-                        other.tag()
-                    )));
-                }
+                // Content, or a group, holding inputs: its inputs the
+                // answer's (D84 item 8).
+                other => match self.rd.inputs_inside(t, k) {
+                    Some(inside) => inputs.extend(inside),
+                    None => {
+                        return Err(Error::Unsupported(format!(
+                            "a <{}> inside an <answer>",
+                            other.tag()
+                        )));
+                    }
+                },
             }
         }
         let text_nodes = self.rd.content_nodes(el);
@@ -217,6 +222,7 @@ impl<'a> Planning<'a> {
 
         if forms.is_empty() {
             self.plan_written_responses(t, e, &mut responses);
+            self.plan_iteration_responses(t, e);
             let eq = self.equals_op(&[el])?;
             let responses: Vec<ElemId> = responses.iter().map(|&(_, r)| r).collect();
             let one_input = made_input || inputs.len() == 1;
@@ -248,6 +254,7 @@ impl<'a> Planning<'a> {
         // each too, after those (D84 item 8).
         let read = responses.len();
         self.plan_written_responses(t, e, &mut responses);
+        self.plan_iteration_responses(t, e);
         let awards: Vec<ElemId> = forms.iter().map(|f| f.e).collect();
         let best = credited_awards(&mut wiring, &awards, credited);
         if !needs_input
@@ -938,6 +945,26 @@ impl<'a> Planning<'a> {
             });
             self.plan_response(t, r, p, input_type);
             responses.push((key, r));
+        }
+    }
+
+    /// The responses answer `e` of template `t` owns in the iterations of
+    /// a `<repeat>` in it, one per input of its body (D84 item 8): each
+    /// that iteration's input's live value, and the copy a submit takes.
+    fn plan_iteration_responses(&mut self, t: TemplateId, e: ElemId) {
+        let mine: Vec<(TemplateId, ElemId, ElemId)> =
+            self.rd.iteration_responses_of(t, e).collect();
+        for (tb, x, r) in mine {
+            let input_type = self.rd.referent_row(tb, x).component_type;
+            let p = self.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(x)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled("(an input in this answer's repeat)".into()),
+                node: NodeId::NONE,
+            });
+            self.plan_response(tb, r, p, input_type);
         }
     }
 
