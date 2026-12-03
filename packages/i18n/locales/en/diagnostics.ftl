@@ -2813,7 +2813,8 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
 # collection $first (`repeat`, `select`, `conditionalContent`), each holding
-# $firstCount components; "emptyContent", an empty `<list type="content">`,
+# $firstCount components; "emptyContent", an empty list of content (an empty
+# `<list type="content">`, or an empty `<list>` with no `type` written in one),
 # which is content where it is an item; or, for a `<list>` only, "type", the
 # list's `type` attribute, written as $first. Likewise for $second (never
 # "type"). $suggestType is `yes` when
@@ -2830,13 +2831,13 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # `no` otherwise. $mTag is `m` when $wrap isn't `m`.
 reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
         [type] `type="{ $first }"`
-        [emptyContent] an empty `<list type="content">`
+        [emptyContent] an empty list of content
         [group] a `<group>` of { $firstCount } components
         [item] the items of a `<{ $first }>` (each of { $firstCount } components)
         [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
        *[one] a `<{ $first }>`
     } and { $secondKind ->
-        [emptyContent] an empty `<list type="content">`
+        [emptyContent] an empty list of content
         [group] a `<group>` of { $secondCount } components
         [item] the items of a `<{ $second }>` (each of { $secondCount } components)
         [piece] `{ $secondPiece }` (read as a `<{ $second }>`)
@@ -3094,20 +3095,20 @@ action-target-not-a-component = The `target` of this `<{ $component }>`, `{ $ref
 # `for`, `type` and the tags stay in English.
 repeat-for-items-of-several-types = { $reason ->
         [type] This `<repeat>` says `type="{ $type }"`, so every item of its `for` is to be a { $type }, but `for` has { $firstKind ->
-            [emptyContent] an empty `<list type="content">`
+            [emptyContent] an empty list of content
             [group] a `<group>` of { $firstCount } components
             [item] the items of a `<{ $first }>` (each of { $firstCount } components)
             [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
            *[one] a `<{ $first }>`
         }. Remove `type`, or give that item a `<repeat>` of its own.
        *[mix] The `for` of a `<repeat>` holds items of one type, but it has { $firstKind ->
-            [emptyContent] an empty `<list type="content">`
+            [emptyContent] an empty list of content
             [group] a `<group>` of { $firstCount } components
             [item] the items of a `<{ $first }>` (each of { $firstCount } components)
             [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
            *[one] a `<{ $first }>`
         } and { $secondKind ->
-            [emptyContent] an empty `<list type="content">`
+            [emptyContent] an empty list of content
             [group] a `<group>` of { $secondCount } components
             [item] the items of a `<{ $second }>` (each of { $secondCount } components)
             [piece] `{ $secondPiece }` (read as a `<{ $second }>`)

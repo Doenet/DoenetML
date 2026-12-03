@@ -349,13 +349,13 @@ describe("the type a <list> names (D83) @group3", async () => {
             "`<list>` takes items of one type, but it has a `<polygon>` and a `<line>`. Give each type a `<list>` of its own.",
         );
         expect(messages[7]).eq(
-            '`<list>` takes items of one type, but it has an empty `<list type="content">` and a `<math>`. Give each type a `<list>` of its own.',
+            "`<list>` takes items of one type, but it has an empty list of content and a `<math>`. Give each type a `<list>` of its own.",
         );
         expect(messages[9]).eq(
             '`<list>` takes items of one type, but it has `type="triangle"` and a `<polygon>`. Give each type a `<list>` of its own.',
         );
         expect(messages[11]).eq(
-            '`<list>` takes items of one type, but it has `type="atom"` and an empty `<list type="content">`. Give each type a `<list>` of its own.',
+            '`<list>` takes items of one type, but it has `type="atom"` and an empty list of content. Give each type a `<list>` of its own.',
         );
     });
 
@@ -382,25 +382,40 @@ describe("the type a <list> names (D83) @group3", async () => {
         expect((await component("inner")).componentType).eq("list");
     });
 
-    it("an empty list of content in a sort holds nothing to compare, and beside a math in a repeat is e0081", async () => {
+    it("an empty list of content, typed or untyped in a list of content, holds nothing to compare in a sort, and beside a math is e0076/e0081", async () => {
         const { component, diagnostics } = await load(`
     <list name="ec" type="content" />
     <sort name="s1" sortByProp="text"><p>b</p>$ec<p>a</p></sort>
     <sort name="s2" sortByProp="text">$ec</sort>
     <sort name="s3">$ec<p>b</p><p>a</p></sort>
     <repeat name="r" for="$ec 1" valueName="v"><p>$v</p></repeat>
+    <list name="lc" type="content"><list name="e" /><p>c</p></list>
+    <repeat name="r2" for="$e 1" valueName="v"><p>$v</p></repeat>
+    <list name="l4">$e <math>1</math></list>
     `);
         expect((await component("s1")).stateValues.numItems).eq(2);
         expect((await component("s2")).stateValues.numItems).eq(0);
-        // content with nothing to compare it by
-        expect(codes(diagnostics.errors)).eqls([
+        // content with nothing to compare it by; then the two mixes each
+        // of `$ec` and of `$e`, an empty list with no `type` written in a
+        // list of content, so itself a list of content (#2735), which the
+        // messages name as such, not as a `type` the author did not write
+        const errors = [...diagnostics.errors].sort((a, b) =>
+            (a.code ?? "").localeCompare(b.code ?? ""),
+        );
+        expect(codes(errors)).eqls([
+            "doenet-e0076",
             "doenet-e0080",
             "doenet-e0081",
+            "doenet-e0081",
         ]);
-        expect(diagnostics.errors[0].message).contain("`<p>` is content");
-        expect(diagnostics.errors[1].message).eq(
-            'The `for` of a `<repeat>` holds items of one type, but it has an empty `<list type="content">` and `1` (read as a `<math>`). Give each type a `<repeat>` of its own.',
+        expect(errors[0].message).eq(
+            "`<list>` takes items of one type, but it has an empty list of content and a `<math>`. Give each type a `<list>` of its own.",
         );
+        expect(errors[1].message).contain("`<p>` is content");
+        const repeatMessage =
+            "The `for` of a `<repeat>` holds items of one type, but it has an empty list of content and `1` (read as a `<math>`). Give each type a `<repeat>` of its own.";
+        expect(errors[2].message).eq(repeatMessage);
+        expect(errors[3].message).eq(repeatMessage);
     });
 
     it("an attribute a list of objects doesn't take is e0004, and type is not one", async () => {

@@ -78,9 +78,10 @@ import { propertyDifferingOnlyInCase, suggestionArgs } from "./nameCase";
  * An item of a `<sort>` or `<shuffle>`: one component, of the tag `tag`, or
  * an item holding `count` components, which is a `<group>` (`how` is
  * `"group"`) or an item of the collection `tag` (`"item"`), whose
- * components a `<collect>` of `first` collects, if known; or an empty
- * `<list type="content">` (`"emptyContent"`, `tag` `list`, `count` 0),
- * which is content where it is an item (D46 part 1 item 16, D83).
+ * components a `<collect>` of `first` collects, if known; or an empty list
+ * of content (`"emptyContent"`, `tag` `list`, `count` 0: an empty
+ * `<list type="content">`, or an empty `<list>` with no `type` written in
+ * one), which is content where it is an item (D46 part 1 item 16, D83).
  */
 type Item =
     | {
@@ -2003,7 +2004,7 @@ export function checkReorderedItemsAtLoad({
             ? written
             : eachComponent(written, new Set());
         if (SORTS.has(component.componentType)) {
-            // an empty `<list type="content">` holds no component to
+            // an empty list of content holds no component to
             // compare: it is content, but nothing to sort
             const several = items.find(
                 (item) =>
@@ -2027,7 +2028,7 @@ export function checkReorderedItemsAtLoad({
         for (const item of items) {
             const key = typeOf(item);
             // the first of its type, else a component in place of an empty
-            // `<list type="content">`, so that a sort of content with
+            // list of content, so that a sort of content with
             // nothing to compare it by is still `doenet-e0080`
             if (
                 key !== undefined &&

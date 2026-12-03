@@ -180,8 +180,9 @@ export function decideListTypesAtLoad({
         admits: (item: Item) => boolean;
     };
     /**
-     * An empty `<list type="content">`, read where it is an item: content,
-     * holding no components.
+     * An empty list of content (an empty `<list type="content">`, or an
+     * empty `<list>` with no `type` written in one, #2735), read where it is
+     * an item: content, holding no components.
      */
     const EMPTY_CONTENT_ITEM: Item = {
         kind: "several",
