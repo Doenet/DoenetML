@@ -1185,29 +1185,40 @@ export function checkNamesAfterCollectionsAtLoad({
             collection,
             first.name,
         );
+        const kind = countNotOnList
+            ? "count"
+            : itemItself
+              ? "item"
+              : isItemName(nodeIdx, collection, first.name)
+                ? "name"
+                : "property";
+        // `$nl.text` asks for the text of the whole collection, which is
+        // what a `<text>` holding it shows (#2750 item 6), not one item's
+        const textOfCollection =
+            kind === "property" &&
+            first.name === "text" &&
+            path.length === 1 &&
+            (first.index ?? []).length === 0 &&
+            reference.endsWith(".text");
         const args = {
             name: first.name,
             // as written: `list` for a `<list>`
             component: writtenAs,
-            kind: countNotOnList
-                ? "count"
-                : itemItself
-                  ? "item"
-                  : isItemName(nodeIdx, collection, first.name)
-                    ? "name"
-                    : "property",
+            kind: textOfCollection ? "text" : kind,
             suggestion: countNotOnList
                 ? numItemsInPlaceOf(reference, first.name)
-                : (withIndex(
-                      { ...ref, unresolvedPath: path },
-                      reference,
-                      sources,
-                      itemItself
-                          ? undefined
-                          : itemNameInOtherCase(nodeIdx, first.name),
-                      index,
-                      itemItself,
-                  ) ?? reference),
+                : textOfCollection
+                  ? `<text>${reference.slice(0, -".text".length)}</text>`
+                  : (withIndex(
+                        { ...ref, unresolvedPath: path },
+                        reference,
+                        sources,
+                        itemItself
+                            ? undefined
+                            : itemNameInOtherCase(nodeIdx, first.name),
+                        index,
+                        itemItself,
+                    ) ?? reference),
         };
         // After a `<list>`, a new tag, it is an error (D75: the DoenetML
         // proves it gives nothing); after the typed tags, a warning for now.

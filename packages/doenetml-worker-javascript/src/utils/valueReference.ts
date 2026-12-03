@@ -855,3 +855,46 @@ export function variableOfCopiedReferentVariable(
         ? name.slice(COPIED_REFERENT_VARIABLE_PREFIX.length)
         : undefined;
 }
+
+/**
+ * Whether `originalPath`, the path of a reference as written, is a name
+ * alone (`$x2`), with no property or index after it.
+ */
+export function isNameAlone(
+    originalPath: { index?: unknown[] }[] | null | undefined,
+): boolean {
+    return (
+        originalPath?.length === 1 && (originalPath[0].index ?? []).length === 0
+    );
+}
+
+/**
+ * The dependencies of a reference by a name alone (`isNameAlone`) on the
+ * composites made for that name (`hideMadeForName` of `CompositeComponent`),
+ * for the component the name resolves to, `targetIdx`. Read only when that
+ * component is itself made by one, as a shadow (`<text name="e9"
+ * extend="$s"/>`), not authored inside a container (D9 (a)).
+ */
+export function madeForNameDependencies(targetIdx: number) {
+    return {
+        madeForNameShadows: {
+            dependencyType: "shadowSource",
+            componentIdx: targetIdx,
+        },
+        madeForName: {
+            dependencyType: "sourceCompositeStateVariable",
+            replacementIdx: targetIdx,
+            variableName: "hideMadeForName",
+        },
+    };
+}
+
+/** Whether `madeForNameDependencies` say the reference is hidden. */
+export function hiddenMadeForName(dependencyValues: {
+    madeForNameShadows?: unknown;
+    madeForName?: unknown;
+}): boolean {
+    return Boolean(
+        dependencyValues.madeForNameShadows && dependencyValues.madeForName,
+    );
+}

@@ -10,6 +10,7 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
 import { evaluateToNumber } from "../utils/math";
 import Polygon from "./Polygon";
 import me from "math-expressions";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class RegularPolygon extends Polygon {
     constructor(args) {
@@ -418,7 +419,11 @@ export default class RegularPolygon extends Polygon {
             }) {
                 let instructions = [];
 
-                for (let arrayKey in desiredStateVariableValues.specifiedCenter) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.specifiedCenter,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].centerAttr &&
                         dependencyValuesByKey[arrayKey].centerAttr !== null

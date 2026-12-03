@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
+import { updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -140,4 +141,311 @@ describe("A drag that writes one value twice @group3", async () => {
             ].stateValues.value,
         ).eq(5);
     });
+    // Every component whose inverse writes coordinates to one value orders
+    // its writes the same way, so the first coordinate's write (of the first
+    // point) wins (#2750 item 1). `x` starts at 1 and the first point
+    // written is at `($x, $x+1)`, or `($x+$i, $x+$i+1)` in a repeat, so the
+    // second coordinate's write would leave `x` at 9 (or 8).
+    const components: {
+        name: string;
+        component: string;
+        actionName: string;
+        args: Record<string, unknown>;
+        x: number;
+    }[] = [
+        {
+            name: "a polygon's vertex",
+            component: `<polygon name="c" vertices="($x, $x+1) (3,4) (5,1)"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a polygon, translated",
+            component: `<polygon name="c" vertices="($x, $x+1) (3,4) (5,1)"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10], 1: [5, 12], 2: [7, 9] } },
+            x: 3,
+        },
+        {
+            name: "a polygon whose vertices are a repeat",
+            component: `<repeatForSequence name="r" length="3" indexName="i"><point>($x+$i, $x+$i+1)</point></repeatForSequence><polygon name="c" vertices="$r"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 2,
+        },
+        {
+            name: "a polygon whose vertices are a point list",
+            component: `<pointList name="pl">($x, $x+1) (3,4) (5,1)</pointList><polygon name="c" vertices="$pl"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a polygon through a point",
+            component: `<point name="P">($x, $x+1)</point><polygon name="c" vertices="$P (3,4) (5,1)"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a polyline's vertex",
+            component: `<polyline name="c" vertices="($x, $x+1) (3,4) (5,1)"/>`,
+            actionName: "movePolyline",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a polyline whose vertices are a repeat",
+            component: `<repeatForSequence name="r" length="3" indexName="i"><point>($x+$i, $x+$i+1)</point></repeatForSequence><polyline name="c" vertices="$r"/>`,
+            actionName: "movePolyline",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 2,
+        },
+        {
+            name: "a triangle's vertex",
+            component: `<triangle name="c" vertices="($x, $x+1) (3,4) (5,1)"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a rectangle's vertex, of two",
+            component: `<rectangle name="c" vertices="($x, $x+1) (8,9)"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a rectangle's vertex, with a width and height",
+            component: `<rectangle name="c" vertices="($x, $x+1)" width="3" height="2"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a rectangle's vertex, with a center",
+            component: `<rectangle name="c" vertices="($x, $x+1)" center="(8,9)"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a rectangle's center",
+            component: `<rectangle name="c" center="($x, $x+1)"/>`,
+            actionName: "movePolygon",
+            args: {
+                pointCoords: {
+                    0: [2.5, 9.5],
+                    1: [3.5, 9.5],
+                    2: [3.5, 10.5],
+                    3: [2.5, 10.5],
+                },
+            },
+            x: 3,
+        },
+        {
+            name: "a regular polygon's vertex",
+            component: `<regularPolygon name="c" vertices="($x, $x+1)" center="(0,0)"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
+            name: "a regular polygon's center",
+            component: `<regularPolygon name="c" center="($x, $x+1)"/>`,
+            actionName: "movePolygonCenter",
+            args: { center: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a line segment's endpoint",
+            component: `<lineSegment name="c" endpoints="($x, $x+1) (3,4)"/>`,
+            actionName: "moveLineSegment",
+            args: { point1coords: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a line segment, translated",
+            component: `<lineSegment name="c" endpoints="($x, $x+1) (3,4)"/>`,
+            actionName: "moveLineSegment",
+            args: { point1coords: [3, 10], point2coords: [5, 12] },
+            x: 3,
+        },
+        {
+            name: "a ray's endpoint",
+            component: `<ray name="c" endpoint="($x, $x+1)" through="(3,4)"/>`,
+            actionName: "moveRay",
+            args: { endpointcoords: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a ray's through point",
+            component: `<ray name="c" endpoint="(0,0)" through="($x, $x+1)"/>`,
+            actionName: "moveRay",
+            args: { throughcoords: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a ray's direction",
+            component: `<ray name="c" endpoint="(0,0)" direction="($x, $x+1)"/>`,
+            actionName: "moveRay",
+            args: { throughcoords: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a ray, translated",
+            component: `<ray name="c" endpoint="($x, $x+1)" through="(5,5)"/>`,
+            actionName: "moveRay",
+            args: { endpointcoords: [3, 10], throughcoords: [7, 14] },
+            x: 3,
+        },
+        {
+            name: "a vector's head",
+            component: `<vector name="c" head="($x, $x+1)" tail="(0,0)"/>`,
+            actionName: "moveVector",
+            args: { headcoords: [3, 10] },
+            x: 3,
+        },
+        {
+            // the tail is the first point: its write wins over the head's,
+            // which would leave `x` at 2 (#2750 item 1)
+            name: "a vector given by its tail and head, translated",
+            component: `<vector name="c" tail="($x, $x+1)" head="(2$x, 7)"/>`,
+            actionName: "moveVector",
+            args: { tailcoords: [3, 10], headcoords: [4, 15] },
+            x: 3,
+        },
+        {
+            name: "a line segment whose endpoints both read the value, translated",
+            component: `<lineSegment name="c" endpoints="($x, $x+1) (2$x, 7)"/>`,
+            actionName: "moveLineSegment",
+            args: { point1coords: [3, 10], point2coords: [4, 15] },
+            x: 3,
+        },
+        {
+            name: "a vector's content",
+            component: `<vector name="c">($x, $x+1)</vector>`,
+            actionName: "moveVector",
+            args: { headcoords: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a bezier curve's through point",
+            component: `<curve name="c" through="($x, $x+1) (3,4)"/>`,
+            actionName: "moveThroughPoint",
+            args: { throughPoint: [3, 10], throughPointInd: 0 },
+            x: 3,
+        },
+        {
+            name: "a bezier curve's control vector",
+            component: `<curve name="c" through="(0,0) (5,5)"><bezierControls>($x, $x+1) (1,1)</bezierControls></curve>`,
+            actionName: "moveControlVector",
+            args: { controlVector: [3, 10], controlVectorInds: [0, 0] },
+            x: 3,
+        },
+        {
+            name: "a circle's through point",
+            component: `<circle name="c" through="($x, $x+1)"/>`,
+            actionName: "moveCircle",
+            args: { center: [3, 10] },
+            x: 3,
+        },
+        {
+            // the circle through (1,2) and (8,9), centered at (4.5,5.5),
+            // moved by (-1.5,4.5), takes its first through point to
+            // (-0.5,6.5)
+            name: "a circle through two points, translated",
+            component: `<circle name="c" through="($x, $x+1) (8,9)"/>`,
+            actionName: "moveCircle",
+            args: { center: [3, 10] },
+            x: -0.5,
+        },
+        // coordinates given as one math, whose children each write the
+        // value (`Math.js`)
+        {
+            name: "a point whose coordinates are one math",
+            component: `<point name="c" coords="($x, $x+1)"/>`,
+            actionName: "movePoint",
+            args: { x: 3, y: 10 },
+            x: 3,
+        },
+        {
+            name: "a point whose child is a math",
+            component: `<point name="c"><math>($x, $x+1)</math></point>`,
+            actionName: "movePoint",
+            args: { x: 3, y: 10 },
+            x: 3,
+        },
+        {
+            name: "a vector whose displacement is one math",
+            component: `<vector name="c" displacement="($x, $x+1)"/>`,
+            actionName: "moveVector",
+            args: { headcoords: [3, 10] },
+            x: 3,
+        },
+        // already the first coordinate's, as for a point
+        {
+            name: "a line's point",
+            component: `<line name="c" through="($x, $x+1) (3,4)"/>`,
+            actionName: "moveLine",
+            args: { point1coords: [3, 10], point2coords: [5, 13] },
+            x: 3,
+        },
+        {
+            name: "a circle's center",
+            component: `<circle name="c" center="($x, $x+1)"/>`,
+            actionName: "moveCircle",
+            args: { center: [3, 10] },
+            x: 3,
+        },
+    ];
+
+    it("the first write wins through a math whose children read one value", async () => {
+        // not a drag: a math input bound to the math, given (3, 10)
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<math name="x">1</math><math name="m">($x, $x+1)</math><mathInput name="mi" bindValueTo="$m"/>`,
+        });
+        await updateMathInputValue({
+            latex: "(3,10)",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
+                .tree,
+        ).eq(3);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
+                .tree,
+        ).eqls(["tuple", 3, ["+", 3, 1]]);
+    });
+
+    for (const { name, component, actionName, args, x } of components) {
+        it(`the first coordinate's write wins: ${name}`, async () => {
+            for (const xType of ["number", "math"]) {
+                for (const transient of [true, false]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `<${xType} name="x">1</${xType}><graph>${component}</graph>`,
+                        },
+                    );
+                    await core.requestAction({
+                        componentIdx: await resolvePathToNodeIdx("c"),
+                        actionName,
+                        args: { ...args, transient },
+                    });
+                    const stateValues = (
+                        await core.returnAllStateVariables(false, true)
+                    )[await resolvePathToNodeIdx("x")].stateValues;
+                    const value = stateValues.value?.tree ?? stateValues.value;
+                    expect(value, `${xType}, transient ${transient}`).closeTo(
+                        x,
+                        1e-12,
+                    );
+                }
+            }
+        });
+    }
 });
