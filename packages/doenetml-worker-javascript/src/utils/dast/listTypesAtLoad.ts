@@ -445,10 +445,10 @@ export function decideListTypesAtLoad({
      * description's `standsFor`): a `<group>` of one component is that
      * component, and a `<conditionalContent>` or a chooser that picks one,
      * whose every case or option holds one component of one tag, is that
-     * tag; a wrapper of several is a container, its own tag. Names whose
-     * own tags are alike stay alike, as there: reading a wrapper through
-     * reconciles names, never makes them differ. Not when any is a copy,
-     * whose tag isn't compared there.
+     * tag; a wrapper of several is a container, its own tag. As there,
+     * one-shown-things of one tag in every branch, each read through
+     * (nested choosers, left to #2745), are alike whatever they show. Not
+     * when any is a copy, whose tag isn't compared there.
      */
     function declaredWithDifferentTags(
         named: SerializedComponent[],
@@ -471,6 +471,7 @@ export function decideListTypesAtLoad({
         }
         const keys = new Set<string>();
         const ownKeys = new Set<string>();
+        let eachShowsOne = true;
         for (const component of named) {
             ownKeys.add(keyOf(component));
             const shown = description.standsFor(component) ?? [component];
@@ -490,13 +491,14 @@ export function decideListTypesAtLoad({
                     "entryTag" in x ? x.entryTag : x.componentType,
                 ),
             );
-            keys.add(
-                shownKeys.size === 1 && tags.size === 1
-                    ? [...shownKeys][0]
-                    : keyOf(component),
-            );
+            const readThrough =
+                description.standsFor(component) !== undefined &&
+                shownKeys.size === 1 &&
+                tags.size === 1;
+            eachShowsOne &&= readThrough && description.showsOne(component);
+            keys.add(readThrough ? [...shownKeys][0] : keyOf(component));
         }
-        return keys.size > 1 && ownKeys.size > 1;
+        return keys.size > 1 && (!eachShowsOne || ownKeys.size > 1);
     }
 
     /**

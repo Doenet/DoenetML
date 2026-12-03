@@ -305,6 +305,60 @@ ${uses}`;
             );
             expect(diagnostics, `${first} ${second}`).toEqual(["doenet-e0094"]);
         }
+        // read through in every branch, not only to make names alike: a
+        // group of one math is a math beside a group of two (a container),
+        // as a `<math>` is, and a one-pick select of a point is a point
+        // beside a select of several points (a collection, COLL-1), as a
+        // `<point>` is (D74 item 1, COLL-3), in both orders, bare and in
+        // the tag form (REF-1; a `<math>` made from it is `doenet-e0064`,
+        // as one made from a `<math>` in one case and a group of two in
+        // another, and was). Bare, both pairs loaded with no `e0094`,
+        // compared by their tags alone
+        for (const [first, second, tag, tagCode] of [
+            [
+                `<group name="x"><math>1</math></group>`,
+                `<group name="x"><math>1</math><math>2</math></group>`,
+                `<math name="t" extend="$cc.x"/>`,
+                "doenet-e0064",
+            ],
+            [
+                `<select name="x"><option><point>(1,2)</point></option></select>`,
+                `<select name="x" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>`,
+                `<list name="t" extend="$cc.x"/>`,
+                "doenet-e0094",
+            ],
+        ]) {
+            for (const [a, b] of [
+                [first, second],
+                [second, first],
+            ]) {
+                for (const uses of [
+                    `<p name="p">$cc.x</p>`,
+                    `<p name="p">$cc.x[1]</p>`,
+                    tag,
+                ]) {
+                    const { diagnostics } = await load(doenetMLOf(a, b, uses));
+                    expect(diagnostics, `${a} ${b} ${uses}`).toEqual([
+                        uses === tag ? tagCode : "doenet-e0094",
+                    ]);
+                }
+            }
+        }
+        // one-shown-things of one tag in every branch (nested choosers)
+        // are compared by their tag, as before they were read through: a
+        // one-pick select of texts and one of numbers are alike (#2450),
+        // until nested choosers are decided (#2745)
+        {
+            const { diagnostics, textOf } = await load(
+                doenetMLOf(
+                    `<select name="x"><option><text>a</text></option></select>`,
+                    `<select name="x"><option><number>1</number></option></select>`,
+                    `<p name="p">$cc.x</p>`,
+                ),
+            );
+            expect(diagnostics).toEqual([]);
+            expect(await textOf("p")).toBe("a");
+        }
         // a tag made from a group of one math in one case and a text in
         // another is as one made from a math and a text (`doenet-e0066`, a
         // scalar tag made from types that differ)

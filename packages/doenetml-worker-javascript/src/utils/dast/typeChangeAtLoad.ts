@@ -2549,11 +2549,15 @@ export function checkTypeChangesAtLoad({
      * numbers picking one, its entry tag). A wrapper of several, or
      * showing components of different tags, is a container: its own tag.
      * With no `<else>`, a case may show nothing, which the rule allows
-     * already (`canBeAbsent`). The wrapper's own tag is kept (`own`): names
-     * whose tags are alike stay alike (`branchDeclaration`), so a
-     * `<group>` of one math and a `<group>` of two, or a one-pick `<select>`
-     * of texts and one of numbers, in two cases, are not made an error by
-     * reading them through.
+     * already (`canBeAbsent`). So a `<group>` of one math and a `<group>`
+     * of two, in two cases, are a math and a container, which differ
+     * (D74 item 1), as a `<math>` and a `<group>` of two do; and a
+     * `<select>` of several points beside a one-pick `<select>` of a point
+     * are a collection and a point. For a one-shown-thing the wrapper's own
+     * tag is kept too (`own`): one-shown-things of one tag in every branch
+     * (a one-pick `<select>` of texts and one of numbers, nested choosers)
+     * are compared by that tag, as before they were read through, until
+     * nested choosers are decided (#2745).
      */
     function standsFor(component: SerializedComponent): {
         type?: string;
@@ -2579,7 +2583,12 @@ export function checkTypeChangesAtLoad({
                 type === each[0].type &&
                 itemType === each[0].itemType,
         )
-            ? { ...each[0], own: own(component) }
+            ? {
+                  ...each[0],
+                  ...(collections.showsOne(component) && {
+                      own: own(component),
+                  }),
+              }
             : own(component);
     }
 
@@ -2856,11 +2865,10 @@ export function checkTypeChangesAtLoad({
                       canBeAbsent: boolean;
                   }),
         );
-        // Compared by what each stands for (`standsFor`), and, where that
-        // differs, by the tags written (`own`), as before wrappers were
-        // read through: reading a wrapper as what it holds makes names
-        // alike that its tag did not, and never makes an error of names
-        // whose tags were alike (see `standsFor`).
+        // Compared by what each stands for (`standsFor`, COLL-3); where
+        // that differs and every branch's is a one-shown-thing read through,
+        // by the tags written (`own`), as before they were read through
+        // (nested choosers, #2745; see `standsFor`).
         const compare = (
             declarations: {
                 type?: string;
@@ -3000,10 +3008,13 @@ export function checkTypeChangesAtLoad({
         if (byWhatItStandsFor.status !== "types") {
             return byWhatItStandsFor;
         }
+        if (declarations.some(({ own }) => own === undefined)) {
+            return byWhatItStandsFor;
+        }
         const byTag = compare(
             declarations.map(({ own, ...declaration }) => ({
                 ...declaration,
-                ...(own ?? {}),
+                ...own,
             })),
         );
         // tags alike: alike, as they were; both differ: the message names
