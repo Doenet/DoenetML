@@ -3847,7 +3847,7 @@ nothing.
    (COLL-1). A `<group>` is not a one-shown-thing: it is a wrapper (COLL-3), which stands for its
    component only when it holds one. Every load pass that asks either question reads the same
    two predicates, and D85 item 7 (a write passed to the one list shown) uses their union: a
-   one-shown-thing, or a wrapper of one, whose content is one list.
+   one-shown-thing, or a wrapper of one, whose content is one list. **Done by #2758** (`oneShownAtLoad.ts`: `isOneShownThingAtLoad`, `isWrapperOfOneAtLoad`; a one-pick `<selectFromSequence>` or sampler shows a value, never a list, so D85 item 7 never passes through it). Leftovers #2767 (the run time passing a write through any select by reference).
 
 Implementation: **done by #2679** (closing #2673). Leftovers done by #2698 (closing #2682); its own
 in #2700.
