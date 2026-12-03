@@ -70,6 +70,18 @@ describe("An attribute the tag doesn't have, written plainly @group4", () => {
             expect(marked(errors), doenetML).eqls([`b="2"`]);
         }
     });
+
+    it("a module attribute named like the module's own is marked at that child", async () => {
+        // `doenet-w0075` is marked inside the `<moduleAttributes>`' tag, so
+        // it keeps its place as the `e0004` does; before, it was moved to
+        // the whole `<moduleAttributes>`. (The copy's own is the same
+        // warning at the same place, so it is reported once.)
+        const doenetML = `<module name="n" asList="x"><moduleAttributes><text name="asList">d</text></moduleAttributes><p>$asList</p></module>
+<module name="c" copy="$n" asList="y"/>`;
+        const { warnings, marked } = await load(doenetML);
+        expect(warnings.map((w) => w.code)).eqls(["doenet-w0075"]);
+        expect(marked(warnings)).eqls([`<text name="asList">d</text>`]);
+    });
 });
 
 /**
