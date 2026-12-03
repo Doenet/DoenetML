@@ -24,8 +24,10 @@ fn parts_of_a_math_and_its_operator() {
            <extractMathOperator name="opN">$operandN</extractMathOperator>"#,
     )
     .unwrap();
-    let math = |doc: &cells_core::Document, name: &str| doc.math_text(doc.cell(name, "expr").unwrap());
-    let text = |doc: &cells_core::Document, name: &str| doc.text_value(doc.cell(name, "value").unwrap());
+    let math =
+        |doc: &cells_core::Document, name: &str| doc.math_text(doc.cell(name, "expr").unwrap());
+    let text =
+        |doc: &cells_core::Document, name: &str| doc.text_value(doc.cell(name, "value").unwrap());
     assert_eq!(text(&doc, "operator"), "+");
     assert_eq!(doc.value("numOperands", "value"), Some(3.0));
     assert_eq!(math(&doc, "operand1"), "f(x)");

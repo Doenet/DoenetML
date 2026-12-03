@@ -97,7 +97,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => Wire::absent(),
     };
-    let args = operands_up_to(ctx, &mut wiring, pieces, PieceKind::Math, false, MAX_REDUCED)?;
+    let args = operands_up_to(
+        ctx,
+        &mut wiring,
+        pieces,
+        PieceKind::Math,
+        false,
+        MAX_REDUCED,
+    )?;
     let numeric = if args.is_empty() {
         Wire::absent()
     } else {

@@ -305,3 +305,26 @@ fn a_math_may_read_numbers_in_scientific_notation() {
     assert_eq!(text(&doc, "s"), "2 x + 1 * 10^(-15) y");
     assert_eq!(text(&doc, "p"), "2 x + (1 E - 15) y");
 }
+
+#[test]
+fn a_math_simplifies_under_its_assumptions() {
+    // "simplify sqrt root of powers" (`math.test.ts`).
+    let doc = load_unpruned(
+        r#"<math name="m1">sqrt(x^2)</math>
+           <math name="m1a" simplify extend="$m1" />
+           <math name="m1b" simplify extend="$m1" assumptions="x > 0" />
+           <math name="m1c" simplify extend="$m1" assumptions="x elementof R" />
+           <math name="m1d" simplify extend="$m1" assumptions="x ∈ R" />
+           <math name="m3">sqrt(32 x^2 y^5)</math>
+           <math name="m3b" simplify extend="$m3" assumptions="x > 0 and y > 0" />
+           <math name="m3c" simplify extend="$m3" assumptions="x > 0, y > 0" />"#,
+    )
+    .unwrap();
+    let text = |name: &str| doc.math_text(doc.cell(name, "expr").expect(name));
+    assert_eq!(text("m1a"), "sqrt(x^2)");
+    assert_eq!(text("m1b"), "x");
+    assert_eq!(text("m1c"), "|x|");
+    assert_eq!(text("m1d"), "|x|");
+    assert_eq!(text("m3b"), text("m3c"));
+    assert_ne!(text("m3b"), text("m3"));
+}

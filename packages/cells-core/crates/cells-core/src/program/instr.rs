@@ -408,6 +408,15 @@ pub enum SymKind {
     /// ([`crate::sym::extract::OPERATORS`]): a lookup that makes none, the
     /// missing value for an operator not among them.
     MathOperator,
+    /// Inputs (math, assumptions): the math simplified under the
+    /// assumptions (a relation, an `and` of them, or a list of either;
+    /// none when not a math), expanded first when the flag says: a
+    /// `<math simplify assumptions="x > 0">` (ADR 0102), as the current
+    /// core's `normalizeMathExpression`.
+    SimplifyAssuming {
+        /// Expanded before it is simplified.
+        expand: bool,
+    },
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -881,6 +890,7 @@ impl SymKind {
                 | SymKind::TextAsMath
                 | SymKind::PiecewiseCases
                 | SymKind::ExtractMath { .. }
+                | SymKind::SimplifyAssuming { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -1041,6 +1051,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
             OpSpec::Sym(SymKind::MathOperator) => 1,
+            OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
@@ -1299,6 +1310,7 @@ mod arity {
                 what: crate::sym::Extract::Operand,
             }),
             OpSpec::Sym(SymKind::MathOperator),
+            OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1427,12 +1439,13 @@ mod arity {
                     SymKind::LettersLowercase => 63,
                     SymKind::ExtractMath { .. } => 64,
                     SymKind::MathOperator => 65,
+                    SymKind::SimplifyAssuming { .. } => 66,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 94;
+    const N_TAGS: usize = 95;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

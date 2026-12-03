@@ -21,8 +21,8 @@ pub(crate) mod workarounds;
 
 pub use compare::CompareOpts;
 pub use display::Display;
-pub use extract::Extract;
 pub use engine::Engine;
+pub use extract::Extract;
 pub use parse_opts::ParseOpts;
 pub use subset::SubsetPart;
 pub use tree::{Leaf, Shape, Tree};

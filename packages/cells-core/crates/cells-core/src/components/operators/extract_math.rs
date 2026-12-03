@@ -43,10 +43,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let what = Extract::of(attrs.r#type.as_deref());
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let operand_number = Wire::attr(attr::operandNumber, attrs.operandNumber.clone())
-        .unwrap_or_else(Wire::absent);
-    let argument_number = Wire::attr(attr::argumentNumber, attrs.argumentNumber.clone())
-        .unwrap_or_else(Wire::absent);
+    let operand_number =
+        Wire::attr(attr::operandNumber, attrs.operandNumber.clone()).unwrap_or_else(Wire::absent);
+    let argument_number =
+        Wire::attr(attr::argumentNumber, attrs.argumentNumber.clone()).unwrap_or_else(Wire::absent);
     if what == Extract::Operand && attrs.operandNumber.is_none() {
         ctx.warn(
             "doenet-w0058",

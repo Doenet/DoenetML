@@ -197,14 +197,20 @@ mod tests {
     #[test]
     fn operands_and_operators_as_the_current_core_reads_them() {
         let e = parse("a+b/c");
-        assert_eq!(js(&extract(&e, Extract::RecursiveOperands, f64::NAN)), r#"["list","a","b","c"]"#);
+        assert_eq!(
+            js(&extract(&e, Extract::RecursiveOperands, f64::NAN)),
+            r#"["list","a","b","c"]"#
+        );
         assert_eq!(js(&extract(&e, Extract::NumOperands, f64::NAN)), "2");
         assert_eq!(js(&extract(&e, Extract::Operand, 2.0)), r#"["/","b","c"]"#);
         assert_eq!(js(&extract(&e, Extract::Operand, 3.0)), r#""＿""#);
         assert_eq!(js(&extract(&e, Extract::Operand, f64::NAN)), r#""＿""#);
         assert_eq!(operator(&e), "+");
         let f = parse("f(x)");
-        assert_eq!(js(&extract(&f, Extract::RecursiveOperands, f64::NAN)), r#"["apply","f","x"]"#);
+        assert_eq!(
+            js(&extract(&f, Extract::RecursiveOperands, f64::NAN)),
+            r#"["apply","f","x"]"#
+        );
         assert_eq!(js(&extract(&f, Extract::Function, f64::NAN)), r#""f""#);
         assert_eq!(js(&extract(&f, Extract::FunctionArgument, 1.0)), r#""x""#);
         assert_eq!(js(&extract(&f, Extract::FunctionArgument, 2.0)), r#""＿""#);
