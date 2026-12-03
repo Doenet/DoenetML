@@ -598,14 +598,17 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
     });
 
     it("w0188 after a group in the case shown is an info while it holds several", async () => {
+        // Groups of several in every case: the index names nothing whichever
+        // is shown. A group of one math in one case beside a group of two in
+        // another is `doenet-e0094` (below), not `w0100`/`w0188` by turns.
         const d = await setup(`<booleanInput name="b"/>
 <conditionalContent name="cc">
-  <case condition="$b"><group name="x"><math>a</math></group></case>
+  <case condition="$b"><group name="x"><math>a</math><math>b</math><math>c</math></group></case>
   <else><group name="x"><math>a</math><math>b</math></group></else>
 </conditionalContent>
 <p name="p">[$cc.x[1]]</p>
 <conditionalContent name="cc2">
-  <case condition="false"><group name="x"><math>a</math></group></case>
+  <case condition="false"><group name="x"><math>a</math><math>b</math><math>c</math></group></case>
   <else><group name="x"><math>a</math><math>b</math></group></else>
 </conditionalContent>
 <p>[$cc2.x[1]]</p>`);
@@ -622,15 +625,10 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
             ["doenet-w0188", "info", 6],
             ["doenet-w0188", "warning", 11],
         ];
-        // one math, which takes no index, while the case is shown
-        const one = [
-            ["doenet-w0100", "info", 6],
-            ["doenet-w0188", "warning", 11],
-        ];
         expect(await levels()).eqls(several);
         for (let i = 0; i < 2; i++) {
             await d.setBoolean("b", true);
-            expect(await levels()).eqls(one);
+            expect(await levels()).eqls(several);
             await d.setBoolean("b", false);
             expect(await levels()).eqls(several);
         }
@@ -639,7 +637,47 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
             (await d.diagnosticsSurvivingReload(codes)).map(
                 ({ code, type, line }: any) => [code, type, line],
             ),
-        ).eqls(one);
+        ).eqls(several);
+    });
+
+    it("an index after a group of one in one case and a group of several in another is e0094 (D74, COLL-3)", async () => {
+        // A `<group>` of one math stands for the math (COLL-3), and a group
+        // of two is a container, so `x` has different types in the two
+        // cases (D74 item 1), as a `<math>` and a group of two do; and the
+        // index names nothing in either (a math takes none, a group of
+        // several passes none). It was `w0100` and `w0188` by turns, as the
+        // case shown changed. The same in every state (D75 item 4), a case
+        // written `false` too.
+        const d = await setup(`<booleanInput name="b"/>
+<conditionalContent name="cc">
+  <case condition="$b"><group name="x"><math>a</math></group></case>
+  <else><group name="x"><math>a</math><math>b</math></group></else>
+</conditionalContent>
+<p name="p">[$cc.x[1]]</p>
+<conditionalContent name="cc2">
+  <case condition="false"><group name="x"><math>a</math></group></case>
+  <else><group name="x"><math>a</math><math>b</math></group></else>
+</conditionalContent>
+<p>[$cc2.x[1]]</p>`);
+        const codes = ["doenet-e0094", "doenet-w0188", "doenet-w0100"];
+        const levels = async () => {
+            await d.refresh();
+            return d
+                .diagnostics(codes)
+                .map(({ code, type, line }: any) => [code, type, line]);
+        };
+        const errors = [
+            ["doenet-e0094", "error", 6],
+            ["doenet-e0094", "error", 11],
+        ];
+        expect(await levels()).eqls(errors);
+        await d.setBoolean("b", true);
+        expect(await levels()).eqls(errors);
+        expect(
+            (await d.diagnosticsSurvivingReload(codes)).map(
+                ({ code, type, line }: any) => [code, type, line],
+            ),
+        ).eqls(errors);
     });
 
     it("w0188 after an iteration holding several stays a warning as iterations come and go", async () => {

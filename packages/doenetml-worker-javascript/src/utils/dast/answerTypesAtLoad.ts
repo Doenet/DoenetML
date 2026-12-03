@@ -553,11 +553,13 @@ export function decideAnswerTypesAtLoad({
     const listSources = new Map<number, boolean>();
 
     /**
-     * Whether `c` is a `<select>` of one whose every option holds a list
-     * (`isListContent`): whichever it picks, the answer compares a list.
+     * Whether `c` is a `<select>` of one (a one-shown-thing, by the one
+     * definition of the description, `showsOne`, D72 item 5) whose every
+     * option holds a list (`isListContent`): whichever it picks, the answer
+     * compares a list. A select of several is a collection, a list itself.
      */
     function isChoiceOfLists(c: SerializedComponent) {
-        if (c.componentType !== "select") {
+        if (c.componentType !== "select" || !collections.showsOne(c)) {
             return false;
         }
         const options = (c.children ?? []).filter(
@@ -588,13 +590,19 @@ export function decideAnswerTypesAtLoad({
         let node: SerializedComponent | undefined = written[0];
         const seen = new Set<number>();
         // through references, and composites (a `<group>`) holding one thing,
-        // read as if written in place, to the list
+        // read as if written in place, to the list: not through a collection
+        // (the description's `isCollection`: a `<repeat>`, a `<select>` of
+        // several), nor a `<select>` of one (`showsOne`), whose options are
+        // read below
         while (
             node &&
             (isBareReference(node) ||
                 (isWrittenComposite(node) &&
                     !isWrittenCollection(node) &&
-                    !["select", "repeat"].includes(node.componentType)))
+                    !(
+                        node.componentType === "select" &&
+                        collections.showsOne(node)
+                    )))
         ) {
             if (seen.has(node.componentIdx)) {
                 return false;

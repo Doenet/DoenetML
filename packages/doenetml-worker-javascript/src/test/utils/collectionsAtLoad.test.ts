@@ -165,4 +165,24 @@ describe("one description of a collection at load", () => {
         expect(isCollection(several)).toBe(true);
         expect(namesList(refSeveral, false)).toBe(true);
     });
+
+    it("the tag of a list's entries, also by a `type` it is written with", () => {
+        const list = tag("textList", ["a b"]);
+        const letters = tag("sequence", [], { type: "letters" });
+        const numbers = tag("sequence");
+        const picks = tag("selectFromSequence", [], { type: "letters" });
+        const group = tag("group", [tag("math")]);
+        const { entryTagOf } = describer([
+            list,
+            letters,
+            numbers,
+            picks,
+            group,
+        ]);
+        expect(entryTagOf(list)).toBe("text");
+        expect(entryTagOf(letters)).toBe("text");
+        expect(entryTagOf(numbers)).toBe("number");
+        expect(entryTagOf(picks)).toBe("text");
+        expect(entryTagOf(group)).toBeUndefined();
+    });
 });

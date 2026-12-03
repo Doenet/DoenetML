@@ -134,10 +134,11 @@ export function decideListTypesAtLoad({
     });
     const { componentsByIdx, copiesByCreatedIdx, parentByIdx } = referents;
     // what each item is (COLL-4, D46), as every pass reads it
-    const reader = collectionDescriber({
+    const description = collectionDescriber({
         componentInfoObjects,
         referents,
-    }).reader;
+    });
+    const reader = description.reader;
     const properties = propertyTypeReader({ componentInfoObjects, referents });
     const allClasses = componentInfoObjects.allComponentClasses as Record<
         string,
@@ -435,40 +436,69 @@ export function decideListTypesAtLoad({
 
     /**
      * Whether the components `named`, of one name in each branch of a
-     * `<conditionalContent>` or `<select>`, are of different tags, so that
-     * a reference to the name is the error `doenet-e0094`
-     * (`typeChangeAtLoad.ts`): collections match when their items are of
-     * one type (the D74 amendment). Not when any is a copy, whose tag isn't
-     * compared there.
+     * `<conditionalContent>` or `<select>`, are of different types, so that
+     * a reference to the name is the error `doenet-e0094`, as the
+     * every-branch rule of `typeChangeAtLoad.ts` decides it: a collection
+     * (COLL-1, the description's `isCollection`) whose items are all of one
+     * type is "a collection of T" (the D74 amendment), and anything else is
+     * its tag. A wrapper stands for what it holds (COLL-3, D72, the
+     * description's `standsFor`): a `<group>` of one component is that
+     * component, and a `<conditionalContent>` or a chooser that picks one,
+     * whose every case or option holds one component of one tag, is that
+     * tag; a wrapper of several is a container, its own tag. As there,
+     * one-shown-things of one tag in every branch (nested choosers, left
+     * to #2745), are alike whatever they show. Not
+     * when any is a copy, whose tag isn't compared there.
      */
     function declaredWithDifferentTags(
         named: SerializedComponent[],
         seen: Set<number>,
     ) {
+        const keyOf = (component: SerializedComponent) => {
+            if (!description.isCollection(component)) {
+                return `tag ${component.componentType}`;
+            }
+            const found = reader.itemsOf(component, seen);
+            const types = new Set(
+                found.items.map((item) => reader.typeOf(item)),
+            );
+            return !found.unknown && types.size === 1
+                ? `collection of ${[...types][0]}`
+                : `tag ${component.componentType}`;
+        };
         if (named.some((component) => component.componentType === "_copy")) {
             return false;
         }
-        if (new Set(named.map(({ componentType }) => componentType)).size < 2) {
-            return false;
+        const keys = new Set<string>();
+        const ownKeys = new Set<string>();
+        let eachShowsOne = true;
+        for (const component of named) {
+            ownKeys.add(keyOf(component));
+            const shown = description.standsFor(component) ?? [component];
+            const shownKeys = new Set<string>();
+            for (const x of shown) {
+                if ("entryTag" in x) {
+                    shownKeys.add(`tag ${x.entryTag}`);
+                    continue;
+                }
+                if (x.componentType === "_copy") {
+                    return false;
+                }
+                shownKeys.add(keyOf(x));
+            }
+            const tags = new Set(
+                shown.map((x) =>
+                    "entryTag" in x ? x.entryTag : x.componentType,
+                ),
+            );
+            const readThrough =
+                description.standsFor(component) !== undefined &&
+                shownKeys.size === 1 &&
+                tags.size === 1;
+            eachShowsOne &&= description.showsOne(component);
+            keys.add(readThrough ? [...shownKeys][0] : keyOf(component));
         }
-        const collections = named.every(
-            ({ componentType }) =>
-                componentInfoObjects.isCompositeComponent({
-                    componentType,
-                    includeNonStandard: true,
-                }) ||
-                allClasses[componentType]?.listEntryComponentType !== undefined,
-        );
-        if (!collections) {
-            return true;
-        }
-        const keys = new Set(
-            named.flatMap((component) => {
-                const found = reader.itemsOf(component, seen);
-                return found.items.map((item) => reader.typeOf(item));
-            }),
-        );
-        return keys.size > 1;
+        return keys.size > 1 && (!eachShowsOne || ownKeys.size > 1);
     }
 
     /**
