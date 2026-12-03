@@ -63,6 +63,8 @@ numeric operators
 `wrapNumberPeriodic`, `sum`, `product`, `mean`, `median`, `variance`,
 `standardDeviation`, `count`, `min`, `max`, `mod`, `gcd`, `lcm` (operands
 from text, references and element children, one per entry of a list),
+`extractMath` and `extractMathOperator` (a part of a math and its top
+operator, as the current core's tree has them, ADR 0102),
 `summaryStatistics` (its twelve statistics of the finite values among its
 operands, a literal `statisticsToDisplay`, ADR 0067) and the boolean ones `and`, `or`, `xor`, `iff`,
 `implies`, `not`, `isInteger`, `isNumber` and `isBetween`, the shapes

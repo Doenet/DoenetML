@@ -356,6 +356,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.math_text(nodes)
     }
 
+    /// Math text `nodes`, read as a `<math>`'s own text is (ADR 0083):
+    /// what the tokenizer does not read (`x ∈ R`) is the engine's to read.
+    /// An expression that may be symbolic.
+    pub(crate) fn lenient_math(&mut self, nodes: &[NodeId]) -> Result<ExprId> {
+        let mt = self
+            .p
+            .rd
+            .own_math_text(nodes, crate::compile::ir::MathRead::default())?;
+        self.sym_math(nodes, &mt)
+    }
+
     /// Math text `mt` of `nodes` as an expression that may be symbolic,
     /// its text kept for the symbolic engine.
     pub(crate) fn sym_math(&mut self, nodes: &[NodeId], mt: &MathText) -> Result<ExprId> {

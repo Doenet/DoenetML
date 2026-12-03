@@ -37,6 +37,10 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // 1 when it is written `unordered`, or holds one reference to a
+        // math that is (planned as a display setting is: a sole child's,
+        // ADR 0102); not given (NaN) otherwise.
+        unordered: display,
         ..anchor
     }
     attributes {
@@ -54,6 +58,12 @@ component! {
         format: Text,
         splitSymbols: Bool(true),
         functionSymbols: Text,
+        // Numbers in scientific notation (`1E-15`), read while outlining
+        // as `format` is (ADR 0102).
+        parseScientificNotation: Bool(false),
+        // What a full simplify may assume (`x > 0`, `x elementof R`; ADR
+        // 0102): a relation, an `and` of them, or a list of either.
+        assumptions: Math,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
@@ -98,6 +108,35 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
         value: Source::Flow(Flow::MathValue(id)).into(),
     });
     wiring
+}
+
+/// A math simplified under its `assumptions` (ADR 0102): its expression,
+/// its tuples and pairs made vectors and intervals as `shapes` asks, then
+/// [`SymKind::SimplifyAssuming`] of it and the assumptions, which may
+/// follow a value.
+fn assuming(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    id: ExprId,
+    nodes: &[crate::dast::NodeId],
+    expand: bool,
+    shapes: (bool, bool),
+) -> Result<ElemWiring> {
+    let mut wiring = ElemWiring::of(ty);
+    let assumed = ctx.lenient_math(nodes)?;
+    let assumed = wiring.hidden(Source::sym_expr(assumed, Post::None));
+    let held = wiring.hidden(Source::sym_expr(
+        id,
+        Post::None.with_shapes(shapes.0, shapes.1),
+    ));
+    wiring.set_planned(Planned {
+        expr: Wire::computed(
+            OpSpec::Sym(SymKind::SimplifyAssuming { expand }),
+            vec![held, assumed],
+        ),
+        value: Source::Flow(Flow::MathValue(id)).into(),
+    });
+    Ok(wiring)
 }
 
 /// What a math does to its expression, from its `expand` and `simplify`.
@@ -195,9 +234,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
-            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?
-                .with_shapes(attrs.createVectors || coords, attrs.createIntervals);
-            wiring_of_type(ty, id, post)
+            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?;
+            let shapes = (attrs.createVectors || coords, attrs.createIntervals);
+            let full = matches!(
+                attrs
+                    .simplify
+                    .as_deref()
+                    .and_then(crate::program::simplify_level),
+                Some(crate::program::Simplify::Full)
+            );
+            match &attrs.assumptions {
+                Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
+                _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
+            }
         }
     })
 }

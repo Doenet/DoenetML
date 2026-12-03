@@ -3,13 +3,12 @@
 //! (ADR 0041), or, over math, its expression (ADR 0043).
 
 use super::over_math::{self, Kind};
-use super::{PieceKind, operands};
+use super::{MAX_REDUCED, PieceKind, operands_up_to, reduce};
 use crate::compile::api::*;
 use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::limits::byte;
-use crate::program::{Reduction, VecOp};
+use crate::program::Reduction;
 
 component! {
     /// `<variance population>1 2 $a</variance>`: the variance of its
@@ -66,7 +65,7 @@ fn spelled(op: Reduction, population: bool, texts: &[String]) -> String {
 }
 
 /// Its `value`: over numbers, an instruction over `population` and a
-/// hidden port per operand ([`operands`]); over math, an `Evaluate` of
+/// hidden port per operand ([`operands_up_to`]); over math, an `Evaluate` of
 /// `expr` ([`over_math`]).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
@@ -98,16 +97,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => Wire::absent(),
     };
-    let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
+    let args = operands_up_to(
+        ctx,
+        &mut wiring,
+        pieces,
+        PieceKind::Math,
+        false,
+        MAX_REDUCED,
+    )?;
     let numeric = if args.is_empty() {
         Wire::absent()
     } else {
-        let op = VecOp::Reduce {
-            op: reduction,
-            n: byte(args.len() + 1),
-        };
-        let inputs = std::iter::once(at.population).chain(args).collect();
-        Source::vector(op, inputs).into()
+        reduce(ctx, &mut wiring, reduction, Some(at.population), args)?.into()
     };
     let value = over_math::value(&mut wiring, at.expr, numeric);
     wiring.set_planned(Planned {

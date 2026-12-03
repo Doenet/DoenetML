@@ -279,6 +279,18 @@ describe("references and copies", () => {
         ]);
     });
 
+    // A label shows math a prop reference holds as LaTeX, as a math it
+    // holds (ADR 0102).
+    it("labels with the LaTeX of math a prop reference holds", async () => {
+        const bridge = await load(
+            `<math name="m">x/2</math><textInput><label>Is $m.value</label></textInput>`,
+        );
+        const labels = byName(bridge.flatDast(), "textInput").map(
+            (e) => (e.data as any).props.label,
+        );
+        expect(labels).toEqual(["Is \\(\\frac{x}{2}\\)"]);
+    });
+
     // `labelIsName` makes a label of the component's name, which the core
     // keeps apart from its literal attributes.
     it("labels a component by its name", async () => {
@@ -1227,6 +1239,21 @@ describe("step 3 components", () => {
         });
         // A tuple is a math holding its entries (ADR 0064 §1).
         expect(props("math").latex).toBe("\\left( 1, 2, 3 \\right)");
+    });
+
+    it("writes a function in math notation as its formula, a piecewise function as its cases (ADR 0102)", async () => {
+        const { all } = await open(`<function name="f">x^2+1</function>
+<piecewiseFunction name="g">
+  <function domain="(0,Infinity)">1</function>
+  <function>0</function>
+</piecewiseFunction>
+<me>f(x)=$f</me><me>g(x)=$g</me>`);
+        // An `<me>` is drawn as an `<md>`.
+        const me = all("md").map((e) => (e.data as any).props.latex);
+        expect(me[0]).toBe("f(x)= x^{2} + 1");
+        expect(me[1]).toBe(
+            "g(x)= \\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
+        );
     });
 
     it("draws text markup, characters and plain blocks by their tags", async () => {

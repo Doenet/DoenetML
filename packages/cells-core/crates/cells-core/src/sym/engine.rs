@@ -763,6 +763,30 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` simplified under the assumptions `assumptions` holds (a
+    /// relation, an `and` of them, or a list of either, each added as the
+    /// current core's `normalizeMathExpression` adds them), expanded first
+    /// when `expand` says (ADR 0102).
+    pub fn simplify_assuming(
+        &mut self,
+        h: Handle,
+        assumptions: Option<Handle>,
+        expand: bool,
+    ) -> Handle {
+        let mut set = me::assumptions::Assumptions::new();
+        if let Some(a) = assumptions {
+            match &self.exprs[a.index()] {
+                Expr::Seq(me::expr::SeqKind::List, xs) => xs.iter().for_each(|x| set.add(x)),
+                Expr::Blank => {}
+                a => set.add(a),
+            }
+        }
+        let e = &self.exprs[h.index()];
+        let e = if expand { me::expand(e) } else { e.clone() };
+        let e = me::simplify_with(&e, &set);
+        self.push(e)
+    }
+
     /// `h` expanded; it does not simplify first.
     pub fn expand(&mut self, h: Handle) -> Handle {
         let e = me::expand(&self.exprs[h.index()]);
@@ -1176,7 +1200,7 @@ impl Engine {
 
     /// `h` as LaTeX.
     pub fn latex(&self, h: Handle) -> String {
-        me::to_latex(&self.exprs[h.index()], &LatexOpts::default())
+        super::piecewise::to_latex(&self.exprs[h.index()], &LatexOpts::default())
     }
 
     /// `h` as LaTeX, rounded and written as `display` asks.

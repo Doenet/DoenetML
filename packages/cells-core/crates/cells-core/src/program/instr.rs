@@ -314,14 +314,21 @@ pub enum SymKind {
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
     /// 0074). The compile interns every string its planner lets it meet,
-    /// so it finds the id and makes none. Missing for anything but a whole
-    /// number from 1.
+    /// so it finds the id and makes none; missing for anything but a whole
+    /// number from 1, and for one whose letters were not interned (past
+    /// the bound of a sequence whose parameters follow a value, ADR 0102).
     Letters,
     /// The number of the letters input 0's text is (`a` 1, `aa` 27, in
     /// either case, as the current core's `lettersToNumber`), else NaN: a
     /// sequence of letters' exclude that is a reference (ADR 0074). Reads
     /// the strings and makes none.
     LetterNumber,
+    /// 1 unless the text of input 0 is all upper-case letters (the empty
+    /// text counts as such), else 0: whether a sequence of letters whose
+    /// `from` (else `to`) follows a value shows lower case, as the current
+    /// core's `lowercase` reads it (ADR 0102). Reads the strings and makes
+    /// none.
+    LettersLowercase,
     // A function evaluated at its inputs (ADR 0081).
     /// The function whose expression is input 7 and whose variables input
     /// 8 holds (a symbol, or a tuple of them) at the `k` inputs from 9 on
@@ -375,6 +382,41 @@ pub enum SymKind {
     /// free symbol). A `<line>` whose equation is a math value, a math
     /// input's.
     LineCoeffs,
+    // A piecewise function's formula (ADR 0102).
+    /// The cases a `<piecewiseFunction>` shows (ADR 0102): input 0 its
+    /// variable (a math cell), then [`PIECE_CELLS`] per piece as
+    /// [`SymKind::EvalFunction`] reads them. Each piece with a numeric
+    /// domain takes what of it no earlier piece took, its formula in the
+    /// function's variable; pieces of one formula share a line, and a
+    /// piece on the whole line is the last, `otherwise` (as the current
+    /// core's `latex` of one combines them). The value is the formula
+    /// alone when the first piece is on the whole line, else
+    /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
+    /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
+    PiecewiseCases,
+    // What `<extractMath>` and `<extractMathOperator>` take out of a math
+    // (ADR 0102, [`crate::sym::extract`]).
+    /// Inputs (math, number): the part of the math `what` names, the
+    /// operand's or the argument's of that number (NaN: none given), as the
+    /// current core's tree has it; the blank when there is none.
+    ExtractMath {
+        /// What it takes out.
+        what: crate::sym::Extract,
+    },
+    /// Input 0 a math: its top operator as the current core's tree names
+    /// it (`+`, `apply`), a string the compile interned
+    /// ([`crate::sym::extract::OPERATORS`]): a lookup that makes none, the
+    /// missing value for an operator not among them.
+    MathOperator,
+    /// Inputs (math, assumptions): the math simplified under the
+    /// assumptions (a relation, an `and` of them, or a list of either;
+    /// none when not a math), expanded first when the flag says: a
+    /// `<math simplify assumptions="x > 0">` (ADR 0102), as the current
+    /// core's `normalizeMathExpression`.
+    SimplifyAssuming {
+        /// Expanded before it is simplified.
+        expand: bool,
+    },
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -750,7 +792,10 @@ impl SymKind {
     pub fn makes_text(self) -> bool {
         matches!(
             self,
-            SymKind::Join { .. } | SymKind::JoinWith { .. } | SymKind::Letters
+            SymKind::Join { .. }
+                | SymKind::JoinWith { .. }
+                | SymKind::Letters
+                | SymKind::MathOperator
         )
     }
 
@@ -776,6 +821,8 @@ impl SymKind {
                 | SymKind::TextAsMath
                 | SymKind::Letters
                 | SymKind::LetterNumber
+                | SymKind::LettersLowercase
+                | SymKind::MathOperator
         )
     }
 
@@ -841,6 +888,9 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::PiecewiseCases
+                | SymKind::ExtractMath { .. }
+                | SymKind::SimplifyAssuming { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -986,6 +1036,7 @@ impl OpSpec {
                 | SymKind::ListItem,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. }) => usize::MAX,
+            OpSpec::Sym(SymKind::PiecewiseCases) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
@@ -997,6 +1048,10 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
+            OpSpec::Sym(SymKind::LettersLowercase) => 1,
+            OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
+            OpSpec::Sym(SymKind::MathOperator) => 1,
+            OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
@@ -1030,6 +1085,8 @@ impl OpSpec {
             }
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
+            // The variable and any number of pieces.
+            OpSpec::Sym(SymKind::PiecewiseCases) => n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS),
             _ => self.arity() == n,
         }
     }
@@ -1241,12 +1298,19 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
+            OpSpec::Sym(SymKind::LettersLowercase),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
+            OpSpec::Sym(SymKind::PiecewiseCases),
+            OpSpec::Sym(SymKind::ExtractMath {
+                what: crate::sym::Extract::Operand,
+            }),
+            OpSpec::Sym(SymKind::MathOperator),
+            OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1370,12 +1434,18 @@ mod arity {
                     SymKind::TextAsMath => 57,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,
+                    // 60 and 61 would be vector tags 88 and 89.
+                    SymKind::PiecewiseCases => 62,
+                    SymKind::LettersLowercase => 63,
+                    SymKind::ExtractMath { .. } => 64,
+                    SymKind::MathOperator => 65,
+                    SymKind::SimplifyAssuming { .. } => 66,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 90;
+    const N_TAGS: usize = 95;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
@@ -1397,6 +1467,7 @@ mod arity {
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleBezier { .. }) => 1 + 2 * BEZIER_POINT_CELLS,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };

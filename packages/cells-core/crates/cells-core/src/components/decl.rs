@@ -639,6 +639,11 @@ pub enum Encloses {
         /// The props of its view, left, right, bottom and top.
         bounds: [usize; 4],
     },
+    /// Math notation (`<m>`, `<me>`, `<md>`, `<mrow>`, ADR 0102): what is
+    /// written in it is written by its value, so what is drawn only in a
+    /// graph (a `<function>`, a `<piecewiseFunction>`) is rendered inside
+    /// it as its value: its rendered cells are read.
+    Notation,
     /// A sticky group: its members snap to one another when dragged.
     Sticky {
         /// How near a dragged member must come to snap.

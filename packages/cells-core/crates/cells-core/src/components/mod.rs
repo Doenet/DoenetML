@@ -394,6 +394,10 @@ component_types! {
     ConsiderAsResponses => values::consider_as_responses::DEFINITION,
     /// `<coords>`: a math whose tuples are vectors.
     Coords => values::coords::DEFINITION,
+    /// `<extractMath>`: a part of a math (ADR 0102).
+    ExtractMath => operators::extract_math::DEFINITION,
+    /// `<extractMathOperator>`: a math's top operator, a text (ADR 0102).
+    ExtractMathOperator => operators::extract_math_operator::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1179,6 +1183,12 @@ impl ComponentType {
         }
     }
 
+    /// Whether the type is math notation ([`Encloses::Notation`]): what is
+    /// drawn only in a graph is rendered inside it, as its value.
+    pub fn is_notation(self) -> bool {
+        matches!(self.encloses(), Some(Encloses::Notation))
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -1538,7 +1548,9 @@ mod tests {
         // the items of a list of components it is given by reference.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
         // own ports (a parabola's equation over its coefficients).
-        const PLAN_CTX_METHODS: usize = 60;
+        // ADR 0102 added `lenient_math`, an attribute's math read as a
+        // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
+        const PLAN_CTX_METHODS: usize = 61;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

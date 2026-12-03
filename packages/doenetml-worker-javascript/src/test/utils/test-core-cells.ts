@@ -472,9 +472,21 @@ const textOf: Reader = (_g, x) => x.cells.core.component_text(x.idx);
  * text writes it; its referent's when it has no `<label>` of its own. */
 const latexLabel: Reader = (_g, x) => {
     const t = x.cells.table;
+    // A value a prop reference holds (`$f.formula`) when it is math.
+    const heldMath = (ch: any): number | undefined => {
+        if (!("component" in ch)) return undefined;
+        if (t.componentType(ch.component) !== "mathValue") return undefined;
+        const cell = t.cell(ch.component, "value");
+        return cell !== undefined &&
+            x.cells.core.cell_holds(cell) === "math" &&
+            !Number.isNaN(x.cells.value(cell))
+            ? cell
+            : undefined;
+    };
     const isMath = (ch: any) =>
         "component" in ch &&
-        ["m", "math"].includes(t.componentType(ch.component));
+        (["m", "math"].includes(t.componentType(ch.component)) ||
+            heldMath(ch) !== undefined);
     for (let k: number | null = x.idx; k !== null; k = t.referent(k)) {
         const labels = t
             .children(k)
@@ -491,6 +503,10 @@ const latexLabel: Reader = (_g, x) => {
         return pieces
             .map((ch: any) => {
                 if ("text" in ch) return ch.text;
+                const held = heldMath(ch);
+                if (held !== undefined) {
+                    return `\\(${x.cells.core.expr_latex(held)}\\)`;
+                }
                 const text = x.cells.core.component_text(ch.component);
                 return isMath(ch) ? `\\(${text}\\)` : text;
             })
@@ -1141,6 +1157,8 @@ const functionReaders: Record<string, Reader> = {
     numericalf: (g, x) => numericalFunctions(g, x)[0],
     formula: (_g, x) => exprOf(x.cells, x.cell("expr")!),
     variables: functionVariables,
+    // Its `<label>` child, each math in it as LaTeX, as a shape's.
+    label: latexLabel,
     // How it evaluates (ADR 0081).
     symbolic: (g) => g("symbolic") === 1,
     numInputs: (g) => g("numInputs"),
@@ -1350,7 +1368,12 @@ const STATE: Record<string, Record<string, Reader>> = {
     ray: rayReaders,
     angle: angleReaders,
     mathInput: { ...mathReaders, valueForDisplay: inputValueForDisplay },
-    math: mathReaders,
+    math: {
+        ...mathReaders,
+        // Written `unordered`, or holding one reference to a math that is
+        // (ADR 0102); not given (NaN) is false.
+        unordered: (g) => g("unordered") === 1,
+    },
     // The current core's number values are plain numbers.
     number: {
         value: (g) => g("value"),
@@ -1423,8 +1446,14 @@ const STATE: Record<string, Record<string, Reader>> = {
             "lcm",
             "argMin",
             "argMax",
+            "extractMath",
         ].map((t) => [t, mathOperatorReaders]),
     ),
+    // Its top operator, a text (ADR 0102).
+    extractMathOperator: {
+        value: (_g, x) => x.cells.text(x.cell("value")!),
+        text: (_g, x) => x.cells.text(x.cell("value")!),
+    },
     ...Object.fromEntries(
         [
             "and",
