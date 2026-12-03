@@ -61,6 +61,9 @@ export default class VectorList extends GraphicalValueList {
     static listValuesEntryPrefix = "vectorValue";
 
     static coordinatesArrayName = "vectors";
+
+    // The tails and heads are computed with the list's number of dimensions.
+    static entriesHaveListDimensions = true;
     static coordinatesArrayPrefix = "vectorX";
 
     static get listEntryChildRendererVariables() {

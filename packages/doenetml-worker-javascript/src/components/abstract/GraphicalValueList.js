@@ -20,8 +20,11 @@ import { parseMathText } from "../MathList";
  * reads, and the viewer draws, as one point or vector per entry, dragged
  * entry by entry.
  *
- * The entries share one number of dimensions, the largest among them
- * (`numDimensions`); an entry with fewer coordinates has 0 in the others.
+ * The list's number of dimensions is the largest among the entries
+ * (`numDimensions`). A point keeps its own beside points of another
+ * dimension (D53 item 1); a vector list's entries share the list's, an
+ * entry with fewer coordinates having 0 in the others
+ * (`entriesHaveListDimensions`).
  *
  * An entry from an authored child (`<point styleNumber="2">` with a
  * `<label>`, or the point a reference `$P` copies) is drawn with the child's
@@ -47,6 +50,14 @@ export default class GraphicalValueList extends AuthoredValueList {
     // populates.
     static coordinatesArrayName = undefined;
     static coordinatesArrayPrefix = undefined;
+
+    // Whether each entry has the list's number of dimensions, a coordinate
+    // it does not have being 0, as a vector list's entries do, their tails
+    // and heads computed with it. Otherwise an entry keeps its own, as a
+    // point does beside points of another dimension (D53 item 1), and a
+    // coordinate it does not have is 0 only in the array of coordinates by
+    // entry and coordinate (`points`).
+    static entriesHaveListDimensions = false;
 
     /**
      * The variables the renderer of an entry reads that, for an entry from
@@ -387,12 +398,14 @@ export default class GraphicalValueList extends AuthoredValueList {
             },
         };
 
-        // Each entry has every dimension of the list: a coordinate it does
-        // not have is 0. A subclass adjusts the values further, as computed
-        // and as written (`adjustEntryValues`). The values are the entries'
-        // locations (`isLocation`), as are `points` below and a vector
-        // list's tails and heads, so `fixLocation` keeps them from being
-        // written, as it keeps a point's coordinates.
+        // Each entry has its own dimension, or every dimension of the list,
+        // a coordinate it does not have being 0, for a list whose entries
+        // share it (`entriesHaveListDimensions`). A subclass adjusts the
+        // values further, as computed and as written (`adjustEntryValues`).
+        // The values are the entries' locations (`isLocation`), as are
+        // `points` below and a vector list's tails and heads, so
+        // `fixLocation` keeps them from being written, as it keeps a
+        // point's coordinates.
         stateVariableDefinitions[arrayName] = graphicalEntryValuesDefinition({
             listClass,
             baseValues: stateVariableDefinitions[arrayName],
@@ -547,8 +560,11 @@ export default class GraphicalValueList extends AuthoredValueList {
                             : me.fromAst("\uff3f");
                     } else {
                         coordinates[arrayKey] =
-                            coordinatesOf(dependencyValues.entry)[dim] ??
-                            me.fromAst("\uff3f");
+                            // a coordinate the entry does not have is 0
+                            dependencyValues.entry === undefined
+                                ? me.fromAst("\uff3f")
+                                : (coordinatesOf(dependencyValues.entry)[dim] ??
+                                  me.fromAst(0));
                     }
                 }
                 return { setValue: { [coordinatesArrayName]: coordinates } };
@@ -892,10 +908,11 @@ export default class GraphicalValueList extends AuthoredValueList {
 }
 
 /**
- * The array of values `baseValues` of a list of graphical objects, with each
- * entry given every dimension of the list (a coordinate it does not have is
- * 0) and adjusted further by the list class (`adjustEntryValues`), as
- * computed and as written. The values are the entries' locations
+ * The array of values `baseValues` of a list of graphical objects, each
+ * entry the math of its coordinates, given every dimension of the list (a
+ * coordinate it does not have is 0) for a list whose entries share it
+ * (`entriesHaveListDimensions`), and adjusted further by the list class
+ * (`adjustEntryValues`), as computed and as written. The values are the entries' locations
  * (`isLocation`), so `fixLocation` keeps them from being written, as it
  * keeps a point's coordinates.
  */
@@ -921,10 +938,9 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             const entries = result.setValue[arrayName];
             const { numDimensions } = args.globalDependencyValues;
             for (const arrayKey in entries) {
-                entries[arrayKey] = withNumDimensions(
-                    entries[arrayKey],
-                    numDimensions,
-                );
+                entries[arrayKey] = listClass.entriesHaveListDimensions
+                    ? withNumDimensions(entries[arrayKey], numDimensions)
+                    : coordinatesValue(entries[arrayKey]);
             }
             listClass.adjustEntryValues(entries, args.globalDependencyValues);
             return result;
@@ -942,22 +958,29 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             for (const [arrayKey, value] of Object.entries(
                 args.desiredStateVariableValues[arrayName],
             )) {
+                const current =
+                    written[arrayKey] ??
+                    (await args.stateValues[arrayName])[arrayKey];
                 // An edit can't change an entry's dimension (INT-1, D85
                 // item 6): more or fewer coordinates snap back, rather than
-                // keeping the first ones or filling in zeros.
+                // keeping the first ones or filling in zeros. An entry's
+                // dimension is its own (D53 item 1), or the list's for a
+                // list whose entries share it.
+                const entryNumDimensions = listClass.entriesHaveListDimensions
+                    ? numDimensions
+                    : coordinatesOf(current).length;
                 if (
-                    !editKeepsDimension(coordinatesValue(value), numDimensions)
+                    !editKeepsDimension(
+                        coordinatesValue(value),
+                        entryNumDimensions,
+                    )
                 ) {
                     return { success: false };
                 }
-                let entry = withNumDimensions(
-                    coordinatesValue(convertValueToMathExpression(value)),
-                    numDimensions,
+                let entry = coordinatesValue(
+                    convertValueToMathExpression(value),
                 );
                 if (hasUnspecifiedCoordinate(entry)) {
-                    const current =
-                        written[arrayKey] ??
-                        (await args.stateValues[arrayName])[arrayKey];
                     entry = withSpecifiedCoordinates(entry, current);
                 }
                 written[arrayKey] = entry;

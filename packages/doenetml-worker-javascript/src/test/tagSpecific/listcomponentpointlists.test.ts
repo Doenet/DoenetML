@@ -641,7 +641,10 @@ describe("Point and vector lists as list components @group4", async () => {
         expect(types.filter((t) => t === "point")).toHaveLength(1);
     });
 
-    it("points share the largest number of dimensions, with 0 for a missing coordinate", async () => {
+    // A point keeps its own dimension beside points of another (D53 item
+    // 1), as it does in a `<repeat>` or `<sort>` of them; a coordinate it
+    // does not have is 0 only in the list's `points`, which a polygon reads.
+    it("points keep their own dimensions; the list's is the largest", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <point name="P">(7,8)</point>
@@ -650,6 +653,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="pz"><repeat for="$pl" valueName="ev">$ev.z</repeat></p>
     <p name="pdims">$pl.numDimensions</p>
     <p name="p1">$pl[1]</p>
+    <p name="pPz">$P.z</p>
     `,
         });
 
@@ -659,13 +663,27 @@ describe("Point and vector lists as list components @group4", async () => {
                 "pz",
                 "pdims",
                 "p1",
+                "pPz",
             ]),
         ).eqls({
-            ppl: "(1, 2, 0), (3, 4, 5), (7, 8, 0)",
-            pz: "0, 5, 0",
-            pdims: "3, 3, 3",
-            p1: "(1, 2, 0)",
+            ppl: "(1, 2), (3, 4, 5), (7, 8)",
+            pz: "＿, 5, ＿",
+            pdims: "2, 3, 2",
+            p1: "(1, 2)",
+            pPz: "＿",
         });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const pl = stateVariables[await resolvePathToNodeIdx("pl")];
+        expect(pl.stateValues.numDimensions).eq(3);
+        expect(
+            pl.stateValues.points.map((point: any[]) =>
+                point.map((x) => x.tree),
+            ),
+        ).eqls([
+            [1, 2, 0],
+            [3, 4, 5],
+            [7, 8, 0],
+        ]);
     });
 
     it("a constraint among the children constrains every entry", async () => {

@@ -373,6 +373,11 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
             componentIdx: await loaded.resolvePathToNodeIdx("miV"),
             core: loaded.core,
         });
+        await updateMatrixInputNumRows({
+            numRows: 1,
+            componentIdx: await loaded.resolvePathToNodeIdx("miV"),
+            core: loaded.core,
+        });
         expect(await loaded.text("V")).eq("(1, 2)");
         expect((await loaded.sv("miV")).value.toString()).eq("[[1], [2]]");
 
@@ -405,6 +410,95 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect(await loaded.text("Pm")).eq("(1, 2)");
         expect(await loaded.text("m")).eq("(1, 2)");
         expect(await loaded.text("V")).eq("(1, 2)");
+    });
+
+    // An entry of a list of points has its source's own dimension (D53
+    // item 1): an edit through the entry is judged against it, and a drag
+    // writes to the source only its own coordinates, however many the
+    // list's other entries have.
+    for (const list of [
+        `<pointList name="l">$P $Q</pointList>`,
+        `<collect name="l" componentType="point" from="$g"/>`,
+    ]) {
+        it(`an entry of a list with points of two dimensions keeps its source's: ${list}`, async () => {
+            const loaded = await load(`
+    <graph name="g">
+      <point name="P">(1,2)</point>
+      <point name="Q">(3,4,5)</point>
+    </graph>
+    ${list}
+    <graph><point name="A">$l[1]</point></graph>
+    <mathInput name="i1">$l[1]</mathInput>
+    <mathInput name="i2">$l[2]</mathInput>
+    <updateValue name="u1" target="$l[1]" newValue="(9,9)"/>
+    <updateValue name="u1Three" target="$l[1]" newValue="(9,9,9)"/>
+    <updateValue name="u2Two" target="$l[2]" newValue="(9,9)"/>
+    `);
+            await loaded.type("i1", "(7,8)");
+            expect(await loaded.text("P")).eq("(7, 8)");
+            await loaded.type("i1", "(6,6,0)");
+            expect(await loaded.text("P")).eq("(7, 8)");
+            await loaded.type("i2", "(6,6)");
+            expect(await loaded.text("Q")).eq("(3, 4, 5)");
+            await loaded.type("i2", "(6,6,6)");
+            expect(await loaded.text("Q")).eq("(6, 6, 6)");
+
+            for (const name of ["u1Three", "u2Two", "u1"]) {
+                await loaded.click(name);
+            }
+            expect(await loaded.text("P")).eq("(9, 9)");
+            expect(await loaded.text("Q")).eq("(6, 6, 6)");
+            const advice = (n: number) =>
+                `An action doesn't change the dimension of a point, vector or other graphical object: give the new value ${n} coordinates.`;
+            expect(loaded.messages("doenet-w0223")).eqls([
+                `This \`<updateValue>\` can't set \`$l[1]\`: it has 2 coordinates, and the new value has 3. ${advice(2)}`,
+                `This \`<updateValue>\` can't set \`$l[2]\`: it has 3 coordinates, and the new value has 2. ${advice(3)}`,
+            ]);
+
+            // a drag keeps the dimension
+            await loaded.drag("A", -5, -6);
+            expect(await loaded.text("P")).eq("(-5, -6)");
+            expect((await loaded.sv("P")).numDimensions).eq(2);
+        });
+    }
+
+    it("a drag of an entry of a pointList with points of two dimensions keeps its source's", async () => {
+        const loaded = await load(`
+    <point name="P">(1,2)</point>
+    <point name="Q">(3,4,5)</point>
+    <graph><pointList name="pl">$P $Q</pointList></graph>
+    `);
+        for (const [listEntryIndex, x] of [
+            [0, -5],
+            [1, -7],
+        ]) {
+            await loaded.core.requestAction({
+                componentIdx: await loaded.resolvePathToNodeIdx("pl"),
+                actionName: "movePoint",
+                args: { x, y: x - 1, listEntryIndex },
+            });
+        }
+        expect(await loaded.text("P")).eq("(-5, -6)");
+        expect(await loaded.text("Q")).eq("(-7, -8, 5)");
+    });
+
+    it("an item of a pointList of its own pieces keeps its own dimension", async () => {
+        const loaded = await load(`
+    <pointList name="pl">(1,2) (3,4,5)</pointList>
+    <mathInput name="i1">$pl[1]</mathInput>
+    `);
+        expect((await loaded.sv("i1")).value.toString()).eq("(1, 2)");
+        await loaded.type("i1", "(7,8)");
+        expect(await loaded.points("pl", "pointCoords")).eqls([
+            [7, 8],
+            [3, 4, 5],
+        ]);
+        await loaded.type("i1", "(6,6,0)");
+        expect(await loaded.points("pl", "pointCoords")).eqls([
+            [7, 8],
+            [3, 4, 5],
+        ]);
+        expect((await loaded.sv("i1")).value.toString()).eq("(7, 8)");
     });
 
     // `<point z="7">$Q</point>` shows `(3, 0, 7)` before a drag, as

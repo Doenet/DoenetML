@@ -635,7 +635,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="p">$pl</p>
     `);
         await type("mi", "(1,2), (3,4,5)");
-        expect(await text("p")).eq("(1, 2, 0), (3, 4, 5)");
+        expect(await text("p")).eq("(1, 2), (3, 4, 5)");
         expect(diagnostics()).eqls([]);
     });
 

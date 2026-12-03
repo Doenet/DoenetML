@@ -940,7 +940,9 @@ export default class UpdateValue extends InlineComponent {
      * coordinates when it is a location (`isLocation`) that holds as many
      * coordinates as the object has dimensions: the object's own (`$P`,
      * `$V.tail`), or one of its points (`$poly.vertices[2]`,
-     * `$l.points[1]`, `$pl[2]`); one coordinate (`$P.x`) is not. It is a
+     * `$l.points[1]`, `$pl[2]`, whose dimension is its own, unless the
+     * list's entries share the list's, as a `<vectorList>`'s do); one
+     * coordinate (`$P.x`) is not. It is a
      * warning when the DoenetML decides it: `newValue` and the target are
      * written with no value that can change (DIAG-2).
      */
@@ -958,7 +960,6 @@ export default class UpdateValue extends InlineComponent {
         ) {
             return false;
         }
-        const numDimensions = await component.stateValues.numDimensions;
         const current = target.stateValues[stateVariable];
         let currentCount = null;
         if (Array.isArray(current)) {
@@ -966,6 +967,15 @@ export default class UpdateValue extends InlineComponent {
         } else if (current instanceof me.class) {
             currentCount = numCoordinatesOf(current);
         }
+        // an entry of a list of points has its own dimension (D53 item 1)
+        const listClass = component.constructor;
+        const ownEntry =
+            listClass.entriesHaveListDimensions === false &&
+            component.state[name].arrayStateVariable ===
+                listClass.listValuesArrayName;
+        const numDimensions = ownEntry
+            ? currentCount
+            : await component.stateValues.numDimensions;
         const numEntries = numCoordinatesOf(value);
         if (currentCount !== numDimensions || numEntries === numDimensions) {
             return false;

@@ -379,6 +379,8 @@ The `splitSymbols` attribute is used to modify the default mathematical simplifi
 
 The `bindValueTo` attribute is used to create a bidirectional link between the value of a `<matrixInput/>{:dn}` and that of another component. This attribute accepts a reference to a named math component or the property of a named component as input.
 
+Bound to a `<vector/>{:dn}`, the `<matrixInput/>{:dn}` can't change the vector's dimension: adding or removing a row or column leaves the vector and the input as they were. Bound to a `<math/>{:dn}`, it changes the math's size.
+
 
 
 ---
