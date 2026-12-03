@@ -78,7 +78,6 @@ impl Planning<'_> {
         let Elem {
             node: el,
             name_scope: scope,
-            component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
         let d = self.rd.dast;
@@ -120,6 +119,21 @@ impl Planning<'_> {
                 }
             }
         }
+        self.plan_repeat_over_pieces(t, e, kind, pieces)
+    }
+
+    /// A repeat over `pieces`, values of `kind` each planned where the
+    /// repeat sits: its count their number, a constant; each piece a
+    /// hidden port of the repeat; its item's value a choose over them by
+    /// the iteration's position.
+    pub(super) fn plan_repeat_over_pieces(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        kind: EntryKind,
+        pieces: Vec<Source>,
+    ) -> Result<()> {
+        let own_type = self.rd.own_row(t, e).component_type;
         let n = pieces.len();
         if n > crate::limits::MAX_VEC_IN - 1 {
             return Err(Error::Unsupported(format!(
@@ -188,7 +202,7 @@ impl Planning<'_> {
     /// A piece that is reference `p`: its value, as a math cell when the
     /// pieces are math (a number among them made one), so the choose over
     /// them holds one kind.
-    fn piece_ref(&mut self, kind: EntryKind, p: RefId) -> Source {
+    pub(super) fn piece_ref(&mut self, kind: EntryKind, p: RefId) -> Source {
         if kind != EntryKind::Math {
             return Source::reference(p);
         }

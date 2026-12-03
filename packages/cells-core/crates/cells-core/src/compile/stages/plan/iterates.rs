@@ -234,6 +234,9 @@ impl<'a> Planning<'a> {
             Some(p) if p.is("allIteratesWithInitial") => 0,
             Some(p) if p.is("iterates") => 1,
             _ => {
+                if let Some(planned) = self.plan_repeat_for_group(t, e, fp) {
+                    return planned;
+                }
                 return self
                     .plan_repeat_for_sequence(t, e, sub, fp)
                     .ok_or_else(unsupported);
