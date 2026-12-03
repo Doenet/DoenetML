@@ -161,6 +161,30 @@ describe("list messages and arguments @group3", async () => {
                 ["f, g", 9],
             ]);
         });
+        it("is one, at the list that shows it, for a list that is another's item, and none for a hidden list, once computed (#2731 item 25)", async () => {
+            const { core, textOf } = await load(`
+    <textInput name="ti" prefill="a, b"/>
+    <p name="p1"><list name="l1"><textList>$ti c</textList></list></p>
+    <list name="l2" type="text" hide>$ti d</list>
+    <p name="p2"><list name="l3"><textList><text>e, f</text></textList> g</list></p>
+    `);
+            expect(await textOf("p1")).eq("a, b, c");
+            expect(await textOf("p2")).eq("e, f, g");
+            await textOf("l2");
+            // read after every list's entries are computed: the inner
+            // lists (lines 3 and 5) and the hidden one (line 4) report none
+            const infos = getDiagnosticsByType(core).infos;
+            expect(
+                infos.map((info) => [
+                    info.args?.entry,
+                    info.args?.component,
+                    info.position?.start.line,
+                ]),
+            ).eqls([
+                ["a, b", "list", 3],
+                ["e, f", "list", 5],
+            ]);
+        });
     });
 
     describe("messages name a `<list>` as written (item 8)", () => {

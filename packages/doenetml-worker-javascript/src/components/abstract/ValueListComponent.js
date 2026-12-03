@@ -997,7 +997,9 @@ export default class ValueListComponent extends BaseComponent {
             // once no entry holds a comma. A list shown without commas
             // (`asList` false) has none, nor does one in a `<setup>`, which
             // is never shown (a reference to it, which shows it, has its
-            // own); an entry's property (`$l[1].text`) reads these texts.
+            // own), one hidden, or one that is an item of another list,
+            // shown as its entries, which report it; an entry's property
+            // (`$l[1].text`) reads these texts.
             stateVariableDefinitions.entryTexts = {
                 forRenderer: true,
                 returnDependencies: () => ({
@@ -1017,11 +1019,22 @@ export default class ValueListComponent extends BaseComponent {
                         dependencyType: "ancestor",
                         componentType: "setup",
                     },
+                    // a list that is an item of another list is shown as
+                    // that list's entries, which report it (DIAG-4).
+                    // `_valueList` is abstract, not a registered type, so
+                    // the parent's class is checked against this one.
+                    parent: {
+                        dependencyType: "parentIdentity",
+                    },
+                    hidden: {
+                        dependencyType: "stateVariable",
+                        variableName: "hidden",
+                    },
                     shadowInfo: {
                         dependencyType: "shadowInfo",
                     },
                 }),
-                definition: ({ dependencyValues }) => {
+                definition: ({ dependencyValues, componentInfoObjects }) => {
                     const entryTexts = [...dependencyValues.values];
                     // as written: `list` for a `<list>`, `sort` for the
                     // list form a `<sort>` makes (`_sortList`, as
@@ -1038,7 +1051,13 @@ export default class ValueListComponent extends BaseComponent {
                               : listComponentType);
                     const withComma =
                         dependencyValues.asList &&
-                        dependencyValues.setupAncestor === null
+                        dependencyValues.setupAncestor === null &&
+                        !ValueListComponent.isPrototypeOf(
+                            componentInfoObjects.allComponentClasses[
+                                dependencyValues.parent?.componentType
+                            ],
+                        ) &&
+                        !dependencyValues.hidden
                             ? [
                                   ...new Set(
                                       entryTexts.filter(
