@@ -1,0 +1,72 @@
+//! `<evaluate function="$f" input="..">`: the function at its inputs,
+//! symbolic or numeric as the function is (ADR 0081), its `value` the
+//! number that is.
+
+use crate::spec;
+
+spec! {
+    evaluate;
+
+    case "a symbolic math at a number follows both" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <numberInput name="t" value="3"><label>t</label></numberInput>
+                  <math name="f">x^2 + $a</math>
+                  <evaluate name="e" function="$f" input="$t"/>
+                  <graph><point name="p" x="$t" y="$e"/></graph>"#;
+        expect { "e.value" = 11 }
+        request { "t.value" = 4 }
+        expect { "e.value" = 18 }
+        request { "a.value" = 1 }
+        expect { "e.value" = 17 }
+        // No inverse through the evaluation: dragging the point moves
+        // only its x.
+        request { "p.coords" = (2, 5) }
+        dropped(1)
+        expect { "t.value" = 2, "e.value" = 5 }
+    }
+
+    case "an evaluation of a math input, read in a math" {
+        doenet r#"<mathInput name="mi" prefill="x^2"><label>m</label></mathInput>
+                  <numberInput name="t" value="2"><label>t</label></numberInput>
+                  <evaluate name="e" function="$mi" input="$t"/>
+                  <math name="m" simplify>$e x + $mi</math>"#;
+        expect { "e.value" = 4, "m.expr" = "x^2 + 4 x" }
+        request { "mi.expr" = "x^3" }
+        expect { "m.expr" = "x^3 + 8 x" }
+    }
+
+    case "a function of several variables takes its inputs in order" {
+        doenet r#"<function name="h" variables="s t">s - t</function>
+                  <math name="m">$$h(5, 3)</math>
+                  <math name="spread">$$h((5, 3))</math>
+                  <math name="sym">$$h(q, 3)</math>
+                  <function name="k" variables="u v"><evaluate function="$h" input="u v"/> + 1</function>
+                  <evaluate name="k1" function="$k" input="7 2"/>
+                  <evaluate name="h1" function="$h" input="5, 3"/>"#;
+        expect {
+            "m.value" = 2, "spread.value" = 2, "sym.expr" = "q - 3", "k1.value" = 6,
+            "h1.value" = 2,
+        }
+    }
+
+    case "a free symbol of the formula stays free" {
+        doenet r#"<function name="g" variables="t">t + x</function>
+                  <math name="m">$$g(2)</math>
+                  <function name="h" variables="s">$$g(s) + 1</function>
+                  <evaluate name="h1" function="$h" input="3"/>"#;
+        expect { "m.expr" = "2 + x", "h1.expr" = "x + 4", "h1.value" = f64::NAN }
+    }
+
+    case "a function defined by an evaluation is one formula" {
+        doenet r#"<function name="f">x^2</function>
+                  <function name="g">$$f(x + 1) + 1</function>
+                  <evaluate name="g2" function="$g" input="2"/>"#;
+        expect { "g2.value" = 10 }
+    }
+
+    case "at a symbol, an expression" {
+        doenet r#"<function name="f">x^2</function>
+                  <evaluate name="e" function="$f" input="y"/>"#;
+        expect { "e.expr" = "y^2", "e.value" = f64::NAN }
+    }
+}

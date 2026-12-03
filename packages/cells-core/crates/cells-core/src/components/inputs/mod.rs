@@ -50,6 +50,17 @@ pub(crate) fn trigger_when(
 #[cfg(all(test, feature = "testing"))]
 #[path = "slider.spec.rs"]
 mod slider_spec;
+// The specs of `numberInput`, `booleanInput` and `choice`, inline modules
+// below.
+#[cfg(all(test, feature = "testing"))]
+#[path = "boolean_input.spec.rs"]
+mod boolean_input_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "choice.spec.rs"]
+mod choice_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "number_input.spec.rs"]
+mod number_input_spec;
 
 pub(crate) mod number_input {
     use super::*;

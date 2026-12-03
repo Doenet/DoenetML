@@ -7,7 +7,7 @@ mod common;
 use cells_core::Document;
 use cells_core::program::Op;
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 use common::{req, set_unchecked};
 
 /// Whether the program runs the engine, other than for a lowered math's
@@ -107,55 +107,6 @@ fn symbolic_math_is_a_handle_and_evaluates_to_nan() {
 }
 
 #[test]
-fn evaluate_at_feeds_a_symbolic_math_into_a_numeric_cell() {
-    let mut doc = load(
-        r#"<numberInput name="a" value="2"/><numberInput name="t" value="3"/>
-           <math name="f">x^2 + $a</math>
-           <evaluate name="e" function="$f" input="$t"/>
-           <graph><point name="p" x="$t" y="$e"/></graph>"#,
-    )
-    .unwrap();
-    // The evaluation of a symbolic math is symbolic (ADR 0081), and its
-    // value the expression's.
-    assert_eq!(doc.value("e", "value"), Some(11.0));
-    // Both the symbolic expression's cell leaf and the input are live.
-    doc.request(&[req(&doc, "t", "value", 4.0)]);
-    assert_eq!(doc.value("e", "value"), Some(18.0));
-    doc.request(&[req(&doc, "a", "value", 1.0)]);
-    assert_eq!(doc.value("e", "value"), Some(17.0));
-    // No symbolic inverse: dragging the point's y is dropped, x still moves.
-    let tick = doc.request(&[req(&doc, "p", "y", 5.0), req(&doc, "p", "x", 2.0)]);
-    assert_eq!(tick.dropped.len(), 1);
-    assert_eq!(doc.value("t", "value"), Some(2.0));
-    assert_eq!(doc.value("e", "value"), Some(5.0));
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn math_of_math_lowers_through_and_a_symbolic_leaf_stays_symbolic() {
-    let doc = load(r#"<numberInput name="a" value="2"/><math name="m">$a + 1</math><math name="n">2$m</math><math name="g">$m + y</math>"#).unwrap();
-    assert_eq!(doc.value("n", "value"), Some(6.0));
-    assert!(doc.value("g", "value").unwrap().is_nan());
-    // `$m` inside g is a numeric leaf: the lowered m's value, not its tree.
-    assert_eq!(doc.math_text(doc.cell("g", "expr").unwrap()), "3 + y");
-    assert!(
-        doc.value("m", "expr").unwrap().is_nan(),
-        "a numeric math is not a math cell"
-    );
-}
-
-/// Math text the engine does not read is an error; text it reads with a
-/// missing operand is the blank there, as the current core shows it (ADR
-/// 0083).
-#[test]
-fn math_parse_errors_are_reported() {
-    let (code, m) = load_error(r#"<math name="m">(1 + 2</math>"#);
-    assert_eq!(code, "cells-bad-math", "{m}");
-    let doc = load(r#"<math name="m">3 +</math>"#).unwrap();
-    assert_eq!(doc.math_text(doc.cell("m", "expr").unwrap()), "3+");
-}
-
-#[test]
 fn function_calls_lower_to_their_operators() {
     let mut doc = load(
         r#"<numberInput name="a" value="2.6"/><numberInput name="b" value="-4"/>
@@ -203,33 +154,6 @@ fn a_nested_call_builds_the_same_operators_as_a_chain_of_numbers() {
             r#"{a}<number name="m">min($a, $b)</number><number name="c">clamp($m, -9, 9)</number>"#
         )),
     );
-}
-
-/// A call the compile cannot lower is an error where the engine does not
-/// read the function (`clamp`) or the text; a `<math>` calling one the
-/// engine reads with other arguments is the engine's (`min($a)`, ADR
-/// 0083), as the current core reads it.
-#[test]
-fn function_call_errors_are_reported() {
-    let doc = load(
-        r#"<numberInput name="a" value="2"/><math name="m">min($a)</math>
-           <math name="r">round($a, 1)</math>"#,
-    )
-    .unwrap();
-    assert_eq!(doc.value("m", "value"), Some(2.0));
-    assert_eq!(doc.math_text(doc.cell("r", "expr").unwrap()), "round(2, 1)");
-    for text in [
-        "clamp($a, 0)",
-        "clamp($a, $a, 1)",
-        "clamp($a, 2, 1)",
-        "max($a, 1",
-        "round(x)",
-    ] {
-        let (code, m) = load_error(&format!(
-            r#"<numberInput name="a" value="2"/><math name="m">{text}</math>"#
-        ));
-        assert_eq!(code, "cells-bad-math", "{text}: {m}");
-    }
 }
 
 #[test]

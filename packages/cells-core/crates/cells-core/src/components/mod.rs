@@ -1635,18 +1635,6 @@ mod tests {
     const WITHOUT_SPEC: &[super::ComponentType] = {
         use super::ComponentType::*;
         &[
-            Number,
-            NumberInput,
-            BooleanInput,
-            Math,
-            Evaluate,
-            MathInput,
-            ChoiceInput,
-            Choice,
-            Text,
-            ClampNumber,
-            Boolean,
-            TextInput,
             // Read at load into a scope's style table, which
             // `document/styles.test.rs` specifies (ADR 0084).
             StyleDefinition,

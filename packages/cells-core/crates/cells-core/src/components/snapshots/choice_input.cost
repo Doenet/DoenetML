@@ -1,0 +1,8 @@
+none chosen at first; a request naming a choice lands: cells 7 · essential 1 · constant 5 · instrs 1 · components 6
+a request naming no choice chooses none: cells 7 · essential 1 · constant 5 · instrs 1 · components 6
+an infinite request is dropped: cells 7 · essential 1 · constant 5 · instrs 1 · components 6
+an input bound to the index is held to the choices too: cells 8 · essential 1 · constant 6 · instrs 1 · components 8
+selectedIndex chooses at first, when it names a choice: cells 8 · essential 2 · constant 4 · instrs 2 · components 9
+the choices are shown in document order: cells 7 · essential 1 · constant 5 · instrs 1 · components 6
+shuffled, a choice is chosen where it is shown: cells 6 · essential 1 · constant 4 · instrs 1 · components 5
+selectMultiple is refused: cells 2 · essential 0 · constant 2 · instrs 0 · components 2

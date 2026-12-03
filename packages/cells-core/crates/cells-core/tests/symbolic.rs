@@ -30,41 +30,12 @@ fn simplify_reruns_when_a_numeric_leaf_changes() {
     assert_eq!(reference::check(&doc), None);
 }
 
-#[test]
-fn expand_multiplies_out() {
-    let doc = load(r#"<numberInput name="n" value="3"/><math name="m" expand>(x + $n)^2</math>"#)
-        .unwrap();
-    assert_eq!(text(&doc, "m"), "x^2 + 6 x + 9");
-}
-
+/// What a student types in an unbound math input is state; what it holds
+/// is in the math input's spec.
 #[test]
 fn unbound_math_input_is_an_essential_math_cell() {
-    let mut doc =
-        load(r#"<mathInput name="mi" prefill="x+1"/><math name="m" simplify>$mi + $mi</math>"#)
-            .unwrap();
-    assert_eq!(text(&doc, "m"), "2 x + 2");
+    let doc = load(r#"<mathInput name="mi" prefill="x+1"/>"#).unwrap();
     assert!(doc.is_essential(doc.cell("mi", "expr").unwrap()));
-    type_into(&mut doc, "mi", "y");
-    assert_eq!(text(&doc, "m"), "2 y");
-    assert!(doc.value("mi", "value").unwrap().is_nan());
-    // A number typed as a request on `value` becomes a constant expression.
-    doc.request(&[req(&doc, "mi", "value", 5.0)]);
-    assert_eq!(text(&doc, "mi"), "5");
-    assert_eq!(doc.value("m", "value"), Some(10.0));
-    // Emptied: a blank expression.
-    doc.request(&[req(&doc, "mi", "value", f64::NAN)]);
-    assert!(doc.value("mi", "expr").unwrap().is_nan());
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn a_bound_math_input_stays_numeric() {
-    let mut doc =
-        load(r#"<numberInput name="a" value="2"/><mathInput name="mi" bindValueTo="$a"/>"#)
-            .unwrap();
-    assert!(doc.value("mi", "expr").unwrap().is_nan());
-    doc.request(&[req(&doc, "mi", "value", 7.0)]);
-    assert_eq!(doc.value("a", "value"), Some(7.0));
 }
 
 #[test]
@@ -140,22 +111,6 @@ fn an_expression_that_does_not_change_cuts_off() {
     assert_eq!(runs(&doc) - before, 1);
     assert_eq!(text(&doc, "m"), "x");
     assert_eq!(text(&doc, "m2"), "x + 1");
-}
-
-#[test]
-fn math_to_number_to_math() {
-    let mut doc = load(
-        r#"<mathInput name="mi" prefill="x^2"/>
-           <numberInput name="t" value="2"/>
-           <evaluate name="e" function="$mi" input="$t"/>
-           <math name="m" simplify>$e x + $mi</math>"#,
-    )
-    .unwrap();
-    assert_eq!(doc.value("e", "value"), Some(4.0));
-    assert_eq!(text(&doc, "m"), "x^2 + 4 x");
-    type_into(&mut doc, "mi", "x^3");
-    assert_eq!(text(&doc, "m"), "x^3 + 8 x");
-    assert_eq!(reference::check(&doc), None);
 }
 
 #[test]

@@ -1,6 +1,6 @@
-//! Tuples, `<clampNumber>`, `prefill="$n"` and `<triggerSet>`, alone and
-//! together with `<functionIterates>`, `<repeat for>` over its iterates and
-//! `<polyline>` in the SIR simulation.
+//! Tuples, `<clampNumber>` and `<triggerSet>`, alone and together with
+//! `<functionIterates>`, `<repeat for>` over its iterates and `<polyline>`
+//! in the SIR simulation.
 
 use cells_core::components::ComponentType;
 use cells_core::testing::reference;
@@ -71,28 +71,6 @@ fn tuple_math_and_clamp_number() {
     set(&mut doc, "ci", "value", 1e9);
     assert_eq!(val(&doc, "third", "value"), 1e9 + 1.0);
     assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn prefill_reference_seeds_without_binding() {
-    let mut doc = load(
-        r#"
-<number name="d">0.1</number>
-<mathInput name="a" prefill="$d"/>
-<triggerSet name="reset"><label>Reset</label><updateValue target="$a" newValue="$d"/></triggerSet>
-"#,
-    )
-    .unwrap();
-    assert_eq!(val(&doc, "a", "value"), 0.1);
-    assert_eq!(doc.math_text(cell(&doc, "a", "expr")), "0.1");
-    // Typing changes the input, not the number it was prefilled from.
-    type_into(&mut doc, "a", "0.3");
-    assert_eq!(val(&doc, "a", "value"), 0.3);
-    assert_eq!(val(&doc, "d", "value"), 0.1);
-    let reset = doc.resolve_path("reset").unwrap();
-    let t = doc.trigger(reset);
-    assert!(t.dropped.is_empty());
-    assert_eq!(val(&doc, "a", "value"), 0.1);
 }
 
 fn sir_doc() -> Document {

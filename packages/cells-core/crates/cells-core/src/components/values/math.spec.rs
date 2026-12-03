@@ -1,0 +1,150 @@
+//! `<math>`: an expression, its `value` the number it is (NaN with a free
+//! symbol), read from its text as the current core reads it (ADR 0083),
+//! and a request through it landing on the numbers it reads.
+
+use crate::spec;
+
+spec! {
+    math;
+
+    case "a numeric math is its number, and a request through it lands on what it reads" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="m">3$a + 2</math>
+                  <mathInput name="mi" bindValueTo="$m"><label>m</label></mathInput>"#;
+        expect { "m.value" = 8 }
+        request { "mi.value" = 14 }
+        expect { "a.value" = 4, "m.value" = 14 }
+    }
+
+    case "a symbolic math is its expression, which follows the numbers it reads" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="f">x^2 + $a</math>
+                  <number name="n">$f</number>"#;
+        expect { "f.expr" = "x^2 + 2", "f.value" = f64::NAN, "n.value" = f64::NAN }
+        request { "a.value" = 5 }
+        expect { "f.expr" = "x^2 + 5" }
+    }
+
+    case "a math of a numeric math reads its number" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="m">$a + 1</math>
+                  <math name="n">2$m</math>
+                  <math name="g">$m + y</math>"#;
+        // A numeric math shows no expression while its value is there.
+        expect { "n.value" = 6, "m.expr" = "", "g.value" = f64::NAN, "g.expr" = "3 + y" }
+    }
+
+    case "a call over numbers is a number; a constant call or one over a symbol stays as written" {
+        doenet r#"<numberInput name="t" value="1"><label>t</label></numberInput>
+                  <math name="m">sin($t)</math>
+                  <math name="m2">2cos($t) + 1</math>
+                  <math name="c">sqrt(2)</math>
+                  <math name="x">sin($t x)</math>"#;
+        expect {
+            "m.value" = 1f64.sin(), "m.expr" = "", "m2.value" = 2.0 * 1f64.cos() + 1.0,
+            "c.expr" = "sqrt(2)", "x.expr" = "sin(1 x)",
+        }
+        request { "t.value" = 0.5 }
+        expect { "m.value" = 0.5f64.sin() }
+    }
+
+    case "a call the engine reads with other arguments is the engine's" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="m">min($a)</math>
+                  <math name="r">round($a, 1)</math>"#;
+        expect { "m.value" = 2, "r.expr" = "round(2, 1)" }
+    }
+
+    case "a call nothing reads is refused" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math>clamp($a, 0)</math>
+                  <math>clamp($a, $a, 1)</math>
+                  <math>clamp($a, 2, 1)</math>
+                  <math>max($a, 1</math>
+                  <math>round(x)</math>"#;
+        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
+    }
+
+    case "text the engine does not read is refused; a missing operand is a blank" {
+        doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math>"#;
+        diagnostics["cells-bad-math"]
+        expect { "b.expr" = "3+" }
+    }
+
+    case "simplify and expand" {
+        doenet r#"<numberInput name="n" value="3"><label>n</label></numberInput>
+                  <math name="s" simplify>$n x + 2x</math>
+                  <math name="e" expand>(x + $n)^2</math>"#;
+        expect { "s.expr" = "5 x", "e.expr" = "x^2 + 6 x + 9" }
+        request { "n.value" = 2 }
+        expect { "s.expr" = "4 x", "e.expr" = "x^2 + 4 x + 4" }
+    }
+
+    case "a tuple counts its entries" {
+        doenet r#"<math name="t">(1, x, 3)</math><math name="p">(1, 2)</math><math name="s">x</math>"#;
+        expect { "t.numDimensions" = 3, "p.numDimensions" = 2, "s.numDimensions" = 1 }
+    }
+
+    case "format=latex reads LaTeX" {
+        doenet r#"<math name="m" format="latex">\frac{x}{z}</math>
+                  <math name="h" format="latex">\frac{1}{2}</math>
+                  <math name="n" format="latex">2</math>"#;
+        expect { "m.expr" = "x/z", "h.expr" = "1/2", "h.value" = 0.5, "n.value" = 2 }
+    }
+
+    case "LaTeX holding a reference is refused" {
+        doenet r#"<number name="a">2</number><math name="m" format="latex">\frac{$a}{z}</math>"#;
+        diagnostics["cells-bad-math"]
+    }
+
+    case "symbols split unless splitSymbols is false" {
+        doenet r#"<math name="a">xyz</math>
+                  <math name="b" splitSymbols="false">xyz</math>
+                  <math name="c" splitSymbols="true">xyz</math>"#;
+        expect { "a.expr" = "x y z", "b.expr" = "xyz", "c.expr" = "x y z" }
+    }
+
+    case "functionSymbols are applied" {
+        doenet r#"<math name="a">h(x)</math>
+                  <math name="b" functionSymbols="h">h(x)</math>"#;
+        expect { "a.expr" = "h x", "b.expr" = "h(x)" }
+    }
+
+    case "a reading attribute bound to a reference is refused" {
+        doenet r#"<booleanInput name="s"><label>s</label></booleanInput>
+                  <math name="m" splitSymbols="$s">xyz</math>"#;
+        diagnostics["cells-banned"]
+    }
+
+    case "text the compile does not read is the engine's" {
+        doenet r#"<number name="n">3</number>
+                  <math name="a">2x_1y_23+z_456</math>
+                  <math name="b">a ± b</math>
+                  <math name="c">x^() + /2</math>
+                  <math name="d">$n x^()</math>"#;
+        expect {
+            "a.expr" = "2 x_1 y_23 + z_456", "b.expr" = "a ± b",
+            "c.expr" = "x^＿ + ＿/2", "d.expr" = "3 x^＿",
+        }
+    }
+
+    case "an evaluation in math is the function's formula at its input" {
+        doenet r#"<function name="f">x^2</function>
+                  <math name="m">$$f(2) + 1</math>
+                  <math name="s">$$f(y + 1)</math>
+                  <math name="n">$$f($$f(2))</math>"#;
+        expect { "m.value" = 5, "s.expr" = "(y + 1)^2", "n.value" = 16 }
+    }
+
+    case "an evaluation in math follows its input and the numbers its formula reads" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <numberInput name="n" value="3"><label>n</label></numberInput>
+                  <function name="g">$a x + 1</function>
+                  <math name="m">$$g($n) + 1</math>"#;
+        expect { "m.value" = 8 }
+        request { "n.value" = 5 }
+        expect { "m.value" = 12 }
+        request { "a.value" = -1 }
+        expect { "m.value" = -3 }
+    }
+}

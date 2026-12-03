@@ -48,6 +48,17 @@ mod number_list_spec;
 #[cfg(test)]
 #[path = "text_list.spec.rs"]
 mod text_list_spec;
+// The specs of `number`, `evaluate` and `clampNumber`, inline modules
+// below.
+#[cfg(all(test, feature = "testing"))]
+#[path = "clamp_number.spec.rs"]
+mod clamp_number_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "evaluate.spec.rs"]
+mod evaluate_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "number.spec.rs"]
+mod number_spec;
 
 /// A value list (ADR 0041): a static sequence of values of one kind, one
 /// entry per piece of its text (split at the spaces outside any bracket

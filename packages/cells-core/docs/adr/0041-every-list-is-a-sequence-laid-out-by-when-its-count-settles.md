@@ -501,8 +501,8 @@ otherwise.
      in the engine when the type pass finds one stands for an expression
      (`Post::ComparePair` under `Flow::ValueOf`), else as numbers.
 
-   Tested by the specs, `tests/subsets.rs`, `tests/bound_math_input.rs`,
-   `tests/match_partial.rs` and `tests/shapes.rs`. Departures:
+   Tested by the specs, `tests/subsets.rs`,
+   `answer.spec.rs` and `tests/shapes.rs`. Departures:
 
    - `displayMode` of a `<subsetOfReals>` is literal (a bound one warns
      and shows intervals): the operator reads no string. `format="latex"`

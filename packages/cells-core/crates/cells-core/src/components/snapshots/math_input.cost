@@ -1,0 +1,7 @@
+unbound: what is typed, its value the number it is: cells 7 · essential 1 · constant 3 · instrs 3 · components 4
+a numeric prefill is its value: cells 4 · essential 1 · constant 2 · instrs 1 · components 3
+a prefill reference seeds it without binding it: cells 7 · essential 1 · constant 5 · instrs 1 · components 7
+bound to a number it stays numeric: cells 5 · essential 2 · constant 3 · instrs 0 · components 8
+a reference child binds it as bindValueTo does: cells 4 · essential 1 · constant 3 · instrs 0 · components 4
+bound to a math list's entry, typing writes an expression there: cells 6 · essential 2 · constant 4 · instrs 0 · components 8
+bound to a symbolic math, it shows and writes its expression: cells 8 · essential 1 · constant 5 · instrs 2 · components 9

@@ -165,5 +165,5 @@ ADR 0008 (no symbolic inverse).
 ## Migration
 
 Done 2026-11-25, all five. Tested by `tests/math_functions.rs`,
-`tests/math_reading.rs`, `tests/line_equation.rs`, `tests/vector_points.rs`,
+`components/values/math.spec.rs`, `tests/line_equation.rs`, `tests/vector_points.rs`,
 `tests/math.rs` and the spec snapshots (`function.cost`, `angle.cost`).
