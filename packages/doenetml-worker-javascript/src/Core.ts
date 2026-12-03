@@ -64,7 +64,8 @@ type UnmatchedChildren = {
     args: DiagnosticArgs;
     /**
      * Where the first child it names is written, to mark it at when the
-     * parent is written nowhere (the `<document>`, DIAG-4).
+     * parent is the `<document>`, which is written nowhere or around
+     * everything (DIAG-4).
      */
     child?: { position?: any; sourceDoc?: number };
 };
@@ -857,9 +858,13 @@ export default class Core {
                 let parent = this._components[Number(componentIdxStr)];
                 const unmatched =
                     this.unmatchedChildren[Number(componentIdxStr)];
-                // at the parent, or, for one written nowhere (the
-                // `<document>`), at the first child it names (DIAG-4)
-                const where = parent.position ? parent : unmatched.child;
+                // at the parent, or, for the `<document>` (written nowhere,
+                // or written around everything), at the first child it
+                // names (DIAG-4)
+                const where =
+                    parent.position && parent.componentType !== "document"
+                        ? parent
+                        : (unmatched.child ?? parent);
                 this.addDiagnostic(
                     codedDiagnostic({
                         type: "warning",

@@ -625,18 +625,15 @@ export function noteReferencedWhole(
             found.add(reference.nodeIdx);
             return;
         }
-        // A name after an index (`$r[1].aw`) can name a tag in the item the
-        // index names, or a property of it, which is known only as the
-        // document runs (D27); read as a name, it uses the tag it names
-        // there, if one has it (D79's reading of a name after an index).
+        // A name after an index (`$r[1].aw`, or `$r[1].q[2].aw` through a
+        // repeat `q` in it) can name a tag in the item the index names, or a
+        // property of it, which is known only as the document runs (D27);
+        // read as a name, it uses the tag it names there, if one has it
+        // (D79's reading of a name after an index).
         const last = path[path.length - 1];
         if (
             path.length >= 2 &&
-            path
-                .slice(0, -1)
-                .every(
-                    (part: any) => part.name === "" && part.index?.length > 0,
-                ) &&
+            path.slice(0, -1).every((part: any) => part.index?.length > 0) &&
             last.name !== "" &&
             (last.index ?? []).length === 0
         ) {
@@ -1346,7 +1343,7 @@ function valueAdapterOf(
 
 /**
  * Where the first of `children` that is written somewhere is, for a
- * `doenet-w0107` on a parent written nowhere (the `<document>`).
+ * `doenet-w0107` on the `<document>`, written nowhere or around everything.
  */
 function firstWritten(
     children: any[],

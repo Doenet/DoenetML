@@ -159,6 +159,14 @@ describe("An invalid child of the document @group4", () => {
         expect(warnings.map((w) => w.code)).eqls(["doenet-w0107"]);
         expect(marked(warnings)).eqls([`<award><when>true</when></award>`]);
     });
+
+    it("is marked at the child when the document is written, too", async () => {
+        const doenetML = `<document><p>a</p>
+<award><when>true</when></award></document>`;
+        const { warnings, marked } = await load(doenetML);
+        expect(warnings.map((w) => w.code)).eqls(["doenet-w0107"]);
+        expect(marked(warnings)).eqls([`<award><when>true</when></award>`]);
+    });
 });
 
 /**
@@ -171,6 +179,15 @@ describe("A tag in a repeat named after an index @group4", () => {
         const { warnings, errors } = await load(
             `<answer name="ans"><mathInput/><award copy="$r[1].aw"/></answer>
 <repeat name="r" for="1 2" valueName="v"><award name="aw"><when>true</when></award></repeat>`,
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+    });
+
+    it("named after an index through a repeat in the item, too", async () => {
+        const { warnings, errors } = await load(
+            `<answer name="ans"><mathInput/><award copy="$r[1].q[2].aw"/></answer>
+<repeat name="r" for="1 2" valueName="v"><repeat name="q" for="1 2" valueName="w"><award name="aw"><when>true</when></award></repeat></repeat>`,
         );
         expect(errors).eqls([]);
         expect(warnings).eqls([]);
