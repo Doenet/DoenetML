@@ -329,6 +329,21 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
+    it("<tally>: a <math> given as a category is not read again from its text", async () => {
+        // `$c` reaches the categories as its text, `xy`; read again as a
+        // math that would be `x y`, losing `splitSymbols="false"`. Text
+        // written as a category is read as a math (`xy` is `x y`).
+        await expectTexts(
+            `
+<math name="c" splitSymbols="false">xy</math>
+<p name="p1"><tally categories="$c"><math splitSymbols="false">xy</math><math>xy</math></tally></p>
+<p name="p2"><tally categories="$c">xy</tally></p>
+<p name="p3"><tally categories="xy $c"><math splitSymbols="false">xy</math><math>xy</math></tally></p>
+`,
+            { p1: "1", p2: "0", p3: "1, 1" },
+        );
+    });
+
     it("<tally>: two categories written as the same math are repeated", async () => {
         // `2x` and `2*x` are one math, so both count the same values, as
         // they do under `type="math"`; with `type="text"` they are two texts.

@@ -288,7 +288,7 @@ export class Tally extends CountingBaseListOperator {
                     // `type` as well as `values`: it is the type the author's
                     // categories were actually read as, and so the type they
                     // have to be reported back as by `.categories`.
-                    variableNames: ["values", "type"],
+                    variableNames: ["values", "type", "componentTypesOfValues"],
                 },
                 // under a `type` written on the tally, two categories
                 // written as text are the same only as text
@@ -303,6 +303,10 @@ export class Tally extends CountingBaseListOperator {
                     attr === null ? null : attr.stateValues.values;
                 const declaredType =
                     attr === null ? null : attr.stateValues.type;
+                const declaredFrom =
+                    attr === null
+                        ? null
+                        : attr.stateValues.componentTypesOfValues;
                 const typeWritten = dependencyValues.typeAttr != null;
 
                 return {
@@ -313,6 +317,7 @@ export class Tally extends CountingBaseListOperator {
                                 numeric,
                                 declaredCategories,
                                 declaredType,
+                                declaredFrom,
                                 typeWritten,
                             }),
                     },
@@ -408,7 +413,9 @@ function categoryOfType(value, type) {
  * reported while it holds and goes away once it ends (B33).
  *
  * `declaredType` is the type the declared categories were read as, and is
- * `null` exactly when `declaredCategories` is. `typeWritten` is whether the
+ * `null` exactly when `declaredCategories` is; `declaredFrom` the component
+ * type each declared category came from (`componentTypesOfValues`).
+ * `typeWritten` is whether the
  * `<tally>` has a `type` written, under which two categories written as text
  * are the same only as text (`categoriesAreEqual`).
  */
@@ -417,13 +424,21 @@ function tallyValues({
     numeric,
     declaredCategories,
     declaredType,
+    declaredFrom,
     typeWritten,
 }) {
+    // A category is reread as a math only when it was text: a `<math>`
+    // referenced on its own (`categories="$c"`) arrives as its text, which
+    // has lost its settings (`splitSymbols="false"`), and is compared by it.
     const comparableCategories =
         declaredCategories === null
             ? distinctValues(values, numeric)
-            : declaredCategories.map((raw) =>
-                  comparableCategory(raw, { readAsMath: !typeWritten }),
+            : declaredCategories.map((raw, ind) =>
+                  comparableCategory(raw, {
+                      readAsMath:
+                          !typeWritten &&
+                          (declaredFrom?.[ind] ?? "text") === "text",
+                  }),
               );
 
     const counts = comparableCategories.map(() => 0);
