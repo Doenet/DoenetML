@@ -139,4 +139,41 @@ describe("Error Tests", { tags: ["@group2"] }, function () {
             expect(P.stateValues.xs).eqls([1, 2]);
         });
     });
+
+    it("A graph shows below its board an error a composite in it produces", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+<text name="text0">before</text>
+<graph name="graph1">
+  <group><foo/><point name="P">(1,2)</point></group>
+</graph>
+<text name="text1">afterwards</text>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#text1").should("have.text", "afterwards");
+
+        // not before the graph, nor on its board, but after it
+        cy.get("#graph1-container")
+            .prevAll()
+            .should("not.contain.text", "Invalid component type");
+        cy.get("#graph1-container").should(
+            "not.contain.text",
+            "Invalid component type",
+        );
+        cy.get("#graph1-container")
+            .nextAll()
+            .should("contain.text", "Invalid component type: `<foo>`");
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const P = stateVariables[await win.resolvePath1("P")];
+            expect(P.stateValues.xs).eqls([1, 2]);
+        });
+    });
 });

@@ -165,6 +165,42 @@ describe("A child in error in a graph or a point @group4", () => {
         );
         expect(shown.every((e: any) => e.rangeMessage)).eq(true);
     });
+
+    it("keeps an error a composite in it produces, shown below the outermost graph", async () => {
+        const doenetML = `<p name="before">a</p>
+<graph name="g">
+  <group><foo/><point name="P">(1,2)</point></group>
+  <graph name="h"><repeat for="1 2" valueName="v"><bar/></repeat></graph>
+</graph>
+<p name="after">b</p>`;
+        const { core, stateOf, errors, marked } = await load(doenetML);
+        expect(marked(errors)).eqls([`<foo/>`, `<bar/>`]);
+        // not placed in the document beside the graph
+        const documentChildren = (
+            await core.returnAllStateVariables(false, true)
+        )[0].activeChildren.filter((c: any) => typeof c === "object");
+        expect(documentChildren.map((c: any) => c.componentType)).eqls([
+            "p",
+            "graph",
+            "p",
+        ]);
+        const g = await stateOf("g");
+        expect(g.activeChildren.map((c: any) => c.componentType)).eqls([
+            "_error",
+            "point",
+            "graph",
+        ]);
+        expect(xsOf(await stateOf("P"))).eqls([1, 2]);
+        // the graph renders its own below its board, and shows those the
+        // graph in it left out there too
+        expect(g.stateValues.childErrorsLeftOut.map((e: any) => e.code)).eqls([
+            "doenet-e0002",
+        ]);
+        expect(g.stateValues.errorsLeftOutBelow.map((e: any) => e.code)).eqls([
+            "doenet-e0002",
+            "doenet-e0002",
+        ]);
+    });
 });
 
 /**
