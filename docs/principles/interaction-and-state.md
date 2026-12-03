@@ -403,9 +403,9 @@ document order. No test pins the order of chained actions that hit the same targ
 `T/baseComponent/blockerOrder.test.ts` is **not** this guarantee. It tests an internal
 scheduling structure.
 
-**Proposed** (#2692, for a decision): what is chained to an action (`triggerWith`,
+**Decided** (December 2026, #2692): what is chained to an action (`triggerWith`,
 `triggerWhenObjectsClicked`) is read when the action starts, so the chained actions run after it
-even when the action removed its own trigger. **Today** they are dropped when the trigger was in
+even when the action removed its own trigger, whether its case is deleted or withheld. **Today** they are dropped when the trigger was in
 one of several cases (deleted), but run when it was in a single case (withheld): the same
 DoenetML acts differently, with no message.
 
