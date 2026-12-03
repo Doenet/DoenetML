@@ -1667,7 +1667,7 @@ async function invertMath({
 
     // Two children reading one value, as `($x, $x+1)` does, each write it:
     // the first child's write lands last and wins (D65 decision 2).
-    // `childValues` is absent when no child is written.
+    // `childValues` is absent when the math has no math children.
     for (const childInd of arrayKeysInFirstWriteOrder(
         inverse.childValues ?? {},
     )) {
