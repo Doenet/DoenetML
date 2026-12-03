@@ -1,18 +1,27 @@
 //! `<math>`: its definition and its planner.
 
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, Settle};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
 component! {
-    /// `<math>`: lowered to a numeric chain in `value` when its expression is
-    /// all numbers and numeric cells (`expr` is then NaN). Otherwise a math
-    /// cell: `expr` holds an engine handle, instantiated from the template
-    /// whenever a leaf changes (then simplified or expanded if the attribute
-    /// says so), and `value` evaluates it (NaN with free symbols).
-    tags: ["math"],
+    /// A math, and a `<coords>`, a math whose tuples are vectors.
+    tags {
+        /// `<math>`: lowered to a numeric chain in `value` when its
+        /// expression is all numbers and numeric cells (`expr` is then NaN).
+        /// Otherwise a math cell: `expr` holds an engine handle,
+        /// instantiated from the template whenever a leaf changes (then
+        /// simplified or expanded if the attribute says so), and `value`
+        /// evaluates it (NaN with free symbols).
+        "math" => MathKind::Math,
+        /// `<coords>`: a `<math>` with `createVectors` always on, the
+        /// coordinates of a point as the current core's `Coords.js` holds
+        /// them, which outlining settles as itself whatever its text
+        /// (`<coords extend="$P.coords"/>`, `<coords>(1, 2)</coords>`).
+        "coords" => MathKind::Coords => .settle(Settle::FromMathText(coords_settled)),
+    }
     flags: [copyable],
     text: Math(expr, value),
     settle: FromMathText(settled_type),
@@ -81,12 +90,19 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
     wiring_of_type(ComponentType::Math, id, post)
 }
 
-/// What a type sharing a math's definition is among them: a `<math>`, or
-/// a `<coords>`, whose tuples are always vectors.
+/// What a math's planner is handed by its tag: a `<math>`, or a
+/// `<coords>`, whose tuples are always vectors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MathKind {
+    /// A `<math>`.
+    Math,
     /// A `<coords>`: `createVectors` always on.
     Coords,
+}
+
+/// A coords is a coords whatever its text.
+fn coords_settled(_: &[Token]) -> ComponentType {
+    ComponentType::Coords
 }
 
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
@@ -180,15 +196,11 @@ fn with_entry_cells(
 
 /// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
 /// or a math cell, simplified or expanded as its attributes say.
-/// A `<coords>` (its variant, [`MathKind::Coords`]) is planned as a math
-/// whose tuples are vectors.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+/// A `<coords>` ([`MathKind::Coords`]) is planned as a math whose tuples
+/// are vectors.
+fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let coords = ty
-        .def()
-        .variant
-        .and_then(|v| v.downcast_ref::<MathKind>())
-        .is_some_and(|k| *k == MathKind::Coords);
+    let coords = kind == MathKind::Coords;
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
         ParsedMath::Expr(id) => {
@@ -201,3 +213,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     })
 }
+
+#[cfg(test)]
+#[path = "coords.spec.rs"]
+mod coords_spec;

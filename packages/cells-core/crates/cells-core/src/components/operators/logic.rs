@@ -4,18 +4,28 @@
 
 use super::{PieceKind, operands};
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::byte;
 use crate::program::{Reduction, VecOp};
 
 component! {
-    /// `<and>true $b</and>`: true when every operand is. A missing operand
-    /// (an entry past a list's end) is passed over, as in the current core,
-    /// and a request cannot change it.
-    tags: ["and"],
-    variant: Reduction::All,
+    /// A boolean connective over its operands, each tag with its own.
+    tags {
+        /// `<and>true $b</and>`: true when every operand is. A missing operand
+        /// (an entry past a list's end) is passed over, as in the current core,
+        /// and a request cannot change it.
+        "and" => Reduction::All,
+        /// `<or>`: true when some operand is.
+        "or" => Reduction::Any,
+        /// `<xor>`: true when exactly one operand is.
+        "xor" => Reduction::Xor,
+        /// `<iff>`: true when every operand is as the first is.
+        "iff" => Reduction::Iff,
+        /// `<implies>`: true when the first operand implies the second; of one
+        /// operand, its negation; of none, true; of more than two, false.
+        "implies" => Reduction::Implies,
+    }
     flags: [copyable],
     value: Boolean,
     props {
@@ -25,24 +35,13 @@ component! {
     planner: Plan(plan),
 }
 
-/// `<or>`: true when some operand is.
-pub(crate) const OR: ComponentDef = DEFINITION.variant(&["or"], &Reduction::Any);
-/// `<xor>`: true when exactly one operand is.
-pub(crate) const XOR: ComponentDef = DEFINITION.variant(&["xor"], &Reduction::Xor);
-/// `<iff>`: true when every operand is as the first is.
-pub(crate) const IFF: ComponentDef = DEFINITION.variant(&["iff"], &Reduction::Iff);
-/// `<implies>`: true when the first operand implies the second; of one
-/// operand, its negation; of none, true; of more than two, false.
-pub(crate) const IMPLIES: ComponentDef = DEFINITION.variant(&["implies"], &Reduction::Implies);
-
-/// Its `value`: its connective, the type's variant, over a hidden port per
+/// Its `value`: its connective, its tag's, over a hidden port per
 /// operand ([`operands`]); with none, what the connective gives of none.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let pieces = ctx.list_entries(Attrs::of(ctx.record()).children, f64::INFINITY)?;
     let mut wiring = ElemWiring::of(ty);
     let args = operands(ctx, &mut wiring, pieces, PieceKind::Boolean, false)?;
-    let op = *ty.variant::<Reduction>();
     let value = if args.is_empty() {
         Wire::constant(op.eval(&[]))
     } else {

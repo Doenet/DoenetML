@@ -5,21 +5,24 @@
 use super::over_math::{self, Kind};
 use super::{PieceKind, operands};
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::byte;
 use crate::program::{Reduction, VecOp};
 
 component! {
-    /// `<variance population>1 2 $a</variance>`: the variance of its
-    /// operands, a sample's unless `population` holds; with none, no value.
-    /// Over math it is the expression, the sum of the squares less the
-    /// square of the sum over their number, over that number (less one for
-    /// a sample's), when `population` is written as a literal. A request
-    /// cannot change it, as in the current core.
-    tags: ["variance"],
-    variant: Reduction::Variance,
+    /// The variance of its operands, or a measure of it, each tag with its own.
+    tags {
+        /// `<variance population>1 2 $a</variance>`: the variance of its
+        /// operands, a sample's unless `population` holds; with none, no value.
+        /// Over math it is the expression, the sum of the squares less the
+        /// square of the sum over their number, over that number (less one for
+        /// a sample's), when `population` is written as a literal. A request
+        /// cannot change it, as in the current core.
+        "variance" => Reduction::Variance,
+        /// `<standardDeviation>`: the square root of the variance.
+        "standardDeviation" => Reduction::StandardDeviation,
+    }
     flags: [copyable],
     value: Math(expr),
     props {
@@ -38,10 +41,6 @@ component! {
     children: List,
     planner: Plan(plan),
 }
-
-/// `<standardDeviation>`: the square root of the variance.
-pub(crate) const STANDARD_DEVIATION: ComponentDef =
-    DEFINITION.variant(&["standardDeviation"], &Reduction::StandardDeviation);
 
 /// The variance of operands spelled `texts` (each in parentheses), as the
 /// current core builds it: a population's when `population`, and its
@@ -68,9 +67,8 @@ fn spelled(op: Reduction, population: bool, texts: &[String]) -> String {
 /// Its `value`: over numbers, an instruction over `population` and a
 /// hidden port per operand ([`operands`]); over math, an `Evaluate` of
 /// `expr` ([`over_math`]).
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let reduction = *ty.variant::<Reduction>();
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);

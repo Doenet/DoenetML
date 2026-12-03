@@ -16,7 +16,6 @@ use crate::program::{Post, SymKind};
 pub mod answer;
 pub mod award;
 pub mod boolean;
-pub(crate) mod coords;
 pub mod curve;
 pub(crate) mod formatted;
 pub(crate) mod function_operators;
