@@ -215,7 +215,8 @@ function contextAttributeValue({ dependencyValues, usedDefault }) {
  * variable of the entry's source from (`listEntrySource`), in place of the
  * one recorded on the component. `sourceIsPropertyOf(component,
  * stateValues)`, when given, returns whether what `sourceDependency` names
- * is a property of its source, through which `fixed` can't be written.
+ * is a property of its source, through which `fixed` and `fixLocation`
+ * can't be written.
  * Without `ownAttribute`, the component has no attribute for it.
  */
 export function contextAttributeDefinition({
@@ -266,9 +267,10 @@ export function contextAttributeDefinition({
             // changes it wherever it sits.
             //
             // A reference to a property (`$m.value`, `$P.x`) has no `fixed`
-            // of its own to change, and its source's is not its to change
-            // either, so a write to its `fixed` is refused, as one through a
-            // list entry is (D65 decision 1).
+            // or `fixLocation` of its own to change, and its source's is not
+            // its to change either: a property is a value, not the
+            // component. So a write to either is refused, as one through a
+            // list entry is (D65 decision 1, #2750 item 2).
             //
             // That is a shadow of a prop, a component an `extend` made of
             // another type from a prop or a list entry (`typeChangedFrom`,
@@ -286,7 +288,6 @@ export function contextAttributeDefinition({
                 dependencyValues.source !== undefined;
             if (
                 !written &&
-                attributeName === "fixed" &&
                 ((hasSource &&
                     (component?.shadows?.propVariable !== undefined ||
                         dependencyValues.sourceIsProperty === true)) ||

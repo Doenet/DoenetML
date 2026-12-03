@@ -559,6 +559,107 @@ describe("Fixed and fixLocation of references @group4", () => {
         }
     });
 
+    // A property is a value, not the component, so a write to `fixLocation`
+    // through one is refused, as one to `fixed` is (D65 decision 1, #2750
+    // item 2). A reference to the component passes it to its source.
+    it("a write to fixLocation goes to the source of a component reference, and is refused through a property or a list entry", async () => {
+        const rows: {
+            doenetML: string;
+            names: string[];
+            afterTrue: boolean[];
+        }[] = [
+            // a component reference: to its source
+            {
+                doenetML: `<point name="P">(1,2)</point><point extend="$P" name="r" />`,
+                names: ["P", "r"],
+                afterTrue: [true, true],
+            },
+            {
+                doenetML: `<math name="m">1</math><number extend="$m" name="r" />`,
+                names: ["m", "r"],
+                afterTrue: [true, true],
+            },
+            // a property: refused
+            {
+                doenetML: `<math name="m">1</math><math extend="$m.value" name="r" />`,
+                names: ["m", "r"],
+                afterTrue: [false, false],
+            },
+            {
+                doenetML: `<point name="P">(1,2)</point><math extend="$P.x" name="r" />`,
+                names: ["P", "r"],
+                afterTrue: [false, false],
+            },
+            {
+                doenetML: `<math name="m">1</math><number extend="$m.value" name="r" />`,
+                names: ["m", "r"],
+                afterTrue: [false, false],
+            },
+            {
+                doenetML: `<point name="P">(1,2)</point><mathList extend="$P.xs" name="r" />`,
+                names: ["P", "r"],
+                afterTrue: [false, false],
+            },
+            {
+                doenetML: `<polygon name="pg" vertices="(1,2) (3,4) (5,6)" /><pointList extend="$pg.vertices" name="r" />`,
+                names: ["pg", "r"],
+                afterTrue: [false, false],
+            },
+            {
+                doenetML: `<point name="P">(1,2)</point><math extend="$P.x" name="r1" /><math extend="$r1" name="r" />`,
+                names: ["P", "r1", "r"],
+                afterTrue: [false, false, false],
+            },
+            // a list entry: refused
+            {
+                doenetML: `<pointList name="pl">(1,2) (3,4)</pointList><point extend="$pl[1]" name="r" />`,
+                names: ["pl", "r"],
+                afterTrue: [false, false],
+            },
+            {
+                doenetML: `<mathList name="ml">1 2</mathList><math extend="$ml[1]" name="r" />`,
+                names: ["ml", "r"],
+                afterTrue: [false, false],
+            },
+        ];
+        for (const { doenetML, names, afterTrue } of rows) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `${doenetML}<booleanInput name="bi" bindValueTo="$r.fixLocation" />`,
+            });
+            const fixLocation = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const values: boolean[] = [];
+                for (const name of names) {
+                    values.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.fixLocation,
+                    );
+                }
+                return values;
+            };
+            const biIdx = await resolvePathToNodeIdx("bi");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: biIdx,
+                core,
+            });
+            expect(await fixLocation(), `${doenetML}, set true`).eqls(
+                afterTrue,
+            );
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: biIdx,
+                core,
+            });
+            expect(await fixLocation(), `${doenetML}, set false`).eqls(
+                names.map(() => false),
+            );
+        }
+    });
+
     // An `extend` made of another type shares its source's `fixLocation` as
     // it does its `fixed`, so a write to it goes to the source, as one
     // through a same-type `extend` does.
