@@ -620,21 +620,29 @@ export function convertRefsToCopies({
             if (
                 wrappingComponent.doenetAttributes?.copyListViaComposite !==
                     undefined &&
-                wrappingComponent.children.some((child) =>
-                    typeof child === "string"
-                        ? child.trim() !== ""
-                        : ![
-                              "label",
-                              "shortDescription",
-                              "description",
-                              "_constraint",
-                          ].some((base) =>
-                              componentInfoObjects.isInheritedComponentType({
-                                  inheritedComponentType: child.componentType,
-                                  baseComponentType: base,
-                              }),
-                          ),
-                )
+                wrappingComponent.children.some((child) => {
+                    if (typeof child === "string") {
+                        return child.trim() !== "";
+                    }
+                    // a reference as what it names (`$lab` of a `<label>`)
+                    const type =
+                        child.componentType === "_copy"
+                            ? referencedTagAtLoad(child, allNodes)
+                            : child.componentType;
+                    return ![
+                        "label",
+                        "shortDescription",
+                        "description",
+                        "_constraint",
+                    ].some(
+                        (base) =>
+                            type !== undefined &&
+                            componentInfoObjects.isInheritedComponentType({
+                                inheritedComponentType: type,
+                                baseComponentType: base,
+                            }),
+                    );
+                })
             ) {
                 // The entries written on a `copy` of a list are its entries
                 // in place of the source's (D78 decision 2): the copy gives
@@ -658,6 +666,26 @@ export function convertRefsToCopies({
     }
 
     return { components: newComponents, nComponents };
+}
+
+/**
+ * The tag a reference `copy` written as a child names, when it names a tag
+ * written in the DoenetML, with nothing after the name (`$lab` of a
+ * `<label name="lab">`), or `undefined`.
+ */
+function referencedTagAtLoad(
+    copy: UnflattenedComponent,
+    allNodes: NormalizedNode[],
+): string | undefined {
+    if (!copy.extending) {
+        return undefined;
+    }
+    const ref = unwrapSource(copy.extending);
+    if ((ref.unresolvedPath ?? []).length > 0 || !(ref.nodeIdx >= 0)) {
+        return undefined;
+    }
+    const node: any = allNodes[ref.nodeIdx];
+    return node?.type === "element" ? node.name : undefined;
 }
 
 /**

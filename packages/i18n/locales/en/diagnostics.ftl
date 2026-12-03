@@ -1107,8 +1107,15 @@ composite-circular-dependency =
 # case-sensitive (D51), so `$P.X` names nothing and suggests `$P.x`. An array
 # entry is suggested by index (NAME-2): `$P.X1` suggests `$P.xs[1]`, and
 # `$poly.Vertex2` suggests `$poly.vertices[2]`.
+# $reason is `contentReplaced` when $name is written among the entries of the
+# list a `copy` copies, which the entries written in the copy replace (D78
+# decision 2): `$L2.h` of `<mathList copy="$L" name="L2"><math>3</math>
+# </mathList>`, where `L` holds `<math name="h">`.
 reference-no-referent = No referent found for reference: `{ $reference }`{ $hasSuggestion ->
         [true] . Did you mean `{ $suggestion }`?
+       *[other] {""}
+    }{ $reason ->
+        [contentReplaced] : `{ $name }` is among the entries of what the list copies, which the entries written in the copy replace.
        *[other] {""}
     }
 
@@ -1956,7 +1963,10 @@ type-change-property-not-one-value = { $holds ->
 # $value is the value of `$source` now. $valueCheck says what it would have
 # to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
 # (`measure`), not a tuple, vector, list, matrix, interval or set, for an
-# angle made from a math or a text (D78 decision 3); or a number, for a
+# angle made from a math or a text (D78 decision 3), or (`measureFromText`)
+# for an angle made from a text that can't be read as math at all, such as
+# LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
+# `<text>` that stays in English; or a number, for a
 # number made from a text. `numberInContent` is for a `<number>` whose
 # content holds a text that isn't a number (`<number>$t</number>`, REF-5):
 # $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
@@ -1977,6 +1987,7 @@ type-change-value-not-convertible =
         [arrayInContent] This `<{ $componentType }>` reads { $value }, an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
+        [measureFromText] A `<{ $componentType }>` can't be made from `{ $source }` while its text, “{ $value }”, can't be read as math, so it is missing until it can. If the text is LaTeX, write `isLatex` on it.
         [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.
        *[number] A `<{ $componentType }>` can't be made from `{ $source }` while its value, “{ $value }”, isn't a number, so it is missing until it is.
     }

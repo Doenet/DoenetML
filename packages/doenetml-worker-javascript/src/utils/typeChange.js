@@ -524,8 +524,11 @@ export function valueAllowsTypeChange(
         return Array.isArray(tree) && vectorOperators.includes(tree[0]);
     }
     if (valueCheck === "measure") {
+        // a text that can't be read as math (LaTeX without `isLatex`) makes
+        // a blank math, which is no measure (`textReadsAsBlank`)
         return !(
-            Array.isArray(tree) && NON_MEASURE_OPERATORS.includes(tree[0])
+            (Array.isArray(tree) && NON_MEASURE_OPERATORS.includes(tree[0])) ||
+            (typeof value === "string" && tree === "＿")
         );
     }
     if (valueCheck === "number") {
@@ -548,6 +551,19 @@ export function valueAllowsTypeChange(
         );
     }
     return true;
+}
+
+/**
+ * Whether `value`, the value of a text, reads as math (`textToMath`, in its
+ * notation, `isLatex`) only as a blank: `\frac{\pi}{2}` without `isLatex`,
+ * which `<math extend="$t"/>` makes a blank, as an angle made from it is
+ * (D78 decision 3), missing with an info that says why (VAL-5).
+ */
+export function textReadsAsBlank(value, { isLatex = false } = {}) {
+    return (
+        typeof value === "string" &&
+        textToMath({ value, isLatex: Boolean(isLatex) }).tree === "＿"
+    );
 }
 
 /**

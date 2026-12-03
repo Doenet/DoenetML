@@ -485,16 +485,27 @@ export function checkBooleanNumberMixAtLoad({
         // one tag, read as `summaryOf` reads a boolean–number mix there
         // (#2677 item 1). What may show several (`$r` of a repeat, `$s` of
         // a select of two picks) is not: the property the message suggests
-        // (`$r.slope`) doesn't reach into its items (`doenet-w0200`).
-        if (!isComposite(child)) {
+        // (`$r.slope`) doesn't reach into its items (`doenet-w0200`). A
+        // composite written in place (`<number><conditionalContent>…<line/>
+        // …</conditionalContent></number>`) is read the same way (#2707
+        // item 5), but for a `<label>` it shows, which is written as a tag
+        // there, and so read as a `<label>` written in the value tag is.
+        const writtenInPlace =
+            child.componentType !== "_copy" &&
+            componentInfoObjects.isCompositeComponent({
+                componentType: child.componentType,
+                includeNonStandard: true,
+            });
+        if (!writtenInPlace && !isComposite(child)) {
             return undefined;
         }
-        const indexed = indexedComposite(child);
+        const indexed = writtenInPlace ? undefined : indexedComposite(child);
         const shown = summaryOf(indexed ?? child);
         if (
             shown === undefined ||
             shown === "none" ||
             !allClasses[shown.tag] ||
+            (writtenInPlace && inherits(shown.tag, "label")) ||
             !standsInAsValueOnly(shown.tag, componentInfoObjects) ||
             !(indexed ? eachPartShowsAtMostOne(indexed) : showsAtMostOne(child))
         ) {
