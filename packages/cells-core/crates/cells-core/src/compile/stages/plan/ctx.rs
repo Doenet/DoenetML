@@ -477,6 +477,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.element_rows(self.t, self.e, pieces, n);
     }
 
+    /// The rows of a list of components: the element children `refs`
+    /// name, the components themselves (D46 part 2).
+    pub(crate) fn component_rows(&mut self, refs: &[RefId]) {
+        self.p.component_rows(self.t, self.e, refs);
+    }
+
     /// An entry of a list read as math: a piece of text as written
     /// (`1+1`, `pi`, `x`), none when it is no math; a reference alone, its
     /// one cell or the expression that cell stands for.

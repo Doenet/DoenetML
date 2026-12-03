@@ -253,6 +253,23 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].entry_elems = rows;
     }
 
+    /// The rows of a list of components `e` of template `t` (a `<sort>` or
+    /// `<shuffle>` of them, D46 part 2): entry `k` is the element child
+    /// reference `refs[k]` names, whatever its type, so the build makes
+    /// the components themselves its children.
+    pub(super) fn component_rows(&mut self, t: TemplateId, e: ElemId, refs: &[RefId]) {
+        let children = self.rd.elem_children(t, e);
+        let rows = refs
+            .iter()
+            .enumerate()
+            .filter_map(|(k, &q)| match &self.ar.refs[q.index()].steps[..] {
+                [Step::Elem(x)] if children.contains(x) => Some((k as u32, *x)),
+                _ => None,
+            })
+            .collect();
+        self.tables[t.index()].plans[e.index()].entry_elems = rows;
+    }
+
     /// The points `pieces`, the children of point list `e` of template
     /// `t`, contribute (ADR 0041, decision 9): a piece of text or math
     /// text is a pair (`(1,2)`, `($a, 2)`); a reference or an element

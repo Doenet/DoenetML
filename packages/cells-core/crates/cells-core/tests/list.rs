@@ -355,3 +355,32 @@ fn a_whole_write_past_max_number_snaps_back() {
     type_into(&mut doc, "mi", "1, 2, 3, 4");
     assert_eq!(text(&doc, "p"), "1, 2, 3");
 }
+
+/// A `<sort>` or `<shuffle>` of components (D46 part 2) holds them
+/// themselves, in its order (`componentOrder`): a sort by `sortByProp`,
+/// which it must name, a shuffle drawn at load; `$s[k]` is the component
+/// it shows `k`-th, and `numItems` how many.
+#[test]
+fn a_sort_or_shuffle_of_components_orders_them() {
+    let doc = load(
+        r#"<graph><sort name="s" sortByProp="slope">
+             <line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
+           </sort></graph>
+           <number name="first">$s[1].slope</number><number name="second">$s[2].slope</number>
+           <number name="n">$s.numItems</number>
+           <shuffle name="sh"><p>a</p><p>b</p><p>c</p></shuffle>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "first", "value"), 1.0);
+    assert_eq!(v(&doc, "second", "value"), 3.0);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    // The shuffle shows each paragraph once, in the order it drew.
+    let mut shown: Vec<char> = text(&doc, "sh").chars().collect();
+    assert_eq!(shown.len(), 3);
+    shown.sort();
+    assert_eq!(shown, ['a', 'b', 'c']);
+    assert!(
+        codes(r#"<sort name="s"><p>a</p><p>b</p></sort>"#)
+            .contains(&"cells-unsupported".to_string())
+    );
+}

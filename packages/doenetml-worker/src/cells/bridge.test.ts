@@ -2570,3 +2570,19 @@ describe("images and videos", () => {
         });
     });
 });
+
+describe("a sort or shuffle of components (D46 part 2)", () => {
+    it("draws its components in its order", async () => {
+        const bridge = await load(`<graph name="g"><sort sortByProp="slope">
+<line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
+</sort></graph>`);
+        const root = bridge.flatDast();
+        const [g] = byName(root, "graph") as any[];
+        // The lines in the order they are written, the steep one first.
+        const [steep, flat] = byName(root, "line") as any[];
+        const drawn = (g.children as any[])
+            .filter((c) => typeof c !== "string")
+            .map((c) => c.id);
+        expect(drawn).toEqual([flat.data.id, steep.data.id]);
+    });
+});
