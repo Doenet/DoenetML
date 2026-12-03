@@ -720,7 +720,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
         | SymKind::Letters
-        | SymKind::LetterNumber => {
+        | SymKind::LetterNumber
+        | SymKind::LettersLowercase => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -951,9 +952,11 @@ fn run_text(
         SymKind::Letters => {
             let (n, lowercase) = (v(0), v(1) == 1.0);
             out[0] = match texts {
-                Some(t) if n >= 1.0 && n.fract() == 0.0 && n < 1e15 => {
-                    t.intern(&texts::letters(n as u64, lowercase))
-                }
+                // A lookup: the compile interned every string the entry
+                // may be (ADR 0074, ADR 0102), so it makes none.
+                Some(t) if n >= 1.0 && n.fract() == 0.0 && n < 1e15 => t
+                    .find(&texts::letters(n as u64, lowercase))
+                    .unwrap_or(MISSING),
                 _ => MISSING,
             };
         }
@@ -976,6 +979,14 @@ fn run_text(
         SymKind::LetterNumber => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
             out[0] = texts::letters_number(text).unwrap_or(f64::NAN);
+        }
+        SymKind::LettersLowercase => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            out[0] = if text.chars().all(|c| c.is_ascii_uppercase()) {
+                0.0
+            } else {
+                1.0
+            };
         }
         _ => unreachable!("not a text operation"),
     }

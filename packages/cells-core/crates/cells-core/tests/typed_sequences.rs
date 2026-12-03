@@ -58,6 +58,30 @@ fn a_sequence_of_letters_whose_excludes_follow_a_text_is_structural() {
 }
 
 #[test]
+fn a_sequence_of_letters_whose_parameters_follow_a_value_counts_in_the_tick() {
+    // ADR 0102 (amending ADR 0074 decision 5): letters to `zz` are
+    // interned when compiled, the count follows the value, and an entry
+    // past `zz` is missing.
+    let mut doc = load(
+        r#"<numberInput name="n" value="3"><label>n</label></numberInput>
+           <textInput name="f" prefill="X"><label>f</label></textInput>
+           <p name="p"><sequence type="letters" from="b" length="$n"/></p>
+           <p name="q"><sequence type="letters" from="$f" length="$n"/></p>
+           <p name="r"><sequence type="letters" from="zy" length="$n"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "b, c, d");
+    assert_eq!(text(&doc, "q"), "X, Y, Z");
+    assert_eq!(text(&doc, "r"), "zy, zz, \u{ff3f}");
+    common::set(&mut doc, "n", "value", 5.0);
+    assert_eq!(text(&doc, "p"), "b, c, d, e, f");
+    let g = doc.intern("g");
+    common::set(&mut doc, "f", "value", g);
+    assert_eq!(text(&doc, "q"), "g, h, i, j, k");
+    assert_eq!(reference::check(&doc), None);
+}
+
+#[test]
 fn a_sequence_of_math_steps_symbolically() {
     let doc = load(
         r#"<sequence name="s" type="math" from="3x" to="3y" length="4"/>

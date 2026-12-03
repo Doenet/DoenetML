@@ -314,14 +314,21 @@ pub enum SymKind {
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
     /// 0074). The compile interns every string its planner lets it meet,
-    /// so it finds the id and makes none. Missing for anything but a whole
-    /// number from 1.
+    /// so it finds the id and makes none; missing for anything but a whole
+    /// number from 1, and for one whose letters were not interned (past
+    /// the bound of a sequence whose parameters follow a value, ADR 0102).
     Letters,
     /// The number of the letters input 0's text is (`a` 1, `aa` 27, in
     /// either case, as the current core's `lettersToNumber`), else NaN: a
     /// sequence of letters' exclude that is a reference (ADR 0074). Reads
     /// the strings and makes none.
     LetterNumber,
+    /// 1 unless the text of input 0 is all upper-case letters (the empty
+    /// text counts as such), else 0: whether a sequence of letters whose
+    /// `from` (else `to`) follows a value shows lower case, as the current
+    /// core's `lowercase` reads it (ADR 0102). Reads the strings and makes
+    /// none.
+    LettersLowercase,
     // A function evaluated at its inputs (ADR 0081).
     /// The function whose expression is input 7 and whose variables input
     /// 8 holds (a symbol, or a tuple of them) at the `k` inputs from 9 on
@@ -788,6 +795,7 @@ impl SymKind {
                 | SymKind::TextAsMath
                 | SymKind::Letters
                 | SymKind::LetterNumber
+                | SymKind::LettersLowercase
         )
     }
 
@@ -1011,6 +1019,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
+            OpSpec::Sym(SymKind::LettersLowercase) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
@@ -1257,6 +1266,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
+            OpSpec::Sym(SymKind::LettersLowercase),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -1389,12 +1399,13 @@ mod arity {
                     SymKind::ListAtMost { .. } => 59,
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
+                    SymKind::LettersLowercase => 63,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 91;
+    const N_TAGS: usize = 92;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
