@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
+import { updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -360,6 +361,29 @@ describe("A drag that writes one value twice @group3", async () => {
             args: { center: [3, 10] },
             x: -0.5,
         },
+        // coordinates given as one math, whose children each write the
+        // value (`Math.js`)
+        {
+            name: "a point whose coordinates are one math",
+            component: `<point name="c" coords="($x, $x+1)"/>`,
+            actionName: "movePoint",
+            args: { x: 3, y: 10 },
+            x: 3,
+        },
+        {
+            name: "a point whose child is a math",
+            component: `<point name="c"><math>($x, $x+1)</math></point>`,
+            actionName: "movePoint",
+            args: { x: 3, y: 10 },
+            x: 3,
+        },
+        {
+            name: "a vector whose displacement is one math",
+            component: `<vector name="c" displacement="($x, $x+1)"/>`,
+            actionName: "moveVector",
+            args: { headcoords: [3, 10] },
+            x: 3,
+        },
         // already the first coordinate's, as for a point
         {
             name: "a line's point",
@@ -376,6 +400,27 @@ describe("A drag that writes one value twice @group3", async () => {
             x: 3,
         },
     ];
+
+    it("the first write wins through a math whose children read one value", async () => {
+        // not a drag: a math input bound to the math, given (3, 10)
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<math name="x">1</math><math name="m">($x, $x+1)</math><mathInput name="mi" bindValueTo="$m"/>`,
+        });
+        await updateMathInputValue({
+            latex: "(3,10)",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
+                .tree,
+        ).eq(3);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
+                .tree,
+        ).eqls(["tuple", 3, ["+", 3, 1]]);
+    });
 
     for (const { name, component, actionName, args, x } of components) {
         it(`the first coordinate's write wins: ${name}`, async () => {

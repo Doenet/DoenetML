@@ -195,7 +195,12 @@ the first coordinate of the first point written wins, whether that point is a
 vertex of a `<polygon>{:dn}` or `<polyline>{:dn}`, an endpoint of a
 `<lineSegment>{:dn}`, the tail (then the head) of a `<vector>{:dn}`, a point
 a `<curve>{:dn}` or `<circle>{:dn}` passes through, a corner of a
-`<rectangle>{:dn}`, or a point a `<repeat>{:dn}` makes.
+`<rectangle>{:dn}`, or a point a `<repeat>{:dn}` makes. It holds however the
+coordinates are written: as text, as one `<math>{:dn}` such as
+`<point coords="($x, $x+1)"/>{:dn}`, or as separate `x` and `y`. A
+`<math>{:dn}` that reads `x` twice, as `<math>($x, $x+1)</math>{:dn}` does,
+keeps its first write too, also when it is changed through an input bound to
+it.
 
 A whole object dragged whose points read one value in different ways, as a
 `<lineSegment endpoints="($x, 1) (2$x, 3)"/>{:dn}` does, can't move rigidly. The

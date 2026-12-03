@@ -30,10 +30,6 @@ import {
     convertValueToMathExpression,
     returnSelectedStyleStateVariableDefinition,
 } from "@doenet/utils";
-import {
-    arrayKeysInFirstWriteOrder,
-    inFirstWriteOrder,
-} from "../utils/firstWriteOrder";
 
 /**
  * The coordinates an entry has an array of its own for (`x1` to `x3`), each
@@ -472,11 +468,9 @@ function coordinateArrayDefinition({ n, arrayName }) {
                 globalDependencyValues.templateAnalysis.nodes[0]?.codes[n - 1]
                     ?.node;
             const instructions = [];
-            // the first entry's writes land last (D65 decision 2)
-            for (const arrayKey of arrayKeysInFirstWriteOrder(
+            for (const [arrayKey, desired] of Object.entries(
                 desiredStateVariableValues[name],
             )) {
-                const desired = desiredStateVariableValues[name][arrayKey];
                 const dependencyValues = dependencyValuesByKey[arrayKey];
                 if (!dependencyValues || coordinateNode === undefined) {
                     continue;
@@ -564,7 +558,7 @@ function writeThroughTemplate({
             desiredValue: { ...texts, ...inverse.texts },
         });
     }
-    for (const { code, desiredValue } of inFirstWriteOrder(inverse.writes)) {
+    for (const { code, desiredValue } of inverse.writes) {
         instructions.push(
             code.entry !== undefined
                 ? {

@@ -44,10 +44,6 @@ import { buildParsedExpression, logicTreeMissing } from "./booleanLogic";
 import { convertValueToType } from "./selectableType";
 import { booleanValueFromCodes } from "./valueFunctions/boolean";
 import { normalizeArrayStateVariableDefaults } from "../core/StateVariableInitializer";
-import {
-    arrayKeysInFirstWriteOrder,
-    inFirstWriteOrder,
-} from "./firstWriteOrder";
 
 /** The names of the state variables of slot `k` of the attribute `name`. */
 function slotNames(name, k) {
@@ -568,10 +564,7 @@ function addCoordinateDefinitions(definitions, name) {
             // the text of the nodes this write changes
             const newTexts = {};
             const instructions = [];
-            // the first entry's writes, and the first of each, land last
-            for (const arrayKey of arrayKeysInFirstWriteOrder(
-                desiredStateVariableValues[arrayName],
-            )) {
+            for (const arrayKey in desiredStateVariableValues[arrayName]) {
                 const dependencyValues = dependencyValuesByKey[arrayKey];
                 const canBeModified = {};
                 for (const c of analysis.nodes[
@@ -601,9 +594,7 @@ function addCoordinateDefinitions(definitions, name) {
                     writes = { ...writes, ...inverse.texts };
                     Object.assign(newTexts, inverse.texts);
                 }
-                for (const { code, desiredValue } of inFirstWriteOrder(
-                    inverse.writes,
-                )) {
+                for (const { code, desiredValue } of inverse.writes) {
                     instructions.push({
                         setDependency:
                             dependencyNamesByKey[arrayKey][
@@ -693,7 +684,7 @@ function addMathDefinitions(definitions, name) {
             if (!inverse.success) {
                 return { success: false };
             }
-            const instructions = inFirstWriteOrder(inverse.writes).map(
+            const instructions = inverse.writes.map(
                 ({ code, desiredValue }) => ({
                     setDependency: `slot${code.constant}`,
                     desiredValue,
