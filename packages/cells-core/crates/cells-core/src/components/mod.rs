@@ -1531,7 +1531,9 @@ mod tests {
         // warning with the values of its message's blanks.
         // ADR 0097 added `check_work_ancestor`, the prop of the nearest
         // container a section-wide check work may be under.
-        const PLAN_CTX_METHODS: usize = 57;
+        // The list plan (step 4) added `component_rows`, a sort's or a
+        // shuffle's components as its rows (D46 part 2).
+        const PLAN_CTX_METHODS: usize = 58;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

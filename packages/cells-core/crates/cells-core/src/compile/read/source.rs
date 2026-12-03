@@ -157,6 +157,39 @@ impl SourceReader<'_> {
         out
     }
 
+    /// Whether element `e` of template `t` orders components (a `<sort>`
+    /// or `<shuffle>` of them, D46 part 2): its children are elements
+    /// alone, each an object or content, and its type names a
+    /// `componentOrder`, which it returns.
+    pub(in crate::compile) fn orders_components(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<PropSel> {
+        use crate::components::types::TypeKind;
+        let el = self.outlined(t).elems[e.index()].clone();
+        let order = el.component_type.resolve_prop("componentOrder")?;
+        let d = self.dast;
+        let written_text = el.node != NodeId::NONE
+            && d.children(el.node).iter().any(|&n| match d.kind(n) {
+                NodeKind::Text => !d.str(n).trim().is_empty(),
+                NodeKind::Macro => true,
+                _ => false,
+            });
+        let kids = self.elem_children(t, e);
+        let all = !kids.is_empty()
+            && kids.iter().all(|&k| {
+                let ty = self.outlined(t).elems[k.index()].component_type;
+                ty.response().is_none()
+                    && ty.list_entry().is_none()
+                    && ty.resolve_prop("displacement").is_none()
+                    && ty
+                        .typing()
+                        .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
+            });
+        (all && !written_text).then_some(order)
+    }
+
     /// The type of the items of list of components `e` of template `t`,
     /// one type for all (D46 part 2): its first element item's.
     pub(in crate::compile) fn item_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {

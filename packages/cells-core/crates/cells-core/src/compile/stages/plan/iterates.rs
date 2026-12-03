@@ -234,6 +234,9 @@ impl<'a> Planning<'a> {
             Some(p) if p.is("allIteratesWithInitial") => 0,
             Some(p) if p.is("iterates") => 1,
             _ => {
+                if let Some(planned) = self.plan_repeat_for_group(t, e, fp) {
+                    return planned;
+                }
                 return self
                     .plan_repeat_for_sequence(t, e, sub, fp)
                     .ok_or_else(unsupported);
@@ -253,7 +256,7 @@ impl<'a> Planning<'a> {
         }
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count: Source::reference(fp),
-            hide: self.repeat_hide(el),
+            hide: self.repeat_hide(t, e),
         }
         .into_vec();
         let has_item = body
@@ -287,25 +290,38 @@ impl<'a> Planning<'a> {
     }
 
     /// A `<repeat>`'s `hide`, 1 when it hides it and what it holds: a
-    /// literal one (bare, `true` or `false`), else 0. One that is no
-    /// literal is not read, so it is refused (ADR 0021).
-    pub(super) fn repeat_hide(&self, el: NodeId) -> Source {
+    /// literal one (bare, `true` or `false`), one reference a tick may
+    /// change (`hide="$h"`), else 0. Any other is not read, so it is
+    /// refused (ADR 0021).
+    pub(super) fn repeat_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
+        let Elem {
+            node: el,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
         let d = self.rd.dast;
-        let literal = d.attr_peek(el, "hide").and_then(|a| {
-            let text = self.rd.attr_text(a)?;
-            match text.trim().to_ascii_lowercase().as_str() {
-                "" | "true" => Some(1.0),
-                "false" => Some(0.0),
-                _ => None,
-            }
-        });
-        match literal {
-            Some(v) => {
-                d.attr(el, "hide");
-                Source::constant(v)
-            }
-            None => Source::constant(0.0),
+        let Some(a) = d.attr_peek(el, "hide") else {
+            return Source::constant(0.0);
+        };
+        let literal =
+            self.rd
+                .attr_text(a)
+                .and_then(|text| match text.trim().to_ascii_lowercase().as_str() {
+                    "" | "true" => Some(1.0),
+                    "false" => Some(0.0),
+                    _ => None,
+                });
+        if let Some(v) = literal {
+            d.attr(el, "hide");
+            return Source::constant(v);
         }
+        if let Some(m) = self.rd.single_macro(a)
+            && let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m)
+        {
+            d.attr(el, "hide");
+            return Source::reference(p);
+        }
+        Source::constant(0.0)
     }
 
     /// A reference to the cell of the index outlining made beside a
@@ -391,7 +407,7 @@ impl<'a> Planning<'a> {
                         .collect::<Vec<_>>(),
                 )
             });
-            let hide = self.repeat_hide(self.rd.own_row(t, e).node);
+            let hide = self.repeat_hide(t, e);
             self.tables[t.index()].plans[e.index()].props =
                 prop::repeat_for::Props { count, hide }.into_vec();
             if let Some(props) = props {
@@ -500,7 +516,7 @@ impl<'a> Planning<'a> {
             });
             (Source::constant(n as f64), props)
         };
-        let hide = self.repeat_hide(self.rd.own_row(t, e).node);
+        let hide = self.repeat_hide(t, e);
         self.tables[t.index()].plans[e.index()].props =
             prop::repeat_for::Props { count, hide }.into_vec();
         if let Some(props) = props {

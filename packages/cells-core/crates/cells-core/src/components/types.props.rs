@@ -667,7 +667,11 @@ impl ComponentType {
             ],
             SelectFromSequence => &[("value", ByElement)],
             // The order its items are shown in (ADR 0053).
-            Sort | Shuffle => &[("componentOrder", ListOf(Integer))],
+            Sort | Shuffle => &[
+                ("componentOrder", ListOf(Integer)),
+                ("numItems", Is(Integer)),
+                ("inOrderOfComponents", Is(Boolean)),
+            ],
             Intersection => &[],
             Sequence | NumberList | TextList | BooleanList | MathList | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences

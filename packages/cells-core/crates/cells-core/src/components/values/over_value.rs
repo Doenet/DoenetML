@@ -51,6 +51,9 @@ macro_rules! over_value {
                 presentation { asList }
                 attributes {
                     extend: Ref,
+                    // At most this many items: more are not shown, and a
+                    // write of more snaps back (D85 item 8).
+                    maxNumber: Literal(f64::INFINITY),
                 }
                 children: List,
                 planner: Plan(plan),
@@ -60,8 +63,10 @@ macro_rules! over_value {
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
                 let at = Props::PORTS;
-                let (expr, count) = plan_over(ctx, attrs.extend, &attrs.children, at.expr)?;
                 let mut wiring = ElemWiring::of(ctx.component_type());
+                let max = attrs.maxNumber?;
+                let (expr, count) =
+                    plan_over(ctx, &mut wiring, attrs.extend, &attrs.children, at.expr, max)?;
                 wiring.set_planned(Planned {
                     expr,
                     numComponents: count,
@@ -99,10 +104,26 @@ over_value! {
 /// (`SymKind::ListCount`). `value` is the port the value goes in.
 fn plan_over(
     ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
     extend: Option<RefId>,
     children: &[ListPiece],
     value: Port,
+    max: f64,
 ) -> Result<(Wire, Wire)> {
+    // The value read through `maxNumber` (D85 item 8): at most that many
+    // items shown, and a write of more dropped.
+    let max = if max.is_finite() && max >= 0.0 {
+        max.min(f64::from(u32::MAX - 1)) as u32
+    } else {
+        u32::MAX
+    };
+    let mut capped = |source: Source| -> Wire {
+        if max == u32::MAX {
+            return source.into();
+        }
+        let base = wiring.hidden(source);
+        Wire::computed(OpSpec::Sym(SymKind::ListAtMost { max }), vec![base])
+    };
     let p = match (extend, children) {
         (Some(p), []) => p,
         (None, [ListPiece::Reference(p)]) => *p,
@@ -129,7 +150,7 @@ fn plan_over(
                 )
             };
             return Ok((
-                Source::Leaf(Leaf::GivenMath(tree)).into(),
+                capped(Source::Leaf(Leaf::GivenMath(tree))),
                 Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
             ));
         }
@@ -143,7 +164,7 @@ fn plan_over(
         .entry_math(&ListEntry::Ref(p))
         .expect("a reference is math");
     Ok((
-        Source::sym_expr(id, Post::None).into(),
+        capped(Source::sym_expr(id, Post::None)),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
     ))
 }

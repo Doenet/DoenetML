@@ -54,6 +54,10 @@ component! {
     props {
         numComponents: list_len { rendered },
         asList: by_planner { rendered },
+        // Of components (D46 part 2): how many, and 1 where its children
+        // are its operands themselves, drawn in `componentOrder`.
+        numItems: by_planner { rendered },
+        inOrderOfComponents: by_planner { rendered },
     }
     list {
         names: [values],
@@ -136,10 +140,108 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         children: attrs.children,
     };
     let drawn = *ctx.component_type().variant::<Order>() == Order::Drawn;
+    // Its operands components, objects or content, with no value (D46
+    // part 2): they themselves, drawn in its order.
+    if let Some(refs) = component_operands(ctx, &how.children)? {
+        let n = refs.len();
+        let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
+        wiring.set_planned(Planned {
+            asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
+            numItems: Wire::constant(n as f64),
+            inOrderOfComponents: Wire::constant(1.0),
+        });
+        return Ok(wiring);
+    }
     let mut wiring = wire_order(ctx, how, if drawn { Out::Shuffled } else { Out::Sorted })?;
     wiring.set_planned(Planned {
         asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
+        numItems: Source::own(Props::PORTS.numComponents).into(),
+        inOrderOfComponents: Wire::constant(0.0),
     });
+    Ok(wiring)
+}
+
+/// The operands of a `<sort>` or `<shuffle>` whose children are all
+/// components, objects or content, each an element written in it (D46
+/// part 2): a reference to each; none where any child is text or a value.
+fn component_operands(
+    ctx: &mut PlanCtx<'_, '_>,
+    children: &[ListPiece],
+) -> Result<Option<Vec<RefId>>> {
+    use crate::components::types::TypeKind;
+    let mut refs = Vec::with_capacity(children.len());
+    for piece in children {
+        let ListPiece::Element(p) = piece else {
+            return Ok(None);
+        };
+        let ty = ctx.reference_type(*p)?;
+        let component = ty.is_some_and(|ty| {
+            ty.response().is_none()
+                && ty
+                    .typing()
+                    .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
+                && ty.resolve_prop("displacement").is_none()
+                && ty.list_entry().is_none()
+        });
+        if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
+            return Ok(None);
+        }
+        refs.push(*p);
+    }
+    Ok((!refs.is_empty()).then_some(refs))
+}
+
+/// A `<sort>` or `<shuffle>` of components (D46 part 2): no entries of
+/// its own, its order over the components, `componentOrder`, in which
+/// they are drawn. A shuffle's is drawn at load; a sort's compares each
+/// component's `sortByProp`, which it must name (an object has no one
+/// value to compare).
+fn wire_components(
+    ctx: &mut PlanCtx<'_, '_>,
+    how: &How,
+    drawn: bool,
+    refs: &[RefId],
+) -> Result<ElemWiring> {
+    let ty = ctx.component_type();
+    let mut wiring = ElemWiring::with_list(ty, refs.len());
+    let by_prop = how
+        .sortByProp
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let keys: Vec<Port> = match (drawn, by_prop) {
+        (true, _) => refs
+            .iter()
+            .map(|_| wiring.hidden(Source::constant(NO_VALUE)))
+            .collect(),
+        (false, Some(name)) => refs
+            .iter()
+            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), name))
+            .collect(),
+        (false, None) => {
+            return Err(Error::Unsupported(format!(
+                "a <{}> of components without `sortByProp`: name the prop to sort them by",
+                ty.tag()
+            )));
+        }
+    };
+    if refs.len() > crate::limits::MAX_VEC_IN - 1 {
+        return Err(Error::Unsupported(format!(
+            "<{}> of more than {} operands",
+            ty.tag(),
+            crate::limits::MAX_VEC_IN - 1
+        )));
+    }
+    let order = order_ports(&mut wiring, drawn, &keys);
+    // Its entries are the positions shown, as a `<sortIndices>`'s, which
+    // no request changes; its rows are the components themselves, which
+    // it draws in that order.
+    wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
+    ctx.component_rows(refs);
+    wiring.set_sequence(
+        "componentOrder",
+        order.iter().map(|&o| Wire::own(o)).collect(),
+    );
     Ok(wiring)
 }
 

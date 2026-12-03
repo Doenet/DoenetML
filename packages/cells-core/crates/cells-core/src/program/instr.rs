@@ -272,6 +272,14 @@ pub enum SymKind {
     /// How many entries the value input 0 holds, read as a list's: a
     /// list's items, else 1; 0 for the missing value.
     ListCount,
+    /// The value input 0 holds, read as a list's, its first `max` items
+    /// where it has more: a list with `maxNumber` over a value (D85 item
+    /// 8). Its inverse writes a value of at most `max` entries to input 0,
+    /// and drops one of more, so the edit snaps back.
+    ListAtMost {
+        /// How many items it keeps; `u32::MAX` for no limit.
+        max: u32,
+    },
     // A text answer (ADR 0067).
     /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
     /// current core compares an answer's texts, else 0: each trimmed and
@@ -722,7 +730,7 @@ impl SymKind {
                 part: crate::sym::SubsetPart::Value,
                 ..
             } => 1,
-            SymKind::Entry | SymKind::ListItem => 1,
+            SymKind::Entry | SymKind::ListItem | SymKind::ListAtMost { .. } => 1,
             SymKind::MatrixSize {
                 remembers: true, ..
             } => 0b11,
@@ -823,6 +831,7 @@ impl SymKind {
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::ListItem
+                | SymKind::ListAtMost { .. }
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
@@ -950,7 +959,11 @@ impl OpSpec {
                 | SymKind::SampleTape { .. },
             ) => usize::MAX,
             OpSpec::Sym(
-                SymKind::Evaluate | SymKind::Derivative | SymKind::Count | SymKind::ListCount,
+                SymKind::Evaluate
+                | SymKind::Derivative
+                | SymKind::Count
+                | SymKind::ListCount
+                | SymKind::ListAtMost { .. },
             ) => 1,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
             OpSpec::Sym(
@@ -1356,6 +1369,7 @@ mod arity {
                     SymKind::TextAsNumber => 56,
                     SymKind::TextAsMath => 57,
                     SymKind::ListOf { .. } => 58,
+                    SymKind::ListAtMost { .. } => 59,
                 }
             }
             _ => return None,

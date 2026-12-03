@@ -320,3 +320,67 @@ fn a_list_of_its_own_pieces_takes_any_count_and_a_list_input_writes_whole() {
     type_into(&mut doc, "mo", "a, b");
     assert_eq!(text(&doc, "one"), "y");
 }
+
+/// A list of its own pieces with `maxNumber`, set as a whole, takes any
+/// count up to it, and a value of more snaps back with `doenet-w0223`
+/// (D85 item 8); written with more pieces, it shows `maxNumber` of them.
+#[test]
+fn a_whole_write_past_max_number_snaps_back() {
+    let mut doc = load(
+        r#"<p name="p"><list name="l" type="number" maxNumber="3">1 2 3 4</list></p>
+           <number name="n">$l.numItems</number>
+           <updateValue name="two" target="$l" newValue="5 6"/>
+           <updateValue name="four" target="$l" newValue="7 8 9 10"/>
+           <mathInput name="mi" list bindValueTo="$l"/>"#,
+    )
+    .unwrap();
+    let press = |doc: &mut cells_core::Document, n: &str| {
+        let u = doc.resolve_path(n).unwrap();
+        doc.trigger(u)
+    };
+    assert_eq!(
+        (text(&doc, "p"), v(&doc, "n", "value")),
+        ("1, 2, 3".into(), 3.0)
+    );
+    press(&mut doc, "two");
+    assert_eq!(
+        (text(&doc, "p"), v(&doc, "n", "value")),
+        ("5, 6".into(), 2.0)
+    );
+    let out = press(&mut doc, "four");
+    assert!(out.warnings.iter().any(|w| w.code == "doenet-w0223"));
+    assert_eq!(text(&doc, "p"), "5, 6");
+    type_into(&mut doc, "mi", "1, 2, 3");
+    assert_eq!(text(&doc, "p"), "1, 2, 3");
+    type_into(&mut doc, "mi", "1, 2, 3, 4");
+    assert_eq!(text(&doc, "p"), "1, 2, 3");
+}
+
+/// A `<sort>` or `<shuffle>` of components (D46 part 2) holds them
+/// themselves, in its order (`componentOrder`): a sort by `sortByProp`,
+/// which it must name, a shuffle drawn at load; `$s[k]` is the component
+/// it shows `k`-th, and `numItems` how many.
+#[test]
+fn a_sort_or_shuffle_of_components_orders_them() {
+    let doc = load(
+        r#"<graph><sort name="s" sortByProp="slope">
+             <line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
+           </sort></graph>
+           <number name="first">$s[1].slope</number><number name="second">$s[2].slope</number>
+           <number name="n">$s.numItems</number>
+           <shuffle name="sh"><p>a</p><p>b</p><p>c</p></shuffle>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "first", "value"), 1.0);
+    assert_eq!(v(&doc, "second", "value"), 3.0);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    // The shuffle shows each paragraph once, in the order it drew.
+    let mut shown: Vec<char> = text(&doc, "sh").chars().collect();
+    assert_eq!(shown.len(), 3);
+    shown.sort();
+    assert_eq!(shown, ['a', 'b', 'c']);
+    assert!(
+        codes(r#"<sort name="s"><p>a</p><p>b</p></sort>"#)
+            .contains(&"cells-unsupported".to_string())
+    );
+}

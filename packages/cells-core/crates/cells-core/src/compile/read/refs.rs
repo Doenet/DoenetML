@@ -1057,6 +1057,32 @@ impl<'a> SourceReader<'a> {
                     });
                     continue;
                 }
+                // `$s[k]` of a `<sort>` or `<shuffle>` of components (D46
+                // part 2): the component it shows `k`-th, its child at the
+                // position its `componentOrder` holds there.
+                if prop.is_none()
+                    && let Some(order) = self.orders_components(cur_t, e)
+                {
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    if index.constant_value().is_none() {
+                        return Err(Error::DynamicIndex(display.to_string()));
+                    }
+                    let q = ar.push_ref(RefPlan {
+                        hops,
+                        steps: steps.clone(),
+                        prop: Some(RefProp::of(ek, order)),
+                        entries: vec![EntryIndex { index, width: 1 }],
+                        display: RefDisplay::Written,
+                        node: m,
+                    });
+                    steps.push(Step::Item(
+                        Collection::Items,
+                        IndexPlan {
+                            terms: vec![IndexTerm::Cell(q)],
+                        },
+                    ));
+                    continue;
+                }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
