@@ -246,7 +246,6 @@ impl<'a> Planning<'a> {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             let eq = self.equals_op(&[el])?;
-            let responses: Vec<ElemId> = responses.iter().map(|&(_, r)| r).collect();
             let one_input = made_input || inputs.len() == 1;
             let props = self.answer_props(
                 t,
@@ -265,7 +264,6 @@ impl<'a> Planning<'a> {
                     weight,
                     kind: Kind::Math,
                 },
-                &responses,
                 one_input,
             )?;
             wiring.set_public_sources(props);
@@ -283,10 +281,8 @@ impl<'a> Planning<'a> {
         self.plan_written_responses(t, e, &mut responses);
         self.plan_iteration_responses(t, e);
         // The values it records (ADR 0098), after its inputs.
-        let mut values = Vec::new();
         for &(p, r) in self.rd.value_responses_of(t, e) {
             self.plan_value_response(t, r, p)?;
-            values.push(r);
         }
         for &k in &considered {
             self.check_considered(t, e, k, &responses)?;
@@ -306,8 +302,6 @@ impl<'a> Planning<'a> {
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
         }
-        let mut responses: Vec<ElemId> = responses.iter().map(|&(_, r)| r).collect();
-        responses.extend(values);
         let one_input = made_input || inputs.len() == 1;
         let props = self.answer_props(
             t,
@@ -322,7 +316,6 @@ impl<'a> Planning<'a> {
                 weight,
                 kind: Kind::Math,
             },
-            &responses,
             one_input,
         )?;
         wiring.set_public_sources(props);
@@ -332,9 +325,9 @@ impl<'a> Planning<'a> {
 
     /// An answer's props from what its form planned (`formed`): its
     /// submissions counted, and what section-wide check work reads of it
-    /// (ADR 0097). `justSubmitted` is 1 once it was submitted while each
-    /// live response (its own, then each of `responses`, its response
-    /// children) is the one submitted; its check work is the nearest
+    /// (ADR 0097). `justSubmitted` is essential: its submit sets it, and a
+    /// tick changing what its credit depends on clears it
+    /// (`Document::clear_just_submitted`); its check work is the nearest
     /// enclosing container's while that one suppresses its answers'
     /// buttons, else its input's when it has `one_input` child; and its
     /// attempts left are that container's then, else its own
@@ -347,7 +340,6 @@ impl<'a> Planning<'a> {
         el: NodeId,
         wiring: &mut ElemWiring,
         formed: Formed,
-        responses: &[ElemId],
         one_input: bool,
     ) -> Result<answer::Props<Source>> {
         let d = self.rd.dast;
@@ -364,26 +356,11 @@ impl<'a> Planning<'a> {
             )?),
             None => None,
         };
-        // Each live response beside its submitted copy, the missing value
-        // equal to itself.
-        let mut pairs = vec![(Arg::Own(ports.response), Arg::Own(ports.submitted))];
-        for &r in responses {
-            let at = response::Props::PORTS;
-            pairs.push((Arg::Elem(r, at.response), Arg::Elem(r, at.submitted)));
-        }
         // Whether it was ever submitted.
         let ever = wiring.hidden(Source::op(
             OpSpec::Lt,
             vec![Arg::Const(0.0), Arg::Own(ports.numSubmissions)],
         ));
-        let mut just = ever;
-        for (live, submitted) in pairs {
-            let live = wiring.hidden(Source::op(OpSpec::NanTo, vec![live, Arg::Const(-1.0)]));
-            let submitted =
-                wiring.hidden(Source::op(OpSpec::NanTo, vec![submitted, Arg::Const(-1.0)]));
-            let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![live, submitted]));
-            just = wiring.hidden(Source::computed(OpSpec::Min, vec![just, same]));
-        }
         // The nearest container whose check work it may be under.
         let under = self.check_work_ancestor(t, e, "suppressAnswerSubmitButtons");
         let left = self.check_work_ancestor(t, e, "numAttemptsLeft");
@@ -466,7 +443,7 @@ impl<'a> Planning<'a> {
             responded,
             responseHasBeenSubmitted: Source::own(ever),
             numSubmissions: Source::given(0.0),
-            justSubmitted: Source::own(just),
+            justSubmitted: Source::given(0.0),
             maxNumAttempts: max.unwrap_or(Source::constant(f64::INFINITY)),
             numAttemptsLeft: num_attempts_left,
             disabled: Source::computed_k(OpSpec::Lt, ports.numAttemptsLeft, 1.0),
@@ -571,7 +548,6 @@ impl<'a> Planning<'a> {
                 weight,
                 kind: Kind::Choice,
             },
-            &[],
             true,
         )?;
         wiring.set_public_sources(props);
@@ -665,7 +641,6 @@ impl<'a> Planning<'a> {
                     weight,
                     kind: Kind::Text,
                 },
-                &[],
                 true,
             )?;
             wiring.set_public_sources(props);
@@ -721,7 +696,6 @@ impl<'a> Planning<'a> {
                 weight,
                 kind: Kind::Text,
             },
-            &[],
             true,
         )?;
         wiring.set_public_sources(props);
@@ -860,7 +834,6 @@ impl<'a> Planning<'a> {
                 weight,
                 kind: Kind::Other,
             },
-            &[],
             true,
         )?;
         wiring.set_public_sources(props);

@@ -24,6 +24,7 @@ mod counters;
 mod display;
 mod functions;
 mod interactive;
+mod just_submitted;
 mod list_items;
 mod load;
 mod outputs;
@@ -118,6 +119,9 @@ pub struct Built {
     /// The components something other than a student presses (ADR 0042),
     /// in document order: a type with `triggers` not inside another.
     pub(crate) pressed: Vec<CompIdx>,
+    /// What each answer's credit depends on, which clears its
+    /// `justSubmitted` (ADR 0097), made on first use.
+    watches: std::sync::OnceLock<Vec<just_submitted::Watch>>,
 }
 
 impl std::ops::Deref for Document {
@@ -195,6 +199,7 @@ impl Built {
             refused: Vec::new(),
             live,
             pressed: Vec::new(),
+            watches: std::sync::OnceLock::new(),
         };
         built.sticky = built.sticky_tables();
         built.interactive = built.interactive_bits();

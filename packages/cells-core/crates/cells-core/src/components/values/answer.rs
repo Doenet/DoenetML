@@ -24,12 +24,14 @@ component! {
         credit: by_planner { rendered, score },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
-        // Section-wide check work (ADR 0097): whether its responses are
-        // the ones it last submitted; how many submits it has left, its
+        // Section-wide check work (ADR 0097): whether it was just
+        // submitted, which its submit sets and a change of what its credit
+        // depends on clears (`Document::clear_just_submitted`); how many
+        // submits it has left, its
         // own `maxNumAttempts`'s or, under a section-wide check work, the
         // container's; and whether its check work is its input's or that
         // container's.
-        justSubmitted: by_planner { rendered, read_by_action, boolean },
+        justSubmitted: by_planner { written_by_action, rendered, read_by_action, boolean },
         maxNumAttempts: attr(f64::INFINITY),
         numAttemptsLeft: by_planner { rendered, read_by_action },
         disabled: computed(OpSpec::Lt, [numAttemptsLeft, (1.0)]) { rendered, boolean },
@@ -74,6 +76,7 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         requests.extend(view.act(r, "submit"));
     }
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
+    requests.push(view.request(at.justSubmitted, 1.0));
     requests
 }
 
@@ -89,6 +92,6 @@ pub const CREDIT: usize = Props::AT.credit;
 pub const WEIGHT: usize = Props::AT.weight;
 /// The position of `numSubmissions`: how many submits there have been.
 pub const NUM_SUBMISSIONS: usize = Props::AT.numSubmissions;
-/// The position of `justSubmitted`: 1 while its responses are the ones it
-/// last submitted (ADR 0097).
+/// The position of `justSubmitted`: 1 from its submit until a change of
+/// what its credit depends on (ADR 0097).
 pub const JUST_SUBMITTED: usize = Props::AT.justSubmitted;

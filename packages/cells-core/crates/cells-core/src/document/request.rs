@@ -129,13 +129,26 @@ impl Document {
             &finite_groups,
         );
         tick.dropped.extend(inv.dropped);
+        let mut writes = inv.writes;
+        // An answer whose credit depends on what the tick changes was not
+        // just submitted (ADR 0097).
+        self.clear_just_submitted(&mut writes);
+        let mut sym = SymRun {
+            state: &mut self.built.sym,
+            engine: &mut self.math.engine,
+            texts: Some(crate::program::Texts {
+                strings: &mut self.built.strings,
+                interned: &mut self.built.interned,
+                added: &mut self.session.runtime_strings,
+            }),
+        };
         // The values the tick overwrites, so a failed rebuild can undo it.
         let mut before: Vec<(CellIdx, f64)> = Vec::new();
         // Every essential cell a request writes is touched (ADR 0017), even
         // with the value it had: a student who puts a point back where it
         // started put it there.
         let mut newly_touched = Vec::new();
-        for &(cell, _) in &inv.writes {
+        for &(cell, _) in &writes {
             if essentials.contains(&cell.index()) {
                 let at = self.built.structure.essential_slots[cell.index() - essentials.start];
                 if Arc::make_mut(&mut self.session.touched).insert(at) {
@@ -143,7 +156,7 @@ impl Document {
                 }
             }
         }
-        for (cell, value) in inv.writes {
+        for (cell, value) in writes {
             let old = self.built.cells[cell.index()];
             if value != old && !(value.is_nan() && old.is_nan()) {
                 self.built.cells[cell.index()] = value;
