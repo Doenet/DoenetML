@@ -147,4 +147,11 @@ spec! {
             "num.expr" = "", "num.value" = 20,
         }
     }
+
+    case "of more operands than one instruction reads: in chunks" {
+        doenet r#"<mean name="m"><sequence to="100"/></mean>
+                  <sum name="s"><sequence to="200"/></sum>
+                  <max name="x"><sequence from="-1" to="-100" step="-1"/></max>"#;
+        expect { "m.value" = 50.5, "s.value" = 20100, "x.value" = -1 }
+    }
 }

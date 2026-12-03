@@ -22,7 +22,8 @@
 //! (`children: List`, ADR 0041): [`fold`], [`variance`] and [`logic`].
 
 use super::define::*;
-use crate::program::{Post, VecOp};
+use crate::limits::byte;
+use crate::program::{Post, Reduction, VecOp};
 
 pub(crate) mod fold;
 pub(crate) mod is_between;
@@ -42,7 +43,7 @@ pub(crate) mod sort_indices;
 pub(crate) mod tally;
 
 use crate::compile::api::{
-    ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
+    Arg, ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
 };
 use crate::components::ComponentDef;
 use crate::error::{Error, Result};
@@ -105,11 +106,24 @@ pub(crate) fn operands(
     kind: PieceKind,
     given: bool,
 ) -> Result<Vec<Port>> {
-    if pieces.len() > MAX_VEC_IN - 1 {
+    operands_up_to(ctx, wiring, pieces, kind, given, MAX_VEC_IN - 1)
+}
+
+/// [`operands`], at most `max` of them: more than one instruction reads
+/// for an operator that reduces them in chunks ([`reduce`]).
+pub(crate) fn operands_up_to(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: Vec<ListEntry>,
+    kind: PieceKind,
+    given: bool,
+    max: usize,
+) -> Result<Vec<Port>> {
+    if pieces.len() > max {
         return Err(Error::Unsupported(format!(
             "<{}> of more than {} operands",
             ctx.component_type().tag(),
-            MAX_VEC_IN - 1
+            max
         )));
     }
     pieces
@@ -168,6 +182,100 @@ pub(crate) fn operands(
             Ok(wiring.hidden_wire(wire))
         })
         .collect()
+}
+
+/// The most operands [`reduce`] reduces: a chunk of them per input of
+/// one instruction.
+pub(crate) const MAX_REDUCED: usize = (MAX_VEC_IN - 1) * (MAX_VEC_IN - 1);
+
+/// The reduction `op` of `args`, after `head` (a variance's population):
+/// one instruction when they fit in one, else, for a sum, a product, a
+/// least, a greatest, a mean, a variance or a standard deviation, in chunks
+/// of what one instruction reads (the current core has no bound): each
+/// chunk's sum (and sum of squares) or its own reduction, then those
+/// reduced, a mean their sum over the count and a spread from both sums
+/// ([`Reduction::VarianceOfSums`]). At most [`MAX_REDUCED`] operands.
+pub(crate) fn reduce(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    op: Reduction,
+    head: Option<Port>,
+    args: Vec<Port>,
+) -> Result<Source> {
+    let all: Vec<Port> = head.into_iter().chain(args.iter().copied()).collect();
+    if all.len() <= MAX_VEC_IN {
+        return Ok(Source::vector(
+            VecOp::Reduce {
+                op,
+                n: byte(all.len()),
+            },
+            all,
+        ));
+    }
+    let n = args.len();
+    let refused = || {
+        Error::Unsupported(format!(
+            "<{}> of more than {} operands",
+            ctx.component_type().tag(),
+            MAX_VEC_IN - 1
+        ))
+    };
+    let chunked = |wiring: &mut ElemWiring, op: Reduction, xs: &[Port]| -> Vec<Port> {
+        xs.chunks(MAX_VEC_IN - 1)
+            .map(|c| {
+                wiring.hidden(Source::vector(
+                    VecOp::Reduce {
+                        op,
+                        n: byte(c.len()),
+                    },
+                    c.to_vec(),
+                ))
+            })
+            .collect()
+    };
+    // Each chunk's `partial`, then those by `whole`.
+    let total = |wiring: &mut ElemWiring, partial: Reduction, whole: Reduction| {
+        let parts = chunked(wiring, partial, &args);
+        wiring.hidden(Source::vector(
+            VecOp::Reduce {
+                op: whole,
+                n: byte(parts.len()),
+            },
+            parts,
+        ))
+    };
+    if n > MAX_REDUCED {
+        return Err(refused());
+    }
+    Ok(match op {
+        Reduction::Sum | Reduction::Product | Reduction::Min | Reduction::Max => {
+            Source::own(total(wiring, op, op))
+        }
+        Reduction::Mean => {
+            let sum = total(wiring, Reduction::Sum, Reduction::Sum);
+            Source::computed_k(OpSpec::Div, sum, n as f64)
+        }
+        Reduction::Variance | Reduction::StandardDeviation => {
+            let sum = total(wiring, Reduction::Sum, Reduction::Sum);
+            let squares = total(wiring, Reduction::SumOfSquares, Reduction::Sum);
+            let population = head.expect("a variance reads its population");
+            Source::op(
+                OpSpec::Vec(VecOp::Reduce {
+                    op: Reduction::VarianceOfSums {
+                        root: op == Reduction::StandardDeviation,
+                    },
+                    n: 4,
+                }),
+                vec![
+                    Arg::Own(population),
+                    Arg::Const(n as f64),
+                    Arg::Own(sum),
+                    Arg::Own(squares),
+                ],
+            )
+        }
+        _ => return Err(refused()),
+    })
 }
 
 /// The operand of a one-input operator with a planner of its own: its

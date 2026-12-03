@@ -5,13 +5,13 @@
 //! (ADR 0043).
 
 use super::over_math::{self, Kind};
-use super::{PieceKind, operands};
+use super::{MAX_REDUCED, PieceKind, operands_up_to, reduce};
 use crate::compile::api::*;
 use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::limits::byte;
-use crate::program::{Reduction, VecOp};
+use crate::limits::MAX_VEC_IN;
+use crate::program::Reduction;
 
 component! {
     /// `<sum>1 2 $a</sum>`: the sum of its operands, each a number, math
@@ -205,12 +205,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Fold::Count => Wire::constant(pieces.len() as f64),
         Fold::Reduce(op, _) => {
             let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
-            let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, single)?;
+            let max = match op {
+                Reduction::Sum
+                | Reduction::Product
+                | Reduction::Min
+                | Reduction::Max
+                | Reduction::Mean => MAX_REDUCED,
+                _ => MAX_VEC_IN - 1,
+            };
+            let args = operands_up_to(ctx, &mut wiring, pieces, PieceKind::Math, single, max)?;
             if single {
                 Wire::own(args[0])
             } else {
-                let n = byte(args.len());
-                Source::vector(VecOp::Reduce { op, n }, args).into()
+                reduce(ctx, &mut wiring, op, None, args)?.into()
             }
         }
     };
