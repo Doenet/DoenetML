@@ -209,6 +209,24 @@ describe("A point's or vector's content, as its value is @group4", async () => {
         expect(await text("p")).eq("[(5, 6)][4]");
     });
 
+    it('<vector z="7">$m</vector> of a <math> keeps the math\'s dimension when dragged (D85 item 6)', async () => {
+        const { text, drag } = await load(`
+    <math name="m1">1</math>
+    <math name="m2">(1,2)</math>
+    <graph decorative>
+      <vector name="v1" z="7">$m1</vector>
+      <vector name="v2" z="7">$m2</vector>
+    </graph>
+    <p name="p">[$m1][$m2]</p>
+    <p name="pv">[$v1][$v2]</p>
+    `);
+        expect(await text("pv")).eq("[(1, 0, 7)][(1, 2, 7)]");
+        await drag("v1", { headcoords: [4, 6] });
+        await drag("v2", { headcoords: [3, 5] });
+        expect(await text("p")).eq("[4][(3, 5)]");
+        expect(await text("pv")).eq("[(4, 6, 7)][(3, 5, 7)]");
+    });
+
     it("a vector of one dimension moves along its one axis", async () => {
         const { sv, drag } = await load(`
     <graph decorative>
@@ -260,6 +278,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
       <vector head="(1,2)" tail="(3,4,5)"/>
       <vector xs="3" head="(5,6,7)"/>
       <vector x="3" y="4" z="5" head="(5,6)"/>
+      <vector y="3" head="(5,6,7)"/>
     </graph>
     `);
         expect(diagnostics("doenet-w0008")).eqls([
@@ -269,6 +288,8 @@ describe("A point's or vector's content, as its value is @group4", async () => {
             "warning: `tail` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
             "warning: `xs` gives this `<vector>` 1 coordinate, and its `head` has 3, so the vector has no value. Give them the same number of coordinates.",
             "warning: `x`, `y`, `z` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
+            // `y` gives two coordinates, the first 0: only `z` is missing
+            "warning: `y` gives this `<vector>` 2 coordinates, and its `head` has 3, so the vector has no value. Write `z` too, so that both have 3.",
         ]);
     });
 });

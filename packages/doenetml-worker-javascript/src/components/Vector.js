@@ -1520,8 +1520,11 @@ export default class Vector extends GraphicalComponent {
                                     firstCount < secondCount &&
                                     secondCount <= 3
                                 ) {
+                                    // the coordinates past those `x`,
+                                    // `y` and `z` give: with `y` alone, `z`
+                                    // (its `x` is already 0)
                                     add = COORDINATE_ATTRIBUTES.slice(
-                                        0,
+                                        firstCount,
                                         secondCount,
                                     )
                                         .filter(
