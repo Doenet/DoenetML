@@ -1,6 +1,6 @@
-/** fd
+/**
  * This file exports an object that can be used in tests. It spawns a headless browser and
- * and loads the doenet core worker into that browser.
+ * loads the doenet core worker into that browser.
  */
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -103,10 +103,10 @@ const CLOSE_BUDGET_MS = 5000;
  *
  * Starting can hang rather than fail. Without a preinstalled ChromeDriver
  * (`CHROMEDRIVER_PATH`, which the devcontainer sets), webdriverio's `remote()`
- * looks up and downloads one on every fresh machine, and none of those requests
- * has a timeout. On CI a stalled download hung `pretext-export.test.ts`'s
- * `beforeAll` until vitest killed it: no error was ever thrown, so the hook's
- * retry loop never got to retry. This budget turns that hang into an error the
+ * downloads one on every fresh machine, and none of those requests has a
+ * timeout. A hang throws nothing, so `pretext-export.test.ts`'s `beforeAll`
+ * used to run into vitest's hook timeout (40 s, as it failed on CI) before its
+ * retry loop ever got to retry. This budget turns a hang into an error the
  * loop can act on.
  *
  * A started browser is normally ready in a few seconds. The budget is generous
@@ -114,7 +114,11 @@ const CLOSE_BUDGET_MS = 5000;
  */
 export const STARTUP_BUDGET_MS = 60000;
 
-/** Sentinel for "the round trip blew {@link SESSION_BUDGET_MS}". */
+/**
+ * Sentinel for "did not settle within its budget" (see {@link within}): a
+ * round trip that blew {@link SESSION_BUDGET_MS}, or a startup that blew
+ * {@link STARTUP_BUDGET_MS}.
+ */
 const WEDGED = Symbol("webdriver session wedged");
 
 /** Where webdriverio will get ChromeDriver from, for the startup log. */
@@ -182,7 +186,7 @@ class StartupSteps {
         return result;
     }
 
-    /** e.g. `start browser 1830 ms, open page 41 ms` */
+    /** e.g. `start browser 524 ms, subscribe to page logs 2 ms` */
     summary() {
         return this.finished.join(", ") || "none";
     }

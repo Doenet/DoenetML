@@ -31,7 +31,7 @@ afterAll(async () => {
 const STARTUP_ATTEMPTS = 3;
 const STARTUP_RETRY_DELAY_MS = 1000;
 // Per attempt: the startup budget, plus up to 5 s ending a half-started
-// session, plus the backoff before the next attempt.
+// session, plus 8 s, more than any backoff before the next attempt (1 s, 2 s).
 const STARTUP_HOOK_TIMEOUT_MS =
     STARTUP_ATTEMPTS *
     (STARTUP_BUDGET_MS + 5000 + STARTUP_RETRY_DELAY_MS * 2 ** STARTUP_ATTEMPTS);

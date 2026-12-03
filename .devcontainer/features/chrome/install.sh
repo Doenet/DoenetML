@@ -31,9 +31,8 @@ google-chrome --version
 # Install a ChromeDriver matching this Chrome into the image, and point
 # webdriverio at it with CHROMEDRIVER_PATH (set in devcontainer-feature.json).
 #
-# Without it, every webdriverio `remote()` call in a fresh container looks up
-# and downloads a ChromeDriver at test time, and none of those requests has a
-# timeout. On CI the container is fresh on every run, so that download sat
+# Without it, webdriverio's `remote()` downloads a ChromeDriver at test time
+# in every fresh container, and none of those requests has a timeout. On CI the container is fresh on every run, so that download sat
 # inside the 40 s `beforeAll` of `doenetml-to-pretext`'s
 # `pretext-export.test.ts`, which timed out in 11 of the 12 failures of the
 # devcontainer jobs in 100 CI runs (Dec 2026). Downloading here moves that
@@ -66,3 +65,11 @@ install -m 0755 "${download_dir}/chromedriver-linux64/chromedriver" /usr/local/b
 rm -r "${download_dir}"
 
 chromedriver --version
+
+# Keep Chrome at the version this ChromeDriver was matched to. webdriverio uses
+# CHROMEDRIVER_PATH as-is, with no version check, so an `apt-get upgrade` in a
+# long-lived container that moved Chrome to a new major version would make
+# every WebDriver session fail with "session not created". The Chrome here is
+# a headless test browser; to update it, rebuild the container, which installs
+# a matching ChromeDriver again.
+apt-mark hold google-chrome-stable
