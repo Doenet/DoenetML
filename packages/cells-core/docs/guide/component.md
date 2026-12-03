@@ -191,7 +191,9 @@ methods. Rules for planners:
   [`Encloses`](crate::components::Encloses), ADR 0038). What is drawn
   only in a graph is drawn inside the first; its bounds are the view a pan
   or zoom writes, which `fixAxes` holds and saved state keeps apart; the
-  second's members snap by its settings.
+  second's members snap by its settings. Math notation says `encloses:
+  Notation` (ADR 0102): what is drawn only in a graph is rendered inside
+  it, as its value.
 - The rest of what the core asks of a type is declared beside it too
   (ADR 0038): `needs: Label` for the accessibility lint; `scored: Skip`,
   `Item(credit, weight)` or `Aggregates(weight, aggregateScores)` for
