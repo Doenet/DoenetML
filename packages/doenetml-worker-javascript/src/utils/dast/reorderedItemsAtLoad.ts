@@ -1914,7 +1914,7 @@ export function itemReader({
         return item.kind === "one"
             ? {
                   [`${prefix}Kind`]: item.piece === undefined ? "one" : "piece",
-                  [prefix]: item.tag,
+                  [prefix]: valueTagOf(item),
                   [`${prefix}Count`]: 1,
                   [`${prefix}Piece`]: item.piece ?? "",
               }
@@ -1924,6 +1924,26 @@ export function itemReader({
                   [`${prefix}Count`]: item.count,
                   [`${prefix}Piece`]: "",
               };
+    }
+
+    /**
+     * The tag a message names the one component `item` by: an input whose
+     * value's type the DoenetML decides (`propertyTypes`, a `<choiceInput>`
+     * of texts) by that value's tag, as a `<slider>` of numbers is named a
+     * `<number>` (DIAG-3, REF-1a), else its own tag.
+     */
+    function valueTagOf(item: Item & { kind: "one" }) {
+        const implicitProp =
+            allClasses[item.tag]?.variableForImplicitProp ?? undefined;
+        const decided =
+            implicitProp === undefined
+                ? undefined
+                : item.propertyTypes?.[implicitProp];
+        return typeof decided === "string" &&
+            allClasses[item.tag]?.isValue &&
+            allClasses[decided] !== undefined
+            ? decided
+            : item.tag;
     }
 
     /**
@@ -2105,7 +2125,8 @@ export function itemReader({
 
     /**
      * The tag `$v` is, for `v` the `valueName` of the `<repeat>` `repeat`,
-     * decided from its `for` (COLL-5, D44 decisions 2 and 3): the tag its
+     * decided from its `type` when written (D44 decision 4), else from its
+     * `for` (COLL-5, D44 decisions 2 and 3): the tag its
      * items share, or, for values of one type, the widest (integer, then
      * number, then math), and for objects of tags built on one, that one.
      * `undefined` when the DoenetML doesn't decide it: an item whose type
@@ -2121,6 +2142,12 @@ export function itemReader({
             repeatForError(repeat) !== undefined
         ) {
             return undefined;
+        }
+        // `type`, when written, types every item (D44 decision 4): a
+        // `<number>` item of `type="math"` is a math
+        const written = typeWrittenOn(repeat);
+        if (typeof written === "string") {
+            return written;
         }
         return sharedTag(found.items);
     }

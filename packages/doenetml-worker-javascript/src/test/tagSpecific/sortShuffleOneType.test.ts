@@ -757,6 +757,27 @@ describe("sort and shuffle take one type @group4", () => {
         });
     });
 
+    it("a referenced choice input in a mix is named by its value's type (#2731 item 16)", async () => {
+        // A reference to an input is its value (REF-1a), so the message
+        // names that value's type, as for a slider of numbers (DIAG-3)
+        const result = await bothBuilds({
+            doenetML: `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+            <choiceInput name="ci2" copy="$ci"/>
+            <choiceInput name="cm"><choice><math>1</math></choice><choice><math>2</math></choice></choiceInput>
+            <p name="p1"><sort>$ci <math>1</math></sort></p>
+            <p name="p2"><shuffle>$ci2 <math>1</math></shuffle></p>
+            <p name="p3"><sort>$cm <text>a</text></sort></p>
+            <p name="p4"><repeat for="$ci 1" valueName="v">$v</repeat></p>`,
+            names: [],
+        });
+        expect(result.errors).eqls([
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<sort>` of its own.",
+            "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<shuffle>` of its own.",
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<math>` and a `<text>`. Give each type a `<sort>` of its own.",
+            'doenet-e0081: The `for` of a `<repeat>` holds items of one type, but it has a `<text>` and `1` (read as a `<math>`). Give each type a `<repeat>` of its own, or write `type="text"` to read the text written in `for` as text.',
+        ]);
+    });
+
     it("the other list operators read a referenced input by what it holds", async () => {
         // They share the sort's comparison. An input among their children
         // was skipped, so `<argMin>` of a number and a smaller input named
