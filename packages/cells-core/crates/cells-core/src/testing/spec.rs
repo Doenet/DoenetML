@@ -24,11 +24,13 @@
 //!
 //! - `expect { "name.prop" = value, .. }`: values now, a number or a
 //!   tuple for a prop of several cells (`"p.coords" = (1, 2)`), or an
-//!   array for a list's cells (`"t.vertices" = [1, 2, 3, 5]`), or text
-//!   for the expression a math cell holds as the engine prints it
-//!   (`"s.expr" = "x + 2 x"`; `""` for no expression).
+//!   array for a list's cells (`"t.vertices" = [1, 2, 3, 5]`), or text:
+//!   for a math cell the expression it holds as the engine prints it
+//!   (`"s.expr" = "x + 2 x"`; `""` for no expression), for a text cell
+//!   its text (`"t.value" = "hello"`).
 //! - `request { "name.prop" = value, .. }`: one tick. Numbers are scalar
-//!   requests; tuples are points dragged together.
+//!   requests; tuples are points dragged together; text is what a student
+//!   types, interned into a text cell or parsed into a math cell.
 //! - `dropped(n)`: the last tick dropped `n` requests. A tick not followed
 //!   by `dropped` must drop none.
 //! - `act("name", "action")`: one tick carrying out the component's action
@@ -59,7 +61,8 @@ pub enum Value {
     Num(f64),
     /// One number per cell, in order.
     Tuple(Vec<f64>),
-    /// The text of the expression a math cell holds; empty for none.
+    /// The text of the expression a math cell holds, empty for none; or
+    /// the text a text cell holds.
     Expr(&'static str),
 }
 
@@ -384,10 +387,14 @@ fn read(doc: &Document, path: &str) -> Result<Value, String> {
     })
 }
 
-/// The text of the expression the one cell of `path` holds; empty for none.
+/// The text of the expression the one cell of `path` holds, empty for
+/// none; or, for a text cell, its text.
 fn read_expr(doc: &Document, path: &str) -> Result<String, String> {
     match cells(doc, path)?.as_slice() {
-        [cell] => Ok(doc.math_text(*cell)),
+        [cell] => Ok(match doc.value_types[cell.index()] {
+            crate::ValueType::Text => doc.text_value(*cell),
+            _ => doc.math_text(*cell),
+        }),
         cs => Err(format!("{path}: {} cells, not one expression", cs.len())),
     }
 }
@@ -424,6 +431,18 @@ fn request(
                 cell: *c,
                 value: *v,
             }),
+            (Value::Expr(text), [c]) => {
+                let value = match doc.value_types[c.index()] {
+                    crate::ValueType::Text => doc.intern(text),
+                    crate::ValueType::Math => doc
+                        .parse_math(text)
+                        .map_err(|e| format!("{path}: cannot parse {text:?}: {e}"))?,
+                    crate::ValueType::Number => {
+                        return Err(format!("{path}: a number cell, cannot request {text:?}"));
+                    }
+                };
+                scalars.push(Request { cell: *c, value });
+            }
             (Value::Tuple(v), [x, y]) if v.len() == 2 => points.push(PointRequest {
                 cells: [*x, *y],
                 values: [v[0], v[1]],
