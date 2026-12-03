@@ -2610,6 +2610,13 @@ for (const type of [
         ...STATE[type],
         creditAchieved: inputShownReader(
             (x, a) => {
+                // Its own credit, when the answer colors its inputs
+                // separately and an award reading it gives one (ADR 0077),
+                // as the current core's `creditAchievedPerInput`.
+                const own = x.cells.core.answer_input_credit(a, x.idx) as
+                    number | undefined;
+                const v = own === undefined ? NaN : x.cells.value(own);
+                if (!Number.isNaN(v)) return v;
                 const c = x.cells.value(x.cells.propCells(a, "credit")[0]);
                 return Number.isNaN(c) ? 0 : c;
             },

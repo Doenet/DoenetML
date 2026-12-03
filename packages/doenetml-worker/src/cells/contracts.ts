@@ -1935,6 +1935,39 @@ function checkWorkProps(r: Reads, c: number): Record<string, unknown> {
     };
 }
 
+// The credit an input shows of the answer that reads it (its own, or one
+// its `forAnswer` names, ADR 0094): its own credit when the answer colors
+// its inputs separately and an award reading it gives one (ADR 0077), as
+// the current core's `creditAchievedPerInput`, else the answer's.
+for (const type of [
+    "mathInput",
+    "textInput",
+    "booleanInput",
+    "choiceInput",
+    "fractionInput",
+    "matrixInput",
+]) {
+    const contract = CONTRACTS[type];
+    const props = contract.props;
+    CONTRACTS[type] = {
+        ...contract,
+        props: (r, c, inGraph) => ({
+            ...(props?.(r, c, inGraph) ?? {}),
+            ...inputCredit(r, c),
+        }),
+    };
+}
+
+/** What an input shows as its credit: none when no answer reads it. */
+function inputCredit(r: Reads, c: number): Record<string, unknown> {
+    const a = r.table.core.input_answer(c) as number | undefined;
+    if (a === undefined) return {};
+    const own = r.table.core.answer_input_credit(a, c) as number | undefined;
+    const v = own === undefined ? NaN : r.cell(own);
+    const credit = Number.isNaN(v) ? r.num(a, "credit") : v;
+    return { creditAchieved: Number.isNaN(credit) ? 0 : credit };
+}
+
 // Whether a click on a text, a number or an image presses something, as
 // the core says (ADR 0092): the renderer then shows it as clickable and
 // sends its click. Fixed by the build, so it reads no cell.

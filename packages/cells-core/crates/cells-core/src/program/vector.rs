@@ -864,6 +864,19 @@ pub enum Reduction {
         /// How many awards are credited.
         k: u8,
     },
+    /// The credit award `j` (from 0) earns of an answer that credits `k`
+    /// awards, over inputs (`awarded` of each award, then its
+    /// `fractionSatisfied`), as the current core's `awardsUsedIfSubmit`
+    /// picks them: its `awarded` when it is satisfied at all and fewer
+    /// than `k` satisfied awards rank above it (a greater `awarded`, or
+    /// an equal one earlier), else 0. An answer's per-input credit
+    /// (`colorInputsSeparately`, ADR 0077).
+    AwardCredited {
+        /// How many awards are credited.
+        k: u8,
+        /// Which award.
+        j: u8,
+    },
 }
 
 /// How far below 1 an answer's summed credit still counts as 1: the
@@ -1144,6 +1157,30 @@ impl Reduction {
                     1.0
                 } else {
                     sum
+                }
+            }
+            Reduction::AwardCredited { k, j } => {
+                let m = inp.len() / 2;
+                let j = usize::from(j);
+                if j >= m {
+                    return f64::NAN;
+                }
+                let (awarded, satisfied) = inp.split_at(m);
+                let counts = |i: usize| satisfied[i] > 0.0 && !awarded[i].is_nan();
+                if !counts(j) {
+                    return 0.0;
+                }
+                let above = (0..m)
+                    .filter(|&i| {
+                        i != j
+                            && counts(i)
+                            && (awarded[i] > awarded[j] || (awarded[i] == awarded[j] && i < j))
+                    })
+                    .count();
+                if above < usize::from(k) {
+                    awarded[j]
+                } else {
+                    0.0
                 }
             }
             Reduction::Between => match *inp {
@@ -2183,6 +2220,7 @@ impl VecOp {
                     | Reduction::SearchSorted { .. }
                     | Reduction::Statistic(_)
                     | Reduction::TopSum { .. }
+                    | Reduction::AwardCredited { .. }
             ),
             _ => true,
         }

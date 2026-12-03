@@ -1011,6 +1011,36 @@ describe("step 3 components", () => {
         expect(changed(payload, "answer")).toMatchObject({ creditAchieved: 1 });
     });
 
+    // An input shows its answer's credit, or with colorInputsSeparately
+    // its own (ADR 0077), as the current core's `creditAchievedPerInput`.
+    it("sends each input the credit it shows", async () => {
+        const { props, send, changed } = await open(`
+<mathInput name="m1" forAnswer="$ans"/>
+<mathInput name="m2" forAnswer="$ans"/>
+<answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+  <award credit="0.5"><when>$m1 = x</when></award>
+  <award credit="0.5"><when>$m2 = y</when></award>
+</answer>
+<mathInput name="m3"/>
+<answer><award><when>$m3 = z</when></award></answer>`);
+        expect(props("mathInput", 0).creditAchieved).toBe(0);
+        expect(props("mathInput", 2).creditAchieved).toBe(0);
+        send("mathInput", "updateValue", { text: "x" }, 0);
+        send("mathInput", "updateValue", { text: "w" }, 1);
+        const payload = send("answer", "submitAnswer", {}, 0);
+        expect(changed(payload, "answer", 0)).toMatchObject({
+            creditAchieved: 0.5,
+        });
+        expect(changed(payload, "mathInput", 0)).toMatchObject({
+            creditAchieved: 1,
+        });
+        expect(props("mathInput", 1).creditAchieved).toBe(0);
+        send("mathInput", "updateValue", { text: "z" }, 2);
+        expect(
+            changed(send("answer", "submitAnswer", {}, 1), "mathInput", 2),
+        ).toMatchObject({ creditAchieved: 1 });
+    });
+
     // A text answer with no input types into one it makes (ADR 0067),
     // compared as the current core compares texts.
     it("draws a text answer's own text input and scores what is typed", async () => {

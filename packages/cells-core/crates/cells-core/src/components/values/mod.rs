@@ -706,7 +706,10 @@ pub mod response {
         /// `response` aliases the input's live expression, `submitted` is the
         /// essential copy a submit takes, and `value` evaluates it. A `$mi`
         /// inside a `<when>` resolves here, so credit changes only on submit.
-        /// Made by the builder.
+        /// `creditAchieved` is its input's own credit when its answer colors
+        /// inputs separately (`colorInputsSeparately`, ADR 0077): the best
+        /// credit the awards reading it earn over the most they give, absent
+        /// otherwise and when none reads it. Made by the builder.
         tags: ["response"],
         flags: [internal, owned],
         renders: Never,
@@ -718,6 +721,8 @@ pub mod response {
             // A submit writes it (its answer's `submitAnswer`).
             submitted: by_planner { written_by_action, expr_of: submitted },
             value: by_planner { expr_of: submitted },
+            // A score: what a renderer colors its input by.
+            creditAchieved: by_planner { score },
         }
         actions { submit: submit }
         owner: Answer,
@@ -736,6 +741,9 @@ pub mod response {
     pub const SUBMITTED: usize = Props::AT.submitted;
     /// The position of `value`: the submitted response, evaluated.
     pub const VALUE: usize = Props::AT.value;
+    /// The position of `creditAchieved`: its input's own credit, when its
+    /// answer colors inputs separately.
+    pub const CREDIT_ACHIEVED: usize = Props::AT.creditAchieved;
 }
 
 pub(crate) mod clamp_number {

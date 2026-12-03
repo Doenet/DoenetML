@@ -27,7 +27,7 @@ use crate::components::prop::{
     answer, award, boolean, boolean_input, choice, choice_input, math_input, response, text_input,
     when,
 };
-use crate::limits::MAX_CHOICES;
+use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
 /// Planning, `<answer>`: its response, awards and credit. Reads the record and
 /// what outlining settled, never another element's plan (ADR 0029).
@@ -272,8 +272,9 @@ impl<'a> Planning<'a> {
         }
 
         // Awards. Inputs the whens reference get a `response` child each.
+        let mut reads = Vec::with_capacity(forms.len());
         for form in &forms {
-            self.plan_award(t, e, el, form, &mut responses)?;
+            reads.push(self.plan_award(t, e, el, form, &mut responses)?);
         }
         // The inputs written in it its awards read none of, a response
         // each too, after those (D84 item 8).
@@ -294,6 +295,9 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[k.index()].props = w.finish().0;
         }
         let awards: Vec<ElemId> = forms.iter().map(|f| f.e).collect();
+        if self.rd.color_inputs_separately(el)? {
+            self.plan_input_credits(t, &awards, &reads, &responses, credited)?;
+        }
         let best = credited_awards(&mut wiring, &awards, credited);
         if !needs_input
             && read > 0
@@ -442,6 +446,11 @@ impl<'a> Planning<'a> {
             handGraded: Source::constant(if hand { 1.0 } else { 0.0 }),
             responded,
             responseHasBeenSubmitted: Source::own(ever),
+            colorInputsSeparately: Source::constant(if self.rd.color_inputs_separately(el)? {
+                1.0
+            } else {
+                0.0
+            }),
             numSubmissions: Source::given(0.0),
             justSubmitted: Source::given(0.0),
             maxNumAttempts: max.unwrap_or(Source::constant(f64::INFINITY)),
@@ -677,7 +686,8 @@ impl<'a> Planning<'a> {
             ));
             award_wiring.set_public_sources(award::Props {
                 credit,
-                awarded: Source::computed(OpSpec::Mul, vec![award::Props::PORTS.credit, holds]),
+                fractionSatisfied: Source::own(holds),
+                awarded: award_awarded(),
             });
             self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
             planned.push(a);
@@ -814,7 +824,8 @@ impl<'a> Planning<'a> {
                 ));
                 award_wiring.set_public_sources(award::Props {
                     credit,
-                    awarded: Source::computed(OpSpec::Mul, vec![award::Props::PORTS.credit, holds]),
+                    fractionSatisfied: Source::own(holds),
+                    awarded: award_awarded(),
                 });
                 self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
                 planned.push(a);
@@ -849,9 +860,10 @@ impl<'a> Planning<'a> {
         answer_el: NodeId,
         form: &AwardForm,
         responses: &mut Vec<((u32, ElemId), ElemId)>,
-    ) -> Result<()> {
+    ) -> Result<Vec<(u32, ElemId)>> {
         let d = self.rd.dast;
         let mut wiring = ElemWiring::of(Role::Award.ty());
+        let mut reads = Vec::new();
         let credit = self.award_credit(t, form.e, &form.attr_els())?;
         let credit = clamp_credit(&mut wiring, credit);
         let mut els = form.attr_els();
@@ -879,8 +891,13 @@ impl<'a> Planning<'a> {
                     };
                     // With `forAnswer` inputs (ADR 0094), a reference is a
                     // response only where outlining made one.
-                    if let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p)
-                        && !responses.iter().any(|(k, _)| *k == key)
+                    let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+                        continue;
+                    };
+                    if !reads.contains(&key) {
+                        reads.push(key);
+                    }
+                    if !responses.iter().any(|(k, _)| *k == key)
                         && let Some(r) = self.rd.answer_response(t, answer_e, key)
                     {
                         self.plan_response(t, r, p, input_type);
@@ -920,9 +937,86 @@ impl<'a> Planning<'a> {
         self.check_references_are_responses(t, answer_e, form, responses)?;
         wiring.set_public_sources(award::Props {
             credit,
-            awarded: Source::computed(OpSpec::Mul, vec![award::Props::PORTS.credit, holds]),
+            fractionSatisfied: Source::own(holds),
+            awarded: award_awarded(),
         });
         self.tables[t.index()].plans[form.e.index()].props = wiring.finish().0;
+        Ok(reads)
+    }
+
+    /// Each input's own credit, for an answer that colors its inputs
+    /// separately (`colorInputsSeparately`, ADR 0077), as the current
+    /// core's `creditAchievedPerInput`: for each response its awards'
+    /// `<when>`s read (`reads`, per award, the inputs it reads), the most
+    /// that the awards reading it which the answer credits earn
+    /// (`Reduction::AwardCredited`) over the most they give, in its
+    /// `creditAchieved`. A response no award reads keeps none, as does one
+    /// whose awards give nothing (a renderer then shows the answer's).
+    fn plan_input_credits(
+        &mut self,
+        t: TemplateId,
+        awards: &[ElemId],
+        reads: &[Vec<(u32, ElemId)>],
+        responses: &[((u32, ElemId), ElemId)],
+        credited: u8,
+    ) -> Result<()> {
+        let m = awards.len();
+        if 2 * m > MAX_VEC_IN {
+            return Err(Error::Unsupported(format!(
+                "<answer colorInputsSeparately> with more than {} <award>s",
+                MAX_VEC_IN / 2
+            )));
+        }
+        let at = award::Props::PORTS;
+        for &(key, r) in responses {
+            let reading: Vec<usize> = (0..m).filter(|&j| reads[j].contains(&key)).collect();
+            if reading.is_empty() {
+                continue;
+            }
+            let planned = std::mem::take(&mut self.tables[t.index()].plans[r.index()].props);
+            let mut w = ElemWiring::of(Role::Response.ty());
+            let mut every = Vec::with_capacity(2 * m);
+            for port in [at.awarded, at.fractionSatisfied] {
+                for &a in awards {
+                    every.push(w.hidden(Source::alias(Arg::Elem(a, port))));
+                }
+            }
+            let (mut earned, mut most) = (None, None);
+            for j in reading {
+                let credited_j = w.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Reduce {
+                        op: crate::program::Reduction::AwardCredited {
+                            k: credited,
+                            j: byte(j),
+                        },
+                        n: byte(2 * m),
+                    }),
+                    every.clone(),
+                ));
+                let gives = w.hidden(Source::alias(Arg::Elem(awards[j], at.credit)));
+                let mut fold = |acc: Option<Port>, p: Port| {
+                    Some(match acc {
+                        None => p,
+                        Some(b) => w.hidden(Source::computed(OpSpec::Max, vec![b, p])),
+                    })
+                };
+                earned = fold(earned, credited_j);
+                most = fold(most, gives);
+            }
+            let (Some(earned), Some(most)) = (earned, most) else {
+                unreachable!("a response some award reads");
+            };
+            let mut planned = planned.into_iter();
+            let mut next = || planned.next().unwrap_or_else(Source::absent);
+            let (response, submitted, value) = (next(), next(), next());
+            w.set_public_sources(response::Props {
+                response,
+                submitted,
+                value,
+                creditAchieved: Source::computed(OpSpec::Div, vec![earned, most]),
+            });
+            self.tables[t.index()].plans[r.index()].props = w.finish().0;
+        }
         Ok(())
     }
 
@@ -1133,6 +1227,7 @@ impl<'a> Planning<'a> {
                 response: Source::reference(p),
                 submitted: Source::given(NO_VALUE),
                 value: Source::own(at.submitted),
+                creditAchieved: Source::absent(),
             },
             Some(ValueKind::Math | ValueKind::Point) => {
                 let id = self.ar.arena.push(Expr::Cell(p));
@@ -1141,6 +1236,7 @@ impl<'a> Planning<'a> {
                     response: Source::sym_expr(id, Post::None),
                     submitted: Source::Leaf(Leaf::GivenMath(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
+                    creditAchieved: Source::absent(),
                 }
             }
             _ => {
@@ -1177,6 +1273,7 @@ impl<'a> Planning<'a> {
             response: live,
             submitted,
             value,
+            creditAchieved: Source::absent(),
         }
         .into_vec();
     }
@@ -1368,6 +1465,12 @@ pub(in crate::compile) fn clamp_credit(wiring: &mut ElemWiring, credit: Source) 
     let lo = wiring.hidden(Source::constant(0.0));
     let hi = wiring.hidden(Source::constant(1.0));
     Source::computed(OpSpec::Vec(VecOp::Clamp), vec![given, lo, hi])
+}
+
+/// An award's `awarded`: its `credit` times its `fractionSatisfied`.
+fn award_awarded() -> Source {
+    let at = award::Props::PORTS;
+    Source::computed(OpSpec::Mul, vec![at.credit, at.fractionSatisfied])
 }
 
 /// The credit of an answer's awards: the best one's, or with

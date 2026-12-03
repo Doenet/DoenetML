@@ -571,8 +571,36 @@ impl CondParser<'_> {
         self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::and)
     }
 
+    /// With `matchPartial`, the mean of its operands, how far they hold
+    /// together, as the current core's `evaluateLogic`; else the least.
     fn and(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
-        self.chain(cp, wiring, "and", '&', OpSpec::Min, Self::not)
+        if !self.compare.partial {
+            return self.chain(cp, wiring, "and", '&', OpSpec::Min, Self::not);
+        }
+        let mut operands = vec![self.not(cp, wiring)?];
+        loop {
+            if self.is_word("and") {
+                self.pos += 1;
+            } else if self.is_op(0, '&') {
+                self.pos += if self.is_op(1, '&') { 2 } else { 1 };
+            } else {
+                break;
+            }
+            operands.push(self.not(cp, wiring)?);
+        }
+        if operands.len() == 1 {
+            return Ok(operands[0]);
+        }
+        if operands.len() > crate::limits::MAX_VEC_IN {
+            return Err(self.err("too many operands of `and`".into()));
+        }
+        Ok(wiring.hidden(Source::computed(
+            OpSpec::Vec(VecOp::Reduce {
+                op: crate::program::Reduction::Mean,
+                n: crate::limits::byte(operands.len()),
+            }),
+            operands,
+        )))
     }
 
     /// `next`s joined by `word`, `c` or `cc`, folded left with `op`.

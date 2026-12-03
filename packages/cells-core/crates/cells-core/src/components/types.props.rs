@@ -491,13 +491,15 @@ impl ComponentType {
                 ("handGraded", Is(Boolean)),
                 ("responded", Is(Boolean)),
                 ("responseHasBeenSubmitted", Is(Boolean)),
+                // Whether it colors each input by its own credit (ADR 0077).
+                ("colorInputsSeparately", Is(Boolean)),
             ],
             Response => &[
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
             ],
-            Award => &[("awarded", Is(Boolean))],
+            Award => &[("awarded", Is(Boolean)), ("fractionSatisfied", Is(Number))],
             UpdateValue => &[
                 // The reference it writes, and a value of its type (D54).
                 ("target", Code),

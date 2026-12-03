@@ -46,6 +46,10 @@ component! {
         // Whether it was ever submitted (the current core's
         // `responseHasBeenSubmitted`).
         responseHasBeenSubmitted: by_planner { boolean },
+        // Whether it colors each input by the awards reading it (a literal
+        // 0/1, ADR 0077): each input's credit is then its response's
+        // `creditAchieved`, where its awards give one.
+        colorInputsSeparately: by_planner { boolean },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
