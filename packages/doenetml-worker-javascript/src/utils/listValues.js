@@ -1,5 +1,5 @@
 import me from "math-expressions";
-import { textToAst } from "./math";
+import { textToAst, treeContainsBlank } from "./math";
 import { codedDiagnostic } from "./diagnostics";
 import { returnGroupIntoListEntriesOfComponentType } from "../components/commonsugar/lists";
 import { kindOfComponentType } from "./componentKinds";
@@ -124,6 +124,7 @@ export function extractComparableValue({
                 textValue: component.stateValues.value.toString(),
                 // what a `<tally>` reports as the category of a math
                 mathValue: component.stateValues.value,
+                ...blankMark(component.stateValues.value),
             },
             stillNumeric: isRealNumber(numericalValue),
         };
@@ -191,6 +192,25 @@ export function extractComparableValue({
 }
 
 /**
+ * Whether `math`, a math-expression, holds a blank `＿` anywhere
+ * (`treeContainsBlank`): a math left blank, a math whose text does not parse
+ * (`x²`), or one with a blank among other terms (`x + ＿`). It is what
+ * `<math>`'s own equality tests when `matchBlanks` is false, and such a math
+ * equals nothing, itself and other blanks included (D37 rule 1, D10, VAL-5).
+ */
+export function isBlankMath(math) {
+    return treeContainsBlank(math.tree);
+}
+
+/**
+ * `{ blank: true }` for a math that is a blank (`isBlankMath`), to spread into
+ * its extracted value, and `{}` otherwise.
+ */
+function blankMark(math) {
+    return isBlankMath(math) ? { blank: true } : {};
+}
+
+/**
  * Compare two extracted values. `numeric` selects numerical or lexicographic
  * ordering; the caller decides that once for the whole list.
  */
@@ -238,10 +258,18 @@ function hasRealNumericalValue(value) {
  * and booleans have no numerical value, so they are ordered by their text
  * alone, as before.
  *
+ * A blank math (`isBlankMath`) is placed after every other value.
+ *
  * Two values are equal (`<indexOf>`, `<tally>`) exactly when this places
- * them together (`valuesAreEqual`).
+ * them together and neither is a blank (`valuesAreEqual`).
  */
 export function compareForOrdering(a, b, numeric) {
+    // A blank math (`blank`) is placed after every other value, and blanks
+    // together, which a stable sort keeps in written order. Being placed
+    // together does not make them equal (`valuesAreEqual`).
+    if (a.blank || b.blank) {
+        return a.blank === b.blank ? 0 : a.blank ? 1 : -1;
+    }
     if (numeric) {
         return compareExtractedValues(a, b, true);
     }
@@ -265,19 +293,28 @@ export function compareForOrdering(a, b, numeric) {
  * by it (`<indexOf target="0.5">1/2 x</indexOf>` is `1`, as it is without
  * the `x`); a value with one and a value without one differ (the math `2`
  * and the text `2`); two values without one are compared by their text.
+ *
+ * A blank math (`isBlankMath`) equals nothing, another blank and itself
+ * included (D37 rule 1), as `<math>` compares without `matchBlanks`: so
+ * `<indexOf target="x²">x² y</indexOf>` is 0 and `<tally>` counts no blank.
  */
 export function valuesAreEqual(a, b, numeric) {
+    if (a.blank || b.blank) {
+        return false;
+    }
     return compareForOrdering(a, b, numeric) === 0;
 }
 
 /**
  * Whether `value` has no value to be placed by: a blank (`missing`, a
- * reference that names nothing, VAL-5) or, compared by number, a value that
+ * reference that names nothing, VAL-5, or a math holding a blank, `blank`)
+ * or, compared by number, a value that
  * is not one (`NaN`, as a `<number>` whose content does not parse is).
  */
 function isBlankForSorting(value, numeric) {
     return (
         value.missing === true ||
+        value.blank === true ||
         (numeric && Number.isNaN(value.numericalValue))
     );
 }
@@ -736,6 +773,7 @@ export function comparableValueFromRaw(value) {
             numericalValue,
             textValue: value.toString(),
             isNumeric: isRealNumber(numericalValue),
+            ...blankMark(value),
         };
     }
     return { numericalValue: NaN, textValue: String(value), isNumeric: false };

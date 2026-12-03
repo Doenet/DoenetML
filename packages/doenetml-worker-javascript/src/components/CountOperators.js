@@ -4,6 +4,7 @@ import {
     comparableValueFromRaw,
     compareExtractedValues,
     compareForOrdering,
+    isBlankMath,
     isRealNumber,
     valuesAreEqual,
     returnBreakStringsIntoTypeSugarInstruction,
@@ -12,6 +13,7 @@ import { returnListTypeAttribute } from "../utils/listIndexOperators";
 import { returnBreakStringsIntoMathsBySpacesSugarInstruction } from "../utils/mathOperatorChildren";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { mathValue } from "../utils/dast/choiceValuesAsRunTime";
+import { MISSING_TEXT } from "../utils/missing";
 import { countValuesInBins, cutPointsAscend } from "../utils/binning";
 
 /**
@@ -67,7 +69,8 @@ function hasRepeatedCategory(categories, numeric, typeWritten) {
  * (`valuesAreEqual`), pair by pair, so `categories="1 1.0"` names one number
  * twice, whatever else the list holds. A category written as text is the math
  * it reads as (`categoryAsMath`), as it is when counting, so
- * `categories="2x 2*x"` names one math twice. With a `type` written on the
+ * `categories="2x 2*x"` names one math twice, and a blank none
+ * (`categories="＿ ＿"`, D37). With a `type` written on the
  * `<tally>`, two written as text are the same only as text: with
  * `type="text"`, `categories="1 1.0"` are two.
  */
@@ -86,10 +89,14 @@ function categoriesAreEqual(category, other, numeric, typeWritten) {
  * A declared category as compared with a math: a category written as text
  * with no `type` on the `<tally>` carries the text of the math it reads as
  * (`mathText`, see `comparableCategory`), which is the text a math is
- * compared by (`valuesAreEqual`), so `x+1` is `x + 1` and `2*x` is `2 x`.
+ * compared by (`valuesAreEqual`), so `x+1` is `x + 1` and `2*x` is `2 x`;
+ * one that reads as a blank (`mathBlank`) is a blank, which equals nothing.
  * Any other category is itself.
  */
 function categoryAsMath(category) {
+    if (category.mathBlank) {
+        return { ...category, blank: true };
+    }
     return category.mathText === undefined
         ? category
         : { ...category, textValue: category.mathText };
@@ -102,6 +109,8 @@ function categoryAsMath(category) {
  * for a text, so `categories="x 1"` counts the maths `x` and `1`,
  * `categories="x+1"` the math `x+1` (shown `x + 1`), and the texts `x` and `1`
  * of a `<tally type="text">`. Otherwise as `valuesAreEqual`, pair by pair.
+ * A blank math is in no category, and a category that is a blank math, or
+ * reads as one for a math, counts nothing (D37).
  */
 function valueIsInCategory(value, category, numeric) {
     if (category.fromText && !isRealNumber(value.numericalValue)) {
@@ -109,6 +118,9 @@ function valueIsInCategory(value, category, numeric) {
         // `categories="x+1"` counts the math `x+1`, whose text is `x + 1`.
         const compared =
             value.mathValue !== undefined ? categoryAsMath(category) : category;
+        if (value.blank || compared.blank) {
+            return false;
+        }
         return compareExtractedValues(value, compared, false) === 0;
     }
     return valuesAreEqual(value, category, numeric && category.isNumeric);
@@ -143,6 +155,10 @@ function isMalformedNumber(value) {
  * out here and go uncounted, exactly as `<binCounts>` leaves them out of every
  * bin.
  *
+ * A blank math (`isBlankMath`) is no category either, and goes uncounted:
+ * it equals nothing, not even another blank (D37), so each would otherwise
+ * be a category of its own counted zero times, as a `NaN` would.
+ *
  * The test is per value rather than per list. Gating it on the list being
  * compared numerically would let a malformed number through the moment any
  * text was mixed in, where it would survive as the text `NaN`, form a category
@@ -173,7 +189,7 @@ function isMalformedNumber(value) {
 function distinctValues(values, numeric) {
     const distinct = [];
     for (const value of values) {
-        if (isMalformedNumber(value)) {
+        if (isMalformedNumber(value) || value.blank) {
             continue;
         }
         if (!distinct.some((seen) => valuesAreEqual(seen, value, numeric))) {
@@ -433,13 +449,13 @@ function tallyValues({
     const comparableCategories =
         declaredCategories === null
             ? distinctValues(values, numeric)
-            : declaredCategories.map((raw, ind) =>
-                  comparableCategory(raw, {
-                      readAsMath:
-                          !typeWritten &&
-                          (declaredFrom?.[ind] ?? "text") === "text",
-                  }),
-              );
+            : declaredCategories.map((raw, ind) => {
+                  const from = declaredFrom?.[ind] ?? "text";
+                  return comparableCategory(raw, {
+                      readAsMath: !typeWritten && from === "text",
+                      fromComponent: !typeWritten && from !== "text",
+                  });
+              });
 
     const counts = comparableCategories.map(() => 0);
     let anyUncounted = false;
@@ -494,9 +510,10 @@ function tallyValues({
     const diagnostics = [];
 
     // Reported only for declared categories, which is what the message speaks
-    // of. With inferred ones the only value that can go uncounted is a `NaN`
-    // that `distinctValues` deliberately made no category for, and calling that
-    // a value outside the declared categories would misdescribe it twice over.
+    // of. With inferred ones the only values that can go uncounted are a
+    // `NaN` and a blank, which `distinctValues` deliberately made no category
+    // for, and calling one a value outside the declared categories would
+    // misdescribe it twice over.
     if (anyUncounted && declaredCategories !== null) {
         diagnostics.push(
             codedDiagnostic({ type: "info", code: "doenet-i0050" }),
@@ -537,7 +554,10 @@ function tallyValues({
  * `categories="$someList"` — already is the value it names, and rereading its
  * displayed form would lose the digits the display rounded away.
  */
-function comparableCategory(raw, { readAsMath = false } = {}) {
+function comparableCategory(
+    raw,
+    { readAsMath = false, fromComponent = false } = {},
+) {
     const value = comparableValueFromRaw(raw);
 
     if (value === null || typeof raw !== "string") {
@@ -554,12 +574,20 @@ function comparableCategory(raw, { readAsMath = false } = {}) {
     // only as it says.
     // Read by the one function that gives a `<math>`'s value, so the
     // category and the piece are parsed alike, decimals and intervals
-    // included. Text that does not parse (a blank) is compared by its text.
+    // included. Text that reads as a math holding a blank (`＿`, `x²`, which
+    // does not parse) counts no math (`mathBlank`, D37), and is compared by
+    // its text with a text.
     if (readAsMath) {
         const math = mathValue([raw]);
-        if (math.tree !== "＿") {
+        if (isBlankMath(math)) {
+            value.mathBlank = true;
+        } else {
             value.mathText = math.toString();
         }
+    } else if (fromComponent && raw.includes(MISSING_TEXT)) {
+        // The text of a `<math>` (or input) holding a blank, which arrives
+        // as its text (`categories="$e"` of an empty `<math>`): a blank too.
+        value.mathBlank = true;
     }
 
     let numericalValue;
@@ -587,6 +615,7 @@ function comparableCategory(raw, { readAsMath = false } = {}) {
               isNumeric: true,
               fromText: true,
               mathText: value.mathText,
+              mathBlank: value.mathBlank,
           }
         : value;
 }

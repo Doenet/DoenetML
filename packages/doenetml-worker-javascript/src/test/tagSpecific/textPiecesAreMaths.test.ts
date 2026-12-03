@@ -322,8 +322,8 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
                 // intervals, and a decimal kept exactly
                 p7: "2, 1",
                 p8: "1",
-                // text that does not parse is compared by its text, and the
-                // piece is a blank
+                // text that does not parse is a blank, as the piece is, and
+                // a blank equals nothing (D37)
                 p9: "0",
             },
         );
@@ -359,6 +359,70 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
             expect(texts.p, type).eq(text);
             expect(found, type).eqls(codes);
         }
+    });
+
+    it("a blank equals nothing, another blank and itself included (D37)", async () => {
+        // A math holding a blank (`＿`, text that does not parse such as
+        // `x²`, a blank among other terms) is never equal to anything, as
+        // `<math>` compares without `matchBlanks`. It is in no category, and
+        // is placed after every other value, blanks in written order.
+        await expectTexts(
+            `
+<math name="e"/>
+<mathInput name="mi"/>
+<p name="i1"><indexOf target="x²">x² y</indexOf></p>
+<p name="i2"><indexOf target="＿">＿ y</indexOf></p>
+<p name="i3"><indexOf target="$e">$e y</indexOf></p>
+<p name="i4"><indexOf target="$mi">$mi y</indexOf></p>
+<p name="i5"><indexOf target="y x²">x² y</indexOf></p>
+<tally name="t1">x² x² x</tally>
+<p name="t1p">$t1</p>
+<p name="t1c">$t1.categories</p>
+<p name="t2"><tally>＿ a+＿ a+＿</tally></p>
+<p name="c1"><tally categories="＿">x² ＿ $e</tally></p>
+<p name="c2"><tally categories="$e">x² ＿ $e</tally></p>
+<p name="c3"><tally categories="x ＿">x ＿ x²</tally></p>
+<p name="c4"><tally categories="＿ ＿">＿</tally></p>
+<p name="c5"><tally categories="$e $e">＿</tally></p>
+<p name="c6"><tally type="math" categories="＿ x²">＿</tally></p>
+<p name="s1"><searchSorted target="x²">1 x² x²</searchSorted></p>
+<p name="s2"><searchSorted target="x²" side="right">1 x² x²</searchSorted></p>
+<p name="s3"><searchSorted target="1" side="right">1 1 x²</searchSorted></p>
+<p name="s4"><searchSorted target="＿" side="right" allowUnsorted>x² 1 ＿</searchSorted></p>
+<p name="o1"><sort>x² 1 ＿ a</sort></p>
+<p name="o2"><sortIndices>x² 1 ＿ a</sortIndices></p>
+<p name="o3"><sort>a+＿ b</sort></p>
+<p name="o4"><sortIndices>＿ a+＿ x² b</sortIndices></p>
+`,
+            {
+                i1: "0",
+                i2: "0",
+                i3: "0",
+                i4: "0",
+                i5: "2, 0",
+                // no category for a blank, as none for a `NaN`
+                t1p: "1",
+                t1c: "x",
+                t2: "",
+                c1: "0",
+                c2: "0",
+                c3: "1, 0",
+                // two blanks are not one category twice: no warning
+                c4: "0, 0",
+                c5: "0, 0",
+                c6: "0, 0",
+                // a blank target goes after every other value and before
+                // the blanks, whichever the side
+                s1: "2",
+                s2: "2",
+                s3: "3",
+                s4: "2",
+                o1: "1, a, ＿, ＿",
+                o2: "2, 4, 1, 3",
+                o3: "b, a + ＿",
+                o4: "4, 1, 2, 3",
+            },
+        );
     });
 
     it("equal values keep the order they were written in", async () => {

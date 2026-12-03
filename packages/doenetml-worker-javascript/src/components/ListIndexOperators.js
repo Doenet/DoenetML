@@ -268,6 +268,11 @@ export class SearchSorted extends ListIndexBaseListOperator {
                     // touch, dominates until lists reach the thousands with
                     // comparably many targets.
                     //
+                    // A blank (`isBlankMath`) equals nothing, so `side`
+                    // does not move the target past one (D37): a blank
+                    // target goes after every other value and before any
+                    // blank, whichever the side.
+                    //
                     // Under `allowUnsorted` none of that holds, because the list is not
                     // in order and the position of an entry says nothing about
                     // where the target belongs. Counting the entries below it
@@ -293,7 +298,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
                             if (
                                 comparison < 0 ||
                                 (dependencyValues.side === "right" &&
-                                    comparison === 0)
+                                    valuesAreEqual(value, target, numeric))
                             ) {
                                 count++;
                             }
@@ -311,7 +316,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
                         if (
                             comparison < 0 ||
                             (dependencyValues.side === "right" &&
-                                comparison === 0)
+                                valuesAreEqual(value, target, numeric))
                         ) {
                             index = ind + 2;
                         }

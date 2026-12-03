@@ -4,7 +4,11 @@ import {
 } from "./abstract/ReorderedValueList";
 import { entryKind } from "./abstract/ValueListComponent";
 import Sort, { returnSortAttributes } from "./Sort";
-import { compareForSorting, isRealNumber } from "../utils/listValues";
+import {
+    compareForSorting,
+    isBlankMath,
+    isRealNumber,
+} from "../utils/listValues";
 import { coordinatesOf, coordinatesValue } from "./abstract/GraphicalValueList";
 
 /**
@@ -200,6 +204,8 @@ function comparableEntryValue(value, kind) {
             numericalValue,
             textValue: value.toString(),
             numeric: isRealNumber(numericalValue),
+            // a blank, placed last (`compareForSorting`)
+            ...(isBlankMath(value) ? { blank: true } : {}),
         };
     }
     return {
