@@ -340,12 +340,14 @@ export async function getSchemaViolations(
                     attrName,
                     directParentName,
                 );
-                // A `<list>`'s `type` names a tag exactly (D63.4), and one
-                // naming no type of list is the core's error `doenet-e0099`
-                // (D76), not this warning: the core reports it as an error at
-                // the attribute, with the types a list may be, so the editor
-                // says the same. A value differing only in case is the core's
-                // `doenet-w0197`; an attribute with no value, its
+                // A `<list>`'s `type` names a value type, an object tag or
+                // `content` (D83), matched exactly (D63.4), and one naming
+                // no type of list is the core's error `doenet-e0099` (D76),
+                // not this warning: the core reports it as an error at the
+                // attribute, with the keywords a list's type may be and, for
+                // `integer` or a content tag, the type to write, so the
+                // editor says the same. A value differing only in case is
+                // the core's `doenet-w0197`; an attribute with no value, its
                 // `doenet-e0072`.
                 if (
                     name === "list" &&
@@ -359,14 +361,39 @@ export async function getSchemaViolations(
                     ) {
                         const type = toXml(attr.children);
                         if (!allowedValues.lowerCase.has(type.toLowerCase())) {
-                            const allowed = [...allowedValues.correctCase]
+                            const schemaAttribute = this.schemaElementsByName[
+                                name
+                            ]?.attributes.find((a) => a.name === "type");
+                            const suggestions =
+                                schemaAttribute?.valueSuggestions ?? {};
+                            // a tag in another case is the core's
+                            // `doenet-w0197`, then this error
+                            const suggestion =
+                                Object.entries(suggestions).find(
+                                    ([value]) =>
+                                        value.toLowerCase() ===
+                                        type.toLowerCase(),
+                                )?.[1] ?? "none";
+                            const allowed = [
+                                "math",
+                                "number",
+                                "text",
+                                "boolean",
+                                "content",
+                            ]
                                 .map((v) => `"${v}"`)
                                 .join(", ");
+                            const write =
+                                suggestion === "number"
+                                    ? ' Write `type="number"`: integers, numbers and maths are one type.'
+                                    : suggestion === "content"
+                                      ? ' Write `type="content"`: all content is one type.'
+                                      : "";
                             ret.push(
                                 codedLspDiagnostic({
                                     code: "doenet-e0099",
-                                    message: `\`type="${type}"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}. It is ignored, and the list's type is decided from what it holds.`,
-                                    args: { type, allowed },
+                                    message: `\`type="${type}"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`.${write} It is ignored, and the list's type is decided from what it holds.`,
+                                    args: { type, allowed, suggestion },
                                     range: attributeRange(attr),
                                     severity: DiagnosticSeverity.Error,
                                 }),

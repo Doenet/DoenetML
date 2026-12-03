@@ -3,8 +3,15 @@
  * document loads (D46 part 1 item 2, TYPE, D45), before the sugar, which
  * splits a list's text by its type:
  *
- * 1. a literal `type`, a tag name matched exactly (D63.4): `math`, `number`,
- *    `text`, `boolean`, `point`, `vector` or `interval`;
+ * 1. a literal `type`, matched exactly (D63.4), naming (D83,
+ *    `listTypeNamed`) a value type (`math`, `number`, `text`, `boolean`),
+ *    the tag of an object (`point`, `polygon`, `atom`), or `content`. A value
+ *    type says how the entries are read and held: integer, number and math
+ *    are one type (D44), so a `<number>` in a math list, or a `<math>` in a
+ *    number list (holding its numerical value), is no error. An object tag
+ *    admits that tag and the tags built on it, by the tag written (TYPE-1):
+ *    a list of `polygon`s takes a `<triangle>`, a list of `triangle`s no
+ *    `<polygon>`. `content` admits any content (D46 part 2);
  * 2. else the components in it (`<list><point/>…</list>`, `<list>$P
  *    $Q</list>`, a list or a collection flattened into its items, as a
  *    `<shuffle>` reads them, `reorderedItemsAtLoad.ts`), with text beside
@@ -59,13 +66,21 @@
  *   take (D76), such as `displayDigits` on a text list.
  *
  * A `type` naming no type of list is an error (`doenet-e0099`, D76), and
- * is ignored: the type is decided from the items. An `<li>` written
+ * is ignored: the type is decided from the items. So are `integer`,
+ * suggesting `type="number"`, a content tag (`p`, `section`), suggesting
+ * `type="content"`, and a tag that is neither a value type nor an object
+ * (`group`, an input, a composite) (D83). `content` in another case is
+ * applied with `doenet-w0197`, as a tag in another case is before the
+ * document loads (`valueNamesComponentType`). An `<li>` written
  * directly in a `<list>` is left out, with a warning suggesting `<ul>` or
  * `<ol>` (`doenet-w0212`, D46 part 1 item 4).
  *
  * A `<list>` of components with no typed list (objects such as `<atom>`s or
  * `<line>`s, content such as `<p>`s, or groups of several kept whole as
- * records) stays a `<list>`, the collection `List.js` is (D-B of PR 69).
+ * records), from its items or a `type` naming them (`type="atom"`,
+ * `type="content"`, D83), stays a `<list>`, the collection `List.js` is
+ * (D-B of PR 69). An empty one with such a `type` is of that type where it
+ * is an item (`doenetAttributes.emptyCollectionOf`, D46 part 1 item 16).
  * Text beside its items only separates them (commas and blanks, left out);
  * other text is an item of another type, `doenet-e0076`. It takes only the
  * attributes every component has, and `asList` (others are
@@ -89,7 +104,12 @@ import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 import { codedDiagnostic, DiagnosticError } from "../diagnostics";
 import { convertToErrorComponent } from "./errors";
 import { allComponents } from "./copiedAwards";
-import { LIST_TYPES } from "../listTypes";
+import {
+    LIST_TYPES,
+    LIST_VALUE_TYPES,
+    listTypeNamed,
+    type ListTypeNamed,
+} from "../listTypes";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { splitListEntries } from "../../components/commonsugar/lists";
 import { textToAst } from "../math";
@@ -139,6 +159,37 @@ export function decideListTypesAtLoad({
         referents,
     });
     const reader = description.reader;
+    type Item = Parameters<typeof reader.typeOf>[0];
+    /**
+     * A `type` naming an object with no typed list, or `content` (D83): the
+     * list stays a `<list>` of it, and admits only items of it.
+     */
+    type WrittenCollection = {
+        /** as written: the object's tag, or `content` */
+        type: string;
+        /**
+         * the item an empty list of it is, read where it is an item
+         * (D46 part 1 item 16)
+         */
+        item: Item;
+        /**
+         * whether it admits `item`: an object, by the tag written, that tag
+         * and the tags built on it (never by value, TYPE-1); content, any
+         * content (D46 part 2)
+         */
+        admits: (item: Item) => boolean;
+    };
+    /**
+     * An empty `<list type="content">`, read where it is an item: content,
+     * holding no components.
+     */
+    const EMPTY_CONTENT_ITEM: Item = {
+        kind: "several",
+        tag: "list",
+        count: 0,
+        how: "emptyContent",
+        children: [],
+    };
     const properties = propertyTypeReader({ componentInfoObjects, referents });
     const allClasses = componentInfoObjects.allComponentClasses as Record<
         string,
@@ -737,19 +788,30 @@ export function decideListTypesAtLoad({
         list: SerializedComponent,
         found?: { item: Parameters<typeof reader.typeOf>[0]; key: string },
         kindOf?: Parameters<typeof reader.typeOf>[0],
+        written?: WrittenCollection,
     ) {
         const text = (list.children ?? []).find(
             (child): child is string =>
                 typeof child === "string" && !/^[\s,]*$/.test(child),
         );
-        if (text !== undefined && found !== undefined) {
+        if (
+            text !== undefined &&
+            (found !== undefined || written !== undefined)
+        ) {
             makeError(
                 list,
                 new DiagnosticError({
                     code: "doenet-e0076",
                     args: {
                         component: "list",
-                        ...reader.describe(found.item, "first"),
+                        ...(written !== undefined
+                            ? {
+                                  firstKind: "type",
+                                  first: written.type,
+                                  firstCount: 1,
+                                  firstPiece: "",
+                              }
+                            : reader.describe(found!.item, "first")),
                         secondKind: "piece",
                         second: "text",
                         secondCount: 1,
@@ -770,7 +832,10 @@ export function decideListTypesAtLoad({
             if (
                 name.startsWith("_") ||
                 name.includes(":") ||
-                collectionAttributes.includes(name)
+                collectionAttributes.includes(name) ||
+                // a `type` it is of, or one naming no type, which is
+                // `doenet-e0099` already
+                name === "type"
             ) {
                 continue;
             }
@@ -793,12 +858,26 @@ export function decideListTypesAtLoad({
             return;
         }
 
+        // an empty list of the type written is of that type where it is an
+        // item (D46 part 1 item 16), as an empty typed list is
+        if (
+            found === undefined &&
+            kindOf === undefined &&
+            written !== undefined &&
+            holdsNothingWritten(list)
+        ) {
+            kindOf = written.item;
+        }
         list.children = (list.children ?? []).filter(
             (child) => typeof child !== "string",
         );
-        if (found !== undefined) {
+        if (written !== undefined) {
+            // its kind is the type written, whatever its items are
+            collectionItem.set(list, written.item);
+        } else if (found !== undefined) {
             collectionItem.set(list, found.item);
-        } else if (kindOf !== undefined) {
+        }
+        if (found === undefined && kindOf !== undefined) {
             // its kind, without what the item holds or where it is
             list.doenetAttributes = {
                 ...(list.doenetAttributes ?? {}),
@@ -818,7 +897,10 @@ export function decideListTypesAtLoad({
                           },
             };
         }
-        if (found?.key === "content" && list.attributes?.asList === undefined) {
+        if (
+            (found?.key === "content" || written?.type === "content") &&
+            list.attributes?.asList === undefined
+        ) {
             list.attributes = {
                 ...list.attributes,
                 asList: {
@@ -1049,6 +1131,41 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * Keep `list`, whose `type` names an object with no typed list or
+     * `content` (`written`, D83), a `<list>` of it (`decideCollection`):
+     * an item it doesn't admit (`typed`, the items of a type known) is
+     * `doenet-e0076`, as is text other than commas and blanks.
+     */
+    function decideWrittenCollection(
+        list: SerializedComponent,
+        written: WrittenCollection,
+        typed: { item: Item; key: string }[],
+    ) {
+        const other = typed.find(({ item }) => !written.admits(item));
+        if (other) {
+            makeError(
+                list,
+                new DiagnosticError({
+                    code: "doenet-e0076",
+                    args: {
+                        component: "list",
+                        firstKind: "type",
+                        first: written.type,
+                        firstCount: 1,
+                        firstPiece: "",
+                        ...reader.describe(other.item, "second"),
+                        suggestType: "no",
+                        wrap: "no",
+                        mTag: "m",
+                    },
+                }),
+            );
+            return;
+        }
+        decideCollection(list, typed[0], undefined, written);
+    }
+
+    /**
      * Decide the type of `list`, whose lists are decided (see above), and
      * make it the typed list of it, or its error. With `mayWait`, a list
      * whose items are only text and items of lists being decided that hold
@@ -1060,13 +1177,67 @@ export function decideListTypesAtLoad({
         list: SerializedComponent,
         mayWait: boolean,
     ): SerializedComponent[] | undefined {
-        // a literal `type`, a tag name matched exactly
+        // a literal `type`, a tag name matched exactly (D63.4), naming a
+        // value type, an object tag or `content` (D83)
         const typeAttribute = attributeOf(list, "type");
         let written: string | undefined;
+        let writtenCollection: WrittenCollection | undefined;
         if (typeAttribute !== undefined) {
-            const value = literalText(typeAttribute);
-            if (value !== undefined && Object.hasOwn(LIST_TYPES, value)) {
-                written = value;
+            let value = literalText(typeAttribute);
+            const position = (typeAttribute as any).position ?? list.position;
+            const sourceDoc =
+                (typeAttribute as any).sourceDoc ?? list.sourceDoc;
+            if (
+                value !== undefined &&
+                value !== "content" &&
+                value.toLowerCase() === "content"
+            ) {
+                // `content` is no tag, so isn't given its spelling before
+                // the document loads as a tag is
+                // (`valueNamesComponentType`): another case is applied for
+                // now, with the same warning (D63.4)
+                diagnostics.push(
+                    codedDiagnostic({
+                        type: "warning",
+                        code: "doenet-w0197",
+                        args: {
+                            kind: "value",
+                            attribute: "type",
+                            value,
+                            suggestion: "content",
+                            componentType: "list",
+                        },
+                        position,
+                        sourceDoc,
+                    }),
+                );
+                value = "content";
+            }
+            const named: ListTypeNamed =
+                value === undefined
+                    ? { kind: "none" }
+                    : listTypeNamed(value, componentInfoObjects);
+            if (named.kind === "value") {
+                written = named.type;
+            } else if (
+                named.kind === "object" &&
+                Object.prototype.hasOwnProperty.call(LIST_TYPES, named.tag)
+            ) {
+                // a point, vector or interval: its typed list
+                written = named.tag;
+            } else if (named.kind === "object") {
+                writtenCollection = {
+                    type: named.tag,
+                    item: { kind: "one", tag: named.tag },
+                    admits: (item) =>
+                        item.kind === "one" && inherits(item.tag, named.tag),
+                };
+            } else if (named.kind === "content") {
+                writtenCollection = {
+                    type: "content",
+                    item: EMPTY_CONTENT_ITEM,
+                    admits: (item) => reader.typeOf(item) === "content",
+                };
             } else {
                 // an invalid attribute value is an error (D76); the list
                 // still decides its type from what it holds
@@ -1076,14 +1247,13 @@ export function decideListTypesAtLoad({
                         code: "doenet-e0099",
                         args: {
                             type: value ?? "",
-                            allowed: Object.keys(LIST_TYPES)
+                            allowed: [...LIST_VALUE_TYPES, "content"]
                                 .map((type) => `"${type}"`)
                                 .join(", "),
+                            suggestion: named.suggestion ?? "none",
                         },
-                        position:
-                            (typeAttribute as any).position ?? list.position,
-                        sourceDoc:
-                            (typeAttribute as any).sourceDoc ?? list.sourceDoc,
+                        position,
+                        sourceDoc,
                     }),
                 );
             }
@@ -1125,6 +1295,11 @@ export function decideListTypesAtLoad({
             const key = reader.typeOf(item);
             return key === undefined ? [] : [{ item, key }];
         });
+
+        if (writtenCollection !== undefined) {
+            decideWrittenCollection(list, writtenCollection, typed);
+            return;
+        }
 
         let type: string | undefined;
         if (written !== undefined) {

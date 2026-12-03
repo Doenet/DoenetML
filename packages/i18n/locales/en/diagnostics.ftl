@@ -1430,11 +1430,19 @@ list-math-child-with-commas = { $where ->
     }
 
 # A `<list>`'s `type` names no type of list (D76: an invalid attribute value is
-# an error). The `type` is ignored and the list's type is decided from what it
-# holds, as if no `type` were written. $type is what the author wrote, and
-# $allowed the types a list may be, each already in double quotes and joined.
-# Both are DoenetML, which stays in English.
-list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }. It is ignored, and the list's type is decided from what it holds.
+# an error; D83). The `type` is ignored and the list's type is decided from
+# what it holds, as if no `type` were written. $type is what the author wrote,
+# and $allowed the keywords a list's type may be (the value types and
+# `content`), each already in double quotes and joined; the tag of an object
+# is a type too. $suggestion is `number` for `integer` (integers, numbers and
+# maths are one type), `content` for the tag of content (`p`, `section`: all
+# content is one type), and `none` otherwise. The types and tags are
+# DoenetML, which stays in English.
+list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }, or the tag of an object, such as `point` or `atom`.{ $suggestion ->
+        [number] {" "}Write `type="number"`: integers, numbers and maths are one type.
+        [content] {" "}Write `type="content"`: all content is one type.
+       *[none] {""}
+    } It is ignored, and the list's type is decided from what it holds.
 
 # A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
@@ -2805,8 +2813,10 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
 # collection $first (`repeat`, `select`, `conditionalContent`), each holding
-# $firstCount components; or, for a `<list>` only, "type", the list's `type`
-# attribute, written as $first. Likewise for $second (never "type"). $suggestType is `yes` when
+# $firstCount components; "emptyContent", an empty `<list type="content">`,
+# which is content where it is an item; or, for a `<list>` only, "type", the
+# list's `type` attribute, written as $first. Likewise for $second (never
+# "type"). $suggestType is `yes` when
 # one of them is text the author wrote and the other a number, math or text,
 # so that `type` (how to read the text) can make them one type; it can't
 # beside a `<p>`, a point, a boolean or a group. $wrap says how to make them
@@ -2820,11 +2830,13 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # `no` otherwise. $mTag is `m` when $wrap isn't `m`.
 reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
         [type] `type="{ $first }"`
+        [emptyContent] an empty `<list type="content">`
         [group] a `<group>` of { $firstCount } components
         [item] the items of a `<{ $first }>` (each of { $firstCount } components)
         [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
        *[one] a `<{ $first }>`
     } and { $secondKind ->
+        [emptyContent] an empty `<list type="content">`
         [group] a `<group>` of { $secondCount } components
         [item] the items of a `<{ $second }>` (each of { $secondCount } components)
         [piece] `{ $secondPiece }` (read as a `<{ $second }>`)

@@ -77,7 +77,9 @@ import { propertyDifferingOnlyInCase, suggestionArgs } from "./nameCase";
  * An item of a `<sort>` or `<shuffle>`: one component, of the tag `tag`, or
  * an item holding `count` components, which is a `<group>` (`how` is
  * `"group"`) or an item of the collection `tag` (`"item"`), whose
- * components a `<collect>` of `first` collects, if known.
+ * components a `<collect>` of `first` collects, if known; or an empty
+ * `<list type="content">` (`"emptyContent"`, `tag` `list`, `count` 0),
+ * which is content where it is an item (D46 part 1 item 16, D83).
  */
 type Item =
     | {
@@ -95,7 +97,7 @@ type Item =
           kind: "several";
           tag: string;
           count: number;
-          how: "group" | "item";
+          how: "group" | "item" | "emptyContent";
           first?: string;
           /** what it holds, as written */
           children: (SerializedComponent | string)[];
