@@ -325,6 +325,86 @@ describe("a repeat's for holds one type @group4", () => {
         ]);
     });
 
+    it("a written type types every item: numbers of type math are maths, and maths of type number numbers (#2731 item 18)", async () => {
+        // D44 decision 4: `type`, when written, types every item, with
+        // integer, number and math one type (decision 3)
+        const doenetML = `<numberList name="nl">1 2</numberList><mathList name="ml">3 4</mathList>
+<repeat name="r1" for="$nl" type="math" valueName="v"><math name="m">$v</math></repeat>
+<repeat name="r2" for="$ml" type="number" valueName="v"><math name="m">$v</math></repeat>
+<repeat for="$nl" type="math" valueName="v"><sort>$v <text>hi</text></sort></repeat>
+<repeat for="$ml" type="number" valueName="v"><sort>$v <text>hi</text></sort></repeat>
+<p name="p1"><repeat for="$nl" type="math" valueName="v">$v</repeat></p>
+<p name="p2"><repeat for="$ml" type="number" valueName="v">$v</repeat></p>`;
+        for (const asLists of [true, false]) {
+            setRepeatListsEnabled(asLists);
+            let core, resolvePathToNodeIdx;
+            try {
+                ({ core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                }));
+            } finally {
+                setRepeatListsEnabled(true);
+            }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const typeOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].componentType;
+            const textOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .text;
+            expect(await typeOf("r1[1].v"), `${asLists}`).eq("math");
+            expect(await typeOf("r2[2].v"), `${asLists}`).eq("number");
+            expect(await textOf("p1")).eq("1, 2");
+            expect(await textOf("p2")).eq("3, 4");
+            expect(
+                getDiagnosticsByType(core).errors.map((e) => e.message),
+                `${asLists}`,
+            ).eqls([
+                "`<sort>` takes items of one type, but it has a `<math>` and a `<text>`. Give each type a `<sort>` of its own.",
+                "`<sort>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<sort>` of its own.",
+            ]);
+        }
+    });
+
+    it("a written type types the entries of a sequence, collect or sort too", async () => {
+        // their entries are of the type their class is made for
+        // (`classForEntryType`), not named by their tag as a
+        // `<numberList>`'s are
+        const doenetML = `<sequence name="s" from="1" to="2"/>
+<sequence name="sm" type="math" from="1" to="2"/>
+<group name="g"><number>1</number><number>2</number></group>
+<collect name="c" from="$g" componentType="number"/>
+<sort name="so"><number>2</number><number>1</number></sort>
+<repeat name="r1" for="$s" type="math" valueName="v">$v</repeat>
+<repeat name="r2" for="$sm" type="number" valueName="v">$v</repeat>
+<repeat name="r3" for="$c" type="math" valueName="v">$v</repeat>
+<repeat name="r4" for="$so" type="math" valueName="v">$v</repeat>`;
+        for (const asLists of [true, false]) {
+            setRepeatListsEnabled(asLists);
+            let core, resolvePathToNodeIdx;
+            try {
+                ({ core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                }));
+            } finally {
+                setRepeatListsEnabled(true);
+            }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const typeOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].componentType;
+            expect(await typeOf("r1[1].v"), `${asLists}`).eq("math");
+            expect(await typeOf("r2[2].v"), `${asLists}`).eq("number");
+            expect(await typeOf("r3[1].v"), `${asLists}`).eq("math");
+            expect(await typeOf("r4[2].v"), `${asLists}`).eq("math");
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        }
+    });
+
     it("a group holding one collection gives its items, as they change", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<mathInput name="n" prefill="1"/>

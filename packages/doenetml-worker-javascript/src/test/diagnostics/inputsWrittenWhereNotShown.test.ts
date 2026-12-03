@@ -492,6 +492,120 @@ describe("inputs written where they are not shown @group4", async () => {
         ).eq("1 2 3");
     });
 
+    it("an inline copy or extend of a choice input whose source's choice holds an input is an error at the copy", async () => {
+        const source = `<choiceInput name="ci"><choice>x</choice><choice><mathInput/></choice></choiceInput>
+    <answer name="a0"><choiceInput><choice credit="1">x</choice><choice><textInput/></choice></choiceInput></answer>`;
+        for (const [written, copyTag, verb, input] of [
+            [
+                `<choiceInput copy="$ci" inline/>`,
+                "choiceInput copy",
+                "pastes",
+                "mathInput",
+            ],
+            [
+                `<choiceInput extend="$ci" inline/>`,
+                "choiceInput extend",
+                "shows",
+                "mathInput",
+            ],
+            [
+                `<answer inline><choiceInput copy="$ci"/></answer>`,
+                "choiceInput copy",
+                "pastes",
+                "mathInput",
+            ],
+            [
+                `<answer copy="$a0" inline/>`,
+                "answer copy",
+                "pastes",
+                "textInput",
+            ],
+            // a copy of a copy shown as a list
+            [
+                `<choiceInput name="c2" copy="$ci"/><choiceInput copy="$c2" inline/>`,
+                "choiceInput copy",
+                "pastes",
+                "mathInput",
+            ],
+        ]) {
+            const { diagnostics } = await load(
+                `${source}<p name="p">${written}</p>`,
+            );
+            expect(
+                diagnostics.errors.map(({ code }) => code),
+                written,
+            ).eqls(["doenet-e0100"]);
+            expect(diagnostics.errors[0].message, written).eq(
+                `This \`<${copyTag}>\` is inline, a menu showing each choice as text, but a choice it ${verb} from its source holds a \`<${input}>\`, an input, which can't be shown there. Make it from a source whose choices hold no input, or show it as a list of choices, not inline.`,
+            );
+            expect(diagnostics.warnings, written).eqls([]);
+        }
+        // shown as a list, or of a source holding no input: no error
+        const { diagnostics } = await load(`${source}
+    <p><choiceInput copy="$ci"/></p>
+    <choiceInput name="c3" inline><choice>x</choice></choiceInput>
+    <p><choiceInput copy="$c3"/></p>
+    `);
+        expect(diagnostics.errors).eqls([]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("a copy whose source is a name in an iteration of a repeat is read from the template", async () => {
+        const repeat = `<repeat name="r" for="1 2" valueName="v"><choiceInput name="c" inline><choice>x</choice><choice>y</choice></choiceInput><group name="g"><mathInput prefill="$v"/></group></repeat>`;
+        for (const [written, tag] of [
+            // inline by its source's `inline`, so an input in a choice it
+            // adds is the error
+            [
+                `<choiceInput copy="$r[1].c"><choice><mathInput/></choice></choiceInput>`,
+                "choice",
+            ],
+            [
+                `<choiceInput name="c2" copy="$r[2].c"/><choiceInput copy="$c2"><choice><mathInput/></choice></choiceInput>`,
+                "choice",
+            ],
+            // pastes the group's input in a tag that doesn't show it
+            [`<text><group copy="$r[1].g"/></text>`, "text"],
+        ]) {
+            const { diagnostics } = await load(
+                `${repeat}<p name="p">${written}</p>`,
+            );
+            expect(
+                diagnostics.errors.map(({ code }) => code),
+                written,
+            ).eqls(["doenet-e0100"]);
+            expect(diagnostics.errors[0].message, written).contain(
+                `the \`<${tag}>\``,
+            );
+            expect(diagnostics.warnings, written).eqls([]);
+        }
+    });
+
+    it("a choice input or other input made from an answer is e0065, with no e0100 for a choice it adds, and the document runs", async () => {
+        // REF-5: an input is no answer, so it can't be made from one (D77);
+        // it is not inline by the answer's `inline`, so a choice it adds
+        // is no more said of
+        const answer = `<answer name="a0" inline><choiceInput><choice credit="1">x</choice><choice>y</choice></choiceInput></answer>
+    <answer name="a1"><mathInput/><award>1</award></answer>`;
+        for (const written of [
+            `<choiceInput copy="$a0"><choice><mathInput/></choice></choiceInput>`,
+            `<choiceInput copy="$a0"/>`,
+            `<choiceInput extend="$a0"/>`,
+            `<choiceInput copy="$a1"/>`,
+            `<mathInput copy="$a1"/>`,
+            `<textInput extend="$a1"/>`,
+        ]) {
+            const { diagnostics, textOf } = await load(
+                `${answer}<p name="p">${written}</p>`,
+            );
+            expect(
+                diagnostics.errors.map(({ code }) => code),
+                written,
+            ).eqls(["doenet-e0065"]);
+            expect(diagnostics.warnings, written).eqls([]);
+            expect(await textOf("p"), written).eq("");
+        }
+    });
+
     it("a reference to a group or repeat holding an input is its value, as a reference to the input is", async () => {
         // the user's decision: `$g`, `<group extend="$g"/>` and `$r` are the
         // input's value, side by side with `$mi`, no diagnostic, also in a
@@ -886,11 +1000,18 @@ describe("inputs written where they are not shown @group4", async () => {
         expect(await texts()).eqls(["7", "8", "1 + 10"]);
     });
 
-    it("an input written in a mathInput or matrixInput, which read their children as their value, is an error", async () => {
+    it("an input written in a mathInput, matrixInput or textInput, which read their children as their value, is an error", async () => {
         await expectErrors(
             [
                 { tag: "mathInput" },
                 { tag: "matrixInput" },
+                // its children are its value, in a `<text>` its sugar makes
+                { tag: "textInput" },
+                { tag: "textInput", input: "textInput" },
+                {
+                    tag: "textInput",
+                    doenetML: `<textInput><label>x</label><group><mathInput/></group></textInput>`,
+                },
                 { tag: "mathInput", input: "booleanInput" },
                 {
                     tag: "mathInput",
@@ -923,6 +1044,7 @@ describe("inputs written where they are not shown @group4", async () => {
         const { diagnostics, typeOf } = await load(`
     <p><mathInput name="a"><description><p>Type <textInput name="t1"/></p></description></mathInput></p>
     <p><matrixInput name="b"><description><textInput name="t2"/></description></matrixInput></p>
+    <p><textInput name="e"><description><p>Type <mathInput name="t3"/></p></description></textInput></p>
     <p name="p"><callAction name="c" triggerWhen="false" actionName="x" target="$p"><mathInput/></callAction></p>
     <p><mathInput name="d">$t1</mathInput></p>
 `);
@@ -931,6 +1053,7 @@ describe("inputs written where they are not shown @group4", async () => {
         expect(await typeOf("a")).eq("mathInput");
         expect(await typeOf("t1")).eq("textInput");
         expect(await typeOf("t2")).eq("textInput");
+        expect(await typeOf("t3")).eq("mathInput");
         expect(await typeOf("c")).eq("callAction");
     });
 
@@ -976,6 +1099,10 @@ describe("inputs written where they are not shown @group4", async () => {
                 written: `<sum><repeat copy="$r"/></sum>`,
                 copy: "repeat",
             },
+            // a `<group>` copy of a `<conditionalContent>` or `<select>`
+            // pastes what its cases or options hold (#2731 item 7)
+            { tag: "text", written: `<text><group copy="$cc"/></text>` },
+            { tag: "text", written: `<text><group copy="$sel"/></text>` },
             {
                 tag: "number",
                 written: `<number><group copy="$gs"/></number>`,
@@ -993,6 +1120,8 @@ describe("inputs written where they are not shown @group4", async () => {
 <group name="plain"><text>a</text></group>
 <repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat>
 <group name="gs"><slider/></group>
+<conditionalContent name="cc"><case condition="true"><mathInput prefill="7"/></case></conditionalContent>
+<select name="sel"><option><mathInput prefill="7"/></option></select>
 <group name="several"><mathInput prefill="7"/> and text</group>
 <group name="linked"><group extend="$g"/></group>
 <group name="defines"><setup><mathInput name="x" prefill="8"/></setup>$x</group>
@@ -1258,6 +1387,34 @@ describe("inputs written where they are not shown @group4", async () => {
             message("mathInput", "math"),
         ]);
         expect(await textOf("p")).eq("＿");
+    });
+
+    it("an input written in an extend is its own error, not also children written in an extend (DIAG-4)", async () => {
+        const { diagnostics } = await load(`
+    <math name="m0">1</math>
+    <mathInput name="mi0"/>
+    <p><math name="a" extend="$m0"><mathInput/></math></p>
+    <p><mathInput name="b" extend="$mi0"><mathInput/></mathInput></p>
+    `);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls([
+            "doenet-e0100",
+            "doenet-e0100",
+        ]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("children in an extend beside an input there suggest a form without the input", async () => {
+        const { diagnostics } = await load(`
+    <math name="m0">1</math>
+    <p><math name="a" extend="$m0"><mathInput/> + 1</math></p>
+    `);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls([
+            "doenet-e0100",
+            "doenet-e0057",
+        ]);
+        expect(diagnostics.errors[1].message).contain(
+            "write `<math>$m0 + 1</math>`",
+        );
     });
 
     it("a reference to, or a repeat over, a tag made an error this way runs", async () => {

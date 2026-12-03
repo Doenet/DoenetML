@@ -483,15 +483,9 @@ export function decideListTypesAtLoad({
                 const named = namedInEveryBranch(owner, path[0].name);
                 if (named && declaredWithDifferentTags(named, seen)) {
                     // its own error, `doenet-e0094`, after the sugar: it
-                    // gives no items here (one cause, one diagnostic). On
-                    // a tag filling the list (`<list extend="$cc.x"/>`),
-                    // marked for `typeChangeAtLoad.ts` to give it there.
-                    if (child.doenetAttributes?.forList !== undefined) {
-                        child.doenetAttributes = {
-                            ...child.doenetAttributes,
-                            branchTypesDiffer: true,
-                        };
-                    }
+                    // gives no items here (one cause, one diagnostic), also
+                    // on a tag filling the list (`<list extend="$cc.x"/>`,
+                    // `typeChangeAtLoad.ts`).
                     return { items: [], unknown: true, ownError: true };
                 }
                 if (named) {
@@ -607,6 +601,34 @@ export function decideListTypesAtLoad({
         }
         const ref: any = unwrapSource(child.extending as any);
         return ref ? properties.namesNoProperty(ref) : false;
+    }
+
+    /**
+     * Whether `child` is a reference to the value of a `<repeat>` whose
+     * `for` is an error of its own (`doenet-e0081`, COLL-5), or to a name
+     * after it (`$d.P`): the value has no type, for that error, which is
+     * reported at the repeat (DIAG-4).
+     */
+    function readsRepeatValueInError(child: SerializedComponent) {
+        if (child.componentType !== "_copy" || !child.extending) {
+            return false;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        const referent =
+            ref && ref.nodeIdx >= 0
+                ? componentsByIdx.get(ref.nodeIdx)
+                : undefined;
+        if (referent?.componentType !== "_placeholder") {
+            return false;
+        }
+        let ancestor = parentByIdx.get(referent.componentIdx);
+        while (ancestor && ancestor.componentType !== "repeat") {
+            ancestor = parentByIdx.get(ancestor.componentIdx);
+        }
+        return (
+            ancestor !== undefined &&
+            reader.repeatForError(ancestor) !== undefined
+        );
     }
 
     /** The items `components` give together, as a `<shuffle>` reads them. */
@@ -1433,6 +1455,7 @@ export function decideListTypesAtLoad({
                         !error &&
                         waitsFor === undefined &&
                         !namesNoProperty(child) &&
+                        !readsRepeatValueInError(child) &&
                         (unknown ||
                             items.some(
                                 (item) => reader.typeOf(item) === undefined,
@@ -1440,6 +1463,28 @@ export function decideListTypesAtLoad({
                 );
                 if (unread) {
                     itemTypeUnknown(list, unread.child);
+                }
+                if (
+                    childItems.length > 0 &&
+                    items.length === 0 &&
+                    (list.children ?? []).every(
+                        (child) =>
+                            typeof child !== "string" || child.trim() === "",
+                    ) &&
+                    childItems.every(
+                        ({ child, error }) =>
+                            child.componentType === "_error" || error,
+                    )
+                ) {
+                    // It holds only errors reported already (`<list
+                    // extend="$l"/>` of a list in error), so shows them: a
+                    // tag made from it reports nothing more of it as the
+                    // document runs, though it is read as a list of maths
+                    // (DIAG-4, `Copy.js`).
+                    list.doenetAttributes = {
+                        ...list.doenetAttributes,
+                        holdsOnlyErrors: true,
+                    };
                 }
                 hintsForMathText(list);
             } else {

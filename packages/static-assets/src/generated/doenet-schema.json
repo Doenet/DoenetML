@@ -81252,6 +81252,7 @@
                 {
                     "name": "type",
                     "description": "The type of the list's items: a value type (`math`, `number`, `text` or `boolean`), the tag of an object (`point`, `polygon`, `atom`, …), which admits that tag and the tags built on it, or `content`. Omit it and the items are of the type of the components in the list, with text beside them read as that type; text alone is read as math.",
+                    "namesComponentType": true,
                     "highlighted": true,
                     "autocompleteValues": [
                         {
@@ -82391,6 +82392,7 @@
                 {
                     "name": "componentType",
                     "description": "Component type of descendants to collect.",
+                    "namesComponentType": true,
                     "type": "text"
                 },
                 {

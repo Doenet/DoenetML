@@ -1004,10 +1004,14 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><mathList extend="$s.go"/></p>
 <p name="p3"><math extend="$t.go"/></p>
 `);
+        // a list tag has the bare form's error, `doenet-e0094` (D74 item 4,
+        // #2731 item 12), not among the codes this file reads. A `<math>`
+        // and a `<number>` of one name are two types; only collections of
+        // them are one ("a collection of T", #2731 item 14)
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 4],
-            ["doenet-e0066", 5],
         ]);
+        expect(d.errors()).eqls(["doenet-e0066", "doenet-e0094"]);
         expect(await d.texts(["p3"])).eqls({ p3: "2" });
     });
 
