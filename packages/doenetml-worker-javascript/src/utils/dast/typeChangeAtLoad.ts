@@ -411,6 +411,26 @@ const HOLD_ANY_NUMBER = new Set([
  */
 const INDEX = "[]";
 
+/**
+ * Integer, number and math are one type (D44 decision 3, D83 item 1): the
+ * key under which a collection's item type is compared by the every-branch
+ * rule (COMP-11's "a collection of T"), so that a `<numberList>` in one case
+ * and a `<mathList>` in another are alike.
+ */
+function valueTypeKey(type: string) {
+    return type === "integer" || type === "number" ? "math" : type;
+}
+
+/** Of item types alike by `valueTypeKey`, the widest: a math if any is one. */
+function widestValueType(types: string[]) {
+    for (const widest of ["math", "number"]) {
+        if (types.includes(widest)) {
+            return widest;
+        }
+    }
+    return types[0];
+}
+
 /** The composites that hold what is written in them, reordered or not. */
 const HOLD_CHILDREN = new Set(["group", "sort", "shuffle", "list"]);
 
@@ -2316,7 +2336,9 @@ export function checkTypeChangesAtLoad({
         // Types that are known and differ are an error, whatever an
         // unknown one would be; an unknown one alone is not decided.
         const types = typesAs(held.types, entryType);
-        if (types.length > 1) {
+        // integer, number and math are one type for a list's entries
+        // (D44 decision 3, D83 item 1)
+        if (new Set(types.map(valueTypeKey)).size > 1) {
             return {
                 code: "doenet-e0066",
                 args: {
@@ -2647,9 +2669,21 @@ export function checkTypeChangesAtLoad({
             ({ type, itemType }) =>
                 type !== undefined &&
                 type === each[0].type &&
-                itemType === each[0].itemType,
+                (itemType === undefined
+                    ? each[0].itemType === undefined
+                    : each[0].itemType !== undefined &&
+                      valueTypeKey(itemType) ===
+                          valueTypeKey(each[0].itemType)),
         )
-            ? { ...each[0], ...kept }
+            ? {
+                  ...each[0],
+                  ...(each[0].itemType !== undefined && {
+                      itemType: widestValueType(
+                          each.map(({ itemType }) => itemType!),
+                      ),
+                  }),
+                  ...kept,
+              }
             : { ...own(component), ...kept };
     }
 
@@ -2950,7 +2984,10 @@ export function checkTypeChangesAtLoad({
             }: {
                 type?: string;
                 itemType?: string;
-            }) => (itemType !== undefined ? `collection of ${itemType}` : type);
+            }) =>
+                itemType !== undefined
+                    ? `collection of ${valueTypeKey(itemType)}`
+                    : type;
             const knownDeclarations = declarations.filter(
                 (declaration) => declaration.type !== undefined,
             );
@@ -2972,7 +3009,8 @@ export function checkTypeChangesAtLoad({
                 ) &&
                 knownDeclarations.some(
                     (declaration) =>
-                        declaration.itemType !== knownDeclarations[0].itemType,
+                        valueTypeKey(declaration.itemType!) !==
+                        valueTypeKey(knownDeclarations[0].itemType!),
                 );
             const differs = collectionsAlike
                 ? undefined
@@ -2995,8 +3033,8 @@ export function checkTypeChangesAtLoad({
                           firstItemType: knownDeclarations[0].itemType!,
                           secondItemType: knownDeclarations.find(
                               (declaration) =>
-                                  declaration.itemType !==
-                                  knownDeclarations[0].itemType,
+                                  valueTypeKey(declaration.itemType!) !==
+                                  valueTypeKey(knownDeclarations[0].itemType!),
                           )!.itemType!,
                           // for a property after them, which is compared by
                           // their tags (`branchNameOf`)
@@ -3054,7 +3092,11 @@ export function checkTypeChangesAtLoad({
                         : undefined,
                 ...(collectionsAlike &&
                     knownDeclarations.length === declarations.length && {
-                        itemType: knownDeclarations[0].itemType,
+                        // integer, number and math are one type: the
+                        // widest present (D44 decision 3)
+                        itemType: widestValueType(
+                            knownDeclarations.map(({ itemType }) => itemType!),
+                        ),
                     }),
                 ...(collectionsAlike &&
                     tagsDiffer && {
