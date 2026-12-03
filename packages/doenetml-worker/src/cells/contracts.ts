@@ -488,8 +488,15 @@ function nameAsLabel(table: CellsTable, c: number): string {
 
 /** The fields every input renderer declares from its literal attributes:
  * document text, not state. */
-function inputPresentation(table: CellsTable, c: number) {
-    const position = table.attr(c, "labelPosition")?.toLowerCase();
+function inputPresentation(r: Reads, c: number) {
+    const table = r.table;
+    // Where its label sits: its `labelPosition` prop, which the core reads
+    // from the attribute as the current core does (ADR 0089).
+    const position =
+        r.table.cell(c, "labelPosition") === undefined ||
+        r.missing(c, "labelPosition")
+            ? undefined
+            : r.text(c, "labelPosition");
     const text = label(table, c);
     return {
         label: text,
@@ -925,28 +932,14 @@ function inGraphOnly(contract: Contract): Contract {
 
 /** A point's props: in a graph its coordinates, which the renderer
  * parses, else their LaTeX. */
-/** Where a point's label sits (`labelPosition`, a presentation
- * attribute): its own, else what it references', lower case as the
- * current core keeps it; `upperright` by default or for a value it does
- * not take. */
-export function pointLabelPosition(table: CellsTable, c: number): string {
-    const position = table
-        .attrThrough(c, "labelPosition")
-        ?.trim()
-        .toLowerCase();
-    const valid = [
-        "upperright",
-        "upperleft",
-        "lowerright",
-        "lowerleft",
-        "top",
-        "bottom",
-        "left",
-        "right",
-    ];
-    return position !== undefined && valid.includes(position)
-        ? position
-        : "upperright";
+/** Where a point's label sits: its `labelPosition` prop, which the core
+ * reads from the attribute (or what it references) as the current core
+ * does, trimmed and lower-cased, its default for a value it does not take
+ * (ADR 0089); `upperright` for a point with none (a list's row). */
+export function pointLabelPosition(r: Reads, c: number): string {
+    if (r.table.cell(c, "labelPosition") === undefined) return "upperright";
+    if (r.missing(c, "labelPosition")) return "upperright";
+    return r.text(c, "labelPosition");
 }
 
 function pointProps(r: Reads, c: number, inGraph: boolean) {
@@ -967,7 +960,7 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
         // A presentation attribute, sent when written (here or on what it
         // references).
         ...(r.table.attrThrough(c, "labelPosition") !== null
-            ? { labelPosition: pointLabelPosition(r.table, c) }
+            ? { labelPosition: pointLabelPosition(r, c) }
             : {}),
         ...(fixedInPlace ? { draggable: false } : {}),
     };
@@ -1221,13 +1214,13 @@ export const CONTRACTS: Record<string, Contract> = {
             to: r.num(c, "to"),
             step: r.num(c, "step"),
             value: r.num(c, "value"),
-            ...inputPresentation(r.table, c),
+            ...inputPresentation(r, c),
         }),
     },
     numberInput: {
         props: (r, c) => ({
             value: r.num(c, "value"),
-            ...inputPresentation(r.table, c),
+            ...inputPresentation(r, c),
         }),
     },
     // What the student typed comes back as the expression the core parsed
@@ -1243,14 +1236,14 @@ export const CONTRACTS: Record<string, Contract> = {
                     : Number.isNaN(value)
                       ? ""
                       : String(value),
-                ...inputPresentation(r.table, c),
+                ...inputPresentation(r, c),
             };
         },
     },
     textInput: {
         props: (r, c) => ({
             immediateValue: r.text(c, "value"),
-            ...inputPresentation(r.table, c),
+            ...inputPresentation(r, c),
             expanded: flag(r.table, c, "expanded"),
             validationState: "unvalidated",
         }),
@@ -1259,7 +1252,7 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => ({
             immediateValue: r.bool(c, "value"),
             asToggleButton: flag(r.table, c, "asToggleButton"),
-            ...inputPresentation(r.table, c),
+            ...inputPresentation(r, c),
         }),
     },
     choiceInput: {
@@ -1273,7 +1266,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 ).length;
             const selected = r.num(c, "selectedIndex");
             return {
-                ...inputPresentation(r.table, c),
+                ...inputPresentation(r, c),
                 selectedIndices:
                     Number.isInteger(selected) && selected >= 1
                         ? [selected]
@@ -1742,7 +1735,7 @@ export const CONTRACTS: Record<string, Contract> = {
     // math inputs it owns, its numerator's and its denominator's, which
     // the renderer draws one over the other.
     fractionInput: {
-        props: (r, c) => inputPresentation(r.table, c),
+        props: (r, c) => inputPresentation(r, c),
         excludeChild: (table, _c, child) =>
             table.componentType(child) !== "_fractionInputComponent",
     },
@@ -1821,7 +1814,7 @@ export const CONTRACTS: Record<string, Contract> = {
     // lays out as a grid; its size controls when `showSizeControls`.
     matrixInput: {
         props: (r, c) => ({
-            ...inputPresentation(r.table, c),
+            ...inputPresentation(r, c),
             numRows: r.num(c, "numRows"),
             numColumns: r.num(c, "numColumns"),
             showSizeControls: flag(r.table, c, "showSizeControls"),

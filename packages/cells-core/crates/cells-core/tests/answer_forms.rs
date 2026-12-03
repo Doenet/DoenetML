@@ -340,7 +340,7 @@ fn an_answer_colors_its_inputs_separately() {
         assert_eq!(doc.input_answer(i), Some(a));
         doc.cells[doc.answer_input_credit(a, i).unwrap().index()]
     };
-    let mut submit = |doc: &mut Document, m1: &str, m2: &str| {
+    let submit = |doc: &mut Document, m1: &str, m2: &str| {
         type_into(doc, "mi1", m1);
         type_into(doc, "mi2", m2);
         doc.submit(a);

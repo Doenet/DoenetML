@@ -30,6 +30,8 @@ component! {
         coeffvar2: by_planner,
         coeff0: by_planner,
         basedOnDirection: by_planner { rendered },
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
     }
     list {
         names: [points, endpoints],
@@ -173,8 +175,17 @@ pub(super) fn plan_as(
                 coeffvar2: b.into(),
                 coeff0: c.into(),
                 basedOnDirection: Wire::constant(0.0),
+                // Planned after (`plan_display`).
+                labelPosition: Wire::absent(),
             }
             .into_iter()
+            .enumerate()
+            // A type planned as this one without a label position of its
+            // own (an equilibrium point) has its own props there.
+            .filter(|&(i, _)| {
+                i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+            })
+            .map(|(_, w)| w)
             .chain(extra),
         );
         return Ok(wiring);
@@ -241,8 +252,16 @@ pub(super) fn plan_as(
             coeffvar2: Wire::computed(OpSpec::Sub, vec![at.x1, at.x2]),
             coeff0: Wire::computed(OpSpec::Negate, vec![sum]),
             basedOnDirection: based_on_direction,
+            labelPosition: Wire::absent(),
         }
         .into_iter()
+        .enumerate()
+        // A type planned as this one without a label position of its
+        // own (an equilibrium point) has its own props there.
+        .filter(|&(i, _)| {
+            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+        })
+        .map(|(_, w)| w)
         .chain(extra),
     );
     Ok(wiring)

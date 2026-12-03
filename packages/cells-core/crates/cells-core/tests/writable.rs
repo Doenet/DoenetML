@@ -85,9 +85,16 @@ fn census() {
     // action writes: `sir.doenet`'s one ref counts four here. An
     // answer's `justSubmitted` (ADR 0097, amended) is essential, set by
     // its submit and cleared by a tick: the golden set's six answers
-    // count one each, here and below.
-    assert_eq!(golden.0, 363, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1271, "sir.doenet as Context counted it");
+    // count one each, here and below. A presentation setting written as
+    // a text (ADR 0089, amended 2026-12-03) is a given text at its
+    // default, which no student's action writes: a point's, a line's, a
+    // curve's, a function's or an input's `labelPosition`, and a graph's
+    // two axis-label positions, its label alignment and its grid. The
+    // golden set's settings, counting each repeat's copies, are 105, and
+    // `sir.doenet`'s, its repeated points among them, 621: they count
+    // only here.
+    assert_eq!(golden.0, 468, "the golden set as Context counted it");
+    assert_eq!(sir.0, 1892, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each.

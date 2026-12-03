@@ -122,6 +122,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("credit", Is(C::Number)),
     ("weight", Is(C::Number)),
     ("creditAchieved", Is(C::Number)),
+    // Where a label sits, a setting written as a text (ADR 0089).
+    ("labelPosition", Is(C::Text)),
     ("percentCreditAchieved", Is(C::Number)),
     ("creditAchievedForProgress", Is(C::Number)),
     // Numbering and presentation of a division (ADR 0054).
@@ -304,6 +306,11 @@ impl ComponentType {
             ],
 
             Graph => &[
+                // Settings written as a text (ADR 0089, ADR 0100).
+                ("xLabelPosition", Is(Text)),
+                ("yLabelPosition", Is(Text)),
+                ("yLabelAlignment", Is(Text)),
+                ("grid", Is(Text)),
                 ("xScale", Is(Number)),
                 ("yScale", Is(Number)),
                 ("aspectRatio", Is(Number)),

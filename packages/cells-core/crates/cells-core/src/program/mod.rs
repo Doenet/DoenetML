@@ -712,6 +712,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Tally { .. }
         | SymKind::TallyDistinct { .. }
         | SymKind::TextEquals { .. }
+        | SymKind::TextChoice { .. }
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
@@ -939,6 +940,20 @@ fn run_text(
                 texts::answer_text(text, case_insensitive)
             });
             out[0] = if a == b { 1.0 } else { 0.0 };
+        }
+        SymKind::TextChoice { n } => {
+            let t = texts.as_deref();
+            let text_of = |x: f64| {
+                if is_missing(x) {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                }
+            };
+            let written = text_of(v(0)).trim().to_lowercase();
+            out[0] = (0..n as usize)
+                .find(|&i| text_of(v(2 + 2 * i)) == written)
+                .map_or(v(1), |i| v(3 + 2 * i));
         }
         SymKind::TextNumber => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");

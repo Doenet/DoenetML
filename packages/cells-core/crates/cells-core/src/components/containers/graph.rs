@@ -50,6 +50,12 @@ component! {
         // Whether a pan or a zoom is refused: `fixAxes`, or `fixed`,
         // planned with what holds it (`plan/fix.rs`).
         fixAxes: by_planner,
+        // Where its axes' labels sit, and its grid, settings written as a
+        // text (ADR 0089, ADR 0100). A grid of two spacings is refused.
+        xLabelPosition: choice(&["right", "left"]) { rendered },
+        yLabelPosition: choice(&["top", "bottom"]) { rendered },
+        yLabelAlignment: choice(&["left", "right"]) { rendered },
+        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers"]) { rendered },
     }
     // The current core's names of the ranges (`$g.yMax`).
     alternate_names {

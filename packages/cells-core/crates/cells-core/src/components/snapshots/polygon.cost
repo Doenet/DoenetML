@@ -1,12 +1,12 @@
-a polygon holds the vertices given, and nothing past them: cells 21 · essential 10 · constant 9 · instrs 1 · components 4
-a whole-shape drag moves every vertex by the same shift: cells 22 · essential 12 · constant 8 · instrs 1 · components 3
-twenty vertices, past the old cap of sixteen: cells 54 · essential 44 · constant 8 · instrs 1 · components 3
-a vertex from the others, by index and by coordinate name: cells 24 · essential 10 · constant 8 · instrs 5 · components 3
-over a repeat's points, one vertex per iteration (ADR 0075): cells 26 · essential 5 · constant 11 · instrs 8 · components 22
-a bare copy holds its referent's vertices: cells 20 · essential 10 · constant 8 · instrs 1 · components 4
-the center is the vertices' mean, and a request on it translates them: cells 22 · essential 12 · constant 8 · instrs 1 · components 3
-a center request moves the points the vertices are: cells 20 · essential 10 · constant 8 · instrs 1 · components 4
-a rigid polygon's center translates it: cells 27 · essential 10 · constant 9 · instrs 2 · components 3
-past 32 vertices the center is not supported, and says so: cells 78 · essential 70 · constant 8 · instrs 0 · components 3
-a rigid polygon drags as one shape: cells 27 · essential 10 · constant 9 · instrs 2 · components 3
-a rigid polygon has at most 31 vertices: cells 10 · essential 4 · constant 6 · instrs 0 · components 3
+a polygon holds the vertices given, and nothing past them: cells 25 · essential 10 · constant 13 · instrs 1 · components 4
+a whole-shape drag moves every vertex by the same shift: cells 26 · essential 12 · constant 12 · instrs 1 · components 3
+twenty vertices, past the old cap of sixteen: cells 58 · essential 44 · constant 12 · instrs 1 · components 3
+a vertex from the others, by index and by coordinate name: cells 28 · essential 10 · constant 12 · instrs 5 · components 3
+over a repeat's points, one vertex per iteration (ADR 0075): cells 31 · essential 5 · constant 16 · instrs 8 · components 22
+a bare copy holds its referent's vertices: cells 24 · essential 10 · constant 12 · instrs 1 · components 4
+the center is the vertices' mean, and a request on it translates them: cells 26 · essential 12 · constant 12 · instrs 1 · components 3
+a center request moves the points the vertices are: cells 25 · essential 10 · constant 13 · instrs 1 · components 4
+a rigid polygon's center translates it: cells 31 · essential 10 · constant 13 · instrs 2 · components 3
+past 32 vertices the center is not supported, and says so: cells 82 · essential 70 · constant 12 · instrs 0 · components 3
+a rigid polygon drags as one shape: cells 31 · essential 10 · constant 13 · instrs 2 · components 3
+a rigid polygon has at most 31 vertices: cells 14 · essential 4 · constant 10 · instrs 0 · components 3

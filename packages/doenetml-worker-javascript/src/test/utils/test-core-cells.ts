@@ -1262,7 +1262,7 @@ const STATE: Record<string, Record<string, Reader>> = {
         // its `label` attribute, as the bridge draws it.
         label: latexLabel,
         // Where its label sits, as the bridge sends it.
-        labelPosition: (_g, x) => pointLabelPosition(x.cells.table, x.idx),
+        labelPosition: (_g, x) => pointLabelPosition(reads(x), x.idx),
         // Whether any of its constraints applied (ADR 0080), and whether
         // a drag may move it (ADR 0070): 0/1 cells.
         constraintUsed: (g) => g("constraintUsed") === 1,
@@ -1894,6 +1894,42 @@ for (const type of [
 for (const type of ["aside", "proof"]) {
     STATE[type] = { ...STATE[type], ...collapsibleReaders() };
 }
+// A presentation setting written as a text, a text prop the core reads
+// from the attribute as the current core does (ADR 0089): trimmed,
+// lower-cased, its default for a value it does not take.
+const settingReader =
+    (prop: string): Reader =>
+    (_g, x) => {
+        const c = x.cell(prop);
+        if (c === undefined)
+            throw new CellsCoreGap(`state variable \`${prop}\``);
+        return x.cells.text(c);
+    };
+for (const type of [
+    "line",
+    "lineSegment",
+    "ray",
+    "vector",
+    "curve",
+    "function",
+    "textInput",
+    "mathInput",
+    "booleanInput",
+    "choiceInput",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        labelPosition: settingReader("labelPosition"),
+    };
+}
+STATE.graph = {
+    ...STATE.graph,
+    ...Object.fromEntries(
+        ["xLabelPosition", "yLabelPosition", "yLabelAlignment", "grid"].map(
+            (p): [string, Reader] => [p, settingReader(p)],
+        ),
+    ),
+};
 // Where a list item's number lines up (ADR 0084): the core's reading of
 // the lead each list item, section, wrapper, answer and panel row picks
 // and forwards, and the alignment the lead asks for.

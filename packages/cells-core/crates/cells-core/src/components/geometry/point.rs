@@ -27,6 +27,8 @@ component! {
         constraintUsed: by_planner,
         // Whether a drag may move it (ADR 0070), 0/1.
         draggable: by_planner { rendered },
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }
     combined_props {
         coords: [x, y],
@@ -166,8 +168,17 @@ pub(super) fn plan_as(
             hide,
             constraintUsed: constraint_used,
             draggable,
+            // Planned after (`plan_display`).
+            labelPosition: Wire::absent(),
         }
         .into_iter()
+        .enumerate()
+        // A type planned as this one without a label position of its
+        // own (an equilibrium point) has its own props there.
+        .filter(|&(i, _)| {
+            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+        })
+        .map(|(_, w)| w)
         .chain(extra),
     );
     Ok(wiring)

@@ -1,4 +1,4 @@
-stable by default; a line through two points: cells 15 · essential 9 · constant 6 · instrs 0 · components 3
-not stable, from an equation: cells 18 · essential 8 · constant 6 · instrs 1 · components 3
-stable from an input, which the switch writes: cells 16 · essential 10 · constant 6 · instrs 0 · components 4
-points from points move with them: cells 16 · essential 9 · constant 7 · instrs 0 · components 5
+stable by default; a line through two points: cells 19 · essential 9 · constant 10 · instrs 0 · components 3
+not stable, from an equation: cells 22 · essential 8 · constant 10 · instrs 1 · components 3
+stable from an input, which the switch writes: cells 21 · essential 10 · constant 11 · instrs 0 · components 4
+points from points move with them: cells 21 · essential 9 · constant 12 · instrs 0 · components 5

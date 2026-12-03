@@ -96,6 +96,8 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }
     // `$f.formula`: its expression, as the current core names it.
     alternate_names {
