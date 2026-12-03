@@ -3192,7 +3192,13 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    `(3, 5)` write `<point x="3" y="$ml[$i]"/>`. The same for a vector. **Done by #2772** (closing
    #2737), which also lets `<vector>$Q</vector>` of a point and a 1D vector drag, gives `w0202` for
    `⟨5,6⟩`, and reads an array as no coordinates (`<point>[5,6]</point>` has a blank coordinate,
-   D82). Leftovers #2778 (a vector with `x` alone, an array's level: decisions).
+   D82). Leftovers #2778. **Decided December 2026 (#2778 items 1–2):** a vector follows the
+   point's rule for its count: `x`, `y` or `z` written alone give at least two coordinates, the
+   unwritten ones `0` (`<vector x="3"/>` is `(3, 0)`; breaking, rare), while content gives its own
+   count (`<vector>(7)</vector>` stays 1D, as `<point>(7)</point>`). An array given as
+   coordinates is a **warning** when written (content, a list entry, an attribute), suggesting a
+   tuple such as `(5, 6)`, as `e0098` does for `<point>1, 2</point>`, and an info when it comes
+   from a value (DIAG-2).
 
 **Done by #2650** (closing #2596), for a point; the warning is `doenet-w0202`. For a vector, only
 a written `displacement` overrides its content. Left for a decision (#2655): a vector's `x`/`y`/`z`
