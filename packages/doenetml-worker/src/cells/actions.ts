@@ -632,6 +632,10 @@ export function resolveRendererAction(
     actionName: string,
     args: Record<string, any>,
 ): Effect | null {
+    // What a reader has on screen is the viewer's and the host's to
+    // record (the current core sends it on as an event); no cell of the
+    // document follows it, so it changes nothing here.
+    if (actionName === "recordVisibilityChange") return { kind: "none" };
     const resolver =
         RENDERER_ACTIONS[table.componentType(component)]?.[actionName] ??
         (ANCHOR_MOVES.has(actionName) &&

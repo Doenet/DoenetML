@@ -2586,3 +2586,22 @@ describe("a sort or shuffle of components (D46 part 2)", () => {
         expect(drawn).toEqual([flat.data.id, steep.data.id]);
     });
 });
+
+describe("content and display (sweep 6)", () => {
+    it("takes a visibility report from any component and changes nothing", async () => {
+        const bridge = await load(
+            `<section name="s"><p name="p">Hi</p></section>`,
+        );
+        const root = bridge.flatDast();
+        for (const tag of ["section", "p"]) {
+            const [el] = byName(root, tag);
+            const { payload } = bridge.dispatch({
+                component: tag,
+                actionName: "recordVisibilityChange",
+                componentIdx: el.data.id,
+                args: { isVisible: true },
+            });
+            expect(payload).toEqual({});
+        }
+    });
+});
