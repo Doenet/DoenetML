@@ -1748,6 +1748,36 @@ describe("Value lists as list components @group4", async () => {
         ).eqls({ pm: "2.7 3.14 2", pn: "2.7 3.14", pAll: "2.7, 3.14" });
     });
 
+    // A list's text is not its own property (D59), so `$nl.text` names
+    // nothing. What it asks for is the text of the whole list, which a
+    // `<text>` holding the list shows, so the warning suggests that, not an
+    // item's text (#2750 item 6).
+    it("the text of a list names nothing, and the warning suggests a text holding the list", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <numberList name="nl">1 2</numberList>
+    <textList name="tl">a b</textList>
+    <p name="p1">[$nl.text] [$tl.text]</p>
+    <p name="p2"><text>$nl</text></p>
+    <p name="p3">[$nl.x]</p>
+    `,
+        });
+
+        expect(
+            await textsOf(core, resolvePathToNodeIdx, ["p1", "p2", "p3"]),
+        ).eqls({ p1: "[＿] [＿]", p2: "1, 2", p3: "[＿]" });
+
+        const warnings = getDiagnosticsByType(core).warnings.filter(
+            (d: any) => d.code === "doenet-w0200",
+        );
+        expect(warnings.map((d: any) => d.message)).eqls([
+            "`$nl.text` names nothing: a `<numberList>` has no property `text` of its own. For its text, write `<text>$nl</text>`.",
+            "`$tl.text` names nothing: a `<textList>` has no property `text` of its own. For its text, write `<text>$tl</text>`.",
+            // another property still suggests an item's
+            "`$nl.x` names nothing: a `<numberList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$nl[1].x`.",
+        ]);
+    });
+
     it("a copy of the values of a property takes the display settings it sets", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
