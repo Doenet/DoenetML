@@ -3094,17 +3094,20 @@ action-target-not-a-component = The `target` of this `<{ $component }>`, `{ $ref
 # `for`, `type` and the tags stay in English.
 repeat-for-items-of-several-types = { $reason ->
         [type] This `<repeat>` says `type="{ $type }"`, so every item of its `for` is to be a { $type }, but `for` has { $firstKind ->
+            [emptyContent] an empty `<list type="content">`
             [group] a `<group>` of { $firstCount } components
             [item] the items of a `<{ $first }>` (each of { $firstCount } components)
             [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
            *[one] a `<{ $first }>`
         }. Remove `type`, or give that item a `<repeat>` of its own.
        *[mix] The `for` of a `<repeat>` holds items of one type, but it has { $firstKind ->
+            [emptyContent] an empty `<list type="content">`
             [group] a `<group>` of { $firstCount } components
             [item] the items of a `<{ $first }>` (each of { $firstCount } components)
             [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
            *[one] a `<{ $first }>`
         } and { $secondKind ->
+            [emptyContent] an empty `<list type="content">`
             [group] a `<group>` of { $secondCount } components
             [item] the items of a `<{ $second }>` (each of { $secondCount } components)
             [piece] `{ $secondPiece }` (read as a `<{ $second }>`)

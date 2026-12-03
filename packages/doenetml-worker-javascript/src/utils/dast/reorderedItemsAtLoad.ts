@@ -2003,7 +2003,12 @@ export function checkReorderedItemsAtLoad({
             ? written
             : eachComponent(written, new Set());
         if (SORTS.has(component.componentType)) {
-            const several = items.find((item) => item.kind === "several");
+            // an empty `<list type="content">` holds no component to
+            // compare: it is content, but nothing to sort
+            const several = items.find(
+                (item) =>
+                    item.kind === "several" && item.how !== "emptyContent",
+            );
             if (several?.kind === "several") {
                 return {
                     code: "doenet-e0077",
@@ -2017,9 +2022,19 @@ export function checkReorderedItemsAtLoad({
             }
         }
         const firstOfType = new Map<string, Item>();
+        const isEmptyContent = (item: Item | undefined) =>
+            item?.kind === "several" && item.how === "emptyContent";
         for (const item of items) {
             const key = typeOf(item);
-            if (key !== undefined && !firstOfType.has(key)) {
+            // the first of its type, else a component in place of an empty
+            // `<list type="content">`, so that a sort of content with
+            // nothing to compare it by is still `doenet-e0080`
+            if (
+                key !== undefined &&
+                (!firstOfType.has(key) ||
+                    (isEmptyContent(firstOfType.get(key)) &&
+                        !isEmptyContent(item)))
+            ) {
                 firstOfType.set(key, item);
             }
         }
