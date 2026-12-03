@@ -82,4 +82,26 @@ spec! {
         request { "mi.expr" = "z^2" }
         expect { "a.expr" = "z^2", "mi0.expr" = "z^2" }
     }
+
+    // Bound to a point, a value of two cells, its expression is the tuple
+    // of them (ADR 0089), and typing a tuple writes each coordinate; a
+    // tuple of another length is dropped.
+    case "bound to a point, typing a pair writes its coordinates" {
+        doenet r#"<point name="P">(1,2)</point>
+                  <graph><circle name="c" center="(3,4)" radius="2"/></graph>
+                  <mathInput name="mi" bindValueTo="$P"/>
+                  <mathInput name="cc" bindValueTo="$c.center"/>
+                  <math name="m">x+1</math>
+                  <mathInput name="mm" bindValueTo="$m"/>"#;
+        expect { "mi.expr" = "(1, 2)", "cc.expr" = "(3, 4)" }
+        request { "mi.expr" = "(5, 6)" }
+        expect { "P.x" = 5, "P.y" = 6, "mi.expr" = "(5, 6)" }
+        request { "cc.expr" = "(7, -8)" }
+        expect { "c.centerX" = 7, "c.centerY" = -8 }
+        request { "mi.expr" = "(1, 2, 3)" }
+        dropped(1)
+        expect { "P.x" = 5, "P.y" = 6 }
+        request { "mm.expr" = "y^2" }
+        expect { "m.expr" = "y^2" }
+    }
 }
