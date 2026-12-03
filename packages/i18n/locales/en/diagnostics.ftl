@@ -815,18 +815,22 @@ reference-property-after-several =
 # collection's items (anywhere in the document, for a `<collect>`), else
 # `property`; or `count` when $name is a count property of the typed lists
 # (`numComponents`, `numValues`, `numPoints`, …) after a `<list>`, which counts
-# its items only with `numItems`. $suggestion is the reference with an index
-# put after the collection (`$pl[1].x`), or, for `item`, an index in place of
-# the name (`$c.A` → `$c[1]`), or, for `count`, `numItems` in place of the
-# name (`$l.numItems`).
+# its items only with `numItems`; or `text` when $name is `text` alone, the
+# text of the whole collection, which a `<text>` holding it shows. $suggestion
+# is the reference with an index put after the collection (`$pl[1].x`), or,
+# for `item`, an index in place of the name (`$c.A` → `$c[1]`), or, for
+# `count`, `numItems` in place of the name (`$l.numItems`), or, for `text`, a
+# `<text>` holding the collection (`<text>$nl</text>`).
 reference-name-after-collection = `{ $reference }` names nothing: { $kind ->
         [count] a `<{ $component }>` counts its items with `numItems`, not `{ $name }`.
         [item] `{ $name }` is an item of the `<{ $component }>`, and a name after it does not reach into its items.
         [name] a name after a `<{ $component }>` does not reach into its items.
+        [text] a `<{ $component }>` has no property `text` of its own.
        *[property] a `<{ $component }>` has no property `{ $name }` of its own, and a property after it does not reach into its items.
     } { $kind ->
         [count] Write `{ $suggestion }`.
         [item] To read an item, give its index, such as `{ $suggestion }`.
+        [text] For its text, write `{ $suggestion }`.
        *[other] To read it from one item, give its index, such as `{ $suggestion }`.
     }
 

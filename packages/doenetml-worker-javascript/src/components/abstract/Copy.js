@@ -105,6 +105,9 @@ import {
     separateResponseMarks,
     serializeValueReference,
     valueReferenceDiffers,
+    isNameAlone,
+    madeForNameDependencies,
+    hiddenMadeForName,
 } from "../../utils/valueReference";
 
 /**
@@ -1851,30 +1854,33 @@ export default class Copy extends CompositeComponent {
         //   its own is not hidden by its list's `hide` (D29 rule 4).
         // - A named reference of the composite's own type (`<group
         //   name="g2" extend="$g"/>`) shadows the composite's `hide`, so
-        //   `$g2` reads `g2`'s `hide` here and is hidden too. A name does not
-        //   resolve to a `_copy` itself, so `$x2` of `<group name="x2"
-        //   extend="$s"/>` for a hidden `<select>` reads the created group's
-        //   `hide` (false), not the `_copy`'s `referentHide`, and is shown:
-        //   a known gap. The `_copy` case below is kept for safety; no
-        //   test reaches it.
+        //   `$g2` reads `g2`'s `hide` here and is hidden too.
+        // - A name does not resolve to a `_copy` itself but to the component
+        //   it made: `$x2` of `<group name="x2" extend="$s"/>` resolves to
+        //   the group a `_copy` made of a hidden `<select>`, and `$e2` of
+        //   `<text name="e2" extend="$s" hide/>` to the text. A reference
+        //   by the name alone is hidden by the composites made for that
+        //   name, up to the `_copy` that made them (`hideMadeForName`,
+        //   #2750 item 5), never by an authored container around it.
         stateVariableDefinitions.referentHide = {
             stateVariablesDeterminingDependencies: [
                 "extendedComponent",
                 "usedReplacements",
                 "unresolvedPath",
+                "originalPath",
             ],
             returnDependencies: function ({ stateValues }) {
                 const target = stateValues.extendedComponent;
                 if (
                     !target ||
-                    !stateValues.usedReplacements ||
                     stateValues.unresolvedPath?.length > 0 ||
                     this.svComponent?.attributes?.hide !== undefined
                 ) {
                     return {};
                 }
-                return {
-                    targetHide: {
+                const dependencies = {};
+                if (stateValues.usedReplacements) {
+                    dependencies.targetHide = {
                         dependencyType: "stateVariable",
                         componentIdx: target.componentIdx,
                         variableName:
@@ -1882,12 +1888,41 @@ export default class Copy extends CompositeComponent {
                                 ? "referentHide"
                                 : "hide",
                         variablesOptional: true,
-                    },
-                };
+                    };
+                }
+                if (
+                    target.componentType !== "_copy" &&
+                    isNameAlone(stateValues.originalPath)
+                ) {
+                    Object.assign(
+                        dependencies,
+                        madeForNameDependencies(target.componentIdx),
+                    );
+                }
+                return dependencies;
             },
             definition: ({ dependencyValues }) => ({
                 setValue: {
-                    referentHide: Boolean(dependencyValues.targetHide),
+                    referentHide: Boolean(
+                        dependencyValues.targetHide ||
+                        hiddenMadeForName(dependencyValues),
+                    ),
+                },
+            }),
+        };
+
+        // A `_copy` ends the composites made for a name: what it made is
+        // hidden with what it references (`referentHide`).
+        stateVariableDefinitions.hideMadeForName = {
+            returnDependencies: () => ({
+                referentHide: {
+                    dependencyType: "stateVariable",
+                    variableName: "referentHide",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    hideMadeForName: Boolean(dependencyValues.referentHide),
                 },
             }),
         };

@@ -11,6 +11,7 @@ import GraphicalComponent from "./abstract/GraphicalComponent";
 import me from "math-expressions";
 import { returnStickyGroupDefinitions } from "../utils/constraints";
 import { evaluateToNumber } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Polyline extends GraphicalComponent {
     static missingWhenEntriesMissing = ["vertices"];
@@ -781,7 +782,13 @@ export default class Polyline extends GraphicalComponent {
 
                 let instructions = [];
 
-                for (let arrayKey in desiredStateVariableValues.unconstrainedVertices) {
+                // The first coordinate's write, of the first vertex, lands
+                // last: the core keeps the write that lands last, so when two
+                // reach one value (`vertices="($x, $x+1) …"`), the first
+                // wins (D65 decision 2), as for a point.
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.unconstrainedVertices,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);

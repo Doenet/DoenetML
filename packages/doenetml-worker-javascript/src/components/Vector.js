@@ -44,6 +44,7 @@ import {
     listEntrySourceDependencies,
     listEntrySourceValue,
 } from "../utils/listEntrySource";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Vector extends GraphicalComponent {
     constructor(args) {
@@ -2017,7 +2018,11 @@ export default class Vector extends GraphicalComponent {
                         "componentAttrs"
                 ) {
                     desiredDisplacement = {};
-                    for (let arrayKey in desiredGiven) {
+                    // the first coordinate lands last, and wins when two
+                    // reach one value (D65 decision 2)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredGiven,
+                    )) {
                         let desiredValue = desiredGiven[arrayKey];
                         if (dependencyValuesByKey[arrayKey]?.componentAttr) {
                             instructions.push({
@@ -2125,7 +2130,12 @@ export default class Vector extends GraphicalComponent {
                     }
                 }
 
-                for (let arrayKey in desiredDisplacement) {
+                // the first coordinate lands last, and wins when two reach
+                // one value (`<vector>($x, $x+1)</vector>`, D65 decision 2),
+                // as a point's do
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredDisplacement,
+                )) {
                     let varEnding = Number(arrayKey) + 1;
                     let pastSource =
                         (globalDependencyValues.sourceOfDisplacement ===
@@ -2400,7 +2410,11 @@ export default class Vector extends GraphicalComponent {
 
                 let updateHeadShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.head) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.head,
+                )) {
                     if (globalDependencyValues.basedOnHead) {
                         if (
                             dependencyValuesByKey[arrayKey].headAttr &&
@@ -2637,7 +2651,11 @@ export default class Vector extends GraphicalComponent {
 
                 let updateTailShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.tail) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.tail,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].tailAttr &&
                         dependencyValuesByKey[arrayKey].tailAttr !== null
@@ -3442,6 +3460,12 @@ export default class Vector extends GraphicalComponent {
             }
         }
 
+        // A whole vector given by its tail and head, dragged, writes both.
+        // The tail is its first point, so its write lands last and wins
+        // when the two reach one value (D65 decision 2), as a line
+        // segment's first endpoint's does.
+        updateInstructions = inTailWinsOrder(updateInstructions);
+
         // Note: we set skipRendererUpdate to true
         // so that we can make further adjustments before the renderers are updated
         if (transient) {
@@ -3538,7 +3562,7 @@ export default class Vector extends GraphicalComponent {
                 ];
 
                 return await this.coreFunctions.performUpdate({
-                    updateInstructions: newInstructions,
+                    updateInstructions: inTailWinsOrder(newInstructions),
                     transient,
                     skippable,
                     actionId,
@@ -3594,4 +3618,27 @@ export default class Vector extends GraphicalComponent {
             });
         }
     }
+}
+
+/**
+ * `updateInstructions` with a write to the `tail` that comes before one to
+ * the `head` moved after it, so that the tail's lands last and wins when
+ * the two reach one value (D65 decision 2). A drag of a vector given by its
+ * tail and head writes both; other writes (its `displacement`) keep their
+ * order.
+ */
+function inTailWinsOrder(updateInstructions) {
+    const tailInd = updateInstructions.findIndex(
+        (instruction) => instruction.stateVariable === "tail",
+    );
+    const headInd = updateInstructions.findIndex(
+        (instruction) => instruction.stateVariable === "head",
+    );
+    if (tailInd === -1 || headInd === -1 || tailInd > headInd) {
+        return updateInstructions;
+    }
+    const reordered = [...updateInstructions];
+    reordered[tailInd] = updateInstructions[headInd];
+    reordered[headInd] = updateInstructions[tailInd];
+    return reordered;
 }

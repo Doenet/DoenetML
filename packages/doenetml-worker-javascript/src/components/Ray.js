@@ -14,6 +14,7 @@ import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels
 import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber, markUnspecifiedComponents } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Ray extends GraphicalComponent {
     constructor(args) {
@@ -885,7 +886,11 @@ export default class Ray extends GraphicalComponent {
 
                 let updateDirectionShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.direction) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.direction,
+                )) {
                     if (globalDependencyValues.basedOnDirection) {
                         if (
                             dependencyValuesByKey[arrayKey].directionAttr !==
@@ -1125,7 +1130,11 @@ export default class Ray extends GraphicalComponent {
 
                 let updateThroughShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.through) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.through,
+                )) {
                     if (globalDependencyValues.basedOnThrough) {
                         if (
                             dependencyValuesByKey[arrayKey].throughAttr &&
@@ -1375,7 +1384,11 @@ export default class Ray extends GraphicalComponent {
 
                 let updateEndpointShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.endpoint) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.endpoint,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].endpointAttr &&
                         dependencyValuesByKey[arrayKey].endpointAttr !== null
