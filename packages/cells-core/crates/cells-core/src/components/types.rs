@@ -429,6 +429,8 @@ impl ComponentType {
             | SummaryStatistics => object(),
             // A field drawn from its function (ADR 0092).
             SlopeField | VectorField => object(),
+            // What an answer records beside its inputs (ADR 0098).
+            ConsiderAsResponses => object(),
 
             // Lists (ADR 0041).
             NumberList

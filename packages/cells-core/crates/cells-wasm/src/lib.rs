@@ -168,6 +168,13 @@ impl Core {
             .map_err(|e| JsError::new(&e))
     }
 
+    /// Whether what is typed into math input `input` has its multi-letter
+    /// symbols split (a literal `splitSymbols="false"` keeps them whole,
+    /// ADR 0098).
+    pub fn splits_symbols(&self, input: u32) -> bool {
+        (input as usize) >= self.doc.n_components() || self.doc.splits_symbols(CompIdx::new(input))
+    }
+
     /// The string id of `text` as a cell value, interning it if new: the
     /// value to request on a text cell (a `<textInput>`'s). After a call
     /// that interned, `n_strings` and the string pointers must be re-read.
@@ -411,15 +418,29 @@ impl Core {
             .collect()
     }
 
-    /// An answer's submitted cells, one per response.
+    /// An answer's submitted cells, one per response it records (a blank
+    /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {
         if (answer as usize) >= self.doc.n_components() {
             return Vec::new();
         }
         self.doc
-            .answer_responses(CompIdx::new(answer))
+            .answer_recorded(CompIdx::new(answer))
             .into_iter()
-            .map(|(_, submitted)| submitted.get())
+            .map(|(submitted, _)| submitted.get())
+            .collect()
+    }
+
+    /// The input each response in `answer_submitted` reads, in its order:
+    /// `u32::MAX` for a value the answer records (ADR 0098).
+    pub fn answer_recorded_inputs(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_recorded(CompIdx::new(answer))
+            .into_iter()
+            .map(|(_, input)| input.map_or(u32::MAX, |c| c.get()))
             .collect()
     }
 

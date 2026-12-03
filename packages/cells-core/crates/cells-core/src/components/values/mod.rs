@@ -29,6 +29,7 @@ pub(crate) mod pluralize;
 pub(crate) mod subset_of_reals;
 pub mod text;
 
+pub(crate) mod consider_as_responses;
 pub(crate) mod matrix;
 pub(crate) mod over_value;
 pub(crate) mod sequence;

@@ -41,22 +41,35 @@ impl Document {
     /// The inputs an answer's responses read, one per response: the input
     /// named by `response=`, its input child (explicit or implicit), or
     /// the inputs its awards reference. A response that reads no input
-    /// (a blank `response=`) is left out.
+    /// (a blank `response=`, a value it records, ADR 0098) is left out.
     pub fn answer_inputs(&self, answer: CompIdx) -> Vec<CompIdx> {
+        self.answer_recorded(answer)
+            .into_iter()
+            .filter_map(|(_, input)| input)
+            .collect()
+    }
+
+    /// What an answer records at submit, one entry per response: its
+    /// submitted cell and the input it reads, none for a value it
+    /// records (ADR 0098). Its own response is left out when it reads no
+    /// input (a blank `response=`).
+    pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
         let reads = |c: CompIdx, cell: CellIdx| {
             self.component_type(c)
                 .response()
                 .is_some_and(|r| self.comp_cells(c)[r.prop()] == cell)
         };
+        let own = self.component_type(answer).def().submit.is_some();
         self.answer_responses(answer)
             .into_iter()
-            .filter_map(|(response, _)| {
+            .enumerate()
+            .filter_map(|(k, (response, submitted))| {
                 let found: Vec<CompIdx> = (CompIdx::below(self.components.len()))
                     .filter(|&c| reads(c, response))
                     .collect();
                 // The input itself over its copies: the answer's own child,
                 // else the one made from an element.
-                found
+                let input = found
                     .iter()
                     .copied()
                     .find(|&c| self.parent(c) == Some(answer))
@@ -66,7 +79,8 @@ impl Document {
                             .copied()
                             .find(|&c| self.components.dast_node[c.index()] != NodeId::NONE)
                     })
-                    .or_else(|| found.first().copied())
+                    .or_else(|| found.first().copied());
+                (input.is_some() || !(own && k == 0)).then_some((submitted, input))
             })
             .collect()
     }

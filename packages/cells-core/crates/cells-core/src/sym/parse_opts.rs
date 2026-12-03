@@ -57,6 +57,18 @@ impl ParseOpts {
 /// Parsing with options: as [`Engine::parse_tree`], [`Engine::parse_constant`]
 /// and [`Engine::is_written`] parse text, with `opts` when given.
 impl Engine {
+    /// [`Engine::parse`], the text read with `opts` (ADR 0098: what a
+    /// student types into an input that keeps multi-letter symbols whole).
+    pub fn parse_as(&mut self, text: &str, opts: Option<&ParseOpts>) -> Result<Handle, String> {
+        match opts {
+            None => self.parse(text),
+            Some(o) => {
+                let e = o.convert_blank(text)?;
+                Ok(self.push(e))
+            }
+        }
+    }
+
     /// [`Engine::parse_tree`], the text read with `opts`.
     pub fn parse_tree_as<L: Leaf>(
         &mut self,

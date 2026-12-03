@@ -70,7 +70,7 @@ impl Engine {
 
     /// Store `e`, or find it: the handle of an equal expression already
     /// stored.
-    fn push(&mut self, e: Expr) -> Handle {
+    pub(super) fn push(&mut self, e: Expr) -> Handle {
         let key = self.hasher.hash_one(&e);
         if let Some(&h) = self.index.get(&key) {
             if self.exprs[h.index()] == e {

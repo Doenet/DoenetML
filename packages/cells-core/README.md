@@ -30,7 +30,9 @@ an index, `extend="$l.points[$n]"`, a list of that point or of none, ADR
 `function`, `derivative`, `answer` (math, `type="text"` or a lone `text` child,
 typed into a `textInput` child or one it makes, its content or awards
 compared as the current core compares texts, `caseInsensitiveMatch`, ADR 0067;
-or a `choiceInput` of `choice`s, `shuffleOrder` and `preserveLastChoice`), `conditionalContent` (`case`, `else`) and
+or a `choiceInput` of `choice`s, `shuffleOrder` and `preserveLastChoice`;
+`handGraded`, a literal `splitSymbols`, and the values it records as
+responses, `referencesAreResponses` and `considerAsResponses`, ADR 0098), `conditionalContent` (`case`, `else`) and
 `feedback`, `select` (`option`, or pieces of text of its `type`), `selectFromSequence` (bounds that are
 constants, a literal `numToSelect`, `withReplacement` and `sort`; each pick a
 row, ADR 0041; a copy draws what its referent drew, ADR 0059; `type="letters"`

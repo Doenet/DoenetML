@@ -467,6 +467,11 @@ impl ComponentType {
                 ("response", ByElement),
                 ("correct", ByElement),
                 ("submitted", ByElement),
+                // A hand-graded answer's flag and whether it was answered
+                // (ADR 0098).
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
             ],
             Response => &[
                 ("response", ByElement),
@@ -536,6 +541,7 @@ impl ComponentType {
             Polygon | Polyline | Triangle => &[("vertices", ListOf(Point))],
             // Its vertices are the iterations' points (ADR 0075).
             PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
+            ConsiderAsResponses => &[("numResponses", Is(Integer))],
             Rectangle => &[
                 ("width", Is(Number)),
                 ("height", Is(Number)),
