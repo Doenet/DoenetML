@@ -3281,8 +3281,8 @@ reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branc
 
 # A reference to a name the branches of a `<conditionalContent>`, a one-pick
 # `<select>` or the items of a `<repeat>`'s `for` each declare as a
-# collection, where the type of the items of one of them, a `<$tag>` (empty
-# `unknown` when not known), can't be read when the document loads: whether its items
+# collection, where the type of the items of one of them, a `<$tag>` (the
+# value `unknown` when not known), can't be read when the document loads: whether its items
 # are of one type in every branch can't be checked (the D74 amendment). The
 # reference shows the collection shown. The branch and container arguments
 # are those of `reference-name-missing-in-some-branch`. The suggestion names

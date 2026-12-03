@@ -195,11 +195,13 @@ describe("names inside the items of a collection", () => {
         );
     });
 
-    it("a name after a repeat in one case and a math in another", async () => {
+    it("a name after a repeat in one case and a group of a point in another", async () => {
+        // `P` is a point in the repeat's template too, so only `r` differs:
+        // a repeat and a point (it was `doenet-w0200`, after the repeat)
         await expectBoth(
             cc(
                 `<repeat name="r" for="1 2"><point name="P">(1,2)</point></repeat>`,
-                `<group name="r"><math name="P">1</math></group>`,
+                `<group name="r"><point name="P">(3,4)</point></group>`,
             ) + `<p name="p">$cc.r.P</p>`,
             ["p"],
             {
@@ -212,9 +214,12 @@ describe("names inside the items of a collection", () => {
 
 describe("iterations and choosers in branches", () => {
     it("iterations of two components beside picks of one math", async () => {
+        // two maths, so that tags compared in place of item types would
+        // not tell them apart either: a repeat and a select of several
+        // were alike, and the list showed
         await expectBoth(
             cc(
-                `<repeat name="x" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat>`,
+                `<repeat name="x" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat>`,
                 `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`,
             ) + `<p name="p">$cc.x</p>`,
             ["p"],
