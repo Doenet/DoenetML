@@ -32,12 +32,12 @@ google-chrome --version
 # webdriverio at it with CHROMEDRIVER_PATH (set in devcontainer-feature.json).
 #
 # Without it, webdriverio's `remote()` downloads a ChromeDriver at test time
-# in every fresh container, and none of those requests has a timeout. On CI the container is fresh on every run, so that download sat
-# inside the 40 s `beforeAll` of `doenetml-to-pretext`'s
-# `pretext-export.test.ts`, which timed out in 11 of the 12 failures of the
-# devcontainer jobs in 100 CI runs (Dec 2026). Downloading here moves that
-# network step into the image build, which
-# `.github/scripts/devcontainer-up-with-retry.sh` already retries.
+# in every fresh container, and none of those requests has a timeout. On CI
+# the container is fresh on every run, so that download sat inside the 40 s
+# `beforeAll` of `doenetml-to-pretext`'s `pretext-export.test.ts`, which
+# timed out in 11 of the 12 failures of the devcontainer jobs in 100 CI runs
+# (Dec 2026). Downloading here moves that network step into the image build,
+# which `.github/scripts/devcontainer-up-with-retry.sh` already retries.
 #
 # The exact Chrome version is tried first. Chrome for Testing normally
 # publishes a ChromeDriver for every stable release; if it has not, fall back
