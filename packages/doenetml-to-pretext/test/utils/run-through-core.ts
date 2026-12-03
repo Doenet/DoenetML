@@ -1,12 +1,55 @@
-/** fd
+/**
  * This file exports an object that can be used in tests. It spawns a headless browser and
- * and loads the doenet core worker into that browser.
+ * loads the doenet core worker into that browser.
  */
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { remote } from "webdriverio";
 import type { FlatDastRoot } from "@doenet/doenetml-worker";
 // @ts-ignore
 import _convertScript from "./dist/dast-to-flat-dast/index.js?raw";
 const convertScript: string = _convertScript;
+
+/**
+ * Serve the test page and the convert script to the browser over loopback.
+ *
+ * The convert script is ~37 MB. It used to be pushed into the page as the
+ * argument of a `browser.execute`, serialized through WebDriver, which took
+ * ~32 s of a browser startup on a 4-core machine — most of the 40 s the
+ * `beforeAll` of `pretext-export.test.ts` then had. Fetched by Chrome itself,
+ * it loads in a few seconds. Serving the page from a real HTTP origin also
+ * keeps what the old `browser.mock` was for: module workers from blob URLs need
+ * a non-null origin, and Chrome rejects them on about:blank.
+ *
+ * One server for the whole test process, started on first use; `unref` so it
+ * never keeps the process alive.
+ */
+let pageServer: Promise<string> | undefined;
+function servePage(): Promise<string> {
+    pageServer ??= new Promise((resolve, reject) => {
+        const server = http.createServer((req, res) => {
+            if (req.url === "/convert.js") {
+                res.writeHead(200, { "Content-Type": "text/javascript" });
+                res.end(convertScript);
+            } else {
+                res.writeHead(200, { "Content-Type": "text/html" });
+                res.end(
+                    '<!DOCTYPE html><html><head><script type="module" src="/convert.js"></script></head><body></body></html>',
+                );
+            }
+        });
+        server.on("error", (error) => {
+            pageServer = undefined;
+            reject(error);
+        });
+        server.listen(0, "127.0.0.1", () => {
+            server.unref();
+            const { port } = server.address() as AddressInfo;
+            resolve(`http://127.0.0.1:${port}/`);
+        });
+    });
+    return pageServer;
+}
 
 /**
  * How long the *page* is given to produce an answer. Resolving rather than
@@ -54,8 +97,104 @@ const SESSION_BUDGET_MS = 20000;
  */
 const CLOSE_BUDGET_MS = 5000;
 
-/** Sentinel for "the round trip blew {@link SESSION_BUDGET_MS}". */
+/**
+ * How long one attempt at starting the browser is given, from `remote()` to the
+ * convert script being loaded into the page.
+ *
+ * Starting can hang rather than fail. Without a preinstalled ChromeDriver
+ * (`CHROMEDRIVER_PATH`, which the devcontainer sets), webdriverio's `remote()`
+ * downloads one on every fresh machine, and none of those requests has a
+ * timeout. A hang throws nothing, so `pretext-export.test.ts`'s `beforeAll`
+ * used to run into vitest's hook timeout (40 s, as it failed on CI) before its
+ * retry loop ever got to retry. This budget turns a hang into an error the
+ * loop can act on.
+ *
+ * A started browser is normally ready in a few seconds. The budget is generous
+ * because a machine with no Chrome installed downloads one (~150 MB) here.
+ */
+export const STARTUP_BUDGET_MS = 60000;
+
+/**
+ * Sentinel for "did not settle within its budget" (see {@link within}): a
+ * round trip that blew {@link SESSION_BUDGET_MS}, or a startup that blew
+ * {@link STARTUP_BUDGET_MS}.
+ */
 const WEDGED = Symbol("webdriver session wedged");
+
+/** Where webdriverio will get ChromeDriver from, for the startup log. */
+function chromedriverSource() {
+    return process.env.CHROMEDRIVER_PATH
+        ? `preinstalled at ${process.env.CHROMEDRIVER_PATH}`
+        : "downloaded by webdriverio (CHROMEDRIVER_PATH unset)";
+}
+
+/** Settle with `promise`, or with {@link WEDGED} if it takes over `ms`. */
+async function within<T>(
+    promise: Promise<T>,
+    ms: number,
+): Promise<T | typeof WEDGED> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([
+            promise,
+            new Promise<typeof WEDGED>((resolve) => {
+                timer = setTimeout(() => resolve(WEDGED), ms);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * End a session without ever waiting on it indefinitely.
+ *
+ * `deleteSession` is itself a WebDriver command, so on a session that has
+ * stopped answering it does not answer either: it neither resolves nor rejects.
+ */
+async function endSession(browser: WebdriverIO.Browser) {
+    await within(
+        // Swallowing the rejection is what keeps a failed teardown from
+        // becoming an unhandled rejection after the race has walked away, but
+        // say so rather than losing it silently.
+        browser.deleteSession().catch((error) => {
+            console.warn(`Could not end the browser session: ${error}`);
+        }),
+        CLOSE_BUDGET_MS,
+    );
+}
+
+/**
+ * Times each step of a browser startup, so that a startup that hangs can say
+ * which step it hung on, and one that succeeds can say where its time went.
+ */
+class StartupSteps {
+    private readonly started = Date.now();
+    private readonly finished: string[] = [];
+    current = "not started";
+    abandoned = false;
+
+    async run<T>(name: string, step: () => Promise<T>): Promise<T> {
+        if (this.abandoned) {
+            throw new Error(`Browser startup abandoned before "${name}"`);
+        }
+        this.current = name;
+        const start = Date.now();
+        const result = await step();
+        this.finished.push(`${name} ${Date.now() - start} ms`);
+        this.current = "done";
+        return result;
+    }
+
+    /** e.g. `start browser 524 ms, subscribe to page logs 2 ms` */
+    summary() {
+        return this.finished.join(", ") || "none";
+    }
+
+    elapsed() {
+        return Date.now() - this.started;
+    }
+}
 
 /**
  * What to ask the page for. One discriminated union rather than three
@@ -77,66 +216,115 @@ type PageJob =
  */
 export class RunThroughCore {
     browser?: WebdriverIO.Browser = undefined;
-    initRunning = false;
-    initRunningPromise = Promise.resolve();
-    initRunningPromiseResolve: (value: void) => void = () => {};
-    constructor() {
-        this._initPromise();
-        this.init();
-    }
-    _initPromise() {
-        let resolve: (value: void) => void = () => {};
-        this.initRunningPromise = new Promise((r) => {
-            resolve = r;
-        });
-        this.initRunningPromiseResolve = resolve;
-    }
-    async init() {
-        if (this.initRunning) {
-            return;
-        }
-        this.initRunning = true;
-        try {
-            // Initialize the browser
-            this.browser = await remote({
-                capabilities: {
-                    browserName: "chrome",
-                    "goog:chromeOptions": {
-                        args: ["headless", "disable-gpu"],
-                    },
-                    "moz:firefoxOptions": {
-                        args: ["-headless"],
-                    },
-                },
-                logLevel: "error",
-            });
-            // Mock a URL to serve a minimal HTML page so the browser has a real
-            // HTTP origin. Module workers from blob URLs require a non-null origin;
-            // Chrome rejects type:"module" workers created on about:blank (null origin).
-            const pageMock = await this.browser.mock(
-                "http://doenetml-test.localhost/",
-            );
-            pageMock.respond(
-                "<!DOCTYPE html><html><head></head><body></body></html>",
-                { headers: { "Content-Type": "text/html" } },
-            );
-            await this.browser.url("http://doenetml-test.localhost/");
-            // Set up logging of console.log messages from scripts the browser is executing
-            await this.browser.sessionSubscribe({ events: ["log.entryAdded"] });
-            this.browser.on("log.entryAdded", (entry) => this.onLog(entry));
+    /** The startup in progress or finished; `undefined` once closed. */
+    private startup?: Promise<WebdriverIO.Browser>;
+    /** Steps of {@link startup}, so {@link close} can abandon it mid-flight. */
+    private startupSteps?: StartupSteps;
 
-            // Load in the web worker script
-            await this.browser.execute((source) => {
-                const scriptElement = document.createElement("script");
-                scriptElement.type = "module";
-                scriptElement.textContent = source;
-                document.head.appendChild(scriptElement);
-            }, convertScript);
-        } finally {
-            this.initRunning = false;
-            this.initRunningPromiseResolve();
-        }
+    constructor() {
+        // Start right away, so the browser boots while vitest gets ready.
+        this.beginStartup();
     }
+
+    private beginStartup() {
+        const steps = new StartupSteps();
+        this.startupSteps = steps;
+        this.startup = this.start(steps);
+        // Claim the rejection: whoever calls `ready()` sees it and reports it.
+        // Left alone, a failed startup the constructor began would also
+        // surface as an unhandled rejection and fail the run on its own.
+        this.startup.catch(() => {});
+    }
+
+    /**
+     * Start the browser and load the convert script into it, within
+     * {@link STARTUP_BUDGET_MS}, saying which step hung if it did not finish.
+     */
+    private async start(steps: StartupSteps): Promise<WebdriverIO.Browser> {
+        let browser: WebdriverIO.Browser | undefined;
+        const work = (async () => {
+            browser = await steps.run("start browser", () =>
+                remote({
+                    capabilities: {
+                        browserName: "chrome",
+                        "goog:chromeOptions": {
+                            args: ["headless", "disable-gpu"],
+                        },
+                        "moz:firefoxOptions": {
+                            args: ["-headless"],
+                        },
+                    },
+                    logLevel: "error",
+                }),
+            );
+            const b = browser;
+            await steps.run("subscribe to page logs", async () => {
+                // Set up logging of console.log messages from scripts the
+                // browser is executing
+                await b.sessionSubscribe({ events: ["log.entryAdded"] });
+                b.on("log.entryAdded", (entry) => this.onLog(entry));
+            });
+            // The page loads the convert script itself (see `servePage`);
+            // a module script in <head> runs before the load event that
+            // `url()` waits for.
+            await steps.run("load page and convert script", async () =>
+                b.url(await servePage()),
+            );
+            await steps.run("check convert script loaded", async () => {
+                const loaded = await b.execute(
+                    () => typeof (window as any).sharedConverter === "function",
+                );
+                if (!loaded) {
+                    throw new Error(
+                        "The page loaded, but the convert script did not define sharedConverter",
+                    );
+                }
+            });
+            return b;
+        })();
+        // Settle quietly if this startup is walked away from below; the
+        // outcome is reported through `result` instead.
+        work.catch(() => {});
+
+        let result: WebdriverIO.Browser | typeof WEDGED;
+        try {
+            result = await within(work, STARTUP_BUDGET_MS);
+        } catch (error) {
+            steps.abandoned = true;
+            if (browser) {
+                await endSession(browser);
+            }
+            throw new Error(
+                `Browser failed to start during "${steps.current}" (finished: ${steps.summary()}): ${error}`,
+            );
+        }
+
+        if (result === WEDGED || steps.abandoned) {
+            steps.abandoned = true;
+            // A step still hanging may yet finish. Once it does, the next step
+            // sees `abandoned` and gives up; end whatever session `remote()`
+            // handed back by then, rather than leave Chrome running.
+            work.catch(() => {}).then(() => {
+                if (browser) {
+                    return endSession(browser);
+                }
+            });
+            throw new Error(
+                result === WEDGED
+                    ? `Browser did not start within ${STARTUP_BUDGET_MS} ms; stuck on "${steps.current}" (finished: ${steps.summary()}). ChromeDriver: ${chromedriverSource()}.`
+                    : "Browser startup was abandoned by close()",
+            );
+        }
+
+        // Straight to stderr: vitest does not print what a passing file sends
+        // to `console`, and this line is wanted most when a run passes slowly.
+        process.stderr.write(
+            `[run-through-core] browser ready in ${steps.elapsed()} ms (${steps.summary()}); ChromeDriver: ${chromedriverSource()}\n`,
+        );
+        this.browser = result;
+        return result;
+    }
+
     async onLog(message: unknown) {
         console.log(
             "[webdriverio browser]",
@@ -146,54 +334,49 @@ export class RunThroughCore {
     /**
      * Give the session back, without ever waiting on it indefinitely.
      *
-     * `deleteSession` is itself a WebDriver command, so on a session that has
-     * stopped answering it does not answer either: it neither resolves nor
-     * rejects. Awaiting it bare — which is what this used to do — turns one
+     * Awaiting `deleteSession` bare — which is what this used to do — turns one
      * wedged round trip into a hang that outlives the test that caused it, so
      * the *next* test times out too and `afterAll` times out after that. That
      * is exactly the three-failure shape seen in
      * https://github.com/Doenet/DoenetML/actions/runs/31852722677.
      *
      * So: drop the handle first, then give the teardown a bounded chance to be
-     * polite. Either way the caller gets control back and {@link ready} builds
-     * a fresh session.
+     * polite (see {@link endSession}). A startup still in flight is abandoned,
+     * and ends its own session if it ever gets one. Either way the caller gets
+     * control back and {@link ready} builds a fresh session.
      */
     async close() {
         const browser = this.browser;
-        if (!browser) {
-            return;
-        }
         this.browser = undefined;
-        this._initPromise();
-
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-            await Promise.race([
-                // Swallowing the rejection is what keeps a failed teardown
-                // from becoming an unhandled rejection after the race has
-                // walked away, but say so rather than losing it silently.
-                browser.deleteSession().catch((error) => {
-                    console.warn(`Could not end the browser session: ${error}`);
-                }),
-                new Promise<void>((resolve) => {
-                    timer = setTimeout(resolve, CLOSE_BUDGET_MS);
-                }),
-            ]);
-        } finally {
-            clearTimeout(timer);
+        this.startup = undefined;
+        if (this.startupSteps) {
+            this.startupSteps.abandoned = true;
+            this.startupSteps = undefined;
+        }
+        if (browser) {
+            await endSession(browser);
         }
     }
 
-    /** Have a live browser, starting or restarting one if there is not. */
-    private async ready(): Promise<WebdriverIO.Browser> {
-        if (!this.browser) {
-            await this.init();
+    /**
+     * Have a live browser, starting one if there is not. Rejects, rather than
+     * hangs, if starting takes longer than {@link STARTUP_BUDGET_MS}; the next
+     * call then starts afresh.
+     */
+    async ready(): Promise<WebdriverIO.Browser> {
+        if (!this.startup) {
+            this.beginStartup();
         }
-        await this.initRunningPromise;
-        if (!this.browser) {
-            throw new Error("Failed to initialize browser");
+        const startup = this.startup!;
+        try {
+            return await startup;
+        } catch (error) {
+            if (this.startup === startup) {
+                this.startup = undefined;
+                this.startupSteps = undefined;
+            }
+            throw error;
         }
-        return this.browser;
     }
 
     /**
@@ -253,17 +436,7 @@ export class RunThroughCore {
             // the session teardown surface as a process-level failure.
             execution.catch(() => {});
 
-            let timer: ReturnType<typeof setTimeout> | undefined;
-            const watchdog = new Promise<typeof WEDGED>((resolve) => {
-                timer = setTimeout(() => resolve(WEDGED), SESSION_BUDGET_MS);
-            });
-
-            let result: unknown;
-            try {
-                result = await Promise.race([execution, watchdog]);
-            } finally {
-                clearTimeout(timer);
-            }
+            const result = await within(execution, SESSION_BUDGET_MS);
 
             if (result !== WEDGED) {
                 return result;

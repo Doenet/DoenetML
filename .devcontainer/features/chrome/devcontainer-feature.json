@@ -1,7 +1,10 @@
 {
     "id": "chrome",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "name": "Google Chrome",
-    "description": "Installs Google Chrome Stable and supporting dependencies for Cypress browser testing.",
+    "description": "Installs Google Chrome Stable, a matching ChromeDriver, and supporting dependencies for Cypress and WebDriver browser testing.",
+    "containerEnv": {
+        "CHROMEDRIVER_PATH": "/usr/local/bin/chromedriver"
+    },
     "installsAfter": ["ghcr.io/devcontainers/features/common-utils"]
 }
