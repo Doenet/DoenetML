@@ -381,7 +381,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         expect(infos).eqls([[], [], [], []]);
     });
 
-    it("on a list tag, a mix of types is an error, unchanged", async () => {
+    it("on a list tag, a mix of types is the bare form's error", async () => {
         const { text, diagnostics } = await setUp(`
 <conditionalContent name="cc">
     <case condition="$b"><math name="x">1</math></case>
@@ -389,7 +389,8 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
 </conditionalContent>
 <p name="p">[<mathList extend="$x"/>]</p>`);
         expect(await text()).eq("[]");
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0066"]);
+        // as `<mathList>$x</mathList>` is (D74 item 4, #2731 item 12)
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
         expect(diagnostics.warnings).eqls([]);
     });
 

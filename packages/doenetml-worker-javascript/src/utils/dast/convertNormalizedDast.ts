@@ -1535,6 +1535,15 @@ export async function normalizedDastToSerializedComponents(
     diagnostics.push(...feasibility.diagnostics);
     nComponents = feasibility.nComponents;
 
+    // One cause, one diagnostic (DIAG-4): a list's item whose type the load
+    // can't read (`doenet-w0213`, `listTypesAtLoad.ts`, before the sugar) is
+    // not warned of when that item is an error of its own at the same place,
+    // which a later pass decides (a name the branches declare with different
+    // tags reached through an iteration or a copy, `doenet-e0094`; a name a
+    // branch lacks, `doenet-e0093`; an input whose value type isn't decided,
+    // `doenet-e0091`): it gives the list no items.
+    dropUnreadItemWarningsAtErrors(diagnostics);
+
     // Last, so that the walk sees the final tree -- after references became
     // copies, after attributes became components, and after sugar added
     // whatever it adds.
@@ -1546,6 +1555,34 @@ export async function normalizedDastToSerializedComponents(
         diagnostics,
         sources: [...normalized_root.sources],
     };
+}
+
+/**
+ * Remove from `diagnostics` each warning that a list's item has a type the
+ * load can't read (`doenet-w0213`) placed where an error is placed: the
+ * item is that error, which gives the list no items (DIAG-4).
+ */
+function dropUnreadItemWarningsAtErrors(diagnostics: DiagnosticRecord[]) {
+    const placeOf = ({ position, sourceDoc }: DiagnosticRecord) =>
+        position
+            ? `${sourceDoc ?? 0}:${position.start.line}:${position.start.column}`
+            : undefined;
+    const errorPlaces = new Set(
+        diagnostics
+            .filter(({ type }) => type === "error")
+            .map(placeOf)
+            .filter((place) => place !== undefined),
+    );
+    for (let ind = diagnostics.length - 1; ind >= 0; ind--) {
+        const diagnostic = diagnostics[ind];
+        if (diagnostic.code !== "doenet-w0213") {
+            continue;
+        }
+        const place = placeOf(diagnostic);
+        if (place !== undefined && errorPlaces.has(place)) {
+            diagnostics.splice(ind, 1);
+        }
+    }
 }
 
 /**

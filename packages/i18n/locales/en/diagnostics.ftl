@@ -1825,11 +1825,37 @@ type-change-own-type-only = { $makes ->
 # What `$source` holds can be of more than one type, $types, a list of tags
 # already joined (`<math>`, `<number>`). $isList is "true" when
 # $componentType is a list, such as `<mathList>`, which takes any number of
-# components, all of one type.
+# components, all of one type. $inBranches is "true" when `$source` names
+# `$name`, which the cases of a `<conditionalContent>` (or the options of a
+# `<select>`), $container, declare with different tags, $firstType and
+# $secondType (or, with $kind `items`, as collections of items of different
+# types, $firstItemType and $secondItemType), as in
+# `reference-name-type-changes-with-branch`: then writing
+# `<math>$cc.x</math>` would be that error too, so it isn't suggested.
 type-change-composite-types-differ =
     { $isList ->
         [true] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is all of one type, and it holds { $types }. To read them all as one list, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-       *[other] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, and it can hold { $types }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+       *[other] { $inBranches ->
+            [true] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, but `{ $name }` { $kind ->
+                [items] holds `<{ $firstItemType }>` items in one { $branch ->
+                    [option] option
+                    [item] item of the `for`
+                   *[other] case
+                } of { $hasName ->
+                    [true] `{ $container }`
+                   *[other] the `<{ $container }>`
+                } and `<{ $secondItemType }>` items in another, so the type of its items would change with what is shown. Use the same type, or different names.
+               *[tags] is a `<{ $firstType }>` in one { $branch ->
+                    [option] option
+                    [item] item of the `for`
+                   *[other] case
+                } of { $hasName ->
+                    [true] `{ $container }`
+                   *[other] the `<{ $container }>`
+                } and a `<{ $secondType }>` in another, so its type would change with what is shown. Use the same type, or different names.
+            }
+           *[other] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, and it can hold { $types }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+        }
     }
 
 # What `$source` holds is a reference whose type the DoenetML does not give:

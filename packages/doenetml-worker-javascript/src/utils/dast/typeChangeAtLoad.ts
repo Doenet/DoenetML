@@ -3679,19 +3679,6 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
-     * Whether `copy` fills a list written `<list>` (`<list extend="$cc.x"/>`)
-     * with a name the branches declare with different tags, as
-     * `listTypesAtLoad.ts` found it (`branchTypesDiffer`; collections of
-     * items of one type match, the D74 amendment). The difference is then
-     * the reference's error (`doenet-e0094`, D74), as in
-     * `<list>$cc.x</list>`, not a list tag's mix of types (`doenet-e0066`),
-     * whose suggestion would be that same `<list>$cc.x</list>`.
-     */
-    function listBranchTypesDiffer(copy: SerializedComponent) {
-        return copy.doenetAttributes?.branchTypesDiffer === true;
-    }
-
-    /**
      * The type `copy`, a reference written as a tag, makes: its tag, or, for
      * one filling a list tag, the type of each entry of the list.
      */
@@ -3883,26 +3870,37 @@ export function checkTypeChangesAtLoad({
             if (
                 declared.status === "types" &&
                 !declared.property &&
-                declared.reachedThrough &&
-                (isScalarTag(copy) ||
-                    (copy.doenetAttributes?.forList !== undefined &&
-                        !listBranchTypesDiffer(copy)))
+                isScalarTag(copy)
             ) {
-                // Through an iteration or a copy (`$outer[1].cc.r`), which
-                // `decide` does not read: the types that differ are the
-                // error a tag made from them has (`doenet-e0066`), as for
-                // a composite holding them.
-                const types = typesAs(new Set(declared.types), tagType(copy));
-                if (types.length > 1) {
+                // A scalar tag of types that differ is the error a tag made
+                // from them has (`doenet-e0066`, COMP-11), naming the
+                // branches as the bare form's error does, with no
+                // suggestion of `<math>$cc.x</math>`, which is that error
+                // (DIAG-3). Through an iteration or a copy
+                // (`$outer[1].cc.r`), which `decide` does not read, also
+                // when a type can't become the tag. Otherwise a type that
+                // can't is that error (`doenet-e0065`, `decide`).
+                const writtenType = tagType(copy);
+                const types = typesAs(new Set(declared.types), writtenType);
+                const issue = branchNameIssue(declared);
+                if (
+                    types.length > 1 &&
+                    issue &&
+                    (declared.reachedThrough ||
+                        types.every(
+                            (type) =>
+                                writtenType === undefined ||
+                                becomes(type, writtenType).allowed,
+                        ))
+                ) {
                     copy.doenetAttributes = {
                         ...copy.doenetAttributes,
                         typeChangeAtLoad: {
                             code: "doenet-e0066",
                             args: {
-                                isList:
-                                    copy.doenetAttributes?.forList !== undefined
-                                        ? "true"
-                                        : "false",
+                                ...issue.args,
+                                isList: "false",
+                                inBranches: "true",
                                 types: types
                                     .map((type) => `\`<${type}>\``)
                                     .join(", "),
@@ -3911,22 +3909,18 @@ export function checkTypeChangesAtLoad({
                     };
                     return true;
                 }
+                if (types.length > 1) {
+                    return false;
+                }
             }
-            if (
-                declared.status === "types" &&
-                !declared.property &&
-                (isScalarTag(copy) ||
-                    (copy.doenetAttributes?.forList !== undefined &&
-                        !listBranchTypesDiffer(copy)))
-            ) {
-                // Decided as for any composite holding types that differ
-                // (`doenet-e0066`, `decide`). A `<group>` tag holds whatever
-                // it is made from, which `decide` leaves be, so its type
-                // would change with the active branch: the difference is
-                // the error (`doenet-e0094`, below). So is a `<list>` tag
-                // (`listBranchTypesDiffer`), as `<list>$cc.x</list>` is.
-                return false;
-            }
+            // A list tag (`<list extend="$cc.x"/>`, `<mathList
+            // extend="$cc.x"/>`) of types that differ is the reference's
+            // error (`doenet-e0094`, below), as `<list>$cc.x</list>` is
+            // (D74 item 4), not a list tag's mix of types (`doenet-e0066`),
+            // whose suggestion would be that same `<list>$cc.x</list>`.
+            // A `<group>` tag holds whatever it is made from, which
+            // `decide` leaves be, so its type would change with the active
+            // branch: the difference is that error too.
             if (
                 declared.status === "types" &&
                 // (of collections whose item types differ, `types` are the
