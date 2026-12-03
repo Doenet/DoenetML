@@ -38,7 +38,7 @@ export default class MathListInput extends MathInput {
     static variableForImplicitProp = "items";
     static variableForIndexAsProp = "items";
     // its value is a list of maths, read so at load
-    // (`listReferenceReader` in `listArgumentsAtLoad.ts`, `itemReader` in
+    // (`namesList` in `collectionsAtLoad.ts`, `itemReader` in
     // `reorderedItemsAtLoad.ts`)
     static valueListEntryType = "math";
 

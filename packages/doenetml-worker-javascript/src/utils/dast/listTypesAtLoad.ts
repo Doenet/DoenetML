@@ -82,7 +82,7 @@
 import type { SerializedComponent } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
 import { documentReferents } from "./valueReferences";
-import { itemReader } from "./reorderedItemsAtLoad";
+import { collectionDescriber } from "./collectionsAtLoad";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import { unwrapSource } from "./convertNormalizedDast";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
@@ -102,13 +102,6 @@ const TYPE_OF_LIST_TAG: ReadonlyMap<string, string> = new Map(
 
 /** The attributes of every tag, which no class lists. */
 const ATTRIBUTES_OF_EVERY_TAG = ["name", "extend", "copy", "copyWithState"];
-
-/**
- * The composites whose items an index picks among (`$so[2]`), each read as
- * one of them by the type pass. (A `<list>`'s is read by the item reader; a
- * repeat's iteration is read from its template.)
- */
-const ITEMS_PICKED_BY_INDEX = new Set(["select", "sort", "shuffle", "collect"]);
 
 /**
  * Decide the type of each `<list>` in `serializedComponents` (see above),
@@ -140,7 +133,11 @@ export function decideListTypesAtLoad({
         typeRepeatValues: true,
     });
     const { componentsByIdx, copiesByCreatedIdx, parentByIdx } = referents;
-    const reader = itemReader({ componentInfoObjects, referents });
+    // what each item is (COLL-4, D46), as every pass reads it
+    const reader = collectionDescriber({
+        componentInfoObjects,
+        referents,
+    }).reader;
     const properties = propertyTypeReader({ componentInfoObjects, referents });
     const allClasses = componentInfoObjects.allComponentClasses as Record<
         string,
@@ -367,30 +364,6 @@ export function decideListTypesAtLoad({
                 if (named.length > 0) {
                     return itemsOfAll(named, seen);
                 }
-            }
-        }
-        if (
-            referent &&
-            referent.extending === undefined &&
-            ITEMS_PICKED_BY_INDEX.has(referent.componentType) &&
-            path.length === 1 &&
-            path[0].name === "" &&
-            path[0].index?.length === 1
-        ) {
-            // An item picked by an index (`$sel[1]`, `$so[2]`) is one of
-            // the items, read as the first when they are all of one type
-            // (as for an index into a `<list>`, `reorderedItemsAtLoad.ts`).
-            const found = reader.itemsOf(referent, seen);
-            const keys = new Set(
-                found.items.map((item) => reader.typeOf(item)),
-            );
-            if (
-                !found.unknown &&
-                found.items.length > 0 &&
-                keys.size === 1 &&
-                !keys.has(undefined)
-            ) {
-                return { items: [found.items[0]], unknown: false };
             }
         }
         if (
