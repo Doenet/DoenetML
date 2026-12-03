@@ -1157,7 +1157,13 @@ export function checkBooleanNumberMixAtLoad({
         const found: {
             reason: MixReason;
             source: string;
-            form: "reference" | "tag" | "list" | "literal" | "expression";
+            form:
+                | "reference"
+                | "tag"
+                | "list"
+                | "literal"
+                | "expression"
+                | "shown";
             /** the word `true` or `false` a number is compared with */
             literal?: string;
             /** in full, for a random choice's error */
@@ -1187,7 +1193,13 @@ export function checkBooleanNumberMixAtLoad({
             child?: SerializedComponent,
         ): {
             source: string;
-            form: "reference" | "tag" | "list" | "literal" | "expression";
+            form:
+                | "reference"
+                | "tag"
+                | "list"
+                | "literal"
+                | "expression"
+                | "shown";
         } {
             if (child) {
                 return asWrittenOrList(child);
