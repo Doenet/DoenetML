@@ -809,6 +809,59 @@ function returnCollectedGraphicalDefinitions(listClass, definitions) {
         },
     };
 
+    // The number of dimensions of each entry, its source's: the component
+    // collected, or the entry of a list collected.
+    collected.entryNumDimensions = {
+        stateVariablesDeterminingDependencies: ["collectedSources"],
+        returnDependencies({ stateValues }) {
+            const dependencies = {
+                entryStructure: {
+                    dependencyType: "stateVariable",
+                    variableName: "entryStructure",
+                },
+                collectedSources: {
+                    dependencyType: "stateVariable",
+                    variableName: "collectedSources",
+                },
+            };
+            for (const [
+                ind,
+                source,
+            ] of stateValues.collectedSources.entries()) {
+                dependencies[`source${ind}`] = {
+                    dependencyType: "stateVariable",
+                    componentIdx: source.componentIdx,
+                    variableName:
+                        source.listInd === undefined
+                            ? "numDimensions"
+                            : "entryNumDimensions",
+                    variablesOptional: true,
+                };
+            }
+            return dependencies;
+        },
+        definition({ dependencyValues }) {
+            return {
+                setValue: {
+                    entryNumDimensions: dependencyValues.entryStructure.map(
+                        ({ collectedInd }) => {
+                            let n = dependencyValues[`source${collectedInd}`];
+                            if (Array.isArray(n)) {
+                                n =
+                                    n[
+                                        dependencyValues.collectedSources[
+                                            collectedInd
+                                        ]?.listInd
+                                    ];
+                            }
+                            return Number.isFinite(n) ? n : 1;
+                        },
+                    ),
+                },
+            };
+        },
+    };
+
     // Each value has its own number of dimensions, or the list's for a
     // vector list's entries, as a point or vector list's does
     // (`entriesHaveListDimensions`).

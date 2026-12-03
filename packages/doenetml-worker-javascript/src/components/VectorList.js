@@ -7,9 +7,9 @@ import GraphicalValueList, {
     numericalCoordinates,
     vectorOf,
     withNumDimensions,
+    entryEditKeepsOwnDimension,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
-import { isUnspecifiedComponentValue, numCoordinatesOf } from "../utils/math";
 import {
     convertValueToMathExpression,
     returnGraphicalStyleDescriptionDefinitions,
@@ -1078,33 +1078,6 @@ function withCoordinates(value, numbers) {
                   i < numbers.length ? me.fromAst(numbers[i]) : x,
               ),
     );
-}
-
-/**
- * Whether `value`, written to an entry of a vector list from a `<vector>`
- * of `ownNumDimensions` dimensions in a list of `numDimensions`, keeps the
- * vector's dimension (INT-1, D85 item 6): it gives the vector's own
- * coordinates, or the entry's as the list shows them (`entriesHaveListDimensions`),
- * those past the vector's own being 0 or left unspecified. Each vector keeps
- * its own dimension (D53 item 1).
- */
-export function entryEditKeepsOwnDimension(
-    value,
-    ownNumDimensions,
-    numDimensions,
-) {
-    const numEntries = numCoordinatesOf(value);
-    if (numEntries === ownNumDimensions) {
-        return true;
-    }
-    if (numEntries !== numDimensions || numEntries < ownNumDimensions) {
-        return false;
-    }
-    return coordinatesOf(value)
-        .slice(ownNumDimensions)
-        .every(
-            (x) => isUnspecifiedComponentValue(x) || x.equals(me.fromAst(0)),
-        );
 }
 
 /**

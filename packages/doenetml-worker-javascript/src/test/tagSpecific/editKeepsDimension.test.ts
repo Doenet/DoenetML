@@ -562,6 +562,86 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect((await loaded.sv("i1")).value.toString()).eq("(7, 8)");
     });
 
+    // An item of a `<vectorList>` written as text shows the list's
+    // dimension, but keeps its own (D53 item 1), as one from a `<vector>`
+    // does: `(1,2)` beside `(3,4,5)` is two-dimensional.
+    it("an item of a vectorList of its own pieces keeps its own dimension", async () => {
+        const loaded = await load(`
+    <math name="m">(3,4,5)</math>
+    <vectorList name="vl">(1,2) $m</vectorList>
+    <mathInput name="i1">$vl[1]</mathInput>
+    <mathInput name="im">$m</mathInput>
+    <updateValue name="u1" target="$vl[1]" newValue="(9,9)"/>
+    <updateValue name="u1Three" target="$vl[1]" newValue="(9,9,9)"/>
+    `);
+        const vectors = () => loaded.points("vl", "vectors");
+        expect(await vectors()).eqls([
+            [1, 2, 0],
+            [3, 4, 5],
+        ]);
+        await loaded.type("i1", "(7,8)");
+        expect(await vectors()).eqls([
+            [7, 8, 0],
+            [3, 4, 5],
+        ]);
+        await loaded.type("i1", "(6,6,0)");
+        expect(await vectors()).eqls([
+            [6, 6, 0],
+            [3, 4, 5],
+        ]);
+        // a third coordinate the item does not have snaps back
+        await loaded.type("i1", "(5,5,3)");
+        expect(await vectors()).eqls([
+            [6, 6, 0],
+            [3, 4, 5],
+        ]);
+
+        await loaded.click("u1Three");
+        expect(await vectors()).eqls([
+            [6, 6, 0],
+            [3, 4, 5],
+        ]);
+        await loaded.click("u1");
+        expect(await vectors()).eqls([
+            [9, 9, 0],
+            [3, 4, 5],
+        ]);
+        expect(loaded.messages("doenet-w0223")).eqls([
+            "This `<updateValue>` can't set `$vl[1]`: it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
+        ]);
+
+        // the item is still two-dimensional: with `m` two-dimensional, so
+        // is the list
+        await loaded.type("im", "(3,4)");
+        expect(await vectors()).eqls([
+            [9, 9],
+            [3, 4],
+        ]);
+
+        // and so after a reload
+        const reloaded = await loaded.reload();
+        await reloaded.type("i1", "(1,1,1)");
+        await reloaded.type("i1", "(2,2)");
+        expect(await reloaded.points("vl", "vectors")).eqls([
+            [2, 2],
+            [3, 4],
+        ]);
+    });
+
+    // A vector holding its own displacement, as a copy of an item of a
+    // `<vectorList>` does, keeps its dimension.
+    it("a vector holding its displacement keeps its dimension", async () => {
+        const loaded = await load(`
+    <vectorList name="vl">(1,2)</vectorList>
+    <vector name="S" copy="$vl[1]"/>
+    <mathInput name="iS">$S</mathInput>
+    `);
+        await loaded.type("iS", "(7,8,9)");
+        expect(await loaded.text("S")).eq("(1, 2)");
+        await loaded.type("iS", "(7,8)");
+        expect(await loaded.text("S")).eq("(7, 8)");
+    });
+
     // `<point z="7">$Q</point>` shows `(3, 0, 7)` before a drag, as
     // `<point z="7">(3)</point>` does: `Q` gives the first coordinate, `z`
     // the third, and the one in between, which nothing gives, is the

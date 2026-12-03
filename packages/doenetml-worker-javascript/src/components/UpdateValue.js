@@ -18,8 +18,11 @@ import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { numCoordinatesOf } from "../utils/math";
-import { entryEditKeepsOwnDimension } from "./VectorList";
-import { coordinatesOf, coordinatesValue } from "./abstract/GraphicalValueList";
+import {
+    coordinatesOf,
+    coordinatesValue,
+    entryEditKeepsOwnDimension,
+} from "./abstract/GraphicalValueList";
 import me from "math-expressions";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
@@ -979,15 +982,20 @@ export default class UpdateValue extends InlineComponent {
         let numDimensions;
         if (listEntry && listClass.entriesHaveListDimensions) {
             // an entry of a vector list shows the list's dimension; the
-            // `<vector>` it comes from keeps its own, and is written
-            // either (`entryEditKeepsOwnDimension`)
+            // `<vector>` or text it comes from keeps its own, and is
+            // written either (`entryEditKeepsOwnDimension`)
             numDimensions = await component.stateValues.numDimensions;
             const arrayKey = (await component.state[name].arrayKeys)?.[0];
             const endpoints = (
                 await component.stateValues.entryChildEndpoints
             )?.[arrayKey];
-            if (endpoints && currentCount === numDimensions) {
-                const ownNumDimensions = coordinatesOf(endpoints.tail).length;
+            const ownNumDimensions = endpoints
+                ? coordinatesOf(endpoints.tail).length
+                : (await component.stateValues.entryNumDimensions)?.[arrayKey];
+            if (
+                Number.isFinite(ownNumDimensions) &&
+                currentCount === numDimensions
+            ) {
                 if (
                     entryEditKeepsOwnDimension(
                         coordinatesValue(value),
