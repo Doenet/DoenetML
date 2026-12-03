@@ -282,6 +282,7 @@ impl<'a> Planning<'a> {
             values.push(r);
         }
         for &k in &considered {
+            self.check_considered(t, e, k, &responses)?;
             let n = self.rd.considered_count(self.rd.owned_row(t, e, k).node);
             let mut w = ElemWiring::of(Role::ConsiderAsResponses.ty());
             w.set_public_sources(crate::components::values::consider_as_responses::Props {
@@ -363,10 +364,12 @@ impl<'a> Planning<'a> {
             let at = response::Props::PORTS;
             pairs.push((Arg::Elem(r, at.response), Arg::Elem(r, at.submitted)));
         }
-        let mut just = wiring.hidden(Source::op(
+        // Whether it was ever submitted.
+        let ever = wiring.hidden(Source::op(
             OpSpec::Lt,
             vec![Arg::Const(0.0), Arg::Own(ports.numSubmissions)],
         ));
+        let mut just = ever;
         for (live, submitted) in pairs {
             let live = wiring.hidden(Source::op(OpSpec::NanTo, vec![live, Arg::Const(-1.0)]));
             let submitted =
@@ -437,10 +440,14 @@ impl<'a> Planning<'a> {
                 ));
                 Source::computed(OpSpec::Not, vec![blank])
             }
-            Kind::Other => Source::op(
-                OpSpec::Lt,
-                vec![Arg::Const(0.0), Arg::Own(ports.numSubmissions)],
-            ),
+            Kind::Choice => {
+                let chosen = wiring.hidden(Source::op(
+                    OpSpec::Lt,
+                    vec![Arg::Const(0.0), Arg::Own(ports.submitted)],
+                ));
+                Source::computed_k(OpSpec::NanTo, chosen, 0.0)
+            }
+            Kind::Other => Source::own(ports.responseHasBeenSubmitted),
         };
         Ok(answer::Props {
             response,
@@ -450,6 +457,7 @@ impl<'a> Planning<'a> {
             weight,
             handGraded: Source::constant(if hand { 1.0 } else { 0.0 }),
             responded,
+            responseHasBeenSubmitted: Source::own(ever),
             numSubmissions: Source::given(0.0),
             justSubmitted: Source::own(just),
             maxNumAttempts: max.unwrap_or(Source::constant(f64::INFINITY)),
@@ -554,7 +562,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::given(0.0),
                 credit: Source::computed_k(OpSpec::NanTo, chosen, 0.0),
                 weight,
-                kind: Kind::Other,
+                kind: Kind::Choice,
             },
             &[],
             true,
@@ -998,6 +1006,55 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// Refuse a `<considerAsResponses>` `k` of answer `e` that names
+    /// other than an input the answer records or a value it records (ADR
+    /// 0098): a reference with an index, a text, a list, or anything but
+    /// references.
+    fn check_considered(
+        &mut self,
+        t: TemplateId,
+        answer_e: ElemId,
+        k: ElemId,
+        responses: &[((u32, ElemId), ElemId)],
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        let refused = || {
+            Error::Unsupported(
+                "a <considerAsResponses> naming other than an input or a point, number, boolean or math"
+                    .into(),
+            )
+        };
+        let values: Vec<(TemplateId, ElemId, Option<RefProp>)> = self
+            .rd
+            .value_responses_of(t, answer_e)
+            .iter()
+            .filter_map(|&(p, _)| self.rd.value_target(&self.ar, t, p))
+            .collect();
+        let node = self.rd.owned_row(t, answer_e, k).node;
+        for &n in d.children(node) {
+            match d.kind(n) {
+                NodeKind::Macro => {
+                    let p = self.rd.plan_ref(&mut self.ar, t, k, n)?;
+                    let named = self.rd.input_named(&self.ar, t, p);
+                    let input =
+                        named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
+                    let value = named.is_none()
+                        && self
+                            .rd
+                            .value_target(&self.ar, t, p)
+                            .is_some_and(|v| values.contains(&v));
+                    if !input && !value {
+                        return Err(refused());
+                    }
+                }
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Other => {}
+                _ => return Err(refused()),
+            }
+        }
+        Ok(())
+    }
+
     /// An award's `credit`: what the attribute says (1 without one), which
     /// is not state, so a literal is a constant.
     fn award_credit(&mut self, t: TemplateId, a: ElemId, els: &[NodeId]) -> Result<Source> {
@@ -1366,7 +1423,9 @@ enum Kind {
     Math,
     /// A text: blank while all white space.
     Text,
-    /// A boolean or a choice: never blank once submitted.
+    /// A choice: blank while none is selected.
+    Choice,
+    /// A boolean: never blank once submitted.
     Other,
 }
 

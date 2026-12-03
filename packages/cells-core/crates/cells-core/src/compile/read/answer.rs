@@ -442,7 +442,11 @@ impl SourceReader<'_> {
         p: RefId,
     ) -> Option<(TemplateId, ElemId, Option<RefProp>)> {
         let plan = &ar.refs[p.index()];
-        if !plan.entries.is_empty() {
+        // No index, into a list or a collection.
+        if !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || (plan.node != NodeId::NONE && self.dast.macro_has_index(plan.node))
+        {
             return None;
         }
         let (at, x) = self.static_target(ar, t, p)?;

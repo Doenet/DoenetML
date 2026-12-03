@@ -33,9 +33,11 @@ at submit that the cells core either refused or did not record.
    constant 0. An answer with no content and no awards is accepted only
    when hand graded: it makes its input as a math answer does
    (`type="text"` a text input), and compares nothing. Every answer has
-   `handGraded` (0/1) and `responded`, whether what it last submitted is
-   not blank: a math response a finite or symbolic value, a text one not
-   the empty text after trimming, else at least one submission.
+   `handGraded` (0/1), `responseHasBeenSubmitted` (whether it was ever
+   submitted) and `responded`, whether what it last submitted is not
+   blank: a math response a finite or symbolic value, a text one not the
+   empty text after trimming, a choice one a choice, a boolean any
+   submit (the current core's `submittedResponsesAreBlank`).
    A scored container's progress (a cascade's `numCompleted`) reads a
    hand-graded item's `responded` where it reads another item's credit
    (`Scored::Item` gains the two ports; both aggregate implementations
@@ -66,7 +68,12 @@ at submit that the cells core either refused or did not record.
 
 - The golden set's census has 12 more instructions, all dead (the
   answers' `responded`).
-- `answer_inputs` lists an input named by `<considerAsResponses>`.
+- `answer_inputs` lists an input named by `<considerAsResponses>`;
+  `Document::answer_recorded` (and the wasm `answer_submitted` with
+  `answer_recorded_inputs`) lists every response it records, a value
+  with no input, so a reader reads each by what its cell holds.
+- `Document::splits_symbols` (and the wasm `splits_symbols`) says how
+  what is typed into a math input is parsed.
 - A `<when>` that reads a point an answer records reads it as of the
   last submit, as the current core does.
 
@@ -74,6 +81,11 @@ at submit that the cells core either refused or did not record.
 
 - `splitSymbols` written with a reference (`splitSymbols="$split"`):
   re-parsing in the tick, departing from ADR 0083, or the refusal kept.
+- `justSubmitted` after a change to what its awards read that is no
+  response (`pointLocation.test.ts`'s "point close enough", which
+  changes a criterion input): the current core turns it false on any
+  change to what the credit depends on; here it compares only the
+  responses (ADR 0097).
 - A hand-graded answer with a `<math>` child (still refused as every
   `<math>` answer child is).
 

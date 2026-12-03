@@ -294,18 +294,7 @@ impl Document {
         let list = self
             .attr_text(input, "list")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
-        // A literal `splitSymbols="false"` on the input, or on the answer
-        // that made it, keeps multi-letter symbols whole (ADR 0098).
-        let no_split = |c: CompIdx| {
-            self.attr_text(c, "splitSymbols")
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        };
-        let made = self.components.dast_node[input.index()] == crate::dast::NodeId::NONE;
-        let keep = no_split(input)
-            || (made
-                && self
-                    .parent(input)
-                    .is_some_and(|a| self.component_type(a).tag() == "answer" && no_split(a)));
+        let keep = !self.splits_symbols(input);
         if keep && !list {
             if crate::components::one_value::comma_outside_brackets(text) {
                 return self.parse_math(text);
@@ -321,6 +310,22 @@ impl Document {
         } else {
             self.parse_math(text)
         }
+    }
+
+    /// Whether what is typed into math input `input` has its multi-letter
+    /// symbols split: unless a literal `splitSymbols="false"` is on the
+    /// input, or on the answer that made it (ADR 0098).
+    pub fn splits_symbols(&self, input: CompIdx) -> bool {
+        let no_split = |c: CompIdx| {
+            self.attr_text(c, "splitSymbols")
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+        };
+        let made = self.components.dast_node[input.index()] == crate::dast::NodeId::NONE;
+        !(no_split(input)
+            || (made
+                && self
+                    .parent(input)
+                    .is_some_and(|a| self.component_type(a).tag() == "answer" && no_split(a))))
     }
 
     /// Parse math text a document saved, as it was saved: no value it held

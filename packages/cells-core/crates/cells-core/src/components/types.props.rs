@@ -471,6 +471,7 @@ impl ComponentType {
                 // (ADR 0098).
                 ("handGraded", Is(Boolean)),
                 ("responded", Is(Boolean)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
             ],
             Response => &[
                 ("response", ByElement),

@@ -49,7 +49,7 @@ import {
     vertexCells,
 } from "../../../../doenetml-worker/src/cells/contracts";
 import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
-import { latexToText } from "../../utils/math";
+import { latexToMathFactory, latexToText } from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
 import { printDoenetMLrange, type DiagnosticRecord } from "@doenet/utils";
@@ -279,6 +279,8 @@ const answerReaders: Record<string, Reader> = {
     // Whether its responses are the ones it last submitted, and its check
     // work and attempts, its own or a section-wide check work's (ADR 0097).
     justSubmitted: (g) => g("justSubmitted") !== 0,
+    // Whether it was ever submitted (ADR 0098).
+    responseHasBeenSubmitted: (g) => g("responseHasBeenSubmitted") !== 0,
     maxNumAttempts: (g) => g("maxNumAttempts"),
     numAttemptsLeft: (g) => g("numAttemptsLeft"),
     disabled: (g) => g("disabled") !== 0,
@@ -302,30 +304,39 @@ const answerReaders: Record<string, Reader> = {
                 componentType: x.cells.table.tag(i),
             })),
     currentResponses: (_g, x) => currentResponsesOf(x.cells, x.idx),
-    numResponses: (_g, x) => x.cells.core.answer_inputs(x.idx).length,
+    // Every response it records: its inputs', and the values it records
+    // (ADR 0098).
+    numResponses: (_g, x) => x.cells.core.answer_submitted(x.idx).length,
     submittedResponses: (g, x) => {
         if (g("numSubmissions") === 0) return [];
         const inputs = Array.from(
-            x.cells.core.answer_inputs(x.idx) as Uint32Array,
+            x.cells.core.answer_recorded_inputs(x.idx) as Uint32Array,
         );
         return Array.from(
             x.cells.core.answer_submitted(x.idx) as Uint32Array,
         ).flatMap((cell, k) =>
-            x.cells.table.tag(inputs[k]) === "choiceInput"
-                ? choiceResponses(x.cells, inputs[k], x.cells.value(cell))
-                : [
-                      x.cells.table.tag(inputs[k]) === "booleanInput"
-                          ? x.cells.value(cell) !== 0
-                          : x.cells.table.tag(inputs[k]) === "textInput"
-                            ? x.cells.text(cell)
-                            : exprOf(x.cells, cell),
-                  ],
+            // A value it records (no input): an expression, else a number.
+            inputs[k] === 0xffffffff
+                ? [
+                      x.cells.core.cell_holds(cell) === "math"
+                          ? exprOf(x.cells, cell)
+                          : x.cells.value(cell),
+                  ]
+                : x.cells.table.tag(inputs[k]) === "choiceInput"
+                  ? choiceResponses(x.cells, inputs[k], x.cells.value(cell))
+                  : [
+                        x.cells.table.tag(inputs[k]) === "booleanInput"
+                            ? x.cells.value(cell) !== 0
+                            : x.cells.table.tag(inputs[k]) === "textInput"
+                              ? x.cells.text(cell)
+                              : exprOf(x.cells, cell),
+                    ],
         );
     },
     // The `showCorrectness` flag is not modelled: the attribute on the
     // answer or its nearest ancestor giving one, else true unless the
-    // answer is hand graded.
-    showCorrectness: (_g, x) => {
+    // answer is hand graded (ADR 0098).
+    showCorrectness: (g, x) => {
         for (
             let c: number | null = x.idx;
             c !== null;
@@ -334,9 +345,9 @@ const answerReaders: Record<string, Reader> = {
             const v = attrFlag(x.cells, c, "showCorrectness");
             if (v !== undefined) return v;
         }
-        return !(attrFlag(x.cells, x.idx, "handGraded") ?? false);
+        return g("handGraded") === 0;
     },
-    handGraded: (_g, x) => attrFlag(x.cells, x.idx, "handGraded") ?? false,
+    handGraded: (g) => g("handGraded") !== 0,
     // Its `<label>` child's text, which the input it makes shows too
     // (ADR 0077).
     label: (_g, x) => label(x.cells.table, x.idx),
@@ -3639,9 +3650,18 @@ export async function createTestCoreCells({
                         let handle = NaN;
                         if (latex.trim() !== "") {
                             try {
-                                handle = core.parse_math(
-                                    me.fromLatex(latex).toString(),
-                                );
+                                // An input that keeps multi-letter symbols
+                                // whole (ADR 0098) parses as the core does.
+                                handle = core.splits_symbols(componentIdx)
+                                    ? core.parse_math(
+                                          me.fromLatex(latex).toString(),
+                                      )
+                                    : core.parse_math_for(
+                                          componentIdx,
+                                          latexToMathFactory({
+                                              splitSymbols: false,
+                                          })(latex).toString(),
+                                      );
                             } catch {
                                 handle = NaN;
                             }

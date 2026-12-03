@@ -41,6 +41,9 @@ component! {
         // once the response it last submitted is not blank.
         handGraded: by_planner { boolean },
         responded: by_planner { boolean },
+        // Whether it was ever submitted (the current core's
+        // `responseHasBeenSubmitted`).
+        responseHasBeenSubmitted: by_planner { boolean },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`

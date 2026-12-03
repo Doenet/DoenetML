@@ -116,3 +116,33 @@ fn a_text_answer_compares_with_a_text_child_that_extends() {
     submit_text(&mut doc, "a", "hellothere");
     assert_eq!(value(&doc, "a", "creditAchieved"), 0.0);
 }
+
+#[test]
+fn a_hand_graded_choice_is_answered_once_one_is_chosen_and_a_box_at_once() {
+    let mut doc = load(
+        r#"<cascade name="w">
+  <section name="s1"><p name="p"><answer handGraded name="ans">
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+  </answer></p></section>
+  <section name="s2"><p name="p"><answer handGraded name="ans">
+    <booleanInput name="bi"/><award><boolean>true</boolean></award>
+  </answer></p></section>
+  <section name="s3"><p name="p"><answer name="ans">2</answer></p></section>
+</cascade>"#,
+    )
+    .unwrap();
+    let submit = |doc: &mut Document, name: &str| {
+        doc.submit(doc.resolve_path(name).unwrap());
+        assert_eq!(reference::check(doc), None);
+    };
+    submit(&mut doc, "s1.p.ans");
+    assert_eq!(value(&doc, "s1.p.ans", "responseHasBeenSubmitted"), 1.0);
+    assert_eq!(value(&doc, "w", "numCompleted"), 0.0);
+    common::set(&mut doc, "s1.p.ans.ci", "selectedIndex", 2.0);
+    submit(&mut doc, "s1.p.ans");
+    assert_eq!(value(&doc, "w", "numCompleted"), 1.0);
+    // The box left alone is an answer as it stands.
+    submit(&mut doc, "s2.p.ans");
+    assert_eq!(value(&doc, "w", "numCompleted"), 2.0);
+    assert_eq!(value(&doc, "s2.p.ans", "creditAchieved"), 0.0);
+}
