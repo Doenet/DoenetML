@@ -300,6 +300,8 @@ type VisibleDeclaration =
           type?: string;
           /** see `collectionItemType` */
           itemType?: string;
+          /** a wrapper's own tag, when `type` is what it stands for */
+          own?: { type?: string; itemType?: string };
           canBeAbsent: boolean;
           unknownBelow?: boolean;
       }
@@ -309,6 +311,7 @@ type VisibleDeclaration =
           canBeAbsent?: boolean;
           type?: string;
           itemType?: string;
+          own?: { type?: string; itemType?: string };
       };
 
 /**
@@ -2535,6 +2538,52 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * What `component`, declared by a name in a branch, is compared as by
+     * the every-branch rule (`branchDeclaration`): its type
+     * (`declaredType`), and its items' type when it is a collection
+     * (`collectionItemType`). A wrapper stands for what it holds (COLL-3,
+     * D72, #2767 item 3), as the description reads it (`standsFor`): a
+     * `<group>` of one component (not counting blank text or a `<setup>`)
+     * is that component, and a one-shown-thing whose every case or option
+     * holds one component, all of one tag, is that tag (a chooser of
+     * numbers picking one, its entry tag). A wrapper of several, or
+     * showing components of different tags, is a container: its own tag.
+     * With no `<else>`, a case may show nothing, which the rule allows
+     * already (`canBeAbsent`). The wrapper's own tag is kept (`own`): names
+     * whose tags are alike stay alike (`branchDeclaration`), so a
+     * `<group>` of one math and a `<group>` of two, or a one-pick `<select>`
+     * of texts and one of numbers, in two cases, are not made an error by
+     * reading them through.
+     */
+    function standsFor(component: SerializedComponent): {
+        type?: string;
+        itemType?: string;
+        own?: { type?: string; itemType?: string };
+    } {
+        const own = (
+            x: SerializedComponent,
+        ): { type?: string; itemType?: string } => ({
+            type: declaredType(x),
+            itemType: collectionItemType(x),
+        });
+        const shown = collections.standsFor(component);
+        if (shown === undefined || shown.length === 0) {
+            return own(component);
+        }
+        const each = shown.map((x) =>
+            "entryTag" in x ? { type: x.entryTag } : own(x),
+        );
+        return each.every(
+            ({ type, itemType }) =>
+                type !== undefined &&
+                type === each[0].type &&
+                itemType === each[0].itemType,
+        )
+            ? { ...each[0], own: own(component) }
+            : own(component);
+    }
+
+    /**
      * The declarations of `names[0]` among `components`, where a reference
      * from outside them would see one (`branchDeclaration`): written there,
      * or in a component written there, not in a repeat or the options of a
@@ -2563,11 +2612,7 @@ export function checkTypeChangesAtLoad({
             ) {
                 found.push(
                     names.length === 1
-                        ? {
-                              type: declaredType(component),
-                              itemType: collectionItemType(component),
-                              canBeAbsent: false,
-                          }
+                        ? { ...standsFor(component), canBeAbsent: false }
                         : declarationsBelow(component, names.slice(1), visited),
                 );
                 continue;
@@ -2645,8 +2690,7 @@ export function checkTypeChangesAtLoad({
         // what lacks it, whose type is then compared (`$x.value`)
         const absent = {
             absent: { name: names[0], remaining: names.length },
-            type: declaredType(component),
-            itemType: collectionItemType(component),
+            ...standsFor(component),
         };
         const indexed = names[0] === INDEX;
         const container = branchContainerAt(component.componentIdx, indexed);
@@ -2802,137 +2846,169 @@ export function checkTypeChangesAtLoad({
                       // what the every-branch rule compares
                       type: declaration.type,
                       itemType: declaration.itemType,
+                      own: declaration.own,
                       canBeAbsent: declaration.canBeAbsent ?? false,
                   }
                 : (declaration as {
                       type?: string;
                       itemType?: string;
+                      own?: { type?: string; itemType?: string };
                       canBeAbsent: boolean;
                   }),
         );
-        const knownTypes = declarations
-            .map(({ type }) => type)
-            .filter((type): type is string => type !== undefined);
-        // A collection is compared as "a collection of T", not by its tag
-        // (the D74 amendment, `collectionItemType`).
-        const typeKey = ({
-            type,
-            itemType,
-        }: {
-            type?: string;
-            itemType?: string;
-        }) => (itemType !== undefined ? `collection of ${itemType}` : type);
-        const knownDeclarations = declarations.filter(
-            (declaration) => declaration.type !== undefined,
-        );
-        const collectionsAlike =
-            knownDeclarations.length > 0 &&
-            knownDeclarations.every(
-                (declaration) =>
-                    declaration.itemType !== undefined &&
-                    typeKey(declaration) === typeKey(knownDeclarations[0]),
+        // Compared by what each stands for (`standsFor`), and, where that
+        // differs, by the tags written (`own`), as before wrappers were
+        // read through: reading a wrapper as what it holds makes names
+        // alike that its tag did not, and never makes an error of names
+        // whose tags were alike (see `standsFor`).
+        const compare = (
+            declarations: {
+                type?: string;
+                itemType?: string;
+                canBeAbsent: boolean;
+            }[],
+        ): BranchDeclaration => {
+            const knownTypes = declarations
+                .map(({ type }) => type)
+                .filter((type): type is string => type !== undefined);
+            // A collection is compared as "a collection of T", not by its tag
+            // (the D74 amendment, `collectionItemType`).
+            const typeKey = ({
+                type,
+                itemType,
+            }: {
+                type?: string;
+                itemType?: string;
+            }) => (itemType !== undefined ? `collection of ${itemType}` : type);
+            const knownDeclarations = declarations.filter(
+                (declaration) => declaration.type !== undefined,
             );
-        // Collections whose item types are each known and differ (a
-        // `<repeat>` of maths and one of texts) differ whatever their tags
-        // (the D74 amendment): the message names their item types.
-        const itemTypesDiffer =
-            knownDeclarations.length === declarations.length &&
-            knownDeclarations.length > 1 &&
-            knownDeclarations.every(
-                (declaration) => declaration.itemType !== undefined,
-            ) &&
-            knownDeclarations.some(
-                (declaration) =>
-                    declaration.itemType !== knownDeclarations[0].itemType,
+            const collectionsAlike =
+                knownDeclarations.length > 0 &&
+                knownDeclarations.every(
+                    (declaration) =>
+                        declaration.itemType !== undefined &&
+                        typeKey(declaration) === typeKey(knownDeclarations[0]),
+                );
+            // Collections whose item types are each known and differ (a
+            // `<repeat>` of maths and one of texts) differ whatever their tags
+            // (the D74 amendment): the message names their item types.
+            const itemTypesDiffer =
+                knownDeclarations.length === declarations.length &&
+                knownDeclarations.length > 1 &&
+                knownDeclarations.every(
+                    (declaration) => declaration.itemType !== undefined,
+                ) &&
+                knownDeclarations.some(
+                    (declaration) =>
+                        declaration.itemType !== knownDeclarations[0].itemType,
+                );
+            const differs = collectionsAlike
+                ? undefined
+                : (knownTypes.find((type) => type !== knownTypes[0]) ??
+                  (itemTypesDiffer ? knownTypes[0] : undefined));
+            const canBeAbsent =
+                (kind === "case" && !parts.some(({ isElse }) => isElse)) ||
+                parts.length === 0 ||
+                declarations.some(({ canBeAbsent }) => canBeAbsent);
+            if (differs !== undefined) {
+                // the last name the branches declare, before a property
+                const property =
+                    maxReach !== undefined && maxReach < names.length;
+                const named = names
+                    .slice(0, property ? maxReach : names.length)
+                    .filter((name) => name !== INDEX);
+                let ordinal = 0;
+                const itemTypes = itemTypesDiffer
+                    ? {
+                          firstItemType: knownDeclarations[0].itemType!,
+                          secondItemType: knownDeclarations.find(
+                              (declaration) =>
+                                  declaration.itemType !==
+                                  knownDeclarations[0].itemType,
+                          )!.itemType!,
+                          // for a property after them, which is compared by
+                          // their tags (`branchNameOf`)
+                          collectionTags: declarations.map(({ type }, ind) => {
+                              const isElse =
+                                  kind === "case" && parts[ind].isElse;
+                              if (!isElse) {
+                                  ordinal++;
+                              }
+                              return {
+                                  tag: type!,
+                                  branch: isElse ? ("else" as const) : kind,
+                                  ordinal: isElse ? 1 : ordinal,
+                              };
+                          }),
+                      }
+                    : undefined;
+                return {
+                    status: "types",
+                    container,
+                    branch: kind,
+                    firstType: knownTypes[0],
+                    secondType: differs,
+                    types: [...new Set(knownTypes)],
+                    name: named[named.length - 1],
+                    ...(property && { property: true }),
+                    ...(itemTypes && { itemTypes }),
+                    canBeAbsent,
+                };
+            }
+            // Every branch known to declare names lacks the same one, the
+            // others being copies
+            const absentIn = perPart.find(
+                ([declaration]) => "absent" in declaration,
+            )?.[0] as { absent: Absent } | undefined;
+            const tagsDiffer = knownTypes.some(
+                (type) => type !== knownTypes[0],
             );
-        const differs = collectionsAlike
-            ? undefined
-            : (knownTypes.find((type) => type !== knownTypes[0]) ??
-              (itemTypesDiffer ? knownTypes[0] : undefined));
-        const canBeAbsent =
-            (kind === "case" && !parts.some(({ isElse }) => isElse)) ||
-            parts.length === 0 ||
-            declarations.some(({ canBeAbsent }) => canBeAbsent);
-        if (differs !== undefined) {
-            // the last name the branches declare, before a property
-            const property = maxReach !== undefined && maxReach < names.length;
-            const named = names
-                .slice(0, property ? maxReach : names.length)
-                .filter((name) => name !== INDEX);
-            let ordinal = 0;
-            const itemTypes = itemTypesDiffer
-                ? {
-                      firstItemType: knownDeclarations[0].itemType!,
-                      secondItemType: knownDeclarations.find(
-                          (declaration) =>
-                              declaration.itemType !==
-                              knownDeclarations[0].itemType,
-                      )!.itemType!,
-                      // for a property after them, which is compared by
-                      // their tags (`branchNameOf`)
-                      collectionTags: declarations.map(({ type }, ind) => {
-                          const isElse = kind === "case" && parts[ind].isElse;
-                          if (!isElse) {
-                              ordinal++;
-                          }
-                          return {
-                              tag: type!,
-                              branch: isElse ? ("else" as const) : kind,
-                              ordinal: isElse ? 1 : ordinal,
-                          };
-                      }),
-                  }
-                : undefined;
+            let ordinalOfCase = 0;
+            const branchesOf = parts.map(({ isElse }) => {
+                if (!(kind === "case" && isElse)) {
+                    ordinalOfCase++;
+                }
+                return kind === "case" && isElse
+                    ? { branch: "else" as const, ordinal: 1 }
+                    : { branch: kind, ordinal: ordinalOfCase };
+            });
             return {
-                status: "types",
-                container,
-                branch: kind,
-                firstType: knownTypes[0],
-                secondType: differs,
-                types: [...new Set(knownTypes)],
-                name: named[named.length - 1],
-                ...(property && { property: true }),
-                ...(itemTypes && { itemTypes }),
+                status: "ok",
+                absent: absentIn?.absent,
+                unknownBelow: maxReach === undefined,
+                type:
+                    knownTypes.length === declarations.length && !tagsDiffer
+                        ? knownTypes[0]
+                        : undefined,
+                ...(collectionsAlike &&
+                    knownDeclarations.length === declarations.length && {
+                        itemType: knownDeclarations[0].itemType,
+                    }),
+                ...(collectionsAlike &&
+                    tagsDiffer && {
+                        collectionTags: declarations.flatMap(({ type }, ind) =>
+                            type === undefined
+                                ? []
+                                : [{ tag: type, ...branchesOf[ind] }],
+                        ),
+                    }),
                 canBeAbsent,
             };
-        }
-        // Every branch known to declare names lacks the same one, the
-        // others being copies
-        const absentIn = perPart.find(
-            ([declaration]) => "absent" in declaration,
-        )?.[0] as { absent: Absent } | undefined;
-        const tagsDiffer = knownTypes.some((type) => type !== knownTypes[0]);
-        let ordinalOfCase = 0;
-        const branchesOf = parts.map(({ isElse }) => {
-            if (!(kind === "case" && isElse)) {
-                ordinalOfCase++;
-            }
-            return kind === "case" && isElse
-                ? { branch: "else" as const, ordinal: 1 }
-                : { branch: kind, ordinal: ordinalOfCase };
-        });
-        return {
-            status: "ok",
-            absent: absentIn?.absent,
-            unknownBelow: maxReach === undefined,
-            type:
-                knownTypes.length === declarations.length && !tagsDiffer
-                    ? knownTypes[0]
-                    : undefined,
-            ...(collectionsAlike &&
-                knownDeclarations.length === declarations.length && {
-                    itemType: knownDeclarations[0].itemType,
-                }),
-            ...(collectionsAlike &&
-                tagsDiffer && {
-                    collectionTags: declarations.flatMap(({ type }, ind) =>
-                        type === undefined
-                            ? []
-                            : [{ tag: type, ...branchesOf[ind] }],
-                    ),
-                }),
-            canBeAbsent,
         };
+        const byWhatItStandsFor = compare(declarations);
+        if (byWhatItStandsFor.status !== "types") {
+            return byWhatItStandsFor;
+        }
+        const byTag = compare(
+            declarations.map(({ own, ...declaration }) => ({
+                ...declaration,
+                ...(own ?? {}),
+            })),
+        );
+        // tags alike: alike, as they were; both differ: the message names
+        // the tags, as it did
+        return byTag;
     }
 
     /**

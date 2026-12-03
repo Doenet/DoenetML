@@ -26,7 +26,8 @@
  * It also says whether a reference names a list (`namesList`: a
  * collection, a property holding several values, the value of an input
  * that is a list) and whether a component is a one-shown-thing
- * (`showsOne`, D72), by the one definition of one (`oneShownAtLoad.ts`).
+ * (`showsOne`, D72), by the one definition of one (`oneShownAtLoad.ts`),
+ * and what a wrapper stands for (`standsFor`, COLL-3).
  *
  * Each answer is read from the DoenetML as it is when asked: before the
  * sugar, text written in a `<sort>` or `<shuffle>` is read as the items the
@@ -42,6 +43,7 @@ import { unwrapSource } from "./convertNormalizedDast";
 import {
     attributeOf,
     isOneShownThingAtLoad,
+    isWrapperOfOneAtLoad,
     literalText,
     pickAttributeOf,
     refOf,
@@ -385,6 +387,110 @@ export function collectionDescriber({
         return isOneShownThingAtLoad(node, componentAt, componentInfoObjects);
     }
 
+    /**
+     * What `node` stands for when it is a wrapper (COLL-3, D72): for a
+     * `<group>` of one component (`isWrapperOfOneAtLoad`: not counting
+     * blank text or a `<setup>`), that component; for a one-shown-thing
+     * (`showsOne`), what each of its cases (its `<else>` too) or options
+     * holds, when each holds one component, or, for a chooser of numbers
+     * picking one, its entry tag (`entryTagOf`). Through a wrapper in
+     * them, to what it stands for. `undefined` when `node` is not a
+     * wrapper, or is a container: a wrapper of several or of one piece of
+     * text, a case or option holding several, or parts copied from
+     * elsewhere (`<case copy="$c"/>`), which are not read here. Read by the
+     * every-branch rule (D74 amendment, #2767 item 3), which compares what
+     * each branch's name really is.
+     */
+    function standsFor(
+        node: SerializedComponent,
+        seen: Set<number> = new Set(),
+    ): (SerializedComponent | { entryTag: string })[] | undefined {
+        if (node.componentType === "_copy" || seen.has(node.componentIdx)) {
+            return undefined;
+        }
+        const below = new Set(seen).add(node.componentIdx);
+        /** The one component `children` hold, as COLL-3 counts. */
+        const onlyOf = (children: (SerializedComponent | string)[]) => {
+            const content = children.filter((child) =>
+                typeof child === "string"
+                    ? child.trim() !== ""
+                    : child.componentType !== "setup",
+            );
+            return content.length === 1 && typeof content[0] === "object"
+                ? content[0]
+                : undefined;
+        };
+        /** What `component` is or stands for, through a wrapper. */
+        const through = (component: SerializedComponent | undefined) => {
+            if (component === undefined) {
+                return undefined;
+            }
+            if (
+                isWrapperOfOneAtLoad(component) ||
+                (component.componentType !== "_copy" && showsOne(component))
+            ) {
+                return standsFor(component, below);
+            }
+            return [component];
+        };
+        if (isWrapperOfOneAtLoad(node)) {
+            return through(onlyOf(node.children ?? []));
+        }
+        if (!showsOne(node)) {
+            return undefined;
+        }
+        const partTypes =
+            node.componentType === "conditionalContent"
+                ? ["case", "else"]
+                : node.componentType === "select"
+                  ? ["option"]
+                  : undefined;
+        if (partTypes === undefined) {
+            const entryTag = entryTagOf(node);
+            return entryTag === undefined ? undefined : [{ entryTag }];
+        }
+        const children = node.children ?? [];
+        if (
+            children.some(
+                (child) =>
+                    typeof child === "object" &&
+                    child.componentType === "_copy" &&
+                    partTypes.includes(
+                        literalText(child.attributes?._createComponentOfType) ??
+                            "",
+                    ),
+            )
+        ) {
+            return undefined;
+        }
+        const parts = children.filter(
+            (child): child is SerializedComponent =>
+                typeof child === "object" &&
+                partTypes.includes(child.componentType),
+        );
+        if (parts.length === 0) {
+            return undefined;
+        }
+        const shown: (SerializedComponent | { entryTag: string })[] = [];
+        for (const part of parts) {
+            let only = onlyOf(part.children ?? []);
+            // the `<group>` the sugar wraps a case's content in
+            if (
+                only?.componentType === "group" &&
+                part.componentType !== "option" &&
+                Object.keys(only.attributes ?? {}).length === 0
+            ) {
+                only = onlyOf(only.children ?? []);
+            }
+            const found = through(only);
+            if (found === undefined) {
+                return undefined;
+            }
+            shown.push(...found);
+        }
+        return shown;
+    }
+
     return {
         componentAt,
         tagOf,
@@ -396,6 +502,7 @@ export function collectionDescriber({
         describe,
         namesList,
         showsOne,
+        standsFor,
         /** The item reader the description reads items with. */
         get reader() {
             return items();

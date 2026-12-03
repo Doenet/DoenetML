@@ -441,36 +441,62 @@ export function decideListTypesAtLoad({
      * every-branch rule of `typeChangeAtLoad.ts` decides it: a collection
      * (COLL-1, the description's `isCollection`) whose items are all of one
      * type is "a collection of T" (the D74 amendment), and anything else is
-     * its tag. A `<group>`, a `<conditionalContent>` and a chooser that
-     * picks one are not collections (COLL-3, D72): they are compared by
-     * their tags, as there. Not when any is a copy, whose tag isn't
-     * compared there.
+     * its tag. A wrapper stands for what it holds (COLL-3, D72, the
+     * description's `standsFor`): a `<group>` of one component is that
+     * component, and a `<conditionalContent>` or a chooser that picks one,
+     * whose every case or option holds one component of one tag, is that
+     * tag; a wrapper of several is a container, its own tag. Names whose
+     * own tags are alike stay alike, as there: reading a wrapper through
+     * reconciles names, never makes them differ. Not when any is a copy,
+     * whose tag isn't compared there.
      */
     function declaredWithDifferentTags(
         named: SerializedComponent[],
         seen: Set<number>,
     ) {
+        const keyOf = (component: SerializedComponent) => {
+            if (!description.isCollection(component)) {
+                return `tag ${component.componentType}`;
+            }
+            const found = reader.itemsOf(component, seen);
+            const types = new Set(
+                found.items.map((item) => reader.typeOf(item)),
+            );
+            return !found.unknown && types.size === 1
+                ? `collection of ${[...types][0]}`
+                : `tag ${component.componentType}`;
+        };
         if (named.some((component) => component.componentType === "_copy")) {
             return false;
         }
-        if (new Set(named.map(({ componentType }) => componentType)).size < 2) {
-            return false;
-        }
-        const keys = new Set(
-            named.map((component) => {
-                if (!description.isCollection(component)) {
-                    return `tag ${component.componentType}`;
+        const keys = new Set<string>();
+        const ownKeys = new Set<string>();
+        for (const component of named) {
+            ownKeys.add(keyOf(component));
+            const shown = description.standsFor(component) ?? [component];
+            const shownKeys = new Set<string>();
+            for (const x of shown) {
+                if ("entryTag" in x) {
+                    shownKeys.add(`tag ${x.entryTag}`);
+                    continue;
                 }
-                const found = reader.itemsOf(component, seen);
-                const types = new Set(
-                    found.items.map((item) => reader.typeOf(item)),
-                );
-                return !found.unknown && types.size === 1
-                    ? `collection of ${[...types][0]}`
-                    : `tag ${component.componentType}`;
-            }),
-        );
-        return keys.size > 1;
+                if (x.componentType === "_copy") {
+                    return false;
+                }
+                shownKeys.add(keyOf(x));
+            }
+            const tags = new Set(
+                shown.map((x) =>
+                    "entryTag" in x ? x.entryTag : x.componentType,
+                ),
+            );
+            keys.add(
+                shownKeys.size === 1 && tags.size === 1
+                    ? [...shownKeys][0]
+                    : keyOf(component),
+            );
+        }
+        return keys.size > 1 && ownKeys.size > 1;
     }
 
     /**

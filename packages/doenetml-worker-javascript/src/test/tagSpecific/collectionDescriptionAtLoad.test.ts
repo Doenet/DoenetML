@@ -137,11 +137,13 @@ ${repeat}`);
 
     it("a name in every branch is a collection only when it is one, in a list made from it as in a list holding it (D74 amendment, COLL-1, COLL-3)", async () => {
         // a `<group>`, a `<conditionalContent>` and a one-pick `<select>`
-        // are not collections (COLL-3, D72): in one case beside a list in
-        // another, the name's type differs with the case shown, so
-        // `doenet-e0094`, in the tag form (`<list extend="$cc.x"/>`) as in
-        // the bare form (`<list>$cc.x</list>`, REF-1). The tag form took the
-        // two for collections of the same items, with no message
+        // are not collections (COLL-3, D72): they stand for what they hold.
+        // Holding one component that is not a collection of those items,
+        // in one case beside a collection in another, the name's type
+        // differs with the case shown, so `doenet-e0094`, in the tag form
+        // (`<list extend="$cc.x"/>`) as in the bare form
+        // (`<list>$cc.x</list>`, REF-1). The tag form took the two for
+        // collections of the same items, with no message
         const doenetMLOf = (first: string, second: string, list: string) => `
 <boolean name="b">true</boolean>
 <conditionalContent name="cc"><case condition="$b">${first}</case><else>${second}</else></conditionalContent>
@@ -157,19 +159,15 @@ ${list}
                 `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`,
             ],
             [
-                `<group name="x"><mathList>1 2</mathList></group>`,
-                `<mathList name="x">1 2</mathList>`,
-            ],
-            [
-                `<group name="x"><mathList>1 2</mathList></group>`,
+                `<group name="x"><textList>a b</textList></group>`,
                 `<sequence name="x" length="2"/>`,
             ],
             [
-                `<conditionalContent name="x"><case condition="true"><mathList>1 2</mathList></case></conditionalContent>`,
+                `<conditionalContent name="x"><case condition="true"><textList>a b</textList></case></conditionalContent>`,
                 `<mathList name="x">1 2</mathList>`,
             ],
             [
-                `<select name="x"><option><mathList>1 2</mathList></option></select>`,
+                `<select name="x"><option><mathList>1 2</mathList></option><option><math>1</math></option></select>`,
                 `<mathList name="x">1 2</mathList>`,
             ],
             [
@@ -204,6 +202,121 @@ ${list}
             expect(diagnostics, list).toEqual([]);
             expect(await typeOf("l")).toBe("mathList");
             expect((await textOf("p")).split(", ").sort()).toEqual(["1", "2"]);
+        }
+    });
+
+    it("a wrapper of one in a branch is compared as what it stands for, by the every-branch rule (COLL-3, D72, D74 amendment)", async () => {
+        // a `<group>` of one component (not counting blank text, a comment
+        // or a `<setup>`) stands for that component, and a one-shown-thing
+        // whose every case or option shows one component of one type stands
+        // for that type: beside that component's type in another case, the
+        // name's type does not change with the case shown
+        const doenetMLOf = (first: string, second: string, uses: string) => `
+<boolean name="b">true</boolean>
+<conditionalContent name="cc"><case condition="$b">${first}</case><else>${second}</else></conditionalContent>
+${uses}`;
+        const scalarUses = [
+            `<p name="p">$cc.x</p>`,
+            `<math name="m" extend="$cc.x"/>`,
+        ];
+        for (const [first, second] of [
+            [
+                `<group name="x"><math>1</math></group>`,
+                `<math name="x">1</math>`,
+            ],
+            [
+                `<group name="x">
+  <!-- one math -->
+  <setup><number name="n">1</number></setup>
+  <math>1</math>
+</group>`,
+                `<math name="x">1</math>`,
+            ],
+            [
+                `<group name="x"><group><math>1</math></group></group>`,
+                `<math name="x">1</math>`,
+            ],
+            [
+                `<select name="x"><option><math>1</math></option><option><math>1</math></option></select>`,
+                `<math name="x">1</math>`,
+            ],
+            [
+                `<conditionalContent name="x"><case condition="true"><math>1</math></case><else><math>1</math></else></conditionalContent>`,
+                `<group name="x"><math>1</math></group>`,
+            ],
+        ]) {
+            for (const uses of scalarUses) {
+                const { diagnostics, textOf } = await load(
+                    doenetMLOf(first, second, uses),
+                );
+                expect(diagnostics, `${first} ${second} ${uses}`).toEqual([]);
+                expect(
+                    (await textOf(uses.includes("<p") ? "p" : "m")).trim(),
+                    `${first} ${second} ${uses}`,
+                ).toBe("1");
+            }
+        }
+
+        // a group of one list, a conditional content and a one-pick select
+        // whose every case or option holds one, stand for the list, in a
+        // list made from it as in a list holding it. With no `<else>`, the
+        // conditional content may show nothing, as a name in every case
+        // of one with no `<else>` may name nothing
+        for (const first of [
+            `<group name="x"><mathList>1 2</mathList></group>`,
+            `<conditionalContent name="x"><case condition="true"><mathList>1 2</mathList></case></conditionalContent>`,
+            `<select name="x"><option><mathList>1 2</mathList></option></select>`,
+        ]) {
+            for (const uses of [
+                `<list name="l">$cc.x</list>`,
+                `<list name="l" extend="$cc.x"/>`,
+            ]) {
+                const { diagnostics, textOf } = await load(
+                    doenetMLOf(
+                        first,
+                        `<mathList name="x">3 4</mathList>`,
+                        `${uses}<p name="p">$l</p>`,
+                    ),
+                );
+                expect(diagnostics, `${first} ${uses}`).toEqual([]);
+                expect(await textOf("p"), `${first} ${uses}`).toBe("1, 2");
+            }
+        }
+
+        // what it stands for is of another type, or it holds several (a
+        // container), or what it shows differs by option: the name's type
+        // changes with the case shown
+        for (const [first, second] of [
+            [
+                `<group name="x"><math>1</math></group>`,
+                `<text name="x">a</text>`,
+            ],
+            [
+                `<group name="x"><math>1</math><math>2</math></group>`,
+                `<math name="x">1</math>`,
+            ],
+            [
+                `<select name="x"><option><math>1</math></option><option><text>a</text></option></select>`,
+                `<math name="x">1</math>`,
+            ],
+        ]) {
+            const { diagnostics } = await load(
+                doenetMLOf(first, second, `<p name="p">$cc.x</p>`),
+            );
+            expect(diagnostics, `${first} ${second}`).toEqual(["doenet-e0094"]);
+        }
+        // a tag made from a group of one math in one case and a text in
+        // another is as one made from a math and a text (`doenet-e0066`, a
+        // scalar tag made from types that differ)
+        const tag = `<text name="t" extend="$cc.x"/>`;
+        for (const first of [
+            `<math name="x">1</math>`,
+            `<group name="x"><math>1</math></group>`,
+        ]) {
+            const { diagnostics } = await load(
+                doenetMLOf(first, `<text name="x">a</text>`, tag),
+            );
+            expect(diagnostics, first).toEqual(["doenet-e0066"]);
         }
     });
 
