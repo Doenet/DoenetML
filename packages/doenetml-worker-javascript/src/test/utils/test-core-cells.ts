@@ -550,6 +550,8 @@ const vectorReaders: Record<string, Reader> = {
 };
 
 const rayReaders: Record<string, Reader> = {
+    // As the bridge draws it (ADR 0024).
+    label: latexLabel,
     endpoint: (g) => pt(g, "endpointX", "endpointY"),
     through: (g) => pt(g, "throughX", "throughY"),
     direction: (g) => pt(g, "directionX", "directionY"),
@@ -587,6 +589,8 @@ function measure(exprProp: string, prop: string): Reader {
 }
 
 const angleReaders: Record<string, Reader> = {
+    // As the bridge draws it (ADR 0024).
+    label: latexLabel,
     radians: measure("radiansExpr", "radians"),
     value: measure("radiansExpr", "radians"),
     angle: measure("radiansExpr", "radians"),
@@ -1158,6 +1162,9 @@ const curveReaders: Record<string, Reader> = {
     curveType: (g) => CURVE_TYPES[g("curveType")],
     parMin: (g) => g("parMin"),
     parMax: (g) => g("parMax"),
+    // Its spline's form and tension, as written (ADR 0100).
+    splineForm: (_g, x) => x.cells.text(x.cell("splineForm")!),
+    splineTension: (g) => g("splineTension"),
     numThroughPoints: (_g, x) =>
         x.cells.propCells(x.idx, "throughPoints").length / 2,
     numericalThroughPoints: (_g, x) => {
@@ -1308,6 +1315,8 @@ const STATE: Record<string, Record<string, Reader>> = {
                 ),
             ),
         numericalEndpoints: (g) => [npt(g, "x1", "y1"), npt(g, "x2", "y2")],
+        // As the bridge draws it (ADR 0024).
+        label: latexLabel,
         // A number in the current core; the length and midpoint are maths.
         slope: (g) => g("slope"),
         length: (g) => M(g("length")),
@@ -2205,6 +2214,17 @@ STATE.image = {
     source: (_g, x) => x.cells.text(x.cell("source")!),
 };
 STATE.video = mediaReaders;
+// An equilibrium point and an endpoint are points, an equilibrium line a
+// line, each with its 0/1 setting a boolean in the current core.
+STATE.equilibriumPoint = {
+    ...STATE.point,
+    stable: (g) => g("stable") !== 0,
+};
+STATE.endpoint = { ...STATE.point, open: (g) => g("open") !== 0 };
+STATE.equilibriumLine = {
+    ...STATE.line,
+    stable: (g) => g("stable") !== 0,
+};
 // A graph is laid out as an image is, and what it shows is a 0/1 value of
 // each setting (ADR 0100), booleans in the current core.
 STATE.graph = {
@@ -2994,6 +3014,11 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     label: ["labelClicked", "labelFocused"],
     image: ["imageClicked", "imageFocused"],
 };
+// A click switching an equilibrium point, an endpoint or an equilibrium
+// line, as the bridge carries it out.
+BRIDGE_ACTIONS.equilibriumPoint = ["switchPoint"];
+BRIDGE_ACTIONS.endpoint = ["switchPoint"];
+BRIDGE_ACTIONS.equilibriumLine = ["switchLine"];
 // A container's button submitting the answers it holds (ADR 0097).
 for (const type of CHECK_WORK_TAGS) {
     BRIDGE_ACTIONS[type] = [

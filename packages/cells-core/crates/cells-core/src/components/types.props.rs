@@ -586,6 +586,9 @@ impl ComponentType {
                 // (ADR 0092).
                 ("flipFunction", Is(Boolean)),
                 ("variableForChild", Is(Math)),
+                // A spline's form and tension, as written (ADR 0100).
+                ("splineForm", Is(Text)),
+                ("splineTension", Is(Number)),
                 ("functionExpr2", Is(Math)),
                 ("variable2", Is(Math)),
                 ("domainMin2", Is(Number)),

@@ -1540,8 +1540,11 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(xs)?,
         ),
         Expr::Union(xs) => Tree::Shape(Shape::Union, all(xs)?),
-        // An equation (ADR 0100); any other relation only the engine reads.
-        Expr::Relation { operands, ops } if ops.iter().all(|op| *op == me::expr::RelOp::Eq) => {
+        // An equation over cells (ADR 0100); any other relation, and a
+        // constant one, only the engine reads, as written.
+        Expr::Relation { operands, ops }
+            if ops.iter().all(|op| *op == me::expr::RelOp::Eq) && !cell_leaves(e).is_empty() =>
+        {
             Tree::Shape(Shape::Equation, all(operands)?)
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
