@@ -2550,7 +2550,7 @@ operand as not true. Comparisons stay false (`＿ = 1`), since a blank never equ
 - #2156: what a `<select>` returns. Recommendation: defer.
 - #2155: showing a student's answer without presenting a wrong one as fact. Recommendation: defer
   (a feature).
-- #2127 item 9: the `_copy` name and role.
+- #2127 item 9: the `_copy` name and role. Closed (December 2026) as an implementation matter (Tier 3), held to D24 and the reference tests.
 
 
 ## D41. One thing, many things, and wrappers: what an index and a property reach (decided, Tier 1)
@@ -3606,7 +3606,7 @@ Each follows the recommendation in #2509, except where noted.
     `categories` and a sampler's `mean`, `variance`, … stay as the collection's own properties
     (since D59 they can't collide with an item's).
 
-Still open: #2127 item 9 (the `_copy` name and role), D46 part 1 (since decided: one `<list>`), #2581 item 4
+Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 (`$slider.items` of a `from`/`to`/`step` slider).
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
