@@ -552,8 +552,9 @@ export function gatherDiagnosticsAndAssignDoenetMLRange({
         overwriteDoenetMLRange,
     );
     // A diagnostic is marked where the composite is written, except one
-    // already marked inside it (an attribute of it, DIAG-4), which keeps its
-    // place: `e0004` at a `<module>`'s undeclared attribute (D76 decision 5).
+    // already marked inside it (an attribute of it, or a tag in it, DIAG-4),
+    // which keeps its place: `e0004` at a `<module>`'s undeclared attribute
+    // (D76 decision 5), `w0075` at the `<moduleAttributes>`' child.
     const inside = diagnostics.filter((diagnostic) =>
         isWithin(diagnostic, position, sourceDoc),
     );

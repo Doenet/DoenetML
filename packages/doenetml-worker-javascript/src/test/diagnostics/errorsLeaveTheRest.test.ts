@@ -54,6 +54,14 @@ describe("An attribute the tag doesn't have, written plainly @group4", () => {
         expect(xsOf(await stateOf("P"))).eqls([1, 2]);
     });
 
+    it("is not reported inside a code editor, which ignores its children's errors", async () => {
+        const { errors, warnings } = await load(
+            `<codeEditor name="ce"><math foo="1">x</math></codeEditor>`,
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+    });
+
     it("on a module, plainly, copied or extended, is at the attribute (#2738 item 3)", async () => {
         const source = `<module name="mod"><moduleAttributes><text name="t">a</text></moduleAttributes><p>$t</p></module>`;
         for (const doenetML of [

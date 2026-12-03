@@ -95,4 +95,48 @@ describe("Error Tests", { tags: ["@group2"] }, function () {
             expect(notClosed.position.end.column).eq(9);
         });
     });
+
+    it("A graph draws the rest, with its children in error below the board", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+<graph name="graph1">
+  <foo/>
+  <point name="P">(1,2)</point>
+  <line name="l"><bar/></line>
+</graph>
+<text name="text1">afterwards</text>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#text1").should("have.text", "afterwards");
+
+        // the board holds no error; both are shown after it
+        cy.get("#graph1-container").should(
+            "not.contain.text",
+            "Invalid component type",
+        );
+        cy.get("#graph1-container")
+            .nextAll()
+            .should("contain.text", "Invalid component type: `<foo>`")
+            .and("contain.text", "Invalid component type: `<bar>`");
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const graph = stateVariables[await win.resolvePath1("graph1")];
+            expect(graph.componentType).eq("graph");
+            // the point is drawn; the line in error is not
+            expect(
+                graph.stateValues.graphicalDescendants.map(
+                    (c) => c.componentType,
+                ),
+            ).eqls(["point"]);
+            const P = stateVariables[await win.resolvePath1("P")];
+            expect(P.stateValues.xs).eqls([1, 2]);
+        });
+    });
 });

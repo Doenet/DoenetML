@@ -2034,12 +2034,12 @@ attribute-ignored-in-mode = The `{ $attribute }` attribute is ignored: a `<{ $co
 ## Sizes (`width`, `height`, #1788)
 
 # A size the component can't read, so it is ignored and the component has its
-# default size, or, on a tag made from another with `copy` or `extend`
-# ($fallback is `source`), the size of what it is made from. $attribute is an
-# attribute name and $value what the author wrote; $reason is `no-number` when
-# it doesn't begin with a number, `unit` when $unit is not a unit a size
-# takes, and `negative` for a size below zero. Attribute names and units stay
-# in English.
+# default size, or, on a tag made from another with `copy`, `copyWithState`
+# or `extend` ($fallback is `source`), the size of what it is made from.
+# $attribute is an attribute name and $value what the author wrote; $reason
+# is `no-number` when it doesn't begin with a number, `unit` when $unit is not
+# a unit a size takes, and `negative` for a size below zero. Attribute names
+# and units stay in English.
 component-size-unreadable = The `{ $attribute }` attribute is ignored, so { $fallback ->
         [source] the size of what it is made from
        *[default] the default

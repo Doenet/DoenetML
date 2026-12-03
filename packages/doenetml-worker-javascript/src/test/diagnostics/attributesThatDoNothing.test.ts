@@ -374,6 +374,46 @@ describe("A size it can't read as written @group4", () => {
         );
     });
 
+    it("a size written back through a math referenced as a size is a percentage or a number (#2738 item 5)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<math name="m">50%</math>
+<math name="n">120</math>
+<codeEditor name="c1" width="$m"/>
+<codeEditor name="c2" width="$n"/>`,
+        });
+        const components = (core as any).core._components;
+        for (const [name, componentSize] of [
+            ["c1", { size: 30, isAbsolute: false }],
+            ["c2", { size: 200, isAbsolute: true }],
+        ] as const) {
+            const editor = components[await resolvePathToNodeIdx(name)];
+            await (core as any).core.performUpdate({
+                updateInstructions: [
+                    {
+                        updateType: "updateValue",
+                        componentIdx:
+                            editor.attributes.width.component.componentIdx,
+                        stateVariable: "componentSize",
+                        value: componentSize,
+                    },
+                ],
+            });
+        }
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const valueOf = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        expect((await valueOf("m")).value.tree).eqls(["unit", 30, "%"]);
+        expect((await valueOf("n")).value.tree).eqls(200);
+        expect((await valueOf("c1")).width).eqls({
+            size: 30,
+            isAbsolute: false,
+        });
+        expect((await valueOf("c2")).width).eqls({
+            size: 200,
+            isAbsolute: true,
+        });
+    });
+
     it("an unknown unit, no number and a negative size are ignored, with a warning, and the default used", async () => {
         const doenetML = `<codeEditor name="c1" width="300 furlongs"/>
 <codeEditor name="c2" width="wide"/>
