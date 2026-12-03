@@ -96,11 +96,18 @@ As for a `<point>{:dn}`, each component of the displacement is taken from `x`, `
 or `z` first, then from `displacement` or `xs`, then from the vector's content:
 `<vector x="3">(5,6)</vector>{:dn}` is `(3, 6)`. Content that `x`, `y` and `z`
 override entirely, as in `<vector x="3" y="4">(5,6)</vector>{:dn}`, isn't used,
-and gives a warning where how many coordinates the content holds can be read as
-written: a tuple such as `(5,6)` or `(5,$n)`, or a single value written without brackets, braces, commas or a backslash, such as `5` or `2x`.
-Other content, such as a reference, a tag or an expression like `(1,2)+(3,4)`, as in
-`<vector x="3" y="4">$Q</vector>{:dn}`, gives none, since its size is known only
-once the document runs.
+and gives a warning. Content whose size is known only once the document runs, such
+as a reference, a tag or an expression like `(1,2)+(3,4)`, gives as many components
+as its value has, as for a `<point>{:dn}`: `<vector x="3">$ml[$i]</vector>{:dn}` is
+`(3, 5)` while the entry is `(4,5)`, and `3`, a vector of one dimension, while it is
+`5`, with an info that the content isn't used. An array in square brackets, such as
+`[5,6]`, isn't a vector: it gives a blank component, with a warning. So does an entry of a `<vectorList>{:dn}` written that way, with the warning at the list.
+
+Dragging a vector whose content is a point, as in `<vector>$Q</vector>{:dn}`, moves
+`Q` by the components it gives: with `<vector z="7">$Q</vector>{:dn}` of a point `Q`
+in the plane, `Q` takes `x` and `y`, and the `z` component stays the vector's own. A
+vector of one dimension, such as `<vector x="3"/>{:dn}`, moves along its one axis
+when dragged.
 
 
 
@@ -315,6 +322,10 @@ The uses of the following standard graphical attributes are illustrated: `hide`,
 
 
 The `numDimensions` property returns the number of dimensions of the `<vector>{:dn}`.
+
+When what gives the vector its value has different numbers of components, such as
+`<vector x="3" head="(5,6)"/>{:dn}`, whose `x` gives one and whose `head` has two, the
+vector has no value, and a warning names both and says what to write (here, `y`).
 
 An edit doesn't change it: typing a value with another number of coordinates into a `<mathInput/>{:dn}` bound to the vector (or its `head`, `tail` or `displacement`), adding a row to a `<matrixInput/>{:dn}` bound to it, or setting one with an `<updateValue/>{:dn}`, leaves the vector as it was (the `<updateValue/>{:dn}` says why).
 

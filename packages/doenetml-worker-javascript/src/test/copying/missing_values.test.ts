@@ -2627,6 +2627,13 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             `<point x="1">5</point>`,
             `<point x="1" y="2">2x</point>`,
             `<vector x="1">5</vector>`,
+            // or whose number of coordinates is decided as its value is,
+            // a value the DoenetML decides (D49 decision 3, DIAG-2; #2737)
+            `<point x="1"><math>5</math></point>`,
+            `<vector x="1"><math>5</math></vector>`,
+            // or a vector in angle brackets (#2737)
+            `<point x="1" y="2">⟨5,6⟩</point>`,
+            `<vector x="1" y="2">⟨5,6⟩</vector>`,
         ]) {
             expect(await warningsOf(doenetML), doenetML).eqls(["w0202"]);
         }
@@ -2643,10 +2650,11 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             `<vector x="3">(5,6)</vector>`,
             `<vector x="3" y="4">$nothing</vector>`,
             `<vector head="(1,2)" tail="(3,4)">$nothing</vector>`,
-            // content that isn't a tuple, whose number of coordinates isn't
-            // known at load, or that gives one the attributes don't
+            // content that isn't a tuple and gives a coordinate the
+            // attributes don't
             `<point x="1">(1,2)+(3,4)</point>`,
-            `<point x="1"><math>5</math></point>`,
+            `<point x="1"><math>(5,6)</math></point>`,
+            `<point x="1">⟨5,6⟩</point>`,
             `<point y="1">5</point>`,
             `<point>5</point>`,
             `<vector y="1">5</vector>`,
