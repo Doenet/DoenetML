@@ -566,11 +566,14 @@ describe("Specifying single variant tests @group1", async () => {
       </p></option>
       <option><p name="p">Selected number: 
         <select name="item">
-          <option><selectFromSequence from="1000" to="2000" /></option>
-          <option><selectFromSequence from="-1000" to="-900" /></option>
+          <option><text><selectFromSequence from="1000" to="2000" /></text></option>
+          <option><text><selectFromSequence from="-1000" to="-900" /></text></option>
         </select>
       </p></option>
-      <!-- item is a select in every option, so $s.item names it (#2450) -->
+      <!-- item is a select of texts in every option, so $s.item names a
+      text (#2450). A one-pick select stands for what it picks, so a select
+      of numbers here would be a number in one option and a text in the
+      others, an error (#2745 item 3, COLL-1, D74) -->
       <option><p name="p">Chosen letter: <select name="item"><option><selectFromSequence type="letters" to="g" /></option></select></p></option>
       <option><p name="p">Variable: <select type="text" name="item">u v w x z y</select></p></option>
     </select>
@@ -616,7 +619,7 @@ describe("Specifying single variant tests @group1", async () => {
                 ].indexOf(secondValue);
                 expect(i).not.eq(-1);
             } else if (variantInd === 1) {
-                let num = secondValue;
+                let num = Number(secondValue);
                 expect(Number.isInteger(num)).eq(true);
                 if (num > 0) {
                     expect(num).gte(1000);

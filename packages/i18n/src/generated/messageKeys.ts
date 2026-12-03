@@ -688,7 +688,9 @@ export type MessageKey =
     | "repeat-for-items-of-several-types"
     | "sort-item-of-several"
     | "reference-name-missing-in-some-branch"
+    | "reference-name-item-type-unreadable"
     | "reference-name-type-changes-with-branch"
+    | "reference-index-into-select-of-no-options"
     | "reference-index-into-branches"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
@@ -1444,7 +1446,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "repeat-for-items-of-several-types",
     "sort-item-of-several",
     "reference-name-missing-in-some-branch",
+    "reference-name-item-type-unreadable",
     "reference-name-type-changes-with-branch",
+    "reference-index-into-select-of-no-options",
     "reference-index-into-branches",
     "editor-update-viewer",
     "editor-update-viewer-title",

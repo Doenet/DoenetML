@@ -1,0 +1,365 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { setListFormsEnabled } from "../../utils/dast/listForms";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * A name the branches of a `<conditionalContent>` or a one-pick `<select>`
+ * declare as collections is a collection of one type of item in every
+ * branch (D74's amendment): items of different types are an error
+ * (`doenet-e0094`), at load, in the bare form and in the tag form alike
+ * (REF-1, COMP-11), and a type that can't be read at load is a warning
+ * (`doenet-w0224`), never a false error (D75.3). An iteration that isn't one
+ * component is a collection of iterations, and a chooser in a branch stands
+ * for what it shows (COLL-1). Each document is loaded with and without list
+ * forms (COMP-4).
+ */
+
+type Result = { texts: Record<string, string>; diagnostics: string[] };
+
+async function load(
+    doenetML: string,
+    names: string[],
+    { asLists = true } = {},
+): Promise<Result> {
+    setListFormsEnabled(asLists);
+    try {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const texts: Record<string, string> = {};
+        for (const name of names) {
+            const component = stateVariables[await resolvePathToNodeIdx(name)];
+            texts[name] =
+                component.componentType === "_error"
+                    ? "(error)"
+                    : String(
+                          component.stateValues.text ??
+                              component.stateValues.value,
+                      );
+        }
+        const diagnostics = core.core.diagnostics
+            .filter((d: any) => !d.code?.startsWith("doenet-a"))
+            .map((d: any) => `${d.type} ${d.code}`)
+            .sort();
+        return { texts, diagnostics };
+    } finally {
+        setListFormsEnabled(true);
+    }
+}
+
+/** Loaded with and without list forms, each giving `expected`. */
+async function expectBoth(doenetML: string, names: string[], expected: Result) {
+    for (const asLists of [true, false]) {
+        expect(await load(doenetML, names, { asLists })).toEqual(expected);
+    }
+}
+
+const group = `<group name="g"><math>1</math><math>2</math></group>`;
+
+/** A `<conditionalContent>` `cc` whose two cases hold `first` and `second`. */
+function cc(first: string, second: string) {
+    return `<conditionalContent name="cc"><case condition="true">${first}</case><else>${second}</else></conditionalContent>`;
+}
+
+describe("an item type that can't be read at load is a warning", () => {
+    it("a collect with no componentType beside a list of maths", async () => {
+        await expectBoth(
+            group +
+                cc(
+                    `<collect name="x" from="$g"/>`,
+                    `<mathList name="x">1 2</mathList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+            ["p"],
+            // a `<collect>` with no `componentType` collects nothing
+            {
+                texts: { p: "" },
+                diagnostics: ["warning doenet-w0224"],
+            },
+        );
+    });
+
+    it("two collects with no componentType", async () => {
+        await expectBoth(
+            group +
+                cc(
+                    `<collect name="x" from="$g"/>`,
+                    `<collect name="x" from="$g"/>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+            ["p"],
+            // a `<collect>` with no `componentType` collects nothing
+            {
+                texts: { p: "" },
+                diagnostics: ["warning doenet-w0224"],
+            },
+        );
+    });
+
+    it("a collect beside a math is still an error: one is no collection", async () => {
+        await expectBoth(
+            group +
+                cc(`<collect name="x" from="$g"/>`, `<math name="x">1</math>`) +
+                `<p name="p">$cc.x</p>`,
+            ["p"],
+            {
+                texts: { p: "" },
+                diagnostics: ["error doenet-e0094"],
+            },
+        );
+    });
+
+    it("a property of the collection itself says nothing", async () => {
+        await expectBoth(
+            group +
+                cc(
+                    `<collect name="x" from="$g"/>`,
+                    `<mathList name="x">1 2</mathList>`,
+                ) +
+                `<p name="p">$cc.x.numItems</p>`,
+            ["p"],
+            { texts: { p: "0" }, diagnostics: [] },
+        );
+    });
+});
+
+describe("names inside the items of a collection", () => {
+    it("a name in the first item, math in one case and text in another", async () => {
+        await expectBoth(
+            cc(
+                `<repeat name="x" for="1 2" valueName="v"><math name="y">$v</math></repeat>`,
+                `<repeat name="x" for="1 2" valueName="v"><text name="y">a</text></repeat>`,
+            ) + `<p name="p">$cc.x[1].y</p>`,
+            ["p"],
+            {
+                texts: { p: "" },
+                diagnostics: ["error doenet-e0094"],
+            },
+        );
+    });
+
+    it("a name after a repeat in one case and a math in another", async () => {
+        await expectBoth(
+            cc(
+                `<repeat name="r" for="1 2"><point name="P">(1,2)</point></repeat>`,
+                `<group name="r"><math name="P">1</math></group>`,
+            ) + `<p name="p">$cc.r.P</p>`,
+            ["p"],
+            {
+                texts: { p: "" },
+                diagnostics: ["error doenet-e0094"],
+            },
+        );
+    });
+});
+
+describe("iterations and choosers in branches", () => {
+    it("iterations of two components beside picks of one math", async () => {
+        await expectBoth(
+            cc(
+                `<repeat name="x" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat>`,
+                `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`,
+            ) + `<p name="p">$cc.x</p>`,
+            ["p"],
+            {
+                texts: { p: "" },
+                diagnostics: ["error doenet-e0094"],
+            },
+        );
+    });
+
+    it("a tag made from an iteration of two components is an error at load", async () => {
+        await expectBoth(
+            cc(
+                `<repeat name="x" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat>`,
+                `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`,
+            ) + `<math name="m" extend="$cc.x[1]"/>`,
+            ["m"],
+            {
+                texts: { m: "(error)" },
+                diagnostics: ["error doenet-e0066"],
+            },
+        );
+    });
+
+    it("a select of texts beside a select of numbers is an error", async () => {
+        await expectBoth(
+            cc(
+                `<select name="x"><option><text>a</text></option></select>`,
+                `<select name="x"><option><number>1</number></option></select>`,
+            ) + `<p name="p">$cc.x</p>`,
+            ["p"],
+            {
+                texts: { p: "" },
+                diagnostics: ["error doenet-e0094"],
+            },
+        );
+    });
+
+    it("a select of a math beside a math says nothing", async () => {
+        await expectBoth(
+            cc(
+                `<select name="x"><option><math>1</math></option></select>`,
+                `<math name="x">2</math>`,
+            ) + `<p name="p">$cc.x</p>`,
+            ["p"],
+            { texts: { p: "1" }, diagnostics: [] },
+        );
+    });
+});
+
+describe("a property only some branches' collections have", () => {
+    it("is an error at load", async () => {
+        await expectBoth(
+            cc(
+                `<sampleRandomNumbers name="x" numSamples="2" from="1" to="1"/>`,
+                `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`,
+            ) + `<p name="p">$cc.x.from</p>`,
+            ["p"],
+            {
+                texts: { p: "" },
+                diagnostics: ["error doenet-e0093"],
+            },
+        );
+    });
+});
+
+describe("the tag form agrees with the bare form", () => {
+    it("an item of a collection of maths in one case and texts in another", async () => {
+        await expectBoth(
+            cc(
+                `<mathList name="x">1 2</mathList>`,
+                `<textList name="x">a b</textList>`,
+            ) + `<math name="m" extend="$cc.x[1]"/>`,
+            ["m"],
+            {
+                texts: { m: "(error)" },
+                diagnostics: ["error doenet-e0066"],
+            },
+        );
+    });
+
+    it("a text made from an item of picks of maths or texts", async () => {
+        await expectBoth(
+            cc(
+                `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`,
+                `<select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>`,
+            ) + `<text name="t" extend="$cc.x[1]"/>`,
+            ["t"],
+            {
+                texts: { t: "(error)" },
+                diagnostics: ["error doenet-e0066"],
+            },
+        );
+    });
+});
+
+describe("an index into a select with no options", () => {
+    it("is an error at load, bare", async () => {
+        await expectBoth(`<select name="s"/><p name="p">$s[1]</p>`, ["p"], {
+            texts: { p: "" },
+            diagnostics: ["error doenet-e0103"],
+        });
+    });
+
+    it("is an error at load, as a tag", async () => {
+        await expectBoth(
+            `<select name="s"/><math name="m" extend="$s[1]"/>`,
+            ["m"],
+            {
+                texts: { m: "(error)" },
+                diagnostics: ["error doenet-e0103"],
+            },
+        );
+    });
+
+    it("as a function argument, with no other message", async () => {
+        await expectBoth(
+            `<function name="f" variables="z">10+z</function><select name="s"/><p name="p">$$f($s[1])</p>`,
+            ["p"],
+            { texts: { p: "" }, diagnostics: ["error doenet-e0103"] },
+        );
+    });
+});
+
+describe("a chooser copy with a count of its own", () => {
+    const picksTwo = `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option><option><math>3</math></option></select>`;
+    const picksOne = `<select name="s"><option><math>1</math></option><option><math>2</math></option></select>`;
+
+    it("a copy picking one of a select picking two makes one math", async () => {
+        const { texts, diagnostics } = await load(
+            picksTwo +
+                `<select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>`,
+            ["m"],
+        );
+        expect(["1", "2", "3"]).toContain(texts.m);
+        expect(diagnostics).toEqual([]);
+    });
+
+    it("a copy picking two of a select picking one makes no math", async () => {
+        await expectBoth(
+            picksOne +
+                `<select name="t" copy="$s" numToSelect="2"/><math name="m" extend="$t"/>`,
+            ["m"],
+            {
+                texts: { m: "(error)" },
+                diagnostics: ["error doenet-e0064"],
+            },
+        );
+    });
+
+    it("a copy picking one of options of two components makes no math", async () => {
+        await expectBoth(
+            `<select name="s" numToSelect="2"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select>` +
+                `<select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>`,
+            ["m"],
+            {
+                texts: { m: "(error)" },
+                diagnostics: ["error doenet-e0064"],
+            },
+        );
+    });
+});
+
+describe("a `<setup>` beside what a pick shows", () => {
+    it("an option holding a setup and a math makes the math", async () => {
+        await expectBoth(
+            `<select name="s"><option><setup><number name="n">3</number></setup><math>x+$n</math></option></select><math name="m" extend="$s"/>`,
+            ["m"],
+            { texts: { m: "x + 3" }, diagnostics: [] },
+        );
+    });
+
+    it("a case holding a setup and a math makes the math", async () => {
+        await expectBoth(
+            `<conditionalContent name="s"><case condition="true"><setup><number name="n">3</number></setup><math>x+$n</math></case></conditionalContent><math name="m" extend="$s"/>`,
+            ["m"],
+            { texts: { m: "x + 3" }, diagnostics: [] },
+        );
+    });
+
+    it("an iteration holding a setup and a math makes the math", async () => {
+        await expectBoth(
+            `<repeat name="r" for="1 2" valueName="v"><setup><number name="n">3</number></setup><math>$v+$n</math></repeat><math name="m" extend="$r[1]"/>`,
+            ["m"],
+            { texts: { m: "1 + 3" }, diagnostics: [] },
+        );
+    });
+});
+
+describe("a name in error as a function argument", () => {
+    it("gives its own error and nothing else", async () => {
+        await expectBoth(
+            `<function name="f" variables="z">10+z</function>` +
+                `<select name="cc"><option><text name="x">a</text></option><option><math name="x">3</math></option></select>` +
+                `<p name="p">$$f($cc.x)</p>`,
+            ["p"],
+            { texts: { p: "" }, diagnostics: ["error doenet-e0094"] },
+        );
+    });
+});
