@@ -1,7 +1,6 @@
 import me from "math-expressions";
-import { textToAst } from "./math";
+import { textToAst, treeContainsBlank } from "./math";
 import { codedDiagnostic } from "./diagnostics";
-import { splitListItems } from "@doenet/parser/list-separation";
 import { returnGroupIntoListEntriesOfComponentType } from "../components/commonsugar/lists";
 import { kindOfComponentType } from "./componentKinds";
 
@@ -49,7 +48,9 @@ export function extractComparableValue({
         return {
             value: {
                 componentIdx: component.componentIdx,
-                numericalValue: Number(value),
+                // Only a number has a numerical value: the text `10` of a
+                // text property is ordered as text (`compareForOrdering`).
+                numericalValue: typeof value === "number" ? value : NaN,
                 textValue: String(value),
             },
             stillNumeric: Number.isFinite(value),
@@ -67,6 +68,10 @@ export function extractComparableValue({
                 componentIdx: component.componentIdx,
                 numericalValue: component.stateValues.value,
                 textValue: String(component.stateValues.value),
+                // A number with no value (`NaN`: `<number>x</number>`, or one
+                // made from a missing value) is a blank in comparisons (D10):
+                // it equals nothing and is placed last, as a blank math is.
+                ...numberBlankMark(component.stateValues.value),
             },
             stillNumeric: true,
         };
@@ -121,8 +126,11 @@ export function extractComparableValue({
                 componentIdx: component.componentIdx,
                 numericalValue,
                 textValue: component.stateValues.value.toString(),
+                // what a `<tally>` reports as the category of a math
+                mathValue: component.stateValues.value,
+                ...blankMark(component.stateValues.value),
             },
-            stillNumeric: !Number.isNaN(numericalValue),
+            stillNumeric: isRealNumber(numericalValue),
         };
     }
 
@@ -180,11 +188,38 @@ export function extractComparableValue({
                 numericalValue,
                 textValue: compValue.toString(),
             },
-            stillNumeric: !Number.isNaN(numericalValue),
+            stillNumeric: isRealNumber(numericalValue),
         };
     }
 
     return null;
+}
+
+/**
+ * Whether `math`, a math-expression, holds a blank `＿` anywhere
+ * (`treeContainsBlank`): a math left blank, a math whose text does not parse
+ * (`x²`), or one with a blank among other terms (`x + ＿`). It is what
+ * `<math>`'s own equality tests when `matchBlanks` is false, and such a math
+ * equals nothing, itself and other blanks included (D37 rule 1, D10, VAL-5).
+ */
+export function isBlankMath(math) {
+    return treeContainsBlank(math.tree);
+}
+
+/**
+ * `{ blank: true }` for a math that is a blank (`isBlankMath`), to spread into
+ * its extracted value, and `{}` otherwise.
+ */
+function blankMark(math) {
+    return isBlankMath(math) ? { blank: true } : {};
+}
+
+/**
+ * `{ blank: true }` for a number that has no value (`NaN`), which is a blank
+ * in comparisons (D10), and `{}` otherwise.
+ */
+export function numberBlankMark(number) {
+    return Number.isNaN(number) ? { blank: true } : {};
 }
 
 /**
@@ -208,20 +243,98 @@ export function compareExtractedValues(a, b, numeric) {
 }
 
 /**
+ * Whether `numericalValue` is a real number: not `NaN` (`x`), and not the
+ * complex object `i` evaluates to, which `Number.isNaN` lets through and on
+ * which every comparison is `NaN`. An infinity is one.
+ */
+export function isRealNumber(numericalValue) {
+    return typeof numericalValue === "number" && !Number.isNaN(numericalValue);
+}
+
+/**
+ * Whether `value` has a real number to be compared by: a number, or a math
+ * that evaluates to one (`isRealNumber`).
+ */
+function hasRealNumericalValue(value) {
+    return isRealNumber(value.numericalValue);
+}
+
+/**
+ * The order of two extracted values, for the operators that order a list
+ * (`<sort>`, `<sortIndices>`, `<argMin>`, `<argMax>`, `<searchSorted>`, and
+ * the categories `<tally>` finds). Numerically when every value is a number
+ * (`numeric`), as `compareExtractedValues` compares. Otherwise the values
+ * with a numerical value come first, ordered by it, and those with none
+ * after them, ordered by their text: so the maths `10 9 x` are `9, 10, x`
+ * (D46 part 1 item 8, amended December 2026), not `10, 9, x` as text. Texts
+ * and booleans have no numerical value, so they are ordered by their text
+ * alone, as before.
+ *
+ * A blank math (`isBlankMath`), and a number with no value (`NaN`, D10), is
+ * placed after every other value.
+ *
+ * Two values are equal (`<indexOf>`, `<tally>`) exactly when this places
+ * them together and neither is a blank (`valuesAreEqual`).
+ */
+export function compareForOrdering(a, b, numeric) {
+    // A blank math (`blank`) is placed after every other value, and blanks
+    // together, which a stable sort keeps in written order. Being placed
+    // together does not make them equal (`valuesAreEqual`).
+    if (a.blank || b.blank) {
+        return a.blank === b.blank ? 0 : a.blank ? 1 : -1;
+    }
+    if (numeric) {
+        return compareExtractedValues(a, b, true);
+    }
+    const aHas = hasRealNumericalValue(a);
+    const bHas = hasRealNumericalValue(b);
+    if (aHas && bHas) {
+        return compareExtractedValues(a, b, true);
+    }
+    if (aHas !== bHas) {
+        return aHas ? -1 : 1;
+    }
+    return compareExtractedValues(a, b, false);
+}
+
+/**
+ * Whether two extracted values are equal, for the operators that match a
+ * value (`<indexOf>`, `<tally>`'s counts and categories): exactly when
+ * `compareForOrdering` places them together. So equality is decided pair by
+ * pair, as the order is, and one item cannot change how the others compare
+ * (D46 part 1 item 8): two values that both have a numerical value are equal
+ * by it (`<indexOf target="0.5">1/2 x</indexOf>` is `1`, as it is without
+ * the `x`); a value with one and a value without one differ (the math `2`
+ * and the text `2`); two values without one are compared by their text.
+ *
+ * A blank math (`isBlankMath`), or a number with no value (`NaN`, D10),
+ * equals nothing, another blank and itself included (D37 rule 1), as `<math>` compares without `matchBlanks`: so
+ * `<indexOf target="x²">x² y</indexOf>` is 0 and `<tally>` counts no blank.
+ */
+export function valuesAreEqual(a, b, numeric) {
+    if (a.blank || b.blank) {
+        return false;
+    }
+    return compareForOrdering(a, b, numeric) === 0;
+}
+
+/**
  * Whether `value` has no value to be placed by: a blank (`missing`, a
- * reference that names nothing, VAL-5) or, compared by number, a value that
+ * reference that names nothing, VAL-5, or a math holding a blank, `blank`)
+ * or, compared by number, a value that
  * is not one (`NaN`, as a `<number>` whose content does not parse is).
  */
 function isBlankForSorting(value, numeric) {
     return (
         value.missing === true ||
+        value.blank === true ||
         (numeric && Number.isNaN(value.numericalValue))
     );
 }
 
 /**
  * The order `<sort>` and `<sortIndices>` put two extracted values in: as
- * `compareExtractedValues` orders them, except that a value with nothing to
+ * `compareForOrdering` orders them, except that a value with nothing to
  * be placed by (`isBlankForSorting`) goes after every other, and blanks keep
  * the order of the children among themselves (the sort is stable). So a
  * blank is placed last whatever the type, and however it got there: a
@@ -237,7 +350,7 @@ export function compareForSorting(a, b, numeric) {
     if (aBlank || bBlank) {
         return aBlank === bBlank ? 0 : aBlank ? 1 : -1;
     }
-    return compareExtractedValues(a, b, numeric);
+    return compareForOrdering(a, b, numeric);
 }
 
 /**
@@ -655,6 +768,7 @@ export function comparableValueFromRaw(value) {
             numericalValue: value,
             textValue: String(value),
             isNumeric: true,
+            ...numberBlankMark(value),
         };
     }
     if (typeof value === "string") {
@@ -672,7 +786,8 @@ export function comparableValueFromRaw(value) {
         return {
             numericalValue,
             textValue: value.toString(),
-            isNumeric: !Number.isNaN(numericalValue),
+            isNumeric: isRealNumber(numericalValue),
+            ...blankMark(value),
         };
     }
     return { numericalValue: NaN, textValue: String(value), isNumeric: false };
@@ -682,7 +797,7 @@ export function comparableValueFromRaw(value) {
  * Whether every bracket in a token is closed by its own kind, in order.
  *
  * Only a rejection is meaningful: balanced delimiters say nothing about
- * whether the token names a number, which the parser still decides.
+ * whether the token names a point or vector, which the parser still decides.
  */
 function delimitersBalanced(token) {
     const closerFor = { ")": "(", "]": "[", "}": "{" };
@@ -699,113 +814,6 @@ function delimitersBalanced(token) {
     }
 
     return open.length === 0;
-}
-
-/**
- * Whether a bare token names a real number, read with Doenet's own math
- * parser — so `1/2`, `2^3`, `sqrt(4)`, `pi` and `min(1,2)` are numbers, while
- * `x`, `2x` and `apple` are not.
- *
- * The parser decides alone; `Number` is deliberately not consulted, even
- * though `<number>` consults it first. The tokens the two disagree about are
- * JavaScript numeric literals, and none of them is DoenetML notation.
- * `Number("1e3")` is 1000, but `parseScientificNotation` is off by default
- * wherever it is offered and recognizes an *uppercase* exponent only, so `1e3`
- * is not scientific notation in DoenetML under any setting. `Number("0x10")`
- * is 16 and `Number("0b101")` is 5, and neither notation exists in DoenetML at
- * all. `<number>` reads all three only because `Number.js` converts its string
- * child with `Number` before reaching for the parser — issue #1849, which has
- * to wait for a breaking release — and inferring "this list is numeric" from a
- * JavaScript literal would entrench it. An author who wants an exponent read
- * says so, and references the result:
- * `<mathList parseScientificNotation="true">1E3 2 5E2</mathList>`.
- *
- * The parser does have to be Doenet's own, though, not merely a math parser.
- * `Number.js` reads its content with `textToAst`, which is configured with
- * Doenet's own list of applied functions; `me.fromText` uses the parser
- * library's shorter default list, which has `abs` and `nCr` but not `min`,
- * `max`, `mean`, `median`, `sum`, `prod`, `count`, `std` or `variance`. Read by
- * that one, `<sort>min(1,2) 3</sort>` called itself text and rendered
- * `3, min(1,2)`, while the `<number>` it goes on to create reads `min(1,2)` as
- * 1 — and `<sort>nCr(4,2) 3</sort>` next to it read as numbers.
- *
- * The result is tested with `typeof` together with `NaN`, and neither half is
- * redundant. `Number.isFinite` alone would rule out an infinity, which *is* a
- * number the comparison handles — it tests equality before subtracting. A bare
- * `!Number.isNaN` alone would let through the complex object that `i`
- * evaluates to, on which every comparison is `NaN`, so such a value would be
- * called numeric and then never equal anything, not even itself.
- */
-function tokenIsRealNumber(token) {
-    // A token whose delimiters do not close cannot name a number, and asking
-    // is expensive: parsing a run of unmatched openers is exponential, so
-    // `((((((((((((((((1+2` takes about nine seconds and two more of them take
-    // a minute. Before this file inferred anything, a bare string with no
-    // `type` never reached the parser at all, so answering here without
-    // calling it keeps a typo from stalling the document. The parser's own
-    // cost is #1852; this is not a fix for it, it is not asking a question
-    // whose answer is already known.
-    if (!delimitersBalanced(token)) {
-        return false;
-    }
-
-    let value;
-    try {
-        value = me.fromAst(textToAst.convert(token)).evaluate_to_constant();
-    } catch (e) {
-        return false;
-    }
-    return typeof value === "number" && !Number.isNaN(value);
-}
-
-/**
- * The type to read bare strings as when the author did not say.
- *
- * Every token being a number makes the list numeric; anything else makes it
- * text. That is the rule the values already follow when they arrive as
- * components — `allAreNumeric` is true only if every one of them is numeric,
- * and a single text among numbers sends the whole list to a text comparison —
- * so inferring it here means an author writing `1 10 3` and an author
- * referencing a `<numberList>` get the same answer, and `1 10 x` reads as text
- * either way.
- *
- * The tokens are the entries the wrapping below makes, by the one rule for
- * lists (`splitListItems`, Doenet/DoenetML#2492), so `<sort>(1 + 2) 4</sort>`
- * and `<sort>1 + 2, 4</sort>` order by value. An entry that holds a
- * reference (`$a + 1`) gives the pieces of its text between spaces instead,
- * as every string did before; a reference alone gives none.
- *
- * Returns `null` when there is nothing to read — no bare strings at all — so
- * the caller can leave a list of references alone.
- */
-function inferTypeFromStrings(matchedChildren) {
-    const { entries } = splitListItems(matchedChildren);
-    const tokens = [];
-    for (const parts of entries) {
-        const texts = parts
-            .filter((part) => part.start !== undefined)
-            .map((part) =>
-                matchedChildren[part.item].slice(part.start, part.end),
-            );
-        if (texts.length === parts.length) {
-            // An empty entry is no token, so it does not decide the type.
-            if (texts.length > 0) {
-                tokens.push(texts.join(""));
-            }
-        } else {
-            tokens.push(
-                ...texts
-                    .flatMap((text) => text.split(/\s+/))
-                    .filter((token) => token !== ""),
-            );
-        }
-    }
-
-    if (tokens.length === 0) {
-        return null;
-    }
-
-    return tokens.every(tokenIsRealNumber) ? "number" : "text";
 }
 
 /**
@@ -897,8 +905,8 @@ function valueOfInput(component, componentInfoObjects) {
  * from text with coordinates (`(3, 4)`, not `3`), and a `<boolean>` only from
  * `true` or `false`, as a `<booleanList>` reads its text. Any text reads as a
  * number, math or text. Text that doesn't is an item of a type of its own,
- * read as what it looks like, so that the `<sort>` or `<shuffle>` holding it
- * is an error (`doenet-e0076`, COLL-4).
+ * a math, as text with no `type` is, so that the `<sort>` or `<shuffle>`
+ * holding it is an error (`doenet-e0076`, COLL-4).
  */
 function textReadsAsType(text, type) {
     if (type === "boolean") {
@@ -930,10 +938,15 @@ function textReadsAsType(text, type) {
  * lists (commas if there is one, spaces otherwise) and wrapped in the
  * component type named by the `type` attribute.
  *
- * Unlike the math-only operators, these components accept text as readily as
- * numbers, so there is no one type to fall back on. Without a `type` the
- * strings are read as what they look like, by `inferTypeFromStrings` above. A
- * `type` naming something that is not one of the four readings is reported —
+ * Without a `type` the pieces of text are maths (D46 part 1 item 8, amended
+ * December 2026), as they are in a `<list>`, a `<repeat>`'s `for`,
+ * `<select>` and `<answer>`: one rule for text pieces everywhere.
+ * `<sort>10 9 x</sort>` is the maths `9, 10, x`, `<sort>(3,4) (1,2)</sort>`
+ * two tuples, and `<sort>banana apple</sort>` the maths `a p p l e` and
+ * `b a n a n a`: words are texts only with `type="text"`. A number is not
+ * detected: `1/3` stays the math `1/3`, and what a piece is does not flip
+ * as another piece changes. Beside components of one type, the text is read
+ * as theirs (`typeOfComponents`). A `type` naming something that is not one of the four readings is reported —
  * naming `componentName`, so the author sees the tag they actually wrote — and
  * then dropped, leaving the children to be read as though it had not been
  * written.
@@ -954,7 +967,7 @@ export function returnBreakStringsIntoTypeSugarInstruction(
         // `allowComponents`, if there is text beside the components: the
         // text of `<sort><number>$x</number> 3 1</sort>` is read as the
         // values it holds, rather than left out as text the `<sort>` can't
-        // take (#2525 item 3). The type is inferred from the text alone.
+        // take (#2525 item 3).
         const onlyStringsAndMacros = matchedChildren.every(
             (child) =>
                 typeof child === "string" ||
@@ -1000,9 +1013,9 @@ export function returnBreakStringsIntoTypeSugarInstruction(
             // Text beside components of one type is read as that type, as
             // an authored list reads it (`<sort><math>d</math> a</sort>`
             // reads `a` as a math, `<sort><number>$x</number> 3 1</sort>`
-            // reads numbers), rather than as what it looks like, which would
-            // mix two types (COLL-4). A piece that doesn't read as that type
-            // (`3` beside `<point>`s) is read as what it looks like.
+            // reads numbers), rather than as a math, which would mix two
+            // types (COLL-4). A piece that doesn't read as that type (`3`
+            // beside `<point>`s) is a math, as text with no `type` is.
             type = typeOfComponentsBeside = typeOfComponents(
                 matchedChildren,
                 componentInfoObjects,
@@ -1010,12 +1023,18 @@ export function returnBreakStringsIntoTypeSugarInstruction(
         }
 
         if (!type) {
-            type = inferTypeFromStrings(matchedChildren);
-
-            // Nothing but references, so there is nothing for a type to say.
-            if (type === null) {
+            // Nothing but references (and the blanks and commas between
+            // them), so there is nothing for a type to say.
+            if (
+                !matchedChildren.some(
+                    (child) =>
+                        typeof child === "string" && /[^\s,]/.test(child),
+                )
+            ) {
                 return { success: false, diagnostics };
             }
+            // Pieces of text are maths (D46 part 1 item 8).
+            type = "math";
         }
 
         // Break the children into entries by the rule for lists and wrap the
@@ -1037,7 +1056,7 @@ export function returnBreakStringsIntoTypeSugarInstruction(
                       componentTypeOfText: (text) =>
                           textReadsAsType(text, typeOfComponentsBeside)
                               ? typeOfComponentsBeside
-                              : (inferTypeFromStrings([text]) ?? "text"),
+                              : "math",
                   }
                 : {}),
         });

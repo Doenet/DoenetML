@@ -368,10 +368,10 @@ exports[`component census of the micro-documents > shuffle literal x4 1`] = `
   },
   "components": 3,
   "copies": 0,
-  "dependencies": 337,
+  "dependencies": 353,
   "shadows": 0,
-  "stateVariables": 223,
-  "stateVariablesResolved": 150,
+  "stateVariables": 230,
+  "stateVariablesResolved": 154,
 }
 `;
 

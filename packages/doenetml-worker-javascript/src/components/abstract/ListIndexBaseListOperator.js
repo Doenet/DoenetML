@@ -91,10 +91,13 @@ export default class ListIndexBaseListOperator extends ValueListComponent {
         // `parentStateVariable` named `type` — so without a `type` state
         // variable on the operator, `<indexOf type="text" target="Cal">` would
         // convert its target with the default numeric reading and compare NaN.
+        // With no `type`, the target is a math, as text pieces are (D46 part 1
+        // item 8): the default here for the state variable, and
+        // `returnTargetAttribute` for the target's own sugar.
         attributes.type = {
             ...returnListTypeAttribute({ readsTarget: true }),
             createStateVariable: "type",
-            defaultValue: null,
+            defaultValue: "math",
         };
 
         attributes.target = returnTargetAttribute(this.targetDescription);

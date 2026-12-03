@@ -703,7 +703,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it("a sortByProp of bare text pieces naming no property is a warning at load (#2627 item 13)", async () => {
         const { text, errors, warnings } = await load(
-            `<p name="p"><sort sortByProp="x">3 1 2</sort></p>`,
+            `<p name="p"><sort sortByProp="x" type="number">3 1 2</sort></p>`,
         );
         expect(errors).toHaveLength(0);
         expect(warnings.map((w) => w.code)).toEqual(["doenet-w0198"]);

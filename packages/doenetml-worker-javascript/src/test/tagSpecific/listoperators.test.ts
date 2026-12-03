@@ -743,13 +743,16 @@ describe("List operator tag tests @group4", async () => {
         it("each target is judged by its own comparison", async () => {
             // One operator, two comparisons: the numeric target compares
             // numerically against a list that is in numerical order and gets a
-            // position, while the non-numeric one compares as text against a
-            // list that is not in text order and gets 0.
+            // position. The non-numeric one is ordered as `<sort>` orders
+            // maths, those with a numerical value first, by it, and the others
+            // after them (D46 part 1 item 8): the list is in that order too,
+            // and `b` goes after both. As text, `2 10` is out of order, and
+            // `type="text"` gets 0.
             const { text, warnings } = await resultsFor(`
     <p name="p"><searchSorted type="math" target="5 b">2 10</searchSorted></p>
     `);
-            expect(text).eq("2, 0");
-            expect(warnings.filter(notSorted).length).eq(1);
+            expect(text).eq("2, 3");
+            expect(warnings.filter(notSorted).length).eq(0);
         });
 
         it("many targets on an unsorted list report once", async () => {
@@ -793,12 +796,11 @@ describe("List operator tag tests @group4", async () => {
             expect(warnings.filter(notSorted).length).eq(1);
         });
 
-        it("a math that is not a real number takes no part in the ordering either", async () => {
-            // A list of `<math>` values is compared numerically, and `i` is a
-            // `<math>` like the others — but it evaluates to something that is
-            // not a number, so it compares with nothing, exactly as a number
-            // that does not parse does. The 9 and the 1 on either side of it
-            // are still compared with each other.
+        it("a math that is not a real number is ordered after the numbers, as `x` is", async () => {
+            // `i` evaluates to something that is not a real number, so, as
+            // `x`, it has no numerical value: `<sort>` puts it after the
+            // numbers, by its text (D46 part 1 item 8, amended December
+            // 2026), and `<searchSorted>` asks for that order.
             const { text, warnings } = await resultsFor(`
     <mathList name="ml">9 i 1</mathList>
     <p name="p"><searchSorted target="4">$ml</searchSorted></p>
@@ -808,9 +810,19 @@ describe("List operator tag tests @group4", async () => {
             // change, so it is a warning (DIAG-2)
             expect(warnings.filter(notSorted).length).eq(1);
 
-            // And in order it is passed over rather than reported, as `x` is.
+            // Between two numbers it is out of that order, as `x` is.
+            for (const middle of ["i", "x"]) {
+                const between = await resultsFor(`
+    <mathList name="ml">1 ${middle} 9</mathList>
+    <p name="p"><searchSorted target="4">$ml</searchSorted></p>
+    `);
+                expect(between.text).eq("0");
+                expect(between.warnings.filter(notSorted).length).eq(1);
+            }
+
+            // After them it is in order.
             const inOrder = await resultsFor(`
-    <mathList name="ml">1 i 9</mathList>
+    <mathList name="ml">1 9 i</mathList>
     <p name="p"><searchSorted target="4">$ml</searchSorted></p>
     `);
             expect(inOrder.text).eq("2");

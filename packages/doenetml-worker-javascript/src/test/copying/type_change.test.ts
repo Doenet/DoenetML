@@ -109,7 +109,10 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
         // (COLL-4), as is a copy of it; they used to be sorted as text.
         expect(await texts(["ps", "p1", "pt", "p2"])).eqls({
             ps: "1, 3, 5, 10",
-            p1: "1, 10, 3, 5",
+            // the texts, with the number `$x` first: a value with a
+            // numerical value is ordered before those without (D46 part 1
+            // item 8)
+            p1: "5, 1, 10, 3",
             pt: "",
             p2: "",
         });
