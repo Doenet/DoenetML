@@ -69,6 +69,10 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     for child in view.children() {
         requests.extend(view.act(child, "submit"));
     }
+    // Its responses in the iterations of a `<repeat>` in it (D84 item 8).
+    for r in view.responses_below() {
+        requests.extend(view.act(r, "submit"));
+    }
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests
 }

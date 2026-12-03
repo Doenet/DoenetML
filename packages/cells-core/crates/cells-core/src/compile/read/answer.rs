@@ -464,6 +464,77 @@ impl SourceReader<'_> {
 
     /// The input a reference plan names (`$mi`, `$mi.value`), as (hops,
     /// element) and its type; None for anything else.
+    /// The inputs written inside child `k` of an answer, in template `t`,
+    /// where `k` is content or a group of several that holds them as
+    /// written (D84 item 8): every input under it, in order, not into an
+    /// answer in it. `None` for any other child, or one holding an award,
+    /// which belongs to the answer itself.
+    pub(in crate::compile) fn inputs_inside(
+        &self,
+        t: TemplateId,
+        k: ElemId,
+    ) -> Option<Vec<ElemId>> {
+        use crate::components::types::TypeKind;
+        let el = &self.outlined(t).elems[k.index()];
+        let ty = el.component_type;
+        // A `<repeat>`: its inputs are each iteration's, a response per
+        // iteration (`iteration_responses`), none the answer's own.
+        if matches!(el.body, Body::Repeat { .. }) && el.node != NodeId::NONE {
+            return Some(Vec::new());
+        }
+        let content = ty.typing().is_some_and(|x| x.kind == TypeKind::Content);
+        let group = ty.type_decl() == crate::components::TypeDecl::ByElement
+            && ty.structure_kind().is_some()
+            && matches!(el.body, Body::Plain);
+        if !(content || group) || ty.def().machinery == Some(Machinery::Answer) {
+            return None;
+        }
+        let mut out = Vec::new();
+        for c in self.elem_children(t, k) {
+            let kid = &self.outlined(t).elems[c.index()];
+            if kid.component_type.plays(Role::Award) {
+                return None;
+            }
+            if kid.node != NodeId::NONE && kid.component_type.response().is_some() {
+                out.push(c);
+            } else if let Some(more) = self.inputs_inside(t, c) {
+                out.extend(more);
+            }
+        }
+        Some(out)
+    }
+
+    /// The input reference `p`, planned from template `t`, names in an
+    /// iteration of a `<repeat>` that is a child of answer `e` (`$r[1].mi`):
+    /// the body template and the input there. None for any other.
+    pub(in crate::compile) fn iteration_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let r = &ar.refs[p.index()];
+        if r.hops != 0 || !r.prop.is_none_or(|p| p.is("value")) || !r.entries.is_empty() {
+            return None;
+        }
+        let [.., Step::Elem(rep), Step::Iter(_), Step::Elem(x)] = r.steps[..] else {
+            return None;
+        };
+        if !self.elem_children(t, e).contains(&rep) {
+            return None;
+        }
+        let Body::Repeat { template: tb } = self.outlined(t).elems[rep.index()].body else {
+            return None;
+        };
+        let input = self.outlined(tb).elems[x.index()].component_type;
+        matches!(
+            input.response(),
+            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
+        )
+        .then_some((tb, x))
+    }
+
     pub(in crate::compile) fn input_named(
         &self,
         ar: &Arenas,

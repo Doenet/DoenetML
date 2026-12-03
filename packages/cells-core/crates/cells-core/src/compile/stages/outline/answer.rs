@@ -40,20 +40,40 @@ impl Outlining<'_> {
     /// input written in an answer is one of its responses, reached by its
     /// name, whether its awards read it or not.
     fn add_written_responses(&mut self, t: TemplateId, e: ElemId) {
+        // Each input in a `<repeat>` in it, a response per iteration.
+        for k in self.rd().elem_children(t, e) {
+            let Body::Repeat { template: tb } = self.outlined(t).elems[k.index()].body else {
+                continue;
+            };
+            let xs: Vec<ElemId> = ElemId::below(self.outlined(tb).elems.len())
+                .filter(|&x| {
+                    let el = &self.outlined(tb).elems[x.index()];
+                    el.node != NodeId::NONE
+                        && matches!(
+                            el.component_type.response(),
+                            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
+                        )
+                })
+                .collect();
+            for x in xs {
+                self.add_iteration_response(tb, x, (t, e));
+            }
+        }
         // An answer that makes no response reads its input itself, its own
         // response that input's.
         if self.rd().answer_responses_of(t, e).is_empty() {
             return;
         }
-        let inputs: Vec<ElemId> = self
-            .rd()
-            .elem_children(t, e)
-            .into_iter()
-            .filter(|&k| {
-                let el = &self.outlined(t).elems[k.index()];
-                el.node != NodeId::NONE && el.component_type.response().is_some()
-            })
-            .collect();
+        let mut inputs: Vec<ElemId> = Vec::new();
+        for k in self.rd().elem_children(t, e) {
+            let el = &self.outlined(t).elems[k.index()];
+            if el.node != NodeId::NONE && el.component_type.response().is_some() {
+                inputs.push(k);
+            } else if let Some(inside) = self.rd().inputs_inside(t, k) {
+                // Inside content or a group in it (D84 item 8).
+                inputs.extend(inside);
+            }
+        }
         for x in inputs {
             let key = (0, x);
             if self.rd().answer_response(t, e, key).is_some() {
@@ -202,7 +222,12 @@ impl Outlining<'_> {
                 ty if ty.response().is_some() => inputs.push(k),
                 ty if ty.plays(Role::Award) => awards.push(k),
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
-                _ => return Ok(()),
+                // Content, or a group, holding inputs: the answer's (D84
+                // item 8).
+                _ => match self.rd().inputs_inside(t, k) {
+                    Some(inside) => inputs.extend(inside),
+                    None => return Ok(()),
+                },
             }
         }
         let mut forms = Vec::with_capacity(awards.len());
@@ -272,6 +297,8 @@ impl Outlining<'_> {
         }
         // The references its whens read, each planned once.
         let mut reads: Vec<(NodeId, RefId)> = Vec::new();
+        // Whether a when reads an input in an iteration of a `<repeat>`.
+        let mut iteration_read = false;
         for form in &forms {
             let Some((w, w_el)) = form.when else {
                 continue;
@@ -288,12 +315,21 @@ impl Outlining<'_> {
                 }
                 let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, w, m)?;
                 self.settled.when_refs.insert(m, p);
+                // An input in an iteration of a `<repeat>` in the answer:
+                // that iteration's response (D84 item 8).
+                if let Some((tb, x)) = self.rd().iteration_input(&self.ar, t, e, p) {
+                    let r = self.add_iteration_response(tb, x, (t, e));
+                    self.settled.submitted.insert(m, r);
+                    iteration_read = true;
+                    continue;
+                }
                 reads.push((m, p));
             }
         }
         // With no response named or read, every value its whens read is
         // one, as the current core makes them its potential responses.
         let any_response = !inputs.is_empty()
+            || iteration_read
             || !for_answer.is_empty()
             || d.attr_peek(el, "response").is_some()
             || !names.is_empty()
@@ -387,6 +423,32 @@ impl Outlining<'_> {
             .entry((t, e))
             .or_default()
             .push((p, r));
+        r
+    }
+
+    /// The response for input `x` of `<repeat>` body template `tb` inside
+    /// answer `owner`, made once: an element of that template, so each
+    /// iteration has its own (D84 item 8).
+    fn add_iteration_response(
+        &mut self,
+        tb: TemplateId,
+        x: ElemId,
+        owner: (TemplateId, ElemId),
+    ) -> ElemId {
+        if let Some(&(r, _)) = self.settled.iteration_responses.get(&(tb, x)) {
+            return r;
+        }
+        let r = self
+            .push_elem(
+                tb,
+                NodeId::NONE,
+                Role::Response.ty(),
+                StrId::NONE,
+                ROOT_SCOPE,
+            )
+            .expect("unnamed");
+        self.outlined_mut(tb).children.push(Child::Elem(r));
+        self.settled.iteration_responses.insert((tb, x), (r, owner));
         r
     }
 

@@ -1,6 +1,6 @@
 # Plan: one `<list>` for every list (D46 part 1, D79 to D85)
 
-Status: proposed 2026-12-02; steps 1 to 7 done, but for the open items each names (2026-12-02). Follows the DoenetML principles on
+Status: proposed 2026-12-02; steps 1 to 7 done (2026-12-03). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
 D79, D81 to D85), which `main` implements from #2708 to #2755. Builds on
@@ -118,9 +118,19 @@ Each step leaves the suite passing.
    it flattened into its items (`list_items`); `$l[$k]` an item by an
    index the run decides (`Collection::Items`, over its children, where
    none is a nested list); and `type` naming any object or content tag
-   (D83), `doenet-e0099` for an input, a composite or a group. Open: a
-   `<sort>` or `<shuffle>` of a list of components, as the core sorts and
-   shuffles values only, components of any kind not yet.
+   (D83), `doenet-e0099` for an input, a composite or a group.
+   **Done** (2026-12-03): a `<sort>` or `<shuffle>` of components, written
+   in it (`<shuffle><p/>…</shuffle>`) or given by reference (`$a $b`, a
+   list of components `$l`, its items, COLL-4). Its rows are the
+   components themselves, written or copied (`ElemPlan::keeps_children`;
+   outlining adds its `$ref` children, `add_ordered_refs`); its order,
+   drawn for a shuffle and by `sortByProp` for a sort (which a sort of
+   components must name), is its `componentOrder`, which the core's text
+   and the worker's bridge draw them in (`inOrderOfComponents`); `$s[k]`
+   is the component it shows `k`-th, through `componentOrder[k]`
+   (`Collection::Items`, a copied list flattened into its items);
+   `numItems` counts them. A point is a value a sort compares, never such
+   a component. The cells viewer still draws them as written.
 
 5. **Writes (D85):** a list target set as a whole; another count only
    where the entries are the list's own.
@@ -147,9 +157,13 @@ Each step leaves the suite passing.
    bound to one value it sees a list of one (item 9). A press whose write
    is dropped warns `doenet-w0223` (`TickOutcome::warnings`, the wasm's
    `last_warnings`). An edit giving a point another dimension already
-   snapped back (item 6). Open: item 8, a count up to `maxNumber`: a list
-   with `maxNumber` keeps its count, so any other count snaps back, not
-   only one past it.
+   snapped back (item 6).
+   **Done** (2026-12-03), item 8: a list over a value with `maxNumber`
+   reads it through `SymKind::ListAtMost`, which shows at most that many
+   items and whose inverse writes a value of at most that many and drops
+   one of more, so the edit snaps back (with `doenet-w0223` from a press);
+   a list of its own pieces with `maxNumber` may now be written as a
+   whole.
 
 6. **An answer's responses as a record (D84)**, when the core has
    `currentResponses`.
@@ -169,8 +183,16 @@ Each step leaves the suite passing.
    that makes responses makes one for every input written in it (item 8),
    planned after those its awards read; `Document::answer_response_names`
    (and the wasm's) names each response's input for a host's submit event
-   (item 6). Open: `r[2].mi`, an input in a `<repeat>` inside an answer,
-   which waits for the core to take a composite in an answer.
+   (item 6).
+   **Done** (2026-12-03): an answer takes content, a group and a
+   `<repeat>` among its children (`inputs_inside`), the inputs inside
+   them its own; an input in a repeat has a response in the repeat's
+   template, one per iteration (`iteration_responses`), which a `<when>`'s
+   `$r[1].mi` reads and the answer's submit reaches (`responses_below`);
+   a field may hold an index (`$a.submittedResponses.r[2].mi`), the path
+   walked from the answer as a reference is and the response of the input
+   it ends at read; `answer_response_names` names such an input
+   `r[2].mi`.
 
 7. **The typed tags go** when `main` removes them.
    **Done** (2026-12-02, by the user's decision, ahead of `main`, which
