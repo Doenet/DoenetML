@@ -83,7 +83,7 @@
  * is an item (`doenetAttributes.emptyCollectionOf`, D46 part 1 item 16).
  * Text beside its items only separates them (commas and blanks, left out);
  * other text is an item of another type, `doenet-e0076`. It takes only the
- * attributes every component has, and `asList` (others are
+ * attributes every component has, `type` and `asList` (others are
  * `doenet-e0004`), and shows content one item after another (`asList`
  * false, unless written; D46 part 1 item 12).
  *

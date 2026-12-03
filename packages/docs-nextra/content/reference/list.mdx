@@ -51,8 +51,8 @@ Any other `type`, such as `type="group"`, the tag of an input or a
 decided as though it weren't written. An item a written `type` doesn't take,
 such as a `<math>{:dn}` in a list with `type="text"`, is an error too.
 
-A list with a `type` and nothing in it is a list of that type, ready to be
-filled: `<list name="shapes" type="polygon"/>{:dn}` shows nothing, and
+A list with a `type` and nothing in it is a list of that type:
+`<list name="shapes" type="polygon"/>{:dn}` shows nothing, and
 `$shapes` beside a `<line>{:dn}` in another list is a mix of types, an error.
 
 A reference to an input in a list is an item of the type of the input's
@@ -145,7 +145,7 @@ picks one (`$l[2]`), `numItems` counts them, a list in it is flattened into its
 items, and a [`<sort>{:dn}`](sort.mdx) or [`<shuffle>{:dn}`](shuffle.mdx) of
 it sorts or shuffles its items. Commas or spaces may separate the items as
 written; any other text beside them is an error. It takes only the attributes
-every component has, and `asList`.
+every component has, `type` and `asList`.
 
 A list shows its items with commas between them, except content, which it
 shows one item after another. Every list takes `asList`, to choose otherwise:
