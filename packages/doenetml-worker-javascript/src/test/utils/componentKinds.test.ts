@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
 import { kindOfComponentType } from "../../utils/componentKinds";
+import { listTypeNamed } from "../../utils/listTypes";
 
 /**
  * Every author tag is of one kind (D46, `utils/componentKinds.ts`): a value,
@@ -417,5 +418,51 @@ describe("every author tag has a kind (D46) @group4", () => {
         expect(CONTENT.filter((tag) => !classes[tag].renderChildren)).eqls(
             CONTENT_NOT_RENDER_CHILDREN,
         );
+    });
+
+    it("a list's type names a value type, an object tag or content, by these kinds (D83)", () => {
+        const named = (tag: string) => listTypeNamed(tag, componentInfoObjects);
+        for (const type of ["math", "number", "text", "boolean"]) {
+            expect(named(type), type).eqls({ kind: "value", type });
+        }
+        expect(named("content")).eqls({ kind: "content" });
+        expect(named("integer")).eqls({ kind: "none", suggestion: "number" });
+        // every object but an input, which is a value written as a tag
+        const inputs = ["orbitalDiagramInput", "subsetOfRealsInput"];
+        for (const tag of Object.values(OBJECTS).flat()) {
+            expect(named(tag), tag).eqls(
+                inputs.includes(tag)
+                    ? { kind: "none" }
+                    : { kind: "object", tag },
+            );
+        }
+        for (const tag of CONTENT) {
+            expect(named(tag), tag).eqls({
+                kind: "none",
+                suggestion: "content",
+            });
+        }
+        for (const tag of [
+            ...Object.values(VALUES)
+                .flat()
+                .filter(
+                    (tag) =>
+                        ![
+                            "math",
+                            "number",
+                            "text",
+                            "boolean",
+                            "integer",
+                        ].includes(tag),
+                ),
+            ...VALUE_TYPE_DECIDED_AS_IT_RUNS,
+            ...COMPOSITES,
+            ...LISTS,
+            "_base",
+            "banana",
+            "Point",
+        ]) {
+            expect(named(tag), tag).eqls({ kind: "none" });
+        }
     });
 });

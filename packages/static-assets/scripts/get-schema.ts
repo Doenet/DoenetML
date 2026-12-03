@@ -20,6 +20,10 @@ import {
     createComponentInfoObjects,
     SchemaSubarrayDescription,
 } from "../../doenetml-worker-javascript/src/utils/componentInfoObjects";
+import {
+    LIST_VALUE_TYPES,
+    listTypeNamed,
+} from "../../doenetml-worker-javascript/src/utils/listTypes";
 import type { MathDefaultValue, ValidValueEntry } from "../src/schema";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -162,10 +166,39 @@ type AttributeObject = {
      * `AttributeDefinition.suggestedValues` in the worker for the contract.
      */
     suggestedValues?: ValidValueEntry[];
+    /** See `AttributeDefinition.namesListType` in the worker. */
+    namesListType?: boolean;
     valueForTrue?: unknown;
     valueForFalse?: unknown;
     description: string;
 };
+
+/**
+ * The values of an attribute naming a `<list>`'s type (D83,
+ * `listTypeNamed`): the value types, `content` and every author tag that
+ * names an object, and, for a tag naming none but meaning one, the type to
+ * write (`integer` → `number`, a content tag → `content`).
+ */
+function listTypeValues(
+    componentInfoObjects: Parameters<typeof listTypeNamed>[1],
+): {
+    values: string[];
+    valueSuggestions: Record<string, string>;
+} {
+    const values: string[] = [...LIST_VALUE_TYPES, "content"];
+    const valueSuggestions: Record<string, string> = {};
+    for (const tag of Object.keys(
+        componentInfoObjects.allComponentClasses,
+    ).sort()) {
+        const named = listTypeNamed(tag, componentInfoObjects);
+        if (named.kind === "object") {
+            values.push(tag);
+        } else if (named.kind === "none" && named.suggestion !== undefined) {
+            valueSuggestions[tag] = named.suggestion;
+        }
+    }
+    return { values, valueSuggestions };
+}
 
 /**
  * Reject a `{value, description}` list that bypassed the TypeScript contract.
@@ -461,6 +494,15 @@ type SchemaAttribute = {
      * doesn't contain.
      */
     suggestedValuesOnly?: boolean;
+    /**
+     * For an attribute naming a `<list>`'s type (`namesListType`, D83), the
+     * type to write for a value that names none but means one: `number` for
+     * `integer`, `content` for a content tag (`p`, `section`). Its `values`
+     * are then every type a list may be (the value types, `content` and
+     * every object tag), while `autocompleteValues` are the few offered
+     * (`suggestedValuesOnly`).
+     */
+    valueSuggestions?: Record<string, string>;
     /**
      * `true` when the attribute is list-valued (e.g. `createComponentOfType:
      * "textList"`) and declares `validValues`. In that case `validValues`
@@ -1084,6 +1126,16 @@ export function getSchema(
                 // read `autocompleteValues` and are unaffected.
                 attrSpec.autocompleteValues = attrDef.suggestedValues;
                 attrSpec.suggestedValuesOnly = true;
+                if (attrDef.namesListType) {
+                    // every type a `<list>` may be (D83), as the load reads
+                    // it: too many to offer, but the language server checks
+                    // a value against them, and suggests a type for a value
+                    // naming none but meaning one
+                    Object.assign(
+                        attrSpec,
+                        listTypeValues(componentInfoObjects as any),
+                    );
+                }
             } else if (
                 attrDef.createPrimitiveOfType === "boolean" ||
                 attrDef.createComponentOfType === "boolean"

@@ -549,6 +549,15 @@ export type AttributeDefinition<T> = {
      * Mutually exclusive with `validValues`; declaring both is a build error.
      */
     suggestedValues?: ValidValueEntry[];
+    /**
+     * Whether the attribute names the type of a `<list>` (D83): a value
+     * type, an object tag or `content` (`listTypeNamed` in
+     * `utils/listTypes.ts`), decided at load. The schema gives every one of
+     * them as its `values` (too many to offer: `suggestedValues` are
+     * offered), and, in `valueSuggestions`, the type to write for a value
+     * that names none but means one (`integer`, a content tag).
+     */
+    namesListType?: boolean;
     /** When the value of this attribute is changed, call the action `triggerActionOnChange`. */
     triggerActionOnChange?: string;
     /** One-sentence description of the attribute, surfaced in editor help and docs. */

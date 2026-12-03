@@ -687,14 +687,13 @@ describe("AutoCompleter", () => {
                     doenetSchema.elements,
                 ).getSchemaViolations()
             ).map((d) => [d.code, d.severity, d.message, d.range]);
-        const allowed =
-            '"math", "number", "text", "boolean", "point", "vector", "interval"';
+        const allowed = '"math", "number", "text", "boolean", "content"';
         // as the core's `doenet-e0099`, at the attribute, with its args
         expect(await violations(`<list type="banana">1 2</list>`)).toEqual([
             [
                 "doenet-e0099",
                 1,
-                `\`type="banana"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}. It is ignored, and the list's type is decided from what it holds.`,
+                `\`type="banana"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`. It is ignored, and the list's type is decided from what it holds.`,
                 {
                     start: { line: 0, character: 6 },
                     end: { line: 0, character: 19 },
@@ -705,7 +704,40 @@ describe("AutoCompleter", () => {
             `<list type="banana">1 2</list>`,
             doenetSchema.elements,
         ).getSchemaViolations();
-        expect(diagnostic.data).toEqual({ args: { type: "banana", allowed } });
+        expect(diagnostic.data).toEqual({
+            args: { type: "banana", allowed, suggestion: "none" },
+        });
+        // `integer` suggests `number`, a content tag `content` (D83)
+        expect(await violations(`<list type="integer">1</list>`)).toEqual([
+            [
+                "doenet-e0099",
+                1,
+                `\`type="integer"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`. Write \`type="number"\`: integers, numbers and maths are one type. It is ignored, and the list's type is decided from what it holds.`,
+                {
+                    start: { line: 0, character: 6 },
+                    end: { line: 0, character: 20 },
+                },
+            ],
+        ]);
+        for (const tag of ["p", "section", "P"]) {
+            const [[code, , message]] = await violations(
+                `<list type="${tag}"><p/></list>`,
+            );
+            expect(code).toEqual("doenet-e0099");
+            expect(message).toContain(
+                'Write `type="content"`: all content is one type.',
+            );
+        }
+        // a tag that is neither a value type, an object nor content, with no
+        // suggestion
+        for (const tag of ["group", "mathInput", "repeat", "sum", "textList"]) {
+            const found = await violations(`<list type="${tag}">1</list>`);
+            expect(
+                found.map(([code]) => code),
+                tag,
+            ).toEqual(["doenet-e0099"]);
+            expect(found[0][2], tag).not.toContain("Write `type=");
+        }
         // a name matched exactly: spaces around it, or an empty value, name
         // no type, as in the core
         for (const value of [" math ", "math ", " ", ""]) {
@@ -721,9 +753,15 @@ describe("AutoCompleter", () => {
             "number",
             "text",
             "boolean",
+            "content",
             "point",
             "vector",
             "interval",
+            "polygon",
+            "triangle",
+            "atom",
+            "line",
+            "Atom",
         ]) {
             expect(await violations(`<list type="${type}">1</list>`)).toEqual(
                 [],

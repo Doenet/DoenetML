@@ -70,7 +70,9 @@ export type SchemaAttribute = {
     autocompleteValues?: ValidValueEntry[];
     /**
      * `true` when `autocompleteValues` are suggestions rather than the
-     * permitted set. Always accompanied by an absent `values`. Author-facing
+     * permitted set. Accompanied by an absent `values`, except on an
+     * attribute naming a `<list>`'s type (D83), whose `values` are every type
+     * a list may be, too many to offer (`valueSuggestions`). Author-facing
      * surfaces read it to stay honest about the list: the help panel labels it
      * "Suggested values", and autocomplete keeps the free-text "wrap in
      * quotes" hint for a bare value the list doesn't contain instead of going
@@ -85,6 +87,12 @@ export type SchemaAttribute = {
      * phrases the constraint per-item.
      */
     isList?: boolean;
+    /**
+     * On an attribute naming a `<list>`'s type (D83): the type to write for a
+     * value that names none but means one (`integer` → `number`, a content
+     * tag such as `p` → `content`).
+     */
+    valueSuggestions?: Record<string, string>;
     defaultValue?: unknown;
 };
 

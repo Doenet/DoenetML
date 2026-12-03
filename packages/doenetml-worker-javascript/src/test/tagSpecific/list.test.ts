@@ -285,12 +285,13 @@ describe("list tag tests @group3", async () => {
     });
 
     // D76: an invalid attribute value is an error. The list still decides
-    // its type from what it holds.
+    // its type from what it holds. (An object tag, as `line`, is a type,
+    // D83: `listTypeNames.test.ts`.)
     it("a type in another case is applied with a warning, one naming no type is an error and ignored", async () => {
         const { component, textOf, diagnostics } = await load(`
     <list name="l1" type="Text">a b</list>
-    <p name="p2"><list name="l2" type="line">a b</list></p>
-    <p name="p3"><list name="l3" type="line"><point>(1,2)</point><point>(3,4)</point></list></p>
+    <p name="p2"><list name="l2" type="banana">a b</list></p>
+    <p name="p3"><list name="l3" type="banana"><point>(1,2)</point><point>(3,4)</point></list></p>
     `);
         expect((await component("l1")).componentType).eq("textList");
         expect((await component("l2")).componentType).eq("mathList");
@@ -303,7 +304,7 @@ describe("list tag tests @group3", async () => {
             "doenet-e0099",
         ]);
         expect(diagnostics.errors[0].message).eq(
-            '`type="line"` names no type of list: a `<list>`\'s `type` is one of "math", "number", "text", "boolean", "point", "vector", "interval". It is ignored, and the list\'s type is decided from what it holds.',
+            '`type="banana"` names no type of list: a `<list>`\'s `type` is one of "math", "number", "text", "boolean", "content", or the tag of an object, such as `point` or `atom`. It is ignored, and the list\'s type is decided from what it holds.',
         );
     });
 
