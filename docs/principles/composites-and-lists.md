@@ -368,7 +368,7 @@ of a repeat holding the group and the list.
 so a `<choiceInput>` of text choices beside a `<number>` is `e0076` at load (it sorted `10` before
 `9`).
 
-**Known violation** (#2581): a `<math>` whose own content doesn't parse (`<math>(((</math>`) is a blank with no diagnostic.
+**Known violation** (#2581): a `<math>` whose own content doesn't parse (`<math>(((</math>`) is a blank with no diagnostic. The same holds for written text read as math elsewhere, which D46 item 8 (amended) makes more common: `<indexOf target="x²">x² y</indexOf>` is `0` with no hint. Written text, so a warning (DIAG-2): it can't be read as math; write `x^2`, or `type="text"` to compare it as text.
 
 **Known violations** (#2569):
 - **fixed by #2599:** `<sort><p>b</p><p>a</p></sort>` showed nothing, silently; it is `e0080`;

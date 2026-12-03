@@ -3012,7 +3012,12 @@ and that `<list>` would be content, not a collection.
    and comes before `1`); when only one has, it comes first and they differ; when neither has,
    they compare by their text, as the author sees it (not math-expressions' sort key, which
    orders terms within an expression). Ties keep their written order. A tally's `categories`
-   keep the items' type.
+   keep the items' type. **A blank equals nothing** (VAL-5), by text included, so two blanks
+   never match (`<indexOf target="x²">x² y</indexOf>` is `0`: `x²` doesn't parse, so both are
+   blanks); `matchBlanks` stays an `<answer>`'s own exception. **A value holding a blank goes
+   after every other value**, in the order written, in `<sort>`, `<sortIndices>`,
+   `<argMin>`/`<argMax>`, `<searchSorted>` and a tally's categories (`<sort>a+＿ b</sort>` is
+   `b, a + ＿`); done by #2765.
 
 9. **A math is one entry; several values are a `<list>`** (revised November 2026, on review of
    #2708; it first said a math whose value is a list is always merged). `mergeMathLists` is
