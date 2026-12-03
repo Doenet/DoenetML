@@ -83,6 +83,9 @@ component! {
         createSubmitAllButton: by_planner { rendered, boolean },
         justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
         creditAchievedForCheckWork: by_planner { rendered },
+        // Shown neither drawn nor in its parent's text; planned as a
+        // display setting is (ADR 0071).
+        hide: display,
     }
     // How its heading reads: the renderer's, from its number and title;
     // the colors its heading bar shows its progress in (the steps of a

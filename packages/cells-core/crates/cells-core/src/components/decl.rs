@@ -269,6 +269,10 @@ pub enum AttrKind {
     /// component an action of the type acts on (ADR 0040). The compile
     /// records it on the element's plan and the build resolves it.
     Component,
+    /// Literal text, or one reference to a component, not a prop (a
+    /// `<ref>`'s `to="https://doenet.org"` or `to="$sec"`): the text, or
+    /// the reference.
+    Link,
     /// References to components, separated by spaces, whose `event`
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.

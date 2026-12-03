@@ -2603,3 +2603,26 @@ describe("a sort of a list of components given by reference (D46 part 2)", () =>
         expect(sorted).toEqual([copyFlat.data.id, copySteep.data.id]);
     });
 });
+
+describe("content and display (sweep 6)", () => {
+    it("takes a visibility report from any component and changes nothing", async () => {
+        const bridge = await load(
+            `<section name="s"><p name="p">Hi</p></section>`,
+        );
+        const root = bridge.flatDast();
+        // A section is drawn as a division.
+        for (const [tag, drawn] of [
+            ["section", "division"],
+            ["p", "p"],
+        ]) {
+            const [el] = byName(root, drawn);
+            const { payload } = bridge.dispatch({
+                component: tag,
+                actionName: "recordVisibilityChange",
+                componentIdx: el.data.id,
+                args: { isVisible: true },
+            });
+            expect(payload).toEqual({});
+        }
+    });
+});

@@ -1816,6 +1816,19 @@ const STATE: Record<string, Record<string, Reader>> = {
     // value, read off the cells of the one component it holds.
     repeat: repeatValueReaders,
     repeatForSequence: repeatValueReaders,
+    // A link (sweep 6): where it goes and what it shows, texts the core
+    // makes from `to` and its children or what it names.
+    ref: {
+        ...Object.fromEntries(
+            ["url", "linkText", "activityId", "activityUrlPostfix"].map(
+                (prop) => [
+                    prop,
+                    (_g: Get, x: Ctx) => x.cells.text(x.cell(prop)!),
+                ],
+            ),
+        ),
+        text: (_g, x) => x.cells.text(x.cell("linkText")!),
+    },
 };
 
 /** Whether `c` is hidden, as the current core's `hidden`: its own `hide`,
@@ -3526,6 +3539,10 @@ export async function createTestCoreCells({
                 request(e.kind === "request" ? e.pairs : pairs);
             };
             switch (actionName) {
+                // What a reader has on screen is recorded by the host, not
+                // the document: the bridge takes it and changes nothing.
+                case "recordVisibilityChange":
+                    return;
                 case "movePoint":
                     // A point its `draggable` forbids to drag stays, as the
                     // bridge's resolver keeps it (ADR 0070).
@@ -3982,6 +3999,14 @@ function withJavascriptOnlyGaps<T extends object>(
                 if (key in answered) return (answered as any)[key];
                 throw new CellsCoreGap(
                     `JavaScript core internals \`core.core.${key}\``,
+                );
+            },
+            // A test installing a hook in the current core's internals
+            // (`updateRenderersCallback`, which the cells core never
+            // calls) reads them as much as one getting them does.
+            set(_target, key) {
+                throw new CellsCoreGap(
+                    `JavaScript core internals \`core.core.${String(key)}\``,
                 );
             },
         },

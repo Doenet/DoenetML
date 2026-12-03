@@ -109,6 +109,14 @@ pub(crate) enum ListPiece {
     Element(RefId),
 }
 
+/// A `Link` attribute as parsed: literal text, or one reference to a
+/// component.
+#[derive(Debug, Clone)]
+pub(crate) enum LinkAttr {
+    Text(String),
+    Component(RefId),
+}
+
 /// A part of a [`ListPiece::Math`]: text, or a reference.
 #[derive(Debug, Clone)]
 pub(crate) enum PieceFrag {
@@ -284,6 +292,15 @@ impl Record {
     pub(crate) fn reference(&self, attr: Attr) -> Option<RefId> {
         match self.get(attr) {
             AttrValue::Ref(p) => Some(*p),
+            _ => None,
+        }
+    }
+
+    /// A `Link`: its text, or the component it names; none when absent.
+    pub(crate) fn link(&self, attr: Attr) -> Option<LinkAttr> {
+        match self.get(attr) {
+            AttrValue::Text(t) => Some(LinkAttr::Text(t.clone())),
+            AttrValue::Ref(p) => Some(LinkAttr::Component(*p)),
             _ => None,
         }
     }
@@ -667,8 +684,11 @@ impl Reader<'_> {
                 )));
             }
             ChildrenKind::Math => Content::Math(content.into()),
+            // The blank text between two pieces of content is kept, so a
+            // join of them keeps the space between (`$verb $animal`).
             ChildrenKind::Value => {
-                Content::Value(self.parse_value_children(ar, t, scope, content)?)
+                let spaced = self.with_inner_blanks(node, &content);
+                Content::Value(self.parse_value_children(ar, t, scope, spaced)?)
             }
             ChildrenKind::List => {
                 Content::List(self.parse_list_children(ar, t, scope, node, &content)?)
@@ -959,6 +979,25 @@ impl Reader<'_> {
         }))
     }
 
+    /// `content`, children of `node` in their order, with the blank text
+    /// children of `node` that sit between two of them.
+    fn with_inner_blanks(&self, node: NodeId, content: &[NodeId]) -> Vec<NodeId> {
+        let d = self.dast;
+        let kids = d.children(node);
+        let at = |n: &NodeId| kids.iter().position(|k| k == n);
+        let (Some(first), Some(last)) = (content.first().and_then(at), content.last().and_then(at))
+        else {
+            return content.to_vec();
+        };
+        kids[first..=last]
+            .iter()
+            .copied()
+            .filter(|&k| {
+                content.contains(&k) || (d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty())
+            })
+            .collect()
+    }
+
     /// Content nodes read as a value ([`ChildValue`]): a reference among
     /// them is planned here, where it was written.
     fn parse_value_children(
@@ -990,7 +1029,11 @@ impl Reader<'_> {
             // math, which refuses it, not as the value with it dropped
             // (COMP-1).
             _ if element.is_some() => ChildValue::Math,
-            (1, 0) => ChildValue::Reference(self.plan_ref(ar, t, scope, macro_node)?),
+            // Blank text beside one reference (kept between pieces of
+            // content) is no text of its own.
+            (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
+                ChildValue::Reference(self.plan_ref(ar, t, scope, macro_node)?)
+            }
             (0, 1..) => ChildValue::Text {
                 text: texts.iter().map(|&n| d.str(n)).collect(),
                 id: (texts.len() == 1).then(|| d.str_id(texts[0])),
@@ -1159,6 +1202,24 @@ impl Reader<'_> {
                 }
                 AttrValue::Ref(p)
             }
+            // Literal text, or one reference to a component.
+            AttrKind::Link => match self.single_macro(a) {
+                Some(m) => {
+                    let p = self.plan_ref(ar, t, scope, m)?;
+                    if ar.refs[p.index()].prop.is_some() {
+                        return Err(Error::Unsupported(format!(
+                            "{}=\"{}\" must name a component, not a prop of one",
+                            decl.name,
+                            self.attr_text(a).unwrap_or_default()
+                        )));
+                    }
+                    AttrValue::Ref(p)
+                }
+                None => match self.attr_text(a) {
+                    Some(text) => AttrValue::Text(text),
+                    None => AttrValue::Absent,
+                },
+            },
             // Only whether it is written: the compile records what it names
             // on the plan (`Planning::plan_links`).
             AttrKind::After(_) => AttrValue::Bool(true),

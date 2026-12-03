@@ -309,8 +309,10 @@ scored_container! {
 scored_container! {
     /// A block, inline container or list that may hold section-wide check
     /// work (ADR 0097): `<div>`, and with other tags `<span>`, `<ul>`,
-    /// `<ol>` and `<li>`.
-    block: "div"
+    /// `<ol>` and `<li>`. Its `hide` is planned as a `<p>`'s.
+    block: "div" {
+        hide: display,
+    }
 }
 
 /// `<p>`, in its line of a list item (ADR 0084).

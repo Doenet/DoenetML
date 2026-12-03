@@ -33,7 +33,8 @@ component! {
 pub const VALUE: usize = Props::AT.value;
 
 /// Literal text (or nothing) is a given value holding its string id; a
-/// lone reference aliases another text's value.
+/// lone reference aliases another text's value; text and references are
+/// joined in the tick. An element among the children is refused.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;
     let value = match children.value {
@@ -41,7 +42,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ChildValue::Blank => Wire::given_text(GivenId::Children(0), ctx.intern("")),
         ChildValue::Text { id: Some(id), .. } => Wire::given_text(GivenId::Children(0), id),
         ChildValue::Reference(p) => return Ok(of_reference(ctx, p)),
-        ChildValue::Text { id: None, .. } | ChildValue::Math => return Err(mixed()),
+        // Text and references: their concatenation (ADR 0053), as a text
+        // answer's content and a label's children are joined.
+        ChildValue::Text { id: None, .. } | ChildValue::Math => {
+            let mut wiring = ElemWiring::of(ComponentType::Text);
+            let value = ctx
+                .content_joined(&children, &mut wiring, text_of)?
+                .ok_or_else(mixed)?;
+            wiring.set_planned(Planned {
+                value: value.into(),
+            });
+            return Ok(wiring);
+        }
     };
     let mut wiring = ElemWiring::of(ComponentType::Text);
     wiring.set_planned(Planned { value });
@@ -74,6 +86,20 @@ fn of_reference(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Ele
     };
     wiring.set_planned(Planned { value });
     wiring
+}
+
+/// The text of reference `p` among other content: a static sequence's
+/// entries joined, a value its text ([`shown`]), a text itself.
+fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    if let Some(entries) = ctx.reference_entries(p) {
+        let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+        return super::joined(wiring, entries, kind == Some(ValueKind::Boolean));
+    }
+    match ctx.entry_kind(&ListEntry::Ref(p)) {
+        Some(kind) => shown(ctx, wiring, p, kind),
+        None => None,
+    }
+    .unwrap_or_else(|| Source::reference(p))
 }
 
 /// Reference `p`, read as `kind`, shown as a text through a hidden port of
@@ -121,5 +147,5 @@ pub(crate) fn shown(
 }
 
 fn mixed() -> Error {
-    Error::Unsupported("<text> whose content mixes text, references or elements".into())
+    Error::Unsupported("<text> whose content holds an element".into())
 }

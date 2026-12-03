@@ -35,6 +35,7 @@ pub(crate) mod image;
 pub(crate) mod layout;
 pub(crate) mod markup;
 pub(crate) mod media;
+pub(crate) mod reference;
 pub mod section;
 pub(crate) mod video;
 
@@ -210,12 +211,6 @@ containers! {
     /// `<title>`: the heading of the document or of the section it sits in.
     title: ["title"] {
         list_item: Title,
-    };
-
-    /// `<ref to="...">`: a link around its content. The renderer reads
-    /// `to`.
-    reference: ["ref"] {
-        presentation { to }
     };
 
     /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside

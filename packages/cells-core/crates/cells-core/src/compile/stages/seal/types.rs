@@ -233,6 +233,17 @@ impl<'s, 'a> Types<'s, 'a> {
             .unwrap_or_default()
     }
 
+    /// Whether element `e` of template `t` has a port `pi`: a prop of its
+    /// type or a hidden port of its plan.
+    fn has_port(&self, t: TemplateId, e: ElemId, pi: usize) -> bool {
+        let tpl = self.seal.view(t);
+        pi < tpl
+            .plan(e)
+            .props
+            .len()
+            .max(tpl.row(e).component_type.prop_defs().len())
+    }
+
     /// Raise template slot `slot` of `t` to `ty` if that is above it;
     /// whether it rose.
     fn raise(&mut self, t: TemplateId, slot: TemplateSlot, ty: PortType) -> bool {
@@ -461,8 +472,14 @@ impl<'s, 'a> Types<'s, 'a> {
                     Walk::Scope(templates) => self.single_components(&templates),
                     Walk::Points | Walk::Missing => Vec::new(),
                 };
+                // An element with no port `k` (an error box, which has no
+                // props) adds nothing; the build reports what it names.
                 cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
-                    ty.join(self.port(ct, ce, k as usize))
+                    if self.has_port(ct, ce, k as usize) {
+                        ty.join(self.port(ct, ce, k as usize))
+                    } else {
+                        ty
+                    }
                 })
             }
         })

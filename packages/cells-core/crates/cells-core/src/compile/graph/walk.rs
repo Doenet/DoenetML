@@ -509,6 +509,13 @@ impl<'c> Stamp<'c> {
             },
         };
         let ty = self.component_type(c);
+        // An error box (an element boxed on a later compile) has no props:
+        // what reads one reads the missing value, and what fails about it
+        // is reported where it was boxed and by the checks of what names
+        // it (an extend of it).
+        if ty.plays(Role::Refused) {
+            return none(label);
+        }
         let sel = match prop {
             Some(p) => Some(p.sel),
             None => {
