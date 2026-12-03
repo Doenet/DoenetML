@@ -21,47 +21,60 @@ const matrix = JSON.parse(
 const RARE = 2;
 
 /**
- * Groups that run every golden document or generated documents rather than
- * one feature. They reach most of the core whatever it is for, so they say
- * nothing about what needs a line and are not counted as reaching it. A
- * group belongs here when it is a sweep by construction, not because it is
- * broad.
+ * A test that reaches more than this many times the median test's lines is
+ * a sweep: it runs every golden document, or generated ones, rather than
+ * one feature. It reaches most of the core whatever it is for, so it says
+ * nothing about what needs a line and is not counted as reaching it. The
+ * report lists the tests this takes out.
  */
-const SWEEPS = new Set([
-    "tests/every_count",
-    "tests/live",
-    "tests/safe_edits",
-    "tests/constants",
-    "tests/golden",
-    "tests/round_trip",
-    "tests/template_graph",
-    "tests/wire",
-    "tests/outputs",
-    "tests/writable",
-]);
+const SWEEP = 2;
 
-/** Source that is itself a test, not the core. */
+const reached = (t) => {
+    let n = 0;
+    for (const r of Object.values(t.hits))
+        for (let i = 1; i < r.length; i += 2) n += r[i];
+    return n;
+};
+const sizes = matrix.tests.map(reached).sort((a, b) => a - b);
+const median = sizes[sizes.length >> 1];
+const sweeps = matrix.tests.filter(
+    (t) => t.kind !== "unit" && reached(t) > SWEEP * median,
+);
+const isSweep = new Set(sweeps.map((t) => t.id));
+
+/**
+ * Source that is itself a test, not the core: specs, test files, and every
+ * module whose `mod` line is under `#[cfg(test)]` or
+ * `#[cfg(feature = "testing")]`.
+ */
+const testModules = [];
+for (const file of fs.readdirSync(srcDir, { recursive: true })) {
+    if (!file.endsWith(".rs")) continue;
+    const text = fs.readFileSync(path.join(srcDir, file), "utf8");
+    const dir = /(^|\/)(mod|lib)\.rs$/.test(file)
+        ? path.dirname(file)
+        : file.slice(0, -".rs".length);
+    const gated =
+        /#\[cfg\((?:test|feature = "testing")\)\]\n(?:#\[[^\n]*\]\n)*(?:pub(?:\([a-z]+\))? )?mod (\w+);/g;
+    for (const m of text.matchAll(gated))
+        testModules.push(path.join(dir, m[1]).replace(/^\.\//, ""));
+}
 const isTestFile = (file) =>
     /\.(spec|test)\.rs$/.test(file) ||
-    file.startsWith("testing/") ||
-    file.endsWith("test_only.rs");
+    testModules.some((m) => file === `${m}.rs` || file.startsWith(`${m}/`));
 
 // ---- The groups ------------------------------------------------------
 
 const groups = new Map();
 for (const t of matrix.tests) {
+    if (isSweep.has(t.id)) continue;
     let g = groups.get(t.group);
     if (!g) {
         g = {
             name: t.group,
             // A unit test of a module is that module testing itself: it
             // shows the code works, not that anything needs it.
-            role:
-                t.kind === "unit"
-                    ? "unit"
-                    : SWEEPS.has(t.group)
-                      ? "sweep"
-                      : "goal",
+            role: t.kind === "unit" ? "unit" : "goal",
             tests: 0,
             index: groups.size,
         };
@@ -105,22 +118,27 @@ for (const [file, info] of Object.entries(matrix.files)) {
     for (const n of info.functions) {
         if (inTest.has(n)) continue;
         const m = (text[n - 1] ?? "").match(/\bfn (\w+)/);
-        if (m) fns.push({ line: n, name: m[1] });
+        if (m)
+            fns.push({
+                line: n,
+                name: m[1],
+                constant: /\bconst fn\b/.test(text[n - 1]),
+            });
     }
     files.set(file, { lines, fns });
 }
 
 for (const t of matrix.tests) {
-    const g = groups.get(t.group);
+    const g = isSweep.has(t.id) ? null : groups.get(t.group);
     for (const [file, hit] of Object.entries(t.hits)) {
         const f = files.get(file);
         if (!f) continue;
         for (const n of expand(hit)) {
             const line = f.lines.get(n);
             if (!line) continue;
-            if (g.role === "goal") line.goals.add(g.index);
-            else if (g.role === "unit") line.unit = true;
-            else line.sweep = true;
+            if (!g) line.sweep = true;
+            else if (g.role === "goal") line.goals.add(g.index);
+            else line.unit = true;
         }
     }
 }
@@ -175,6 +193,9 @@ const bump = (map, key, cls) => {
 for (const [file, f] of files) {
     for (const [n, line] of f.lines) {
         const cls = classOf(line);
+        // A `const fn` no test reaches ran when the crate was compiled,
+        // where coverage does not see it.
+        if (cls === "none" && fnOf(f, n)?.constant) continue;
         all++;
         total[cls]++;
         bump(byModule, moduleOf(file), cls);
@@ -247,13 +268,22 @@ groups by what they test:
   integration tests (\`tests/repeat\`): ${goals.length} groups;
 - a **unit** group is a module's own unit tests. It shows the code works,
   not that anything needs it, so it is not counted as reaching a line;
-- a **sweep** runs every golden document or generated ones
-  (${[...SWEEPS].map((s) => `\`${s}\``).join(", ")}). It reaches most of
-  the core whatever it is for, and is not counted either.
+- a **sweep** is a test that reaches more than ${SWEEP} times the median
+  test's ${median} lines: it runs every golden document, or generated
+  ones, rather than one feature. It reaches most of the core whatever it
+  is for, and is not counted either. The ${sweeps.length} sweeps are listed at the end.
 
 A line is **rare** when at most ${RARE} goals reach it. Test code
-(\`*.spec.rs\`, \`*.test.rs\`, \`testing/\`, \`#[cfg(test)]\` modules) is left
+(\`*.spec.rs\`, \`*.test.rs\`, and modules under \`#[cfg(test)]\` or the
+\`testing\` feature) is left
 out. ${matrix.tests.length} tests in ${groupList.length} groups${failed.length ? `; ${failed.length} failed and may reach less than they should (${failed.map((t) => `\`${t.id}\``).join(", ")})` : ""}.
+
+A \`const fn\` no test reaches is left out too: it ran when the crate was
+compiled, where coverage does not see it.
+
+Only this workspace's Rust tests are run. Code reached only through the
+wasm bridge or the JavaScript worker's parity suite shows as reached by
+no test.
 
 What this shows is reach, not need. A line many goals reach may be needed
 by one of them; a line no goal reaches may be untested rather than
@@ -367,6 +397,14 @@ ${table(
         .sort((a, b) => b.none + b.unit - (a.none + a.unit))
         .slice(0, 50)
         .map((t) => [`\`${t.file}:${t.line}\` \`${t.name}\``, t.none, t.unit]),
+)}
+`);
+
+out.push(`## The sweeps
+
+${table(
+    ["test", "lines reached"],
+    sweeps.map((t) => [`\`${t.id}\``, reached(t)]).sort((a, b) => b[1] - a[1]),
 )}
 `);
 
