@@ -173,15 +173,18 @@ impl SourceReader<'_> {
         let written_text = el.node != NodeId::NONE
             && d.children(el.node).iter().any(|&n| match d.kind(n) {
                 NodeKind::Text => !d.str(n).trim().is_empty(),
-                NodeKind::Macro => true,
+                // A reference is a child of it only where outlining made
+                // it one (`add_ordered_refs`), its referent a component; a
+                // value sort's references are pieces, no children.
                 _ => false,
             });
         let kids = self.elem_children(t, e);
-        let all = !kids.is_empty()
+        let all = !el.children.is_empty()
             && kids.iter().all(|&k| {
                 let ty = self.outlined(t).elems[k.index()].component_type;
                 ty.response().is_none()
                     && ty.list_entry().is_none()
+                    && crate::components::PropType::Is(ty).value_kind().is_none()
                     && ty.resolve_prop("displacement").is_none()
                     && ty
                         .typing()
@@ -197,6 +200,32 @@ impl SourceReader<'_> {
             Child::Elem(x) => Some(self.outlined(t).elems[x.index()].component_type),
             _ => None,
         })
+    }
+
+    /// [`item_type`](Self::item_type), its first item read through a
+    /// reference where it is one (a copy a `<sort>` of components holds):
+    /// what it names, or that list of components' first item.
+    pub(in crate::compile) fn item_type_through(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        match self.list_items(t, e).first()? {
+            Child::Elem(x) => Some(self.outlined(t).elems[x.index()].component_type),
+            Child::Macro(id) => {
+                let node = self.outlined(t).ref_children[id.index()].node;
+                let p = self.plan_ref_naming(ar, t, e, node).ok()?;
+                let (rt, x) = self.static_target(ar, t, p)?;
+                let ty = self.outlined(rt).elems[x.index()].component_type;
+                if ty.plays(Role::ItemList) {
+                    self.item_type_through(ar, rt, x)
+                } else {
+                    Some(ty)
+                }
+            }
+            Child::Text(_) => None,
+        }
     }
 
     /// The text and `$ref` nodes of an element, blanks left out.

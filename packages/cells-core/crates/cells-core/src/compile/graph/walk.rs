@@ -200,7 +200,23 @@ impl<'c> Stamp<'c> {
                         (items.into_iter().map(At::Comp).collect(), follows)
                     }
                     Step::Item(Collection::ListPoints | Collection::Items, ip) => {
-                        let points: Vec<At> = self.children(c).into_iter().map(At::Comp).collect();
+                        // A list of components' items: a copied list of
+                        // components among its children its items (COLL-4).
+                        let mut kids = Vec::new();
+                        let mut todo = self.children(c);
+                        todo.reverse();
+                        while let Some(k) = todo.pop() {
+                            if matches!(step, Step::Item(Collection::Items, _))
+                                && self.component_type(k).plays(Role::ItemList)
+                            {
+                                let mut more = self.children(k);
+                                more.reverse();
+                                todo.extend(more);
+                            } else {
+                                kids.push(k);
+                            }
+                        }
+                        let points: Vec<At> = kids.into_iter().map(At::Comp).collect();
                         self.needs_index(Count::Fixed(points.len() as u32), ip, t);
                         (points, false)
                     }

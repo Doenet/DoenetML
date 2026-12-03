@@ -169,11 +169,20 @@ fn component_operands(
     children: &[ListPiece],
 ) -> Result<Option<Vec<RefId>>> {
     use crate::components::types::TypeKind;
-    let mut refs = Vec::with_capacity(children.len());
+    let mut written = Vec::with_capacity(children.len());
     for piece in children {
-        let ListPiece::Element(p) = piece else {
-            return Ok(None);
-        };
+        match piece {
+            ListPiece::Element(p) => written.push(*p),
+            // A list of components given by reference: its items (COLL-4).
+            ListPiece::Reference(p) => match ctx.item_refs(*p) {
+                Some(items) => written.extend(items),
+                None => written.push(*p),
+            },
+            _ => return Ok(None),
+        }
+    }
+    let mut refs = Vec::with_capacity(written.len());
+    for p in written.iter() {
         let ty = ctx.reference_type(*p)?;
         let component = ty.is_some_and(|ty| {
             ty.response().is_none()
@@ -237,7 +246,7 @@ fn wire_components(
     // no request changes; its rows are the components themselves, which
     // it draws in that order.
     wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
-    ctx.component_rows(refs);
+    ctx.component_rows();
     wiring.set_sequence(
         "componentOrder",
         order.iter().map(|&o| Wire::own(o)).collect(),

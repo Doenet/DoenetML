@@ -153,6 +153,66 @@ impl Outlining<'_> {
         }
     }
 
+    /// Each `<sort>` or `<shuffle>` of components given by reference
+    /// (`<shuffle>$l</shuffle>` of a list of components, `<sort
+    /// sortByProp="x">$a $b</sort>`, D46 part 2) with its `$ref` children,
+    /// in the order written, so it holds copies of what they name, which it
+    /// shows in its order. Run once the lists are settled.
+    pub(super) fn add_ordered_refs(&mut self) {
+        let d = self.dast;
+        let mut found = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.node == NodeId::NONE
+                    || d.kind(el.node) != NodeKind::Element
+                    || el.component_type.resolve_prop("componentOrder").is_none()
+                {
+                    continue;
+                }
+                let kids = d.children(el.node);
+                let only = kids.iter().all(|&n| match d.kind(n) {
+                    NodeKind::Text => d.str(n).trim().is_empty(),
+                    NodeKind::Macro | NodeKind::Element => true,
+                    _ => true,
+                });
+                let macros: Vec<NodeId> = kids
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Macro)
+                    .collect();
+                if only && !macros.is_empty() {
+                    found.push((TemplateId::from_index(ti), ElemId::from_index(ei), macros));
+                }
+            }
+        }
+        for (t, e, macros) in found {
+            let all_components = self
+                .rd()
+                .elem_children(t, e)
+                .into_iter()
+                .all(|k| is_component(self.outlined(t).elems[k.index()].component_type))
+                && macros.iter().all(|&m| {
+                    let scope = e;
+                    let rd = Reader::new(self.dast, &self.settled);
+                    let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                        return false;
+                    };
+                    if self.ar.refs[p.index()].prop.is_some() {
+                        return false;
+                    }
+                    match self.rd().static_target(&self.ar, t, p) {
+                        Some((rt, x)) => {
+                            is_component(self.outlined(rt).elems[x.index()].component_type)
+                        }
+                        None => false,
+                    }
+                });
+            if all_components {
+                self.add_item_refs(t, e);
+            }
+        }
+    }
+
     /// List of components `e` of template `t` with its `$ref` children
     /// among its element children, in the order written (D46 part 2):
     /// outlining a list reads only its element children, the rest being
@@ -282,4 +342,20 @@ impl Outlining<'_> {
             .filter_map(|m| rd.plan_ref_naming(&mut self.ar, t, scope, m).ok())
             .collect()
     }
+}
+
+/// Whether a component of type `ty` is one a list of components, or a
+/// `<sort>` or `<shuffle>` of them, holds as itself (D46 part 2): an
+/// object or content with no value of its own, or such a list.
+fn is_component(ty: ComponentType) -> bool {
+    use crate::components::types::TypeKind;
+    ty.plays(Role::ItemList)
+        || (ty.response().is_none()
+            && ty.list_entry().is_none()
+            // No value a sort compares (a point's coordinates).
+            && PropType::Is(ty).value_kind().is_none()
+            && ty.resolve_prop("displacement").is_none()
+            && ty
+                .typing()
+                .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content)))
 }

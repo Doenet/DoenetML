@@ -569,11 +569,23 @@ export class CellsBridge {
         ) {
             return children;
         }
+        // A copied list of components among them is its items (COLL-4):
+        // in this mode no other `group` is an operand.
+        const flat = (kids: typeof children): typeof children =>
+            kids.flatMap((ch) =>
+                "component" in ch &&
+                this.table.componentType(ch.component) === "group"
+                    ? flat([...this.table.children(ch.component)])
+                    : "component" in ch
+                      ? [ch]
+                      : [],
+            );
+        const items = flat(children);
         const cells = this.table.listCells(k);
-        const n = children.length;
+        const n = items.length;
         const order = cells.slice(cells.length - n).map((c) => reads.cell(c));
         const shown = order
-            .map((at) => children[at - 1])
+            .map((at) => items[at - 1])
             .filter((c) => c !== undefined);
         return shown.length === n ? shown : children;
     }

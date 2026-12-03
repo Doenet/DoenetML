@@ -178,6 +178,10 @@ pub(crate) struct ElemPlan {
     /// child of the type an entry's row is that contributes that one
     /// entry. Every other entry's row is made when built.
     pub(crate) entry_elems: Vec<(u32, ElemId)>,
+    /// Its children are its rows as they stand, none made: a `<sort>` or
+    /// `<shuffle>` of components, which are its children, written or
+    /// copied (D46 part 2).
+    pub(crate) keeps_children: bool,
 }
 
 impl ElemPlan {
@@ -198,6 +202,7 @@ impl ElemPlan {
         extend: None,
         links: Vec::new(),
         entry_elems: Vec::new(),
+        keeps_children: false,
     };
 
     /// How many of the element's ports are public, for an element of
