@@ -279,6 +279,22 @@ describe("A drag that writes one value twice @group3", async () => {
             x: 3,
         },
         {
+            // the tail is the first point: its write wins over the head's,
+            // which would leave `x` at 2 (#2750 item 1)
+            name: "a vector given by its tail and head, translated",
+            component: `<vector name="c" tail="($x, $x+1)" head="(2$x, 7)"/>`,
+            actionName: "moveVector",
+            args: { tailcoords: [3, 10], headcoords: [4, 15] },
+            x: 3,
+        },
+        {
+            name: "a line segment whose endpoints both read the value, translated",
+            component: `<lineSegment name="c" endpoints="($x, $x+1) (2$x, 7)"/>`,
+            actionName: "moveLineSegment",
+            args: { point1coords: [3, 10], point2coords: [4, 15] },
+            x: 3,
+        },
+        {
             name: "a vector's content",
             component: `<vector name="c">($x, $x+1)</vector>`,
             actionName: "moveVector",

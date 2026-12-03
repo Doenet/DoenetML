@@ -3460,6 +3460,12 @@ export default class Vector extends GraphicalComponent {
             }
         }
 
+        // A whole vector given by its tail and head, dragged, writes both.
+        // The tail is its first point, so its write lands last and wins
+        // when the two reach one value (D65 decision 2), as a line
+        // segment's first endpoint's does.
+        updateInstructions = inTailWinsOrder(updateInstructions);
+
         // Note: we set skipRendererUpdate to true
         // so that we can make further adjustments before the renderers are updated
         if (transient) {
@@ -3556,7 +3562,7 @@ export default class Vector extends GraphicalComponent {
                 ];
 
                 return await this.coreFunctions.performUpdate({
-                    updateInstructions: newInstructions,
+                    updateInstructions: inTailWinsOrder(newInstructions),
                     transient,
                     skippable,
                     actionId,
@@ -3612,4 +3618,27 @@ export default class Vector extends GraphicalComponent {
             });
         }
     }
+}
+
+/**
+ * `updateInstructions` with a write to the `tail` that comes before one to
+ * the `head` moved after it, so that the tail's lands last and wins when
+ * the two reach one value (D65 decision 2). A drag of a vector given by its
+ * tail and head writes both; other writes (its `displacement`) keep their
+ * order.
+ */
+function inTailWinsOrder(updateInstructions) {
+    const tailInd = updateInstructions.findIndex(
+        (instruction) => instruction.stateVariable === "tail",
+    );
+    const headInd = updateInstructions.findIndex(
+        (instruction) => instruction.stateVariable === "head",
+    );
+    if (tailInd === -1 || headInd === -1 || tailInd > headInd) {
+        return updateInstructions;
+    }
+    const reordered = [...updateInstructions];
+    reordered[tailInd] = updateInstructions[headInd];
+    reordered[headInd] = updateInstructions[tailInd];
+    return reordered;
 }
