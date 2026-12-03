@@ -12,6 +12,7 @@ import {
     numCoordinatesOf,
 } from "../../utils/math";
 import { parseMathText } from "../MathList";
+import { arrayKeysInFirstWriteOrder } from "../../utils/firstWriteOrder";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -579,9 +580,15 @@ export default class GraphicalValueList extends AuthoredValueList {
                 }
                 const instructions = [];
                 const written = {};
-                for (const [arrayKey, value] of Object.entries(
+                // the first coordinate of the first entry lands last, and
+                // wins when two reach one value (D65 decision 2)
+                for (const arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues[coordinatesArrayName],
                 )) {
+                    const value =
+                        desiredStateVariableValues[coordinatesArrayName][
+                            arrayKey
+                        ];
                     const dependencyValues = dependencyValuesByKey[arrayKey];
                     if (!dependencyValues) {
                         continue;
@@ -608,7 +615,8 @@ export default class GraphicalValueList extends AuthoredValueList {
                         convertValueToMathExpression(value);
                     written[entryInd] = arrayKey;
                 }
-                for (const [entryInd, arrayKey] of Object.entries(written)) {
+                for (const entryInd of arrayKeysInFirstWriteOrder(written)) {
+                    const arrayKey = written[entryInd];
                     instructions.push({
                         setDependency: dependencyNamesByKey[arrayKey].entry,
                         desiredValue: vectorOf(

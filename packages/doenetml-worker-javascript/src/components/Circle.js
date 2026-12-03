@@ -11,6 +11,7 @@ import me from "math-expressions";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Circle extends Curve {
     constructor(args) {
@@ -428,7 +429,11 @@ export default class Circle extends Curve {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.throughPoints) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.throughPoints,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);

@@ -12,6 +12,7 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
 import { evaluateToNumber } from "../utils/math";
 import Polygon from "./Polygon";
 import me from "math-expressions";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Rectangle extends Polygon {
     constructor(args) {
@@ -250,7 +251,11 @@ export default class Rectangle extends Polygon {
             }) {
                 let instructions = [];
 
-                for (let arrayKey in desiredStateVariableValues.specifiedCenter) {
+                // the first coordinate lands last, and wins when two reach
+                // one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.specifiedCenter,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].centerAttr &&
                         dependencyValuesByKey[arrayKey].centerAttr !== null
@@ -498,7 +503,11 @@ export default class Rectangle extends Polygon {
                 let instructions = [];
 
                 let center = await stateValues.center;
-                for (let arrayKey in desiredStateVariableValues.center) {
+                // the first coordinate lands last, and wins when two reach
+                // one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.center,
+                )) {
                     let dim = Number(arrayKey);
 
                     let v0 = dependencyValuesByKey[arrayKey].vertex0;
@@ -1313,18 +1322,20 @@ export default class Rectangle extends Polygon {
                         await pushSizes(keyX, keyY);
 
                         // Rule 2: the center lands after the sizes.
-                        if (keyX !== undefined) {
-                            instructions.push({
-                                setDependency:
-                                    dependencyNamesByKey[keyX].specifiedCenter,
-                                desiredValue: centerComponent(0),
-                            });
-                        }
+                        // y before x, so the first coordinate lands last,
+                        // and wins when two reach one value (D65 decision 2)
                         if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[keyY].specifiedCenter,
                                 desiredValue: centerComponent(1),
+                            });
+                        }
+                        if (keyX !== undefined) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[keyX].specifiedCenter,
+                                desiredValue: centerComponent(0),
                             });
                         }
                     } else {
@@ -1336,13 +1347,8 @@ export default class Rectangle extends Polygon {
                         // key in this branch carries the `essentialVertex`
                         // dependency for its dimension, so the anchor can be
                         // pinned off whichever key touched the dimension.
-                        if (keyX !== undefined) {
-                            instructions.push({
-                                setDependency:
-                                    dependencyNamesByKey[keyX].essentialVertex,
-                                desiredValue: workspace.v0[0].simplify(),
-                            });
-                        }
+                        // y before x, so the first coordinate lands last,
+                        // and wins when two reach one value (D65 decision 2)
                         if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
@@ -1350,19 +1356,28 @@ export default class Rectangle extends Polygon {
                                 desiredValue: workspace.v0[1].simplify(),
                             });
                         }
+                        if (keyX !== undefined) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[keyX].essentialVertex,
+                                desiredValue: workspace.v0[0].simplify(),
+                            });
+                        }
                     }
                 } else if (globalDependencyValues.numVerticesSpecified === 1) {
                     if (globalDependencyValues.haveSpecifiedCenter) {
                         // 1 vertex, center
+                        //
+                        // The center's writes, y before x, then the vertex's:
+                        // the vertex's first coordinate lands last, and wins
+                        // when two reach one value (D65 decision 2).
 
-                        if (keyV0X !== undefined) {
-                            let vert = workspace.v0[0].simplify();
-
+                        if (keyV2Y !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV0X].verticesAttr,
-                                desiredValue: vert,
-                                variableIndex: 0,
+                                    dependencyNamesByKey[keyV2Y]
+                                        .specifiedCenter,
+                                desiredValue: centerComponent(1),
                             });
                         }
                         if (keyV2X !== undefined) {
@@ -1373,23 +1388,20 @@ export default class Rectangle extends Polygon {
                                 desiredValue: centerComponent(0),
                             });
                         }
-
                         if (keyV0Y !== undefined) {
-                            let vert = workspace.v0[1].simplify();
-
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[keyV0Y].verticesAttr,
-                                desiredValue: vert,
+                                desiredValue: workspace.v0[1].simplify(),
                                 variableIndex: 0,
                             });
                         }
-                        if (keyV2Y !== undefined) {
+                        if (keyV0X !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV2Y]
-                                        .specifiedCenter,
-                                desiredValue: centerComponent(1),
+                                    dependencyNamesByKey[keyV0X].verticesAttr,
+                                desiredValue: workspace.v0[0].simplify(),
+                                variableIndex: 0,
                             });
                         }
                     } else {
@@ -1405,14 +1417,8 @@ export default class Rectangle extends Polygon {
                         // key in this branch carries the `verticesAttr`
                         // dependency for its dimension, so the anchor can be
                         // pinned off whichever key touched the dimension.
-                        if (keyX !== undefined) {
-                            instructions.push({
-                                setDependency:
-                                    dependencyNamesByKey[keyX].verticesAttr,
-                                desiredValue: workspace.v0[0].simplify(),
-                                variableIndex: 0,
-                            });
-                        }
+                        // y before x, so the first coordinate lands last,
+                        // and wins when two reach one value (D65 decision 2)
                         if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
@@ -1421,15 +1427,27 @@ export default class Rectangle extends Polygon {
                                 variableIndex: 0,
                             });
                         }
+                        if (keyX !== undefined) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[keyX].verticesAttr,
+                                desiredValue: workspace.v0[0].simplify(),
+                                variableIndex: 0,
+                            });
+                        }
                     }
                 } else {
                     // 2 vertices
+                    //
+                    // The far vertex's writes, y before x, then the first
+                    // vertex's: its first coordinate lands last, and wins
+                    // when two reach one value (D65 decision 2).
 
-                    if (keyV0X !== undefined) {
+                    if (keyV2Y !== undefined) {
                         instructions.push({
                             setDependency:
-                                dependencyNamesByKey[keyV0X].verticesAttr,
-                            desiredValue: workspace.v0[0],
+                                dependencyNamesByKey[keyV2Y].verticesAttr,
+                            desiredValue: workspace.v2[1],
                             variableIndex: 0,
                         });
                     }
@@ -1441,7 +1459,6 @@ export default class Rectangle extends Polygon {
                             variableIndex: 0,
                         });
                     }
-
                     if (keyV0Y !== undefined) {
                         instructions.push({
                             setDependency:
@@ -1450,11 +1467,11 @@ export default class Rectangle extends Polygon {
                             variableIndex: 0,
                         });
                     }
-                    if (keyV2Y !== undefined) {
+                    if (keyV0X !== undefined) {
                         instructions.push({
                             setDependency:
-                                dependencyNamesByKey[keyV2Y].verticesAttr,
-                            desiredValue: workspace.v2[1],
+                                dependencyNamesByKey[keyV0X].verticesAttr,
+                            desiredValue: workspace.v0[0],
                             variableIndex: 0,
                         });
                     }

@@ -44,6 +44,7 @@ import {
     listEntrySourceDependencies,
     listEntrySourceValue,
 } from "../utils/listEntrySource";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Vector extends GraphicalComponent {
     constructor(args) {
@@ -2017,7 +2018,11 @@ export default class Vector extends GraphicalComponent {
                         "componentAttrs"
                 ) {
                     desiredDisplacement = {};
-                    for (let arrayKey in desiredGiven) {
+                    // the first coordinate lands last, and wins when two
+                    // reach one value (D65 decision 2)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredGiven,
+                    )) {
                         let desiredValue = desiredGiven[arrayKey];
                         if (dependencyValuesByKey[arrayKey]?.componentAttr) {
                             instructions.push({
@@ -2125,7 +2130,12 @@ export default class Vector extends GraphicalComponent {
                     }
                 }
 
-                for (let arrayKey in desiredDisplacement) {
+                // the first coordinate lands last, and wins when two reach
+                // one value (`<vector>($x, $x+1)</vector>`, D65 decision 2),
+                // as a point's do
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredDisplacement,
+                )) {
                     let varEnding = Number(arrayKey) + 1;
                     let pastSource =
                         (globalDependencyValues.sourceOfDisplacement ===
@@ -2400,7 +2410,11 @@ export default class Vector extends GraphicalComponent {
 
                 let updateHeadShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.head) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.head,
+                )) {
                     if (globalDependencyValues.basedOnHead) {
                         if (
                             dependencyValuesByKey[arrayKey].headAttr &&
@@ -2637,7 +2651,11 @@ export default class Vector extends GraphicalComponent {
 
                 let updateTailShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.tail) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.tail,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].tailAttr &&
                         dependencyValuesByKey[arrayKey].tailAttr !== null

@@ -12,6 +12,10 @@ import {
     functionEvaluator,
     invertRepeatTemplate,
 } from "../../utils/repeatTemplate";
+import {
+    arrayKeysInFirstWriteOrder,
+    inFirstWriteOrder,
+} from "../../utils/firstWriteOrder";
 
 /**
  * What a repeat made a list (`RepeatValueList`, `RepeatPointList`) shares,
@@ -551,7 +555,10 @@ export function repeatTemplateEntriesDefinition({
             }
             const writability = await readWritability(stateValues);
             const instructions = [];
-            for (const arrayKey in desiredStateVariableValues[arrayName]) {
+            // the first entry's writes, and the first of each, land last
+            for (const arrayKey of arrayKeysInFirstWriteOrder(
+                desiredStateVariableValues[arrayName],
+            )) {
                 const dependencyValues = dependencyValuesByKey[arrayKey];
                 if (!dependencyValues) {
                     continue;
@@ -579,7 +586,9 @@ export function repeatTemplateEntriesDefinition({
                         },
                     });
                 }
-                for (const { code, desiredValue } of inverse.writes) {
+                for (const { code, desiredValue } of inFirstWriteOrder(
+                    inverse.writes,
+                )) {
                     if (code.entry !== undefined) {
                         instructions.push({
                             setDependency:
