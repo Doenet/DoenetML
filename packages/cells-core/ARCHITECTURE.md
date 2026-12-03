@@ -455,6 +455,14 @@ rustdoc (`npm run doc`, the `_guide` module), each a file under
   both in its ADR: a pass that makes a tick cheaper is paid for at every
   load, and the load is where it shows. `docs/load-cost.md` has the load's
   history and where its time goes.
+- `npm run coverage` runs every test in a process of its own under
+  coverage instrumentation (it needs `rustup component add
+  llvm-tools-preview`, and takes about five minutes) and rewrites
+  `docs/rare-code.md`: which lines of the core few tests reach, by module,
+  file, function and the test group that reaches them. It is a map of
+  where machinery serves few purposes, not a gate; rerun it when the
+  question comes up. `npm run coverage:report` rewrites the report from
+  the last run's table (`results/coverage/matrix.json.gz`).
 - `npm run doc` builds the contributor docs as CI does, with private
   items and warnings denied, so a broken intra-doc link fails;
   `npm run doc:public` builds the API alone, what `cells-wasm`, the

@@ -293,6 +293,7 @@
     <integer>2</integer> <intComma>2000</intComma> <pluralize>dog</pluralize>
     <list>1 2</list> <list>(1,2) (3,4)</list>
     <list><circle center="(6,1)" radius="1" /><circle center="(2,1)" radius="1" /></list>
+    <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
 </graph>
