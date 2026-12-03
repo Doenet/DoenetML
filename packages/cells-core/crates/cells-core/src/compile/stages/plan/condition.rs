@@ -10,7 +10,7 @@ use super::Planning;
 use crate::compile::*;
 
 /// How many references deep a comparison follows a math that holds one
-/// reference to find whether it is written `unordered` (ADR 0102).
+/// reference to find whether it is written `unordered` (ADR 0104).
 const UNORDERED_DEPTH: usize = 8;
 
 /// How `=` compares two expressions that are not both numeric: as written
@@ -406,7 +406,7 @@ impl<'a> Planning<'a> {
     }
 
     /// Whether element `e` of template `t` is a math written `unordered`,
-    /// or a `<math>` whose content is one bare reference to one (ADR 0102:
+    /// or a `<math>` whose content is one bare reference to one (ADR 0104:
     /// `<math name="m">$u</math>` is unordered as `u` is, as its `unordered`
     /// prop follows a sole child's), read from the source, at most
     /// [`UNORDERED_DEPTH`] references deep.

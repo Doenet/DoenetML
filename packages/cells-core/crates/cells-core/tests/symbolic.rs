@@ -280,7 +280,7 @@ fn a_lookahead_writes_no_cell_and_the_tick_after_it_agrees() {
 
 #[test]
 fn an_evaluate_simplifies_or_expands_its_value_as_written() {
-    // ADR 0102: a `<function simplify="none">`'s value, simplified or
+    // ADR 0104: a `<function simplify="none">`'s value, simplified or
     // expanded by its `<evaluate>`, as the current core's (a math).
     let doc = load_unpruned(
         r#"<function name="f" simplify="none">(x+1)^2 + 0 x</function>
@@ -296,7 +296,7 @@ fn an_evaluate_simplifies_or_expands_its_value_as_written() {
 
 #[test]
 fn a_math_may_read_numbers_in_scientific_notation() {
-    // ADR 0102: `math.test.ts`, "display small numbers as zero by default".
+    // ADR 0104: `math.test.ts`, "display small numbers as zero by default".
     let doc = load(
         r#"<math name="s" parseScientificNotation>2x + (1E-15)y</math>
            <math name="p">2x + (1E-15)y</math>"#,

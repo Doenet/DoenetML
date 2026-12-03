@@ -1371,7 +1371,7 @@ const STATE: Record<string, Record<string, Reader>> = {
     math: {
         ...mathReaders,
         // Written `unordered`, or holding one reference to a math that is
-        // (ADR 0102); not given (NaN) is false.
+        // (ADR 0104); not given (NaN) is false.
         unordered: (g) => g("unordered") === 1,
     },
     // The current core's number values are plain numbers.
@@ -1449,7 +1449,7 @@ const STATE: Record<string, Record<string, Reader>> = {
             "extractMath",
         ].map((t) => [t, mathOperatorReaders]),
     ),
-    // Its top operator, a text (ADR 0102).
+    // Its top operator, a text (ADR 0104).
     extractMathOperator: {
         value: (_g, x) => x.cells.text(x.cell("value")!),
         text: (_g, x) => x.cells.text(x.cell("value")!),

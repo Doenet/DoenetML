@@ -34,21 +34,28 @@
 use super::operands;
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::components::{ComponentDef, ComponentType, EntryKind};
+use crate::components::{ComponentType, EntryKind};
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
 
 component! {
-    /// `<sort>5 3 1 $a</sort>`: its operands in increasing order
-    /// (`values`, `value1`, ...), numbers by value, texts alphabetically,
-    /// expressions by value when each is a number, else by their text,
-    /// points by a coordinate (`sortByComponent`, `sortVectorsBy`), or
-    /// anything by a prop (`sortByProp`). A write to a sorted entry is
-    /// dropped (it would move the entry); `asList="false"` shows the
-    /// entries with no separator.
-    tags: ["sort"],
-    variant: Order::Increasing,
+    /// Its operands as a list, each tag with the order it puts them in.
+    tags {
+        /// `<sort>5 3 1 $a</sort>`: its operands in increasing order
+        /// (`values`, `value1`, ...), numbers by value, texts alphabetically,
+        /// expressions by value when each is a number, else by their text,
+        /// points by a coordinate (`sortByComponent`, `sortVectorsBy`), or
+        /// anything by a prop (`sortByProp`). A write to a sorted entry is
+        /// dropped (it would move the entry); `asList="false"` shows the
+        /// entries with no separator.
+        "sort" => Order::Increasing,
+        /// `<shuffle>`: its operands in an order drawn at load from the document
+        /// seed (a seeded permutation, ADR 0041 decision 7), which no student
+        /// can change; the values themselves follow their operands, and a write
+        /// to an entry lands on the operand it shows.
+        "shuffle" => Order::Drawn,
+    }
     flags: [copyable],
     default_prop: values,
     props {
@@ -82,12 +89,6 @@ component! {
     children: List,
     planner: Plan(plan),
 }
-
-/// `<shuffle>`: its operands in an order drawn at load from the document
-/// seed (a seeded permutation, ADR 0041 decision 7), which no student
-/// can change; the values themselves follow their operands, and a write
-/// to an entry lands on the operand it shows.
-pub(crate) const SHUFFLE: ComponentDef = DEFINITION.variant(&["shuffle"], &Order::Drawn);
 
 /// The order a type of this table puts its operands in.
 #[derive(Clone, Copy, PartialEq)]
@@ -129,7 +130,7 @@ pub(crate) struct Operand {
 
 /// The order port and an entry per position over the operands: see the
 /// module documentation.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let as_list = !matches!(attrs.asList, Some(Some(false)));
     let how = How {
@@ -139,7 +140,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         sortByProp: attrs.sortByProp,
         children: attrs.children,
     };
-    let drawn = *ctx.component_type().variant::<Order>() == Order::Drawn;
+    let drawn = order == Order::Drawn;
     // Its operands components, objects or content, with no value (D46
     // part 2): they themselves, drawn in its order.
     if let Some(refs) = component_operands(ctx, &how.children)? {

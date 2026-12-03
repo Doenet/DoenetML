@@ -49,7 +49,7 @@ impl Texts<'_> {
 
     /// The id `text` has, as a text cell's value; None when the table has
     /// no such string: a lookup that makes none (a sequence of letters'
-    /// entry, ADR 0102).
+    /// entry, ADR 0104).
     pub fn find(&mut self, text: &str) -> Option<f64> {
         self.index().get(text).map(|id| id.to_value())
     }

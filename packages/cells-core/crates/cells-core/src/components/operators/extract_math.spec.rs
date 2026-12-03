@@ -1,4 +1,4 @@
-//! `<extractMath>` (ADR 0102, `mathoperators.test.ts`): a part of a math,
+//! `<extractMath>` (ADR 0104, `mathoperators.test.ts`): a part of a math,
 //! as the current core reads its tree.
 
 use crate::spec;

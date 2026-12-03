@@ -369,14 +369,14 @@ impl ComponentType {
             Math | Coords => &[
                 ("value", Is(Math)),
                 ("entries", ListOf(Math)),
-                // Whether it compares in any order (ADR 0102).
+                // Whether it compares in any order (ADR 0104).
                 ("unordered", Is(Boolean)),
             ],
             Interval => &[("value", Is(Math))],
             Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
-            // A part of a math and its top operator (ADR 0102).
+            // A part of a math and its top operator (ADR 0104).
             ExtractMath => &[
                 ("value", Is(Math)),
                 ("operandNumber", Is(Number)),

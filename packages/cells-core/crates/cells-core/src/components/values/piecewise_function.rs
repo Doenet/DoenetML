@@ -17,7 +17,7 @@ component! {
     /// interval holding its pieces'. Drawn in a graph as one curve, the
     /// `SAMPLES` cells from `samples` on over the graph's x-range cut to
     /// its domain; its pieces are not drawn on their own. Its formula,
-    /// `expr`, is its pieces combined into cases (ADR 0102,
+    /// `expr`, is its pieces combined into cases (ADR 0104,
     /// `SymKind::PiecewiseCases`), in its variable (`variables`, else its
     /// first piece's), which math reads and LaTeX writes as a `cases`
     /// environment; its derivative is not taken.
@@ -84,7 +84,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut pieces = Vec::new();
     let children = ctx.children_playing(Role::Function);
     // Its variable: the one `variables` names, else its first piece's,
-    // else `x` (ADR 0102).
+    // else `x` (ADR 0104).
     let written = curve::variables_of(ctx, "variables", attrs.variables.clone())?
         .into_iter()
         .next()

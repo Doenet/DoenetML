@@ -1,5 +1,5 @@
 //! What `<extractMath>` and `<extractMathOperator>` take out of a math
-//! (ADR 0102): read on the current core's math tree (the JavaScript AST,
+//! (ADR 0104): read on the current core's math tree (the JavaScript AST,
 //! `["+", "a", ["/", "b", "c"]]`), as its `ExtractMath` and
 //! `ExtractMathOperator` read it, and the part made a math again.
 
@@ -127,7 +127,7 @@ pub(crate) fn operator(e: &Expr) -> String {
 /// Every operator [`operator`] may name but one an author names
 /// (`f(x)` is `apply`, an unknown operation its own name): the strings a
 /// compile interns for an `<extractMathOperator>`, which a tick looks up
-/// and never makes (ADR 0053, ADR 0102).
+/// and never makes (ADR 0053, ADR 0104).
 pub(crate) const OPERATORS: &[&str] = &[
     "",
     "+",

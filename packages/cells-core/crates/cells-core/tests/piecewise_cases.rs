@@ -1,4 +1,4 @@
-//! A `<piecewiseFunction>`'s formula (ADR 0102): its pieces combined into
+//! A `<piecewiseFunction>`'s formula (ADR 0104): its pieces combined into
 //! cases, as the current core's `latex` of one combines them
 //! (`piecewisefunction.test.ts`), a value math reads.
 

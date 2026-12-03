@@ -107,7 +107,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.step = Some(Source::constant(run.step));
         attrs.length = Some(Source::constant(run.length as f64));
     } else if letters {
-        // A parameter follows a value (ADR 0102): letters counted as
+        // A parameter follows a value (ADR 0104): letters counted as
         // numbers in the tick, the letters of every number to
         // `MAX_LETTERS` interned now, so an entry makes no string, and an
         // entry past them missing.
@@ -234,7 +234,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// The most letters a sequence of letters whose parameters follow a value
-/// shows (ADR 0102): the numbers 1 to 702, `a` to `zz`, whose letters the
+/// shows (ADR 0104): the numbers 1 to 702, `a` to `zz`, whose letters the
 /// compile interns; an entry past them is missing.
 pub(crate) const MAX_LETTERS: u64 = 702;
 
@@ -311,13 +311,10 @@ fn letters_of(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Result<super::typed_seque
 /// The structural sequence of letters (ADR 0074): the same parameters and
 /// count as a sequence of numbers, its item a `<text>`, the letters of the
 /// number a sequence of numbers' item would hold.
-pub(crate) const LETTERS: ComponentDef =
-    DEFINITION
-        .variant(&["sequence"], &SeqKind::Letters)
-        .item(ItemDecl {
-            ty: ComponentType::Text,
-            wire: letters_item,
-        });
+pub(crate) const LETTERS: ComponentDef = DEFINITION.item(ItemDecl {
+    ty: ComponentType::Text,
+    wire: letters_item,
+});
 
 /// Entry `k` of a sequence of letters: a `<text>` holding the letters of
 /// the `k`-th number left, in the sequence's case.

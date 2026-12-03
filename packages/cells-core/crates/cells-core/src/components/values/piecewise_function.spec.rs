@@ -63,7 +63,7 @@ spec! {
         expect { "f.samples" = 4 }
     }
 
-    case "its formula is its pieces as cases, in its variable (ADR 0102)" {
+    case "its formula is its pieces as cases, in its variable (ADR 0104)" {
         doenet r#"<graph>
                     <piecewiseFunction name="f" variables="t">
                       <function domain="(0, Infinity)">x</function>

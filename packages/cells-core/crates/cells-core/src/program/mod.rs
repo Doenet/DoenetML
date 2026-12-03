@@ -970,7 +970,7 @@ fn run_text(
             let (n, lowercase) = (v(0), v(1) == 1.0);
             out[0] = match texts {
                 // A lookup: the compile interned every string the entry
-                // may be (ADR 0074, ADR 0102), so it makes none.
+                // may be (ADR 0074, ADR 0104), so it makes none.
                 Some(t) if n >= 1.0 && n.fract() == 0.0 && n < 1e15 => t
                     .find(&texts::letters(n as u64, lowercase))
                     .unwrap_or(MISSING),

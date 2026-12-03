@@ -2,7 +2,7 @@
 //! (`format="latex"`), without splitting multi-letter symbols
 //! (`splitSymbols="false"`), with other function symbols
 //! (`functionSymbols`), with numbers in scientific notation
-//! (`parseScientificNotation`, ADR 0102: `1E-15` a number, where text reads
+//! (`parseScientificNotation`, ADR 0104: `1E-15` a number, where text reads
 //! `1 E - 15`). Each is a literal attribute; the engine parses the math's
 //! text with them wherever it parses that text.
 

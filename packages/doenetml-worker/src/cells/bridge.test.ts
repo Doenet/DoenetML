@@ -280,7 +280,7 @@ describe("references and copies", () => {
     });
 
     // A label shows math a prop reference holds as LaTeX, as a math it
-    // holds (ADR 0102).
+    // holds (ADR 0104).
     it("labels with the LaTeX of math a prop reference holds", async () => {
         const bridge = await load(
             `<math name="m">x/2</math><textInput><label>Is $m.value</label></textInput>`,
@@ -1241,7 +1241,7 @@ describe("step 3 components", () => {
         expect(props("math").latex).toBe("\\left( 1, 2, 3 \\right)");
     });
 
-    it("writes a function in math notation as its formula, a piecewise function as its cases (ADR 0102)", async () => {
+    it("writes a function in math notation as its formula, a piecewise function as its cases (ADR 0104)", async () => {
         const { all } = await open(`<function name="f">x^2+1</function>
 <piecewiseFunction name="g">
   <function domain="(0,Infinity)">1</function>

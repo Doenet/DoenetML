@@ -1,4 +1,4 @@
-//! `<extractMath>` and `<extractMathOperator>` (ADR 0102): a part of a
+//! `<extractMath>` and `<extractMathOperator>` (ADR 0104): a part of a
 //! math and its top operator, as the current core's read its tree
 //! (`mathoperators.test.ts`, "extract parts of math expression").
 

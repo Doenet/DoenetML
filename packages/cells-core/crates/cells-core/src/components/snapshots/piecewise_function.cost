@@ -3,4 +3,4 @@ its domain is its pieces' hull, closed where one closes it: cells 223 · essenti
 a piece whose domain is no number is left out: cells 226 · essential 4 · constant 20 · instrs 2 · components 5
 its own domain cuts its pieces: cells 217 · essential 4 · constant 11 · instrs 2 · components 4
 pieces in variables of their own: cells 224 · essential 4 · constant 18 · instrs 2 · components 5
-its formula is its pieces as cases, in its variable (ADR 0102): cells 223 · essential 4 · constant 17 · instrs 2 · components 5
+its formula is its pieces as cases, in its variable (ADR 0104): cells 223 · essential 4 · constant 17 · instrs 2 · components 5

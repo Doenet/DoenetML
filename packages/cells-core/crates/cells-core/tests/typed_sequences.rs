@@ -59,7 +59,7 @@ fn a_sequence_of_letters_whose_excludes_follow_a_text_is_structural() {
 
 #[test]
 fn a_sequence_of_letters_whose_parameters_follow_a_value_counts_in_the_tick() {
-    // ADR 0102 (amending ADR 0074 decision 5): letters to `zz` are
+    // ADR 0104 (amending ADR 0074 decision 5): letters to `zz` are
     // interned when compiled, the count follows the value, and an entry
     // past `zz` is missing.
     let mut doc = load(

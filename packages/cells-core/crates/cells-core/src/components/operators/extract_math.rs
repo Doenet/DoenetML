@@ -1,4 +1,4 @@
-//! `<extractMath>` (ADR 0102): a part of the math its children are, as the
+//! `<extractMath>` (ADR 0104): a part of the math its children are, as the
 //! current core's `ExtractMath` reads the math's tree
 //! ([`crate::sym::extract`]).
 

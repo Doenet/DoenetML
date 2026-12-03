@@ -703,7 +703,7 @@ impl<'a> Outlining<'a> {
 
     /// How a `<math>`'s own text is read, from its literal `format`,
     /// `splitSymbols`, `functionSymbols` (ADR 0083) and
-    /// `parseScientificNotation` (ADR 0102). One written with a
+    /// `parseScientificNotation` (ADR 0104). One written with a
     /// reference is read by default here; its record refuses it.
     fn math_read(&self, el: NodeId) -> MathRead {
         let d = self.dast;

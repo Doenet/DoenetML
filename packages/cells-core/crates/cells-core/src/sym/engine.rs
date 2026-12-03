@@ -766,7 +766,7 @@ impl Engine {
     /// `h` simplified under the assumptions `assumptions` holds (a
     /// relation, an `and` of them, or a list of either, each added as the
     /// current core's `normalizeMathExpression` adds them), expanded first
-    /// when `expand` says (ADR 0102).
+    /// when `expand` says (ADR 0104).
     pub fn simplify_assuming(
         &mut self,
         h: Handle,

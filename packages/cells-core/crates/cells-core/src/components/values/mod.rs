@@ -16,7 +16,6 @@ use crate::program::{Post, SymKind};
 pub mod answer;
 pub mod award;
 pub mod boolean;
-pub(crate) mod coords;
 pub mod curve;
 pub(crate) mod formatted;
 pub(crate) mod function_operators;
@@ -620,7 +619,7 @@ pub(crate) mod evaluate {
                 (None, Some(symbolic)) => symbolic,
                 (mode, _) => constant(wiring, mode.unwrap_or(1.0)),
             };
-            // Its own `simplify` or `expand` when written (ADR 0102),
+            // Its own `simplify` or `expand` when written (ADR 0104),
             // else the function's.
             let own = curve::post_code(attrs.simplify.as_deref(), attrs.expand, false);
             let post = match f.post {

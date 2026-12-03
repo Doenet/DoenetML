@@ -1,4 +1,4 @@
-//! `<extractMathOperator>` (ADR 0102): its value is a string id, so what
+//! `<extractMathOperator>` (ADR 0104): its value is a string id, so what
 //! it shows is checked by `tests/extract_math.rs`; here, that it loads
 //! over math and over a number.
 

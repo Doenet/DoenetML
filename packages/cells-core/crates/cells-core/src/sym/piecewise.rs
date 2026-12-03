@@ -1,4 +1,4 @@
-//! A `<piecewiseFunction>`'s formula (ADR 0102): its pieces combined into
+//! A `<piecewiseFunction>`'s formula (ADR 0104): its pieces combined into
 //! cases, as the current core's `latex` of one combines them, held as one
 //! expression, `piecewise((f1, c1), (f2, c2), ..)`, which math may read and
 //! [`super::Display`] writes as a `cases` environment.

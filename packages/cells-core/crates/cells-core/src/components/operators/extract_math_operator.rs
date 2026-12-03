@@ -1,4 +1,4 @@
-//! `<extractMathOperator>` (ADR 0102): the top operator of the math its
+//! `<extractMathOperator>` (ADR 0104): the top operator of the math its
 //! children are, as text, as the current core's `ExtractMathOperator`
 //! reads the math's tree ([`crate::sym::extract`]).
 

@@ -213,7 +213,7 @@ pub(crate) fn written_variables(
 
 /// The variables the attribute `name`'s entries `pieces` write, as a
 /// function's `variables` writes them ([`written_variables`]): a
-/// `<piecewiseFunction>`'s too (ADR 0102).
+/// `<piecewiseFunction>`'s too (ADR 0104).
 pub(crate) fn variables_of(
     ctx: &mut PlanCtx<'_, '_>,
     name: &str,

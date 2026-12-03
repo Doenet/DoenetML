@@ -60,7 +60,7 @@ fn what_is_no_function_of_one_variable_has_no_value() {
 
 #[test]
 fn math_reads_a_piecewise_functions_cases() {
-    // ADR 0102 (amending ADR 0049): its formula is its pieces as cases,
+    // ADR 0104 (amending ADR 0049): its formula is its pieces as cases,
     // which math reads.
     let doc = load(
         r#"<graph><piecewiseFunction name="f"><function>x</function></piecewiseFunction></graph>

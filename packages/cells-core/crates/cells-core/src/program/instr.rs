@@ -316,7 +316,7 @@ pub enum SymKind {
     /// 0074). The compile interns every string its planner lets it meet,
     /// so it finds the id and makes none; missing for anything but a whole
     /// number from 1, and for one whose letters were not interned (past
-    /// the bound of a sequence whose parameters follow a value, ADR 0102).
+    /// the bound of a sequence whose parameters follow a value, ADR 0104).
     Letters,
     /// The number of the letters input 0's text is (`a` 1, `aa` 27, in
     /// either case, as the current core's `lettersToNumber`), else NaN: a
@@ -326,7 +326,7 @@ pub enum SymKind {
     /// 1 unless the text of input 0 is all upper-case letters (the empty
     /// text counts as such), else 0: whether a sequence of letters whose
     /// `from` (else `to`) follows a value shows lower case, as the current
-    /// core's `lowercase` reads it (ADR 0102). Reads the strings and makes
+    /// core's `lowercase` reads it (ADR 0104). Reads the strings and makes
     /// none.
     LettersLowercase,
     // A function evaluated at its inputs (ADR 0081).
@@ -382,8 +382,8 @@ pub enum SymKind {
     /// free symbol). A `<line>` whose equation is a math value, a math
     /// input's.
     LineCoeffs,
-    // A piecewise function's formula (ADR 0102).
-    /// The cases a `<piecewiseFunction>` shows (ADR 0102): input 0 its
+    // A piecewise function's formula (ADR 0104).
+    /// The cases a `<piecewiseFunction>` shows (ADR 0104): input 0 its
     /// variable (a math cell), then [`PIECE_CELLS`] per piece as
     /// [`SymKind::EvalFunction`] reads them. Each piece with a numeric
     /// domain takes what of it no earlier piece took, its formula in the
@@ -395,7 +395,7 @@ pub enum SymKind {
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
     PiecewiseCases,
     // What `<extractMath>` and `<extractMathOperator>` take out of a math
-    // (ADR 0102, [`crate::sym::extract`]).
+    // (ADR 0104, [`crate::sym::extract`]).
     /// Inputs (math, number): the part of the math `what` names, the
     /// operand's or the argument's of that number (NaN: none given), as the
     /// current core's tree has it; the blank when there is none.
@@ -411,7 +411,7 @@ pub enum SymKind {
     /// Inputs (math, assumptions): the math simplified under the
     /// assumptions (a relation, an `and` of them, or a list of either;
     /// none when not a math), expanded first when the flag says: a
-    /// `<math simplify assumptions="x > 0">` (ADR 0102), as the current
+    /// `<math simplify assumptions="x > 0">` (ADR 0104), as the current
     /// core's `normalizeMathExpression`.
     SimplifyAssuming {
         /// Expanded before it is simplified.

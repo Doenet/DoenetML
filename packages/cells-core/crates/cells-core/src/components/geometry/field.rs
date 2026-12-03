@@ -13,7 +13,7 @@ use crate::components::define::*;
 use crate::components::values::curve::{
     self as function, formula_binds, n_variables, plan_domain, written_variables,
 };
-use crate::components::{ComponentDef, ComponentType, Role};
+use crate::components::{ComponentType, Role};
 use crate::error::{Error, Result};
 use crate::program::Post;
 
@@ -31,15 +31,22 @@ pub(crate) struct Field {
 }
 
 component! {
-    /// `<slopeField>y - x</slopeField>` or `<slopeField>$f</slopeField>`: a
-    /// mark of slope `f(x, y)` at each point of the lattice, `dx` by `dy`
-    /// from (`xoffset`, `yoffset`), `markLength` pixels long, at most
-    /// `maxMarks`. Its function is `expr` in `variablesExpr` (math cells),
-    /// taking `numInputs` and giving `numOutputs`, with the domain props of
-    /// a function of one input; `haveFunction` is 1 when it has one with
-    /// the outputs it needs. The renderer evaluates it.
-    tags: ["slopeField"],
-    variant: Field { outputs: 1, mark_length: 20.0, other: "vectorField" },
+    /// A field of marks over a lattice, drawn from its function, each tag
+    /// with the outputs it takes.
+    tags {
+        /// `<slopeField>y - x</slopeField>` or `<slopeField>$f</slopeField>`: a
+        /// mark of slope `f(x, y)` at each point of the lattice, `dx` by `dy`
+        /// from (`xoffset`, `yoffset`), `markLength` pixels long, at most
+        /// `maxMarks`. Its function is `expr` in `variablesExpr` (math cells),
+        /// taking `numInputs` and giving `numOutputs`, with the domain props of
+        /// a function of one input; `haveFunction` is 1 when it has one with
+        /// the outputs it needs. The renderer evaluates it.
+        "slopeField" => Field { outputs: 1, mark_length: 20.0, other: "vectorField" },
+        /// `<vectorField>(y, -x)</vectorField>`: an arrow of `F(x, y)` at each
+        /// point of the lattice, all `markLength` long when `normalize`, else the
+        /// longest.
+        "vectorField" => Field { outputs: 2, mark_length: 24.0, other: "slopeField" },
+    }
     renders: InGraph,
     props {
         haveFunction: by_planner { rendered },
@@ -79,18 +86,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// `<vectorField>(y, -x)</vectorField>`: an arrow of `F(x, y)` at each
-/// point of the lattice, all `markLength` long when `normalize`, else the
-/// longest.
-pub(crate) const VECTOR_FIELD: ComponentDef = DEFINITION.variant(
-    &["vectorField"],
-    &Field {
-        outputs: 2,
-        mark_length: 24.0,
-        other: "slopeField",
-    },
-);
-
 /// The diagnostic code of a field given a function with the wrong number
 /// of outputs.
 const WRONG_OUTPUTS: &str = "cells-field-outputs";
@@ -101,9 +96,8 @@ type FieldFunction = ([Wire; 5], [Wire; 4]);
 
 /// Its function, from its `<function>` member; its lattice from its
 /// attributes.
-fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let field = *ty.variant::<Field>();
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
     let number = |given: Option<Source>, a: Attr, default: f64| {

@@ -80,7 +80,7 @@ fn a_set_matches_partly() {
 
 #[test]
 fn a_math_holding_one_reference_to_an_unordered_math_is_unordered() {
-    // ADR 0102: `value_references.test.ts`, "unordered follows the
+    // ADR 0104: `value_references.test.ts`, "unordered follows the
     // referent into a comparison and into the holder".
     let doc = load(
         r#"<math name="u" unordered>(1,2)</math>

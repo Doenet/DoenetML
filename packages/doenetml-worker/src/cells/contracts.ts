@@ -673,7 +673,7 @@ const NUMBER_TYPES = new Set([
     "mod",
     "gcd",
     "lcm",
-    // A part of a math (ADR 0102).
+    // A part of a math (ADR 0104).
     "extractMath",
     "integer",
     "argMin",
@@ -1578,7 +1578,7 @@ export const CONTRACTS: Record<string, Contract> = {
     mod: OPERATOR_VALUE,
     gcd: OPERATOR_VALUE,
     lcm: OPERATOR_VALUE,
-    // A part of a math, and its top operator as text (ADR 0102).
+    // A part of a math, and its top operator as text (ADR 0104).
     extractMath: OPERATOR_VALUE,
     extractMathOperator: {
         props: (r, c) => ({ text: r.text(c, "value") }),

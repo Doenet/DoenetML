@@ -108,7 +108,7 @@ function is, a function may take several variables (each with a domain)
 and give several outputs, and an interpolated function evaluates through
 its pieces.
 
-2026-12-03 (ADR 0102, a user decision): a `<piecewiseFunction>` has a
+2026-12-03 (ADR 0104, a user decision): a `<piecewiseFunction>` has a
 formula, its pieces combined into cases (`SymKind::PiecewiseCases`), which
 math reads and LaTeX writes as a `cases` environment; it is copyable and
 reads `variables`. The refusal of math reading one is gone.
