@@ -2586,3 +2586,20 @@ describe("a sort or shuffle of components (D46 part 2)", () => {
         expect(drawn).toEqual([flat.data.id, steep.data.id]);
     });
 });
+
+describe("a sort of a list of components given by reference (D46 part 2)", () => {
+    it("draws the list's items in its order", async () => {
+        const bridge =
+            await load(`<graph name="g"><list name="l"><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/></list>
+<sort sortByProp="slope">$l</sort></graph>`);
+        const root = bridge.flatDast();
+        const [g] = byName(root, "graph") as any[];
+        const kids = (g.children as any[]).filter((c) => typeof c !== "string");
+        // The list, then the sort's copies of its lines, the flat one first.
+        const lines = byName(root, "line") as any[];
+        expect(lines).toHaveLength(4);
+        const sorted = kids.slice(-2).map((c) => c.id);
+        const [, , copySteep, copyFlat] = lines;
+        expect(sorted).toEqual([copyFlat.data.id, copySteep.data.id]);
+    });
+});

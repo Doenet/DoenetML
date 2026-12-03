@@ -877,5 +877,18 @@ otherwise.
      repeat counts, where the current core iterates the iterations of
      its body. A sort's entries of texts or numbers are rows of their
      kind (`EntryKind::Text`, `Number`), not math values.
+
+     *A repeat over a group, 2026-12-03 (sweep 6):* `<repeat for="$g">`
+     over a `<group>` (a type playing `Role::Group`, not an `<asList>`)
+     iterates over its items, as decision 1 has a group's sequence be its
+     children: each element child, a nested group's items in its place,
+     and what each `$ref` child names, a static sequence or list spliced
+     into its entries. The items are a static list, planned as a literal
+     `for` is (ADR 0074, `plan_repeat_over_pieces`): outlining settles one
+     kind of value for them all by how each type shows in text (numbers
+     among maths make maths), and each item reads its piece by the
+     iteration's index. Left: a group whose items are no values of one
+     kind (points among numbers, composites written inside it), text
+     among its children, and `$g[k]` (still `cells-not-indexable`).
 7. **Glossary.** `GLOSSARY.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.

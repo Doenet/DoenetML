@@ -18,6 +18,7 @@ mod lists;
 mod over_iterations;
 mod planner;
 mod remap;
+mod repeat_group;
 mod repeat_literal;
 mod rows;
 

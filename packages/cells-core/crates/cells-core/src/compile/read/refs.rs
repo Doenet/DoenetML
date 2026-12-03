@@ -636,7 +636,8 @@ impl<'a> SourceReader<'a> {
                             // After `$l[$k]` of a list of components, one
                             // of its items, all of one type.
                             _ if matches!(steps.last(), Some(Step::Item(Collection::Items, _))) => {
-                                self.item_type(cur_t, e).unwrap_or(component_type)
+                                self.item_type_through(ar, cur_t, e)
+                                    .unwrap_or(component_type)
                             }
                             _ => component_type,
                         };

@@ -477,10 +477,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.element_rows(self.t, self.e, pieces, n);
     }
 
-    /// The rows of a list of components: the element children `refs`
-    /// name, the components themselves (D46 part 2).
-    pub(crate) fn component_rows(&mut self, refs: &[RefId]) {
-        self.p.component_rows(self.t, self.e, refs);
+    /// A list of components' rows: its children as they stand, the
+    /// components written in it and the copies its references make (D46
+    /// part 2).
+    pub(crate) fn component_rows(&mut self) {
+        self.p.component_rows(self.t, self.e);
+    }
+
+    /// The items of the list of components reference `p` names, each a
+    /// reference to it; none where it names no such list (D46 part 2).
+    pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        self.p.item_refs(self.t, p)
     }
 
     /// An entry of a list read as math: a piece of text as written
