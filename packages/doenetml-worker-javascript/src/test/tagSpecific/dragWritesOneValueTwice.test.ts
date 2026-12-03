@@ -174,6 +174,13 @@ describe("A drag that writes one value twice @group3", async () => {
             x: 2,
         },
         {
+            name: "a polygon whose vertices are a point list",
+            component: `<pointList name="pl">($x, $x+1) (3,4) (5,1)</pointList><polygon name="c" vertices="$pl"/>`,
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [3, 10] } },
+            x: 3,
+        },
+        {
             name: "a polygon through a point",
             component: `<point name="P">($x, $x+1)</point><polygon name="c" vertices="$P (3,4) (5,1)"/>`,
             actionName: "movePolygon",
@@ -272,6 +279,27 @@ describe("A drag that writes one value twice @group3", async () => {
             x: 3,
         },
         {
+            name: "a ray's through point",
+            component: `<ray name="c" endpoint="(0,0)" through="($x, $x+1)"/>`,
+            actionName: "moveRay",
+            args: { throughcoords: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a ray's direction",
+            component: `<ray name="c" endpoint="(0,0)" direction="($x, $x+1)"/>`,
+            actionName: "moveRay",
+            args: { throughcoords: [3, 10] },
+            x: 3,
+        },
+        {
+            name: "a ray, translated",
+            component: `<ray name="c" endpoint="($x, $x+1)" through="(5,5)"/>`,
+            actionName: "moveRay",
+            args: { endpointcoords: [3, 10], throughcoords: [7, 14] },
+            x: 3,
+        },
+        {
             name: "a vector's head",
             component: `<vector name="c" head="($x, $x+1)" tail="(0,0)"/>`,
             actionName: "moveVector",
@@ -306,6 +334,13 @@ describe("A drag that writes one value twice @group3", async () => {
             component: `<curve name="c" through="($x, $x+1) (3,4)"/>`,
             actionName: "moveThroughPoint",
             args: { throughPoint: [3, 10], throughPointInd: 0 },
+            x: 3,
+        },
+        {
+            name: "a bezier curve's control vector",
+            component: `<curve name="c" through="(0,0) (5,5)"><bezierControls>($x, $x+1) (1,1)</bezierControls></curve>`,
+            actionName: "moveControlVector",
+            args: { controlVector: [3, 10], controlVectorInds: [0, 0] },
             x: 3,
         },
         {
