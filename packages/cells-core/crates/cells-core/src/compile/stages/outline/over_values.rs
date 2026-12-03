@@ -26,8 +26,9 @@ impl Outlining<'_> {
         let mut extend = false;
         for a in d.attrs(el) {
             match d.attr_name(a) {
-                // A `<list>`'s `type` says what it settled as.
-                "name" | "type" => {}
+                // A `<list>`'s `type` says what it settled as; a list over
+                // a value reads `maxNumber` too (D85 item 8).
+                "name" | "type" | "maxNumber" => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }
@@ -157,7 +158,7 @@ impl Outlining<'_> {
                     .iter()
                     .all(|&n| d.kind(n) == NodeKind::Text)
                 && d.attrs(el.node)
-                    .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList"));
+                    .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"));
             if !own || self.tables[t.index()].is_box(x) {
                 continue;
             }

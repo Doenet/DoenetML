@@ -621,6 +621,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
+        SymKind::ListAtMost { max } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.list_at_most(h, max as usize).to_value(),
+                None => v(0),
+            }
+        }
         SymKind::ListCount => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.list_count(h) as f64,

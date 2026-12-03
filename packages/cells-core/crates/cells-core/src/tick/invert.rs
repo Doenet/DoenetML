@@ -530,6 +530,27 @@ impl RequestEngine<'_> {
                         false
                     }
                 }
+                // A list with `maxNumber` over a value (D85 item 8): a
+                // value of at most that many entries written through, one
+                // of more dropped, so the edit snaps back.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::ListAtMost { .. }
+                    ) =>
+                {
+                    let SymKind::ListAtMost { max } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].unwrap();
+                    let fits = d.is_nan()
+                        || self.sym.engine.list_count(Handle::from_value(d)) <= max as usize;
+                    if fits {
+                        produced.write(input, d);
+                    }
+                    fits
+                }
                 // An entry inside a math handle (ADR 0041): the value
                 // with that entry replaced, its head kept, to what it
                 // reads; dropped for an index that names no entry.

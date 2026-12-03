@@ -654,6 +654,20 @@ impl Engine {
 
     /// How many entries `h` holds read as a list's (ADR 0063): a list's
     /// items, else 1 (a tuple, a point, a scalar, the blank expression).
+    /// `h` read as a list's, its first `max` items where it has more (a
+    /// list with `maxNumber`, D85 item 8); else `h` itself.
+    pub fn list_at_most(&mut self, h: Handle, max: usize) -> Handle {
+        match Self::list_items(&self.exprs[h.index()]) {
+            Some(xs) if xs.len() > max => {
+                let e = Expr::Seq(me::expr::SeqKind::List, xs[..max].to_vec());
+                self.push(e)
+            }
+            _ => h,
+        }
+    }
+
+    /// How many entries `h` holds, read as a list's (ADR 0063): a list's
+    /// items, else 1.
     pub fn list_count(&self, h: Handle) -> usize {
         Self::list_items(&self.exprs[h.index()]).map_or(1, <[_]>::len)
     }
