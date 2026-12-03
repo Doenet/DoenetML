@@ -729,7 +729,7 @@ read at load, so its pasted input is no `e0100`; `<choiceInput copy="$a0">` of a
 gets a false `e0100` (read as inline at load, not as the document runs); a copy of an inline
 choice input pastes an input in a choice shown as `＿`, with no diagnostic.
 
-**What a reference to something holding an input gives** (proposed December 2026; issue
+**What a reference to something holding an input gives** (decided December 2026; issue
 #2727). One meaning per place:
 1. **A reference that names an input is its value, everywhere**: `$mi`, and a path ending at
    the input (`$g.mi`, `$r[1].mi`, `$s.mi`).
@@ -747,12 +747,17 @@ choice input pastes an input in a choice shown as `＿`, with no diagnostic.
 Today 1 and 2 hold (`extend_references.test.ts` "references of composites ignore
 implicitProp"). Since #2716, 3 holds for a wrapper of one in every tag that doesn't render its
 children and in attributes (`<text>$g</text>` is `7`, `<point x="$gs"/>` of a group holding a
-slider moves the slider). **Left (#2727):** `<label>`, `<title>`, `<shortDescription>`,
-`<choice>` and `<ref>` render their children and still show the linked input; where the load
-decides a type, a wrapper of one isn't read as its input's value type (`<list>$gs</list>` of a
-slider is a math list); a wrapper of several is read, not a mismatch, in `<math>`, `<number>`,
-`<sum>`, `<boolean>`; and what a wrapper holds is counted as the document runs, not at load (a
-group of an input and a `<conditionalContent>`).
+slider moves the slider). **Left (#2727, PR 89), each decided by the rules above:**
+- a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows its children but holds
+  no input (REF-1a) and reads text, so `$g` there gives the value; today it shows the linked
+  input;
+- where the load decides a type, a wrapper of one is read as its input's value type
+  (`<list>$gs</list>` of a slider is a number list); today it is a math list;
+- a wrapper of several where a value is read is the type mismatch; today it is read (`$g2` is a
+  product in `<math>`, a sum in `<sum>`);
+- what a wrapper holds is counted at load (COLL-3), not as the document runs (a group of an input
+  and a `<conditionalContent>`);
+- `<text>$g</text>` of a `<choiceInput>` is its value (`cat`); today a blank.
 
 Tier 3: that both forms are built as a `_ref` value reference is an implementation choice
 (the `_ref` assertions in `extend_parity.test.ts` and `extend_references.test.ts`).
