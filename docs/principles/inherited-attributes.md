@@ -139,7 +139,7 @@ See D8 for both.
 |---|---|
 | `fixed`, `fixLocation`, `disabled` | Content inside a container that sets the attribute has it too, unless the item writes its own value. `<graph fixed><point fixed="false"/></graph>` has a draggable point. |
 | `hide` | Content inside a hidden container is hidden, and **cannot** unhide itself: a visible thing inside an invisible box makes no sense. |
-| `styleNumber` | The nearest enclosing setting wins. A `<group>` or `<repeat>` counts as a container. |
+| `styleNumber` | The nearest enclosing setting wins. A `<group>` or `<repeat>` counts as a container. With none, the component's own default: style 0, the page's text, for everything but graphical objects, which default to style 1 (D87). A label takes its object's style. |
 
 Evidence:
 - `T/baseComponent/baseComponentProperties.test.ts:166` "can override fixed of parent", and

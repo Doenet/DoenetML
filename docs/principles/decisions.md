@@ -4364,3 +4364,37 @@ attribute silently overruled is what DIAG-1 rules out.
 
 Implementation: #2757.
 
+## D87. What a style number means for text: style 0 is the page's text (decided, December 2026; #2695)
+
+**Why.** Style 1 doubled as the default for text nobody styled, so its text color had to stay
+black (white in dark mode) while its lines and markers are blue: a label on a style-1 curve could
+never match it (forum), a container's own words ignored its style number (#911), and a palette
+recoloring style 1 needed a special case (`applyNeutralTextColor`). The issue's "unstyled text"
+model fixed that, but made writing no style number differ from every number at the top of the
+document, unlike every other inherited attribute (CTX): with nothing to inherit, leaving an
+attribute out is its default value, and its property reports it.
+
+**Decided:**
+1. **Style 0 is the page's text:** today's text colors (black; white in dark mode), with no line
+   or marker settings. It is the default `styleNumber` of every component except graphical
+   objects, which default to style 1, as now. A per-tag default, as `includeParentNumber` is.
+   `$t.styleNumber` of unstyled text is `0`, and writing `styleNumber="0"` is the same as writing
+   none. Prose and graph text use the same values, so unstyled text looks as it does today.
+2. **Ordinary inheritance** (CTX): the nearest enclosing `styleNumber` wins; with none, the
+   component's own default. A label is its object's child, so it takes its object's style,
+   written or default (a style-1 curve's label is style 1's text color); a label's own
+   `styleNumber` wins (#2695 Q2).
+3. **Every component obeys its style number**, not only `<text>`, `<math>` and labels: a
+   `<p>`, a section's title and words, a list, a table, a container's own plain words (#911).
+   `styleNumber="1"` on a document or section colors all text in it that has no style of its
+   own in style 1's text color.
+4. **Style 1 gets a text color matching its graphics,** as every other style has.
+5. **Text size** (#2694) is a style setting, applied the same way; style 0 has the page's size.
+6. **A palette restyles 1 and up;** style 0 is the page's text, and a reader or host sets its
+   colors in one place. The special case for style 1's text goes.
+7. **No version gating or palette setting:** the behavior is the same for every document. The
+   changes authors see: labels on unstyled objects take style 1's text color; a `styleNumber`
+   on a container colors its own words; `styleNumber="1"` on text turns it style 1's color.
+
+Issues: #2695, #911, #2694.
+
