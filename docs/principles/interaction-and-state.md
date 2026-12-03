@@ -98,6 +98,15 @@ Tier 3: that the unsimplified form `2·5+1` is kept after an inverse.
 Dragging a whole circle, line or polygon never deforms it. If part of it cannot move, the whole
 object stays put (**[probe]**: `<line through="$A $B"/>` with B fixed does not move).
 
+**Amended (decided December 2026, #2781 item 5): when its points' writes disagree, the object
+moves and deforms.** A whole object whose points read one value in different ways
+(`<lineSegment endpoints="($x, 1) (2$x, 3)"/>`, `<vector tail="($x, 1)" head="(2$x, 3)"/>`) is
+moved rigidly when it can be; when the writes of one drag disagree, it takes what they give and
+deforms, rather than staying put. An author sees it move and can decide whether that is wanted,
+and some uses want an object to deform to match its constraints. An author who wants rigidity
+writes `rigid` (on `<polyline>`, `<polygon>` and the tags built on them), and then a drag that
+can't be rigid leaves the object as it was. The fixed-part case above is unchanged.
+
 The cells core generalizes this (ADR 0006).
 
 ### INT-5: operators that snap a value invert by projecting (Tier 2; not uniform today)

@@ -3575,6 +3575,13 @@ Each follows the recommendation in #2509, except where noted.
    passes it to the source; the first write wins for points, repeats made a list and the
    rectangle (#1510); an unnamed answer's `rootName` is its `stateId`. Leftovers #2750.
 
+   **Decided December 2026 (#2781 items 1–4):** a scalar tag of a name the branches type
+   differently is `e0094`, as the bare form and list tags are (D74 item 4, REF-1; COMP-11's `e0066`
+   is for other tag changes); a `<number name="x">` beside a `<math name="x">` in branches is one
+   type, the widest (D44), as collections are; a `<row>` written in a `<setup>` keeps its tabular
+   kind when a `<matrix>` references it (TYPE-1), the message suggesting a `<matrix>` in the setup;
+   a titled block inside a titled block is numbered within it (D66 decision 16). Item 5: INT-4
+   (amended): a drag whose writes disagree deforms the object; `rigid` keeps it whole.
    **Done by #2776** (closing #2750, items 3, 4, 11 carried to #2781): the first write wins in
    every graphical component (each inverse writes in reverse order; `<math>`'s too); `fixLocation`
    through a property is refused; a reference to a named copy is hidden as the copy is; the
