@@ -1,0 +1,51 @@
+//! `<text>`: literal text, or one reference: a text's value, or a number,
+//! boolean or list shown as text (ADR 0053).
+
+use crate::spec;
+
+spec! {
+    text;
+
+    case "literal text is its value, no text the empty one" {
+        doenet r#"<text name="t">hello there</text><text name="e"/>"#;
+        expect { "t.value" = "hello there", "e.value" = "" }
+    }
+
+    case "an input bound to it writes it" {
+        doenet r#"<text name="e"/><textInput name="ei" bindValueTo="$e"><label>e</label></textInput>"#;
+        request { "ei.value" = "filled" }
+        expect { "e.value" = "filled" }
+    }
+
+    case "a reference to a list is its entries joined" {
+        doenet r#"<textList name="tl">apple banana</textList>
+                  <text name="t">$tl</text>
+                  <numberList name="nl">1 2.5 3</numberList>
+                  <text name="n">$nl</text>
+                  <booleanList name="bl">true false</booleanList>
+                  <text name="b">$bl</text>
+                  <mathList name="ml">x y+1</mathList>
+                  <text name="m">$ml</text>
+                  <textList name="one">pear</textList>
+                  <text name="o">$one</text>"#;
+        expect {
+            "t.value" = "apple, banana", "n.value" = "1, 2.5, 3", "b.value" = "true, false",
+            "m.value" = "x, y + 1", "o.value" = "pear",
+        }
+    }
+
+    case "a reference to a number or a boolean is its text, following it" {
+        doenet r#"<numberInput name="ni" value="2"><label>n</label></numberInput>
+                  <booleanInput name="bi"><label>b</label></booleanInput>
+                  <text name="n">$ni</text>
+                  <text name="b">$bi</text>"#;
+        expect { "n.value" = "2", "b.value" = "false" }
+        request { "ni.value" = 7, "bi.value" = 1 }
+        expect { "n.value" = "7", "b.value" = "true" }
+    }
+
+    case "a text is refused inside math" {
+        doenet r#"<textInput name="ti"><label>t</label></textInput><math>$ti</math>"#;
+        diagnostics["cells-unsupported"]
+    }
+}

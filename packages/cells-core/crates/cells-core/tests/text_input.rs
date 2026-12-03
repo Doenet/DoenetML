@@ -5,7 +5,6 @@
 mod common;
 
 use cells_core::Error;
-use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error};
 use cells_core::{Document, Request};
 use common::{set, v};
@@ -21,71 +20,36 @@ fn type_text(doc: &mut Document, name: &str, s: &str) {
     assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
 }
 
+/// An input's text is state, and so is a text an input is bound to (ADR
+/// 0018). What each holds is in the text's and the text input's specs.
 #[test]
-fn prefill_is_the_essential_value() {
-    let doc = load(r#"<textInput name="ti" prefill="hello"/>"#).unwrap();
-    assert_eq!(text(&doc, "ti"), "hello");
-    assert!(doc.is_essential(doc.cell("ti", "value").unwrap()));
-}
-
-#[test]
-fn empty_input_holds_the_empty_string() {
-    let mut doc = load(r#"<textInput name="ti"/>"#).unwrap();
-    assert_eq!(text(&doc, "ti"), "");
-    assert!(doc.is_essential(doc.cell("ti", "value").unwrap()));
-    type_text(&mut doc, "ti", "bye");
-    assert_eq!(text(&doc, "ti"), "bye");
-}
-
-#[test]
-fn literal_text_is_its_value_and_empty_text_is_blank() {
-    let mut doc = load(
-        r#"<text name="t">hello there</text><text name="e"/>
-        <textInput name="ei" bindValueTo="$e"/>"#,
+fn an_inputs_text_is_state() {
+    let doc = load(
+        r#"<textInput name="ti" prefill="hello"/><textInput name="empty"/>
+        <text name="e"/><textInput name="ei" bindValueTo="$e"/>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "t"), "hello there");
-    assert_eq!(text(&doc, "e"), "");
-    // An input bound to the text makes it state (ADR 0018).
-    assert!(doc.is_essential(doc.cell("e", "value").unwrap()));
-    type_text(&mut doc, "ei", "filled");
-    assert_eq!(text(&doc, "e"), "filled");
+    for name in ["ti", "empty", "e"] {
+        assert!(doc.is_essential(doc.cell(name, "value").unwrap()), "{name}");
+    }
 }
 
+/// A bound input, by `bindValueTo` or a reference child (which wins), and a
+/// text of it, are the cell of the text they name.
 #[test]
-fn bind_value_to_writes_through_to_the_text() {
-    let mut doc = load(
-        r#"<text name="t1">hello</text>
-        <textInput name="ti" bindValueTo="$t1"/>
-        <text name="copy">$ti</text>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "ti"), "hello");
-    assert_eq!(doc.cell("ti", "value"), doc.cell("t1", "value"));
-    assert_eq!(doc.cell("copy", "value"), doc.cell("t1", "value"));
-    type_text(&mut doc, "ti", "bye");
-    assert_eq!(text(&doc, "t1"), "bye");
-    assert_eq!(text(&doc, "copy"), "bye");
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn reference_child_binds_like_bind_value_to() {
-    let mut doc = load(r#"<text name="t1">a</text><textInput name="ti">$t1</textInput>"#).unwrap();
-    assert_eq!(doc.cell("ti", "value"), doc.cell("t1", "value"));
-    type_text(&mut doc, "ti", "b");
-    assert_eq!(text(&doc, "t1"), "b");
-}
-
-#[test]
-fn a_reference_child_wins_over_bind_value_to() {
+fn a_bound_input_is_the_cell_it_names() {
     let doc = load(
         r#"<text name="t1">hello</text><text name="ignored">ignore me</text>
-        <textInput name="ti" bindValueTo="$ignored">$t1</textInput>"#,
+        <textInput name="ti" bindValueTo="$t1"/>
+        <text name="copy">$ti</text>
+        <textInput name="tc">$t1</textInput>
+        <textInput name="tw" bindValueTo="$ignored">$t1</textInput>"#,
     )
     .unwrap();
-    assert_eq!(doc.cell("ti", "value"), doc.cell("t1", "value"));
-    assert_eq!(text(&doc, "ti"), "hello");
+    let t1 = doc.cell("t1", "value");
+    for name in ["ti", "copy", "tc", "tw"] {
+        assert_eq!(doc.cell(name, "value"), t1, "{name}");
+    }
 }
 
 #[test]
@@ -160,26 +124,6 @@ fn interned_ids_survive_a_rebuild() {
 }
 
 #[test]
-fn text_compares_by_id() {
-    let mut doc = load(
-        r#"<textInput name="ti" prefill="rain"/>
-        <text name="t">snow</text>
-        <boolean name="b1">$ti = rain</boolean>
-        <boolean name="b2">snow != $ti</boolean>
-        <boolean name="b3">$ti.value = $t</boolean>"#,
-    )
-    .unwrap();
-    assert_eq!(v(&doc, "b1", "value"), 1.0);
-    assert_eq!(v(&doc, "b2", "value"), 1.0);
-    assert_eq!(v(&doc, "b3", "value"), 0.0);
-    type_text(&mut doc, "ti", "snow");
-    assert_eq!(v(&doc, "b1", "value"), 0.0);
-    assert_eq!(v(&doc, "b2", "value"), 0.0);
-    assert_eq!(v(&doc, "b3", "value"), 1.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
 fn text_in_an_award_when() {
     let mut doc = load(
         r#"<textInput name="ti"/>
@@ -220,14 +164,6 @@ fn text_never_compares_as_a_number() {
             "{src}: {code} {what}"
         );
     }
-}
-
-#[test]
-fn mixed_text_input_content_is_refused() {
-    assert_eq!(
-        load_error(r#"<textInput name="ti">hello</textInput>"#).0,
-        "cells-unsupported"
-    );
 }
 
 // Math reads numbers: a string id named inside math is refused.

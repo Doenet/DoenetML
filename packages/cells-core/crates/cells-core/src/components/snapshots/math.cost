@@ -1,0 +1,17 @@
+a numeric math is its number, and a request through it lands on what it reads: cells 9 · essential 1 · constant 5 · instrs 3 · components 6
+a symbolic math is its expression, which follows the numbers it reads: cells 6 · essential 1 · constant 3 · instrs 2 · components 5
+a math of a numeric math reads its number: cells 12 · essential 1 · constant 5 · instrs 6 · components 6
+a call over numbers is a number; a constant call or one over a symbol stays as written: cells 16 · essential 1 · constant 7 · instrs 8 · components 7
+a call the engine reads with other arguments is the engine's: cells 8 · essential 1 · constant 3 · instrs 4 · components 5
+a call nothing reads is refused: cells 3 · essential 1 · constant 2 · instrs 0 · components 8
+text the engine does not read is refused; a missing operand is a blank: cells 5 · essential 0 · constant 5 · instrs 0 · components 3
+simplify and expand: cells 8 · essential 1 · constant 3 · instrs 4 · components 5
+a tuple counts its entries: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+format=latex reads LaTeX: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
+LaTeX holding a reference is refused: cells 4 · essential 0 · constant 4 · instrs 0 · components 3
+symbols split unless splitSymbols is false: cells 7 · essential 0 · constant 7 · instrs 0 · components 4
+functionSymbols are applied: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+a reading attribute bound to a reference is refused: cells 3 · essential 1 · constant 2 · instrs 0 · components 4
+text the compile does not read is the engine's: cells 12 · essential 0 · constant 12 · instrs 0 · components 6
+an evaluation in math is the function's formula at its input: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
+an evaluation in math follows its input and the numbers its formula reads: cells 10 · essential 2 · constant 4 · instrs 4 · components 7

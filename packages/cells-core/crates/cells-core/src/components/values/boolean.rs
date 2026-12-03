@@ -73,3 +73,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned { value });
     Ok(wiring)
 }
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "boolean.spec.rs"]
+mod spec;

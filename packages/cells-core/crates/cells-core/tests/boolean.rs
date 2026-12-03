@@ -6,27 +6,26 @@ mod common;
 
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error};
-use common::{req, set, type_into, v};
+use common::{req, set, v};
 
 fn b(doc: &cells_core::Document, name: &str) -> f64 {
     v(doc, name, "value")
 }
 
-/// `prefill` checks an input at first, which a student then changes; a
-/// bound input ignores it, as the current core does.
+/// What a student can write is state: a prefilled input, a literal an
+/// input is bound to; a condition is not. What each holds is in the
+/// boolean's and the boolean input's specs.
 #[test]
-fn prefill_checks_an_input_at_first() {
-    let mut doc = load(
-        r#"<booleanInput name="on" prefill="true"/><booleanInput name="off" prefill="false"/>
-        <boolean name="b"/><booleanInput name="bound" prefill="true" bindValueTo="$b"/>"#,
+fn a_written_value_is_state_and_a_condition_is_not() {
+    let doc = load(
+        r#"<booleanInput name="on" prefill="true"/>
+        <boolean name="f">false</boolean><booleanInput name="fi" bindValueTo="$f"/>
+        <numberInput name="n" value="2"/><boolean name="gt">$n > 3</boolean>"#,
     )
     .unwrap();
-    assert_eq!(b(&doc, "on"), 1.0);
-    assert_eq!(b(&doc, "off"), 0.0);
-    assert_eq!(b(&doc, "bound"), 0.0);
     assert!(doc.is_essential(doc.cell("on", "value").unwrap()));
-    set(&mut doc, "on", "value", 0.0);
-    assert_eq!(b(&doc, "on"), 0.0);
+    assert!(doc.is_essential(doc.cell("f", "value").unwrap()));
+    assert!(!doc.is_essential(doc.cell("gt", "value").unwrap()));
 }
 
 /// An empty boolean is false; an input bound to it makes it state.
@@ -56,34 +55,6 @@ fn update_value_writes_an_empty_boolean() {
 }
 
 #[test]
-fn literal_content_is_state_with_that_initial_value() {
-    let mut doc = load(
-        r#"<boolean name="t">true</boolean><boolean name="f">false</boolean>
-        <boolean name="mixed">trUe</boolean>
-        <boolean name="one">1</boolean><boolean name="ten">10</boolean>
-        <booleanInput name="fi" bindValueTo="$f"/>"#,
-    )
-    .unwrap();
-    assert_eq!(b(&doc, "t"), 1.0);
-    assert_eq!(b(&doc, "f"), 0.0);
-    assert_eq!(b(&doc, "mixed"), 1.0);
-    // A number is not true or false (D47 decision 4): a type mix, missing,
-    // with a warning that says to write `true` or `false`.
-    assert!(cells_core::program::is_missing(b(&doc, "one")));
-    assert!(cells_core::program::is_missing(b(&doc, "ten")));
-    assert_eq!(
-        doc.diagnostics()
-            .iter()
-            .filter(|d| d.code == "cells-type-mix")
-            .count(),
-        2
-    );
-    assert!(doc.is_essential(doc.cell("f", "value").unwrap()));
-    set(&mut doc, "fi", "value", 1.0);
-    assert_eq!(b(&doc, "f"), 1.0);
-}
-
-#[test]
 fn a_lone_reference_aliases_the_referent() {
     let mut doc = load(
         r#"<booleanInput name="bi"/>
@@ -102,117 +73,6 @@ fn a_lone_reference_aliases_the_referent() {
     // Writing through a copy writes the input.
     set(&mut doc, "b3", "value", 1.0);
     assert_eq!(b(&doc, "bi"), 1.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn conditions_over_numbers() {
-    let mut doc = load(
-        r#"<numberInput name="n" value="2"/><booleanInput name="a"/><booleanInput name="c"/>
-        <boolean name="gt">$n > 3</boolean>
-        <boolean name="le">$n <= 2</boolean>
-        <boolean name="eq">$n + 1 = 3</boolean>
-        <boolean name="ne">$n != 2</boolean>
-        <boolean name="logic">$a and not $c</boolean>
-        <boolean name="t">not(not true or false)</boolean>
-        <boolean name="f">true and not true</boolean>
-        <boolean name="notx">not x</boolean>"#,
-    )
-    .unwrap();
-    assert_eq!(b(&doc, "gt"), 0.0);
-    assert_eq!(b(&doc, "le"), 1.0);
-    assert_eq!(b(&doc, "eq"), 1.0);
-    assert_eq!(b(&doc, "ne"), 0.0);
-    assert_eq!(b(&doc, "logic"), 0.0);
-    assert_eq!(b(&doc, "t"), 1.0);
-    assert_eq!(b(&doc, "f"), 0.0);
-    // A free symbol evaluates to NaN, which is not truthy.
-    assert_eq!(b(&doc, "notx"), 1.0);
-    assert!(!doc.is_essential(doc.cell("gt", "value").unwrap()));
-    set(&mut doc, "n", "value", 5.0);
-    assert_eq!(b(&doc, "gt"), 1.0);
-    assert_eq!(b(&doc, "le"), 0.0);
-    assert_eq!(b(&doc, "eq"), 0.0);
-    assert_eq!(b(&doc, "ne"), 1.0);
-    set(&mut doc, "a", "value", 1.0);
-    assert_eq!(b(&doc, "logic"), 1.0);
-    set(&mut doc, "c", "value", 1.0);
-    assert_eq!(b(&doc, "logic"), 0.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn functions_the_lowering_does_not_know_are_evaluated_by_the_engine() {
-    let mut doc = load(
-        r#"<numberInput name="i" value="1"/>
-        <boolean name="small">abs(cos(pi*$i/2)) < 10^(-12)</boolean>
-        <boolean name="sq">sqrt($i) = 1</boolean>"#,
-    )
-    .unwrap();
-    assert_eq!(b(&doc, "small"), 1.0);
-    assert_eq!(b(&doc, "sq"), 1.0);
-    set(&mut doc, "i", "value", 2.0);
-    assert_eq!(b(&doc, "small"), 0.0);
-    assert_eq!(b(&doc, "sq"), 0.0);
-    set(&mut doc, "i", "value", 3.0);
-    assert_eq!(b(&doc, "small"), 1.0);
-}
-
-#[test]
-fn equality_of_expressions_in_the_engine() {
-    let doc = load(
-        r#"<boolean name="n1">sin^(-1)(x) = arcsin(x)</boolean>
-        <boolean name="s1" symbolicEquality>sin^(-1)(x) = arcsin(x)</boolean>
-        <boolean name="n2">sin^(-1)(1) = pi/2</boolean>
-        <boolean name="s2" symbolicEquality>sin^(-1)(1) = pi/2</boolean>
-        <boolean name="ss2" symbolicEquality simplifyOnCompare>sin^(-1)(1) = pi/2</boolean>
-        <boolean name="sse2" symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(1) = pi/2</boolean>
-        <boolean name="n3">(x+1)^2 = x^2 + 2x + 1</boolean>
-        <boolean name="s3" symbolicEquality>(x+1)^2 = x^2 + 2x + 1</boolean>
-        <boolean name="ss3" symbolicEquality simplifyOnCompare>(x+1)^2 = x^2 + 2x + 1</boolean>
-        <boolean name="sse3" symbolicEquality simplifyOnCompare expandOnCompare>(x+1)^2 = x^2 + 2x + 1</boolean>
-        <boolean name="ne">x + 1 != x + 2</boolean>
-        <boolean name="xy">xy = x*y</boolean>
-        <boolean name="diff">x = y</boolean>
-        <boolean name="tuple">(a, b) = (a, b)</boolean>
-        <boolean name="pct">50% = 0.5</boolean>"#,
-    )
-    .unwrap();
-    assert_eq!(b(&doc, "n1"), 1.0);
-    assert_eq!(b(&doc, "s1"), 1.0);
-    assert_eq!(b(&doc, "n2"), 1.0);
-    assert_eq!(b(&doc, "s2"), 0.0);
-    assert_eq!(b(&doc, "ss2"), 1.0);
-    assert_eq!(b(&doc, "sse2"), 1.0);
-    assert_eq!(b(&doc, "n3"), 1.0);
-    assert_eq!(b(&doc, "s3"), 0.0);
-    assert_eq!(b(&doc, "ss3"), 0.0);
-    assert_eq!(b(&doc, "sse3"), 1.0);
-    assert_eq!(b(&doc, "ne"), 1.0);
-    assert_eq!(b(&doc, "xy"), 1.0);
-    assert_eq!(b(&doc, "diff"), 0.0);
-    assert_eq!(b(&doc, "tuple"), 1.0);
-    assert_eq!(b(&doc, "pct"), 1.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn equality_with_a_math_input_follows_what_is_typed() {
-    let mut doc = load(
-        r#"<mathInput name="m"/>
-        <boolean name="b">$m = x</boolean>
-        <boolean name="s" symbolicEquality>$m = 2x</boolean>"#,
-    )
-    .unwrap();
-    assert_eq!(b(&doc, "b"), 0.0);
-    type_into(&mut doc, "m", "x");
-    assert_eq!(b(&doc, "b"), 1.0);
-    assert_eq!(b(&doc, "s"), 0.0);
-    type_into(&mut doc, "m", "x+x");
-    assert_eq!(b(&doc, "b"), 0.0);
-    assert_eq!(b(&doc, "s"), 0.0);
-    type_into(&mut doc, "m", "2x");
-    assert_eq!(b(&doc, "s"), 1.0);
     assert_eq!(reference::check(&doc), None);
 }
 

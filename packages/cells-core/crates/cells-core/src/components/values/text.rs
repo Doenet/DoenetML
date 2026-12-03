@@ -93,3 +93,7 @@ fn of_reference(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Ele
 fn mixed() -> Error {
     Error::Unsupported("<text> whose content mixes text, references or elements".into())
 }
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "text.spec.rs"]
+mod spec;

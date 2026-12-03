@@ -1,0 +1,126 @@
+//! `<boolean>`: literal content (`true`, `false`, nothing), one reference,
+//! or a condition; `=` between expressions compared in the engine under
+//! `symbolicEquality`, `simplifyOnCompare` and `expandOnCompare`.
+
+use crate::spec;
+
+spec! {
+    boolean;
+
+    case "literal content is its value, which an input bound to it writes" {
+        doenet r#"<boolean name="t">true</boolean><boolean name="f">false</boolean>
+                  <boolean name="mixed">trUe</boolean><boolean name="e"/>
+                  <booleanInput name="fi" bindValueTo="$f"><label>f</label></booleanInput>
+                  <booleanInput name="ei" bindValueTo="$e"><label>e</label></booleanInput>"#;
+        expect { "t.value" = 1, "f.value" = 0, "mixed.value" = 1, "e.value" = 0 }
+        request { "fi.value" = 1, "ei.value" = 1 }
+        expect { "f.value" = 1, "e.value" = 1 }
+    }
+
+    case "a number is not true or false" {
+        // A type mix (D47 decision 4): missing, with a warning that says to
+        // write `true` or `false`.
+        doenet r#"<boolean name="one">1</boolean><boolean name="ten">10</boolean>"#;
+        diagnostics["cells-type-mix", "cells-type-mix"]
+        expect { "one.value" = crate::program::MISSING, "ten.value" = crate::program::MISSING }
+    }
+
+    case "conditions over numbers" {
+        doenet r#"<numberInput name="n" value="2"><label>n</label></numberInput>
+                  <booleanInput name="a"><label>a</label></booleanInput>
+                  <booleanInput name="c"><label>c</label></booleanInput>
+                  <boolean name="gt">$n > 3</boolean>
+                  <boolean name="le">$n <= 2</boolean>
+                  <boolean name="eq">$n + 1 = 3</boolean>
+                  <boolean name="ne">$n != 2</boolean>
+                  <boolean name="logic">$a and not $c</boolean>
+                  <boolean name="t">not(not true or false)</boolean>
+                  <boolean name="f">true and not true</boolean>
+                  <boolean name="notx">not x</boolean>"#;
+        // A free symbol evaluates to NaN, which is not truthy.
+        expect {
+            "gt.value" = 0, "le.value" = 1, "eq.value" = 1, "ne.value" = 0, "logic.value" = 0,
+            "t.value" = 1, "f.value" = 0, "notx.value" = 1,
+        }
+        request { "n.value" = 5 }
+        expect { "gt.value" = 1, "le.value" = 0, "eq.value" = 0, "ne.value" = 1 }
+        request { "a.value" = 1 }
+        expect { "logic.value" = 1 }
+        request { "c.value" = 1 }
+        expect { "logic.value" = 0 }
+    }
+
+    case "functions the lowering does not know are evaluated by the engine" {
+        doenet r#"<numberInput name="i" value="1"><label>i</label></numberInput>
+                  <boolean name="small">abs(cos(pi*$i/2)) < 10^(-12)</boolean>
+                  <boolean name="sq">sqrt($i) = 1</boolean>"#;
+        expect { "small.value" = 1, "sq.value" = 1 }
+        request { "i.value" = 2 }
+        expect { "small.value" = 0, "sq.value" = 0 }
+        request { "i.value" = 3 }
+        expect { "small.value" = 1 }
+    }
+
+    case "a condition over a function compares its value, symbolically as written" {
+        doenet r#"<number name="t">1</number>
+                  <boolean name="b">sin($t) > 0.5</boolean>
+                  <boolean name="c">cos(pi) < -0.5</boolean>
+                  <boolean name="s" symbolicEquality>log10(10^3) = 3</boolean>
+                  <boolean name="n">log10(10^3) = 3</boolean>"#;
+        expect { "b.value" = 1, "c.value" = 1, "s.value" = 0, "n.value" = 1 }
+    }
+
+    case "a condition comparing calls over a math input" {
+        doenet r#"<mathInput prefill="1" name="i"><label>i</label></mathInput>
+                  <boolean name="b">floor(($i+1)/2) = ceil(($i-1)/2)</boolean>
+                  <boolean name="c">abs(cos(pi*$i/2)) < 10^(-12)</boolean>"#;
+        expect { "b.value" = 0, "c.value" = 1 }
+    }
+
+    case "equality of expressions under the compare attributes" {
+        doenet r#"<boolean name="n1">sin^(-1)(x) = arcsin(x)</boolean>
+                  <boolean name="s1" symbolicEquality>sin^(-1)(x) = arcsin(x)</boolean>
+                  <boolean name="n2">sin^(-1)(1) = pi/2</boolean>
+                  <boolean name="s2" symbolicEquality>sin^(-1)(1) = pi/2</boolean>
+                  <boolean name="ss2" symbolicEquality simplifyOnCompare>sin^(-1)(1) = pi/2</boolean>
+                  <boolean name="sse2" symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(1) = pi/2</boolean>
+                  <boolean name="n3">(x+1)^2 = x^2 + 2x + 1</boolean>
+                  <boolean name="s3" symbolicEquality>(x+1)^2 = x^2 + 2x + 1</boolean>
+                  <boolean name="ss3" symbolicEquality simplifyOnCompare>(x+1)^2 = x^2 + 2x + 1</boolean>
+                  <boolean name="sse3" symbolicEquality simplifyOnCompare expandOnCompare>(x+1)^2 = x^2 + 2x + 1</boolean>
+                  <boolean name="ne">x + 1 != x + 2</boolean>
+                  <boolean name="xy">xy = x*y</boolean>
+                  <boolean name="diff">x = y</boolean>
+                  <boolean name="tuple">(a, b) = (a, b)</boolean>
+                  <boolean name="pct">50% = 0.5</boolean>"#;
+        expect {
+            "n1.value" = 1, "s1.value" = 1, "n2.value" = 1, "s2.value" = 0, "ss2.value" = 1,
+            "sse2.value" = 1, "n3.value" = 1, "s3.value" = 0, "ss3.value" = 0, "sse3.value" = 1,
+            "ne.value" = 1, "xy.value" = 1, "diff.value" = 0, "tuple.value" = 1, "pct.value" = 1,
+        }
+    }
+
+    case "equality with a math input follows what is typed" {
+        doenet r#"<mathInput name="m"><label>m</label></mathInput>
+                  <boolean name="b">$m = x</boolean>
+                  <boolean name="s" symbolicEquality>$m = 2x</boolean>"#;
+        expect { "b.value" = 0 }
+        request { "m.expr" = "x" }
+        expect { "b.value" = 1, "s.value" = 0 }
+        request { "m.expr" = "x+x" }
+        expect { "b.value" = 0, "s.value" = 0 }
+        request { "m.expr" = "2x" }
+        expect { "s.value" = 1 }
+    }
+
+    case "texts compare as text" {
+        doenet r#"<textInput name="ti" prefill="rain"><label>t</label></textInput>
+                  <text name="t">snow</text>
+                  <boolean name="b1">$ti = rain</boolean>
+                  <boolean name="b2">snow != $ti</boolean>
+                  <boolean name="b3">$ti.value = $t</boolean>"#;
+        expect { "b1.value" = 1, "b2.value" = 1, "b3.value" = 0 }
+        request { "ti.value" = "snow" }
+        expect { "b1.value" = 0, "b2.value" = 0, "b3.value" = 1 }
+    }
+}

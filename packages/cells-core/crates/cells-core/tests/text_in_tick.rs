@@ -12,30 +12,19 @@ fn text(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
+/// A list's `text` is its entries joined; a `<text>` of a list is the
+/// same, in the text's spec.
 #[test]
-fn a_text_of_a_text_list_is_its_entries_joined() {
+fn a_lists_text_is_its_entries_joined() {
     let doc = load(
         r#"<textList name="tl">apple banana</textList>
-           <text name="t">$tl</text>
            <numberList name="nl">1 2.5 3</numberList>
-           <text name="n">$nl</text>
-           <booleanList name="bl">true false</booleanList>
-           <text name="b">$bl</text>
-           <mathList name="ml">x y+1</mathList>
-           <text name="m">$ml</text>
-           <textList name="one">pear</textList>
-           <text name="o">$one</text>
            <p name="pt">Text: $tl.text</p>
            <p name="pn">$nl.text</p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "pt"), "Text: apple, banana");
     assert_eq!(text(&doc, "pn"), "1, 2.5, 3");
-    assert_eq!(text(&doc, "t"), "apple, banana");
-    assert_eq!(text(&doc, "n"), "1, 2.5, 3");
-    assert_eq!(text(&doc, "b"), "true, false");
-    assert_eq!(text(&doc, "m"), "x, y + 1");
-    assert_eq!(text(&doc, "o"), "pear");
     assert_eq!(reference::check(&doc), None);
 }
 
