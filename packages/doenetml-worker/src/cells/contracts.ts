@@ -449,6 +449,17 @@ export function labelValue(table: CellsTable, c: number): string {
                 return `\\(${mdLatex(r, k)}\\)`;
             }
             if (type === "math") return `\\(${r.mathLatex(k)}\\)`;
+            // A prop reference's value (`$f.formula`), when it is math.
+            if (type === "mathValue") {
+                const cell = table.cell(k, "value");
+                if (
+                    cell !== undefined &&
+                    table.core.cell_holds(cell) === "math" &&
+                    !Number.isNaN(r.cell(cell))
+                ) {
+                    return `\\(${heldLatex(r, cell)}\\)`;
+                }
+            }
             return table.core.component_text(k);
         })
         .join("")

@@ -279,6 +279,18 @@ describe("references and copies", () => {
         ]);
     });
 
+    // A label shows math a prop reference holds as LaTeX, as a math it
+    // holds (ADR 0102).
+    it("labels with the LaTeX of math a prop reference holds", async () => {
+        const bridge = await load(
+            `<math name="m">x/2</math><textInput><label>Is $m.value</label></textInput>`,
+        );
+        const labels = byName(bridge.flatDast(), "textInput").map(
+            (e) => (e.data as any).props.label,
+        );
+        expect(labels).toEqual(["Is \\(\\frac{x}{2}\\)"]);
+    });
+
     // `labelIsName` makes a label of the component's name, which the core
     // keeps apart from its literal attributes.
     it("labels a component by its name", async () => {
