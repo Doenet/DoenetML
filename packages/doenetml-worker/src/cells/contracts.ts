@@ -924,6 +924,30 @@ function inGraphOnly(contract: Contract): Contract {
 
 /** A point's props: in a graph its coordinates, which the renderer
  * parses, else their LaTeX. */
+/** Where a point's label sits (`labelPosition`, a presentation
+ * attribute): its own, else what it references', lower case as the
+ * current core keeps it; `upperright` by default or for a value it does
+ * not take. */
+export function pointLabelPosition(table: CellsTable, c: number): string {
+    const position = table
+        .attrThrough(c, "labelPosition")
+        ?.trim()
+        .toLowerCase();
+    const valid = [
+        "upperright",
+        "upperleft",
+        "lowerright",
+        "lowerleft",
+        "top",
+        "bottom",
+        "left",
+        "right",
+    ];
+    return position !== undefined && valid.includes(position)
+        ? position
+        : "upperright";
+}
+
 function pointProps(r: Reads, c: number, inGraph: boolean) {
     const x = r.num(c, "x");
     const y = r.num(c, "y");
@@ -939,6 +963,11 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     return {
         x: mathObject(x),
         y: mathObject(y),
+        // A presentation attribute, sent when written (here or on what it
+        // references).
+        ...(r.table.attrThrough(c, "labelPosition") !== null
+            ? { labelPosition: pointLabelPosition(r.table, c) }
+            : {}),
         ...(fixedInPlace ? { draggable: false } : {}),
     };
 }

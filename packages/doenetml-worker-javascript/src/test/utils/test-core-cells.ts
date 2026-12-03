@@ -37,6 +37,7 @@ import {
     Reads,
     inputShortDescription,
     label,
+    pointLabelPosition,
     SECTION_KINDS,
     sectionBoxed,
     TRANSPARENT,
@@ -1237,6 +1238,8 @@ const STATE: Record<string, Record<string, Reader>> = {
         // The text of its `<label>` child, a component (ADR 0024), else
         // its `label` attribute, as the bridge draws it.
         label: latexLabel,
+        // Where its label sits, as the bridge sends it.
+        labelPosition: (_g, x) => pointLabelPosition(x.cells.table, x.idx),
         // Whether any of its constraints applied (ADR 0080), and whether
         // a drag may move it (ADR 0070): 0/1 cells.
         constraintUsed: (g) => g("constraintUsed") === 1,
