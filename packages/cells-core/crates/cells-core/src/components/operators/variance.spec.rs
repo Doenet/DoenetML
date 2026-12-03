@@ -45,4 +45,13 @@ spec! {
             "s.expr" = "sqrt((x^2 + 1^2 - (x + 1)^2/2)/2)",
         }
     }
+
+    case "of more operands than one instruction reads: from their sums in chunks" {
+        doenet r#"<booleanInput name="pop"><label>p</label></booleanInput>
+                  <variance name="v" population="$pop"><sequence to="100"/></variance>
+                  <standardDeviation name="s"><sequence to="100"/></standardDeviation>"#;
+        expect { "v.value" = 83325.0 / 99.0, "s.value" = (83325.0f64 / 99.0).sqrt() }
+        request { "pop.value" = 1 }
+        expect { "v.value" = 833.25 }
+    }
 }

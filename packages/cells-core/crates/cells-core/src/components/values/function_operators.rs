@@ -5,20 +5,28 @@
 //! is evaluated, sampled as a curve and differentiated as a `<function>` is.
 
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::components::values::curve::{FunctionParts, function_curve, referenced_function};
 use crate::error::Result;
 use crate::program::{Post, SymKind};
 
 component! {
-    /// `<clampFunction lowerValue="-3" upperValue="5">$f</clampFunction>`:
-    /// its children's function (a `$f`, or math in `x`) with every value
-    /// held between `lowerValue` (0 by default) and `upperValue` (1). As a
-    /// curve, its `SAMPLES` cells from `samples` on, over the enclosing
-    /// graph's x-range, as a `<function>`'s.
-    tags: ["clampFunction"],
-    variant: SymKind::ClampFunction,
+    /// Its children's function with every value brought into the range from
+    /// `lowerValue` to `upperValue`, each tag with the engine's operator that
+    /// does it.
+    tags {
+        /// `<clampFunction lowerValue="-3" upperValue="5">$f</clampFunction>`:
+        /// its children's function (a `$f`, or math in `x`) with every value
+        /// held between `lowerValue` (0 by default) and `upperValue` (1). As a
+        /// curve, its `SAMPLES` cells from `samples` on, over the enclosing
+        /// graph's x-range, as a `<function>`'s.
+        "clampFunction" => SymKind::ClampFunction,
+        /// `<wrapFunctionPeriodic lowerValue="-2" upperValue="3">$f</wrapFunctionPeriodic>`:
+        /// its children's function with every value wrapped into the range from
+        /// `lowerValue` to `upperValue`, `lowerValue + mod(f(x) - lowerValue,
+        /// upperValue - lowerValue)`; a clamp's definition under its own tag.
+        "wrapFunctionPeriodic" => SymKind::WrapFunctionPeriodic,
+    }
     flags: [copyable, symbolic],
     renders: InGraph,
     default_prop: expr,
@@ -50,17 +58,10 @@ component! {
     planner: Plan(plan),
 }
 
-/// `<wrapFunctionPeriodic lowerValue="-2" upperValue="3">$f</wrapFunctionPeriodic>`:
-/// its children's function with every value wrapped into the range from
-/// `lowerValue` to `upperValue`, `lowerValue + mod(f(x) - lowerValue,
-/// upperValue - lowerValue)`; a clamp's definition under its own tag.
-pub(crate) const WRAP_FUNCTION_PERIODIC: ComponentDef =
-    DEFINITION.variant(&["wrapFunctionPeriodic"], &SymKind::WrapFunctionPeriodic);
-
 /// The children's expression, the bounds (literal or computed, else 0 and
 /// 1), the operator over them, and its samples over the x-range of the
 /// graph it sits in, else [-10, 10].
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let component_type = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
     let nodes = attrs.children.unwrap_or_default();
@@ -83,7 +84,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::attr(attr, source).unwrap_or(Wire::constant(default))
     };
     // The engine's operator over the function and the bounds.
-    let kind = *component_type.variant::<SymKind>();
     let domain_ports = [
         at.domainMin,
         at.domainMax,

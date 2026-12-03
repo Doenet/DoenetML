@@ -144,3 +144,11 @@ Tests: `sequence.spec.rs`, `select_from_sequence.spec.rs`,
 `structural_sequence.spec.rs`, `point_list_entry.spec.rs`,
 `typed_sequence.rs`'s unit tests, `tests/typed_sequences.rs`,
 `tests/repeat_literal.rs` and the bridge tests.
+
+## Migration
+
+2026-12-03 (ADR 0104, a user decision amending decision 5): a structural
+sequence of letters may take `from`, `to`, `step` and `length` from a value;
+the compile interns the letters of 1 to 702 (`a` to `zz`), and
+`SymKind::Letters` is a lookup, so an entry past them is missing. "Letters
+whose `from`, `to`, `step` or `length` follow a value" is no longer refused.

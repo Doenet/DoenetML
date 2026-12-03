@@ -116,6 +116,13 @@ are all `Section`). Not to be confused with a *value type* (number, math,
 text), which is the kind of value a cell or prop holds.
 _Avoid_: kind (the current core and DoenetML's docs say component type)
 
+**Tags table** — One `component!` block that makes several component
+types, one per row of its `tags { .. }`: everything the block declares is
+shared, and a row gives its tag and the argument its planner takes (the
+`<floor>` row hands the planner `OneInput(SnapFloor, Floor)`), and may
+change a declared field (`<differences>`'s entries) (ADR 0102).
+_Avoid_: variant (a document's variant is what a load chose, ADR 0085)
+
 **Author type** — What a component, an entry or a reference *is*, in words an
 author would use: a tag (`math`, `point`; all content is one type), a list of
 a type, or a tuple (`AuthorType`, ADR 0076). Decided from the DoenetML alone,

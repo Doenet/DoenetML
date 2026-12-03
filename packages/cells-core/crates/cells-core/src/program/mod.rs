@@ -634,6 +634,26 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => 1.0,
             }
         }
+        SymKind::PiecewiseCases => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..]).to_value();
+        }
+        // The blank (a NaN math cell) has nothing to take out.
+        SymKind::ExtractMath { what } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => {
+                    let part = crate::sym::extract::extract(engine.expr(h), what, v(1));
+                    engine.store(part).to_value()
+                }
+                None => engine.blank().to_value(),
+            };
+        }
+        SymKind::SimplifyAssuming { expand } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.simplify_assuming(h, handle(v(1)), expand).to_value(),
+                None => engine.blank().to_value(),
+            };
+        }
         SymKind::Extrema { max, of } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
@@ -717,7 +737,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
         | SymKind::Letters
-        | SymKind::LetterNumber => {
+        | SymKind::LetterNumber
+        | SymKind::LettersLowercase
+        | SymKind::MathOperator => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -962,9 +984,11 @@ fn run_text(
         SymKind::Letters => {
             let (n, lowercase) = (v(0), v(1) == 1.0);
             out[0] = match texts {
-                Some(t) if n >= 1.0 && n.fract() == 0.0 && n < 1e15 => {
-                    t.intern(&texts::letters(n as u64, lowercase))
-                }
+                // A lookup: the compile interned every string the entry
+                // may be (ADR 0074, ADR 0104), so it makes none.
+                Some(t) if n >= 1.0 && n.fract() == 0.0 && n < 1e15 => t
+                    .find(&texts::letters(n as u64, lowercase))
+                    .unwrap_or(MISSING),
                 _ => MISSING,
             };
         }
@@ -987,6 +1011,26 @@ fn run_text(
         SymKind::LetterNumber => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
             out[0] = texts::letters_number(text).unwrap_or(f64::NAN);
+        }
+        // A lookup: the compile interned every operator it may name (ADR
+        // 0102), so it makes no string.
+        SymKind::MathOperator => {
+            let name = match handle(v(0)) {
+                Some(h) => crate::sym::extract::operator(engine.expr(h)),
+                None => String::new(),
+            };
+            out[0] = texts
+                .as_deref_mut()
+                .and_then(|t| t.find(&name))
+                .unwrap_or(MISSING);
+        }
+        SymKind::LettersLowercase => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            out[0] = if text.chars().all(|c| c.is_ascii_uppercase()) {
+                0.0
+            } else {
+                1.0
+            };
         }
         _ => unreachable!("not a text operation"),
     }

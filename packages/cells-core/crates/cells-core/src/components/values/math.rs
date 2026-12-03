@@ -1,18 +1,27 @@
 //! `<math>`: its definition and its planner.
 
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, Settle};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
 component! {
-    /// `<math>`: lowered to a numeric chain in `value` when its expression is
-    /// all numbers and numeric cells (`expr` is then NaN). Otherwise a math
-    /// cell: `expr` holds an engine handle, instantiated from the template
-    /// whenever a leaf changes (then simplified or expanded if the attribute
-    /// says so), and `value` evaluates it (NaN with free symbols).
-    tags: ["math"],
+    /// A math, and a `<coords>`, a math whose tuples are vectors.
+    tags {
+        /// `<math>`: lowered to a numeric chain in `value` when its
+        /// expression is all numbers and numeric cells (`expr` is then NaN).
+        /// Otherwise a math cell: `expr` holds an engine handle,
+        /// instantiated from the template whenever a leaf changes (then
+        /// simplified or expanded if the attribute says so), and `value`
+        /// evaluates it (NaN with free symbols).
+        "math" => MathKind::Math,
+        /// `<coords>`: a `<math>` with `createVectors` always on, the
+        /// coordinates of a point as the current core's `Coords.js` holds
+        /// them, which outlining settles as itself whatever its text
+        /// (`<coords extend="$P.coords"/>`, `<coords>(1, 2)</coords>`).
+        "coords" => MathKind::Coords => .settle(Settle::FromMathText(coords_settled)),
+    }
     flags: [copyable],
     text: Math(expr, value),
     settle: FromMathText(settled_type),
@@ -37,6 +46,10 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // 1 when it is written `unordered`, or holds one reference to a
+        // math that is (planned as a display setting is: a sole child's,
+        // ADR 0104); not given (NaN) otherwise.
+        unordered: display,
         ..anchor
     }
     attributes {
@@ -54,6 +67,12 @@ component! {
         format: Text,
         splitSymbols: Bool(true),
         functionSymbols: Text,
+        // Numbers in scientific notation (`1E-15`), read while outlining
+        // as `format` is (ADR 0104).
+        parseScientificNotation: Bool(false),
+        // What a full simplify may assume (`x > 0`, `x elementof R`; ADR
+        // 0102): a relation, an `and` of them, or a list of either.
+        assumptions: Math,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
@@ -81,12 +100,19 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
     wiring_of_type(ComponentType::Math, id, post)
 }
 
-/// What a type sharing a math's definition is among them: a `<math>`, or
-/// a `<coords>`, whose tuples are always vectors.
+/// What a math's planner is handed by its tag: a `<math>`, or a
+/// `<coords>`, whose tuples are always vectors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MathKind {
+    /// A `<math>`.
+    Math,
     /// A `<coords>`: `createVectors` always on.
     Coords,
+}
+
+/// A coords is a coords whatever its text.
+fn coords_settled(_: &[Token]) -> ComponentType {
+    ComponentType::Coords
 }
 
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
@@ -98,6 +124,35 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
         value: Source::Flow(Flow::MathValue(id)).into(),
     });
     wiring
+}
+
+/// A math simplified under its `assumptions` (ADR 0104): its expression,
+/// its tuples and pairs made vectors and intervals as `shapes` asks, then
+/// [`SymKind::SimplifyAssuming`] of it and the assumptions, which may
+/// follow a value.
+fn assuming(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    id: ExprId,
+    nodes: &[crate::dast::NodeId],
+    expand: bool,
+    shapes: (bool, bool),
+) -> Result<ElemWiring> {
+    let mut wiring = ElemWiring::of(ty);
+    let assumed = ctx.lenient_math(nodes)?;
+    let assumed = wiring.hidden(Source::sym_expr(assumed, Post::None));
+    let held = wiring.hidden(Source::sym_expr(
+        id,
+        Post::None.with_shapes(shapes.0, shapes.1),
+    ));
+    wiring.set_planned(Planned {
+        expr: Wire::computed(
+            OpSpec::Sym(SymKind::SimplifyAssuming { expand }),
+            vec![held, assumed],
+        ),
+        value: Source::Flow(Flow::MathValue(id)).into(),
+    });
+    Ok(wiring)
 }
 
 /// What a math does to its expression, from its `expand` and `simplify`.
@@ -180,24 +235,34 @@ fn with_entry_cells(
 
 /// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
 /// or a math cell, simplified or expanded as its attributes say.
-/// A `<coords>` (its variant, [`MathKind::Coords`]) is planned as a math
-/// whose tuples are vectors.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+/// A `<coords>` ([`MathKind::Coords`]) is planned as a math whose tuples
+/// are vectors.
+fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let coords = ty
-        .def()
-        .variant
-        .and_then(|v| v.downcast_ref::<MathKind>())
-        .is_some_and(|k| *k == MathKind::Coords);
+    let coords = kind == MathKind::Coords;
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
         ParsedMath::Expr(id) => {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
-            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?
-                .with_shapes(attrs.createVectors || coords, attrs.createIntervals);
-            wiring_of_type(ty, id, post)
+            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?;
+            let shapes = (attrs.createVectors || coords, attrs.createIntervals);
+            let full = matches!(
+                attrs
+                    .simplify
+                    .as_deref()
+                    .and_then(crate::program::simplify_level),
+                Some(crate::program::Simplify::Full)
+            );
+            match &attrs.assumptions {
+                Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
+                _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
+            }
         }
     })
 }
+
+#[cfg(test)]
+#[path = "coords.spec.rs"]
+mod coords_spec;

@@ -3,23 +3,25 @@
 //! (ADR 0041), or, over math, its expression (ADR 0043).
 
 use super::over_math::{self, Kind};
-use super::{PieceKind, operands};
+use super::{MAX_REDUCED, PieceKind, operands_up_to, reduce};
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::limits::byte;
-use crate::program::{Reduction, VecOp};
+use crate::program::Reduction;
 
 component! {
-    /// `<variance population>1 2 $a</variance>`: the variance of its
-    /// operands, a sample's unless `population` holds; with none, no value.
-    /// Over math it is the expression, the sum of the squares less the
-    /// square of the sum over their number, over that number (less one for
-    /// a sample's), when `population` is written as a literal. A request
-    /// cannot change it, as in the current core.
-    tags: ["variance"],
-    variant: Reduction::Variance,
+    /// The variance of its operands, or a measure of it, each tag with its own.
+    tags {
+        /// `<variance population>1 2 $a</variance>`: the variance of its
+        /// operands, a sample's unless `population` holds; with none, no value.
+        /// Over math it is the expression, the sum of the squares less the
+        /// square of the sum over their number, over that number (less one for
+        /// a sample's), when `population` is written as a literal. A request
+        /// cannot change it, as in the current core.
+        "variance" => Reduction::Variance,
+        /// `<standardDeviation>`: the square root of the variance.
+        "standardDeviation" => Reduction::StandardDeviation,
+    }
     flags: [copyable],
     value: Math(expr),
     props {
@@ -38,10 +40,6 @@ component! {
     children: List,
     planner: Plan(plan),
 }
-
-/// `<standardDeviation>`: the square root of the variance.
-pub(crate) const STANDARD_DEVIATION: ComponentDef =
-    DEFINITION.variant(&["standardDeviation"], &Reduction::StandardDeviation);
 
 /// The variance of operands spelled `texts` (each in parentheses), as the
 /// current core builds it: a population's when `population`, and its
@@ -66,11 +64,10 @@ fn spelled(op: Reduction, population: bool, texts: &[String]) -> String {
 }
 
 /// Its `value`: over numbers, an instruction over `population` and a
-/// hidden port per operand ([`operands`]); over math, an `Evaluate` of
+/// hidden port per operand ([`operands_up_to`]); over math, an `Evaluate` of
 /// `expr` ([`over_math`]).
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let reduction = *ty.variant::<Reduction>();
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
@@ -98,16 +95,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => Wire::absent(),
     };
-    let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
+    let args = operands_up_to(
+        ctx,
+        &mut wiring,
+        pieces,
+        PieceKind::Math,
+        false,
+        MAX_REDUCED,
+    )?;
     let numeric = if args.is_empty() {
         Wire::absent()
     } else {
-        let op = VecOp::Reduce {
-            op: reduction,
-            n: byte(args.len() + 1),
-        };
-        let inputs = std::iter::once(at.population).chain(args).collect();
-        Source::vector(op, inputs).into()
+        reduce(ctx, &mut wiring, reduction, Some(at.population), args)?.into()
     };
     let value = over_math::value(&mut wiring, at.expr, numeric);
     wiring.set_planned(Planned {

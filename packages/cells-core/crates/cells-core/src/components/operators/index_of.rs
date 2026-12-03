@@ -7,17 +7,27 @@
 
 use super::{PieceKind, operands};
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{Reduction, VecOp};
 
 component! {
-    /// `<argMin>3 1 2</argMin>`: the position (from 1) of its least
-    /// operand, the first of equal ones; 0 with none.
-    tags: ["argMin"],
-    variant: Find::Least,
+    /// A position among its operands, each tag with what it looks for.
+    tags {
+        /// `<argMin>3 1 2</argMin>`: the position (from 1) of its least
+        /// operand, the first of equal ones; 0 with none.
+        "argMin" => Find::Least,
+        /// `<argMax>`: the position of its greatest operand.
+        "argMax" => Find::Greatest,
+        /// `<indexOf target>`: the position of the first operand equal to its
+        /// target, 0 when none is.
+        "indexOf" => Find::Equal,
+        /// `<searchSorted target side allowUnsorted>`: the position at which its
+        /// target would go among its operands, which must be in increasing order
+        /// unless `allowUnsorted`; 0 when they are not, or there are none.
+        "searchSorted" => Find::Place,
+    }
     flags: [copyable],
     value: Number,
     props {
@@ -32,16 +42,6 @@ component! {
     children: List,
     planner: Plan(plan),
 }
-
-/// `<argMax>`: the position of its greatest operand.
-pub(crate) const ARG_MAX: ComponentDef = DEFINITION.variant(&["argMax"], &Find::Greatest);
-/// `<indexOf target>`: the position of the first operand equal to its
-/// target, 0 when none is.
-pub(crate) const INDEX_OF: ComponentDef = DEFINITION.variant(&["indexOf"], &Find::Equal);
-/// `<searchSorted target side allowUnsorted>`: the position at which its
-/// target would go among its operands, which must be in increasing order
-/// unless `allowUnsorted`; 0 when they are not, or there are none.
-pub(crate) const SEARCH_SORTED: ComponentDef = DEFINITION.variant(&["searchSorted"], &Find::Place);
 
 /// What a type of this table looks for among its operands.
 #[derive(Clone, Copy, PartialEq)]
@@ -68,9 +68,8 @@ const NO_VALUES: &str = "doenet-i0049";
 
 /// Its `value`: an instruction over the target, for the two that take
 /// one, and a hidden port per operand ([`operands`]).
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let find = *ty.variant::<Find>();
     let attrs = Attrs::of(ctx.record());
     let refuse = |attr: &str| {
         Err(Error::Unsupported(format!(

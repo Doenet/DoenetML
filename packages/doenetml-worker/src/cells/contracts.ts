@@ -449,6 +449,17 @@ export function labelValue(table: CellsTable, c: number): string {
                 return `\\(${mdLatex(r, k)}\\)`;
             }
             if (type === "math") return `\\(${r.mathLatex(k)}\\)`;
+            // A prop reference's value (`$f.formula`), when it is math.
+            if (type === "mathValue") {
+                const cell = table.cell(k, "value");
+                if (
+                    cell !== undefined &&
+                    table.core.cell_holds(cell) === "math" &&
+                    !Number.isNaN(r.cell(cell))
+                ) {
+                    return `\\(${heldLatex(r, cell)}\\)`;
+                }
+            }
             return table.core.component_text(k);
         })
         .join("")
@@ -669,6 +680,8 @@ const NUMBER_TYPES = new Set([
     "mod",
     "gcd",
     "lcm",
+    // A part of a math (ADR 0104).
+    "extractMath",
     "integer",
     "argMin",
     "argMax",
@@ -705,6 +718,14 @@ function valueLatex(r: Reads, c: number): string {
     }
     if (type === "intComma") {
         return groupDigits(r.numText(c, "value", null));
+    }
+    // A function shows its formula, a piecewise function its cases (ADR
+    // 0102), rounded and written by its number-display settings.
+    if (type === "function" || type === "piecewiseFunction") {
+        const expr = r.table.cell(c, "expr");
+        if (expr === undefined || Number.isNaN(r.cell(expr))) return BLANK;
+        const display = displaySettings(r.table, c, (cell) => r.cell(cell));
+        return r.table.core.display_latex(expr, display);
     }
     if (type === "pluralize") return `\\text{${r.text(c, "value")}}`;
     if (type === "text" || type === "textInput") {
@@ -1550,6 +1571,12 @@ export const CONTRACTS: Record<string, Contract> = {
     mod: OPERATOR_VALUE,
     gcd: OPERATOR_VALUE,
     lcm: OPERATOR_VALUE,
+    // A part of a math, and its top operator as text (ADR 0104).
+    extractMath: OPERATOR_VALUE,
+    extractMathOperator: {
+        props: (r, c) => ({ text: r.text(c, "value") }),
+        noChildren: true,
+    },
     and: BOOLEAN_OPERATOR,
     or: BOOLEAN_OPERATOR,
     xor: BOOLEAN_OPERATOR,

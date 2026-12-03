@@ -373,11 +373,23 @@ impl ComponentType {
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
             IntComma => &[("value", Is(Integer))],
             // A math written as a tuple's entries (ADR 0064 §1).
-            Math | Coords => &[("value", Is(Math)), ("entries", ListOf(Math))],
+            Math | Coords => &[
+                ("value", Is(Math)),
+                ("entries", ListOf(Math)),
+                // Whether it compares in any order (ADR 0104).
+                ("unordered", Is(Boolean)),
+            ],
             Interval => &[("value", Is(Math))],
             Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
+            // A part of a math and its top operator (ADR 0104).
+            ExtractMath => &[
+                ("value", Is(Math)),
+                ("operandNumber", Is(Number)),
+                ("argumentNumber", Is(Number)),
+            ],
+            ExtractMathOperator => &[("value", Is(Text))],
             Evaluate => &[
                 ("function", Is(Function)),
                 ("input", Is(Math)),

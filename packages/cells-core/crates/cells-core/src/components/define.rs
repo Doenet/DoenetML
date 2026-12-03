@@ -404,7 +404,7 @@ pub(super) const fn definition(
         scored: None,
         constrain_target: None,
         params: &[],
-        variant: None,
+        planner_argument: None,
     }
 }
 
@@ -661,22 +661,13 @@ impl ComponentDef {
         self.tags = tags;
         self
     }
-    /// The same definition under other tags, as the variant `of` it: what
-    /// the planner the two share reads to tell them apart
-    /// ([`ComponentType::variant`](super::ComponentType::variant)), so it
-    /// matches on no type. `<product>` is `<sum>`'s with
-    /// `Reduction::Product`.
-    pub(super) const fn variant<V: std::any::Any + Send + Sync>(
-        self,
-        tags: &'static [&'static str],
-        of: &'static V,
+    /// The argument a `tags { .. }` table's row hands the planner (its
+    /// `argument:`, which the table writes).
+    pub(super) const fn planner_argument(
+        mut self,
+        argument: &'static super::PlannerArgument,
     ) -> Self {
-        self.with_tags(tags).variant_of(of)
-    }
-    /// What the type is among those sharing its definition; a block's
-    /// `variant: ..` calls this.
-    pub(super) const fn variant_of(mut self, of: &'static super::Variant) -> Self {
-        self.variant = Some(of);
+        self.planner_argument = Some(argument);
         self
     }
     /// A list whose entries are `less` fewer than its children's
@@ -892,11 +883,18 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// table lacks fails to compile. The sections come in the order below;
 /// only `tags`, `props` and `planner` are required.
 ///
-/// `variant: v`, after `tags`, says what the type is among the types that
-/// share its definition, each of the others made by
-/// `DEFINITION.variant(&["tag"], &v)`: a value of a type the planner they
-/// share chooses and reads back (`ctx.component_type().variant::<V>()`),
-/// so it matches on no type.
+/// `tags { "abs" => OneInput(..), "sign" => OneInput(..), .. }`, in place
+/// of `tags: [..]`, makes one component type per row from the one block:
+/// everything the block declares is shared, and a row gives its tag and
+/// the argument the planner takes, `fn plan(ctx, op: &OneInput)`, by which
+/// it tells the types apart without matching on one. A row after the
+/// first may also change a field the block declares, as the builder of
+/// that name does: `"differences" => Scan::Differences =>
+/// .with_entries_less(1)`. The block makes `DEFINITION`, the first row's,
+/// and `TAGS`, by which the type list names each row's type
+/// (`Sign => operators::abs::TAGS["sign"]`). Every row's argument is of
+/// the type the planner takes, and the type list names only tags the table
+/// has, or it fails to compile. The planner must be `Plan(f)`.
 ///
 /// `reads_as: T` says a bare reference to a component of this type is a
 /// `T` holding its value, not a copy (`$mi` of a `<mathInput>` is a
@@ -1021,16 +1019,69 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// }
 /// ```
 macro_rules! component {
+    // A `tags { .. }` table: the block under its first tag, with the
+    // planner handed each tag's argument, and `TAGS`, every tag's type.
+    (
+        $(#[$doc:meta])*
+        tags {
+            $(#[$doc0:meta])* $tag0:literal => $arg0:expr
+            $(, $(#[$tdoc:meta])* $tag:literal => $arg:expr
+                $(=> $(.$change:ident($($carg:tt)*))+)?)* $(,)?
+        }
+        $($rest:tt)*
+    ) => {
+        $crate::components::define::component! {
+            $(#[$doc])*
+            tags: [$tag0],
+            argument: $arg0,
+            $($rest)*
+        }
+
+        /// The block's types, one per row of its `tags { .. }` table:
+        /// `TAGS.get("tag")`, as the type list names them.
+        pub(crate) struct TagTable;
+
+        impl TagTable {
+            /// The type of the row of `tag`. A tag the table lacks fails to
+            /// compile, as the type list is a `const`.
+            pub(crate) const fn get(self, tag: &str) -> $crate::components::ComponentDef {
+                if $crate::components::define::str_eq(tag, $tag0) {
+                    return DEFINITION;
+                }
+                $(if $crate::components::define::str_eq(tag, $tag) {
+                    const ARGUMENT: &$crate::components::PlannerArgument = &$arg;
+                    return DEFINITION
+                        .with_tags(&[$tag])
+                        .planner_argument(ARGUMENT)
+                        $($(.$change($($carg)*))+)?;
+                })*
+                panic!("a tag its `tags {{ .. }}` table does not list")
+            }
+        }
+
+        /// The block's types by tag ([`TagTable::get`]).
+        pub(crate) const TAGS: TagTable = TagTable;
+
+        // Every row's argument is of one type: the first's, which the
+        // planner takes (`@planner`).
+        const _: () = {
+            #[allow(dead_code)]
+            fn one_type() {
+                let _ = [&$arg0 $(, &$arg)*];
+            }
+        };
+    };
     // A type with no props of its own.
     (
         $(#[$doc:meta])*
         tags: [$($tag:literal),+ $(,)?],
-        $(variant: $variant:expr,)?
+        $(argument: $argument:expr,)?
         $(flags: [$($flag:ident),* $(,)?],)?
         $(renders: $renders:ident,)?
         $(reads_as: $ras:ident,)?
         $(roles: [$($role:ident),* $(,)?],)?
         $(structure: $stkind:ident $({ $($stfield:ident : $stprop:ident),* $(,)? })?,)?
+        $(encloses: $ekind:ident,)?
         $(needs: $needs:ident,)?
         $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
@@ -1054,15 +1105,16 @@ macro_rules! component {
                 &[$($tag),+],
                 $crate::components::define::ONLY_HOLD_FLAGS,
             )
-                $(.variant_of({
-                    const VARIANT: &$crate::components::Variant = &$variant;
-                    VARIANT
+                $(.planner_argument({
+                    const ARGUMENT: &$crate::components::PlannerArgument = &$argument;
+                    ARGUMENT
                 }))?
                 $($(.$flag())*)?
                 $(.renders($crate::components::Renders::$renders))?
                 $(.reads_as($crate::components::ComponentType::$ras))?
                 $(.roles(&[$($crate::components::Role::$role),*]))?
                 $(.structure_kind($crate::components::define::component!(@structure $stkind $({ $($stfield : $stprop),* })?)))?
+                $(.encloses($crate::components::define::component!(@encloses $ekind)))?
                 $(.needs($crate::components::Needs::$needs))?
                 $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
@@ -1082,7 +1134,7 @@ macro_rules! component {
                 .children(CHILDREN)
                 $(.machinery($crate::components::Machinery::$mach))?
                 $(.owner($crate::components::ComponentType::$owner))?
-                .planner($crate::components::define::component!(@planner $($pkind $(($pfn))?)?));
+                .planner($crate::components::define::component!(@planner [$($argument)?] $($pkind $(($pfn))?)?));
 
         $crate::components::define::component!(@record
             [$($($aname : $akind $(($($akarg)*))?),*)?]
@@ -1092,7 +1144,7 @@ macro_rules! component {
     (
         $(#[$doc:meta])*
         tags: [$($tag:literal),+ $(,)?],
-        $(variant: $variant:expr,)?
+        $(argument: $argument:expr,)?
         $(flags: [$($flag:ident),* $(,)?],)?
         $(renders: $renders:ident,)?
         $(reads_as: $ras:ident,)?
@@ -1108,7 +1160,7 @@ macro_rules! component {
         $(response: $rkind:ident ($rprop:ident),)?
         $(value: $vkind:ident $(($($vprop:ident),+ $(,)?))?,)?
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
-        $(encloses: $ekind:ident ($($eprop:ident),+ $(,)?),)?
+        $(encloses: $ekind:ident $(($($eprop:ident),+ $(,)?))?,)?
         $(needs: $needs:ident,)?
         $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
@@ -1180,9 +1232,9 @@ macro_rules! component {
         $(#[$doc])*
         pub(crate) const DEFINITION: $crate::components::ComponentDef =
             $crate::components::define::definition(&[$($tag),+], PROPS)
-                $(.variant_of({
-                    const VARIANT: &$crate::components::Variant = &$variant;
-                    VARIANT
+                $(.planner_argument({
+                    const ARGUMENT: &$crate::components::PlannerArgument = &$argument;
+                    ARGUMENT
                 }))?
                 $($(.$flag())*)?
                 $(.renders($crate::components::Renders::$renders))?
@@ -1228,7 +1280,7 @@ macro_rules! component {
                 $(.text($crate::components::TextKind::$tkind(
                     $($crate::components::define::at(PROPS, stringify!($tprop))),+
                 )))?
-                $(.encloses($crate::components::define::component!(@encloses $ekind($($eprop),+))))?
+                $(.encloses($crate::components::define::component!(@encloses $ekind $(($($eprop),+))?)))?
                 $(.needs($crate::components::Needs::$needs))?
                 $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
@@ -1304,7 +1356,7 @@ macro_rules! component {
                 }))?
                 $(.machinery($crate::components::Machinery::$mach))?
                 $(.owner($crate::components::ComponentType::$owner))?
-                .planner($crate::components::define::component!(@planner $($pkind $(($pfn))?)?));
+                .planner($crate::components::define::component!(@planner [$($argument)?] $($pkind $(($pfn))?)?));
 
         const PROPS: &[$crate::components::PropDef] = &$crate::components::define::props([
             $(
@@ -1608,6 +1660,9 @@ macro_rules! component {
             ],
         }
     };
+    (@encloses Notation) => {
+        $crate::components::Encloses::Notation
+    };
     (@encloses Sticky($threshold:ident, $relative:ident)) => {
         $crate::components::Encloses::Sticky {
             threshold: $crate::components::define::at(PROPS, stringify!($threshold)),
@@ -1774,7 +1829,7 @@ macro_rules! component {
     (@cget List, $r:ident) => { $r.child_list() };
     (@cget $other:ident, $r:ident) => { () };
     // A type that names machinery, or is owned, plans nothing itself.
-    (@planner) => { $crate::compile::api::Planner::Props };
+    (@planner []) => { $crate::compile::api::Planner::Props };
     (@kind Scalar) => { $crate::components::AttrKind::Scalar };
     (@kind Value) => { $crate::components::AttrKind::Value };
     (@kind Point) => { $crate::components::AttrKind::Point };
@@ -1845,8 +1900,27 @@ macro_rules! component {
     (@get Component, $r:ident, $a:expr) => { $r.reference($a) };
     (@get Link, $r:ident, $a:expr) => { $r.link($a) };
     (@get After($ev:ident), $r:ident, $a:expr) => { $r.bool($a, false) };
-    (@planner $kind:ident) => { $crate::compile::api::Planner::$kind };
-    (@planner $kind:ident ($f:path)) => { $crate::compile::api::Planner::$kind($f) };
+    (@planner [] $kind:ident) => { $crate::compile::api::Planner::$kind };
+    (@planner [] $kind:ident ($f:path)) => { $crate::compile::api::Planner::$kind($f) };
+    // A `tags { .. }` table's planner, handed its type's row's argument.
+    (@planner [$arg:expr] Plan($f:path)) => {{
+        // It takes the first row's argument, so a planner that takes
+        // another type, or none, fails to compile.
+        #[allow(dead_code)]
+        fn takes_the_argument(
+            ctx: &mut $crate::compile::api::PlanCtx<'_, '_>,
+        ) -> $crate::error::Result<$crate::compile::api::ElemWiring> {
+            $f(ctx, &$arg)
+        }
+        // Not `plan`, which would shadow the planner `$f` names.
+        fn with_its_argument(
+            ctx: &mut $crate::compile::api::PlanCtx<'_, '_>,
+        ) -> $crate::error::Result<$crate::compile::api::ElemWiring> {
+            let component_type = ctx.component_type();
+            $f(ctx, component_type.planner_argument())
+        }
+        $crate::compile::api::Planner::Plan(with_its_argument)
+    }};
     (@list_points table [$([$x:ident, $y:ident]),+]) => {
         $crate::components::ListPoints::Table(&[$([stringify!($x), stringify!($y)]),+])
     };

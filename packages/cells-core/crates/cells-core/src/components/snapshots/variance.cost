@@ -3,3 +3,4 @@ a population's: cells 12 · essential 0 · constant 12 · instrs 0 · components
 of references, a population's while a box is checked: cells 12 · essential 2 · constant 9 · instrs 1 · components 5
 one operand: a sample's has no value; none: no value: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 over math: its expression, when population is written: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+of more operands than one instruction reads: from their sums in chunks: cells 324 · essential 2 · constant 321 · instrs 1 · components 207

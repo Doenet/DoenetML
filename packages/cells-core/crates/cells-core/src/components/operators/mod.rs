@@ -22,8 +22,11 @@
 //! (`children: List`, ADR 0041): [`fold`], [`variance`] and [`logic`].
 
 use super::define::*;
-use crate::program::{Post, VecOp};
+use crate::limits::byte;
+use crate::program::{Post, Reduction, VecOp};
 
+pub(crate) mod extract_math;
+pub(crate) mod extract_math_operator;
 pub(crate) mod fold;
 pub(crate) mod is_between;
 pub(crate) mod logic;
@@ -42,9 +45,8 @@ pub(crate) mod sort_indices;
 pub(crate) mod tally;
 
 use crate::compile::api::{
-    ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
+    Arg, ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
 };
-use crate::components::ComponentDef;
 use crate::error::{Error, Result};
 use crate::limits::MAX_VEC_IN;
 
@@ -105,11 +107,24 @@ pub(crate) fn operands(
     kind: PieceKind,
     given: bool,
 ) -> Result<Vec<Port>> {
-    if pieces.len() > MAX_VEC_IN - 1 {
+    operands_up_to(ctx, wiring, pieces, kind, given, MAX_VEC_IN - 1)
+}
+
+/// [`operands`], at most `max` of them: more than one instruction reads
+/// for an operator that reduces them in chunks ([`reduce`]).
+pub(crate) fn operands_up_to(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: Vec<ListEntry>,
+    kind: PieceKind,
+    given: bool,
+    max: usize,
+) -> Result<Vec<Port>> {
+    if pieces.len() > max {
         return Err(Error::Unsupported(format!(
             "<{}> of more than {} operands",
             ctx.component_type().tag(),
-            MAX_VEC_IN - 1
+            max
         )));
     }
     pieces
@@ -170,6 +185,100 @@ pub(crate) fn operands(
         .collect()
 }
 
+/// The most operands [`reduce`] reduces: a chunk of them per input of
+/// one instruction.
+pub(crate) const MAX_REDUCED: usize = (MAX_VEC_IN - 1) * (MAX_VEC_IN - 1);
+
+/// The reduction `op` of `args`, after `head` (a variance's population):
+/// one instruction when they fit in one, else, for a sum, a product, a
+/// least, a greatest, a mean, a variance or a standard deviation, in chunks
+/// of what one instruction reads (the current core has no bound): each
+/// chunk's sum (and sum of squares) or its own reduction, then those
+/// reduced, a mean their sum over the count and a spread from both sums
+/// ([`Reduction::VarianceOfSums`]). At most [`MAX_REDUCED`] operands.
+pub(crate) fn reduce(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    op: Reduction,
+    head: Option<Port>,
+    args: Vec<Port>,
+) -> Result<Source> {
+    let all: Vec<Port> = head.into_iter().chain(args.iter().copied()).collect();
+    if all.len() <= MAX_VEC_IN {
+        return Ok(Source::vector(
+            VecOp::Reduce {
+                op,
+                n: byte(all.len()),
+            },
+            all,
+        ));
+    }
+    let n = args.len();
+    let refused = || {
+        Error::Unsupported(format!(
+            "<{}> of more than {} operands",
+            ctx.component_type().tag(),
+            MAX_VEC_IN - 1
+        ))
+    };
+    let chunked = |wiring: &mut ElemWiring, op: Reduction, xs: &[Port]| -> Vec<Port> {
+        xs.chunks(MAX_VEC_IN - 1)
+            .map(|c| {
+                wiring.hidden(Source::vector(
+                    VecOp::Reduce {
+                        op,
+                        n: byte(c.len()),
+                    },
+                    c.to_vec(),
+                ))
+            })
+            .collect()
+    };
+    // Each chunk's `partial`, then those by `whole`.
+    let total = |wiring: &mut ElemWiring, partial: Reduction, whole: Reduction| {
+        let parts = chunked(wiring, partial, &args);
+        wiring.hidden(Source::vector(
+            VecOp::Reduce {
+                op: whole,
+                n: byte(parts.len()),
+            },
+            parts,
+        ))
+    };
+    if n > MAX_REDUCED {
+        return Err(refused());
+    }
+    Ok(match op {
+        Reduction::Sum | Reduction::Product | Reduction::Min | Reduction::Max => {
+            Source::own(total(wiring, op, op))
+        }
+        Reduction::Mean => {
+            let sum = total(wiring, Reduction::Sum, Reduction::Sum);
+            Source::computed_k(OpSpec::Div, sum, n as f64)
+        }
+        Reduction::Variance | Reduction::StandardDeviation => {
+            let sum = total(wiring, Reduction::Sum, Reduction::Sum);
+            let squares = total(wiring, Reduction::SumOfSquares, Reduction::Sum);
+            let population = head.expect("a variance reads its population");
+            Source::op(
+                OpSpec::Vec(VecOp::Reduce {
+                    op: Reduction::VarianceOfSums {
+                        root: op == Reduction::StandardDeviation,
+                    },
+                    n: 4,
+                }),
+                vec![
+                    Arg::Own(population),
+                    Arg::Const(n as f64),
+                    Arg::Own(sum),
+                    Arg::Own(squares),
+                ],
+            )
+        }
+        _ => return Err(refused()),
+    })
+}
+
 /// The operand of a one-input operator with a planner of its own: its
 /// children read as a value, as a table prop of `children` is, a literal
 /// given (state a request may write); none when blank. An element among
@@ -187,19 +296,33 @@ pub(crate) fn value_operand(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren)
     })
 }
 
-/// `<abs>`, `<sign>`, `<floor>` and `<ceil>`, which share their table: an
-/// operator of one input over numbers, the engine's over math
-/// ([`over_math::plan_one_input`]).
+/// `<abs>`, `<sign>`, `<floor>` and `<ceil>`: one definition, an operator
+/// of one input over numbers and the engine's over math
+/// ([`over_math::plan_one_input`]), each tag with its own operator.
 pub(crate) mod abs {
     use super::*;
 
     component! {
-        /// `<abs>x</abs>`: the absolute value of its children: a number
-        /// over numbers, and over math `abs(..)` of them unless it
-        /// evaluates to a number (ADR 0043). A request on a number writes
-        /// the asked value, or 0 for a negative one, to them.
-        tags: ["abs"],
-        variant: OneInput(OpSpec::Abs, Post::Abs),
+        /// An operator of one input: a number over numbers, and over math
+        /// its operator of its children unless that evaluates to a number
+        /// (ADR 0043). A request on a number inverts through the operator.
+        tags {
+            /// `<abs>x</abs>`: the absolute value of its children,
+            /// `abs(..)` over math. A request writes the asked value, or 0
+            /// for a negative one, to them.
+            "abs" => OneInput(OpSpec::Abs, Post::Abs),
+            /// `<sign>x</sign>`: -1, 0 or 1 by the sign of its children,
+            /// `sign(..)` over math. A request cannot change it, as in the
+            /// current core.
+            "sign" => OneInput(OpSpec::Sign, Post::Sign),
+            /// `<floor>x</floor>`: its children rounded down, `floor(..)`
+            /// over math. A request writes the asked value rounded down
+            /// to them.
+            "floor" => OneInput(OpSpec::SnapFloor, Post::Floor),
+            /// `<ceil>x</ceil>`: its children rounded up, `ceil(..)` over
+            /// math. A request writes the asked value rounded up to them.
+            "ceil" => OneInput(OpSpec::SnapCeil, Post::Ceil),
+        }
         flags: [copyable],
         value: Math(expr),
         props {
@@ -212,28 +335,11 @@ pub(crate) mod abs {
         planner: Plan(plan),
     }
 
-    /// `<sign>x</sign>`: -1, 0 or 1 by the sign of its children, and
-    /// over math `sign(..)` of them unless it evaluates to a number. A
-    /// request cannot change it, as in the current core.
-    pub(crate) const SIGN: ComponentDef =
-        DEFINITION.variant(&["sign"], &OneInput(OpSpec::Sign, Post::Sign));
-    /// `<floor>x</floor>`: its children rounded down, and over math
-    /// `floor(..)` of them unless it evaluates to a number. A request
-    /// on a number writes the asked value rounded down to them.
-    pub(crate) const FLOOR: ComponentDef =
-        DEFINITION.variant(&["floor"], &OneInput(OpSpec::SnapFloor, Post::Floor));
-    /// `<ceil>x</ceil>`: its children rounded up, and over math
-    /// `ceil(..)` of them unless it evaluates to a number. A request on
-    /// a number writes the asked value rounded up to them.
-    pub(crate) const CEIL: ComponentDef =
-        DEFINITION.variant(&["ceil"], &OneInput(OpSpec::SnapCeil, Post::Ceil));
-
-    /// What a type of this table applies to its input: the operator over
-    /// a number, and the engine's over math.
+    /// What a tag applies to its input: the operator over a number, and
+    /// the engine's over math.
     pub(crate) struct OneInput(OpSpec, Post);
 
-    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-        let &OneInput(op, post) = ctx.component_type().variant();
+    fn plan(ctx: &mut PlanCtx<'_, '_>, &OneInput(op, post): &OneInput) -> Result<ElemWiring> {
         let at = Props::PORTS;
         let children = Attrs::of(ctx.record()).children;
         over_math::plan_one_input(

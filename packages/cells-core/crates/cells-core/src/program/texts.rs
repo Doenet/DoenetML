@@ -47,6 +47,25 @@ impl Texts<'_> {
             .then(|| self.strings.get(StrId::from_value(v)))
     }
 
+    /// The id `text` has, as a text cell's value; None when the table has
+    /// no such string: a lookup that makes none (a sequence of letters'
+    /// entry, ADR 0104).
+    pub fn find(&mut self, text: &str) -> Option<f64> {
+        self.index().get(text).map(|id| id.to_value())
+    }
+
+    /// Each string's canonical id, built on first use.
+    fn index(&mut self) -> &mut HashMap<String, StrId> {
+        let strings = &*self.strings;
+        self.interned.get_or_insert_with(|| {
+            let mut ids = HashMap::new();
+            for i in StrId::below(strings.len()).rev() {
+                ids.insert(strings.get(i).to_string(), i);
+            }
+            ids
+        })
+    }
+
     /// The id of `text`, as a text cell's value: the one it has, else a
     /// new one, appended to the table and to the strings added.
     pub fn intern(&mut self, text: &str) -> f64 {

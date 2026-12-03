@@ -16,7 +16,6 @@ use crate::program::{Post, SymKind};
 pub mod answer;
 pub mod award;
 pub mod boolean;
-pub(crate) mod coords;
 pub mod curve;
 pub(crate) mod formatted;
 pub(crate) mod function_operators;
@@ -449,6 +448,10 @@ pub(crate) mod evaluate {
             input: Entries,
             forceSymbolic: On,
             forceNumeric: On,
+            // Done to its value after the function's own, as a math's
+            // (the current core's `<evaluate>` is a math).
+            simplify: Text,
+            expand: On,
         }
         planner: Plan(plan),
     }
@@ -616,7 +619,14 @@ pub(crate) mod evaluate {
                 (None, Some(symbolic)) => symbolic,
                 (mode, _) => constant(wiring, mode.unwrap_or(1.0)),
             };
-            let post = f.post.unwrap_or_else(|| constant(wiring, 1.0));
+            // Its own `simplify` or `expand` when written (ADR 0104),
+            // else the function's.
+            let own = curve::post_code(attrs.simplify.as_deref(), attrs.expand, false);
+            let post = match f.post {
+                _ if own != 0.0 => constant(wiring, own),
+                Some(post) => post,
+                None => constant(wiring, 1.0),
+            };
             let domain = f.domain.unwrap_or_else(|| whole(wiring));
             let domains = f
                 .domains
