@@ -16,7 +16,7 @@
         "build": "npm run build:rust",
         "build:rust": "wireit",
         "test": "wireit",
-        "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings",
+        "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && node scripts/capabilities-check.mjs",
         "doc": "RUSTDOCFLAGS='-D warnings' cargo doc -p cells-core --no-deps --document-private-items --features testing",
         "doc:public": "RUSTDOCFLAGS='-D warnings' cargo doc -p cells-core --no-deps --features testing",
         "fixtures": "wireit",
