@@ -307,6 +307,9 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
 <p name="p4"><tally categories="x+1"><math>x+1</math></tally></p>
 <p name="p5"><tally type="text" categories="x+1"><math>x+1</math></tally></p>
 <p name="p6"><tally categories="x+1"><text>x+1</text></tally></p>
+<p name="p7"><tally categories="(1,2] [1,2)">(1,2] [1,2) (1,2]</tally></p>
+<p name="p8"><tally categories="1.00000000000000001x">1.00000000000000001x</tally></p>
+<p name="p9"><tally categories="x²">x²</tally></p>
 `,
             {
                 p1: "1, 2",
@@ -315,6 +318,13 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
                 p4: "1",
                 p5: "0",
                 p6: "1",
+                // read as the pieces are, by the parse `<math>` uses: the
+                // intervals, and a decimal kept exactly
+                p7: "2, 1",
+                p8: "1",
+                // text that does not parse is compared by its text, and the
+                // piece is a blank
+                p9: "0",
             },
         );
     });

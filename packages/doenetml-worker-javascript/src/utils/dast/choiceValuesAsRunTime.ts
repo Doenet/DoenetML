@@ -270,8 +270,12 @@ function asNumber(value: any): number {
     return typeof plain === "number" ? plain : NaN;
 }
 
-/** `<math>`'s `value` (`Math.js`), with its attributes at their defaults. */
-function mathValue(content: (string | RunTimeChild)[]): any {
+/**
+ * `<math>`'s `value` (`Math.js`), with its attributes at their defaults. Also
+ * what a `<tally>`'s category written as text reads as (`CountOperators.js`),
+ * so that it is the math a text piece among the values is.
+ */
+export function mathValue(content: (string | RunTimeChild)[]): any {
     // a `<boolean>` isn't a child a `<math>` takes: it is no part of it
     content = content.filter(
         (c) => typeof c === "string" || c.componentType !== "boolean",

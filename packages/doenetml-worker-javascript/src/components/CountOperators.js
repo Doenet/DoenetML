@@ -4,7 +4,6 @@ import {
     comparableValueFromRaw,
     compareExtractedValues,
     compareForOrdering,
-    delimitersBalanced,
     isRealNumber,
     valuesAreEqual,
     returnBreakStringsIntoTypeSugarInstruction,
@@ -12,7 +11,7 @@ import {
 import { returnListTypeAttribute } from "../utils/listIndexOperators";
 import { returnBreakStringsIntoMathsBySpacesSugarInstruction } from "../utils/mathOperatorChildren";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { textToAst } from "../utils/math";
+import { mathValue } from "../utils/dast/choiceValuesAsRunTime";
 import { countValuesInBins, cutPointsAscend } from "../utils/binning";
 
 /**
@@ -538,11 +537,13 @@ function comparableCategory(raw, { readAsMath = false } = {}) {
     // value: `x+1` is the math `x + 1`, `apple` the math `a p p l e`. Not
     // with a `type` written on the `<tally>`, which reads the categories
     // only as it says.
-    if (readAsMath && delimitersBalanced(raw)) {
-        try {
-            value.mathText = me.fromAst(textToAst.convert(raw)).toString();
-        } catch (e) {
-            // not a math: compared by its text alone
+    // Read by the one function that gives a `<math>`'s value, so the
+    // category and the piece are parsed alike, decimals and intervals
+    // included. Text that does not parse (a blank) is compared by its text.
+    if (readAsMath) {
+        const math = mathValue([raw]);
+        if (math.tree !== "＿") {
+            value.mathText = math.toString();
         }
     }
 

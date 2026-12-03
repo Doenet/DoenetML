@@ -747,7 +747,7 @@ export function comparableValueFromRaw(value) {
  * Only a rejection is meaningful: balanced delimiters say nothing about
  * whether the token names a point or vector, which the parser still decides.
  */
-export function delimitersBalanced(token) {
+function delimitersBalanced(token) {
     const closerFor = { ")": "(", "]": "[", "}": "{" };
     const open = [];
 
