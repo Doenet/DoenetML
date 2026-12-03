@@ -523,7 +523,9 @@ warning. **Fixed by #2751:** a copied or extended answer's own `<label>` labels 
 took the source's). **Left** (#2754): a copy's own hidden `<label>` should leave its input
 unlabeled; it falls through to the source's. **Fixed by #2658** (D70): a boolean answer no longer credits "false" for plain text
 whose operand the boolean–number rule blanks (`<award>$b = 1</award>`) or that names nothing: the
-logic is missing, and a missing value equals nothing.
+logic is missing, and a missing value equals nothing. **Under D88** (December 2026) such logic is
+`false` again, two-valued; a broken reference is caught at load by D75 (an error), and a blank
+response still earns nothing.
 
 ### ANS-3: `maxNumAttempts` and `disableAfterCorrect` stop submission (Tier 1)
 See CTX-12. Code: `effectiveMaxNumAttempts`, `invertMaxNumAttempts`, and the `maxNumAttempts` and

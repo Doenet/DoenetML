@@ -2531,7 +2531,9 @@ VAL-5). A math holds the blank (`＿ + 1`, a symbolic function's `f(＿)`); a nu
 computed from a missing input is missing (`<number>$nothing + 1</number>`, a numeric function at a
 blank, `not ＿`, `＿ and true`). This replaces VAL-5's rule that a boolean operator takes a missing
 operand as not true. Comparisons stay false (`＿ = 1`), since a blank never equals anything.
-**Revised by D70:** a comparison with a missing operand is missing too (`＿ = 1` is `＿`).
+**Revised by D70:** a comparison with a missing operand is missing too (`＿ = 1` is `＿`). **Reversed by D88**
+(December 2026): a boolean is never blank; a comparison with `＿` is `false` and a blank operand of
+a boolean operator is not true. A number computed from a blank still shows `＿`.
 
 **Still open** (recommendations from the review, not decided):
 - #2235 (D7, D23): a write to `fixed` through a reference. Recommendation: to the source for a
