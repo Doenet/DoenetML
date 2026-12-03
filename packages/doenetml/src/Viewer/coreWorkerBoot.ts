@@ -271,6 +271,17 @@ export const STATE_FROM_OLDER_VERSION_FALLBACK =
     "It was saved by an earlier version of Doenet, so this activity has started fresh.";
 
 /**
+ * English fallback for `saved-state-held` — said beside the notice above while
+ * the viewer is holding back its state reports so as not to overwrite saved
+ * work it could not load (#2759).
+ */
+export const SAVED_STATE_HELD_MESSAGE =
+    "Your saved work is being kept, so nothing you do here is saved unless you replace it.";
+
+/** English fallback for `saved-state-replace` — the button that ends the hold. */
+export const SAVED_STATE_REPLACE_MESSAGE = "Replace saved work with this";
+
+/**
  * Resolve/reject with `task()`, but reject with a timeout error if it does
  * not settle within `ms`. The underlying promise is left to settle on its
  * own — we attach a (post-timeout no-op) handler so a late rejection is never

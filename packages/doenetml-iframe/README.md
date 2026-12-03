@@ -411,10 +411,12 @@ Each payload records the saved-state format it was written in, so that state
 an upgraded viewer cannot read is discarded rather than applied to components
 it no longer denotes. When that happens the document opens fresh and the
 student is told beside it that their work was saved by an earlier version of
-Doenet; nothing on the host side changes, and the credit already recorded
-for the student is unaffected, because score is reported separately from the
-state. The fresh attempt goes on reporting its own score as usual. Keeping the payload opaque — stored and returned
-exactly as received — is what carries that format marker back.
+Doenet. The viewer then **stops reporting** — see
+[A failed restore holds saving](#a-failed-restore-holds-saving) — so the
+stored payload is not overwritten unless the student chooses to replace it.
+The credit already recorded for the student is unaffected, because the host
+keeps it apart from the state. Keeping the payload opaque — stored and
+returned exactly as received — is what carries that format marker back.
 
 **The gap — and `SPLICE.flushState`.** Reports are throttled (one per 60
 seconds per viewer), so at any moment the student may have committed work
@@ -453,7 +455,11 @@ later with `initialState: <the last saved state>` (and
 `flags: { allowLoadState: true }`) restores the document exactly, including
 work an earlier report never delivered. `hadState: false` means the viewer
 held no state beyond what it was initialized with (e.g. its core has not
-booted yet) — equally safe to unmount.
+booted yet) — equally safe to unmount. The one exception is a viewer holding
+its saves after a failed restore (see
+[A failed restore holds saving](#a-failed-restore-holds-saving)): it still
+acknowledges, but sends no report, so what the student did since the failure
+is lost on unmount, as the notice beside the document warns them.
 
 > **Note:** Wrap the round-trip in a retry/timeout — the viewer's listener
 > registers on mount, so a request posted moments after mounting can land
@@ -524,12 +530,15 @@ If there is no saved state, no response is needed. To surface a load
 failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,
 either quoting the request's `message_id` or leaving it out — an error is
-the one reply the viewer will take unaddressed, since the worst it costs is
-a notice the next usable answer clears. Prefer quoting it even so: an
-unaddressed error is taken by whichever request is open when it lands, on
-every viewer on the page, including one a rebuild opened after the error was
-sent. A reply quoting a *different* id is ignored, since that id belongs to
-some other request.
+the one reply the viewer will take unaddressed, since it puts no one's work
+into another's document. Quote it whenever you can, though: an unaddressed
+error is taken by whichever request is open when it lands, on every viewer
+on the page, including one a rebuild opened after the error was sent. Each
+of those viewers shows the notice and stops reporting (see
+[A failed restore holds saving](#a-failed-restore-holds-saving)) until a
+usable answer reaches it or the student replaces the saved work — so a
+viewer whose host has nothing saved for it stays held. A reply quoting a
+*different* id is ignored, since that id belongs to some other request.
 
 The `message` is shown to the student **beside** the document, not in place
 of it: the request stays open until an answer carries usable state, so an
@@ -566,6 +575,46 @@ afterwards keeps the cache's answer.
 
 Passing `initialState` yourself (or `initialState: null` for "start
 fresh") skips this request entirely.
+
+#### A failed restore holds saving
+
+An error reply protects the state you have stored. The viewer has already
+started a fresh document by the time the error arrives, and that document's
+first report would otherwise replace the state you could not read. So from an
+error that reaches the student (one with a string `message`, and a code
+outside the platform set above) — or from saved state in a format this
+version cannot read, whether it came as a `getState` answer or as
+`initialState` — the viewer sends **no** `SPLICE.reportScoreAndState`, and
+does not call `reportScoreAndStateCallback`. Neither state nor score is
+reported, because a report without its state is not something every host can
+tell apart from one that clears it. That covers the routine autosave,
+`SPLICE.flushState` (which is still acknowledged) and the page-hide flush.
+
+The notice beside the document tells the student that nothing they do is
+being saved, and offers a **Replace saved work with this** button. Pressing
+it is the only way the student ends the hold: the document on screen is
+reported at once, with its score, and saving carries on as usual from then
+on. A later answer to the same request that carries usable state also ends
+the hold, by restoring the work. A rebuild of the viewer (a new
+`doenetML`, attempt, or a retry) ends it too, and its own `getState` request
+raises it again if the answer is the same.
+
+A windowed viewer (`maxLiveViewers`) parked while it is holding has captured
+no report since the failure, so the work done during the hold is gone when
+the student scrolls back. If it reported nothing before the failure either,
+the restored viewer asks for its state again and, if the answer is the same,
+holds again; otherwise it restores from its last report from before the
+failure.
+
+The hold covers what goes to the host only. A viewer with
+`flags.allowLocalState` still writes the browser's own IndexedDB copy, and
+on its next boot restores from that copy without asking the host at all, so
+the hold does not carry over to that boot.
+
+So reply with an error whenever stored state exists but cannot be produced —
+for instance when the stored JSON fails to parse — rather than with no state:
+a reply with no state means "nothing saved", and the fresh document reports
+over the stored state as usual.
 
 ### Submitting all answers (`SPLICE.submitAllAnswers`)
 
