@@ -68,6 +68,10 @@ export function extractComparableValue({
                 componentIdx: component.componentIdx,
                 numericalValue: component.stateValues.value,
                 textValue: String(component.stateValues.value),
+                // A number with no value (`NaN`: `<number>x</number>`, or one
+                // made from a missing value) is a blank in comparisons (D10):
+                // it equals nothing and is placed last, as a blank math is.
+                ...numberBlankMark(component.stateValues.value),
             },
             stillNumeric: true,
         };
@@ -211,6 +215,14 @@ function blankMark(math) {
 }
 
 /**
+ * `{ blank: true }` for a number that has no value (`NaN`), which is a blank
+ * in comparisons (D10), and `{}` otherwise.
+ */
+export function numberBlankMark(number) {
+    return Number.isNaN(number) ? { blank: true } : {};
+}
+
+/**
  * Compare two extracted values. `numeric` selects numerical or lexicographic
  * ordering; the caller decides that once for the whole list.
  */
@@ -258,7 +270,8 @@ function hasRealNumericalValue(value) {
  * and booleans have no numerical value, so they are ordered by their text
  * alone, as before.
  *
- * A blank math (`isBlankMath`) is placed after every other value.
+ * A blank math (`isBlankMath`), and a number with no value (`NaN`, D10), is
+ * placed after every other value.
  *
  * Two values are equal (`<indexOf>`, `<tally>`) exactly when this places
  * them together and neither is a blank (`valuesAreEqual`).
@@ -294,8 +307,8 @@ export function compareForOrdering(a, b, numeric) {
  * the `x`); a value with one and a value without one differ (the math `2`
  * and the text `2`); two values without one are compared by their text.
  *
- * A blank math (`isBlankMath`) equals nothing, another blank and itself
- * included (D37 rule 1), as `<math>` compares without `matchBlanks`: so
+ * A blank math (`isBlankMath`), or a number with no value (`NaN`, D10),
+ * equals nothing, another blank and itself included (D37 rule 1), as `<math>` compares without `matchBlanks`: so
  * `<indexOf target="x²">x² y</indexOf>` is 0 and `<tally>` counts no blank.
  */
 export function valuesAreEqual(a, b, numeric) {
@@ -755,6 +768,7 @@ export function comparableValueFromRaw(value) {
             numericalValue: value,
             textValue: String(value),
             isNumeric: true,
+            ...numberBlankMark(value),
         };
     }
     if (typeof value === "string") {

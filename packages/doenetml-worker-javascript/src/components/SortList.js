@@ -8,6 +8,7 @@ import {
     compareForSorting,
     isBlankMath,
     isRealNumber,
+    numberBlankMark,
 } from "../utils/listValues";
 import { coordinatesOf, coordinatesValue } from "./abstract/GraphicalValueList";
 
@@ -196,6 +197,8 @@ function comparableEntryValue(value, kind) {
             numericalValue: value,
             textValue: String(value),
             numeric: true,
+            // a number with no value is a blank (D10), placed last
+            ...numberBlankMark(value),
         };
     }
     if (kind === "math") {

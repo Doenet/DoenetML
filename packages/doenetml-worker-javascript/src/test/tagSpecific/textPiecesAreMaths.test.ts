@@ -425,6 +425,65 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
+    it("a number with no value is a blank (D10)", async () => {
+        // A `<number>` whose value is `NaN` (content that is not a number,
+        // or a missing value) is a blank in comparisons (D10): it equals
+        // nothing, itself included, and is placed after every other value,
+        // blanks in written order, as `<tally>` already counted it in no
+        // category.
+        await expectTexts(
+            `
+<math name="e"/>
+<number name="n">x</number>
+<number name="m">$e</number>
+<p name="o1"><sort>x $n 1</sort></p>
+<p name="o2"><sort>$n x 1 ＿</sort></p>
+<p name="o3"><sortIndices>x $n 1</sortIndices></p>
+<p name="o4"><sort>$m 2 $n 1</sort></p>
+<p name="i1"><indexOf target="$n">$n y</indexOf></p>
+<p name="i2"><indexOf target="$n">$n 1</indexOf></p>
+<p name="i3"><indexOf target="$m">$m y</indexOf></p>
+<p name="a1"><argMin>$n x 1</argMin></p>
+<p name="a2"><argMax>$n x 1</argMax></p>
+<p name="s1"><searchSorted target="2">1 x $n</searchSorted></p>
+<p name="t1"><tally categories="$n">$n $n x</tally></p>
+`,
+            {
+                o1: "1, x, NaN",
+                o2: "1, x, NaN, ＿",
+                o3: "3, 1, 2",
+                o4: "1, 2, ＿, NaN",
+                i1: "0",
+                i2: "0",
+                i3: "0",
+                a1: "3",
+                a2: "1",
+                s1: "2",
+                t1: "0",
+            },
+        );
+
+        // made from a reference that names nothing, which warns (w0104)
+        const doenetML = `
+<number name="m">$nothing</number>
+<p name="i1"><indexOf target="$m">$m y</indexOf></p>
+<p name="o1"><sort>$m 2 1</sort></p>
+`;
+        for (const asLists of [true, false]) {
+            const first = await read(doenetML, ["i1", "o1"], { asLists });
+            expect(first.texts, `asLists ${asLists}`).eqls({
+                i1: "0",
+                o1: "1, 2, ＿",
+            });
+            expect(first.codes).eqls(["doenet-w0104"]);
+            const reloaded = await read(doenetML, ["i1", "o1"], {
+                asLists,
+                initialState: first.state,
+            });
+            expect(reloaded.texts).eqls(first.texts);
+        }
+    });
+
     it("equal values keep the order they were written in", async () => {
         await expectTexts(
             `
