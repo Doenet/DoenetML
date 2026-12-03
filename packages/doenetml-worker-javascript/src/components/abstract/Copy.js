@@ -9717,6 +9717,9 @@ async function typeChangeStatus({
     const sourceType = typeStoodFor(sourceComponent);
     if (
         sourceType === "_error" ||
+        // a list holding only errors reported already
+        // (`listTypesAtLoad.ts`), which it shows
+        sourceComponent.doenetAttributes?.holdsOnlyErrors ||
         sourceType === "setup" ||
         // what is missing with no type to be missing as (`Missing.js`), as a
         // missing `<group>`: the copy is missing too (`missingSourceInPlace`)
@@ -9808,8 +9811,17 @@ async function typeChangeStatus({
                     part: "other",
                     count,
                     holdsNothing: count === 0 ? "true" : "false",
-                    // An index selects an entry of a list.
-                    indexSelectsOne: "true",
+                    // An index selects an entry of a list, unless an entry
+                    // can't be made into the tag either (a `<text>` from a
+                    // `<pointList>`), when no index is suggested (DIAG-3)
+                    ...(count > 0 &&
+                    !typeChangeRule({
+                        writtenType,
+                        sourceType: sourceClass.listEntryComponentType,
+                        componentInfoObjects,
+                    }).allowed
+                        ? { indexSelectsOne: "false", itemsFit: "false" }
+                        : { indexSelectsOne: "true" }),
                 },
             });
         }
@@ -11258,7 +11270,24 @@ export function addChildrenFromComposite({
         !writtenChildren.has(child) &&
         child.position === undefined &&
         (child.children ?? []).length === 0;
-    if ([...ignored].some((child) => !addedEmpty(child))) {
+    // An input written there is its own error already (`doenet-e0100`, at
+    // load), also in what the sugar made of it (a `<mathInput>`'s
+    // `<math>`): one cause, one diagnostic (DIAG-4).
+    const inputError = (child) =>
+        typeof child === "object" &&
+        (child.componentType === "_error"
+            ? child.state?.code === "doenet-e0100"
+            : !writtenChildren.has(child) &&
+              (child.children ?? []).length > 0 &&
+              child.children.every(
+                  (grandchild) =>
+                      (typeof grandchild === "string" &&
+                          grandchild.trim() === "") ||
+                      inputError(grandchild),
+              ));
+    if (
+        [...ignored].some((child) => !addedEmpty(child) && !inputError(child))
+    ) {
         const args = { componentType: repl.componentType };
         diagnostics?.push(
             link

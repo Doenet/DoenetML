@@ -504,6 +504,27 @@ describe("sort and shuffle take one type @group4", () => {
         expect(result.warnings).eqls([]);
     });
 
+    it("a tag made from a sort, shuffle or list in error reports nothing more", async () => {
+        // The error is reported once, at its cause (DIAG-4): not again as
+        // a tag made from several (`doenet-e0064`, suggesting `$s[1]`) or
+        // of another type (`doenet-e0065`).
+        const result = await bothBuilds({
+            doenetML: `<p name="p1"><sort name="s"><math>1</math><text>a</text></sort></p>
+            <p name="p2"><shuffle name="sh"><math>1</math><text>a</text></shuffle></p>
+            <p name="p3"><list name="l"><math>1</math><text>a</text></list></p>
+            <p name="p4"><list name="l2" extend="$l"/></p>
+            <p name="p5"><math extend="$s"/><math extend="$sh"/><math extend="$l2"/></p>
+            <p name="p6" extend="$l2"/>`,
+            names: ["p5"],
+        });
+        expect(result.errors.map((e) => e.split(":")[0])).eqls([
+            "doenet-e0076",
+            "doenet-e0076",
+            "doenet-e0076",
+        ]);
+        expect(result.warnings).eqls([]);
+    });
+
     it("the numItems of a sort, shuffle or sortIndices in error is a blank that reports nothing more", async () => {
         // It shows the error in place of its items: what it would sort is
         // not its items (DIAG-5), however the property is written or read.
@@ -734,6 +755,27 @@ describe("sort and shuffle take one type @group4", () => {
             p4: "false, true",
             p5: "2, 4",
         });
+    });
+
+    it("a referenced choice input in a mix is named by its value's type (#2731 item 16)", async () => {
+        // A reference to an input is its value (REF-1a), so the message
+        // names that value's type, as for a slider of numbers (DIAG-3)
+        const result = await bothBuilds({
+            doenetML: `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+            <choiceInput name="ci2" copy="$ci"/>
+            <choiceInput name="cm"><choice><math>1</math></choice><choice><math>2</math></choice></choiceInput>
+            <p name="p1"><sort>$ci <math>1</math></sort></p>
+            <p name="p2"><shuffle>$ci2 <math>1</math></shuffle></p>
+            <p name="p3"><sort>$cm <text>a</text></sort></p>
+            <p name="p4"><repeat for="$ci 1" valueName="v">$v</repeat></p>`,
+            names: [],
+        });
+        expect(result.errors).eqls([
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<sort>` of its own.",
+            "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<shuffle>` of its own.",
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<math>` and a `<text>`. Give each type a `<sort>` of its own.",
+            'doenet-e0081: The `for` of a `<repeat>` holds items of one type, but it has a `<text>` and `1` (read as a `<math>`). Give each type a `<repeat>` of its own, or write `type="text"` to read the text written in `for` as text.',
+        ]);
     });
 
     it("the other list operators read a referenced input by what it holds", async () => {

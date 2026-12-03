@@ -381,7 +381,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         expect(infos).eqls([[], [], [], []]);
     });
 
-    it("on a list tag, a mix of types is an error, unchanged", async () => {
+    it("on a list tag, a mix of types is the bare form's error", async () => {
         const { text, diagnostics } = await setUp(`
 <conditionalContent name="cc">
     <case condition="$b"><math name="x">1</math></case>
@@ -389,8 +389,28 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
 </conditionalContent>
 <p name="p">[<mathList extend="$x"/>]</p>`);
         expect(await text()).eq("[]");
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0066"]);
+        // as `<mathList>$x</mathList>` is (D74 item 4, #2731 item 12)
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
         expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("a list of numbers in one case and of maths in another is one type, as the case changes", async () => {
+        // Integer, number and math are one type (D44 decision 3, D83 item
+        // 1), so the two collections match (COMP-11's "a collection of T",
+        // #2731 item 14), bare or as a tag; the list is of maths, the widest.
+        // A `<number>` and a `<math>` of one name stay two types.
+        const { text, toggle, diagnostics } = await setUp(`
+<conditionalContent name="cc">
+    <case condition="$b"><numberList name="x">1 2</numberList></case>
+    <else><mathList name="x">x y</mathList></else>
+</conditionalContent>
+<p name="p">[$x][<list extend="$x"/>][<mathList extend="$cc.x"/>][$cc.x[1]][<math>$x[2]^2</math>]</p>`);
+        expect(await text()).eq("[x, y][x, y][x, y][x][y²]");
+        await toggle(true);
+        expect(await text()).eq("[1, 2][1, 2][1, 2][1][2²]");
+        await toggle(false);
+        expect(await text()).eq("[x, y][x, y][x, y][x][y²]");
+        expect([...diagnostics.warnings, ...diagnostics.errors]).eqls([]);
     });
 
     it("finds a name in a nested conditionalContent that satisfies the rule", async () => {

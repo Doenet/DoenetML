@@ -411,6 +411,26 @@ const HOLD_ANY_NUMBER = new Set([
  */
 const INDEX = "[]";
 
+/**
+ * Integer, number and math are one type (D44 decision 3, D83 item 1): the
+ * key under which a collection's item type is compared by the every-branch
+ * rule (COMP-11's "a collection of T"), so that a `<numberList>` in one case
+ * and a `<mathList>` in another are alike.
+ */
+export function valueTypeKey(type: string) {
+    return type === "integer" || type === "number" ? "math" : type;
+}
+
+/** Of item types alike by `valueTypeKey`, the widest: a math if any is one. */
+function widestValueType(types: string[]) {
+    for (const widest of ["math", "number"]) {
+        if (types.includes(widest)) {
+            return widest;
+        }
+    }
+    return types[0];
+}
+
 /** The composites that hold what is written in them, reordered or not. */
 const HOLD_CHILDREN = new Set(["group", "sort", "shuffle", "list"]);
 
@@ -1687,6 +1707,20 @@ export function checkTypeChangesAtLoad({
             };
         }
 
+        if (
+            (componentType === "sort" || componentType === "shuffle") &&
+            x.extending === undefined
+        ) {
+            // A `<sort>` or `<shuffle>` whose items are not of one type is
+            // its own error (`doenet-e0076`, `checkReorderedItemsAtLoad`),
+            // which a tag made from it shows: nothing more is reported of
+            // it there (DIAG-4).
+            reader ??= collections.reader;
+            if (reader.reorderError(x) !== undefined) {
+                return { types: new Set(), skip: true };
+            }
+        }
+
         if (HOLD_CHILDREN.has(componentType)) {
             const held = childrenHolding(children, "other", seen);
             return {
@@ -1980,6 +2014,30 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * Whether `componentType` is an input, which a reader edits (built on
+     * `_input`, or a `<slider>` and the like, which stand for their value).
+     */
+    function isInput(componentType: string) {
+        return (
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: componentType,
+                baseComponentType: "_input",
+            }) ||
+            [
+                "slider",
+                "codeEditor",
+                "subsetOfRealsInput",
+                "orbitalDiagramInput",
+            ].some((base) =>
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: componentType,
+                    baseComponentType: base,
+                }),
+            )
+        );
+    }
+
+    /**
      * Whether a tag `writtenType` made from a `sourceType` reads the
      * source's value (`variableForImplicitProp`, the `implicitProp` of
      * `Copy.js`), as `<math extend="$ans"/>` of an `<answer>` reads its
@@ -2058,6 +2116,23 @@ export function checkTypeChangesAtLoad({
             ["case", "else", "option"].includes(writtenType)
         ) {
             return undefined;
+        }
+        if (
+            readsImplicitProp(sourceType, writtenType) &&
+            isInput(writtenType) &&
+            !isInput(sourceType)
+        ) {
+            // An input made from an `<answer>`, an `<award>` or a
+            // `<choice>`, which reads as its value only where a value is
+            // read (REF-1a): an input is none of them, so it can't be made
+            // from one (REF-5, D77), whatever the value's type.
+            const rule = becomes(sourceType, writtenType);
+            if (!rule.allowed) {
+                return {
+                    code: "doenet-e0065",
+                    args: unrelatedArgs(rule, sourceType, writtenType),
+                };
+            }
         }
         if (readsImplicitProp(sourceType, writtenType)) {
             // A tag made from the value of an input whose value's type the
@@ -2143,6 +2218,17 @@ export function checkTypeChangesAtLoad({
         return [...result];
     }
 
+    /**
+     * Whether a `writtenType` can be made from one component of `type`
+     * (`fixedTypeError`), as an index into a collection of them would give.
+     */
+    function typeFits(type: string, writtenType: string) {
+        return (
+            fixedTypeError({ types: new Set([type]) }, writtenType) ===
+            undefined
+        );
+    }
+
     /** The error for a scalar tag `writtenType` made from `held`, if any. */
     function scalarError(
         held: Holding,
@@ -2189,6 +2275,16 @@ export function checkTypeChangesAtLoad({
                     // too: each type held is checked, as which comes first
                     // is not known here (a `<shuffle>` of a `<p>` and a
                     // `<div>`)
+                    // what it holds can't be made into `writtenType` at
+                    // all (a `<text>` from a `<collect>` of `<p>`s), so no
+                    // index or name is suggested: `$c[1]` would be an error
+                    // too (DIAG-3)
+                    ...(held.types.size > 0 &&
+                        !held.unknown &&
+                        !held.groupItem &&
+                        [...held.types].every(
+                            (type) => !typeFits(type, writtenType),
+                        ) && { itemsFit: "false" }),
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
@@ -2261,7 +2357,9 @@ export function checkTypeChangesAtLoad({
         // Types that are known and differ are an error, whatever an
         // unknown one would be; an unknown one alone is not decided.
         const types = typesAs(held.types, entryType);
-        if (types.length > 1) {
+        // integer, number and math are one type for a list's entries
+        // (D44 decision 3, D83 item 1)
+        if (new Set(types.map(valueTypeKey)).size > 1) {
             return {
                 code: "doenet-e0066",
                 args: {
@@ -2592,9 +2690,21 @@ export function checkTypeChangesAtLoad({
             ({ type, itemType }) =>
                 type !== undefined &&
                 type === each[0].type &&
-                itemType === each[0].itemType,
+                (itemType === undefined
+                    ? each[0].itemType === undefined
+                    : each[0].itemType !== undefined &&
+                      valueTypeKey(itemType) ===
+                          valueTypeKey(each[0].itemType)),
         )
-            ? { ...each[0], ...kept }
+            ? {
+                  ...each[0],
+                  ...(each[0].itemType !== undefined && {
+                      itemType: widestValueType(
+                          each.map(({ itemType }) => itemType!),
+                      ),
+                  }),
+                  ...kept,
+              }
             : { ...own(component), ...kept };
     }
 
@@ -2895,7 +3005,10 @@ export function checkTypeChangesAtLoad({
             }: {
                 type?: string;
                 itemType?: string;
-            }) => (itemType !== undefined ? `collection of ${itemType}` : type);
+            }) =>
+                itemType !== undefined
+                    ? `collection of ${valueTypeKey(itemType)}`
+                    : type;
             const knownDeclarations = declarations.filter(
                 (declaration) => declaration.type !== undefined,
             );
@@ -2917,7 +3030,8 @@ export function checkTypeChangesAtLoad({
                 ) &&
                 knownDeclarations.some(
                     (declaration) =>
-                        declaration.itemType !== knownDeclarations[0].itemType,
+                        valueTypeKey(declaration.itemType!) !==
+                        valueTypeKey(knownDeclarations[0].itemType!),
                 );
             const differs = collectionsAlike
                 ? undefined
@@ -2940,8 +3054,8 @@ export function checkTypeChangesAtLoad({
                           firstItemType: knownDeclarations[0].itemType!,
                           secondItemType: knownDeclarations.find(
                               (declaration) =>
-                                  declaration.itemType !==
-                                  knownDeclarations[0].itemType,
+                                  valueTypeKey(declaration.itemType!) !==
+                                  valueTypeKey(knownDeclarations[0].itemType!),
                           )!.itemType!,
                           // for a property after them, which is compared by
                           // their tags (`branchNameOf`)
@@ -2999,7 +3113,11 @@ export function checkTypeChangesAtLoad({
                         : undefined,
                 ...(collectionsAlike &&
                     knownDeclarations.length === declarations.length && {
-                        itemType: knownDeclarations[0].itemType,
+                        // integer, number and math are one type: the
+                        // widest present (D44 decision 3)
+                        itemType: widestValueType(
+                            knownDeclarations.map(({ itemType }) => itemType!),
+                        ),
                     }),
                 ...(collectionsAlike &&
                     tagsDiffer && {
@@ -3679,19 +3797,6 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
-     * Whether `copy` fills a list written `<list>` (`<list extend="$cc.x"/>`)
-     * with a name the branches declare with different tags, as
-     * `listTypesAtLoad.ts` found it (`branchTypesDiffer`; collections of
-     * items of one type match, the D74 amendment). The difference is then
-     * the reference's error (`doenet-e0094`, D74), as in
-     * `<list>$cc.x</list>`, not a list tag's mix of types (`doenet-e0066`),
-     * whose suggestion would be that same `<list>$cc.x</list>`.
-     */
-    function listBranchTypesDiffer(copy: SerializedComponent) {
-        return copy.doenetAttributes?.branchTypesDiffer === true;
-    }
-
-    /**
      * The type `copy`, a reference written as a tag, makes: its tag, or, for
      * one filling a list tag, the type of each entry of the list.
      */
@@ -3883,26 +3988,37 @@ export function checkTypeChangesAtLoad({
             if (
                 declared.status === "types" &&
                 !declared.property &&
-                declared.reachedThrough &&
-                (isScalarTag(copy) ||
-                    (copy.doenetAttributes?.forList !== undefined &&
-                        !listBranchTypesDiffer(copy)))
+                isScalarTag(copy)
             ) {
-                // Through an iteration or a copy (`$outer[1].cc.r`), which
-                // `decide` does not read: the types that differ are the
-                // error a tag made from them has (`doenet-e0066`), as for
-                // a composite holding them.
-                const types = typesAs(new Set(declared.types), tagType(copy));
-                if (types.length > 1) {
+                // A scalar tag of types that differ is the error a tag made
+                // from them has (`doenet-e0066`, COMP-11), naming the
+                // branches as the bare form's error does, with no
+                // suggestion of `<math>$cc.x</math>`, which is that error
+                // (DIAG-3). Through an iteration or a copy
+                // (`$outer[1].cc.r`), which `decide` does not read, also
+                // when a type can't become the tag. Otherwise a type that
+                // can't is that error (`doenet-e0065`, `decide`).
+                const writtenType = tagType(copy);
+                const types = typesAs(new Set(declared.types), writtenType);
+                const issue = branchNameIssue(declared);
+                if (
+                    types.length > 1 &&
+                    issue &&
+                    (declared.reachedThrough ||
+                        types.every(
+                            (type) =>
+                                writtenType === undefined ||
+                                becomes(type, writtenType).allowed,
+                        ))
+                ) {
                     copy.doenetAttributes = {
                         ...copy.doenetAttributes,
                         typeChangeAtLoad: {
                             code: "doenet-e0066",
                             args: {
-                                isList:
-                                    copy.doenetAttributes?.forList !== undefined
-                                        ? "true"
-                                        : "false",
+                                ...issue.args,
+                                isList: "false",
+                                inBranches: "true",
                                 types: types
                                     .map((type) => `\`<${type}>\``)
                                     .join(", "),
@@ -3911,22 +4027,18 @@ export function checkTypeChangesAtLoad({
                     };
                     return true;
                 }
+                if (types.length > 1) {
+                    return false;
+                }
             }
-            if (
-                declared.status === "types" &&
-                !declared.property &&
-                (isScalarTag(copy) ||
-                    (copy.doenetAttributes?.forList !== undefined &&
-                        !listBranchTypesDiffer(copy)))
-            ) {
-                // Decided as for any composite holding types that differ
-                // (`doenet-e0066`, `decide`). A `<group>` tag holds whatever
-                // it is made from, which `decide` leaves be, so its type
-                // would change with the active branch: the difference is
-                // the error (`doenet-e0094`, below). So is a `<list>` tag
-                // (`listBranchTypesDiffer`), as `<list>$cc.x</list>` is.
-                return false;
-            }
+            // A list tag (`<list extend="$cc.x"/>`, `<mathList
+            // extend="$cc.x"/>`) of types that differ is the reference's
+            // error (`doenet-e0094`, below), as `<list>$cc.x</list>` is
+            // (D74 item 4), not a list tag's mix of types (`doenet-e0066`),
+            // whose suggestion would be that same `<list>$cc.x</list>`.
+            // A `<group>` tag holds whatever it is made from, which
+            // `decide` leaves be, so its type would change with the active
+            // branch: the difference is that error too.
             if (
                 declared.status === "types" &&
                 // (of collections whose item types differ, `types` are the
@@ -4604,7 +4716,7 @@ export function checkTypeChangesAtLoad({
                 if (
                     isAuthoredListType(node.componentType, componentInfoObjects)
                 ) {
-                    return authoredListCountError(node);
+                    return authoredListCountError(node, writtenType!);
                 }
                 return fixedTypeError(itemHolding(node, seen), writtenType!);
             }
@@ -4889,10 +5001,30 @@ export function checkTypeChangesAtLoad({
      */
     function authoredListCountError(
         list: SerializedComponent,
+        writtenType: string,
     ): TypeChangeAtLoadError | undefined {
         const entries = collections.countOf(list);
         if (entries?.kind !== "written" || entries.count === 1) {
             return undefined;
+        }
+        const entryType = collections.entryTagOf(list);
+        if (
+            entries.count > 0 &&
+            entryType !== undefined &&
+            !typeFits(entryType, writtenType)
+        ) {
+            return {
+                code: "doenet-e0064",
+                args: {
+                    reason: "count",
+                    sourceType: writtenComponentType(list),
+                    part: "other",
+                    count: entries.count,
+                    holdsNothing: "false",
+                    indexSelectsOne: "false",
+                    itemsFit: "false",
+                },
+            };
         }
         return {
             code: "doenet-e0064",
