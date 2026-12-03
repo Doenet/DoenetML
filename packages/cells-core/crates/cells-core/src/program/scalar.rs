@@ -102,7 +102,7 @@ fn small_to_zero(a: f64, t: f64) -> f64 {
 /// ...), halves away from zero, through the number's shortest decimal
 /// spelling, as the math engine's `round_numbers_to_decimals`: `0.5555` to
 /// three places is `0.556`. `d` is truncated to an integer.
-pub(super) fn round_to_decimals(a: f64, d: f64) -> f64 {
+pub(crate) fn round_to_decimals(a: f64, d: f64) -> f64 {
     if !a.is_finite() {
         return a;
     }
@@ -143,11 +143,27 @@ pub(super) fn modulo(a: f64, b: f64) -> f64 {
 
 /// `a` to the power `b`, as the current core evaluates math text
 /// (`evaluate_to_constant`): an indeterminate form (`0^0`, `∞^0`, `1^∞`)
-/// is NaN where `f64::powf` gives 1 (ADR 0083).
+/// is NaN where `f64::powf` gives 1 (ADR 0083), and a negative base to a
+/// power `p/q` with `q` odd and small is the real root (`(-8)^(1/3)` is
+/// -2, `(-27)^(-2/3)` is 1/9), as the sampled tape's power is.
 pub(crate) fn math_pow(a: f64, b: f64) -> f64 {
     let indeterminate =
         (b == 0.0 && (a == 0.0 || a.is_infinite())) || (a.abs() == 1.0 && b.is_infinite());
-    if indeterminate { f64::NAN } else { a.powf(b) }
+    if indeterminate {
+        return f64::NAN;
+    }
+    if a < 0.0 && b.is_finite() && b.fract() != 0.0 {
+        // The least odd denominator, and the numerator over it.
+        let numerator = (3..=15).step_by(2).find_map(|q: i32| {
+            let p = b * q as f64;
+            ((p - p.round()).abs() < 1e-12).then(|| p.round() as i64)
+        });
+        if let Some(p) = numerator {
+            let root = (-a).powf(b);
+            return if p % 2 != 0 { -root } else { root };
+        }
+    }
+    a.powf(b)
 }
 
 /// The sign of `a`: -1, 0 or 1, and NaN for NaN (unlike `f64::signum`,
@@ -249,6 +265,15 @@ scalar_ops! {
         eval: js_round(a),
         projection |d| d.is_finite().then(|| (A, js_round(d))),
         range: a.monotone(js_round),
+    }
+    /// `a` rounded to a whole number as math rounds it (`round(x)` in math
+    /// text): halves away from zero, as the math engine rounds
+    /// (`round_to_decimals` to no places), where [`Op::Round`] rounds them
+    /// up as `Math.round` does.
+    RoundMath(a) {
+        eval: round_to_decimals(a, 0.0),
+        projection |d| d.is_finite().then(|| (A, round_to_decimals(d, 0.0))),
+        range: a.monotone(|x| round_to_decimals(x, 0.0)),
     }
     /// `a` rounded down.
     Floor(a) {

@@ -1,0 +1,32 @@
+//! A `<list>` of objects or content (D46 part 2, the list plan, step 4):
+//! what a `<list>` whose items have no typed list settles as (atoms,
+//! lines, `<p>`s, groups kept whole). It shows its items as a group does
+//! (`asList`), counts them (`numItems`), and `$l[k]` with a literal `k` is
+//! its `k`-th item.
+
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::error::Result;
+
+component! {
+    /// A `<list>` of components with no typed list: its element children
+    /// are its items. Shown as a `<group>` is, its tag the renderer's.
+    tags: ["group"],
+    flags: [container, internal],
+    roles: [ItemList],
+    props {
+        numItems: by_planner,
+    }
+    presentation { asList }
+    planner: Plan(plan),
+}
+
+/// Its count, of its items as written.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let n = ctx.item_count();
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    wiring.set_planned(Planned {
+        numItems: Wire::constant(n as f64),
+    });
+    Ok(wiring)
+}

@@ -26,6 +26,11 @@ impl Outlining<'_> {
         // (condition attribute, body nodes, weight) per branch, and its key.
         let mut branches: Vec<(Option<AttrId>, Vec<NodeId>, f64)> = Vec::new();
         let mut branch_keys: Vec<Box<str>> = Vec::new();
+        // Whether each branch keeps the whitespace-only text it holds: a
+        // group's, a case's, an else's and an option's do where what they
+        // reach keeps it; a conditionalContent's own body does not (ADR
+        // 0096).
+        let mut keeps_blank: Vec<bool> = Vec::new();
         // Each option's `selectForVariants` (ADR 0085).
         let mut for_variants: Vec<Vec<String>> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
@@ -45,12 +50,14 @@ impl Outlining<'_> {
         if tag == "group" {
             branches.push((d.attr(el, "rendered"), d.children(el).to_vec(), 1.0));
             branch_keys.push("body".into());
+            keeps_blank.push(self.blank_receiver);
         } else if reactive
             && d.attr(el, "condition").is_some()
             && !d.children(el).iter().any(|&n| is_branch(n))
         {
             branches.push((d.attr(el, "condition"), d.children(el).to_vec(), 1.0));
             branch_keys.push("body".into());
+            keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
         } else {
             let want = if reactive {
                 "<case> or <else>"
@@ -64,6 +71,7 @@ impl Outlining<'_> {
                     NodeKind::Element if reactive && matches!(d.str(n), "case" | "else") => {
                         branches.push((d.attr(n, "condition"), self.branch_body(n), 1.0));
                         branch_keys.push(branch_key(n));
+                        keeps_blank.push(self.blank_receiver);
                     }
                     NodeKind::Element if !reactive && d.str(n) == "option" => {
                         let weight = match d.attr(n, "selectWeight") {
@@ -72,6 +80,7 @@ impl Outlining<'_> {
                         };
                         branches.push((None, self.branch_body(n), weight));
                         branch_keys.push(branch_key(n));
+                        keeps_blank.push(self.blank_receiver);
                         let names = d.attr(n, "selectForVariants").map(|a| {
                             self.rd()
                                 .attr_text(a)
@@ -127,9 +136,9 @@ impl Outlining<'_> {
             )
         };
         let mut templates = Vec::with_capacity(branches.len());
-        for (_, nodes, _) in &branches {
+        for ((_, nodes, _), &keep) in branches.iter().zip(&keeps_blank) {
             let sub = self.push_template(Some((t, e)));
-            let kids = self.add_children(sub, None, ROOT_SCOPE, nodes);
+            let kids = self.add_children(sub, None, ROOT_SCOPE, nodes, keep);
             self.outlined_mut(sub).children = kids;
             templates.push(sub);
         }

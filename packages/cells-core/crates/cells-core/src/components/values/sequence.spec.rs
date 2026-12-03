@@ -64,7 +64,7 @@ spec! {
 
     case "its entries among a list's and an operator's children" {
         doenet r#"<sequence name="s" from="2" to="4"/>
-                  <numberList name="l">$s 7</numberList>
+                  <list type="number" name="l">$s 7</list>
                   <sum name="t">$s</sum>"#;
         expect { "l.numbers" = [2, 3, 4, 7], "t.value" = 9 }
     }

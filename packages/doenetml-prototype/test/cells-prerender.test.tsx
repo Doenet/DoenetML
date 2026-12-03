@@ -65,6 +65,9 @@ const NOT_PLACED = new Set([
     "constrainToInterior",
     "bezierControls",
     "controlVectors",
+    // A `<list>` settles at load as the typed list of its entries (the
+    // vocabulary writes some): the core never places one as itself.
+    "list",
 ]);
 
 /** The elements no prototype renderer draws, by name and constraint, from

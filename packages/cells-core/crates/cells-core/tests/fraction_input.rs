@@ -102,12 +102,45 @@ fn it_is_an_answers_input() {
     assert_eq!(doc.value("ans", "credit"), Some(0.0));
 }
 
-/// A value bound to it is refused: a bound math input is a number here.
+/// Bound to a value (`bindValueTo`, or a `$ref` child), each box is its
+/// numerator or denominator as the current core splits it, a negated
+/// fraction's sign in the numerator, and typing into a box writes the
+/// value with that part replaced. A `<math>` child is math inside math,
+/// refused (COMP-1).
 #[test]
-fn a_bound_value_is_refused() {
+fn bound_to_a_value_its_boxes_split_it() {
+    let mut doc = load_unpruned(
+        r#"<math name="src">2/3</math><fractionInput name="fi" bindValueTo="$src"/>
+           <math name="neg">-2/3</math><fractionInput name="fn" bindValueTo="$neg"/>
+           <mathInput name="mi" prefill="x"/><fractionInput name="fm">$mi</fractionInput>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            text(&doc, "fi", "numerator"),
+            text(&doc, "fi", "denominator")
+        ),
+        ("2".into(), "3".into())
+    );
+    assert_eq!(text(&doc, "fn", "numerator"), "-2");
+    assert_eq!(text(&doc, "fn", "expr"), "-2/3");
+    // Not a fraction: over 1.
+    assert_eq!(text(&doc, "fm", "expr"), "x/1");
+    type_into_box(&mut doc, "fi", 1, "5");
+    assert_eq!(text(&doc, "src", "expr"), "2/5");
+    type_into_box(&mut doc, "fn", 1, "7");
+    assert_eq!(text(&doc, "neg", "expr"), "-2/7");
+    type_into_box(&mut doc, "fm", 0, "y");
+    assert_eq!(text(&doc, "mi", "expr"), "y/1");
+    assert_eq!(reference::check(&doc), None);
+    // A number shows over 1; a number cell holds no expression to write.
+    let mut doc = load_unpruned(
+        r#"<math name="five">5</math><fractionInput name="f5" bindValueTo="$five"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "f5", "expr"), "5/1");
+    type_into_box(&mut doc, "f5", 1, "2");
+    assert_eq!(doc.value("five", "value"), Some(5.0));
     let (_, m) = load_error(r#"<fractionInput name="fi"><math>a/b</math></fractionInput>"#);
-    assert!(m.contains("<fractionInput> with a value"), "{m}");
-    let (code, m) =
-        load_error(r#"<math name="src">2/3</math><fractionInput name="fi" bindValueTo="$src"/>"#);
-    assert_eq!(code, "cells-unsupported-attribute", "{m}");
+    assert!(m.contains("<fractionInput> whose content"), "{m}");
 }

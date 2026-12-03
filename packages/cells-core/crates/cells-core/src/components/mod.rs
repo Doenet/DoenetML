@@ -16,6 +16,7 @@ mod decl;
 pub(crate) mod define;
 pub(crate) mod geometry;
 pub(crate) mod inputs;
+pub mod one_value;
 pub(crate) mod operators;
 pub mod prop;
 mod shape;
@@ -75,9 +76,9 @@ pub use values::MAX_TUPLE;
 /// entries come last, so no other type's discriminant depends on them.
 macro_rules! component_types {
     (
-        $($(#[$doc:meta])* $variant:ident => $def:expr,)*;
+        $($(#[$doc:meta])* $variant:ident => $def:path $([$tag:literal])?,)*;
         #[cfg(test)] {
-            $($(#[$tdoc:meta])* $tvariant:ident => $tdef:expr,)*
+            $($(#[$tdoc:meta])* $tvariant:ident => $tdef:path,)*
         }
     ) => {
         /// `repr(u16)` so the renderer can read the type column as a
@@ -88,7 +89,7 @@ macro_rules! component_types {
         pub enum ComponentType {
             $(
                 $(#[$doc])*
-                #[doc = concat!("\n\nDefined by [`", stringify!($def), "`](", stringify!($def), ").")]
+                #[doc = concat!("\n\nDefined by [`", stringify!($def), "`](", stringify!($def), ")" $(, ", as `<", $tag, ">`")?, ".")]
                 $variant,
             )*
             $(
@@ -109,15 +110,16 @@ macro_rules! component_types {
 
         /// Every type's row, indexed by discriminant.
         pub const COMPONENT_DEFS: &[ComponentDef] = &[
-            $($def,)*
+            $($def $(.get($tag))?,)*
             $(#[cfg(test)] $tdef,)*
         ];
 
         /// Each non-test type with the path its entry names
-        /// (`geometry::circle::DEFINITION`).
+        /// (`geometry::circle::DEFINITION`), and the tag it names of a
+        /// `tags { .. }` table (`operators::abs::TAGS["sign"]`), else "".
         #[cfg(test)]
-        const DEFINED_IN: &[(ComponentType, &str)] =
-            &[$((ComponentType::$variant, stringify!($def)),)*];
+        const DEFINED_IN: &[(ComponentType, &str, &str)] =
+            &[$((ComponentType::$variant, stringify!($def), concat!("" $(, $tag)?)),)*];
     };
 }
 
@@ -131,7 +133,7 @@ component_types! {
     RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
-    Math => values::math::DEFINITION,
+    Math => values::math::TAGS["math"],
     Evaluate => values::evaluate::DEFINITION,
     MathInput => inputs::math_input::DEFINITION,
     ChoiceInput => inputs::choice_input::DEFINITION,
@@ -146,7 +148,7 @@ component_types! {
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
-    P => containers::p::DEFINITION,
+    P => containers::check_work::P,
     ShortDescription => containers::short_description::DEFINITION,
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
@@ -164,8 +166,8 @@ component_types! {
     Section => containers::section::DEFINITION,
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
-    List => containers::list::DEFINITION,
-    ListItem => containers::list_item::DEFINITION,
+    List => containers::check_work::UL,
+    ListItem => containers::check_work::LI,
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
@@ -199,7 +201,7 @@ component_types! {
     Sq => containers::markup::SQ,
     C => containers::markup::C,
     Attr => containers::markup::ATTR,
-    Span => containers::markup::SPAN,
+    Span => containers::check_work::SPAN,
     Tag => containers::markup::TAG,
     Tagc => containers::markup::TAGC,
     Tage => containers::markup::TAGE,
@@ -213,10 +215,10 @@ component_types! {
     Rsq => containers::markup::RSQ,
     Br => containers::markup::BR,
     Hr => containers::markup::HR,
-    Div => containers::markup::DIV,
+    Div => containers::check_work::DIV,
     Pre => containers::markup::PRE,
     BlockQuote => containers::markup::BLOCK_QUOTE,
-    Ol => containers::markup::OL,
+    Ol => containers::check_work::OL,
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
     Introduction => containers::blocks::introduction::DEFINITION,
@@ -226,30 +228,30 @@ component_types! {
     Caption => containers::blocks::caption::DEFINITION,
     Footnote => containers::blocks::footnote::DEFINITION,
     PostponeRenderContainer => containers::blocks::postpone_render_container::DEFINITION,
-    Abs => operators::abs::DEFINITION,
-    Sign => operators::abs::SIGN,
-    Floor => operators::abs::FLOOR,
-    Ceil => operators::abs::CEIL,
+    Abs => operators::abs::TAGS["abs"],
+    Sign => operators::abs::TAGS["sign"],
+    Floor => operators::abs::TAGS["floor"],
+    Ceil => operators::abs::TAGS["ceil"],
     Round => operators::round::DEFINITION,
     SetSmallToZero => operators::set_small_to_zero::DEFINITION,
     WrapNumberPeriodic => operators::wrap_number_periodic::DEFINITION,
-    Sum => operators::fold::DEFINITION,
-    Product => operators::fold::PRODUCT,
-    Mean => operators::fold::MEAN,
-    Median => operators::fold::MEDIAN,
-    Min => operators::fold::MIN,
-    Max => operators::fold::MAX,
-    Mod => operators::fold::MOD,
-    Gcd => operators::fold::GCD,
-    Lcm => operators::fold::LCM,
-    Count => operators::fold::COUNT,
-    Variance => operators::variance::DEFINITION,
-    StandardDeviation => operators::variance::STANDARD_DEVIATION,
-    And => operators::logic::DEFINITION,
-    Or => operators::logic::OR,
-    Xor => operators::logic::XOR,
-    Iff => operators::logic::IFF,
-    Implies => operators::logic::IMPLIES,
+    Sum => operators::fold::TAGS["sum"],
+    Product => operators::fold::TAGS["product"],
+    Mean => operators::fold::TAGS["mean"],
+    Median => operators::fold::TAGS["median"],
+    Min => operators::fold::TAGS["min"],
+    Max => operators::fold::TAGS["max"],
+    Mod => operators::fold::TAGS["mod"],
+    Gcd => operators::fold::TAGS["gcd"],
+    Lcm => operators::fold::TAGS["lcm"],
+    Count => operators::fold::TAGS["count"],
+    Variance => operators::variance::TAGS["variance"],
+    StandardDeviation => operators::variance::TAGS["standardDeviation"],
+    And => operators::logic::TAGS["and"],
+    Or => operators::logic::TAGS["or"],
+    Xor => operators::logic::TAGS["xor"],
+    Iff => operators::logic::TAGS["iff"],
+    Implies => operators::logic::TAGS["implies"],
     Not => operators::not::DEFINITION,
     IsInteger => operators::is_integer::DEFINITION,
     IsNumber => operators::is_number::DEFINITION,
@@ -270,24 +272,24 @@ component_types! {
     Article => containers::layout::ARTICLE,
     Book => containers::layout::BOOK,
     AxisLabel => containers::layout::AXIS_LABEL,
-    CumulativeSum => operators::scan::DEFINITION,
-    CumulativeProduct => operators::scan::CUMULATIVE_PRODUCT,
-    CumulativeMin => operators::scan::CUMULATIVE_MIN,
-    CumulativeMax => operators::scan::CUMULATIVE_MAX,
-    Differences => operators::scan::DIFFERENCES,
-    ArgMin => operators::index_of::DEFINITION,
-    ArgMax => operators::index_of::ARG_MAX,
-    IndexOf => operators::index_of::INDEX_OF,
-    SearchSorted => operators::index_of::SEARCH_SORTED,
-    Sort => operators::sort::DEFINITION,
-    Shuffle => operators::sort::SHUFFLE,
+    CumulativeSum => operators::scan::TAGS["cumulativeSum"],
+    CumulativeProduct => operators::scan::TAGS["cumulativeProduct"],
+    CumulativeMin => operators::scan::TAGS["cumulativeMin"],
+    CumulativeMax => operators::scan::TAGS["cumulativeMax"],
+    Differences => operators::scan::TAGS["differences"],
+    ArgMin => operators::index_of::TAGS["argMin"],
+    ArgMax => operators::index_of::TAGS["argMax"],
+    IndexOf => operators::index_of::TAGS["indexOf"],
+    SearchSorted => operators::index_of::TAGS["searchSorted"],
+    Sort => operators::sort::TAGS["sort"],
+    Shuffle => operators::sort::TAGS["shuffle"],
     Sequence => values::sequence::DEFINITION,
     SelectRandomNumbers => structure::select_random_numbers::DEFINITION,
     SampleRandomNumbers => structure::sample_random_numbers::DEFINITION,
     SelectPrimeNumbers => structure::select_prime_numbers::DEFINITION,
     SamplePrimeNumbers => structure::sample_prime_numbers::DEFINITION,
-    ClampFunction => values::function_operators::DEFINITION,
-    WrapFunctionPeriodic => values::function_operators::WRAP_FUNCTION_PERIODIC,
+    ClampFunction => values::function_operators::TAGS["clampFunction"],
+    WrapFunctionPeriodic => values::function_operators::TAGS["wrapFunctionPeriodic"],
     BestFitLine => geometry::best_fit_line::DEFINITION,
     Intersection => geometry::intersection::DEFINITION,
     EquilibriumPoint => geometry::equilibrium_point::DEFINITION,
@@ -305,6 +307,10 @@ component_types! {
     Interval => values::interval::DEFINITION,
     SubsetOfReals => values::subset_of_reals::DEFINITION,
     IntervalList => values::interval_list::DEFINITION,
+    /// `<list>`: settled at load as the typed list of its entry type (D46).
+    UntypedList => values::list::DEFINITION,
+    /// A `<list>` of objects or content, settled from one (D46 part 2).
+    ItemList => values::item_list::DEFINITION,
     StructuralSequence => values::structural_sequence::DEFINITION,
     Matrix => values::matrix::DEFINITION,
     MatrixRow => values::matrix::row::DEFINITION,
@@ -377,10 +383,18 @@ component_types! {
     /// `<col>`: a tabular's column, presentation only (ADR 0089).
     Col => containers::layout::COL,
     /// `<slopeField>`: marks of a function's slope over a graph (ADR 0092).
-    SlopeField => geometry::field::DEFINITION,
+    SlopeField => geometry::field::TAGS["slopeField"],
     /// `<vectorField>`: arrows of a function's two outputs over a graph
     /// (ADR 0092).
-    VectorField => geometry::field::VECTOR_FIELD,
+    VectorField => geometry::field::TAGS["vectorField"],
+    /// A `<pointList>` of a repeat's points: one extending a
+    /// `<regularPolygon>`'s vertices (ADR 0091).
+    PointListOverIterations => geometry::over_iterations::point_list::DEFINITION,
+    /// `<considerAsResponses>` in an `<answer>`: the values it names are
+    /// responses the answer records at submit (ADR 0098).
+    ConsiderAsResponses => values::consider_as_responses::DEFINITION,
+    /// `<coords>`: a math whose tuples are vectors.
+    Coords => values::math::TAGS["coords"],
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -442,17 +456,16 @@ impl ComponentType {
         &COMPONENT_DEFS[self as usize]
     }
 
-    /// What the type is among the types that share its definition, as its
-    /// block's `variant` or its `DEFINITION.variant(..)` says: how the
-    /// planner they share tells them apart. Panics for a type that
-    /// declares none of type `V`, a mistake in its definition.
-    pub(crate) fn variant<V: 'static>(self) -> &'static V {
+    /// The argument its `tags { .. }` table's row hands the planner, which
+    /// the macro's wrapper reads for it. Panics for a type with none of type
+    /// `V`, which the table's compile-time checks rule out.
+    pub(crate) fn planner_argument<V: 'static>(self) -> &'static V {
         self.def()
-            .variant
+            .planner_argument
             .and_then(|v| v.downcast_ref())
             .unwrap_or_else(|| {
                 panic!(
-                    "<{}> declares no variant of type {}",
+                    "<{}> has no planner argument of type {}",
                     self.tag(),
                     std::any::type_name::<V>()
                 )
@@ -799,10 +812,7 @@ impl ComponentType {
                 format!("{}{k}", self.given_coords().map_or("", |c| c[j])).into()
             }
             PropSel::At(PropAt::List) | PropSel::TableList => list_name().into(),
-            PropSel::At(PropAt::Sequence(i)) => list
-                .and_then(|l| l.sequences.get(i).copied())
-                .unwrap_or("")
-                .into(),
+            PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
                 let named = |parts: &[&str]| self.parts_sel(parts) == sel;
                 if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
@@ -832,7 +842,7 @@ impl ComponentType {
         if list.names.contains(&name) {
             return Some(PropAt::List);
         }
-        if let Some(i) = list.sequences.iter().position(|&s| s == name) {
+        if let Some(i) = self.shape().sequence_position(name) {
             return Some(PropAt::Sequence(i));
         }
         let index = |s: &str| s.parse::<usize>().ok().filter(|&k| k >= 1);
@@ -1512,7 +1522,23 @@ mod tests {
         // ADR 0088 added `set_formula_binds`, the variables a function's
         // formula binds, which an evaluation inlined in it must not
         // capture.
-        const PLAN_CTX_METHODS: usize = 51;
+        // ADR 0053 (sweep 5) added `content_joined`, an `<updateValue
+        // type="text">`'s new value of text and references joined.
+        // ADR 0095 added `may_be_number`, whether an operator's operand
+        // may hold a number as it runs, so a sum of numbers is a number.
+        // The list plan (step 4) added `item_count`, how many items a
+        // list of components holds (D46 part 2).
+        // ADR 0096 added `ref_shown` back (a callAction's missing-action
+        // warning names its target as written) and `warn_with`, a coded
+        // warning with the values of its message's blanks.
+        // ADR 0097 added `check_work_ancestor`, the prop of the nearest
+        // container a section-wide check work may be under.
+        // The list plan (step 4) added `component_rows`, a sort's or a
+        // shuffle's components as its rows (D46 part 2), and `item_refs`,
+        // the items of a list of components it is given by reference.
+        // ADR 0100 added `own_ports_expr`, a math cell over the element's
+        // own ports (a parabola's equation over its coefficients).
+        const PLAN_CTX_METHODS: usize = 60;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
@@ -1644,15 +1670,16 @@ mod tests {
     };
 
     /// Every type an author writes has a spec beside its definition,
-    /// `<family>/<file>.spec.rs`, included by the file that defines it,
-    /// exactly when it is not in `WITHOUT_SPEC`. A spec nothing includes
+    /// `<family>/<file>.spec.rs` (or, for a row of a `tags { .. }` table,
+    /// named after its tag: `operators/sign.spec.rs`), included by the
+    /// file that defines it, exactly when it is not in `WITHOUT_SPEC`. A spec nothing includes
     /// would never run, so it counts as missing.
     #[test]
     fn every_component_has_a_spec() {
         let components = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/components");
         let mut missing = Vec::new();
         let mut listed_with_spec = Vec::new();
-        for &(component_type, defined_in) in super::DEFINED_IN {
+        for &(component_type, defined_in, tag) in super::DEFINED_IN {
             // Specified with what owns it, or never written.
             if component_type.def().flags.internal || component_type.def().flags.owned {
                 continue;
@@ -1671,9 +1698,24 @@ mod tests {
             } else {
                 components.join(family).join("mod.rs")
             };
-            let include = format!("#[path = \"{name}.spec.rs\"]");
-            let has_spec = components.join(&spec_file).is_file()
-                && std::fs::read_to_string(&defining).is_ok_and(|src| src.contains(&include));
+            // The spec named after the file, or after the row's tag.
+            let snake: String = tag
+                .chars()
+                .flat_map(|c| {
+                    let lower = c.to_ascii_lowercase();
+                    (c.is_ascii_uppercase().then_some('_').into_iter()).chain([lower])
+                })
+                .collect();
+            let source = std::fs::read_to_string(&defining).unwrap_or_default();
+            let has_spec = [name, snake.as_str()].into_iter().any(|name| {
+                let spec = match family {
+                    "" => format!("{name}.spec.rs"),
+                    family => format!("{family}/{name}.spec.rs"),
+                };
+                !name.is_empty()
+                    && components.join(spec).is_file()
+                    && source.contains(&format!("#[path = \"{name}.spec.rs\"]"))
+            });
             let listed = WITHOUT_SPEC.contains(&component_type);
             if !has_spec && !listed {
                 missing.push(format!(

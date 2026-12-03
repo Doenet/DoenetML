@@ -84,7 +84,7 @@ methods. Rules for planners:
 - Use only what [`compile::api`](crate::compile::api) (`compile/api.rs`) exports. Logic two planners both need
   belongs in `compile/` behind `api.rs`, once. Behavior a family shares
   belongs in the family's `mod.rs`.
-- Name a value of the wiring by its *port* (`CONTEXT.md`, ADR 0032), as
+- Name a value of the wiring by its *port* (`GLOSSARY.md`, ADR 0032), as
   the wiring hands it out: a table prop by `Props::PORTS.radius`, a list
   point's coordinates by `wiring.item(k)`, a helper value by what made it
   (`wiring.hidden(..)`). A planner never computes a position: `Props::AT`,
@@ -134,7 +134,7 @@ methods. Rules for planners:
   one reference or math text: a `<number>`'s, a `<text>`'s), `List` (a
   list's entries: pieces of text split at the spaces outside any bracket
   pair, each reference and each element child, a component of the
-  list, the entries of the sequence it names, a `<numberList>`'s; ADR
+  list, the entries of the sequence it names, a `<list type="number">`'s; ADR
   0041, read through `PlanCtx::list_entries`), or, the
   default, `Rendered` (built as components). Groups of element children
   follow the kind (`children: Math { constraints: [ConstrainTo,

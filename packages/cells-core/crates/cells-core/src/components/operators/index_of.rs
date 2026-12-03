@@ -7,17 +7,27 @@
 
 use super::{PieceKind, operands};
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{Reduction, VecOp};
 
 component! {
-    /// `<argMin>3 1 2</argMin>`: the position (from 1) of its least
-    /// operand, the first of equal ones; 0 with none.
-    tags: ["argMin"],
-    variant: Find::Least,
+    /// A position among its operands, each tag with what it looks for.
+    tags {
+        /// `<argMin>3 1 2</argMin>`: the position (from 1) of its least
+        /// operand, the first of equal ones; 0 with none.
+        "argMin" => Find::Least,
+        /// `<argMax>`: the position of its greatest operand.
+        "argMax" => Find::Greatest,
+        /// `<indexOf target>`: the position of the first operand equal to its
+        /// target, 0 when none is.
+        "indexOf" => Find::Equal,
+        /// `<searchSorted target side allowUnsorted>`: the position at which its
+        /// target would go among its operands, which must be in increasing order
+        /// unless `allowUnsorted`; 0 when they are not, or there are none.
+        "searchSorted" => Find::Place,
+    }
     flags: [copyable],
     value: Number,
     props {
@@ -33,16 +43,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// `<argMax>`: the position of its greatest operand.
-pub(crate) const ARG_MAX: ComponentDef = DEFINITION.variant(&["argMax"], &Find::Greatest);
-/// `<indexOf target>`: the position of the first operand equal to its
-/// target, 0 when none is.
-pub(crate) const INDEX_OF: ComponentDef = DEFINITION.variant(&["indexOf"], &Find::Equal);
-/// `<searchSorted target side allowUnsorted>`: the position at which its
-/// target would go among its operands, which must be in increasing order
-/// unless `allowUnsorted`; 0 when they are not, or there are none.
-pub(crate) const SEARCH_SORTED: ComponentDef = DEFINITION.variant(&["searchSorted"], &Find::Place);
-
 /// What a type of this table looks for among its operands.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Find {
@@ -57,14 +57,19 @@ pub(crate) enum Find {
 }
 
 /// A diagnostic for an `<indexOf>` or `<searchSorted>` with no `target`,
-/// which no document can answer.
-const NO_TARGET: &str = "cells-index-no-target";
+/// which no document can answer: the registry's
+/// index-operator-missing-target.
+const NO_TARGET: &str = "doenet-w0134";
+/// An info for an operator with no values at all to look through: the
+/// registry's index-operator-no-values. Only a fact of the source is
+/// reported, an operator with no operands written; a list that is empty
+/// for a while as it runs is not (ADR 0013).
+const NO_VALUES: &str = "doenet-i0049";
 
 /// Its `value`: an instruction over the target, for the two that take
 /// one, and a hidden port per operand ([`operands`]).
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let find = *ty.variant::<Find>();
     let attrs = Attrs::of(ctx.record());
     let refuse = |attr: &str| {
         Err(Error::Unsupported(format!(
@@ -126,14 +131,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let value = match (takes_target, attrs.target) {
         // No position, as the current core answers (0), with the warning.
         (true, None) => {
-            ctx.warn(
+            ctx.warn_with(
                 NO_TARGET,
-                &format!("<{}> has no `target` to look for", ty.tag()),
+                &format!(
+                    "`{}` has no `target` to look for, so it cannot report a position and gives 0.",
+                    ty.tag()
+                ),
+                &[("component", ty.tag().to_string())],
             );
             Wire::constant(0.0)
         }
         // Nothing to look through: no position.
-        _ if pieces.is_empty() => Wire::constant(0.0),
+        _ if pieces.is_empty() => {
+            ctx.warn_with(
+                NO_VALUES,
+                &format!(
+                    "`{}` has no values to look through, so it gives 0, which is not the index of any item.",
+                    ty.tag()
+                ),
+                &[("component", ty.tag().to_string())],
+            );
+            Wire::constant(0.0)
+        }
         (_, target) => {
             let mut args = Vec::new();
             if let Some(target) = target {

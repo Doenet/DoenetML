@@ -2,6 +2,8 @@
 //! source and what outlining settled, read-only; and [`Arenas`], what they
 //! append to (ADR 0031, "Code more than one stage runs").
 
+use std::collections::BTreeMap;
+
 use crate::compile::*;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
@@ -18,7 +20,7 @@ pub(in crate::compile) struct SourceReader<'a> {
     /// The source being compiled.
     pub(in crate::compile) dast: &'a Dast,
     /// What outlining settled, or has settled so far.
-    settled: &'a Settled,
+    pub(super) settled: &'a Settled,
 }
 
 /// What every stage reads and none changes once outlining is done: the
@@ -72,6 +74,21 @@ pub(in crate::compile) struct Arenas {
     /// with the type it named it on: a spelling is nearly always used on
     /// one type, so this is an array read. A cache.
     prop_sels: Vec<Option<(ComponentType, Option<PropSel>)>>,
+    /// Each reference's walked path, by the template and scope it is
+    /// planned from and its macro node, once outlining is done and the
+    /// names are final ([`Arenas::freeze_walks`]): a path is worked out
+    /// once, and each use gets its own copy of the plan, which a later
+    /// pass may change for that use. `None` while outlining, whose names
+    /// still grow.
+    pub(in crate::compile) walks: Option<HashMap<(TemplateId, ElemId, NodeId), Result<RefPlan>>>,
+}
+
+impl Arenas {
+    /// From now on the names are final: each reference's path is walked
+    /// once, and a later plan of it is a copy.
+    pub(in crate::compile) fn freeze_walks(&mut self) {
+        self.walks.get_or_insert_with(HashMap::new);
+    }
 }
 
 /// The rows of outlining's tables, as every stage but planning reads them.
@@ -127,6 +144,51 @@ impl<'a> SourceReader<'a> {
         self.settled.when_refs.get(&m).copied()
     }
 
+    /// Every `response` outlining made in answer `e` of template `t` for a
+    /// value that is no input (ADR 0098), each with the reference that
+    /// reads the live value.
+    pub(in crate::compile) fn value_responses_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(RefId, ElemId)] {
+        self.settled
+            .value_responses
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// The responses answer `e` of template `t` owns in the iterations of
+    /// a `<repeat>` in it: (body template, input, response).
+    pub(in crate::compile) fn iteration_responses_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> impl Iterator<Item = (TemplateId, ElemId, ElemId)> + 'a {
+        let mut found: Vec<_> = self
+            .settled
+            .iteration_responses
+            .iter()
+            .filter(move |(_, (_, owner))| *owner == (t, e))
+            .map(|(&(tb, x), &(r, _))| (tb, x, r))
+            .collect();
+        found.sort_by_key(|&(tb, x, _)| (tb, x));
+        found.into_iter()
+    }
+
+    /// Every `response` outlining made in answer `e` of template `t`, each
+    /// with the input it records.
+    pub(in crate::compile) fn answer_responses_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(InputKey, ElemId)] {
+        self.settled
+            .answer_responses
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
     /// The `response` outlining made in answer `e` of template `t` for
     /// the input `key` names.
     pub(in crate::compile) fn answer_response(
@@ -137,6 +199,20 @@ impl<'a> SourceReader<'a> {
     ) -> Option<ElemId> {
         let responses = self.settled.answer_responses.get(&(t, e))?;
         responses.iter().find(|(k, _)| *k == key).map(|&(_, r)| r)
+    }
+
+    /// The inputs outside answer `e` of template `t` that name it with
+    /// `forAnswer` (ADR 0094), as outlining collected them: each input's
+    /// key and a reference to it from the answer.
+    pub(in crate::compile) fn for_answer(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(InputKey, RefId)] {
+        self.settled
+            .for_answer
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
     }
 
     /// Choice `cid` as outlining made it.
@@ -246,15 +322,28 @@ impl Arenas {
         code: &'static str,
         message: &str,
     ) -> Warned {
+        self.warn_with(node, code, message, BTreeMap::new())
+    }
+
+    /// [`Self::warn`], with the values that fill the coded message's
+    /// blanks.
+    pub(in crate::compile) fn warn_with(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+        args: BTreeMap<&'static str, String>,
+    ) -> Warned {
         // A node planned twice (an extend's attribute, read again by its
         // planner) warns once.
         // A code of the current core's infos (`doenet-i…`) is reported as
         // one (an angle between three lines, ADR 0080).
-        let d = if code.starts_with("doenet-i") {
+        let mut d = if code.starts_with("doenet-i") {
             Diagnostic::info(code, Some(node), message.into())
         } else {
             Diagnostic::warning(code, Some(node), message.into())
         };
+        d.args = args;
         if !self
             .warnings
             .iter()

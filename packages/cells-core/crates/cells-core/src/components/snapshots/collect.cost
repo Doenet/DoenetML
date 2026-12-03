@@ -1,6 +1,6 @@
-only the components of its type: cells 19 · essential 14 · constant 5 · instrs 0 · components 9
-nothing of its type: none: cells 15 · essential 10 · constant 5 · instrs 0 · components 5
-through a repeat, following its growth: cells 37 · essential 12 · constant 21 · instrs 4 · components 17
-a collected copy is its original: a drag of either moves both: cells 14 · essential 10 · constant 4 · instrs 0 · components 6
-its count is counted, not state: a request on it is dropped: cells 14 · essential 8 · constant 6 · instrs 0 · components 8
-an index into it reads the collected component: cells 7 · essential 0 · constant 7 · instrs 0 · components 8
+only the components of its type: cells 22 · essential 14 · constant 8 · instrs 0 · components 9
+nothing of its type: none: cells 18 · essential 10 · constant 8 · instrs 0 · components 5
+through a repeat, following its growth: cells 39 · essential 12 · constant 23 · instrs 4 · components 17
+a collected copy is its original: a drag of either moves both: cells 17 · essential 10 · constant 7 · instrs 0 · components 6
+its count is counted, not state: a request on it is dropped: cells 17 · essential 9 · constant 8 · instrs 0 · components 8
+an index into it reads the collected component: cells 10 · essential 0 · constant 10 · instrs 0 · components 8

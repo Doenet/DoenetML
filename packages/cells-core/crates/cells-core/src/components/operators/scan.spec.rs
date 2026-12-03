@@ -82,7 +82,7 @@ spec! {
     // symbolic, as the type pass types a math list's entries math (ADR
     // 0043).
     case "a math list's entries are the numbers they hold" {
-        doenet r#"<mathList name="ml">10 20 30</mathList>
+        doenet r#"<list name="ml">10 20 30</list>
                   <cumulativeSum name="c" forceNumeric>$ml</cumulativeSum>
                   <median name="m">$ml</median>
                   <indexOf name="i" target="20">$ml</indexOf>"#;

@@ -352,3 +352,9 @@ Each step lands alone with the golden diff unchanged.
    `<callAction>` with the guide alone, then five types not tried
    before. Accepted when four of five need no core edit; what the fifth
    needs is the next question.
+
+2026-12-02 (ADR 0097), actions: an `ActionView` reads a prop of another
+component by its position (`value_of`) and lists the components under it
+whose type lists an action, not looking inside one
+(`descendants_acting`), so a container's `submitAllAnswers` submits the
+answers it holds.

@@ -1,0 +1,170 @@
+//! Workarounds for what the math engine (math-expressions) reads or
+//! evaluates differently from what DoenetML wants. Each is listed, with the
+//! fix that would let it go, in `docs/math-expressions-requests.md`; delete
+//! the workaround when the engine is pinned past that fix (the parity test,
+//! `compile/ir/expr.spec.rs`, says when).
+
+use math_expressions as me;
+use me::{Expr, MathConst};
+
+use crate::compile::ir::expr::{Func, named_constant};
+
+// --- Reading: `^` (requests 2 and 3). ---
+
+/// `text` with each exponent the engine misreads put in parentheses: a
+/// signed exponent (`2^-1`, which the engine reads as `2^(-)·1`) and a
+/// chain of powers (`2^3^2`, which it reads left to right as `(2^3)^2`).
+/// `2^-1` becomes `2^(-1)`, `2^3^2` becomes `2^(3^(2))` and `e^-x^2`
+/// becomes `e^(-x^(2))`.
+///
+/// An exponent is regrouped only when each of its operands is one the
+/// rewrite can delimit for sure (a number, one letter, a cell leaf
+/// `cellN<i>`, `pi`, `infinity`, or a bracketed group); anything else, a
+/// function call in an exponent among them, is left to the engine.
+pub(crate) fn regroup_powers(text: &str) -> String {
+    let s: Vec<char> = text.chars().collect();
+    rewrite(&s)
+}
+
+fn rewrite(s: &[char]) -> String {
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] == '^'
+            && let Some((exp, end, regrouped)) = exponent(s, i + 1)
+            && regrouped
+        {
+            out.push_str("^(");
+            out.push_str(&exp);
+            out.push(')');
+            i = end;
+            continue;
+        }
+        out.push(s[i]);
+        i += 1;
+    }
+    out
+}
+
+/// The exponent starting at `i`, rewritten, where it ends, and whether it
+/// needed regrouping (a sign or a chain).
+fn exponent(s: &[char], i: usize) -> Option<(String, usize, bool)> {
+    let i = skip_spaces(s, i);
+    match s.get(i) {
+        Some(&sign @ ('-' | '+')) => {
+            let (rest, end, _) = exponent(s, i + 1)?;
+            Some((format!("({sign}{rest})"), end, true))
+        }
+        _ => {
+            let (a, end) = atom(s, i)?;
+            let k = skip_spaces(s, end);
+            if s.get(k) == Some(&'^') {
+                let (rest, end, _) = exponent(s, k + 1)?;
+                Some((format!("{a}^({rest})"), end, true))
+            } else {
+                Some((a, end, false))
+            }
+        }
+    }
+}
+
+/// An operand the rewrite can delimit, rewritten inside, and where it
+/// ends.
+fn atom(s: &[char], i: usize) -> Option<(String, usize)> {
+    let c = *s.get(i)?;
+    if matches!(c, '(' | '[' | '{') {
+        let mut depth = 0usize;
+        for (j, &d) in s.iter().enumerate().skip(i) {
+            match d {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        let inner = rewrite(&s[i + 1..j]);
+                        return Some((format!("{c}{inner}{d}"), j + 1));
+                    }
+                }
+                _ => {}
+            }
+        }
+        return None;
+    }
+    if c.is_ascii_digit() || c == '.' {
+        let end = (i..s.len())
+            .find(|&j| !(s[j].is_ascii_digit() || s[j] == '.'))
+            .unwrap_or(s.len());
+        return Some((s[i..end].iter().collect(), end));
+    }
+    if c.is_alphabetic() {
+        let end = (i..s.len())
+            .find(|&j| !s[j].is_alphanumeric())
+            .unwrap_or(s.len());
+        let word: String = s[i..end].iter().collect();
+        let whole = end - i == 1
+            || matches!(word.as_str(), "pi" | "infinity" | "Infinity")
+            || is_cell_leaf(&word);
+        // A word followed by `(` is a call; leave it to the engine.
+        return (whole && s.get(end) != Some(&'(')).then_some((word, end));
+    }
+    None
+}
+
+/// `cellN<i>` or `cellM<i>`: a cell leaf as the core spells it.
+fn is_cell_leaf(word: &str) -> bool {
+    word.strip_prefix("cellN")
+        .or_else(|| word.strip_prefix("cellM"))
+        .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+fn skip_spaces(s: &[char], mut i: usize) -> usize {
+    while s.get(i).is_some_and(|c| c.is_whitespace()) {
+        i += 1;
+    }
+    i
+}
+
+// --- Evaluating: no value at an infinity or a pole (request 1). ---
+
+/// `e` evaluated as `f64` arithmetic, with `var` bound: the value where
+/// the engine has none, at an infinity or a pole (`exp(-infinity)` is 0,
+/// `log(0)` is -infinity, `min(-infinity, 5)` is -infinity). The functions
+/// are the numeric lowering's ([`Func`]), so the value is the one a
+/// `<number>` gets for the same text. NaN for anything else: a free symbol,
+/// a function the lowering does not know, a value with entries.
+pub(crate) fn evaluate_f64(e: &Expr, var: Option<(&str, f64)>) -> f64 {
+    let go = |e: &Expr| evaluate_f64(e, var);
+    match e {
+        Expr::Num(n) => n.to_f64(),
+        Expr::Const(c) => match c {
+            MathConst::Pi => std::f64::consts::PI,
+            MathConst::E => std::f64::consts::E,
+            MathConst::Inf => f64::INFINITY,
+            MathConst::NegInf => f64::NEG_INFINITY,
+            _ => f64::NAN,
+        },
+        Expr::Sym(s) => {
+            let name = s.name();
+            match var {
+                Some((v, x)) if v == name => x,
+                _ => named_constant(&name).unwrap_or(f64::NAN),
+            }
+        }
+        Expr::Add(xs) => xs.iter().map(go).sum(),
+        Expr::Mul(xs) => xs.iter().map(go).product(),
+        Expr::Div(a, b) => go(a) / go(b),
+        Expr::Neg(a) => -go(a),
+        Expr::Pow(a, b) => crate::program::math_pow(go(a), go(b)),
+        Expr::Apply(head, args) => match &**head {
+            Expr::Sym(f) => match Func::named(&f.name()) {
+                Some(f) if f.takes(args.len()) => f.eval(&args.iter().map(go).collect::<Vec<_>>()),
+                _ => f64::NAN,
+            },
+            _ => f64::NAN,
+        },
+        _ => f64::NAN,
+    }
+}
+
+#[cfg(test)]
+#[path = "workarounds.spec.rs"]
+mod spec;

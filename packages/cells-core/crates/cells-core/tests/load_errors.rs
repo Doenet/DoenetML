@@ -108,7 +108,7 @@ fn a_referent_past_the_count_is_missing_not_an_error() {
     <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
   </repeatForSequence>
   <point name="q" extend="$r[3].p"/>
-  <pointList name="vs" extend="$r[3].pg.vertices"/>
+  <list type="point" name="vs" extend="$r[3].pg.vertices"/>
 </graph>"#;
     let mut doc = load(src).unwrap();
     assert_eq!(errors(&doc), Vec::<String>::new());
@@ -543,7 +543,7 @@ fn a_selects_num_to_select_is_a_document_constant() {
 fn an_element_in_an_index_or_an_argument_is_refused() {
     for (source, message) in [
         (
-            r#"<pointList name="pts">(1,2) (3,4)</pointList>
+            r#"<list type="point" name="pts">(1,2) (3,4)</list>
                <p name="p">$pts[<number>2</number>].x</p>"#,
             "bad index",
         ),

@@ -18,15 +18,15 @@ spec! {
     }
 
     case "a reference to a list is its entries joined" {
-        doenet r#"<textList name="tl">apple banana</textList>
+        doenet r#"<list type="text" name="tl">apple banana</list>
                   <text name="t">$tl</text>
-                  <numberList name="nl">1 2.5 3</numberList>
+                  <list type="number" name="nl">1 2.5 3</list>
                   <text name="n">$nl</text>
-                  <booleanList name="bl">true false</booleanList>
+                  <list type="boolean" name="bl">true false</list>
                   <text name="b">$bl</text>
-                  <mathList name="ml">x y+1</mathList>
+                  <list name="ml">x y+1</list>
                   <text name="m">$ml</text>
-                  <textList name="one">pear</textList>
+                  <list type="text" name="one">pear</list>
                   <text name="o">$one</text>"#;
         expect {
             "t.value" = "apple, banana", "n.value" = "1, 2.5, 3", "b.value" = "true, false",
@@ -44,8 +44,9 @@ spec! {
         expect { "n.value" = "7", "b.value" = "true" }
     }
 
-    case "a text is refused inside math" {
-        doenet r#"<textInput name="ti"><label>t</label></textInput><math>$ti</math>"#;
-        diagnostics["cells-unsupported"]
+    // Numeric math reads a text as the number it writes (ADR 0064 §3).
+    case "a text inside math is the number it writes" {
+        doenet r#"<text name="t">3</text><number name="n">$t + 1</number>"#;
+        expect { "n.value" = 4 }
     }
 }

@@ -58,9 +58,10 @@ pub(crate) enum Step {
     /// item (a collect's), a point of a point list, or a
     /// pick of a select, which enters the option's template.
     Item(Collection, IndexPlan),
-    /// An interface name of a choice, by its name-table id: `$cc.x`, or
-    /// `$s[1].x` after an index into a select's picks.
-    Iface(ChoiceId, NameId),
+    /// An interface name of a choice, by its name-table ids: `$cc.x`, or
+    /// `$s[1].x` after an index into a select's picks; a path of names,
+    /// `$cc.h.P`, names `P` inside `h` in whichever branch is chosen.
+    Iface(ChoiceId, Box<[NameId]>),
     /// A reference that names nothing (no referent, an ambiguous name, a
     /// property the referent's type does not have): it is the missing
     /// value, with a warning where it is written (ADR 0046). The one step

@@ -32,11 +32,23 @@ component! {
         expr: by_planner { interactive, rendered, expr_of: expr },
         // How many entries its value holds (ADR 0041, inside the handle).
         numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094).
+        valueChanged: by_planner { interactive },
+    }
+    alternate_names {
+        immediateValueChanged: valueChanged,
     }
     attributes {
         prefill: Content,
         bindValueTo: Ref,
+        // Its value a list of maths, decided at load (D81 item 3).
+        list: LiteralFlag,
+        // `false` keeps the multi-letter symbols a student types whole: a
+        // literal, read when what is typed is parsed (ADR 0098).
+        splitSymbols: LiteralFlag,
     }
+    params { VALUE_CHANGED }
     children: Value,
     planner: Plan(plan),
 }
@@ -55,6 +67,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let blank = matches!(attrs.children.value, ChildValue::Blank);
+    // Parsing what is typed reads a literal only (ADR 0098).
+    if matches!(attrs.splitSymbols, Some(None)) {
+        return Err(Error::Unsupported(
+            "<mathInput splitSymbols> written with a reference: only a literal is modelled".into(),
+        ));
+    }
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.
@@ -65,13 +83,67 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, None) => Source::given(ComponentType::MathInput.prop_defs()[VALUE].default),
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+    // A list input bound to a list: the list of its entries, which typing
+    // writes as a whole (D85 item 5), entry by entry where the counts
+    // agree, and not at all where they don't.
+    // Bound to one value, it sees a list of one entry (D85 item 9).
+    // Bound to a list over a value (its own pieces, another list input):
+    // that value, a list, which typing writes whole, any count (D85).
+    if matches!(attrs.list, Some(Some(true)))
+        && let Some(p) = attrs.bindValueTo
+        && ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(crate::components::values::over_value::is_over_value)
+    {
+        let bound = Source::reference(p);
+        let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
+            Source::Flow(Flow::MathHandle(id, Post::None)).into()
+        });
+        wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            value: evaluated().into(),
+            expr,
+        });
+        return Ok(wiring);
+    }
+    if matches!(attrs.list, Some(Some(true)))
+        && let Some(p) = attrs.bindValueTo
+    {
+        let entries = ctx
+            .reference_entries(p)
+            .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
+        let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
+        wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            value: evaluated().into(),
+            expr,
+        });
+        return Ok(wiring);
+    }
     if attrs.bindValueTo.is_none()
         && blank
         && let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value)
     {
         wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             value: evaluated().into(),
             expr: Source::Leaf(Leaf::Scope(ScopeConst::Seed(*p))).into(),
+        });
+        return Ok(wiring);
+    }
+    // Bound to a point (or a vector's tail, head or displacement), a
+    // value of two cells: the tuple of them, inside math (ADR 0089), its
+    // expression; typing a tuple writes each coordinate.
+    if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = value
+        && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)
+        && let Some(id) = ctx.operand_expr(&value)
+    {
+        wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            value: evaluated().into(),
+            expr: Source::Flow(Flow::MathHandle(id, Post::None)).into(),
         });
         return Ok(wiring);
     }
@@ -92,6 +164,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => Wire::absent(),
         };
         wiring.set_planned(Planned {
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             value: value.into(),
             expr,
         });
@@ -115,6 +188,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         )
     };
     wiring.set_planned(Planned {
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value: evaluated().into(),
         expr: Source::Leaf(Leaf::GivenMath(tree)).into(),
     });

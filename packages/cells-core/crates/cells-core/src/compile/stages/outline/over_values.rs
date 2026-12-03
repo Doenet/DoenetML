@@ -26,7 +26,9 @@ impl Outlining<'_> {
         let mut extend = false;
         for a in d.attrs(el) {
             match d.attr_name(a) {
-                "name" => {}
+                // A `<list>`'s `type` says what it settled as; a list over
+                // a value reads `maxNumber` too (D85 item 8).
+                "name" | "type" | "maxNumber" => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }
@@ -49,7 +51,7 @@ impl Outlining<'_> {
     /// type's (ADR 0041, step 4). The read of the referent's type is
     /// recorded, so a box it names boxes the list (ADR 0032).
     pub(super) fn settle_over_values(&mut self) {
-        let mut settled = HashSet::new();
+        let mut settled = self.settle_written_lists();
         for (t, e) in std::mem::take(&mut self.over_values) {
             if self.settle_over_value(t, e) {
                 settled.insert((t, e));
@@ -99,6 +101,71 @@ impl Outlining<'_> {
                 );
             }
         }
+    }
+
+    /// Each list of its own literal pieces that an element writes as a
+    /// whole (D85 item 2): what a `target` names, or a `<mathInput list>`'s
+    /// `bindValueTo`, with no prop or index. It is made a list over a
+    /// value of its own, the list of its pieces, an essential math cell,
+    /// so a write may change its count. Returns the lists made so.
+    fn settle_written_lists(&mut self) -> HashSet<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let mut writers: Vec<(TemplateId, ElemId, NodeId)> = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+                    continue;
+                }
+                let attr = match d.attr_peek(el.node, "target") {
+                    Some(a) => Some(a),
+                    None if d.attr_peek(el.node, "list").is_some() => {
+                        d.attr_peek(el.node, "bindValueTo")
+                    }
+                    None => None,
+                };
+                if let Some(m) = attr.and_then(|a| self.rd().single_macro(a)) {
+                    writers.push((TemplateId::from_index(ti), ElemId::from_index(ei), m));
+                }
+            }
+        }
+        let mut made = HashSet::new();
+        for (t, e, m) in writers {
+            let scope = self.outlined(t).elems[e.index()].name_scope;
+            let rd = Reader::new(self.dast, &self.settled);
+            let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                continue;
+            };
+            let plan = &self.ar.refs[p.index()];
+            if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+                continue;
+            }
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                continue;
+            };
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) || made.contains(&(t, x)) {
+                continue;
+            }
+            let el = &self.outlined(t).elems[x.index()];
+            let Some(over) = el.component_type.over_value() else {
+                continue;
+            };
+            // Its own pieces alone: text, no reference, element or extend,
+            // and no attribute a list over a value does not read
+            // (`maxNumber`, a display setting), so it keeps those.
+            let own = el.extend.is_none()
+                && el.node != NodeId::NONE
+                && d.children(el.node)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+                && d.attrs(el.node)
+                    .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"));
+            if !own || self.tables[t.index()].is_box(x) {
+                continue;
+            }
+            self.make_over_value(t, x, over);
+            made.insert((t, x));
+        }
+        made
     }
 
     /// Make element `e` of template `t` a list over a math value of type
@@ -176,9 +243,10 @@ impl Outlining<'_> {
     }
 
     /// Whether reference `p`, planned from template `t`, names a math
-    /// value by the type of what it names: a `<math>`'s or a `<mathInput>`'s
-    /// value (`$mi`, its handle prop), a prop of an element that stands for
-    /// an expression (`$f.minima`), or an entry inside one (`$f.minima[2]`).
+    /// value by the type of what it names: a prop of an element that
+    /// stands for an expression (`$f.minima`), or an entry inside one
+    /// (`$f.minima[2]`). A `<math>`'s or a `<mathInput>`'s value is one
+    /// value, one entry (D81).
     fn names_math_value(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.iter().all(EntryIndex::in_handle) {
@@ -198,8 +266,20 @@ impl Outlining<'_> {
         };
         let rt = self.rd().template_up(t, whole.hops);
         let ty = self.outlined(rt).elems[x.index()].component_type;
+        // A math, or a math input, is one value, so one entry (D81): a
+        // list over its value reads it as one; a `<mathInput list>`'s value
+        // is a list, whose items it reads (D81 item 3).
+        let node = self.outlined(rt).elems[x.index()].node;
+        let list_input = node != NodeId::NONE
+            && self.dast.attr_peek(node, "list").is_some_and(|a| {
+                !self
+                    .rd()
+                    .attr_text(a)
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+            });
         match whole.prop {
-            None => ty.handle_sel().is_some(),
+            None => list_input && ty.handle_sel().is_some(),
+            Some(rp) if Some(rp.sel) == ty.handle_sel() => rp.of == ty && list_input,
             Some(rp) if rp.of != ty => false,
             Some(rp) => match rp.sel {
                 PropSel::At(PropAt::Position(i)) => !ty.lists_entries() && ty.expr_of(i).is_some(),

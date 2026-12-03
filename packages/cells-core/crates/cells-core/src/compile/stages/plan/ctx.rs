@@ -154,6 +154,50 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
     }
 
+    /// The text of a value's content joined (ADR 0053), as
+    /// [`children_joined`](Self::children_joined) joins the children: a
+    /// text piece as written, a reference read through `show` (the source
+    /// of its text: as `Join` writes it for an `<updateValue type="text">`,
+    /// by what its referent is for a `<text>`), in hidden ports of
+    /// `wiring`. None when an element is among them.
+    pub(crate) fn content_joined(
+        &mut self,
+        v: &ValueChildren,
+        wiring: &mut ElemWiring,
+        show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Result<Option<Source>> {
+        let scope = self.scope_for(&v.nodes);
+        let d = self.p.rd.dast;
+        let mut parts = Vec::with_capacity(v.nodes.len());
+        for &n in v.nodes.iter() {
+            let source = match d.kind(n) {
+                NodeKind::Text => {
+                    Source::Leaf(Leaf::GivenText(Some(self.p.ar.intern_literal(d, d.str(n)))))
+                }
+                NodeKind::Macro => {
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
+                    show(self, wiring, p)
+                }
+                NodeKind::Element => return Ok(None),
+                NodeKind::Other => continue,
+            };
+            parts.push(wiring.hidden(source));
+        }
+        if parts.len() > usize::from(u8::MAX) {
+            return Ok(None);
+        }
+        if parts.is_empty() {
+            let id = self.p.ar.intern_literal(d, "");
+            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
+        let join = SymKind::JoinWith {
+            n: byte(parts.len()),
+            kinds: 0,
+            sep: crate::program::texts::Sep::Empty,
+        };
+        Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
+    }
+
     /// The element's record: every attribute its type declares and its
     /// children as the type reads them, parsed, the element's own or its
     /// referent's.
@@ -436,6 +480,19 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.element_rows(self.t, self.e, pieces, n);
     }
 
+    /// A list of components' rows: its children as they stand, the
+    /// components written in it and the copies its references make (D46
+    /// part 2).
+    pub(crate) fn component_rows(&mut self) {
+        self.p.component_rows(self.t, self.e);
+    }
+
+    /// The items of the list of components reference `p` names, each a
+    /// reference to it; none where it names no such list (D46 part 2).
+    pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        self.p.item_refs(self.t, p)
+    }
+
     /// An entry of a list read as math: a piece of text as written
     /// (`1+1`, `pi`, `x`), none when it is no math; a reference alone, its
     /// one cell or the expression that cell stands for.
@@ -575,8 +632,31 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Why reference `p`, of `kind`, is not true or false, suggesting the
     /// comparison meant (D47, D68).
     pub(crate) fn not_a_boolean(&self, p: RefId, kind: ValueKind) -> String {
-        let node = self.p.ar.refs[p.index()].node;
-        not_a_boolean(&self.p.rd.dast.macro_display(node), kind)
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.node == NodeId::NONE {
+            // An element child, which no reference names.
+            let shown = display_of(self.p.rd.dast, plan);
+            let (what, test) = match kind {
+                ValueKind::Text => ("a text", "$name = true"),
+                _ => ("a number", "$name != 0"),
+            };
+            return format!(
+                "{shown} is {what}, not true or false. To test it, name it and write a comparison such as `{test}`"
+            );
+        }
+        not_a_boolean(&self.p.rd.dast.macro_display(plan.node), kind)
+    }
+
+    /// Reference `p` as an author wrote it (`$t`), or the element child it
+    /// stands for (`<text>`), for a message.
+    pub(crate) fn ref_shown(&self, p: RefId) -> String {
+        let plan = &self.p.ar.refs[p.index()];
+        let shown = display_of(self.p.rd.dast, plan);
+        if plan.node == NodeId::NONE {
+            shown
+        } else {
+            format!("${shown}")
+        }
     }
 
     /// Why reference `p`, a boolean, is not a number, suggesting
@@ -612,6 +692,19 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn warn(&mut self, code: &'static str, message: &str) -> Warned {
         let node = self.node();
         self.p.ar.warn(node, code, message)
+    }
+
+    /// [`Self::warn`], with the values that fill the coded message's
+    /// blanks, by name.
+    pub(crate) fn warn_with(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = self.node();
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_with(node, code, message, args)
     }
 
     /// Says the math text planned from here on binds `names` (a
@@ -664,6 +757,19 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             _ => return None,
         })
+    }
+
+    /// Whether operand `id` of an operator over math may hold a number as
+    /// a build runs: a number as written (`3`, `-2`) or a reference's
+    /// leaf, not math text that is no number as written (`6/2`, `x`;
+    /// ADR 0095).
+    pub(crate) fn may_be_number(&self, id: ExprId) -> bool {
+        let arena = &self.p.ar.arena;
+        match arena.get(id) {
+            Expr::Num(_) | Expr::Cell(_) => true,
+            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
+            _ => false,
+        }
     }
 
     /// An operator over math `args` that only the symbolic engine computes
@@ -729,6 +835,12 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// How many items a list of components holds: its element and `$ref`
+    /// children (D46 part 2).
+    pub(crate) fn item_count(&self) -> usize {
+        self.p.rd.list_items(self.t, self.e).len()
+    }
+
     // The inputs the element owns (ADR 0045).
 
     /// The `k`-th input the element owns, as its type declares them
@@ -759,7 +871,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The expression `num / den` over two expressions the owned inputs
-    /// hold (a port each, a math cell): a math cell, never lowered.
+    /// hold (a port each, a math cell): a math cell, never lowered; the
+    /// blank while both are (`Post::Fraction`).
     pub(crate) fn inner_quotient(&mut self, num: (Inner, Port), den: (Inner, Port)) -> Source {
         let mut leaf = |(inner, port): (Inner, Port)| {
             let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
@@ -786,7 +899,49 @@ impl<'a> PlanCtx<'_, 'a> {
         let name = |r: RefId| crate::sym::engine::leaf_name(r.get(), false);
         let text = format!("( {} ) / ( {} )", name(ra), name(rb));
         self.p.ar.sym_text.insert(id, SymText::Spelled(text));
-        Source::sym_expr(id, crate::program::Post::None)
+        Source::sym_expr(id, crate::program::Post::Fraction)
+    }
+
+    /// A math cell of the expression `spell` writes over the element's own
+    /// ports `ports`, each a leaf of it written as the engine reads one
+    /// (`cellN<plan>`), then `post`: a parabola's equation over its
+    /// coefficients. Always symbolic: the engine reads the text.
+    pub(crate) fn own_ports_expr(
+        &mut self,
+        ports: &[Port],
+        spell: impl FnOnce(&[String]) -> String,
+        post: crate::program::Post,
+    ) -> Source {
+        let ty = self.elem().component_type;
+        let mut names = Vec::with_capacity(ports.len());
+        let mut leaves = Vec::with_capacity(ports.len());
+        for port in ports {
+            let plan = RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(self.e)],
+                prop: Some(RefProp::of(
+                    ty,
+                    crate::components::PropSel::At(crate::components::PropAt::Position(
+                        port.index(),
+                    )),
+                )),
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
+                node: NodeId::NONE,
+            };
+            let r = self.p.ar.push_ref(plan);
+            names.push(format!(
+                "({})",
+                crate::sym::engine::leaf_name(r.get(), false)
+            ));
+            leaves.push(self.p.ar.arena.push(Expr::Cell(r)));
+        }
+        let id = self.p.ar.arena.push(Expr::Written(leaves));
+        self.p
+            .ar
+            .sym_text
+            .insert(id, SymText::Spelled(spell(&names)));
+        Source::sym_expr(id, post)
     }
 
     // Machinery several components build on.
@@ -818,30 +973,15 @@ impl PlanCtx<'_, '_> {
         which: impl Fn(ComponentType) -> bool,
         name: &str,
     ) -> Option<Option<Source>> {
-        let (mut t, mut e, mut hops) = (self.t, self.e, 0u32);
-        loop {
-            let (at, ae, row) = self.p.rd.enclosing_row(t, e)?;
-            hops += u32::from(at != t);
-            (t, e) = (at, ae);
-            let ty = row.component_type;
-            if !which(ty) {
-                continue;
-            }
-            let Some(prop) = RefProp::named(ty, name) else {
-                return Some(None);
-            };
-            let plan = RefPlan {
-                hops,
-                steps: vec![Step::Elem(ae)],
-                prop: Some(prop),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(
-                    format!("(the {name} of the enclosing <{}>)", ty.tag()).into(),
-                ),
-                node: NodeId::NONE,
-            };
-            return Some(Some(Source::reference(self.p.ar.push_ref(plan))));
-        }
+        self.p.ancestor_prop(self.t, self.e, which, name)
+    }
+
+    /// Prop `name` of the nearest ancestor of the element that may hold a
+    /// section-wide check work (its type has `suppressAnswerSubmitButtons`,
+    /// ADR 0097), as [`Self::ancestor_prop`] reads it. None when no
+    /// ancestor may.
+    pub(crate) fn check_work_ancestor(&mut self, name: &str) -> Option<Source> {
+        self.p.check_work_ancestor(self.t, self.e, name)
     }
 
     /// The element's place, from 1, among its parent's children whose
@@ -913,5 +1053,58 @@ impl PlanCtx<'_, '_> {
             }
         }
         Some(Some(text))
+    }
+}
+
+/// Planning, the tree around an element: an ancestor's prop, read up the
+/// tree where the element sits.
+impl Planning<'_> {
+    /// Prop `name` of the nearest ancestor of element `e` of template `t`
+    /// whose type `which` accepts ([`PlanCtx::ancestor_prop`]).
+    pub(super) fn ancestor_prop(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        which: impl Fn(ComponentType) -> bool,
+        name: &str,
+    ) -> Option<Option<Source>> {
+        let (mut t, mut e, mut hops) = (t, e, 0u32);
+        loop {
+            let (at, ae, row) = self.rd.enclosing_row(t, e)?;
+            hops += u32::from(at != t);
+            (t, e) = (at, ae);
+            let ty = row.component_type;
+            if !which(ty) {
+                continue;
+            }
+            let Some(prop) = RefProp::named(ty, name) else {
+                return Some(None);
+            };
+            let plan = RefPlan {
+                hops,
+                steps: vec![Step::Elem(ae)],
+                prop: Some(prop),
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(
+                    format!("(the {name} of the enclosing <{}>)", ty.tag()).into(),
+                ),
+                node: NodeId::NONE,
+            };
+            return Some(Some(Source::reference(self.ar.push_ref(plan))));
+        }
+    }
+
+    /// Prop `name` of the nearest ancestor of element `e` of template `t`
+    /// that may hold a section-wide check work
+    /// ([`PlanCtx::check_work_ancestor`]).
+    pub(super) fn check_work_ancestor(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> Option<Source> {
+        let checks =
+            |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
+        self.ancestor_prop(t, e, checks, name).flatten()
     }
 }

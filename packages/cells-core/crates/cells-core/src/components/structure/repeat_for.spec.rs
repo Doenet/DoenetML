@@ -43,7 +43,7 @@ spec! {
     }
 
     case "a reference to a list among the pieces is its entries" {
-        doenet r#"<mathList name="ml">1 2</mathList>
+        doenet r#"<list name="ml">1 2</list>
                   <sequence name="s" from="5" to="6"/>
                   <number name="n7">7</number>
                   <repeat name="p" for="$ml $s $n7 x" valueName="n"><math name="m">$n^2</math></repeat>
@@ -63,7 +63,7 @@ spec! {
 
     case "over a value list, a static sequence and one whose count follows an input" {
         doenet r#"<numberInput name="n" value="2"/>
-                  <numberList name="l">3 $n 7</numberList>
+                  <list type="number" name="l">3 $n 7</list>
                   <sequence name="st" from="5" to="7"/>
                   <sequence name="sn" length="$n" step="10"/>
                   <repeat name="pl" for="$l" valueName="v" indexName="i"><number name="k">$v + $i</number></repeat>
@@ -82,7 +82,7 @@ spec! {
     }
 
     case "a write through the item lands on the list's entry" {
-        doenet r#"<numberList name="l">1 2 3</numberList>
+        doenet r#"<list type="number" name="l">1 2 3</list>
                   <repeat name="r" for="$l" valueName="v">
                     <mathInput name="x" bindValueTo="$v"/>
                   </repeat>"#;
@@ -91,10 +91,10 @@ spec! {
     }
 
     case "over a math input, one iteration per entry it holds" {
-        doenet r#"<mathInput name="m" prefill="1, x, 3"/>
+        doenet r#"<mathInput name="m" prefill="(1, x, 3)"/>
                   <repeat name="r" for="$m" valueName="v"><math name="d" simplify>2$v</math></repeat>"#;
         expect { "r.count" = 3, "r[1].d.expr" = "2", "r[2].d.expr" = "2 x", "r[3].d.expr" = "6" }
-        request { "m.expr" = "a, b" }
+        request { "m.expr" = "(a, b)" }
         expect { "r.count" = 2, "r[1].d.expr" = "2 a", "r[2].d.expr" = "2 b" }
         request { "m.expr" = "y" }
         expect { "r.count" = 1, "r[1].d.expr" = "2 y" }
@@ -107,7 +107,7 @@ spec! {
     }
 
     case "over a repeatForSequence with a body of its own is refused" {
-        doenet r#"<mathList name="m">11 22 33 44</mathList>
+        doenet r#"<list name="m">11 22 33 44</list>
                   <repeatForSequence from="2" to="3" valueName="i" name="rounded"><round>$m[$i]</round></repeatForSequence>
                   <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>"#;
         diagnostics["cells-unsupported"]

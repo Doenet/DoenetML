@@ -19,7 +19,7 @@ spec! {
     case "the bounds given, and an unbounded side" {
         doenet r#"<clampNumber name="a" lowerValue="-3" upperValue="3">-7</clampNumber>
                   <clampNumber name="b" lowerValue="-3" upperValue="3">2.5</clampNumber>
-                  <clampNumber name="c" lowerValue="0" upperValue="Infinity">1e9</clampNumber>"#;
+                  <clampNumber name="c" lowerValue="0" upperValue="Infinity">1000000000</clampNumber>"#;
         expect { "a.value" = -3, "b.value" = 2.5, "c.value" = 1e9 }
     }
 

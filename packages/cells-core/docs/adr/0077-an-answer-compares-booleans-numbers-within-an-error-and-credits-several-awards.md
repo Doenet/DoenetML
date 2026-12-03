@@ -97,3 +97,14 @@ and, the user's answer to the first question, `selectedIndex` is the
 missing value for none (`selectedChoice` stays 0). Credit stays derived
 from what is compared after the submit (the user's answer to the
 second).
+
+2026-12-02 (ADR 0097): an answer has `justSubmitted`, derived as its
+credit is (its responses are the ones it submitted), `maxNumAttempts`,
+`numAttemptsLeft` and `disabled`, and delegates its check work to a
+section-wide check work above it.
+
+2026-12-03 (ADR 0098): item 8 is widened: a point, number, boolean or
+math named by `referencesAreResponses` or `<considerAsResponses>`, or
+read by a when of an answer that has no response else, is recorded at
+submit. From "Left": a literal `splitSymbols="false"` is read; one
+bound to a value stays refused.

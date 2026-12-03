@@ -1,18 +1,27 @@
 //! `<math>`: its definition and its planner.
 
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, Settle};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
 component! {
-    /// `<math>`: lowered to a numeric chain in `value` when its expression is
-    /// all numbers and numeric cells (`expr` is then NaN). Otherwise a math
-    /// cell: `expr` holds an engine handle, instantiated from the template
-    /// whenever a leaf changes (then simplified or expanded if the attribute
-    /// says so), and `value` evaluates it (NaN with free symbols).
-    tags: ["math"],
+    /// A math, and a `<coords>`, a math whose tuples are vectors.
+    tags {
+        /// `<math>`: lowered to a numeric chain in `value` when its
+        /// expression is all numbers and numeric cells (`expr` is then NaN).
+        /// Otherwise a math cell: `expr` holds an engine handle,
+        /// instantiated from the template whenever a leaf changes (then
+        /// simplified or expanded if the attribute says so), and `value`
+        /// evaluates it (NaN with free symbols).
+        "math" => MathKind::Math,
+        /// `<coords>`: a `<math>` with `createVectors` always on, the
+        /// coordinates of a point as the current core's `Coords.js` holds
+        /// them, which outlining settles as itself whatever its text
+        /// (`<coords extend="$P.coords"/>`, `<coords>(1, 2)</coords>`).
+        "coords" => MathKind::Coords => .settle(Settle::FromMathText(coords_settled)),
+    }
     flags: [copyable],
     text: Math(expr, value),
     settle: FromMathText(settled_type),
@@ -41,7 +50,9 @@ component! {
     }
     attributes {
         expand: On,
-        simplify: On,
+        // `full` (bare, `true`), `none` (`false`), or a level short of
+        // full (`numbers`, ADR 0095).
+        simplify: Text,
         createVectors: On,
         createIntervals: On,
         // Read where it is compared (ADR 0041, decision 7): a comparison
@@ -79,6 +90,21 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
     wiring_of_type(ComponentType::Math, id, post)
 }
 
+/// What a math's planner is handed by its tag: a `<math>`, or a
+/// `<coords>`, whose tuples are always vectors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MathKind {
+    /// A `<math>`.
+    Math,
+    /// A `<coords>`: `createVectors` always on.
+    Coords,
+}
+
+/// A coords is a coords whatever its text.
+fn coords_settled(_: &[Token]) -> ComponentType {
+    ComponentType::Coords
+}
+
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
 /// math's: an `<interval>`'s.
 pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
@@ -101,6 +127,27 @@ pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
     }
 }
 
+/// What a math does to its expression, from its `simplify` as written
+/// (none when not written; a level short of full, ADR 0095) and its
+/// `expand`; a `simplify` the current core does not name is refused.
+pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
+    use crate::program::Simplify;
+    let level = match simplify {
+        None => Simplify::None,
+        Some(text) => crate::program::simplify_level(text).ok_or_else(|| {
+            Error::Unsupported(format!(
+                "simplify=\"{}\": not none, full, numbers, numbersPreserveOrder or normalizeOrder",
+                text.trim()
+            ))
+        })?,
+    };
+    Ok(match level {
+        // Expanded rather than simplified when both are asked, as before.
+        Simplify::Full => post_of(expand, true),
+        level => Post::of_level(level, expand),
+    })
+}
+
 /// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
 /// one written as a tuple holding its entries ([`holds_entries`]).
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
@@ -118,7 +165,11 @@ pub(crate) fn holds_entries(n: usize) -> bool {
 /// its text plans to (a number chain where it is numeric, which a request
 /// writes, a math cell where it is symbolic), and its expression the tuple
 /// of them, whose inverse writes each entry it changes.
-fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<ElemWiring> {
+fn with_entry_cells(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    entries: Vec<ExprId>,
+) -> Result<ElemWiring> {
     let n = entries.len();
     let Ok(n8) = u8::try_from(n) else {
         return Err(Error::Unsupported(format!("a tuple of {n} entries")));
@@ -132,7 +183,7 @@ fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<E
             planned => planned.into(),
         })
         .collect();
-    let mut wiring = ElemWiring::with_list(ComponentType::Math, n);
+    let mut wiring = ElemWiring::with_list(ty, n);
     wiring.set_sequence("entries", cells);
     let ports = wiring.sequence_ports("entries");
     let at = Props::PORTS;
@@ -145,16 +196,20 @@ fn with_entry_cells(ctx: &mut PlanCtx<'_, '_>, entries: Vec<ExprId>) -> Result<E
 
 /// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
 /// or a math cell, simplified or expanded as its attributes say.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+/// A `<coords>` ([`MathKind::Coords`]) is planned as a math whose tuples
+/// are vectors.
+fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
+    let ty = ctx.component_type();
+    let coords = kind == MathKind::Coords;
     Ok(match ctx.parsed_math()? {
-        ParsedMath::Entries(entries) => with_entry_cells(ctx, entries)?,
+        ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
         ParsedMath::Expr(id) => {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
-            let post = post_of(attrs.expand, attrs.simplify)
-                .with_shapes(attrs.createVectors, attrs.createIntervals);
-            wiring_of(id, post)
+            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?
+                .with_shapes(attrs.createVectors || coords, attrs.createIntervals);
+            wiring_of_type(ty, id, post)
         }
     })
 }
@@ -162,3 +217,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[cfg(all(test, feature = "testing"))]
 #[path = "math.spec.rs"]
 mod spec;
+
+#[cfg(test)]
+#[path = "coords.spec.rs"]
+mod coords_spec;

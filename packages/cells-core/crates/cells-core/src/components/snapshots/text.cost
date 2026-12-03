@@ -1,5 +1,5 @@
-literal text is its value, no text the empty one: cells 5 · essential 0 · constant 5 · instrs 0 · components 3
-an input bound to it writes it: cells 4 · essential 1 · constant 3 · instrs 0 · components 4
-a reference to a list is its entries joined: cells 26 · essential 0 · constant 26 · instrs 0 · components 21
-a reference to a number or a boolean is its text, following it: cells 7 · essential 2 · constant 3 · instrs 2 · components 7
-a text is refused inside math: cells 3 · essential 1 · constant 2 · instrs 0 · components 4
+literal text is its value, no text the empty one: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
+an input bound to it writes it: cells 8 · essential 2 · constant 6 · instrs 0 · components 4
+a reference to a list is its entries joined: cells 28 · essential 0 · constant 28 · instrs 0 · components 21
+a reference to a number or a boolean is its text, following it: cells 11 · essential 3 · constant 6 · instrs 2 · components 7
+a text inside math is the number it writes: cells 10 · essential 0 · constant 10 · instrs 0 · components 3

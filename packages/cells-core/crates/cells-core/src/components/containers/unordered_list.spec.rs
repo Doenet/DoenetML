@@ -1,12 +1,13 @@
-//! `<ul>`: a list of `<li>`s (`<ol>` shares its definition, specified with
-//! the markup). Its `marker` is presentation, read by the renderer as
-//! written; it has no props, so a case checks that what its items hold
-//! computes and inverts as anywhere else, and what it refuses.
+//! `<ul>`: a list of `<li>`s (`<ol>` is the same block under another tag;
+//! both are defined in `check_work.rs`, whose spec covers their check
+//! work). Its `marker` is presentation, read by the renderer as written;
+//! so a case checks that what its items hold computes and inverts as
+//! anywhere else, and what it refuses.
 
 use crate::spec;
 
 spec! {
-    list;
+    unordered_list;
 
     case "a value in a list's item follows its source" {
         doenet r#"<ul>

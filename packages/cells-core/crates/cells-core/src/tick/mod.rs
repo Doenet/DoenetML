@@ -40,4 +40,7 @@ pub struct TickOutcome {
     /// condition rose or what it waits on acted (ADR 0042), each its own
     /// tick, folded into this outcome.
     pub follow_ups: u32,
+    /// What the tick tells an author about the source as it ran: an
+    /// action whose write its target can't take (`doenet-w0223`, D85).
+    pub warnings: Vec<crate::Diagnostic>,
 }

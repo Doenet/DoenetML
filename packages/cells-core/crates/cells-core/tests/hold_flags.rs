@@ -143,7 +143,7 @@ fn a_flag_no_reference_names_is_a_constant() {
 #[test]
 fn an_extend_of_itself_loads() {
     for doc in [
-        r#"<mathList name="a" extend="$a">1</mathList>"#,
+        r#"<list name="a" extend="$a">1</list>"#,
         r#"<point name="P" extend="$P"/><booleanInput bindValueTo="$P.fixed"/>"#,
     ] {
         let _ = cells_core::testing::test_utils::load(doc);

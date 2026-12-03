@@ -70,6 +70,18 @@ impl<'c> Builder<'c> {
         if let (Tree::Cell { cell, math: true }, Post::None) = (&tree, post) {
             return Ok(BuiltSource::Alias(*cell));
         }
+        // One reference to a value of several cells alone, read as the
+        // tuple of them (a math input bound to a point, ADR 0089): the
+        // tuple of its cells, whose inverse writes each (ADR 0064 §1), as
+        // the template graph makes it.
+        if let (Expr::Cell(_), Post::None, Tree::Shape(crate::sym::Shape::Tuple, xs)) =
+            (compiled.plans.arena.get(expr), post, &tree)
+            && xs.len() == leaves.len()
+            && xs.iter().all(|x| matches!(x, Tree::Cell { .. }))
+            && let Ok(n) = u8::try_from(leaves.len())
+        {
+            return Ok(self.op_source(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), &leaves));
+        }
         let template = SymTemplateId::from_index(self.sym_templates.len());
         self.sym_templates.push(tree);
         if leaves.len() > crate::limits::MAX_REFERENCES {
@@ -220,32 +232,43 @@ impl<'c> Builder<'c> {
         Ok(slots)
     }
 
-    /// The slot a `$ref` inside math names, and whether it holds an
-    /// expression (then the slot is the referent's math cell).
+    /// The slot a `$ref` inside symbolic math names, and whether it holds
+    /// an expression (then the slot is the referent's math cell). A text
+    /// is the expression it writes, parsed in the tick (REF-5, ADR 0064
+    /// §3), as the template graph binds it.
     fn leaf_slot(&mut self, plan: RefId, scope: ScopeId) -> Result<(SlotId, bool)> {
-        let slot = self.math_ref(plan, scope)?;
+        let slot = self.one_ref(plan, scope)?;
+        if self.value_type(slot) == ValueType::Text {
+            let parsed = self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope);
+            return Ok((parsed, true));
+        }
         Ok(match self.math_target(slot) {
             Some(m) => (m, true),
             None => (slot, false),
         })
     }
 
-    /// The slot a `$ref` inside math names (one cell, and not a string id).
+    /// The slot a `$ref` inside math lowered to numbers names: one cell. A
+    /// text is the number it writes, read in the tick
+    /// (`SymKind::TextAsNumber`; REF-5, ADR 0064 §3), as the template graph
+    /// reads it.
     fn math_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
-        let slot = self.resolve_one(plan, scope).map_err(|e| match e {
+        let slot = self.one_ref(plan, scope)?;
+        if self.value_type(slot) == ValueType::Text {
+            return Ok(self.op_slot(OpSpec::Sym(SymKind::TextAsNumber), &[slot], scope));
+        }
+        Ok(slot)
+    }
+
+    /// The slot a `$ref` inside math names: one cell.
+    fn one_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
+        self.resolve_one(plan, scope).map_err(|e| match e {
             Error::ArityMismatch { .. } => Error::BadMath {
                 text: self.compiled.ref_display(plan),
                 reason: "a reference inside math must name one cell".into(),
             },
             other => other,
-        })?;
-        if self.value_type(slot) == ValueType::Text {
-            let display = self.compiled.ref_display(plan);
-            return Err(Error::Unsupported(format!(
-                "a text value (${display}) inside math"
-            )));
-        }
-        Ok(slot)
+        })
     }
 
     /// When `slot` is a prop that stands for an expression (a symbolic
@@ -472,7 +495,7 @@ impl<'c> Builder<'c> {
                     .map(|&a| self.lower_shared(a, scope))
                     .collect::<Vec<_>>();
                 match f {
-                    Func::Round => self.math_op(OpSpec::Round, &xs, scope),
+                    Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
                     Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
                     // More than two arguments fold from the left.

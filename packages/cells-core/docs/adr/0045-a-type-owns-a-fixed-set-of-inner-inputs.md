@@ -170,3 +170,16 @@ by its entry (ADR 0017).
      (`displayDigits`, `splitSymbols`, `parseScientificNotation`,
      `minComponentWidth`), `focused`, and an uncommitted value: typing
      commits, so `immediateValue` is `value`.
+5. Done (2026-12-01, sweep 5): a `<fractionInput>` bound to a value (a
+   `$ref` child, else `bindValueTo`). Its boxes are the value's numerator
+   and denominator as the current core splits it (`SymKind::FractionPart`:
+   a quotient's operands, a negated quotient's sign in the numerator, the
+   blank's parts blank, anything else over 1), and typing into a box
+   writes the value with that part replaced; its `expr` is the value as a
+   fraction (`Post::Fraction`), as is an unbound one's quotient, the blank
+   while both boxes are. A numeric value shows over 1, and typing into it
+   is dropped (a number cell holds no expression). Not done: a `<math>`
+   child (math inside math, COMP-1), `forAnswer` and
+   `colorInputsSeparately`. A matrix input bound to math text now resizes
+   it (ADR 0018's Migration, 2026-12-01); what it drops when it shrinks
+   is lost, where the current core's boxes keep it.

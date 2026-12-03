@@ -1,4 +1,5 @@
 import React from "react";
+import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { Element } from "../element";
 import type { DivisionPropsInText, XrefLabel } from "@doenet/doenetml-worker";
@@ -147,7 +148,10 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
                     <span className="title">{title}</span>
                 </Header>
             </summary>
-            <div className="content">{children}</div>
+            <div className="content">
+                {children}
+                <SubmitAllButton node={node as any} />
+            </div>
         </ContainerElement>
     );
 };

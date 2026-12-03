@@ -8,7 +8,7 @@
 
 use super::define::*;
 use crate::compile::api::{
-    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PlanCtx, Source, Wire,
+    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PlanCtx, RefId, Source, ValueKind, Wire,
 };
 use crate::components::EntryKind;
 use crate::program::{Post, SymKind};
@@ -21,12 +21,15 @@ pub(crate) mod formatted;
 pub(crate) mod function_operators;
 pub(crate) mod interval;
 pub(crate) mod interval_list;
+pub(crate) mod item_list;
+pub(crate) mod list;
 pub mod math;
 pub(crate) mod piecewise_function;
 pub(crate) mod pluralize;
 pub(crate) mod subset_of_reals;
 pub mod text;
 
+pub(crate) mod consider_as_responses;
 pub(crate) mod matrix;
 pub(crate) mod over_value;
 pub(crate) mod sequence;
@@ -71,7 +74,7 @@ mod number_spec;
 macro_rules! value_list {
     (
         $(#[$doc:meta])*
-        $module:ident: $tag:literal, $names:ident, $item:ident of $kind:ident
+        $module:ident: $tag:literal $(| $alt:literal)*, $names:ident, $item:ident of $kind:ident
         $(, over_value: $over:ident)?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
@@ -80,8 +83,8 @@ macro_rules! value_list {
 
             component! {
                 $(#[$doc])*
-                tags: [$tag],
-                flags: [copyable],
+                tags: [$tag $(, $alt)*],
+                flags: [copyable, internal],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
                 // its one child (ADR 0073).
@@ -102,6 +105,8 @@ macro_rules! value_list {
                 }
                 alternate_names {
                     numValues: numComponents,
+                    // A `<list>`'s count (D46 part 1, item 10).
+                    numItems: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
@@ -133,23 +138,14 @@ value_list! {
     /// ...); a piece that is no number is read as the math it is.
     number_list: "numberList", numbers, number of Number,
     over_value: OverValueNumberList,
-    attributes {
-        // Read as the children are parsed: whether a `<math>` child that
-        // is a list gives its items as entries.
-        mergeMathLists: LiteralFlag,
-    }
 }
 
 value_list! {
     /// `<mathList>`: its entries are expressions, `maths` (`math1`, ...),
-    /// each piece of text one a write may change.
-    math_list: "mathList", maths, math of Math,
+    /// each piece of text one a write may change. A `<tupleList>` is one
+    /// (D46 part 1, item 11).
+    math_list: "mathList" | "tupleList", maths, math of Math,
     over_value: OverValueMathList,
-    attributes {
-        // Read as the children are parsed: whether a `<math>` child that
-        // is a list gives its items as entries.
-        mergeMathLists: LiteralFlag,
-    }
 }
 
 value_list! {
@@ -203,17 +199,45 @@ pub(crate) fn plan_list_as(
             component_type.tag()
         )));
     }
+    // A reference or an element child of another type than the list's
+    // entries: converted, a type mix, or refused (`fit_entry`).
+    let mut fits = Vec::with_capacity(entries.len());
+    for entry in &entries {
+        fits.push(match entry {
+            ListEntry::Ref(p) => fit_entry(ctx, &mut wiring, kind, *p)?,
+            _ => None,
+        });
+    }
     let entries = entries
         .into_iter()
-        .map(|entry| match entry {
+        .zip(fits)
+        .map(|(entry, fit)| match (entry, fit) {
+            (_, Some(source)) => source.into(),
+            (entry, None) => entry_wire(ctx, &mut wiring, kind, intervals, entry),
+        })
+        .collect();
+    wiring.set_entries(entries);
+    Ok((wiring, n))
+}
+
+/// Entry `entry` of a value list whose entries are `kind`, as its wire:
+/// a reference an alias of what it names (a math cell read as the number
+/// it holds in a number list), a piece of text a given value of `kind`.
+fn entry_wire(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    kind: EntryKind,
+    intervals: bool,
+    entry: ListEntry,
+) -> Wire {
+    {
+        match entry {
             ListEntry::Ref(_) if kind == EntryKind::Math => {
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 Source::sym_expr(id, Post::None).into()
             }
             // A math cell is read as the number it holds.
-            ListEntry::Ref(p) if kind == EntryKind::Number => {
-                ctx.entry_number(&mut wiring, p).into()
-            }
+            ListEntry::Ref(p) if kind == EntryKind::Number => ctx.entry_number(wiring, p).into(),
             ListEntry::Ref(p) => Source::reference(p).into(),
             ListEntry::Math(id) if kind == EntryKind::Number => Source::math(id).into(),
             ListEntry::Math(id) => {
@@ -248,10 +272,52 @@ pub(crate) fn plan_list_as(
                     }
                 }
             }
-        })
-        .collect();
-    wiring.set_entries(entries);
-    Ok((wiring, n))
+        }
+    }
+}
+
+/// Reference `p`, an entry of a value list whose entries are `kind`, when
+/// it names a value of another type (REF-5, ADR 0064 §3): shown as a text
+/// in a text list; a type mix, the missing value with a warning, where a
+/// boolean meets a number or a math (D47) or a number, a math, a text or
+/// a point meets a boolean (D47, D68); in a number list, a text the
+/// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
+/// list's type, for a text in a math list, whose entry reads it as the
+/// expression it writes, and for one the records don't type.
+fn fit_entry(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    kind: EntryKind,
+    p: RefId,
+) -> crate::error::Result<Option<Source>> {
+    let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
+        return Ok(None);
+    };
+    Ok(match (kind, have) {
+        (_, ValueKind::List) => None,
+        (EntryKind::Number | EntryKind::Math, ValueKind::Boolean) => {
+            let message = ctx.boolean_as_number(p);
+            Some(ctx.type_mix(Some(p), &message))
+        }
+        // A text is the number it writes, as math reads it, else missing
+        // (REF-5, D69; ADR 0064 §3).
+        (EntryKind::Number, ValueKind::Text) => {
+            let held = wiring.hidden(Source::reference(p));
+            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);
+            Some(Source::computed(op, vec![held]))
+        }
+        // A text in a math list is the expression it writes, which the
+        // entry's math reads as a text leaf (`SymKind::TextAsMath`).
+        (EntryKind::Math, ValueKind::Text) => None,
+        (EntryKind::Boolean, ValueKind::Boolean) => None,
+        (EntryKind::Boolean, other) => {
+            let message = ctx.not_a_boolean(p, other);
+            Some(ctx.type_mix(Some(p), &message))
+        }
+        (EntryKind::Text, ValueKind::Text) => None,
+        (EntryKind::Text, other) => text::shown(ctx, wiring, p, other),
+        _ => None,
+    })
 }
 
 /// The text of `entries` joined with commas, each as it reads (a `Join`,
@@ -378,6 +444,14 @@ pub(crate) mod evaluate {
             input: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // How its value shows (ADR 0058): its own, else its
+            // function's (ADR 0095).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
             ..anchor
         }
         attributes {

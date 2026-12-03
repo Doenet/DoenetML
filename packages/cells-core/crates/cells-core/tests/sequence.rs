@@ -202,15 +202,15 @@ fn text(doc: &cells_core::Document, name: &str) -> String {
 fn a_value_list_shows_its_entries() {
     let mut doc = load(
         r#"<numberInput name="k" value="2"/>
-           <numberList name="nl">1 2.5 3</numberList>
-           <textList name="tl">a b c</textList>
-           <booleanList name="bl">true false true</booleanList>
+           <list type="number" name="nl">1 2.5 3</list>
+           <list type="text" name="tl">a b c</list>
+           <list type="boolean" name="bl">true false true</list>
            <p name="pnl">$nl</p>
            <p name="ptl">$tl</p>
            <p name="pbl">$bl</p>
            <p name="index">$nl[2] $tl[1] $bl[2]</p>
            <p name="byK">$tl[$k] $bl[$k]</p>
-           <numberList name="nl2">$nl[3] 4</numberList>
+           <list type="number" name="nl2">$nl[3] 4</list>
            <p name="pnl2">$nl2</p>
            <p name="empty">[$nl[4]]</p>"#,
     )
@@ -234,7 +234,7 @@ fn a_value_list_shows_its_entries() {
 fn a_text_chosen_by_a_cell_is_text() {
     let doc = load(
         r#"<numberInput name="k" value="2"/>
-           <textList name="l">a b c</textList>
+           <list type="text" name="l">a b c</list>
            <repeatForSequence name="r" length="3" indexName="i">
              <text name="t">$l[$i]</text>
            </repeatForSequence>

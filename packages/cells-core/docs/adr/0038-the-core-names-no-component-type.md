@@ -239,7 +239,7 @@ under `cells-core`'s manifest) points at `cells-components` instead.
 - The core's public API is unchanged. The engine's grows by `plan`,
   whose reader is a component's author.
 - `ARCHITECTURE.md` (the module map, Keeping the shape, the table of
-  types), `CONTEXT.md` (*role*, *structure kind*, *vocabulary*),
+  types), `GLOSSARY.md` (*role*, *structure kind*, *vocabulary*),
   `docs/guide/component.md`, the crate docs in `lib.rs` and the
   cells-core entries in `AGENTS.md` change with the steps that change
   them.
@@ -399,4 +399,4 @@ step 1 lower than before.
    test passes in its new place; `npm run build:rust` gives a wasm of the
    same size, within a kilobyte.
 10. **Docs.** ADR 0016 gets a note pointing here, then ARCHITECTURE.md,
-    CONTEXT.md, the guide and AGENTS.md.
+    GLOSSARY.md, the guide and AGENTS.md.

@@ -7,22 +7,42 @@
 use super::over_math::{self, Kind};
 use super::{PieceKind, operands};
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::byte;
 use crate::program::{Reduction, VecOp};
 
 component! {
-    /// `<sum>1 2 $a</sum>`: the sum of its operands, each a number, math
-    /// text or a reference; with none, no value. Over math (an operand that
-    /// can be an expression, or `forceSymbolic`) it is the expression
-    /// `x + 2 x`, simplified or expanded as `simplify` and `expand` say,
-    /// unless `forceNumeric`. A request cannot change it, as in the current
-    /// core, except a numeric `<min>` or `<max>` of one operand, which
-    /// writes it.
-    tags: ["sum"],
-    variant: Fold::Reduce(Reduction::Sum, Spelled::Joined(" + ")),
+    /// A number over its children read as a list (ADR 0041), or over math the
+    /// engine's operator over them (ADR 0043), each tag with its own fold.
+    tags {
+        /// `<sum>1 2 $a</sum>`: the sum of its operands, each a number, math
+        /// text or a reference; with none, no value. Over math (an operand that
+        /// can be an expression, or `forceSymbolic`) it is the expression
+        /// `x + 2 x`, simplified or expanded as `simplify` and `expand` say,
+        /// unless `forceNumeric`. A request cannot change it, as in the current
+        /// core, except a numeric `<min>` or `<max>` of one operand, which
+        /// writes it.
+        "sum" => Fold::Reduce(Reduction::Sum, Spelled::Joined(" + ")),
+        /// `<product>`: the product of its operands.
+        "product" => Fold::Reduce(Reduction::Product, Spelled::Joined(" * ")),
+        /// `<mean>`: the mean of its operands.
+        "mean" => Fold::Reduce(Reduction::Mean, Spelled::Mean),
+        /// `<median>`: the median of its operands, numeric only.
+        "median" => Fold::Reduce(Reduction::Median, Spelled::Never),
+        /// `<min>`: the least of its operands.
+        "min" => Fold::Reduce(Reduction::Min, Spelled::Call("min")),
+        /// `<max>`: the greatest of its operands.
+        "max" => Fold::Reduce(Reduction::Max, Spelled::Call("max")),
+        /// `<mod>`: the first of its two operands mod the second.
+        "mod" => Fold::Reduce(Reduction::Mod, Spelled::CallOfTwo("mod")),
+        /// `<gcd>`: the greatest common divisor of its integer operands.
+        "gcd" => Fold::Reduce(Reduction::Gcd, Spelled::Call("gcd")),
+        /// `<lcm>`: the least common multiple of its integer operands.
+        "lcm" => Fold::Reduce(Reduction::Lcm, Spelled::Call("lcm")),
+        /// `<count>`: how many operands it has, a number.
+        "count" => Fold::Count,
+    }
     flags: [copyable],
     value: Math(expr),
     props {
@@ -39,47 +59,6 @@ component! {
     children: List,
     planner: Plan(plan),
 }
-
-/// `<product>`: the product of its operands.
-pub(crate) const PRODUCT: ComponentDef = DEFINITION.variant(
-    &["product"],
-    &Fold::Reduce(Reduction::Product, Spelled::Joined(" * ")),
-);
-/// `<mean>`: the mean of its operands.
-pub(crate) const MEAN: ComponentDef =
-    DEFINITION.variant(&["mean"], &Fold::Reduce(Reduction::Mean, Spelled::Mean));
-/// `<median>`: the median of its operands, numeric only.
-pub(crate) const MEDIAN: ComponentDef = DEFINITION.variant(
-    &["median"],
-    &Fold::Reduce(Reduction::Median, Spelled::Never),
-);
-/// `<min>`: the least of its operands.
-pub(crate) const MIN: ComponentDef = DEFINITION.variant(
-    &["min"],
-    &Fold::Reduce(Reduction::Min, Spelled::Call("min")),
-);
-/// `<max>`: the greatest of its operands.
-pub(crate) const MAX: ComponentDef = DEFINITION.variant(
-    &["max"],
-    &Fold::Reduce(Reduction::Max, Spelled::Call("max")),
-);
-/// `<mod>`: the first of its two operands mod the second.
-pub(crate) const MOD: ComponentDef = DEFINITION.variant(
-    &["mod"],
-    &Fold::Reduce(Reduction::Mod, Spelled::CallOfTwo("mod")),
-);
-/// `<gcd>`: the greatest common divisor of its integer operands.
-pub(crate) const GCD: ComponentDef = DEFINITION.variant(
-    &["gcd"],
-    &Fold::Reduce(Reduction::Gcd, Spelled::Call("gcd")),
-);
-/// `<lcm>`: the least common multiple of its integer operands.
-pub(crate) const LCM: ComponentDef = DEFINITION.variant(
-    &["lcm"],
-    &Fold::Reduce(Reduction::Lcm, Spelled::Call("lcm")),
-);
-/// `<count>`: how many operands it has, a number.
-pub(crate) const COUNT: ComponentDef = DEFINITION.variant(&["count"], &Fold::Count);
 
 /// What a type of this table computes of its operands.
 #[derive(Clone, Copy)]
@@ -130,9 +109,8 @@ impl Spelled {
 /// does when one operand can change (of several, this core writes none).
 /// Over math, `expr` is the engine's operator over the operands
 /// ([`over_math`]), and `value` evaluates it.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let fold = *ty.variant::<Fold>();
     let spelled = match fold {
         Fold::Reduce(_, spelled) => spelled,
         Fold::Count => Spelled::Never,
@@ -196,7 +174,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {
                 let id =
                     ctx.operator_expr(&args, |texts| spelled.of(texts).expect("a type over math"));
-                kind.expr(Some(id), post)
+                kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
             }
         }
     };

@@ -18,6 +18,11 @@ spec! {
     // cannot hold a blank (D40, ADR 0046).
     case "with no prefill the fraction is blank" {
         doenet r#"<fractionInput name="fi"/>"#;
-        expect { "fi.value" = crate::program::MISSING }
+        expect { "fi.value" = crate::program::MISSING, "fi.expr" = "＿" }
+    }
+
+    case "one blank box shows in the fraction" {
+        doenet r#"<fractionInput name="fi" prefillNumerator="2"/>"#;
+        expect { "fi.expr" = "2/＿" }
     }
 }

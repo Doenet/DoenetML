@@ -79,8 +79,8 @@ spec! {
         // An entry inside a math input's value, a math list's entry, a
         // function's extremum; a number it names stays one a request
         // reaches.
-        doenet r#"<mathInput name="mi" prefill="1, 2, 3"><label>m</label></mathInput>
-                  <mathList name="ml">4 5 6</mathList>
+        doenet r#"<mathInput name="mi" prefill="(1, 2, 3)"><label>m</label></mathInput>
+                  <list name="ml">4 5 6</list>
                   <function name="f">x^4-8x^2+8</function>
                   <number name="n0">7</number>
                   <number name="n1" extend="$mi[2]"/>
@@ -90,7 +90,7 @@ spec! {
                   <number name="n5" extend="$n0"/>
                   <mathInput name="w" bindValueTo="$n5"><label>w</label></mathInput>"#;
         expect { "n1.value" = 2, "n2.value" = 6, "n3.value" = 8, "n4.value" = 3 }
-        request { "mi.expr" = "1, x, 9" }
+        request { "mi.expr" = "(1, x, 9)" }
         expect { "n1.value" = f64::NAN, "n4.value" = 9 }
         request { "w.value" = 4 }
         expect { "n0.value" = 4 }
@@ -127,8 +127,11 @@ spec! {
         expect { "n.value" = 4, "m.value" = 14 }
     }
 
-    case "a text inside its math is refused" {
-        doenet r#"<text name="t">hi</text><number name="o">-$t</number>"#;
-        diagnostics["cells-unsupported"]
+    // Numeric math reads a text as the number it writes, never its
+    // string id: none for `hi`.
+    case "a text inside its math is the number it writes" {
+        doenet r#"<text name="t">hi</text><number name="o">-$t</number>
+                  <text name="u">2</text><number name="p">-$u</number>"#;
+        expect { "o.value" = crate::program::MISSING, "p.value" = -2 }
     }
 }

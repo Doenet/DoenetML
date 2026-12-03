@@ -13,7 +13,7 @@ component! {
     tags: ["answer"],
     flags: [copyable, symbolic],
     list_item: Answer,
-    scored: Item(credit, weight),
+    scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(response, submitted),
     default_prop: submitted,
     props {
@@ -24,23 +24,54 @@ component! {
         credit: by_planner { rendered, score },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
+        // Section-wide check work (ADR 0097): whether its responses are
+        // the ones it last submitted; how many submits it has left, its
+        // own `maxNumAttempts`'s or, under a section-wide check work, the
+        // container's; and whether its check work is its input's or that
+        // container's.
+        justSubmitted: by_planner { rendered, read_by_action, boolean },
+        maxNumAttempts: attr(f64::INFINITY),
+        numAttemptsLeft: by_planner { rendered, read_by_action },
+        disabled: computed(OpSpec::Lt, [numAttemptsLeft, (1.0)]) { rendered, boolean },
+        delegateCheckWorkToAncestor: by_planner { rendered, boolean },
+        delegateCheckWorkToInput: by_planner { rendered, boolean },
+        delegateCheckWork: computed(OpSpec::Max, [delegateCheckWorkToAncestor, delegateCheckWorkToInput]) { rendered, boolean },
+        // A hand-graded answer (ADR 0098): a literal 0/1, its credit 0,
+        // and what a cascade reads of it as its progress, `responded`: 1
+        // once the response it last submitted is not blank.
+        handGraded: by_planner { boolean },
+        responded: by_planner { boolean },
+        // Whether it was ever submitted (the current core's
+        // `responseHasBeenSubmitted`).
+        responseHasBeenSubmitted: by_planner { boolean },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
         // resolves.
         creditAchieved: credit,
     }
+    // Whether its inputs show and color correctness, which a renderer
+    // reads from the answer (ADR 0094: inputs it reads by `forAnswer` too).
+    presentation { showCorrectness, colorCorrectness }
     actions { submitAnswer: submit }
     machinery: Answer,
 }
 
 /// `submitAnswer`: copies its own response, then each response child's
-/// (their `submit`), into the submitted cells, and counts the submission.
+/// (their `submit`), into the submitted cells, and counts the submission;
+/// nothing once it has no attempt left (ADR 0097).
 fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
+    if view.value(at.numAttemptsLeft) < 1.0 {
+        return Vec::new();
+    }
     let mut requests = vec![view.request(at.submitted, view.value(at.response))];
     for child in view.children() {
         requests.extend(view.act(child, "submit"));
+    }
+    // Its responses in the iterations of a `<repeat>` in it (D84 item 8).
+    for r in view.responses_below() {
+        requests.extend(view.act(r, "submit"));
     }
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests
@@ -58,6 +89,9 @@ pub const CREDIT: usize = Props::AT.credit;
 pub const WEIGHT: usize = Props::AT.weight;
 /// The position of `numSubmissions`: how many submits there have been.
 pub const NUM_SUBMISSIONS: usize = Props::AT.numSubmissions;
+/// The position of `justSubmitted`: 1 while its responses are the ones it
+/// last submitted (ADR 0097).
+pub const JUST_SUBMITTED: usize = Props::AT.justSubmitted;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "answer.spec.rs"]

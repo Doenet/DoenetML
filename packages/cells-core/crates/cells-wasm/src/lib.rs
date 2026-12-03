@@ -60,6 +60,8 @@ pub struct Core {
     timings: cells_core::LoadTimings,
     last_rebuilt: bool,
     last_rebuild_error: Option<String>,
+    /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
+    last_warnings: String,
 }
 
 #[wasm_bindgen]
@@ -100,6 +102,7 @@ impl Core {
             timings,
             last_rebuilt: false,
             last_rebuild_error: None,
+            last_warnings: "[]".into(),
         })
     }
 
@@ -152,6 +155,24 @@ impl Core {
     /// a mathInput's `expr` cell.
     pub fn parse_math(&mut self, text: &str) -> Result<f64, JsError> {
         self.doc.parse_math(text).map_err(|e| JsError::new(&e))
+    }
+
+    /// Parse math text typed into math input `input`: a list where it is a
+    /// `<mathInput list>` (D81 item 3), else one value.
+    pub fn parse_math_for(&mut self, input: u32, text: &str) -> Result<f64, JsError> {
+        if (input as usize) >= self.doc.n_components() {
+            return Err(JsError::new("no such component"));
+        }
+        self.doc
+            .parse_math_for(CompIdx::new(input), text)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Whether what is typed into math input `input` has its multi-letter
+    /// symbols split (a literal `splitSymbols="false"` keeps them whole,
+    /// ADR 0098).
+    pub fn splits_symbols(&self, input: u32) -> bool {
+        (input as usize) >= self.doc.n_components() || self.doc.splits_symbols(CompIdx::new(input))
     }
 
     /// The string id of `text` as a cell value, interning it if new: the
@@ -383,15 +404,43 @@ impl Core {
         raw_comps(self.doc.answer_inputs(CompIdx::new(answer)))
     }
 
-    /// An answer's submitted cells, one per response.
+    /// The name of each input an answer's responses read, in the order of
+    /// `answer_inputs`, as a field of its responses reaches it (D84): ""
+    /// for one with no name.
+    pub fn answer_response_names(&self, answer: u32) -> Vec<String> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_response_names(CompIdx::new(answer))
+            .into_iter()
+            .map(Option::unwrap_or_default)
+            .collect()
+    }
+
+    /// An answer's submitted cells, one per response it records (a blank
+    /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {
         if (answer as usize) >= self.doc.n_components() {
             return Vec::new();
         }
         self.doc
-            .answer_responses(CompIdx::new(answer))
+            .answer_recorded(CompIdx::new(answer))
             .into_iter()
-            .map(|(_, submitted)| submitted.get())
+            .map(|(submitted, _)| submitted.get())
+            .collect()
+    }
+
+    /// The input each response in `answer_submitted` reads, in its order:
+    /// `u32::MAX` for a value the answer records (ADR 0098).
+    pub fn answer_recorded_inputs(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_recorded(CompIdx::new(answer))
+            .into_iter()
+            .map(|(_, input)| input.map_or(u32::MAX, |c| c.get()))
             .collect()
     }
 
@@ -404,6 +453,7 @@ impl Core {
         let tick = tick(&mut self.doc);
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
+        self.last_warnings = serde_json::to_string(&tick.warnings).unwrap_or_else(|_| "[]".into());
         raw_cells(tick.changed)
     }
 
@@ -483,6 +533,13 @@ impl Core {
 
     pub fn last_rebuild_error(&self) -> Option<String> {
         self.last_rebuild_error.clone()
+    }
+
+    /// The last tick's warnings as the document ran, a JSON array of
+    /// diagnostics: an `<updateValue>` whose write changed nothing
+    /// (`doenet-w0223`, D85).
+    pub fn last_warnings(&self) -> String {
+        self.last_warnings.clone()
     }
 
     /// The text a component shows (the current core's `text`), through the

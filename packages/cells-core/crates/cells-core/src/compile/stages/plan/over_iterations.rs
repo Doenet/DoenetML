@@ -83,8 +83,15 @@ impl Planning<'_> {
         wiring.set_planned(prop::point::Planned {
             x: Wire::from(x),
             y: Wire::from(y),
-            // Drawn as the shape's vertex, never as a point of its own.
-            hide: Wire::constant(1.0),
+            // Drawn as the shape's vertex, never as a point of its own; a
+            // list drawn as its points shows them (ADR 0091).
+            hide: Wire::constant(
+                if own_ty.def().renders == crate::components::Renders::InGraph {
+                    1.0
+                } else {
+                    0.0
+                },
+            ),
             // Unconstrained and draggable (ADR 0080, ADR 0070).
             constraintUsed: Wire::constant(0.0),
             draggable: Wire::constant(1.0),

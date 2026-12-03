@@ -52,6 +52,10 @@ component! {
         // The variable it gives its children's functions: `x`, unless
         // `variable` names another (ADR 0092).
         variableForChild: by_planner,
+        // A spline's form (`centripetal`, `uniform`) and tension, as
+        // written, a text and a number, whatever the curve (ADR 0100).
+        splineForm: by_planner,
+        splineTension: by_planner,
         // A parametric curve's second coordinate's function, as the props
         // above hold its first's (ADR 0092); no value for a function's
         // graph or a spline.
@@ -71,6 +75,21 @@ component! {
         // A through point's drag requests it; the renderer draws each.
         interactive: true,
         rendered: true,
+        // Each point's control direction, and its control vectors and
+        // points, each side a list of points (ADR 0091), which a renderer
+        // draws and drags as it does the points. `$c.controlVectors[k][j]`
+        // is side `j`'s vector at point `k`, as the current core's.
+        sequences: [vectorControlDirections],
+        point_sequences: [
+            previousControls,
+            nextControls,
+            previousControlPoints,
+            nextControlPoints,
+        ],
+        groups: [
+            controlVectors: [previousControls, nextControls],
+            controlPoints: [previousControlPoints, nextControlPoints],
+        ],
     }
     // Its style overrides (ADR 0084), over its style's.
     presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
@@ -128,6 +147,16 @@ pub(crate) mod control_vectors_tag {
         owner: BezierControls,
     }
 }
+
+/// A curve's named sequences of points, one point per through point (ADR
+/// 0091): its control vectors (toward the previous point, then the next)
+/// and its control points, the point plus each.
+const CONTROL_SEQUENCES: [&str; 4] = [
+    "previousControls",
+    "nextControls",
+    "previousControlPoints",
+    "nextControlPoints",
+];
 
 /// How a parametric or function curve's pieces were given: their
 /// expressions and parts.
@@ -213,26 +242,76 @@ fn coordinates(
 /// direction (when given) and the vectors.
 type Written = (Option<usize>, Option<String>, Vec<[Source; 2]>);
 
-/// The control vectors `<bezierControls>` gives each of `n` through points,
-/// as [`SymKind::SampleBezier`] reads them: the one toward the previous
-/// point, the one toward the next, and how they are given.
+/// What `<bezierControls>` gives a through point (ADR 0091): its
+/// direction and the vectors `VecOp::BezierControl` reads by it, each a
+/// pair of ports: the symmetric one `S`, the previous side's `A`, the next
+/// side's `N` (`next`) and `B` (`both`). The first vector of its
+/// `<controlVectors>` is `S`, `A` and `N`, one pair of ports, so a drag
+/// of any writes it; its second is `B`. A vector not written is state of
+/// its own, 1 by each coordinate, as the current core's essential
+/// controls: `S` one, `A` another, `N` and `B` a third.
+struct PointControls {
+    dir: Port,
+    sym: [Port; 2],
+    prev: [Port; 2],
+    next: [Port; 2],
+    second: [Port; 2],
+}
+
+/// A direction's code (`bezier_controls`), as `<controlVectors
+/// direction>` names it, in any case.
+fn direction_code(direction: &str) -> Result<f64> {
+    Ok(match direction.trim().to_ascii_lowercase().as_str() {
+        "none" => bezier_controls::NONE,
+        "symmetric" => bezier_controls::SYMMETRIC,
+        "both" => bezier_controls::BOTH,
+        "previous" => bezier_controls::PREVIOUS,
+        "next" => bezier_controls::NEXT,
+        other => {
+            return Err(Error::BadValue {
+                attr: "direction".into(),
+                text: other.into(),
+            });
+        }
+    })
+}
+
+/// The controls `<bezierControls>` gives each of `n` through points (ADR
+/// 0091), each its own state: a point with no `<controlVectors>` has
+/// direction `none` and its vectors 1 by each coordinate, a student's to
+/// change; one with them its direction (`symmetric` unless it says) and
+/// its vectors as written. With no `<bezierControls>`, every direction is
+/// `none`, which nothing changes.
 fn given_controls(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     attrs: &Attrs,
     n: usize,
-) -> Result<Vec<[Wire; 5]>> {
-    let none = || {
-        [
-            Wire::absent(),
-            Wire::absent(),
-            Wire::absent(),
-            Wire::absent(),
-            Wire::constant(bezier_controls::NONE),
-        ]
+) -> Result<Vec<PointControls>> {
+    let have = attrs.controls.first();
+    // A vector of its own: 1 by each coordinate, state with controls.
+    let own = |wiring: &mut ElemWiring| -> [Port; 2] {
+        std::array::from_fn(|_| match have {
+            Some(_) => wiring.hidden(Source::given(1.0)),
+            None => wiring.hidden(Source::constant(1.0)),
+        })
     };
-    let mut out: Vec<[Wire; 5]> = (0..n).map(|_| none()).collect();
-    let Some(controls) = attrs.controls.first() else {
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let dir = match have {
+            Some(_) => wiring.hidden(Source::given(bezier_controls::NONE)),
+            None => wiring.hidden(Source::constant(bezier_controls::NONE)),
+        };
+        let (sym, prev, next) = (own(wiring), own(wiring), own(wiring));
+        out.push(PointControls {
+            dir,
+            sym,
+            prev,
+            next,
+            second: next,
+        });
+    }
+    let Some(controls) = have else {
         return Ok(out);
     };
     let controls_attrs = bezier_controls_tag::Attrs::of(&controls.record);
@@ -273,74 +352,32 @@ fn given_controls(
         if k >= n {
             continue;
         }
-        let direction = direction
-            .map(|d| d.trim().to_ascii_lowercase())
-            .unwrap_or_else(|| {
-                if vs.len() >= 2 {
-                    "both".into()
-                } else {
-                    "symmetric".into()
-                }
-            });
-        let given = |s: &Source| Wire::from(s.clone());
-        let mut opposite = |s: &Source| -> Wire {
-            match s {
-                Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Wire::constant(-v),
-                s => Wire::computed(OpSpec::Negate, vec![wiring.hidden(s.clone())]),
-            }
-        };
-        out[k] = match (direction.as_str(), &vs[..]) {
-            ("none", _) => none(),
-            ("symmetric", [[x, y], ..]) => {
-                let (ox, oy) = (opposite(x), opposite(y));
-                [
-                    given(x),
-                    given(y),
-                    ox,
-                    oy,
-                    Wire::constant(bezier_controls::BOTH),
-                ]
-            }
-            ("both", [[x1, y1], [x2, y2], ..]) => [
-                given(x1),
-                given(y1),
-                given(x2),
-                given(y2),
-                Wire::constant(bezier_controls::BOTH),
-            ],
-            ("previous", [[x, y], ..]) => [
-                given(x),
-                given(y),
-                Wire::absent(),
-                Wire::absent(),
-                Wire::constant(bezier_controls::PREVIOUS),
-            ],
-            ("next", [[x, y], ..]) => [
-                Wire::absent(),
-                Wire::absent(),
-                given(x),
-                given(y),
-                Wire::constant(bezier_controls::NEXT),
-            ],
-            _ => {
-                return Err(Error::Unsupported(format!(
-                    "control vectors with direction `{direction}` and {} vectors",
-                    vs.len()
-                )));
-            }
-        };
+        // `symmetric` unless it says, as the current core's default.
+        let code = direction_code(direction.as_deref().unwrap_or("symmetric"))?;
+        let point = &mut out[k];
+        point.dir = wiring.hidden(Source::given(code));
+        let mut vs = vs.into_iter();
+        if let Some([x, y]) = vs.next() {
+            let first = [wiring.hidden(x), wiring.hidden(y)];
+            (point.sym, point.prev, point.next) = (first, first, first);
+        }
+        if let Some([x, y]) = vs.next() {
+            point.second = [wiring.hidden(x), wiring.hidden(y)];
+        }
     }
     Ok(out)
 }
 
 /// The vectors written in math text, `(3,1) (-1,5)`: each parenthesized
-/// pair's tokens.
+/// pair's tokens, and each reference standing alone, which names a vector
+/// (`$c.controlVectors[1][2]`, ADR 0091).
 fn vectors_in(toks: &[Token]) -> Vec<Vec<Token>> {
     let mut out = Vec::new();
     let mut depth = 0;
     let mut start = 0;
     for (i, t) in toks.iter().enumerate() {
         match t {
+            Token::Cell(_) if depth == 0 => out.push(vec![t.clone()]),
             Token::LParen => {
                 if depth == 0 {
                     start = i;
@@ -359,8 +396,12 @@ fn vectors_in(toks: &[Token]) -> Vec<Vec<Token>> {
     out
 }
 
-/// A vector `(a, b)` as its two coordinates, numbers or references.
+/// A vector `(a, b)` as its two coordinates, numbers or references, or a
+/// reference to one as its referent's two.
 fn vector(toks: &[Token]) -> Result<[Source; 2]> {
+    if let [Token::Cell(p)] = toks {
+        return Ok([Source::coord(*p, 0), Source::coord(*p, 1)]);
+    }
     let entries = tuple_entries(toks)
         .filter(|e| e.len() == 2)
         .ok_or_else(|| Error::Unsupported("a control vector that is not (a, b)".into()))?;
@@ -429,7 +470,7 @@ pub(crate) fn constrain_target(
 
 /// The wires of a curve's table, in order, and its through points.
 pub(crate) struct CurveWires {
-    props: [Wire; 23],
+    props: [Wire; 25],
     points: Vec<[Wire; 2]>,
 }
 
@@ -441,20 +482,11 @@ fn no_function() -> [Wire; 6] {
 
 /// A curve's table: its first nine props, then its function's (a
 /// parametric curve's first coordinate's), then whether it is flipped,
-/// its children's variable, and a parametric curve's second coordinate's
-/// function.
-fn table(
-    first: [Wire; 9],
-    function: [Wire; 6],
-    [flip, variable]: [Wire; 2],
-    second: [Wire; 6],
-) -> [Wire; 23] {
-    let mut all = first
-        .into_iter()
-        .chain(function)
-        .chain([flip, variable])
-        .chain(second);
-    std::array::from_fn(|_| all.next().expect("twenty-three props"))
+/// its children's variable, its spline form and tension, and a parametric
+/// curve's second coordinate's function.
+fn table(first: [Wire; 9], function: [Wire; 6], extra: [Wire; 4], second: [Wire; 6]) -> [Wire; 25] {
+    let mut all = first.into_iter().chain(function).chain(extra).chain(second);
+    std::array::from_fn(|_| all.next().expect("twenty-five props"))
 }
 
 /// The graph's y-range, as [`function::graph_range`] its x-range: what a
@@ -491,10 +523,18 @@ pub(crate) fn plan_curve(
         }
     };
     let variable = curve_variable(ctx, &attrs)?;
+    // A form that is none of a spline's is refused only on a spline.
+    let form = match attrs.splineForm.as_deref().map(str::trim) {
+        None => Some("centripetal"),
+        Some(f) => ["centripetal", "uniform"].into_iter().find(|&k| k == f),
+    };
+    let form_text = ctx.intern(form.unwrap_or("centripetal"));
     let extra = |wiring: &mut ElemWiring| {
         [
             constant(f64::from(flip)),
             Wire::own(wiring.hidden(variable.clone())),
+            Wire::given_text(GivenId::Attr(attr::splineForm, 0), form_text),
+            constant(attrs.splineTension),
         ]
     };
     if n > 0 {
@@ -508,21 +548,50 @@ pub(crate) fn plan_curve(
             .enumerate()
             .map(|(k, p)| Wire::point(p, attr::through, k))
             .collect();
-        let uniform = match attrs.splineForm.as_deref().map(str::trim) {
-            None | Some("centripetal") => false,
-            Some("uniform") => true,
-            Some(other) => {
+        let uniform = match form {
+            Some(f) => f == "uniform",
+            None => {
+                let other = attrs.splineForm.as_deref().unwrap_or_default();
                 return Err(Error::Unsupported(format!("splineForm=\"{other}\"")));
             }
         };
         let controls = given_controls(ctx, &mut wiring, &attrs, n)?;
-        let mut inputs = vec![wiring.hidden_wire(constant(attrs.splineTension))];
+        let tension = wiring.hidden_wire(constant(attrs.splineTension));
+        let both = wiring.hidden_wire(constant(bezier_controls::BOTH));
+        let mut inputs = vec![tension];
+        // Each point's control vectors by its direction (ADR 0091), and
+        // its control points, the point plus each.
+        let mut directions = Vec::with_capacity(n);
+        let mut sequences: [Vec<Wire>; 4] = std::array::from_fn(|_| Vec::with_capacity(2 * n));
         for (k, c) in controls.into_iter().enumerate() {
             let [x, y] = wiring.item(k);
-            inputs.extend([x, y]);
-            for w in c {
-                inputs.push(wiring.hidden_wire(w));
+            let [px, py] = wiring.item(k.saturating_sub(1));
+            let [nx, ny] = wiring.item((k + 1).min(n - 1));
+            let mut args = vec![tension, px, py, x, y, nx, ny, c.dir];
+            args.extend(c.sym);
+            args.extend(c.prev);
+            args.extend(c.next);
+            args.extend(c.second);
+            let cv = wiring.hidden_vector(
+                VecOp::BezierControl {
+                    first: k == 0,
+                    last: k + 1 == n,
+                    uniform,
+                },
+                args,
+            );
+            inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
+            let at = [x, y, x, y];
+            directions.push(Wire::own(c.dir));
+            // Each side's vector, x then y, and its point.
+            for j in 0..4 {
+                sequences[j / 2].push(Wire::own(cv[j]));
+                sequences[2 + j / 2].push(Wire::computed(OpSpec::Add, vec![cv[j], at[j]]));
             }
+        }
+        wiring.set_sequence("vectorControlDirections", directions);
+        for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
+            wiring.set_sequence(name, wires);
         }
         let sample = |coord: u8| {
             Wire::computed(

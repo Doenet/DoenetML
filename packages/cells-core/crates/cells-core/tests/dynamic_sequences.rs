@@ -86,7 +86,7 @@ fn a_tally_with_no_categories_is_a_capped_list_of_numbers() {
     // distinct values, its rows past it hidden, its text stopping at it.
     let mut doc = load(
         r#"<numberInput name="a" value="0"><label>a</label></numberInput>
-           <textList name="w">apple fig apple pear fig apple</textList>
+           <list type="text" name="w">apple fig apple pear fig apple</list>
            <p name="words"><tally type="text">$w</tally></p>
            <p name="p"><tally name="t">$a 1 1</tally></p>"#,
     )
@@ -163,7 +163,7 @@ fn a_math_inputs_entries_are_inside_its_handle() {
     type_into(&mut doc, "my", "e");
     assert_eq!(expr(&doc, "m", "expr"), "(d, e, c)");
     // A longer list: four entries.
-    type_into(&mut doc, "m", "v, w, x, y");
+    type_into(&mut doc, "m", "(v, w, x, y)");
     assert_eq!(v(&doc, "n", "value"), 4.0);
     assert_eq!(expr(&doc, "x4", "expr"), "y");
     set(&mut doc, "k", "value", 4.0);
@@ -191,29 +191,22 @@ fn an_index_into_a_props_value_is_inside_its_handle() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A list whose content is one reference to a math value is a list over
-/// it (ADR 0063): its count follows the value, a change of it a rebuild,
-/// and a write through an entry writes the value.
+/// A math input in a list is one entry, whatever it holds (D81, which
+/// retires ADR 0063's list over a math input's value), and a write
+/// through the entry writes the input.
 #[test]
-fn a_list_over_a_math_inputs_value_follows_it() {
+fn a_math_input_in_a_list_is_one_entry() {
     let mut doc = load(
-        r#"<mathInput name="mi" prefill="1, x, 3"/>
-           <p name="p"><mathList name="l">$mi</mathList></p>
-           <p name="q"><numberList name="nl">$mi</numberList></p>
-           <mathInput name="w" bindValueTo="$l[2]"/>"#,
+        r#"<mathInput name="mi" prefill="x + 1"/>
+           <p name="p"><list name="l">$mi</list></p>
+           <mathInput name="w" bindValueTo="$l[1]"/>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "p"), "1, x, 3");
-    assert_eq!(text(&doc, "q"), "1, NaN, 3");
-    assert!(doc.resolve_path("l[3]").is_some());
-    type_into(&mut doc, "mi", "a, b");
-    assert_eq!(text(&doc, "p"), "a, b");
-    assert!(doc.resolve_path("l[3]").is_none());
-    type_into(&mut doc, "w", "c");
-    assert_eq!(expr(&doc, "mi", "expr"), "a, c");
-    // A value that is no list is one entry: a tuple too.
-    type_into(&mut doc, "mi", "(1, 2)");
-    assert_eq!(text(&doc, "p"), "(1, 2)");
+    assert_eq!(text(&doc, "p"), "x + 1");
+    assert!(doc.resolve_path("l[2]").is_none());
+    type_into(&mut doc, "w", "y");
+    assert_eq!(expr(&doc, "mi", "expr"), "y");
+    assert_eq!(text(&doc, "p"), "y");
     assert_eq!(reference::check(&doc), None);
 }
 
@@ -223,9 +216,9 @@ fn a_list_over_a_math_inputs_value_follows_it() {
 fn a_point_list_over_a_functions_extrema_has_a_point_each() {
     let doc = load(
         r#"<function name="f">x^4-8x^2+8</function>
-           <p name="mn"><pointList name="l" extend="$f.minima"/></p>
-           <p name="gmin"><pointList name="g" extend="$f.globalMinimum"/></p>
-           <p name="gmax"><pointList name="h" extend="$f.globalMaximum"/></p>"#,
+           <p name="mn"><list type="point" name="l" extend="$f.minima"/></p>
+           <p name="gmin"><list type="point" name="g" extend="$f.globalMinimum"/></p>
+           <p name="gmax"><list type="point" name="h" extend="$f.globalMaximum"/></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "mn"), "(-2, -8), (2, -8)");
@@ -240,10 +233,9 @@ fn a_point_list_over_a_functions_extrema_has_a_point_each() {
 /// a clone of a repeat is, and boxed alone (ADR 0063).
 #[test]
 fn a_clone_of_a_list_over_a_value_is_refused() {
-    let mut doc = load(
-        r#"<mathInput name="mi" prefill="1, 2"/>
-           <section name="s"><p name="p"><mathList name="l">$mi</mathList>
-             <mathList name="l2">$mi</mathList></p></section>
+    let doc = load(
+        r#"<function name="f">x^4-8x^2+8</function>
+           <section name="s"><p name="p"><list type="point" name="l" extend="$f.minima"/></p></section>
            <section name="s2" extend="$s"/>"#,
     )
     .unwrap();
@@ -254,35 +246,33 @@ fn a_clone_of_a_list_over_a_value_is_refused() {
         "{:?}",
         doc.diagnostics()
     );
-    type_into(&mut doc, "mi", "a, b, c");
-    assert_eq!(text(&doc, "s.p"), "a, b, ca, b, c");
+    assert_eq!(text(&doc, "s.p"), "(-2, -8), (2, -8)");
     assert_eq!(reference::check(&doc), None);
 }
 
-/// An operator over one math value reduces its entries inside the value
-/// (ADR 0063): no rebuild, and a number where they are numbers.
+/// An operator reads a math input as one operand: a math is one value
+/// (D81, which retires ADR 0063's reduction of its entries), several are a
+/// list, and typing several values separated by commas is refused, as text
+/// that does not parse is, so the input keeps its value.
 #[test]
-fn an_operator_over_a_math_value_reduces_its_entries() {
+fn an_operator_reads_a_math_input_as_one_operand() {
     let mut doc = load(
-        r#"<mathInput name="mi" prefill="1, 2, 3"/>
-           <sum name="s">$mi</sum><mean name="m">$mi</mean><count name="c">$mi</count>
-           <max name="mx">$mi</max><median name="md">$mi</median>
-           <variance name="va" population>$mi</variance>
-           <mathList name="l">$mi</mathList><count name="cl">$l</count>"#,
+        r#"<mathInput name="mi" prefill="2"/>
+           <sum name="s">$mi 4</sum><mean name="m">$mi 4</mean><count name="c">$mi</count>
+           <max name="mx">$mi 4</max>
+           <list name="l">$mi 5</list><count name="cl">$l</count>"#,
     )
     .unwrap();
     assert_eq!(v(&doc, "s", "value"), 6.0);
-    assert_eq!(v(&doc, "m", "value"), 2.0);
-    assert_eq!(v(&doc, "c", "value"), 3.0);
-    assert_eq!(v(&doc, "mx", "value"), 3.0);
-    assert_eq!(v(&doc, "md", "value"), 2.0);
-    assert!(close(v(&doc, "va", "value"), 2.0 / 3.0));
-    assert_eq!(v(&doc, "cl", "value"), 3.0);
-    type_into(&mut doc, "mi", "x, y");
-    assert_eq!(expr(&doc, "s", "expr"), "x + y");
-    assert_eq!(v(&doc, "c", "value"), 2.0);
-    type_into(&mut doc, "mi", "4");
-    assert_eq!(v(&doc, "s", "value"), 4.0);
+    assert_eq!(v(&doc, "m", "value"), 3.0);
     assert_eq!(v(&doc, "c", "value"), 1.0);
+    assert_eq!(v(&doc, "mx", "value"), 4.0);
+    assert_eq!(v(&doc, "cl", "value"), 2.0);
+    type_into(&mut doc, "mi", "x");
+    assert_eq!(expr(&doc, "s", "expr"), "x + 4");
+    type_into(&mut doc, "mi", "5");
+    assert_eq!(v(&doc, "s", "value"), 9.0);
+    assert!(doc.parse_math("1, 2").is_err());
+    assert_eq!(v(&doc, "s", "value"), 9.0);
     assert_eq!(reference::check(&doc), None);
 }

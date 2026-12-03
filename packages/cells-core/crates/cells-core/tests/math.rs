@@ -32,8 +32,9 @@ fn numeric_math_lowers_to_operators_and_inverts_through_them() {
     // and the expression shown while the value is missing (ADR 0046).
     assert_eq!(doc.program.len(), 3);
     assert_eq!(
-        doc.n_const, 5,
-        "the document's two credit cells, 3 and 2, and the anchor a math has outside a graph"
+        doc.n_const, 8,
+        "the document's two credit cells, 3 and 2, the anchor a math has outside a graph, \
+         and the document's check work's `justSubmitted`, 0 and infinity (ADR 0097)"
     );
     let expr = doc.cell("m", "expr").unwrap();
     assert!(

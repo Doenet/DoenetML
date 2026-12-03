@@ -1,4 +1,4 @@
-between 0 and 1 by default: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
-the bounds given, and an unbounded side: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
-it follows its content and its bounds: cells 8 · essential 2 · constant 4 · instrs 2 · components 6
-a request lands on its content, held within the bounds: cells 8 · essential 1 · constant 5 · instrs 2 · components 5
+between 0 and 1 by default: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
+the bounds given, and an unbounded side: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
+it follows its content and its bounds: cells 10 · essential 2 · constant 6 · instrs 2 · components 6
+a request lands on its content, held within the bounds: cells 11 · essential 2 · constant 7 · instrs 2 · components 5

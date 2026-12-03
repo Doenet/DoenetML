@@ -674,6 +674,7 @@ function valueLatex(r: Reads, c: number): string {
     const type = r.table.componentType(c);
     if (
         type === "math" ||
+        type === "coords" ||
         type === "mathInput" ||
         type === "interval" ||
         type === "subsetOfReals"
@@ -681,12 +682,19 @@ function valueLatex(r: Reads, c: number): string {
         return r.mathLatex(c);
     }
     if (NUMBER_TYPES.has(type)) {
+        // Rounded and written by its own number-display settings, as the
+        // current core's `latex` of it is.
+        const display = displaySettings(r.table, c, (cell) => r.cell(cell));
         // An operator over math holds an expression (ADR 0043).
         const expr = r.table.cell(c, "expr");
         if (expr !== undefined && !Number.isNaN(r.cell(expr))) {
-            return r.table.core.expr_latex(expr);
+            return r.table.core.display_latex(expr, display);
         }
-        return r.missing(c, "value") ? BLANK : mathNumber(r.num(c, "value"));
+        if (r.missing(c, "value")) return BLANK;
+        const value = r.num(c, "value");
+        return Number.isFinite(value)
+            ? r.table.core.number_display_latex(value, display)
+            : numberLatex(value);
     }
     if (type === "intComma") {
         return groupDigits(r.numText(c, "value", null));
@@ -695,14 +703,21 @@ function valueLatex(r: Reads, c: number): string {
     if (type === "text" || type === "textInput") {
         return `\\text{${r.text(c, "value")}}`;
     }
-    return childrenLatex(r, c);
+    // A list shows its items separated by commas, as the current core's
+    // `createDisplayedMathString` of a list does, unless `asList="false"`.
+    const asList = r.table.attrThrough(c, "asList");
+    const isList =
+        asList !== null
+            ? asList.trim().toLowerCase() !== "false"
+            : LIST_LIKE.has(type);
+    return childrenLatex(r, c, isList ? ", " : " ");
 }
 
 /** The LaTeX of math notation's children (`<m>`, `<mrow>`): text as written,
  * and a component it refers to as its value, each trimmed and the
  * nonblank ones joined by spaces, as the current core joins them
  * (`createInputStringFromChildren` with `createDisplayedMathString`). */
-export function childrenLatex(r: Reads, c: number): string {
+export function childrenLatex(r: Reads, c: number, separator = " "): string {
     return r.table
         .children(c)
         .map((child) =>
@@ -712,7 +727,7 @@ export function childrenLatex(r: Reads, c: number): string {
             ).trim(),
         )
         .filter((piece) => piece !== "")
-        .join(" ");
+        .join(separator);
 }
 
 /** The LaTeX of an `<md>`: each row's, after `\\notag `, joined by `\\\\`,
@@ -851,6 +866,16 @@ const CURVE: Contract = {
     noChildren: true,
 };
 
+/** A Bézier control's direction, by the code the core holds it as (ADR
+ * 0091). */
+export const CONTROL_DIRECTIONS = [
+    "none",
+    "both",
+    "previous",
+    "next",
+    "symmetric",
+];
+
 /** A `<curve>` (ADR 0049): a polyline through its samples. A function's
  * graph (`parametric` 0) is sampled as a function's curve; a parametric
  * curve or a spline has its points' x-coordinates from `samplesX` and
@@ -866,9 +891,21 @@ const PLANE_CURVE: Contract = {
         const vertices = r
             .run(c, "samplesX", n)
             .map((x, i) => [x, ys[i]] as [number, number]);
+        const points = Array.from(r.table.core.prop_cells(c, "throughPoints"));
+        const seq = (name: string) =>
+            Array.from(r.table.core.prop_cells(c, name));
+        // Its Bézier controls (ADR 0091), each point's toward the previous
+        // point and the next, each side a list of points, and their
+        // directions.
+        const previous = pairs(r, seq("previousControlPoints"));
+        const next = pairs(r, seq("nextControlPoints"));
         return {
             numericalVertices: vertices,
-            numericalThroughPoints: pairs(r, r.table.listCells(c)),
+            numericalThroughPoints: pairs(r, points),
+            numericalControlPoints: previous.map((p, k) => [p, next[k]]),
+            vectorControlDirections: seq("vectorControlDirections").map(
+                (cell) => CONTROL_DIRECTIONS[r.cell(cell)] ?? "none",
+            ),
         };
     },
     noChildren: true,
@@ -888,6 +925,30 @@ function inGraphOnly(contract: Contract): Contract {
 
 /** A point's props: in a graph its coordinates, which the renderer
  * parses, else their LaTeX. */
+/** Where a point's label sits (`labelPosition`, a presentation
+ * attribute): its own, else what it references', lower case as the
+ * current core keeps it; `upperright` by default or for a value it does
+ * not take. */
+export function pointLabelPosition(table: CellsTable, c: number): string {
+    const position = table
+        .attrThrough(c, "labelPosition")
+        ?.trim()
+        .toLowerCase();
+    const valid = [
+        "upperright",
+        "upperleft",
+        "lowerright",
+        "lowerleft",
+        "top",
+        "bottom",
+        "left",
+        "right",
+    ];
+    return position !== undefined && valid.includes(position)
+        ? position
+        : "upperright";
+}
+
 function pointProps(r: Reads, c: number, inGraph: boolean) {
     const x = r.num(c, "x");
     const y = r.num(c, "y");
@@ -903,6 +964,11 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     return {
         x: mathObject(x),
         y: mathObject(y),
+        // A presentation attribute, sent when written (here or on what it
+        // references).
+        ...(r.table.attrThrough(c, "labelPosition") !== null
+            ? { labelPosition: pointLabelPosition(r.table, c) }
+            : {}),
         ...(fixedInPlace ? { draggable: false } : {}),
     };
 }
@@ -1142,6 +1208,11 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => ({
             creditAchieved: r.num(c, "credit"),
             numSubmissions: r.num(c, "numSubmissions"),
+            // Section-wide check work (ADR 0097).
+            justSubmitted: r.bool(c, "justSubmitted"),
+            numAttemptsLeft: r.num(c, "numAttemptsLeft"),
+            disabled: r.bool(c, "disabled"),
+            delegateCheckWork: r.bool(c, "delegateCheckWork"),
         }),
     },
     slider: {
@@ -1821,6 +1892,49 @@ export const CONTRACTS: Record<string, Contract> = {
     },
 };
 
+// A container's section-wide check work (ADR 0097), when it is under one
+// or holds one (its answers' own buttons suppressed): whether it shows the
+// button submitting the answers it holds, whether they were just
+// submitted, its credit, and its submissions and attempts. Its button's
+// labels are its attributes, as written.
+for (const type of [
+    "document",
+    "section",
+    "p",
+    "div",
+    "span",
+    "ol",
+    "ul",
+    "li",
+]) {
+    const contract = CONTRACTS[type];
+    const props = contract.props;
+    CONTRACTS[type] = {
+        ...contract,
+        props: (r, c, inGraph) => ({
+            ...(props?.(r, c, inGraph) ?? {}),
+            ...(r.bool(c, "suppressAnswerSubmitButtons")
+                ? checkWorkProps(r, c)
+                : {}),
+        }),
+    };
+}
+
+/** What a renderer shows of a container's section-wide check work. */
+function checkWorkProps(r: Reads, c: number): Record<string, unknown> {
+    return {
+        createSubmitAllButton: r.bool(c, "createSubmitAllButton"),
+        suppressAnswerSubmitButtons: true,
+        justSubmitted: r.bool(c, "justSubmitted"),
+        creditAchieved: r.num(c, "creditAchieved"),
+        numSubmissions: r.num(c, "numSubmissions"),
+        numAttemptsLeft: r.num(c, "numAttemptsLeft"),
+        submitLabel: r.table.attr(c, "submitLabel") ?? "Check Work",
+        submitLabelNoCorrectness:
+            r.table.attr(c, "submitLabelNoCorrectness") ?? "Submit Response",
+    };
+}
+
 // Whether a click on a text, a number or an image presses something, as
 // the core says (ADR 0092): the renderer then shows it as clickable and
 // sends its click. Fixed by the build, so it reads no cell.
@@ -1900,6 +2014,8 @@ const FIELD: Contract = inGraphOnly({
 });
 CONTRACTS.slopeField = FIELD;
 CONTRACTS.vectorField = FIELD;
+// A point's coordinates, a math whose tuples are vectors, drawn as one.
+CONTRACTS.coords = { ...CONTRACTS.math, name: () => "math" };
 
 /** What an image and a video draw their box by (ADR 0078). */
 function mediaLayout(r: Reads, c: number) {
@@ -2097,6 +2213,9 @@ export const OMITTED = new Set([
     // `<xLabel>` and `<yLabel>`: the prototype's graph draws no axis
     // labels.
     "xLabel",
+    // The values an answer records as responses (ADR 0098), read at its
+    // submit; it draws nothing.
+    "considerAsResponses",
     // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
     "col",
     // What style numbers mean, settled at load (ADR 0084).

@@ -94,7 +94,7 @@ together they pin:
   entry past the current end is kept.
 
 This core already holds the pieces for all of this: a prop "maps to one
-cell or an ordered list of cells" (`CONTEXT.md`), a tuple is one cell per
+cell or an ordered list of cells" (`GLOSSARY.md`), a tuple is one cell per
 entry, a list prop of points has the length the author gave (ADR 0016), a
 repeat's count is a structural cell and a rebuild keeps essential values by
 (scope, template slot) (ADR 0004), an index past a count is the shared
@@ -713,6 +713,15 @@ otherwise.
    `<polyline>` is otherwise planned as a polygon, and its collect goes.
    Departures: such a shape has no center, length or list props, and a
    copied container holding two is refused (a clone is keyed by its copy).
+
+   *A structural shape, 2026-12-02* (ADR 0091, the user's decision): a
+   `<regularPolygon>` is a repeat-like type, its count `numVertices`
+   (state, the literal its first value) and its item a vertex wired from
+   its table (`derived_items`), so it may be extended and cloned in a
+   copied container; a repeat-like type names its items
+   (`items_named`: `$rp.vertices`, `$rp.vertex2`), and a `<list type="point">`
+   extending one is a point list over its points. A points list may
+   declare named sequences (a curve's Bézier controls).
 5. **Dynamic sequences.** The capped list with a live length: point
    coordinates first (merging point, tuple and vector), then a mathInput's
    list, then maxima and intersections with their caps. Test:
@@ -868,5 +877,18 @@ otherwise.
      repeat counts, where the current core iterates the iterations of
      its body. A sort's entries of texts or numbers are rows of their
      kind (`EntryKind::Text`, `Number`), not math values.
-7. **Glossary.** `CONTEXT.md` gains *sequence*, *entry*, *capped list* and
+
+     *A repeat over a group, 2026-12-03 (sweep 6):* `<repeat for="$g">`
+     over a `<group>` (a type playing `Role::Group`, not an `<asList>`)
+     iterates over its items, as decision 1 has a group's sequence be its
+     children: each element child, a nested group's items in its place,
+     and what each `$ref` child names, a static sequence or list spliced
+     into its entries. The items are a static list, planned as a literal
+     `for` is (ADR 0074, `plan_repeat_over_pieces`): outlining settles one
+     kind of value for them all by how each type shows in text (numbers
+     among maths make maths), and each item reads its piece by the
+     iteration's index. Left: a group whose items are no values of one
+     kind (points among numbers, composites written inside it), text
+     among its children, and `$g[k]` (still `cells-not-indexable`).
+7. **Glossary.** `GLOSSARY.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.

@@ -139,6 +139,19 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("prefill", Is(C::Math)),
     ("defaultEntry", Is(C::Math)),
     ("bound", Is(C::Math)),
+    // Section-wide check work (ADR 0097): a container's and an answer's.
+    ("sectionWideCheckWork", Is(C::Boolean)),
+    ("numSubmissions", Is(C::Integer)),
+    ("maxNumAttempts", Is(C::Number)),
+    ("numAttemptsLeft", Is(C::Number)),
+    ("suppressAnswerSubmitButtons", Is(C::Boolean)),
+    ("createSubmitAllButton", Is(C::Boolean)),
+    ("justSubmitted", Is(C::Boolean)),
+    ("disabled", Is(C::Boolean)),
+    ("delegateCheckWork", Is(C::Boolean)),
+    ("delegateCheckWorkToAncestor", Is(C::Boolean)),
+    ("delegateCheckWorkToInput", Is(C::Boolean)),
+    ("creditAchievedForCheckWork", Is(C::Number)),
 ];
 
 /// The type of `name` in [`COMMON`].
@@ -200,7 +213,6 @@ impl ComponentType {
             | StyleDefinitions
             | VariantControl
             | Title
-            | Ref
             | List
             | ListItem
             | InlineMath
@@ -295,6 +307,19 @@ impl ComponentType {
                 ("xScale", Is(Number)),
                 ("yScale", Is(Number)),
                 ("aspectRatio", Is(Number)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
+                ("horizontalAlign", Is(Text)),
+                ("displayMode", Is(Text)),
+                ("displayXAxis", Is(Boolean)),
+                ("displayYAxis", Is(Boolean)),
+                ("displayXAxisTicks", Is(Boolean)),
+                ("displayYAxisTicks", Is(Boolean)),
+                ("displayXAxisTickLabels", Is(Boolean)),
+                ("displayYAxisTickLabels", Is(Boolean)),
+                ("showNavigation", Is(Boolean)),
+                ("showBorder", Is(Boolean)),
+                ("fixAxes", Is(Boolean)),
             ],
             StickyGroup => &[
                 ("threshold", Is(Number)),
@@ -328,13 +353,20 @@ impl ComponentType {
                 ("hideFutureSections", Is(Boolean)),
             ],
             Label => &[("value", Is(Text))],
+            // Where a link goes and what it shows.
+            Ref => &[
+                ("url", Is(Text)),
+                ("linkText", Is(Text)),
+                ("activityId", Is(Text)),
+                ("activityUrlPostfix", Is(Text)),
+            ],
 
             // The values.
             Number => &[("value", Is(Number))],
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
             IntComma => &[("value", Is(Integer))],
             // A math written as a tuple's entries (ADR 0064 §1).
-            Math => &[("value", Is(Math)), ("entries", ListOf(Math))],
+            Math | Coords => &[("value", Is(Math)), ("entries", ListOf(Math))],
             Interval => &[("value", Is(Math))],
             Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],
@@ -417,15 +449,18 @@ impl ComponentType {
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
             ],
-            BooleanInput => &[("value", Is(Boolean))],
-            TextInput => &[("value", Is(Text))],
-            MathInput | MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
+            // Whether a student changed it (ADR 0094).
+            BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
+            TextInput => &[("value", Is(Text)), ("valueChanged", Is(Boolean))],
+            MathInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
+            MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[
                 ("value", Is(Math)),
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
+                ("valueChanged", Is(Boolean)),
             ],
-            MatrixInput | BoundMatrixInput => &[("value", Is(Math))],
+            MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
@@ -434,6 +469,7 @@ impl ComponentType {
                 ("selectedIndex", Is(Integer)),
                 ("selectedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
+                ("valueChanged", Is(Boolean)),
             ],
             Choice => &[("selected", Is(Boolean))],
             Angle => &[
@@ -450,7 +486,11 @@ impl ComponentType {
                 ("response", ByElement),
                 ("correct", ByElement),
                 ("submitted", ByElement),
-                ("numSubmissions", Is(Integer)),
+                // A hand-graded answer's flag and whether it was answered
+                // (ADR 0098).
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
             ],
             Response => &[
                 ("response", ByElement),
@@ -462,6 +502,7 @@ impl ComponentType {
                 // The reference it writes, and a value of its type (D54).
                 ("target", Code),
                 ("newValue", ByElement),
+                ("targetExpr", Code),
             ],
             TriggerSet | CallAction => &[],
 
@@ -518,17 +559,21 @@ impl ComponentType {
             ],
             Polygon | Polyline | Triangle => &[("vertices", ListOf(Point))],
             // Its vertices are the iterations' points (ADR 0075).
-            PolylineOverIterations | PolygonOverIterations => &[],
+            PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
+            ConsiderAsResponses => &[("numResponses", Is(Integer))],
             Rectangle => &[
                 ("width", Is(Number)),
                 ("height", Is(Number)),
                 ("vertices", ListOf(Point)),
             ],
+            // Its vertices are its iterations' points (ADR 0091); its
+            // center and first vertex the frame they turn in.
             RegularPolygon => &[
                 ("circumradius", Is(Number)),
                 ("inradius", Is(Number)),
                 ("sideLength", Is(Number)),
-                ("vertices", ListOf(Point)),
+                ("firstVertexX", Is(Number)),
+                ("firstVertexY", Is(Number)),
             ],
             Parabola => &[
                 ("a", Is(Number)),
@@ -537,6 +582,7 @@ impl ComponentType {
                 ("vertexX", Is(Number)),
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
+                ("equation", Is(Math)),
             ],
             Curve | EquilibriumCurve => &[
                 // 0, 1 or 2 for a function's graph, a parametric curve or a
@@ -552,6 +598,9 @@ impl ComponentType {
                 // (ADR 0092).
                 ("flipFunction", Is(Boolean)),
                 ("variableForChild", Is(Math)),
+                // A spline's form and tension, as written (ADR 0100).
+                ("splineForm", Is(Text)),
+                ("splineTension", Is(Number)),
                 ("functionExpr2", Is(Math)),
                 ("variable2", Is(Math)),
                 ("domainMin2", Is(Number)),
@@ -560,6 +609,13 @@ impl ComponentType {
                 ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
+                // Its points' control directions (a code, as `curveType`),
+                // control vectors and control points (ADR 0091).
+                ("vectorControlDirections", Code),
+                ("previousControls", ListOf(Point)),
+                ("nextControls", ListOf(Point)),
+                ("previousControlPoints", ListOf(Point)),
+                ("nextControlPoints", ListOf(Point)),
             ],
             PointListEntry => &[],
             ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => &[],
@@ -634,14 +690,19 @@ impl ComponentType {
             ],
             SelectFromSequence => &[("value", ByElement)],
             // The order its items are shown in (ADR 0053).
-            Sort | Shuffle => &[("componentOrder", ListOf(Integer))],
+            Sort | Shuffle => &[
+                ("componentOrder", ListOf(Integer)),
+                ("numItems", Is(Integer)),
+                ("inOrderOfComponents", Is(Boolean)),
+            ],
             Intersection => &[],
             Sequence | NumberList | TextList | BooleanList | MathList | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
-            | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn => {
-                &[]
-            }
+            | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
+            | UntypedList => &[],
             SortIndices | BinCounts => &[],
+            // How many items it holds (D46 part 2).
+            ItemList => &[("numItems", Is(Integer))],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],
             SampleMultivariateRandomNumber => &[
@@ -689,6 +750,12 @@ impl ComponentType {
 }
 
 impl PropType {
+    /// Whether a value of this type is a number (an integer is one): what
+    /// reads a text as the number it writes (REF-5, D69; ADR 0064 §3).
+    pub(crate) fn is_number(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
     /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of
     /// a list; a coordinate of a point or a vector; an entry of a math,
     /// itself a math. `None` for a type with no entries (a scalar index is
@@ -788,18 +855,6 @@ impl PropType {
             Is(t) => Some(super::is_a(t, C::Text)),
             ListOf(t) => Some(super::is_a(t, C::Text)),
             ByElement | Code => None,
-        }
-    }
-}
-
-impl ComponentType {
-    /// What an input of the type gives an answer, as planning reads values:
-    /// the type it *is* (D55: an answer's type follows its input). `None`
-    /// for a type that is no input.
-    pub(crate) fn input_value_kind(self) -> Option<crate::compile::api::ValueKind> {
-        match self.typing()?.stands_in? {
-            super::StandsIn::IsItsValue { ty, .. } => Is(ty).value_kind(),
-            super::StandsIn::Shows { .. } => None,
         }
     }
 }

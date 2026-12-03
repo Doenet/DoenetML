@@ -233,6 +233,17 @@ impl<'s, 'a> Types<'s, 'a> {
             .unwrap_or_default()
     }
 
+    /// Whether element `e` of template `t` has a port `pi`: a prop of its
+    /// type or a hidden port of its plan.
+    fn has_port(&self, t: TemplateId, e: ElemId, pi: usize) -> bool {
+        let tpl = self.seal.view(t);
+        pi < tpl
+            .plan(e)
+            .props
+            .len()
+            .max(tpl.row(e).component_type.prop_defs().len())
+    }
+
     /// Raise template slot `slot` of `t` to `ty` if that is above it;
     /// whether it rose.
     fn raise(&mut self, t: TemplateId, slot: TemplateSlot, ty: PortType) -> bool {
@@ -461,8 +472,14 @@ impl<'s, 'a> Types<'s, 'a> {
                     Walk::Scope(templates) => self.single_components(&templates),
                     Walk::Points | Walk::Missing => Vec::new(),
                 };
+                // An element with no port `k` (an error box, which has no
+                // props) adds nothing; the build reports what it names.
                 cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
-                    ty.join(self.port(ct, ce, k as usize))
+                    if self.has_port(ct, ce, k as usize) {
+                        ty.join(self.port(ct, ce, k as usize))
+                    } else {
+                        ty
+                    }
                 })
             }
         })
@@ -531,8 +548,10 @@ impl<'s, 'a> Types<'s, 'a> {
             return false;
         }
         // A math cell that stands for no prop's expression (an entry of a
-        // math list, ADR 0041) is its own.
-        if cells.types[0] == PortType::Math {
+        // math list, ADR 0041) is its own; a text is the expression it
+        // writes, which the build parses in the tick (`SymKind::TextAsMath`,
+        // REF-5, ADR 0064 §3), so the math is symbolic.
+        if matches!(cells.types[0], PortType::Math | PortType::Text) {
             return true;
         }
         cells.at.iter().any(|&(ct, ce, pi)| {
@@ -544,8 +563,10 @@ impl<'s, 'a> Types<'s, 'a> {
 
     /// The leaves of math text `id` of element `e`, checked as the build
     /// binds them: each names one cell, or, in symbolic math (`shaped`),
-    /// a value of several, whose shape is recorded (ADR 0089); and none is
-    /// text.
+    /// a value of several, whose shape is recorded (ADR 0089); and no
+    /// value of several holds a text. One text is the expression it
+    /// writes in symbolic math (`math_leaf`), and the number it writes in
+    /// math lowered to numbers; a build reads it either way in the tick.
     fn check_leaves(
         &mut self,
         t: TemplateId,
@@ -584,7 +605,11 @@ impl<'s, 'a> Types<'s, 'a> {
                     self.leaf_shapes.insert(p, shape);
                     cells.types.contains(&PortType::Text)
                 }
-                None => self.one_cell(t, e, p, ArityOf::MathLeaf)? == PortType::Text,
+                // One text is the expression or the number it writes.
+                None => {
+                    self.one_cell(t, e, p, ArityOf::MathLeaf)?;
+                    false
+                }
             };
             if text {
                 return Err(self.fail(
@@ -758,9 +783,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     Some(rp) => rp.sel_on(Role::ListPoint.ty()),
                     None => Role::ListPoint.ty().default_sel(),
                 };
-                let n = sel.map_or(0, |sel| sel_len(sel, 2, Some(0)).unwrap_or(0));
+                let point = Role::ListPoint.ty().shape();
+                let n = sel.map_or(0, |sel| sel_len(sel, 2, point, Some(0)).unwrap_or(0));
                 cells.types = vec![PortType::Num; n];
-                cells.shape = sel.and_then(|sel| sel_shape(sel, 2));
+                cells.shape = sel.and_then(|sel| sel_shape(sel, 2, point));
                 return Ok(cells);
             }
             Walk::Missing => {
@@ -790,14 +816,14 @@ impl<'s, 'a> Types<'s, 'a> {
                         Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
                             len: byte(*len as usize),
                         }),
-                        _ => sel_shape(sel, shape.width()),
+                        _ => sel_shape(sel, shape.width(), shape),
                     }
                 }
-                _ => sel_shape(sel, shape.width()),
+                _ => sel_shape(sel, shape.width(), shape),
             };
             cells.join_shape(leaf_shape, k == 0);
             let n_points = n_public.map(|n| shape.list_len(n));
-            let Some(len) = sel_len(sel, shape.width(), n_points) else {
+            let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
                 // As many as the referent has: known only when built.
                 cells.known = false;
                 continue;
@@ -957,6 +983,18 @@ impl<'s, 'a> Types<'s, 'a> {
                                 points = true;
                                 lands = false;
                             }
+                            // A list of components' items: its element
+                            // children, any of which the index may name.
+                            (Step::Item(Collection::Items, _), _) => {
+                                elems.extend(
+                                    self.seal.view(ct).row(ce).children.iter().filter_map(|c| {
+                                        match c {
+                                            Child::Elem(x) => Some((ct, *x)),
+                                            _ => None,
+                                        }
+                                    }),
+                                );
+                            }
                             _ => {}
                         }
                     }
@@ -971,10 +1009,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                 }
                 Step::Iface(cid, id) => {
-                    let name = self.seal.names.text(*id);
+                    let name = self.seal.names.path_text(id);
                     let iface = &self.seal.choice_seals[cid.index()].iface;
                     let def = &self.seal.choices[cid.index()];
-                    match iface.get(name) {
+                    match iface.get(&name) {
                         Some((_, elems)) => Walk::Elems(
                             def.branches
                                 .iter()
@@ -1230,30 +1268,34 @@ impl Cells {
     }
 }
 
-/// How the cells `sel` names sit in an expression (ADR 0089): a point's
-/// coordinates (`Parts`) and an entry of more than one cell a tuple, a
-/// list's points or values a list of entries `width` cells each; one cell
-/// none.
-fn sel_shape(sel: PropSel, width: usize) -> Option<LeafShape> {
+/// How the cells `sel` names sit in an expression (ADR 0089), on an
+/// element of list shape `shape` whose entries are `width` cells: a
+/// point's coordinates (`Parts`) and an entry of more than one cell a
+/// tuple, a list's points or values a list of entries `width` cells each
+/// (a named sequence's, its own: ADR 0091); one cell none.
+fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> {
     match sel {
         PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) | PropSel::TableList => None,
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
         PropSel::At(PropAt::List) => Some(LeafShape::List { width: byte(width) }),
-        PropSel::At(PropAt::Sequence(_)) => Some(LeafShape::List { width: 1 }),
+        PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
+            width: byte(shape.sequence_width(s)),
+        }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
     }
 }
 
-/// How many cells `sel` is, given how many points the element's list holds
-/// (`None` when only a build knows).
-fn sel_len(sel: PropSel, width: usize, n_points: Option<usize>) -> Option<usize> {
+/// How many cells `sel` is on an element of list shape `shape` whose
+/// entries are `width` cells, given how many points its list holds (`None`
+/// when only a build knows).
+fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>) -> Option<usize> {
     Some(match sel {
         PropSel::At(PropAt::Position(_)) | PropSel::At(PropAt::Coord(..)) => 1,
         PropSel::At(PropAt::Item(_)) => width,
         PropSel::At(PropAt::List) => width * n_points?,
-        PropSel::At(PropAt::Sequence(_)) => n_points?,
+        PropSel::At(PropAt::Sequence(s)) => shape.sequence_width(s) * n_points?,
         PropSel::Parts { len, .. } => len as usize,
         // Not slots: the build refuses it by name.
         PropSel::TableList => 0,
@@ -1280,12 +1322,9 @@ fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
         .is_some_and(|text| !is_number_literal(text.spell(dast).trim()))
 }
 
-/// Whether `text` is a number as written: digits, a point, a sign and an
-/// exponent, and nothing else.
+/// Whether `text` is a finite number as written: a sign, digits and a
+/// point, as the engine reads a number (`number_as_math`), and nothing
+/// else.
 fn is_number_literal(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'))
-        && text.parse::<f64>().is_ok_and(f64::is_finite)
+    crate::compile::ir::expr::number_as_math(text).is_some_and(f64::is_finite)
 }

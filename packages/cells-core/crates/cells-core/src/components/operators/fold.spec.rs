@@ -123,7 +123,7 @@ spec! {
     }
 
     case "one operand per entry of a list, and per element child" {
-        doenet r#"<numberList name="l">1 2.5 3</numberList>
+        doenet r#"<list type="number" name="l">1 2.5 3</list>
                   <sum name="s">$l 4</sum>
                   <mean name="m">$l</mean>
                   <count name="c">$l $l</count>
@@ -138,7 +138,7 @@ spec! {
     }
 
     case "an element child or a list's entry that is math makes it symbolic (ADR 0043)" {
-        doenet r#"<mathList name="ml">x y</mathList>
+        doenet r#"<list name="ml">x y</list>
                   <sum name="s"><math>x</math><number>3</number> 2x</sum>
                   <sum name="simp" simplify><math>x</math> $ml 2</sum>
                   <sum name="num"><math>3</math><number>17</number></sum>"#;

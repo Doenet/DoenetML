@@ -61,7 +61,7 @@ spec! {
     }
 
     case "bound to a math list's entry, typing writes an expression there" {
-        doenet r#"<mathList name="ml">x y+1</mathList>
+        doenet r#"<list name="ml">x y+1</list>
                   <mathInput name="mi" bindValueTo="$ml[1]"><label>m</label></mathInput>
                   <mathInput name="mj">$ml[2]<label>m</label></mathInput>"#;
         expect { "mi.expr" = "x", "mj.expr" = "y + 1" }

@@ -46,10 +46,10 @@ describe("flat DAST", () => {
     }
 
     it("draws each entry of a value list by its own renderer, separated by commas (ADR 0041)", async () => {
-        const bridge = await load(`<p><numberList>1 2.5 3</numberList></p>
-<p><textList>a b</textList></p>
-<p><booleanList>true false</booleanList></p>
-<p><numberList asList="false">1 2</numberList></p>`);
+        const bridge = await load(`<p><list type="number">1 2.5 3</list></p>
+<p><list type="text">a b</list></p>
+<p><list type="boolean">true false</list></p>
+<p><list type="number" asList="false">1 2</list></p>`);
         expect(paragraphs(bridge.flatDast())).toEqual([
             ["<number>1", ", ", "<number>2.5", ", ", "<number>3"],
             ["<text>a", ", ", "<text>b"],
@@ -60,9 +60,9 @@ describe("flat DAST", () => {
 
     it("draws a math list's entries as maths, an authored entry as itself (ADR 0041)", async () => {
         const bridge =
-            await load(`<p><mathList name="ml">x y+1 <number>3</number></mathList></p>
+            await load(`<p><list type="math" name="ml">x y+1 <number>3</number></list></p>
 <p>$ml[2]</p>
-<p><numberList><number name="a">5</number> 6</numberList></p>`);
+<p><list type="number"><number name="a">5</number> 6</list></p>`);
         expect(paragraphs(bridge.flatDast())).toEqual([
             ["<math>x", ", ", "<math>y + 1", ", ", "<math>3"],
             ["<math>y + 1"],
@@ -72,7 +72,7 @@ describe("flat DAST", () => {
 
     it("draws an interval list's entries as maths (ADR 0041)", async () => {
         const bridge = await load(
-            `<p><intervalList>(1, 2) [3, 4]</intervalList></p>`,
+            `<p><list type="interval">(1, 2) [3, 4]</list></p>`,
         );
         expect(paragraphs(bridge.flatDast())).toEqual([
             [
@@ -116,7 +116,7 @@ describe("flat DAST", () => {
 
     it("draws a point list's entries as points, in a graph one by one (ADR 0041)", async () => {
         const bridge = await load(`<point name="P">(9,10)</point>
-<graph><pointList name="pl"><point name="A">(1,2)</point> (3,4) $P</pointList></graph>
+<graph><list type="point" name="pl"><point name="A">(1,2)</point> (3,4) $P</list></graph>
 <p>$pl</p>`);
         const root = bridge.flatDast();
         const [graph] = byName(root, "graph");
@@ -370,12 +370,13 @@ describe("values and lists", () => {
 
 describe("missing values", () => {
     it("shows a reference that names nothing, and what is made from it, as a blank, and keeps NaN for a computation", async () => {
-        const bridge = await load(`<setup><numberList name="l">1 2</numberList>
-<booleanList name="bl">true</booleanList></setup>
+        const bridge =
+            await load(`<setup><list type="number" name="l">1 2</list>
+<list type="boolean" name="bl">true</list></setup>
 <p><number>$l[5]</number> <number>$l[5] + 3</number> <number>0/0</number></p>
 <p><text extend="$nope"/> <boolean>$bl[3]</boolean> <boolean>$l[5] > 0</boolean></p>
 <p><math>x + $nope</math> <point>($l[5], 1)</point> <math>1 + $l[5]</math> <math>floor($l[5] + 1)</math></p>
-<p><numberList>$l[5] 2</numberList></p>`);
+<p><list type="number">$l[5] 2</list></p>`);
         const root = bridge.flatDast();
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
@@ -403,6 +404,40 @@ describe("missing values", () => {
         ]);
         // The element that names nothing still builds: a warning, no box.
         expect(byName(root, "_error")).toEqual([]);
+    });
+
+    it("sends a box made for a parser error with the children it keeps (ADR 0096)", async () => {
+        // `</grap` is no closing tag: the graph cannot show the parser's
+        // error, so it is a box, which keeps its point.
+        const bridge = await load(
+            `<p><math name="m">x+1</p>\n<graph name="g"><point name="P">(1,2)</point></grap\n`,
+        );
+        const root = bridge.flatDast();
+        const errors = root.elements.filter(
+            (e: any) => e?.type === "error",
+        ) as any[];
+        const kept = errors.filter((e) => e.children !== undefined);
+        // The math and the graph, each with no message of its own; the
+        // parser's error nodes among their children say what is wrong.
+        expect(kept.map((e) => e.message)).toEqual(["", ""]);
+        const shown = kept.map((e) =>
+            e.children.map((c: any) =>
+                typeof c === "string"
+                    ? c
+                    : (root.elements[c.id] as any).type === "error"
+                      ? "<error>"
+                      : `<${(root.elements[c.id] as any).name}>`,
+            ),
+        );
+        expect(shown[0]).toEqual(["<error>", "x+1"]);
+        expect(shown[1].filter((c: string) => c !== "<error>")).toEqual([
+            "<point>",
+        ]);
+        expect(
+            errors
+                .filter((e) => e.children === undefined)
+                .every((e) => e.message.startsWith("Invalid DoenetML")),
+        ).toBe(true);
     });
 });
 
@@ -487,7 +522,7 @@ describe("renderer actions", () => {
 
     it("moves an entry of a point list to its source, and a click on it presses what names it (ADR 0041)", async () => {
         const bridge = await load(`<point name="P">(9,10)</point>
-<graph><pointList name="pl">(1,2) $P</pointList></graph>
+<graph><list type="point" name="pl">(1,2) $P</list></graph>
 <number name="n">0</number>
 <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$pl[1]"/>
 <p><number>$P.x</number> <number>$pl[1].x</number> <number>$n</number></p>`);
@@ -935,7 +970,7 @@ describe("step 3 components", () => {
     // expression there, a number included (ADR 0041).
     it("types an expression into an input bound to a math list's entry or a subset", async () => {
         const { props, send, changed } = await open(`
-<mathList name="ml">x y</mathList>
+<list name="ml">x y</list>
 <mathInput name="mi" bindValueTo="$ml[1]"/>
 <mathInput name="m0" prefill="(0, 1) union [1, 2]"/>
 <subsetOfReals name="s">$m0</subsetOfReals>
@@ -1043,6 +1078,7 @@ describe("step 3 components", () => {
         expect(changed(payload, "answer")).toEqual({
             creditAchieved: 1,
             numSubmissions: 1,
+            justSubmitted: true,
         });
     });
 
@@ -1061,6 +1097,39 @@ describe("step 3 components", () => {
         expect(changed(payload, "answer")).toEqual({
             creditAchieved: 1,
             numSubmissions: 1,
+            justSubmitted: true,
+        });
+    });
+
+    it("submits every answer of a section-wide check work at once", async () => {
+        const { props, send, changed } = await open(`
+<section sectionWideCheckWork maxNumAttempts="2">
+<answer><mathInput name="m1"/><award><when>$m1 = x</when></award></answer>
+<answer><mathInput name="m2"/><award><when>$m2 = y</when></award></answer>
+</section>`);
+        expect(props("division")).toMatchObject({
+            createSubmitAllButton: true,
+            suppressAnswerSubmitButtons: true,
+            justSubmitted: false,
+            numSubmissions: 0,
+            numAttemptsLeft: 2,
+            submitLabel: "Check Work",
+        });
+        expect(props("answer")).toMatchObject({
+            delegateCheckWork: true,
+            numAttemptsLeft: 2,
+        });
+        send("mathInput", "updateValue", { text: "x" });
+        const payload = send("division", "submitAllAnswers", {});
+        expect(changed(payload, "division")).toMatchObject({
+            justSubmitted: true,
+            numSubmissions: 1,
+            numAttemptsLeft: 1,
+        });
+        expect(changed(payload, "answer")).toMatchObject({
+            creditAchieved: 1,
+            numSubmissions: 1,
+            justSubmitted: true,
         });
     });
 
@@ -1225,6 +1294,43 @@ describe("step 3 components", () => {
         expect(props("ol")).toEqual({ listDepth: { Ol: 1 } });
     });
 
+    it("sends a spline's Bézier controls, which a drag and a direction change move (ADR 0091)", async () => {
+        const { props, send, changed } = await open(`<graph>
+<curve through="(1,2) (3,4)"><bezierControls>(3,1)</bezierControls></curve>
+</graph>`);
+        const curve = props("polyline");
+        expect(curve.vectorControlDirections).toEqual(["symmetric", "none"]);
+        expect(curve.numericalControlPoints[0]).toEqual([
+            [4, 3],
+            [-2, 1],
+        ]);
+        // The next side dragged: the previous side its opposite.
+        let payload = send("polyline", "moveControlVector", {
+            controlVectorInds: [0, 1],
+            controlVector: [1, 1],
+        });
+        expect(changed(payload, "polyline").numericalControlPoints[0]).toEqual([
+            [0, 1],
+            [2, 3],
+        ]);
+        // The second point made `next`: its next side its own.
+        payload = send("polyline", "changeVectorControlDirection", {
+            throughPointInd: 1,
+            direction: "next",
+        });
+        expect(changed(payload, "polyline").vectorControlDirections).toEqual([
+            "symmetric",
+            "next",
+        ]);
+        payload = send("polyline", "moveControlVector", {
+            controlVectorInds: [1, 1],
+            controlVector: [2, -1],
+        });
+        expect(
+            changed(payload, "polyline").numericalControlPoints[1][1],
+        ).toEqual([5, 3]);
+    });
+
     it("draws and moves rays, vectors, rectangles and regular polygons, and shows angles", async () => {
         const { all, props, send, changed } = await open(`<graph>
 <ray endpoint="(1,2)" through="(3,2)"/>
@@ -1305,6 +1411,18 @@ describe("step 3 components", () => {
             want.forEach((v, j) => expect(got[j]).toBeCloseTo(v));
         near(turned[0], [0, 3]);
         near(turned[1], [-3, 0]);
+        // A whole drag moves it, its turn and size kept (ADR 0091).
+        payload = send("regularPolygon", "movePolygon", {
+            pointCoords: [
+                [1, 4],
+                [-2, 1],
+                [1, -2],
+                [4, 1],
+            ],
+        });
+        const moved = changed(payload, "regularPolygon").numericalVertices;
+        near(moved[0], [1, 4]);
+        near(moved[2], [1, -2]);
     });
 });
 
@@ -1853,7 +1971,7 @@ describe("random selections, sequences, reordering and list operators", () => {
 <p><sort>pear apple fig</sort></p>
 <p><sort type="math">z b a</sort></p>
 <p><sort asList="false" type="math">z b a</sort></p>
-<p><textList name="tl">kiwi plum</textList></p>
+<p><list type="text" name="tl">kiwi plum</list></p>
 <p><text>$tl</text></p>`);
         expect(texts()).toEqual([
             "apple, fig, pear",
@@ -2261,8 +2379,8 @@ describe("number display settings", () => {
 
     it("draw a list's entries rounded by the list's settings, an entry's own first, and leave out a hidden list", async () => {
         const bridge = await load(
-            `<p><numberList displayDecimals="1">3.14159 <number displayDigits="6">2.718281828</number> 1.23456</numberList></p>
-<p><numberList hide>7 8</numberList>after</p>`,
+            `<p><list type="number" displayDecimals="1">3.14159 <number displayDigits="6">2.718281828</number> 1.23456</list></p>
+<p><list type="number" hide>7 8</list>after</p>`,
         );
         const root = bridge.flatDast();
         expect(
@@ -2333,12 +2451,12 @@ describe("a cascade (ADR 0062)", () => {
     });
 });
 
-describe("a list over a math value (ADR 0063)", () => {
-    it("draws an entry per entry of the value, rebuilt as their count changes", async () => {
-        const bridge = await load(`<mathInput name="mi" prefill="1, x, 3"/>
-<p><mathList>$mi</mathList></p>
+describe("a list over a math value (ADR 0063, D81)", () => {
+    it("draws a list input's items as entries, and a list prop an entry per entry", async () => {
+        const bridge = await load(`<mathInput name="mi" list prefill="1, x, 3"/>
+<p><list>$mi</list></p>
 <p><sum>$mi</sum></p>
-<graph><function name="f">x^4-8x^2+8</function><pointList extend="$f.minima"/></graph>`);
+<graph><function name="f">x^4-8x^2+8</function><list type="point" extend="$f.minima"/></graph>`);
         let root = bridge.flatDast();
         // Each paragraph's drawn values, in order.
         const drawn = () => {
@@ -2349,6 +2467,8 @@ describe("a list over a math value (ADR 0063)", () => {
                     .map((c) => (root.elements[c.id] as any).data.props.latex),
             );
         };
+        // A `<mathInput list>`'s value is a list, whose items a list takes
+        // (D81 item 3), rebuilt as their count changes.
         expect(drawn()).toEqual([["1", "x", "3"], ["1 + x + 3"]]);
         expect(byName(root, "point")).toHaveLength(2);
         const [mi] = byName(root, "mathInput");
@@ -2399,7 +2519,7 @@ describe("sequences of letters and math, a literal repeat, a point list of an en
 
     it("draws a point list of the entry an index names, none past the list, rebuilt as it moves", async () => {
         const bridge = await load(`<mathInput name="n" prefill="2"/>
-<graph><line name="l" through="(2,-3) (3,4)"/><pointList extend="$l.points[$n]"/></graph>`);
+<graph><line name="l" through="(2,-3) (3,4)"/><list type="point" extend="$l.points[$n]"/></graph>`);
         let root = bridge.flatDast();
         // The line's two points are its own; the list's is a third.
         expect(byName(root, "point")).toHaveLength(1);
@@ -2448,5 +2568,61 @@ describe("images and videos", () => {
             youtube: "abc",
             shortDescription: "A clip",
         });
+    });
+});
+
+describe("a sort or shuffle of components (D46 part 2)", () => {
+    it("draws its components in its order", async () => {
+        const bridge = await load(`<graph name="g"><sort sortByProp="slope">
+<line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
+</sort></graph>`);
+        const root = bridge.flatDast();
+        const [g] = byName(root, "graph") as any[];
+        // The lines in the order they are written, the steep one first.
+        const [steep, flat] = byName(root, "line") as any[];
+        const drawn = (g.children as any[])
+            .filter((c) => typeof c !== "string")
+            .map((c) => c.id);
+        expect(drawn).toEqual([flat.data.id, steep.data.id]);
+    });
+});
+
+describe("a sort of a list of components given by reference (D46 part 2)", () => {
+    it("draws the list's items in its order", async () => {
+        const bridge =
+            await load(`<graph name="g"><list name="l"><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/></list>
+<sort sortByProp="slope">$l</sort></graph>`);
+        const root = bridge.flatDast();
+        const [g] = byName(root, "graph") as any[];
+        const kids = (g.children as any[]).filter((c) => typeof c !== "string");
+        // The list, then the sort's copies of its lines, the flat one first.
+        const lines = byName(root, "line") as any[];
+        expect(lines).toHaveLength(4);
+        const sorted = kids.slice(-2).map((c) => c.id);
+        const [, , copySteep, copyFlat] = lines;
+        expect(sorted).toEqual([copyFlat.data.id, copySteep.data.id]);
+    });
+});
+
+describe("content and display (sweep 6)", () => {
+    it("takes a visibility report from any component and changes nothing", async () => {
+        const bridge = await load(
+            `<section name="s"><p name="p">Hi</p></section>`,
+        );
+        const root = bridge.flatDast();
+        // A section is drawn as a division.
+        for (const [tag, drawn] of [
+            ["section", "division"],
+            ["p", "p"],
+        ]) {
+            const [el] = byName(root, drawn);
+            const { payload } = bridge.dispatch({
+                component: tag,
+                actionName: "recordVisibilityChange",
+                componentIdx: el.data.id,
+                args: { isVisible: true },
+            });
+            expect(payload).toEqual({});
+        }
     });
 });

@@ -15,6 +15,7 @@ pub(crate) mod parse_opts;
 pub(crate) mod subset;
 pub(crate) mod tape;
 pub(crate) mod tree;
+pub(crate) mod workarounds;
 
 pub use compare::CompareOpts;
 pub use display::Display;

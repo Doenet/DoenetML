@@ -120,3 +120,7 @@ inversion a request uses; credit recomputes through the cells that
 [`Document::trigger`](crate::Document::trigger) (`document/request.rs`), a button's press, is the
 action `trigger`: a `<triggerSet>`'s presses each child, an
 `<updateValue>`'s sets its target.
+A container's `submitAllAnswers` (ADR 0097,
+`components/containers/check_work.rs`) gathers, in one tick, the
+`submitAnswer` requests of each answer under it that was not just
+submitted, and counts its own submission.

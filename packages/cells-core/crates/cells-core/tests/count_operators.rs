@@ -24,10 +24,10 @@ fn texts(doc: &Document, name: &str, prop: &str) -> Vec<String> {
 #[test]
 fn a_tally_shows_its_counts_and_its_categories() {
     let doc = load(
-        r#"<numberList name="which">1 4 1 2 2 2 4</numberList>
+        r#"<list type="number" name="which">1 4 1 2 2 2 4</list>
            <tally name="t" categories="4 3 2 1">$which</tally>
            <p name="pCounts">$t</p>
-           <textList name="fruit">apple fig apple</textList>
+           <list type="text" name="fruit">apple fig apple</list>
            <tally name="f" categories="apple fig">$fruit</tally>
            <p name="pFruit">$f</p>
            <p name="pSecond">$t[2]</p>"#,
@@ -44,8 +44,8 @@ fn a_tally_shows_its_counts_and_its_categories() {
 #[test]
 fn bin_counts_and_sort_indices_show_their_numbers() {
     let doc = load(
-        r#"<numberList name="edges">0 1 2</numberList>
-           <numberList name="v">0 0.5 1 1.5 2</numberList>
+        r#"<list type="number" name="edges">0 1 2</list>
+           <list type="number" name="v">0 0.5 1 1.5 2</list>
            <p name="pBins"><binCounts bins="$edges">$v</binCounts></p>
            <p name="pNone"><binCounts bins="0 5 2">$v</binCounts></p>
            <p name="pIndices"><sortIndices>30 10 20</sortIndices></p>"#,

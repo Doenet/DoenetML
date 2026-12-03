@@ -240,7 +240,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// reads one.
 fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
     let at = Props::PORTS;
-    let size = |cols| Wire::computed(OpSpec::Sym(SymKind::MatrixSize { cols }), vec![at.expr]);
+    let size = |cols| {
+        Wire::computed(
+            OpSpec::Sym(SymKind::MatrixSize {
+                cols,
+                remembers: false,
+            }),
+            vec![at.expr],
+        )
+    };
     let mut wiring = ElemWiring::of(crate::components::ComponentType::Matrix);
     wiring.set_planned(Planned {
         expr: Source::Flow(Flow::MathHandle(id, post)).into(),

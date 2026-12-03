@@ -36,7 +36,10 @@ impl Document {
         requests: &[Request],
         groups: &[Vec<PointRequest>],
     ) -> TickOutcome {
-        self.tick_and_follow(requests, groups, true, &[])
+        // A student's change of an input is the input acting (ADR 0094):
+        // what waits on it (`triggerWith`) is pressed after the tick.
+        let acted = self.inputs_changed(requests);
+        self.tick_and_follow(requests, groups, true, &acted)
     }
 
     /// A tick on any cell, without the check that it is an input's.

@@ -61,6 +61,9 @@ pub(crate) mod repeat_for_sequence {
             lengthFloor: computed(OpSpec::Floor, [length]),
             lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]),
             count: computed(OpSpec::Min, [lengthNonNeg, maxNumber]),
+            // Hides it and what it holds: a literal or a reference a
+            // tick may change, planned as a display setting is (ADR 0071).
+            hide: display,
         }
         presentation { asList }
         // Its props are its table's; the hidden elements its `valueName`

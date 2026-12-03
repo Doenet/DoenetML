@@ -7,16 +7,22 @@
 //! `Choose` over the operands by its position's order, so a write through
 //! a shuffled entry lands on the operand it shows.
 //!
+//! A `<sort>`'s or `<shuffle>`'s operands have one type, decided at load
+//! (COLL-4): numbers and maths (one type, D44), texts, booleans, or points
+//! and vectors. A mix is `doenet-e0076` (`one_type`). Bare text is split at
+//! spaces and read as `type` says (`number`, `math`, `text`, `boolean`),
+//! else as the type of the components beside it, else as numbers when
+//! every piece is a real number to the engine, else as text.
+//!
 //! The operands hold one kind of value, which the compile decides from the
 //! records (ADR 0053): points, when one is a point or a vector (every
 //! operand then one, its displacement for a vector); else booleans, when
 //! every one is; else texts, when one is text or a boolean (each other
-//! operand then its text, made in the tick, compared as text); else
+//! operand then its text, made in the tick, compared as text: only a
+//! `<sortIndices>` or a `<tally>` still reads such a mix); else
 //! expressions, when one can be math (each operand then a math cell,
 //! compared by value when every one evaluates to a number, else by its
-//! text); else numbers. Bare text is split at spaces and read as numbers
-//! when every piece is a real number to the engine, else as text, unless
-//! `type` says (`number`, `math`, `text`, `boolean`).
+//! text); else numbers.
 //!
 //! A sort or shuffle of points or booleans decides its entries' kind
 //! itself (ADR 0053, `ListShape`): an entry of a point is two cells, so
@@ -28,26 +34,37 @@
 use super::operands;
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::components::{ComponentDef, ComponentType, EntryKind};
+use crate::components::{ComponentType, EntryKind};
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
 
 component! {
-    /// `<sort>5 3 1 $a</sort>`: its operands in increasing order
-    /// (`values`, `value1`, ...), numbers by value, texts alphabetically,
-    /// expressions by value when each is a number, else by their text,
-    /// points by a coordinate (`sortByComponent`, `sortVectorsBy`), or
-    /// anything by a prop (`sortByProp`). A write to a sorted entry is
-    /// dropped (it would move the entry); `asList="false"` shows the
-    /// entries with no separator.
-    tags: ["sort"],
-    variant: Order::Increasing,
+    /// Its operands as a list, each tag with the order it puts them in.
+    tags {
+        /// `<sort>5 3 1 $a</sort>`: its operands in increasing order
+        /// (`values`, `value1`, ...), numbers by value, texts alphabetically,
+        /// expressions by value when each is a number, else by their text,
+        /// points by a coordinate (`sortByComponent`, `sortVectorsBy`), or
+        /// anything by a prop (`sortByProp`). A write to a sorted entry is
+        /// dropped (it would move the entry); `asList="false"` shows the
+        /// entries with no separator.
+        "sort" => Order::Increasing,
+        /// `<shuffle>`: its operands in an order drawn at load from the document
+        /// seed (a seeded permutation, ADR 0041 decision 7), which no student
+        /// can change; the values themselves follow their operands, and a write
+        /// to an entry lands on the operand it shows.
+        "shuffle" => Order::Drawn,
+    }
     flags: [copyable],
     default_prop: values,
     props {
         numComponents: list_len { rendered },
         asList: by_planner { rendered },
+        // Of components (D46 part 2): how many, and 1 where its children
+        // are its operands themselves, drawn in `componentOrder`.
+        numItems: by_planner { rendered },
+        inOrderOfComponents: by_planner { rendered },
     }
     list {
         names: [values],
@@ -72,12 +89,6 @@ component! {
     children: List,
     planner: Plan(plan),
 }
-
-/// `<shuffle>`: its operands in an order drawn at load from the document
-/// seed (a seeded permutation, ADR 0041 decision 7), which no student
-/// can change; the values themselves follow their operands, and a write
-/// to an entry lands on the operand it shows.
-pub(crate) const SHUFFLE: ComponentDef = DEFINITION.variant(&["shuffle"], &Order::Drawn);
 
 /// The order a type of this table puts its operands in.
 #[derive(Clone, Copy, PartialEq)]
@@ -119,7 +130,7 @@ pub(crate) struct Operand {
 
 /// The order port and an entry per position over the operands: see the
 /// module documentation.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let as_list = !matches!(attrs.asList, Some(Some(false)));
     let how = How {
@@ -129,11 +140,118 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         sortByProp: attrs.sortByProp,
         children: attrs.children,
     };
-    let drawn = *ctx.component_type().variant::<Order>() == Order::Drawn;
+    let drawn = order == Order::Drawn;
+    // Its operands components, objects or content, with no value (D46
+    // part 2): they themselves, drawn in its order.
+    if let Some(refs) = component_operands(ctx, &how.children)? {
+        let n = refs.len();
+        let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
+        wiring.set_planned(Planned {
+            asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
+            numItems: Wire::constant(n as f64),
+            inOrderOfComponents: Wire::constant(1.0),
+        });
+        return Ok(wiring);
+    }
     let mut wiring = wire_order(ctx, how, if drawn { Out::Shuffled } else { Out::Sorted })?;
     wiring.set_planned(Planned {
         asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
+        numItems: Source::own(Props::PORTS.numComponents).into(),
+        inOrderOfComponents: Wire::constant(0.0),
     });
+    Ok(wiring)
+}
+
+/// The operands of a `<sort>` or `<shuffle>` whose children are all
+/// components, objects or content, each an element written in it (D46
+/// part 2): a reference to each; none where any child is text or a value.
+fn component_operands(
+    ctx: &mut PlanCtx<'_, '_>,
+    children: &[ListPiece],
+) -> Result<Option<Vec<RefId>>> {
+    use crate::components::types::TypeKind;
+    let mut written = Vec::with_capacity(children.len());
+    for piece in children {
+        match piece {
+            ListPiece::Element(p) => written.push(*p),
+            // A list of components given by reference: its items (COLL-4).
+            ListPiece::Reference(p) => match ctx.item_refs(*p) {
+                Some(items) => written.extend(items),
+                None => written.push(*p),
+            },
+            _ => return Ok(None),
+        }
+    }
+    let mut refs = Vec::with_capacity(written.len());
+    for p in written.iter() {
+        let ty = ctx.reference_type(*p)?;
+        let component = ty.is_some_and(|ty| {
+            ty.response().is_none()
+                && ty
+                    .typing()
+                    .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
+                && ty.resolve_prop("displacement").is_none()
+                && ty.list_entry().is_none()
+        });
+        if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
+            return Ok(None);
+        }
+        refs.push(*p);
+    }
+    Ok((!refs.is_empty()).then_some(refs))
+}
+
+/// A `<sort>` or `<shuffle>` of components (D46 part 2): no entries of
+/// its own, its order over the components, `componentOrder`, in which
+/// they are drawn. A shuffle's is drawn at load; a sort's compares each
+/// component's `sortByProp`, which it must name (an object has no one
+/// value to compare).
+fn wire_components(
+    ctx: &mut PlanCtx<'_, '_>,
+    how: &How,
+    drawn: bool,
+    refs: &[RefId],
+) -> Result<ElemWiring> {
+    let ty = ctx.component_type();
+    let mut wiring = ElemWiring::with_list(ty, refs.len());
+    let by_prop = how
+        .sortByProp
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let keys: Vec<Port> = match (drawn, by_prop) {
+        (true, _) => refs
+            .iter()
+            .map(|_| wiring.hidden(Source::constant(NO_VALUE)))
+            .collect(),
+        (false, Some(name)) => refs
+            .iter()
+            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), name))
+            .collect(),
+        (false, None) => {
+            return Err(Error::Unsupported(format!(
+                "a <{}> of components without `sortByProp`: name the prop to sort them by",
+                ty.tag()
+            )));
+        }
+    };
+    if refs.len() > crate::limits::MAX_VEC_IN - 1 {
+        return Err(Error::Unsupported(format!(
+            "<{}> of more than {} operands",
+            ty.tag(),
+            crate::limits::MAX_VEC_IN - 1
+        )));
+    }
+    let order = order_ports(&mut wiring, drawn, &keys);
+    // Its entries are the positions shown, as a `<sortIndices>`'s, which
+    // no request changes; its rows are the components themselves, which
+    // it draws in that order.
+    wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
+    ctx.component_rows();
+    wiring.set_sequence(
+        "componentOrder",
+        order.iter().map(|&o| Wire::own(o)).collect(),
+    );
     Ok(wiring)
 }
 
@@ -177,8 +295,12 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         .filter(|s| !s.is_empty());
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
     let n = entries.len();
+    let written = how.r#type.is_some();
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries);
-    let ops = operands_of(ctx, entries, pieces)?;
+    let mut ops = operands_of(ctx, entries, pieces)?;
+    if out != Out::Indices {
+        one_type(ty, &mut ops, written)?;
+    }
     let mode = mode_of(ty, &ops)?;
     let mut wiring = match (out, mode) {
         (Out::Indices, _) => ElemWiring::with_list(ty, n),
@@ -273,6 +395,89 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         );
     }
     Ok(wiring)
+}
+
+/// The type a `<sort>` or `<shuffle>` compares by, for COLL-4: a number
+/// and a math are one (D44), a point and a vector one (a vector is read
+/// by its displacement).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ItemType {
+    Number,
+    Text,
+    Boolean,
+    Point,
+}
+
+impl ItemType {
+    fn of(kind: ValueKind) -> Option<ItemType> {
+        match kind {
+            ValueKind::Number | ValueKind::Math => Some(ItemType::Number),
+            ValueKind::Text => Some(ItemType::Text),
+            ValueKind::Boolean => Some(ItemType::Boolean),
+            ValueKind::Point => Some(ItemType::Point),
+            ValueKind::List => None,
+        }
+    }
+
+    fn named(self) -> &'static str {
+        match self {
+            ItemType::Number => "number",
+            ItemType::Text => "text",
+            ItemType::Boolean => "boolean",
+            ItemType::Point => "point",
+        }
+    }
+}
+
+/// COLL-4: the operands of a `<sort>` or `<shuffle>` of type `ty` have one
+/// type, decided at load, else `doenet-e0076`. A piece of bare text is
+/// read as the type of the components beside it, so it changes `ops`
+/// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two
+/// maths); when `type` is `written`, the pieces have that type and count
+/// among the types.
+fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
+    let mut types: Vec<ItemType> = Vec::new();
+    for o in ops.iter() {
+        let counts = written || !matches!(o.entry, ListEntry::Text(..));
+        if let Some(t) = ItemType::of(o.kind).filter(|_| counts)
+            && !types.contains(&t)
+        {
+            types.push(t);
+        }
+    }
+    match types[..] {
+        [] => Ok(()),
+        [t] => {
+            if !written {
+                let all_numbers = ops.iter().all(|o| match &o.entry {
+                    ListEntry::Text(_, text) => real_number(text).is_some(),
+                    _ => true,
+                });
+                let piece = match t {
+                    ItemType::Number if all_numbers => ValueKind::Number,
+                    ItemType::Number => ValueKind::Math,
+                    ItemType::Text => ValueKind::Text,
+                    ItemType::Boolean => ValueKind::Boolean,
+                    // A piece of text is no point: `mode_of` refuses it.
+                    ItemType::Point => return Ok(()),
+                };
+                for o in ops.iter_mut() {
+                    if matches!(o.entry, ListEntry::Text(..)) {
+                        o.kind = piece;
+                    }
+                }
+            }
+            Ok(())
+        }
+        _ => Err(Error::ListKindsMix {
+            tag: ty.tag().into(),
+            kinds: types
+                .iter()
+                .map(|t| t.named())
+                .collect::<Vec<_>>()
+                .join(", "),
+        }),
+    }
 }
 
 /// What the operands `ops` of an element of type `ty` are read as, one

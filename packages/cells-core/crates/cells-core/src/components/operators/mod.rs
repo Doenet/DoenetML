@@ -44,7 +44,6 @@ pub(crate) mod tally;
 use crate::compile::api::{
     ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
 };
-use crate::components::ComponentDef;
 use crate::error::{Error, Result};
 use crate::limits::MAX_VEC_IN;
 
@@ -187,19 +186,33 @@ pub(crate) fn value_operand(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren)
     })
 }
 
-/// `<abs>`, `<sign>`, `<floor>` and `<ceil>`, which share their table: an
-/// operator of one input over numbers, the engine's over math
-/// ([`over_math::plan_one_input`]).
+/// `<abs>`, `<sign>`, `<floor>` and `<ceil>`: one definition, an operator
+/// of one input over numbers and the engine's over math
+/// ([`over_math::plan_one_input`]), each tag with its own operator.
 pub(crate) mod abs {
     use super::*;
 
     component! {
-        /// `<abs>x</abs>`: the absolute value of its children: a number
-        /// over numbers, and over math `abs(..)` of them unless it
-        /// evaluates to a number (ADR 0043). A request on a number writes
-        /// the asked value, or 0 for a negative one, to them.
-        tags: ["abs"],
-        variant: OneInput(OpSpec::Abs, Post::Abs),
+        /// An operator of one input: a number over numbers, and over math
+        /// its operator of its children unless that evaluates to a number
+        /// (ADR 0043). A request on a number inverts through the operator.
+        tags {
+            /// `<abs>x</abs>`: the absolute value of its children,
+            /// `abs(..)` over math. A request writes the asked value, or 0
+            /// for a negative one, to them.
+            "abs" => OneInput(OpSpec::Abs, Post::Abs),
+            /// `<sign>x</sign>`: -1, 0 or 1 by the sign of its children,
+            /// `sign(..)` over math. A request cannot change it, as in the
+            /// current core.
+            "sign" => OneInput(OpSpec::Sign, Post::Sign),
+            /// `<floor>x</floor>`: its children rounded down, `floor(..)`
+            /// over math. A request writes the asked value rounded down
+            /// to them.
+            "floor" => OneInput(OpSpec::SnapFloor, Post::Floor),
+            /// `<ceil>x</ceil>`: its children rounded up, `ceil(..)` over
+            /// math. A request writes the asked value rounded up to them.
+            "ceil" => OneInput(OpSpec::SnapCeil, Post::Ceil),
+        }
         flags: [copyable],
         value: Math(expr),
         props {
@@ -212,28 +225,11 @@ pub(crate) mod abs {
         planner: Plan(plan),
     }
 
-    /// `<sign>x</sign>`: -1, 0 or 1 by the sign of its children, and
-    /// over math `sign(..)` of them unless it evaluates to a number. A
-    /// request cannot change it, as in the current core.
-    pub(crate) const SIGN: ComponentDef =
-        DEFINITION.variant(&["sign"], &OneInput(OpSpec::Sign, Post::Sign));
-    /// `<floor>x</floor>`: its children rounded down, and over math
-    /// `floor(..)` of them unless it evaluates to a number. A request
-    /// on a number writes the asked value rounded down to them.
-    pub(crate) const FLOOR: ComponentDef =
-        DEFINITION.variant(&["floor"], &OneInput(OpSpec::SnapFloor, Post::Floor));
-    /// `<ceil>x</ceil>`: its children rounded up, and over math
-    /// `ceil(..)` of them unless it evaluates to a number. A request on
-    /// a number writes the asked value rounded up to them.
-    pub(crate) const CEIL: ComponentDef =
-        DEFINITION.variant(&["ceil"], &OneInput(OpSpec::SnapCeil, Post::Ceil));
-
-    /// What a type of this table applies to its input: the operator over
-    /// a number, and the engine's over math.
+    /// What a tag applies to its input: the operator over a number, and
+    /// the engine's over math.
     pub(crate) struct OneInput(OpSpec, Post);
 
-    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-        let &OneInput(op, post) = ctx.component_type().variant();
+    fn plan(ctx: &mut PlanCtx<'_, '_>, &OneInput(op, post): &OneInput) -> Result<ElemWiring> {
         let at = Props::PORTS;
         let children = Attrs::of(ctx.record()).children;
         over_math::plan_one_input(

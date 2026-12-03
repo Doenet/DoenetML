@@ -8,6 +8,24 @@ use crate::spec;
 spec! {
     parabola;
 
+    case "a point constrained to it goes to its nearest point" {
+        doenet r#"<graph>
+                    <parabola name="p"/>
+                    <point name="A" x="0" y="-1"><constrainTo>$p</constrainTo></point>
+                  </graph>"#;
+        expect { "A.coords" = (0, 0) }
+        request { "A.coords" = (2, 4) }
+        expect { "A.coords" = (2, 4) }
+    }
+
+    case "its equation follows its coefficients, numbers folded" {
+        doenet r#"<graph><point name="P1">(1,2)</point><parabola name="p" through="$P1"/></graph>
+                  <math name="e" extend="$p.equation"/>"#;
+        expect { "e.expr" = "y = x^2 - 2 x + 3" }
+        request { "P1.coords" = (0, 0) }
+        expect { "e.expr" = "y = x^2" }
+    }
+
     case "nothing given: y = x², each coefficient its own" {
         doenet r#"<graph><parabola name="p"/></graph>
                   <mathInput name="na" bindValueTo="$p.a"/>

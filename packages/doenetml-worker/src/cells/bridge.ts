@@ -40,7 +40,15 @@ type Diagnostic = {
     node?: number;
 };
 
-type Element = FlatDastElement | (DastError & { data: { id: number } });
+/** What a component the core built as an error (`_error`) is sent as: the
+ * error node, with the children a box made for a parser error keeps and
+ * shows (ADR 0096), when it has any. */
+type ErrorElement = DastError & {
+    data: { id: number };
+    children?: FlatDastElementContent[];
+};
+
+type Element = FlatDastElement | ErrorElement;
 
 /** An update as the prototype's store applies it: the Rust core's fields,
  * changed props, and a whole element the renderer has not seen. */
@@ -408,8 +416,7 @@ export class CellsBridge {
     /** The elements an element shows: its children, and those its props
      * name (a division's title). */
     _under(element: Element): number[] {
-        if (element.type !== "element") return [];
-        const ids = element.children.flatMap((child) =>
+        const ids = (element.children ?? []).flatMap((child) =>
             typeof child === "string" ? [] : [child.id],
         );
         return [...ids, ...(this._refs.get(element.data.id) ?? [])];
@@ -436,9 +443,17 @@ export class CellsBridge {
             const diagnostic = this.diagnostics.find(
                 (d) => d.kind === "error" && d.node === node,
             );
+            // A box made for a parser error keeps its children and shows
+            // them, as the current core's `_error` does (ADR 0096). One
+            // with no error of its own shows no message: the error is the
+            // parser's, at the error node among its children.
+            const children: FlatDastElementContent[] = [];
+            this._children(reads, c, children, c);
             element = {
                 type: "error",
-                message: diagnostic?.message ?? "error",
+                message:
+                    diagnostic?.message ?? (children.length > 0 ? "" : "error"),
+                ...(children.length > 0 ? { children } : {}),
                 data: { id },
             } as Element;
         } else {
@@ -486,7 +501,7 @@ export class CellsBridge {
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
         const held = reads.revealed(owner) === 1;
-        for (const child of this.table.children(c)) {
+        for (const child of this._inOrder(reads, c)) {
             if (
                 held &&
                 !(
@@ -539,6 +554,42 @@ export class CellsBridge {
         });
     }
 
+    /** The children of `k` in the order it shows them: a `<sort>` or
+     * `<shuffle>` of components (D46 part 2, `inOrderOfComponents`) in
+     * its `componentOrder`, the cells after its entries, one per child;
+     * any other in the table's order. */
+    _inOrder(
+        reads: Reads,
+        k: number,
+    ): ({ component: number } | { text: string })[] {
+        const children = [...this.table.children(k)];
+        if (
+            this.table.cell(k, "inOrderOfComponents") === undefined ||
+            reads.num(k, "inOrderOfComponents") !== 1
+        ) {
+            return children;
+        }
+        // A copied list of components among them is its items (COLL-4):
+        // in this mode no other `group` is an operand.
+        const flat = (kids: typeof children): typeof children =>
+            kids.flatMap((ch) =>
+                "component" in ch &&
+                this.table.componentType(ch.component) === "group"
+                    ? flat([...this.table.children(ch.component)])
+                    : "component" in ch
+                      ? [ch]
+                      : [],
+            );
+        const items = flat(children);
+        const cells = this.table.listCells(k);
+        const n = items.length;
+        const order = cells.slice(cells.length - n).map((c) => reads.cell(c));
+        const shown = order
+            .map((at) => items[at - 1])
+            .filter((c) => c !== undefined);
+        return shown.length === n ? shown : children;
+    }
+
     /** Whether `k`, which stands as its children, shows them as a list:
      * a repeat, a select or a collect unless `asList="false"`, a group
      * only with `asList`, and never inside a graph. */
@@ -562,7 +613,7 @@ export class CellsBridge {
         const items: FlatDastElementContent[][] = [];
         const byScope = PER_SCOPE.has(this.table.componentType(k));
         let lastScope: number | null = null;
-        for (const child of this.table.children(k)) {
+        for (const child of this._inOrder(reads, k)) {
             const scope =
                 byScope && "component" in child
                     ? this.table.scope(child.component)

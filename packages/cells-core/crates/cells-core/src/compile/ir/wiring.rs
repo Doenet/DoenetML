@@ -404,13 +404,12 @@ impl ElemWiring {
     }
 
     /// The list's named sequence `name` (ADR 0053, ADR 0086), one wire
-    /// per entry, which fill its public ports after the entries.
+    /// per cell of each entry (a point's x then y, ADR 0091), which fill
+    /// its public ports after the entries.
     pub(crate) fn set_sequence(&mut self, name: &str, wires: Vec<Wire>) {
         let shape = self.shape();
         let i = shape
-            .sequences()
-            .iter()
-            .position(|&s| s == name)
+            .sequence_position(name)
             .unwrap_or_else(|| panic!("no sequence `{name}` on <{}>", self.component_type.tag()));
         let slots = shape.sequence_slots(self.n_public(), i);
         self.fill(slots, wires);
@@ -422,9 +421,7 @@ impl ElemWiring {
     pub(crate) fn sequence_ports(&self, name: &str) -> Vec<Port> {
         let shape = self.shape();
         let i = shape
-            .sequences()
-            .iter()
-            .position(|&s| s == name)
+            .sequence_position(name)
             .unwrap_or_else(|| panic!("no sequence `{name}` on <{}>", self.component_type.tag()));
         shape
             .sequence_slots(self.n_public(), i)

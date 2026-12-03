@@ -87,7 +87,7 @@ spec! {
     case "excluded combinations are avoided, `_` any value (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" from="1" to="2" numToSelect="2" excludeCombinations="(1 2)"/>
                   <selectFromSequence name="t" from="1" to="3" numToSelect="2" excludeCombinations="(1 _) (_ 1)" sort="increasing"/>
-                  <numberList name="ec">1 3</numberList>
+                  <list type="number" name="ec">1 3</list>
                   <number name="e">3</number>
                   <selectFromSequence name="u" from="1" to="3" numToSelect="2" excludeCombinations="$ec ($e 1) (2 1) (2 3) (3 2)"/>"#;
         expect { "s.values" = [2, 1], "t.values" = [2, 3], "u.values" = [1, 2] }

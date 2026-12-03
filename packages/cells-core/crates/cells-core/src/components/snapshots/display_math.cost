@@ -1,3 +1,3 @@
-hide is a flag, and follows a reference: cells 5 · essential 1 · constant 4 · instrs 0 · components 8
-in a graph, its anchor is given or the origin: cells 11 · essential 8 · constant 3 · instrs 0 · components 5
-an attribute nothing reads is refused: cells 4 · essential 0 · constant 4 · instrs 0 · components 3
+hide is a flag, and follows a reference: cells 9 · essential 2 · constant 7 · instrs 0 · components 8
+in a graph, its anchor is given or the origin: cells 14 · essential 8 · constant 6 · instrs 0 · components 5
+an attribute nothing reads is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3

@@ -1,4 +1,5 @@
 import React from "react";
+import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import type { UlPropsInText } from "@doenet/doenetml-worker";
 import "./ul.css";
@@ -6,5 +7,10 @@ import "./ul.css";
 export const Ul: BasicComponentWithPassthroughChildren<{
     props: UlPropsInText;
 }> = ({ children, node }) => {
-    return <ul>{children}</ul>;
+    return (
+        <>
+            <ul>{children}</ul>
+            <SubmitAllButton node={node as any} />
+        </>
+    );
 };

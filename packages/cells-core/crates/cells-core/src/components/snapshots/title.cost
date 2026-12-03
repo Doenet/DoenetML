@@ -1,6 +1,6 @@
-a division's title is its title's text: cells 16 · essential 3 · constant 13 · instrs 0 · components 7
-the last title is the division's: cells 7 · essential 1 · constant 6 · instrs 0 · components 4
-a title holding a value gives no title text: cells 9 · essential 1 · constant 8 · instrs 0 · components 4
-a value in a title follows its source: cells 10 · essential 2 · constant 7 · instrs 1 · components 6
-the document's title: cells 7 · essential 1 · constant 6 · instrs 0 · components 4
-an attribute nothing reads is refused: cells 8 · essential 1 · constant 7 · instrs 0 · components 4
+a division's title is its title's text: cells 26 · essential 3 · constant 23 · instrs 0 · components 7
+the last title is the division's: cells 12 · essential 1 · constant 11 · instrs 0 · components 4
+a title holding a value gives no title text: cells 13 · essential 1 · constant 12 · instrs 0 · components 4
+a value in a title follows its source: cells 14 · essential 2 · constant 11 · instrs 1 · components 6
+the document's title: cells 12 · essential 1 · constant 11 · instrs 0 · components 4
+an attribute nothing reads is refused: cells 12 · essential 1 · constant 11 · instrs 0 · components 4

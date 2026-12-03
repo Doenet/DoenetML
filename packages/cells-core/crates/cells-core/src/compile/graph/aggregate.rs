@@ -123,6 +123,16 @@ impl<'c> Stamp<'c> {
             self.credit(c);
             self.completed(c, &steps);
         }
+        // Whether what each container holds was just submitted (ADR 0097).
+        self.just_submitted(root);
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            if c != root {
+                self.just_submitted(c);
+            }
+        }
+        self.check_work_credits(root);
         let mut seq = self.fresh_seq(root);
         self.numbers(root, None, &mut seq);
         self.grids();
@@ -418,7 +428,17 @@ impl<'c> Stamp<'c> {
         let ty = self.component_type(k);
         match ty.scored() {
             Some(Scored::Skip) => return None,
-            Some(Scored::Item { credit, .. }) => return Some(self.item_credit(k, credit)),
+            Some(Scored::Item {
+                credit,
+                hand_graded,
+                responded,
+                ..
+            }) => {
+                return Some(match self.item_progress(k, hand_graded, responded) {
+                    Some(progress) => progress,
+                    None => self.item_credit(k, credit),
+                });
+            }
             Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => {
                 return self.progress_slot(k);
             }
@@ -455,8 +475,18 @@ impl<'c> Stamp<'c> {
     fn mean_credit(
         &mut self,
         t: TemplateId,
-        mut items: Vec<(GraphNode, GraphNode)>,
+        items: Vec<(GraphNode, GraphNode)>,
     ) -> Option<GraphNode> {
+        self.weighted_mean(t, items).map(|(mean, _)| mean)
+    }
+
+    /// The weighted mean of `items`, made in template `t`, and their total
+    /// weight, as a build makes them; None with no items.
+    fn weighted_mean(
+        &mut self,
+        t: TemplateId,
+        mut items: Vec<(GraphNode, GraphNode)>,
+    ) -> Option<(GraphNode, GraphNode)> {
         if items.is_empty() {
             return None;
         }
@@ -474,7 +504,7 @@ impl<'c> Stamp<'c> {
                 next.push((total, mean));
             }
             if next.len() == 1 {
-                return Some(next[0].1);
+                return Some((next[0].1, next[0].0));
             }
             items = next;
         }
@@ -500,9 +530,18 @@ impl<'c> Stamp<'c> {
             };
             let (weight, credit, progress) = match self.component_type(k).scored() {
                 Some(Scored::Skip) => continue,
-                Some(Scored::Item { credit, weight }) => {
+                Some(Scored::Item {
+                    credit,
+                    weight,
+                    hand_graded,
+                    responded,
+                    ..
+                }) => {
                     let credit = self.item_credit(k, credit);
-                    (self.slot(k, weight), credit, credit)
+                    let progress = self
+                        .item_progress(k, hand_graded, responded)
+                        .unwrap_or(credit);
+                    (self.slot(k, weight), credit, progress)
                 }
                 Some(Scored::Aggregates { weight, .. }) if self.aggregates_scores(k) => {
                     let credit = self.credit_slots(k).0;
@@ -522,6 +561,219 @@ impl<'c> Stamp<'c> {
                 progress,
             });
         }
+    }
+
+    /// `justSubmitted` of `c`, when its type declares it, as a build makes
+    /// it (ADR 0097): 1 while each scored item under it in an active case
+    /// was just submitted; 1 with none. A counted value when an item sits
+    /// in a repeat below `c`.
+    fn just_submitted(&mut self, c: Comp) {
+        let ty = self.component_type(c);
+        let Some(at) = ty.aggregate_prop(AggOp::JustSubmitted, Collection::ScoredItems) else {
+            return;
+        };
+        let s = self.slot(c, at);
+        let mut items = Vec::new();
+        self.submitted_items(c, None, c, &mut items);
+        let t = self.template_of(c);
+        let depth = self.repeats_around(t);
+        if items
+            .iter()
+            .any(|&(_, j)| self.repeats_around(self.g.nodes[j.index()].template) > depth)
+        {
+            self.g.counted.push(s);
+        }
+        match items.as_slice() {
+            [] => self.set(s, Def::Const(Some(1.0))),
+            &[(None, just)] => self.set(s, Def::Alias(just)),
+            _ => {
+                let one = self.constant(1.0);
+                let pairs = items.iter().map(|&(g, j)| (g.unwrap_or(one), j)).collect();
+                let mean = self.mean_credit(t, pairs).expect("an item");
+                self.set(s, Def::Op(GraphOp::Spec(OpSpec::Eq), vec![mean, one]));
+            }
+        }
+    }
+
+    /// The port of `c`'s plan wired as its check work's credit, with the
+    /// port of whether it suppresses its answers' buttons, as a build
+    /// finds it (ADR 0097).
+    fn check_work_credit_port(&self, c: Comp) -> Option<(usize, u8)> {
+        let Comp::Elem(t, e) = c else { return None };
+        self.c.plans.templates[t.index()]
+            .plan(e)
+            .props
+            .iter()
+            .enumerate()
+            .find_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::CheckWorkCredit { suppress },
+                    ..
+                })) => Some((pi, *suppress)),
+                _ => None,
+            })
+    }
+
+    /// Every container's check work credit (ADR 0097), as a build makes
+    /// it: see [`AggOp::CheckWorkCredit`].
+    fn check_work_credits(&mut self, root: Comp) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            let Some((pi, suppress)) = self.check_work_credit_port(c) else {
+                continue;
+            };
+            let s = self.slot(c, pi);
+            let missing = crate::program::MISSING;
+            if c != root && !self.aggregates_scores(c) {
+                self.set(s, Def::Const(Some(missing)));
+                continue;
+            }
+            let mut items = Vec::new();
+            let mut aggregating = false;
+            self.check_work_items(c, None, c, &mut items, &mut aggregating);
+            let depth = self.repeats_around(t);
+            if items
+                .iter()
+                .any(|&(_, _, cr)| self.repeats_around(self.g.nodes[cr.index()].template) > depth)
+            {
+                self.g.counted.push(s);
+            }
+            if items.is_empty() {
+                self.set(s, Def::Const(Some(missing)));
+                continue;
+            }
+            let one = self.constant(1.0);
+            let zero = self.constant(0.0);
+            let weighted = items.iter().map(|&(_, w, cr)| (w, cr)).collect();
+            let unit = items
+                .iter()
+                .map(|&(g, _, cr)| (g.unwrap_or(one), cr))
+                .collect();
+            let (by_weight, total) = self.weighted_mean(t, weighted).expect("an item");
+            let (by_one, _) = self.weighted_mean(t, unit).expect("an item");
+            let weighs = self.op(t, OpSpec::Lt, vec![zero, total]);
+            let pick = self.op(t, OpSpec::Add, vec![weighs, one]);
+            let mean = self.op(
+                t,
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![pick, by_one, by_weight],
+            );
+            let suppress = self.slot(c, usize::from(suppress));
+            let needs = if aggregating {
+                suppress
+            } else {
+                let weightless = self.op(t, OpSpec::Not, vec![weighs]);
+                self.op(t, OpSpec::Min, vec![suppress, weightless])
+            };
+            let pick = self.op(t, OpSpec::Add, vec![needs, one]);
+            let none = self.constant(missing);
+            self.set(
+                s,
+                Def::Op(
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n: 2 })),
+                    vec![pick, none, mean],
+                ),
+            );
+        }
+    }
+
+    /// Each scored item under `c` as its gate, its gated weight and its
+    /// check work's credit, as a build finds them (ADR 0097).
+    fn check_work_items(
+        &mut self,
+        c: Comp,
+        gate: Option<GraphNode>,
+        root: Comp,
+        out: &mut Vec<(Option<GraphNode>, GraphNode, GraphNode)>,
+        aggregating: &mut bool,
+    ) {
+        for k in self.children(c) {
+            let t = self.template_of(k);
+            let gate = match self.step_gates.get(&k) {
+                Some(&(of, g)) if of != root => Some(self.gated(gate, g, t)),
+                _ => gate,
+            };
+            let (weight, credit) = match self.component_type(k).scored() {
+                Some(Scored::Skip) => continue,
+                Some(Scored::Item { credit, weight, .. }) => {
+                    let credit = self.item_credit(k, credit);
+                    (self.slot(k, weight), credit)
+                }
+                Some(Scored::Aggregates { weight, .. }) if self.aggregates_scores(k) => {
+                    *aggregating = true;
+                    let credit = self.credit_slots(k).0;
+                    let credit = match self.check_work_credit_port(k) {
+                        Some((pi, _)) => {
+                            let own = self.slot(k, pi);
+                            self.op(t, OpSpec::NanTo, vec![own, credit])
+                        }
+                        None => credit,
+                    };
+                    (self.slot(k, weight), credit)
+                }
+                _ => {
+                    let g = self.gate_through(gate, k);
+                    self.check_work_items(k, g, root, out, aggregating);
+                    continue;
+                }
+            };
+            let weight = self.gated(gate, weight, t);
+            out.push((gate, weight, credit));
+        }
+    }
+
+    /// Each scored item under `c`, as [`Self::scored_items`] finds them,
+    /// as its gate and its `justSubmitted`, as a build finds them.
+    fn submitted_items(
+        &mut self,
+        c: Comp,
+        gate: Option<GraphNode>,
+        root: Comp,
+        out: &mut Vec<(Option<GraphNode>, GraphNode)>,
+    ) {
+        for k in self.children(c) {
+            let t = self.template_of(k);
+            let gate = match self.step_gates.get(&k) {
+                Some(&(of, g)) if of != root => Some(self.gated(gate, g, t)),
+                _ => gate,
+            };
+            let ty = self.component_type(k);
+            let just = match ty.scored() {
+                Some(Scored::Skip) => continue,
+                Some(Scored::Item { just_submitted, .. }) => Some(self.slot(k, just_submitted)),
+                Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => ty
+                    .aggregate_prop(AggOp::JustSubmitted, Collection::ScoredItems)
+                    .map(|p| self.slot(k, p)),
+                _ => {
+                    let g = self.gate_through(gate, k);
+                    self.submitted_items(k, g, root, out);
+                    continue;
+                }
+            };
+            if let Some(just) = just {
+                out.push((gate, just));
+            }
+        }
+    }
+
+    /// The progress of item `k` where it is not its credit, as a build
+    /// reads it: a hand-graded answer's (its literal `hand_graded` flag
+    /// on) is `responded` (ADR 0098); None for any other.
+    fn item_progress(
+        &mut self,
+        k: Comp,
+        hand_graded: usize,
+        responded: usize,
+    ) -> Option<GraphNode> {
+        let Comp::Elem(t, e) = k else { return None };
+        if !matches!(
+            self.c.plans.templates[t.index()].plan(e).props.get(hand_graded),
+            Some(Source::Leaf(Leaf::Const(v))) if *v != 0.0
+        ) {
+            return None;
+        }
+        Some(self.item_credit(k, responded))
     }
 
     /// A scored item's credit, as a build reads it: no credit while NaN.

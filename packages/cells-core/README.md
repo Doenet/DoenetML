@@ -2,7 +2,7 @@
 
 A DoenetML core organized around a flat list of `f64` cells: components and
 props name cells, and the dependency graph is a list of operators with
-inverses. `ARCHITECTURE.md` is the map, `CONTEXT.md` the vocabulary,
+inverses. `ARCHITECTURE.md` is the map, `GLOSSARY.md` the vocabulary,
 `docs/adr/` the decisions, and `npm run doc` the types, linked.
 
 - `crates/cells-core`: the core, with math-expressions-rs as its symbolic
@@ -19,20 +19,28 @@ inverses. `ARCHITECTURE.md` is the map, `CONTEXT.md` the vocabulary,
 Tags the core understands: `document`, `graph`, `point`, `number`,
 `numberInput`, `booleanInput`, `slider` (numeric mode), `math`, `evaluate` (and a function macro `$$f(x)` in text, ADR 0075),
 `repeatForSequence`, `collect`, `line`, `lineSegment`, `circle`, `polygon`
-(and `triangle`), `pointList`, `numberList`, `mathList`, `textList` and
-`booleanList` (from text, references, element children and nested lists,
-literal `maxNumber` and `mergeMathLists`; each entry a row, ADR 0041; a
-`pointList` extending one entry by an index, `extend="$l.points[$n]"`, a
-list of that point or of none, ADR 0074), `p`, `setup`, `stickyGroup`, `mathInput`,
+(and `triangle`), `list` (the one list tag, D46: its entry type from a
+literal `type` — `math`, `number`, `text`, `boolean`, `point`, `interval`
+— else its items, else math, `docs/list-plan.md`; from text, references,
+element children and nested lists, literal `maxNumber`; a math one entry,
+D81; each entry a row, ADR 0041; a list of points extending one entry by
+an index, `extend="$l.points[$n]"`, a list of that point or of none, ADR
+0074; a list of objects or content, its items; the typed tags it replaced,
+`mathList` and the rest, are `doenet-e0002`), `p`, `setup`, `stickyGroup`, `mathInput`,
 `function`, `derivative`, `answer` (math, `type="text"` or a lone `text` child,
 typed into a `textInput` child or one it makes, its content or awards
 compared as the current core compares texts, `caseInsensitiveMatch`, ADR 0067;
-or a `choiceInput` of `choice`s, `shuffleOrder` and `preserveLastChoice`), `conditionalContent` (`case`, `else`) and
+or a `choiceInput` of `choice`s, `shuffleOrder` and `preserveLastChoice`;
+`handGraded`, a literal `splitSymbols`, and the values it records as
+responses, `referencesAreResponses` and `considerAsResponses`, ADR 0098), `conditionalContent` (`case`, `else`) and
 `feedback`, `select` (`option`, or pieces of text of its `type`), `selectFromSequence` (bounds that are
 constants, a literal `numToSelect`, `withReplacement` and `sort`; each pick a
 row, ADR 0041; a copy draws what its referent drew, ADR 0059; `type="letters"`
 and `type="math"` from literal parameters, ADR 0074), `hint`, `group`, `label` (its text a value `$P.label` reads, ADR 0075), literal `text`, the sections
-(`section`, `subsection`, `subsubsection`, `problem`, `exercise`, `example`),
+(`section`, `subsection`, `subsubsection`, `problem`, `exercise`, `example`;
+with the document, `p`, `div`, `span`, `ol`, `ul` and `li`, a container
+holds section-wide check work: `sectionWideCheckWork`, `maxNumAttempts`,
+the action `submitAllAnswers`, ADR 0097),
 `functionIterates`, `repeat` (over a function's iterates, a list, a sequence or a sampler, or a literal list in `for` of its `type`, ADR 0074), `clampNumber`,
 `polyline` (a polygon that is not closed; a polyline or polygon whose `vertices` are a repeat's points, ADR 0075), `triggerSet` and `updateValue`, the text and layout containers
 `title`, `ref`, `ul`, `li`, `m`, `md`, `mrow`, `aside` (numbered with the
@@ -58,8 +66,8 @@ from text, references and element children, one per entry of a list),
 `summaryStatistics` (its twelve statistics of the finite values among its
 operands, a literal `statisticsToDisplay`, ADR 0067) and the boolean ones `and`, `or`, `xor`, `iff`,
 `implies`, `not`, `isInteger`, `isNumber` and `isBetween`, the shapes
-`ray`, `vector`, `rectangle`, `regularPolygon` (a literal number of
-vertices) and `angle` (by points or a measure), the formatted values
+`ray`, `vector`, `rectangle`, `regularPolygon` (its number of vertices
+state, a structural count whose change rebuilds it, ADR 0091) and `angle` (by points or a measure), the formatted values
 `integer`, `intComma` (a number, English grouping) and `pluralize` (one
 literal word, or a number and a word), the layout containers `table`
 (numbered with the figures), `sbsGroup`, `col` (a tabular's column; the layout attributes are presentation, ADR 0089), `asList`, `latex`, `xLabel` and `yLabel` (not
@@ -87,7 +95,8 @@ geometry `bestFitLine` (data from points or a list of points), `attractTo`,
 constraints (references to shapes; several constraints apply in order, ADR
 0080), `intersection`
 (of two lines or line segments), `parabola` (through 0 to 3 points, or a
-vertex and at most one), `equilibriumPoint`, `equilibriumLine` and
+vertex and at most one; its `equation`; a point constrained to it, ADR
+0100), `equilibriumPoint`, `equilibriumLine` and
 `endpoint`, `callAction` (a button calling another component's
 action: `submitAnswer`, a button's press; not one that adds, deletes or
 redraws components). A `callAction`, `updateValue` or `triggerSet` may be
@@ -97,7 +106,8 @@ follow-up tick (ADR 0042). The input `fractionInput` (its numerator and denomina
 prefill each; no bound value). A function's `domain` (one interval) and
 `variables` (one), `piecewiseFunction` (of `function` children), `curve`
 (a function's graph, a parametric curve, or a spline through points with
-`bezierControls` and `controlVectors`; a literal `flipFunction` draws a
+`bezierControls` and `controlVectors`, their directions state and their
+vectors dragged as the directions say, ADR 0091; a literal `flipFunction` draws a
 function's graph `x = f(y)`, ADR 0092) and `equilibriumCurve` (ADR 0049).
 `slopeField` and `vectorField` (a function by reference or an expression in
 `variables`, `x y` by default; the lattice; ADR 0092).
@@ -112,9 +122,12 @@ diagnostics. A division's heading colors (and their contrast diagnostics),
 item's number lines up (`li`, an untitled list-item section, and the
 wrappers, answers and panels that forward the lead). A `graph`'s `xScale`
 and `yScale` (a request keeps the midpoint), `identicalAxisScales` with or
-without an `aspectRatio`, and its parent graph's ranges when nested.
+without an `aspectRatio`, and its parent graph's ranges when nested; its
+layout as an image's, and what it shows (its axes, ticks and tick labels,
+navigation, border, `fixAxes`), values a reference may give (ADR 0100).
+`coords`, a math whose tuples are vectors (ADR 0100).
 Values with entries inside a math (ADR 0041, decision 8): `interval`,
-`intervalList`, `matrix` (of its `<row>`s or `<column>`s, or one
+a list of intervals, `matrix` (of its `<row>`s or `<column>`s, or one
 entry; a literal size, ADR 0055; `$A[i][j]` its entry, written back
 through; a copy of a value by `extend`), `matrixInput` (a grid of boxes
 `numRows` by `numColumns`, rebuilt when the size changes and keeping what

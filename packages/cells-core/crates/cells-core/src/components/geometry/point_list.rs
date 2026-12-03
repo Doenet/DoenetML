@@ -17,8 +17,10 @@ component! {
     /// `extend="$shape.points"`, its children are points aliasing the
     /// shape's (`extend_value: List`).
     tags: ["pointList"],
-    flags: [copyable, located],
+    flags: [copyable, located, internal],
     over_value: OverValuePointList,
+    // Extending a repeat's points, a point list over them (ADR 0091).
+    over_iterations: PointListOverIterations,
     extend_value: List,
     default_prop: points,
     props {
@@ -34,6 +36,7 @@ component! {
     alternate_names {
         numComponents: numPoints,
         numValues: numPoints,
+        numItems: numPoints,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

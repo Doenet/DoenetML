@@ -136,9 +136,10 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
         .any(|p| p.eq_ignore_ascii_case(attr))
 }
 /// `<asList>`: a `<group asList>`, its children shown separated by commas;
-/// its text is theirs, so separated.
+/// its text is theirs, so separated; no repeat is over its items.
 pub(crate) const AS_LIST: ComponentDef = super::group::DEFINITION
     .with_tags(&["asList"])
+    .roles(&[])
     .text(TextKind::Separated(", "));
 /// `<latex>`.
 pub(crate) const LATEX: ComponentDef = latex::DEFINITION;

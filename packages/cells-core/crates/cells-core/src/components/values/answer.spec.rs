@@ -285,8 +285,8 @@ spec! {
     // (`matchPartial.test.ts`).
     case "entries match partly, in order or in any order" {
         doenet r#"<setup>
-                    <math name="ordered">1,2,3</math>
-                    <math name="unordered" unordered>1,2,3</math>
+                    <math name="ordered">(1,2,3)</math>
+                    <math name="unordered" unordered>(1,2,3)</math>
                   </setup>
                   <mathInput name="resp" />
                   <answer name="ansP"><award matchPartial><when>$resp=$ordered</when></award></answer>
@@ -294,28 +294,28 @@ spec! {
                   <answer name="ansPU"><award matchPartial><when>$resp=$unordered</when></award></answer>
                   <answer name="ansS"><award><when>$resp=$ordered</when></award></answer>
                   <answer name="ansU"><award><when>$resp=$unordered</when></award></answer>
-                  <answer name="ansUA" unorderedCompare><award matchPartial><when>$resp=1,2,3</when></award></answer>"#;
-        request { "resp.expr" = "1,2,3" }
+                  <answer name="ansUA" unorderedCompare><award matchPartial><when>$resp=(1,2,3)</when></award></answer>"#;
+        request { "resp.expr" = "(1,2,3)" }
         act("ansP", "submitAnswer") act("ansPEP", "submitAnswer") act("ansPU", "submitAnswer")
         act("ansS", "submitAnswer") act("ansU", "submitAnswer") act("ansUA", "submitAnswer")
         expect { "ansP.credit" = 1, "ansPEP.credit" = 1, "ansPU.credit" = 1,
                  "ansS.credit" = 1, "ansU.credit" = 1, "ansUA.credit" = 1 }
-        request { "resp.expr" = "3,2,1" }
+        request { "resp.expr" = "(3,2,1)" }
         act("ansP", "submitAnswer") act("ansPEP", "submitAnswer") act("ansPU", "submitAnswer")
         act("ansS", "submitAnswer") act("ansU", "submitAnswer") act("ansUA", "submitAnswer")
         expect { "ansP.credit" = 1.0 / 3.0, "ansPEP.credit" = 1.0 / 3.0, "ansPU.credit" = 1,
                  "ansS.credit" = 0, "ansU.credit" = 1, "ansUA.credit" = 1 }
-        request { "resp.expr" = "1,2" }
+        request { "resp.expr" = "(1,2)" }
         act("ansP", "submitAnswer") act("ansPEP", "submitAnswer") act("ansPU", "submitAnswer")
         act("ansS", "submitAnswer") act("ansU", "submitAnswer") act("ansUA", "submitAnswer")
         expect { "ansP.credit" = 2.0 / 3.0, "ansPEP.credit" = 2.0 / 3.0, "ansPU.credit" = 2.0 / 3.0,
                  "ansS.credit" = 0, "ansU.credit" = 0, "ansUA.credit" = 2.0 / 3.0 }
-        request { "resp.expr" = "2,3" }
+        request { "resp.expr" = "(2,3)" }
         act("ansP", "submitAnswer") act("ansPEP", "submitAnswer") act("ansPU", "submitAnswer")
         act("ansS", "submitAnswer") act("ansU", "submitAnswer") act("ansUA", "submitAnswer")
         expect { "ansP.credit" = 2.0 / 3.0, "ansPEP.credit" = 0, "ansPU.credit" = 2.0 / 3.0,
                  "ansS.credit" = 0, "ansU.credit" = 0, "ansUA.credit" = 2.0 / 3.0 }
-        request { "resp.expr" = "4,5,6" }
+        request { "resp.expr" = "(4,5,6)" }
         act("ansP", "submitAnswer") act("ansPEP", "submitAnswer") act("ansPU", "submitAnswer")
         act("ansS", "submitAnswer") act("ansU", "submitAnswer") act("ansUA", "submitAnswer")
         expect { "ansP.credit" = 0, "ansPEP.credit" = 0, "ansPU.credit" = 0,
@@ -537,11 +537,14 @@ spec! {
     }
 
     // A text answer's response is a string id, refused inside math.
-    case "a text answer's response is no number" {
+    // In math, a text answer's response is the number it writes (none
+    // for `hello`); ordered against a number it can never hold (D58).
+    case "a text answer's response is read as a text" {
         doenet r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
                   <number name="n">$a.response + 1</number>
                   <boolean name="b">$a.response > 3</boolean>"#;
-        diagnostics["cells-unsupported", "cells-unsupported"]
+        expect { "n.value" = crate::program::MISSING, "b.value" = crate::program::MISSING }
+        diagnostics["cells-type-mix-order"]
     }
 
     case "refused: a type it does not have" {
@@ -604,9 +607,16 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: referencesAreResponses naming no input" {
+    // A point named so is recorded too (ADR 0098), beside the input.
+    case "referencesAreResponses may name a point" {
         doenet r#"<point name="P"/><mathInput name="mi"/>
-                  <answer><award referencesAreResponses="$P"><when>$mi = $P.x</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+                  <answer name="b"><award referencesAreResponses="$P"><when>$mi = $P.x</when></award></answer>"#;
+        expect { "b.credit" = 0 }
+    }
+
+    case "refused: referencesAreResponses naming an index into a group" {
+        doenet r#"<group name="g"><point/></group><mathInput name="mi"/>
+                  <answer><award referencesAreResponses="$g[1]"><when>$mi = 1</when></award></answer>"#;
+        diagnostics["cells-not-indexable", "cells-unsupported"]
     }
 }

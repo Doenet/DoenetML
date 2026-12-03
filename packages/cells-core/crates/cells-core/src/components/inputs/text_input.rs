@@ -21,11 +21,18 @@ component! {
     default_prop: value,
     props {
         value: children { attribute: prefill, bind: bindValueTo, text, interactive, rendered },
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094).
+        valueChanged: by_planner { interactive },
+    }
+    alternate_names {
+        immediateValueChanged: valueChanged,
     }
     attributes {
         prefill: Text,
         bindValueTo: Ref,
     }
+    params { VALUE_CHANGED }
     children: Value,
     planner: Plan(plan),
 }
@@ -57,7 +64,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let mut wiring = ElemWiring::of(ComponentType::TextInput);
-    wiring.set_planned(Planned { value });
+    wiring.set_planned(Planned {
+        value,
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+    });
     Ok(wiring)
 }
 

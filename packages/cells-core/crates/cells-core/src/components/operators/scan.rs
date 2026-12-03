@@ -8,26 +8,40 @@
 use super::over_math::{self, Kind};
 use super::{PieceKind, operands};
 use crate::compile::api::*;
-use crate::components::ComponentDef;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::byte;
 use crate::program::{Post, Scan, VecOp};
 
 component! {
-    /// `<cumulativeSum>30 45 12</cumulativeSum>`: the running sums of its
-    /// operands, each a number, math text or a reference, as a list
-    /// (`numbers`, `number1`, ...) as long as its operands: numbers, or,
-    /// over math (an operand that can be an expression, or
-    /// `forceSymbolic`), the expressions `x`, `x + y`, ..., unless
-    /// `forceNumeric`. A request cannot change an entry, as in the current
-    /// core.
-    tags: ["cumulativeSum"],
-    variant: Scan::Sum,
+    /// A running reduction of its operands as a list, each tag with its own
+    /// scan.
+    tags {
+        /// `<cumulativeSum>30 45 12</cumulativeSum>`: the running sums of its
+        /// operands, each a number, math text or a reference, as a list
+        /// (`numbers`, `number1`, ...) as long as its operands: numbers, or,
+        /// over math (an operand that can be an expression, or
+        /// `forceSymbolic`), the expressions `x`, `x + y`, ..., unless
+        /// `forceNumeric`. A request cannot change an entry, as in the current
+        /// core.
+        "cumulativeSum" => Scan::Sum,
+        /// `<cumulativeProduct>`: the running products of its operands.
+        "cumulativeProduct" => Scan::Product,
+        /// `<cumulativeMin>`: the running minima of its operands.
+        "cumulativeMin" => Scan::Min,
+        /// `<cumulativeMax>`: the running maxima of its operands.
+        "cumulativeMax" => Scan::Max,
+        /// `<differences>`: each operand less the one before it, one fewer than
+        /// its operands.
+        "differences" => Scan::Differences => .with_entries_less(1),
+    }
     flags: [copyable],
     default_prop: numbers,
     props {
         numComponents: list_len { rendered },
+        // Shown neither drawn nor in its parent's text; planned as a
+        // display setting is (ADR 0071).
+        hide: display,
     }
     list {
         names: [numbers, values],
@@ -48,29 +62,15 @@ component! {
     planner: Plan(plan),
 }
 
-/// `<cumulativeProduct>`: the running products of its operands.
-pub(crate) const CUMULATIVE_PRODUCT: ComponentDef =
-    DEFINITION.variant(&["cumulativeProduct"], &Scan::Product);
-/// `<cumulativeMin>`: the running minima of its operands.
-pub(crate) const CUMULATIVE_MIN: ComponentDef = DEFINITION.variant(&["cumulativeMin"], &Scan::Min);
-/// `<cumulativeMax>`: the running maxima of its operands.
-pub(crate) const CUMULATIVE_MAX: ComponentDef = DEFINITION.variant(&["cumulativeMax"], &Scan::Max);
-/// `<differences>`: each operand less the one before it, one fewer than
-/// its operands.
-pub(crate) const DIFFERENCES: ComponentDef = DEFINITION
-    .variant(&["differences"], &Scan::Differences)
-    .with_entries_less(1);
-
 /// Its entries, each the expression over its prefix when the element is
 /// symbolic, else the number ([`Flow::HeldOf`], picked by the type pass,
-/// ADR 0043): the numbers are the outputs of one instruction, the type's
-/// variant's scan, over a hidden port per operand ([`operands`]); the
+/// ADR 0043): the numbers are the outputs of one instruction, its
+/// tag's scan, over a hidden port per operand ([`operands`]); the
 /// expressions are operator expressions over every operand, so the type
 /// pass types them alike, each spelled over its prefix ([`spelled`]).
 /// With no operand (or, for `<differences>`, one) it has no entries.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let scan = *ty.variant::<Scan>();
     let attrs = Attrs::of(ctx.record());
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
     let op = VecOp::Scan {
@@ -99,7 +99,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None => Wire::own(numbers[k]),
                 Some(exprs) => {
                     let id = ctx.operator_expr(exprs, |texts| spelled(scan, texts, k));
-                    let expr = wiring.hidden_wire(kind.expr(Some(id), Post::None));
+                    let post = over_math::numbers_post(ctx, kind, exprs, Post::None);
+                    let expr = wiring.hidden_wire(kind.expr(Some(id), post));
                     Source::held_of(expr, numbers[k]).into()
                 }
             })

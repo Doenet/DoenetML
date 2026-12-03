@@ -1,14 +1,14 @@
-numToSelect options, none twice: cells 6 · essential 0 · constant 6 · instrs 0 · components 6
-with replacement, an option may be drawn again: cells 9 · essential 1 · constant 4 · instrs 4 · components 6
-numToSelect may read a number: cells 6 · essential 0 · constant 6 · instrs 0 · components 7
-more picks than options is refused: cells 4 · essential 0 · constant 4 · instrs 0 · components 3
-options all of weight 0 are refused: cells 2 · essential 0 · constant 2 · instrs 0 · components 2
-a numToSelect a student can change is refused: cells 3 · essential 1 · constant 2 · instrs 0 · components 3
-a numToSelect that differs between iterations is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 8
-a place inside a pick is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 5
-a name through it needs one pick: cells 6 · essential 0 · constant 6 · instrs 0 · components 5
-with one pick, a name through it is the pick's: cells 7 · essential 0 · constant 6 · instrs 1 · components 4
-pieces written in it are options of math: cells 7 · essential 0 · constant 6 · instrs 1 · components 4
-pieces are options of its type: cells 7 · essential 0 · constant 7 · instrs 0 · components 13
-pieces of no type load: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
-hide hides its picks: cells 5 · essential 0 · constant 5 · instrs 0 · components 5
+numToSelect options, none twice: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
+with replacement, an option may be drawn again: cells 12 · essential 2 · constant 6 · instrs 4 · components 6
+numToSelect may read a number: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
+more picks than options is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+options all of weight 0 are refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a numToSelect a student can change is refused: cells 7 · essential 1 · constant 6 · instrs 0 · components 3
+a numToSelect that differs between iterations is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 8
+a place inside a pick is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
+a name through it needs one pick: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
+with one pick, a name through it is the pick's: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
+pieces written in it are options of math: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
+pieces are options of its type: cells 9 · essential 0 · constant 9 · instrs 0 · components 13
+pieces of no type load: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
+hide hides its picks: cells 7 · essential 0 · constant 7 · instrs 0 · components 5

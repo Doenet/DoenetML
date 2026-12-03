@@ -1264,7 +1264,13 @@ impl<'c> Stamp<'c> {
                 }
                 Flow::MathHandle(id, post) => {
                     if self.port_type(t, e, pi) == PortType::Math {
-                        self.sym_source(*id, *post, t)
+                        // Math text with nothing to read is the author's
+                        // value, state when a student can write it (ADR
+                        // 0018), as `<math>5</math>` is.
+                        match self.sym_source(*id, *post, t) {
+                            Def::Const(None) => Def::Given(None),
+                            def => def,
+                        }
                     } else if let Some(vp) = self.lowered_value(t, e, pi, *id) {
                         // A numeric math is not a math cell (ADR 0005),
                         // but shows its expression while its value is
@@ -1298,7 +1304,12 @@ impl<'c> Stamp<'c> {
                 // A tuple's entry: as the build places it.
                 Flow::MathEntry(id) => {
                     if self.port_type(t, e, pi) == PortType::Math {
-                        self.sym_source(*id, Post::None, t)
+                        // An entry of math text alone is the author's
+                        // value too, as a math's is (ADR 0018).
+                        match self.sym_source(*id, Post::None, t) {
+                            Def::Const(None) => Def::Given(None),
+                            def => def,
+                        }
                     } else {
                         let id = self.instantiate(*id, t);
                         if self.x.is_numeric(id) {

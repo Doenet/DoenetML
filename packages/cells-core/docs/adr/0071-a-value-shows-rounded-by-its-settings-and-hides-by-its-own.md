@@ -112,3 +112,8 @@ against the missing value; `<text hide>` likewise.
   keeps no record of its source; an authored `<math>` in a
   `<mathList>` is no row (its type is not the row's), so its own
   settings are not read.
+- *Sweep 6, 2026-12-03:* a `<repeat>`'s `hide` may be one reference a
+  tick changes (`hide="$h"`), as well as a literal, and a
+  `<repeatForSequence>` declares `hide` as a display setting: hidden,
+  either shows nothing of what it holds. Any other `hide` is still not
+  read (ADR 0021).

@@ -17,11 +17,12 @@ mod vector;
 pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
-    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, SymEntry, SymIdx, SymKind, TapeIdx, VecIdx,
-    in_domain, substitute_post,
+    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx,
+    SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
+pub(crate) use scalar::round_to_decimals;
 pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
 pub use texts::Texts;
 pub use vector::Statistic;
@@ -569,7 +570,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::InstantiateBlank { .. } if !is_missing(v(0)) => out[0] = f64::NAN,
         SymKind::Instantiate { template, post } | SymKind::InstantiateBlank { template, post } => {
             let h = engine.instantiate(template, cells);
-            out[0] = post.apply(engine, h).to_value();
+            let h = match post {
+                // Over numbers, the number (ADR 0095).
+                Post::NumberOverNumbers { .. } => engine
+                    .number_of_numbers(template, h, cells)
+                    .unwrap_or_else(|| post.apply(engine, h)),
+                _ => post.apply(engine, h),
+            };
+            out[0] = h.to_value();
         }
         // A missing or blank expression evaluates to the missing value: a
         // number cannot hold a blank (D40, ADR 0046).
@@ -613,6 +621,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
+        SymKind::ListAtMost { max } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.list_at_most(h, max as usize).to_value(),
+                None => v(0),
+            }
+        }
         SymKind::ListCount => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.list_count(h) as f64,
@@ -683,9 +697,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let entries: Vec<f64> = inputs[2..].iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.grid(size(v(0)), size(v(1)), &entries).to_value();
         }
-        SymKind::MatrixSize { cols } => {
+        SymKind::MatrixSize { cols, .. } => {
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = f64::from(if cols { c } else { r });
+        }
+        // The blank (a NaN math cell) has blank parts.
+        SymKind::FractionPart { den } => {
+            out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
         }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
         SymKind::Join { .. }
@@ -695,6 +713,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TallyDistinct { .. }
         | SymKind::TextEquals { .. }
         | SymKind::TextNumber
+        | SymKind::TextAsNumber
+        | SymKind::TextAsMath
         | SymKind::Letters
         | SymKind::LetterNumber => {
             unreachable!("text runs in step_sym")
@@ -754,7 +774,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
         }
-        SymKind::Tuple { kinds, .. } => {
+        SymKind::Tuple { kinds, .. } | SymKind::ListOf { kinds, .. } => {
+            let list = matches!(kind, SymKind::ListOf { .. });
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
@@ -769,7 +790,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
-            out[0] = engine.tuple(&hs).to_value();
+            out[0] = if list {
+                engine.list(&hs)
+            } else {
+                engine.tuple(&hs)
+            }
+            .to_value();
         }
         SymKind::DerivativeBy => {
             out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
@@ -925,6 +951,22 @@ fn run_text(
                     t.intern(&texts::letters(n as u64, lowercase))
                 }
                 _ => MISSING,
+            };
+        }
+        SymKind::TextAsNumber => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine.number_of_text(text)
+            };
+        }
+        SymKind::TextAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine.math_of_text(text).to_value()
             };
         }
         SymKind::LetterNumber => {
@@ -1096,6 +1138,11 @@ pub mod bezier_controls {
     pub const PREVIOUS: f64 = 2.0;
     /// The one toward the next point given.
     pub const NEXT: f64 = 3.0;
+    /// One given, toward the previous point, the other its opposite
+    /// (ADR 0091; [`VecOp::BezierControl`](crate::program::VecOp::BezierControl)'s
+    /// alone, which [`SymKind::SampleBezier`](crate::program::SymKind::SampleBezier)
+    /// reads as both given).
+    pub const SYMMETRIC: f64 = 4.0;
 }
 
 /// The control vector toward the previous point of a spline through `p1`,

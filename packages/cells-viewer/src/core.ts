@@ -232,6 +232,13 @@ export class CellStore {
         return this.core.parse_math(text);
     }
 
+    /** Parse what a student typed into math input `input`: a list where
+     * it is a `<mathInput list>` (D81), else one value. Throws on text
+     * that does not parse. */
+    parseMathFor(input: number, text: string): number {
+        return this.core.parse_math_for(input, text);
+    }
+
     /** Cell-addressed write. Listeners fire before this returns. */
     request(pairs: [number, number][]): void {
         this._send(pairs, false);

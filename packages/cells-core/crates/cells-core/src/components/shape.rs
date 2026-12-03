@@ -67,9 +67,43 @@ impl ListShape {
         self.width() == 2
     }
 
-    /// The list's named sequences ([`super::ListProp::sequences`]).
+    /// The list's named sequences of one cell an entry
+    /// ([`super::ListProp::sequences`]).
     pub fn sequences(self) -> &'static [&'static str] {
         self.ty.list().map_or(&[], |l| l.sequences)
+    }
+
+    /// The list's named sequences of points, two cells an entry
+    /// ([`super::ListProp::point_sequences`]).
+    pub fn point_sequences(self) -> &'static [&'static str] {
+        self.ty.list().map_or(&[], |l| l.point_sequences)
+    }
+
+    /// How many named sequences the list has, of either width.
+    pub fn n_sequences(self) -> usize {
+        self.sequences().len() + self.point_sequences().len()
+    }
+
+    /// The name of named sequence `i` ([`PropAt::Sequence`]'s position).
+    ///
+    /// [`PropAt::Sequence`]: super::PropAt::Sequence
+    pub fn sequence_name(self, i: usize) -> Option<&'static str> {
+        let one = self.sequences();
+        match one.get(i) {
+            Some(&name) => Some(name),
+            None => self.point_sequences().get(i - one.len()).copied(),
+        }
+    }
+
+    /// The position of the named sequence `name`, of either width.
+    pub fn sequence_position(self, name: &str) -> Option<usize> {
+        (0..self.n_sequences()).find(|&i| self.sequence_name(i) == Some(name))
+    }
+
+    /// How many cells an entry of named sequence `i` is: two for a
+    /// sequence of points, else one.
+    pub fn sequence_width(self, i: usize) -> usize {
+        if i < self.sequences().len() { 1 } else { 2 }
     }
 
     /// Whether the list is capped, and so has a hide sequence
@@ -78,10 +112,11 @@ impl ListShape {
         self.ty.list().is_some_and(|l| l.live.is_some())
     }
 
-    /// How many cells an entry has beyond its own: one per named sequence,
-    /// and one of the hide sequence for a capped list.
+    /// How many cells an entry has beyond its own: one per named sequence
+    /// of values, two per one of points, and one of the hide sequence for
+    /// a capped list.
     fn beside(self) -> usize {
-        self.sequences().len() + usize::from(self.capped())
+        self.sequences().len() + 2 * self.point_sequences().len() + usize::from(self.capped())
     }
 
     /// How many entries the list of an element with `n_props` props holds:
@@ -109,15 +144,21 @@ impl ListShape {
     }
 
     /// The positions of named sequence `i` (its position among the
-    /// list's [`sequences`](Self::sequences)) of an element with
-    /// `n_props` props; none for a sequence the list does not name.
+    /// list's [`sequences`](Self::sequences), then its
+    /// [`point_sequences`](Self::point_sequences)) of an element with
+    /// `n_props` props, [`sequence_width`](Self::sequence_width) cells an
+    /// entry (a point's x then y); none for a sequence the list does not
+    /// name.
     pub fn sequence_slots(self, n_props: usize, i: usize) -> std::ops::Range<usize> {
-        if i >= self.sequences().len() {
+        if i >= self.n_sequences() {
             return 0..0;
         }
         let n = self.list_len(n_props);
-        let start = self.ty.prop_defs().len() + (self.width() + i) * n;
-        start..start + n
+        let one = self.sequences().len();
+        // The cells an entry has before this sequence's.
+        let before = self.width() + i.min(one) + 2 * i.saturating_sub(one);
+        let start = self.ty.prop_defs().len() + before * n;
+        start..start + self.sequence_width(i) * n
     }
 
     /// The positions of the hide sequence of an element with `n_props`
@@ -128,7 +169,8 @@ impl ListShape {
             return 0..0;
         }
         let n = self.list_len(n_props);
-        let start = self.ty.prop_defs().len() + (self.width() + self.sequences().len()) * n;
+        let before = self.width() + self.sequences().len() + 2 * self.point_sequences().len();
+        let start = self.ty.prop_defs().len() + before * n;
         start..start + n
     }
 
@@ -153,10 +195,15 @@ impl ListShape {
             return Some(ty.prop_defs()[pi].name.into());
         }
         let coords = ty.given_coords().filter(|_| pi < n_props)?;
-        for (i, name) in self.sequences().iter().enumerate() {
+        for i in 0..self.n_sequences() {
             let slots = self.sequence_slots(n_props, i);
             if slots.contains(&pi) {
-                return Some(format!("{name}{}", pi - slots.start + 1).into());
+                let name = self.sequence_name(i).unwrap_or("");
+                let at = pi - slots.start;
+                return Some(match self.sequence_width(i) {
+                    1 => format!("{name}{}", at + 1).into(),
+                    w => format!("{name}{}_{}", at / w + 1, at % w + 1).into(),
+                });
             }
         }
         if self.hide_slots(n_props).contains(&pi) {

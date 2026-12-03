@@ -6,7 +6,7 @@ mod common;
 
 use cells_core::testing::test_utils::{load, load_error};
 use cells_core::{Document, Request};
-use common::set;
+use common::{set, v};
 
 fn text(doc: &Document, name: &str) -> String {
     doc.text_value(doc.cell(name, "value").unwrap())
@@ -52,17 +52,17 @@ fn a_bound_input_is_the_cell_it_names() {
 }
 
 #[test]
-fn text_inside_math_is_refused() {
-    for src in [
-        r#"<textInput name="ti"/><math>$ti</math>"#,
-        r#"<text name="t">3</text><number>$t + 1</number>"#,
-    ] {
-        let (code, what) = load_error(src);
-        assert!(
-            code == "cells-unsupported" && what.contains("text value"),
-            "{src}: {code} {what}"
-        );
-    }
+fn text_inside_math_is_what_it_writes() {
+    let mut doc = load(
+        r#"<textInput name="ti" prefill="x"/><p name="m"><math>$ti + 1</math></p>
+           <text name="t">3</text><number name="n">$t + 1</number>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    assert_eq!(doc.rendered_text(m), "x + 1");
+    type_text(&mut doc, "ti", "y^2");
+    assert_eq!(doc.rendered_text(m), "y² + 1");
+    assert_eq!(v(&doc, "n", "value"), 4.0);
 }
 
 #[test]
@@ -146,17 +146,14 @@ fn text_never_compares_as_a_number() {
     }
 }
 
-// Math reads numbers: a string id named inside math is refused.
+// Numeric math reads a text as the number it writes, never its string
+// id: none for `hi`.
 #[test]
-fn math_does_not_read_text() {
+fn math_reads_a_text_as_the_number_it_writes() {
     let doc = load(r#"<text name="t">hi</text><number name="o">-$t</number>"#).unwrap();
-    let errors: Vec<&str> = doc
-        .diagnostics()
-        .iter()
-        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
-        .map(|d| d.message.as_str())
-        .collect();
-    assert_eq!(errors, ["unsupported: a text value ($t) inside math"]);
+    assert!(cells_core::program::is_missing(v(&doc, "o", "value")));
+    let doc = load(r#"<text name="t">2</text><number name="o">-$t</number>"#).unwrap();
+    assert_eq!(v(&doc, "o", "value"), -2.0);
 }
 
 // A choice's interface name holds what its branches hold: the value of a

@@ -7,18 +7,18 @@ spec! {
     bin_counts;
 
     case "left-closed bins, the last closed at its upper cut point" {
-        doenet r#"<numberList name="edges">0 1 2</numberList>
-                  <numberList name="v">0 0.5 1 1.5 2</numberList>
+        doenet r#"<list type="number" name="edges">0 1 2</list>
+                  <list type="number" name="v">0 0.5 1 1.5 2</list>
                   <binCounts name="b" bins="$edges">$v</binCounts>"#;
         expect { "b.numbers" = [2, 3], "b.numComponents" = 2, "b.number2" = 3 }
     }
 
     case "the result is an ordinary list" {
-        doenet r#"<numberList name="edges">0 1 2 3</numberList>
-                  <numberList name="v">0.5 0.5 1.5 2.5 2.5 2.5</numberList>
+        doenet r#"<list type="number" name="edges">0 1 2 3</list>
+                  <list type="number" name="v">0.5 0.5 1.5 2.5 2.5 2.5</list>
                   <binCounts name="b" bins="$edges">$v</binCounts>
                   <sum name="sum">$b</sum>
-                  <numberList name="all">$b</numberList>"#;
+                  <list type="number" name="all">$b</list>"#;
         expect { "sum.value" = 6, "all.numbers" = [2, 1, 3] }
     }
 
@@ -68,7 +68,7 @@ spec! {
     }
 
     case "fewer than two cut points gives no counts" {
-        doenet r#"<numberList name="edges">5</numberList>
+        doenet r#"<list type="number" name="edges">5</list>
                   <binCounts name="b" bins="$edges">1 2</binCounts>"#;
         expect { "b.numComponents" = 0 }
         diagnostics["doenet-w0139"]
@@ -82,7 +82,7 @@ spec! {
     }
 
     case "texts are no numbers to count: every count is 0" {
-        doenet r#"<textList name="w">apple fig</textList>
+        doenet r#"<list type="text" name="w">apple fig</list>
                   <binCounts name="b" bins="0 1 2">$w</binCounts>"#;
         expect { "b.numbers" = [0, 0] }
         diagnostics["doenet-w0140"]

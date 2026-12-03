@@ -10,6 +10,14 @@ type AnswerData = {
         /** The credit the last submission earned, from 0 to 1. */
         creditAchieved: number;
         numSubmissions: number;
+        /** Whether what it was last submitted with is still what it
+         * holds (ADR 0097). */
+        justSubmitted?: boolean;
+        numAttemptsLeft?: number | null;
+        disabled?: boolean;
+        /** Under a container's section-wide check work (ADR 0097): that
+         * container's button submits it, so it shows none. */
+        delegateCheckWork?: boolean;
     };
 };
 
@@ -24,7 +32,14 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = node.data.id;
-    const { creditAchieved, numSubmissions } = node.data.props;
+    const {
+        creditAchieved,
+        numSubmissions,
+        justSubmitted,
+        numAttemptsLeft,
+        disabled,
+        delegateCheckWork,
+    } = node.data.props;
     const credit = Number.isNaN(creditAchieved) ? 0 : creditAchieved;
 
     const dispatch = useAppDispatch();
@@ -39,7 +54,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         dispatch(coreActions.dispatchAction(action));
     }, [dispatch, id]);
 
-    if (onServer) {
+    if (onServer || delegateCheckWork) {
         return (
             <span className="answer-input" id={htmlId}>
                 {children}
@@ -54,10 +69,16 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
                 type="button"
                 className="answer-submit"
                 onClick={submitAnswer}
+                disabled={
+                    disabled ||
+                    // None left; infinitely many arrive as null.
+                    (typeof numAttemptsLeft === "number" &&
+                        numAttemptsLeft <= 0)
+                }
             >
                 Submit
             </button>
-            {numSubmissions > 0 ? (
+            {numSubmissions > 0 && justSubmitted !== false ? (
                 <span
                     className={
                         credit >= 1

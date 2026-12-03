@@ -283,7 +283,7 @@ by define's alias-loop step. It is not read by emit or by anything after.
   check it was made for.
 - A contributor's rule gains a line: a diagnostic in emit is misplaced,
   and a view read in emit is a bug.
-- ARCHITECTURE.md's pipeline gains a stage and its table a row; CONTEXT.md
+- ARCHITECTURE.md's pipeline gains a stage and its table a row; GLOSSARY.md
   gains *define* beside "expand, resolve, emit, schedule"; the doc of
   `build::abstract_build` loses "emitted so emit's rules run" (it no
   longer runs emit, and needs no reason to); ADR 0012's statement of that
@@ -400,7 +400,7 @@ and tick, in instructions, as ADR 0015's steps were.
    against the commit before: load of the mixed shape at 10,000 3.1%
    fewer, the program the check made and dropped; load of sir 0.2%
    fewer, at the edge of what repeated runs of one binary differ by.
-5. **Documents**: ARCHITECTURE.md, CONTEXT.md, the doc of
+5. **Documents**: ARCHITECTURE.md, GLOSSARY.md, the doc of
    `build::abstract_build`, and the amendments to ADR 0012 and ADR 0015.
    This ADR's status becomes accepted.
 
@@ -410,7 +410,7 @@ and tick, in instructions, as ADR 0015's steps were.
    beside a shorter **Emit**, a paragraph on which stage reads the view
    and where a rule belongs, and its table of types a row for `Defined`;
    its Check item says the abstract build stops at define and makes no
-   program. CONTEXT.md's *Build* names the five stages, each in a
+   program. GLOSSARY.md's *Build* names the five stages, each in a
    clause, and *Compile stages* says the abstract build runs as far as
    define. `build::abstract_build`'s doc gives no reason for running
    define. ADR 0012's status, its prefill bullet and its paragraph on

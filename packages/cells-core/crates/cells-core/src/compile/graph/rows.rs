@@ -18,6 +18,7 @@ impl<'c> Stamp<'c> {
                     && self.c.plans.templates[t.index()]
                         .plan(e)
                         .points_from_elsewhere())
+                || self.c.plans.templates[t.index()].plan(e).keeps_children
             {
                 continue;
             }

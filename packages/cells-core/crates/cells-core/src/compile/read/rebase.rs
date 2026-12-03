@@ -91,6 +91,18 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Plan `inner`, planned from the template `path` reaches, as a plan
+    /// from the template `path` is planned from ([`Self::rebase_ref`]).
+    pub(in crate::compile) fn rebase_ref_through(
+        &self,
+        ar: &mut Arenas,
+        path: RefId,
+        inner: RefId,
+    ) -> RefId {
+        let down = self.levels_entered(ar, path);
+        self.rebase_ref(ar, path, down, inner)
+    }
+
     /// How many templates the steps of `path` enter: an index into a
     /// repeat or a select, an interface name into a branch.
     fn levels_entered(&self, ar: &Arenas, path: RefId) -> u32 {

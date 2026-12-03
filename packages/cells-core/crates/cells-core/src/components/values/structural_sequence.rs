@@ -240,13 +240,10 @@ fn letters_of(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Result<super::typed_seque
 /// The structural sequence of letters (ADR 0074): the same parameters and
 /// count as a sequence of numbers, its item a `<text>`, the letters of the
 /// number a sequence of numbers' item would hold.
-pub(crate) const LETTERS: ComponentDef =
-    DEFINITION
-        .variant(&["sequence"], &SeqKind::Letters)
-        .item(ItemDecl {
-            ty: ComponentType::Text,
-            wire: letters_item,
-        });
+pub(crate) const LETTERS: ComponentDef = DEFINITION.item(ItemDecl {
+    ty: ComponentType::Text,
+    wire: letters_item,
+});
 
 /// Entry `k` of a sequence of letters: a `<text>` holding the letters of
 /// the `k`-th number left, in the sequence's case.

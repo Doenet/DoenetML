@@ -7,11 +7,15 @@ use super::Planning;
 use crate::compile::read::enters_template;
 use crate::compile::*;
 
-/// The rewrite of what an original's planning made into its clone's:
-/// each element through the copies' maps, nearest the original first; a
-/// reference or expression that changes is a new one, made once.
-pub(super) struct Remap {
-    maps: Vec<HashMap<ElemId, ElemId>>,
+/// The rewrite of what an original's planning made into its clone's: each
+/// reference through the copies on the way, nearest the original first. A
+/// copy whose referent sits in another template reads it through a path:
+/// a reference into the copied part names the clone, and any other is
+/// read through the path. A reference or expression that changes is a new
+/// one, made once.
+pub(super) struct Remap<'a> {
+    rd: SourceReader<'a>,
+    steps: Vec<CopyMap>,
     /// The graph the original sits in, when it is outside the copied part,
     /// and the one the clone sits in: what a structural read
     /// (`Arg::Elem`) of the original's graph reads in the clone.
@@ -20,72 +24,149 @@ pub(super) struct Remap {
     exprs: HashMap<ExprId, ExprId>,
 }
 
-impl Remap {
-    pub(super) fn new(maps: Vec<HashMap<ElemId, ElemId>>) -> Self {
+impl<'a> Remap<'a> {
+    /// Through `steps`, the nearest the original first; a step's map is
+    /// applied unless `use_map` is false and the copy is linked (a linked
+    /// copy's `$ref` child names what its original names).
+    pub(super) fn new(rd: SourceReader<'a>, steps: Vec<CopyMap>, use_map: bool) -> Self {
+        let steps = steps
+            .into_iter()
+            .map(|mut m| {
+                if !use_map && !m.unlinked {
+                    m.elems.clear();
+                }
+                m
+            })
+            .collect();
         Remap {
-            maps,
+            rd,
+            steps,
             graph: None,
             refs: HashMap::new(),
             exprs: HashMap::new(),
         }
     }
 
-    /// Element `x`, through the copies' maps.
-    pub(super) fn elem(&self, x: ElemId) -> ElemId {
-        self.maps
-            .iter()
-            .fold(x, |x, m| m.get(&x).copied().unwrap_or(x))
-    }
-
-    /// Element `x` as a structural read names it: through the maps, and
-    /// the original's graph as the clone's.
-    fn structural(&self, x: ElemId) -> ElemId {
-        let y = self.elem(x);
-        match self.graph {
-            Some((from, to)) if y == from => to,
-            _ => y,
+    /// Element `x` of the original's template, in the clone's: `None` for
+    /// one only a reference reaches from there.
+    pub(super) fn elem(&mut self, ar: &mut Arenas, x: ElemId) -> Option<ElemId> {
+        let p = self.elem_ref(ar, x);
+        let plan = &ar.refs[p.index()];
+        match plan.steps[..] {
+            [Step::Elem(y)] if plan.hops == 0 && plan.prop.is_none() && plan.entries.is_empty() => {
+                Some(y)
+            }
+            _ => None,
         }
     }
 
-    /// Reference `p`, its referent the clone where it names one in the
-    /// copied part.
+    /// A reference, from the clone's template, to element `x` of the
+    /// original's.
+    pub(super) fn elem_ref_pub(&mut self, ar: &mut Arenas, x: ElemId) -> RefId {
+        self.elem_ref(ar, x)
+    }
+
+    /// [`Self::elem_ref_pub`].
+    fn elem_ref(&mut self, ar: &mut Arenas, x: ElemId) -> RefId {
+        let p = ar.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(x)],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(an element of the original)".into()),
+            node: NodeId::NONE,
+        });
+        self.reference(ar, p)
+    }
+
+    /// Whether `x`, an element of the original's template, is in the part
+    /// the nearest copy copied.
+    pub(super) fn copied(&self, x: ElemId) -> bool {
+        self.steps.first().is_some_and(|m| m.elems.contains_key(&x))
+    }
+
+    /// Reference `p`, from the original's template, as read from the
+    /// clone's.
     pub(super) fn reference(&mut self, ar: &mut Arenas, p: RefId) -> RefId {
         if let Some(&q) = self.refs.get(&p) {
             return q;
         }
-        let mut plan = ar.refs[p.index()].clone();
-        let mut changed = false;
-        let mut here = plan.hops == 0;
-        for step in &mut plan.steps {
-            match step {
-                Step::Elem(x) if here => {
-                    let y = self.elem(*x);
-                    changed |= y != *x;
-                    *x = y;
-                }
-                Step::Iter(ip) | Step::Item(_, ip) => {
-                    changed |= self.index(ar, ip);
-                }
-                _ => {}
-            }
-            if enters_template(step) {
-                here = false;
-            }
+        let mut q = p;
+        for k in 0..self.steps.len() {
+            q = self.step(ar, k, q);
         }
-        for entry in &mut plan.entries {
-            changed |= self.index(ar, &mut entry.index);
-        }
-        let q = if changed { ar.push_ref(plan) } else { p };
         self.refs.insert(p, q);
         q
     }
 
-    /// An index's cells rewritten; whether one changed.
-    fn index(&mut self, ar: &mut Arenas, ip: &mut IndexPlan) -> bool {
+    /// Reference `p` through copy `k` of the steps.
+    fn step(&mut self, ar: &mut Arenas, k: usize, p: RefId) -> RefId {
+        let mut plan = ar.refs[p.index()].clone();
+        if let Some(path) = self.steps[k].path {
+            // Into the copied part: the clone, here; else through the path.
+            let mut last = None;
+            if plan.hops == 0 {
+                for (i, s) in plan.steps.iter().enumerate() {
+                    if let Step::Elem(x) = s
+                        && self.steps[k].elems.contains_key(x)
+                    {
+                        last = Some(i);
+                    }
+                    if enters_template(s) {
+                        break;
+                    }
+                }
+            }
+            let Some(i) = last else {
+                return self.rd.rebase_ref_through(ar, path, p);
+            };
+            let Step::Elem(x) = plan.steps[i] else {
+                unreachable!("an element step")
+            };
+            let mut steps = vec![Step::Elem(self.steps[k].elems[&x])];
+            steps.extend(plan.steps.drain(i + 1..));
+            plan.steps = steps;
+            for st in &mut plan.steps {
+                if let Step::Iter(ip) | Step::Item(_, ip) = st {
+                    self.index(ar, k, ip);
+                }
+            }
+            for entry in &mut plan.entries {
+                self.index(ar, k, &mut entry.index);
+            }
+            return ar.push_ref(plan);
+        }
+        let mut changed = false;
+        let mut here = plan.hops == 0;
+        for st in &mut plan.steps {
+            match st {
+                Step::Elem(x) if here => {
+                    if let Some(&y) = self.steps[k].elems.get(x) {
+                        changed = true;
+                        *x = y;
+                    }
+                }
+                Step::Iter(ip) | Step::Item(_, ip) => {
+                    changed |= self.index(ar, k, ip);
+                }
+                _ => {}
+            }
+            if enters_template(st) {
+                here = false;
+            }
+        }
+        for entry in &mut plan.entries {
+            changed |= self.index(ar, k, &mut entry.index);
+        }
+        if changed { ar.push_ref(plan) } else { p }
+    }
+
+    /// An index's cells rewritten through copy `k`; whether one changed.
+    fn index(&mut self, ar: &mut Arenas, k: usize, ip: &mut IndexPlan) -> bool {
         let mut changed = false;
         for term in &mut ip.terms {
             if let IndexTerm::Cell(q) = term {
-                let r = self.reference(ar, *q);
+                let r = self.step(ar, k, *q);
                 changed |= r != *q;
                 *q = r;
             }
@@ -158,10 +239,26 @@ impl Remap {
         (new != args).then_some(new)
     }
 
+    /// An argument: a port of an element of the original's template is
+    /// one of the clone's where it is copied (or is the original's graph),
+    /// else read through a reference.
     fn arg(&mut self, ar: &mut Arenas, a: &mut Arg) {
-        match a {
-            Arg::Ref(p, _) => *p = self.reference(ar, *p),
-            Arg::Elem(x, _) => *x = self.structural(*x),
+        match *a {
+            Arg::Ref(p, sel) => *a = Arg::Ref(self.reference(ar, p), sel),
+            Arg::Elem(x, port) => {
+                if let Some((from, to)) = self.graph
+                    && x == from
+                {
+                    *a = Arg::Elem(to, port);
+                    return;
+                }
+                let p = self.elem_ref(ar, x);
+                let plan = &ar.refs[p.index()];
+                *a = match plan.steps[..] {
+                    [Step::Elem(y)] if plan.hops == 0 => Arg::Elem(y, port),
+                    _ => Arg::Ref(p, Sel::Port(port.index() as u8)),
+                };
+            }
             Arg::Own(_) | Arg::Const(_) => {}
         }
     }
@@ -216,9 +313,10 @@ impl Remap {
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
         }
-        for (_, x) in &mut plan.entry_elems {
-            *x = self.elem(*x);
-        }
+        plan.entry_elems = std::mem::take(&mut plan.entry_elems)
+            .into_iter()
+            .filter_map(|(k, x)| self.elem(ar, x).map(|y| (k, y)))
+            .collect();
         for by in &mut plan.hold.0 {
             if let HoldFlag::Ref(p) = &mut by.flag {
                 *p = self.reference(ar, *p);
@@ -232,21 +330,30 @@ impl Planning<'_> {
     /// Clone `to` of a copy with state, its plan `plan`: each given value
     /// takes the value of its source's port when built, and each draw is
     /// its source's (ADR 0056, decision 3). Its source is what it was
-    /// cloned from, through the clones of extends, which are planned as
-    /// their originals are not: its ports are the clone's, one for one.
+    /// cloned from, through the clones of extends of its template, which
+    /// are planned as their originals are not: its ports are the clone's,
+    /// one for one. One in another template is read through the path that
+    /// names it.
     fn seed_from_source(&self, t: TemplateId, to: ElemId, plan: &mut ElemPlan) {
-        let Some(&(mut from, _)) = self.clones.of.get(&(t, to)) else {
+        let Some(&((mut ft, mut from), _)) = self.clones.of.get(&(t, to)) else {
             return;
         };
-        loop {
+        while ft == t {
             let row = self.rd.own_row(t, from);
             match self.clones.of.get(&(t, from)) {
-                Some(&(next, _)) if row.cloned && !row.copy.unlinked() => from = next,
+                Some(&((nt, next), _)) if nt == t && row.cloned && !row.copy.unlinked() => {
+                    (ft, from) = (nt, next)
+                }
                 _ => break,
             }
         }
+        let path = self.rd.own_row(t, to).extend;
         for (k, source) in plan.props.iter_mut().enumerate() {
-            let arg = Arg::Elem(from, Port::table(k));
+            let arg = match path {
+                _ if ft == t => Arg::Elem(from, Port::table(k)),
+                Some(p) => Arg::Ref(p, Sel::Port(k as u8)),
+                None => continue,
+            };
             if super::attrs::is_seeded_leaf(source) {
                 *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
             } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
@@ -255,27 +362,29 @@ impl Planning<'_> {
         }
     }
 
-    /// Plan clone `ne` of a copy, whose original, followed to the element
-    /// written in the source, is `w`: plan `w` as it is planned where it
-    /// sits, and give the clone that plan, rewritten through the copies'
-    /// maps ([`Remap`]). What `w`'s planning gives the elements it owns
-    /// (an answer's) goes to their clones. Nothing of `w`'s own plan
-    /// changes: it is planned again, or was, on its own.
+    /// Plan clone `ne` of a copy, in template `t`, whose original, followed
+    /// to the element written in the source, is `w` of template `wt`: plan
+    /// `w` as it is planned where it sits, and give the clone that plan,
+    /// rewritten through the copies on the way ([`Remap`]). What `w`'s
+    /// planning gives the elements it owns (an answer's) goes to their
+    /// clones. Nothing of `w`'s own plan changes: it is planned again, or
+    /// was, on its own.
     pub(super) fn plan_unlinked_clone(
         &mut self,
         t: TemplateId,
         ne: ElemId,
-        w: ElemId,
-        maps: Vec<HashMap<ElemId, ElemId>>,
+        (wt, w): (TemplateId, ElemId),
+        maps: Vec<CopyMap>,
     ) {
         // What an owner plans, its clone's planning gives; a box is read
         // as one by the clone, which linking boxes.
-        if self.rd.own_row(t, ne).planned_as.def().flags.owned || self.tables[t.index()].is_box(w) {
+        if self.rd.own_row(t, ne).planned_as.def().flags.owned || self.tables[wt.index()].is_box(w)
+        {
             return;
         }
-        let mut remap = Remap::new(maps);
-        if let (Some(from), Some(to)) = (self.rd.in_graph(t, w), self.rd.in_graph(t, ne))
-            && remap.elem(from) == from
+        let mut remap = Remap::new(*self.rd, maps, true);
+        if let (Some(from), Some(to)) = (self.rd.in_graph(wt, w), self.rd.in_graph(t, ne))
+            && !remap.copied(from)
         {
             remap.graph = Some((from, to));
         }
@@ -283,7 +392,7 @@ impl Planning<'_> {
         let mut under = vec![w];
         let mut i = 0;
         while i < under.len() {
-            for ch in &self.rd.own_row(t, under[i]).children {
+            for ch in &self.rd.own_row(wt, under[i]).children {
                 if let Child::Elem(k) = ch {
                     under.push(*k);
                 }
@@ -292,11 +401,11 @@ impl Planning<'_> {
         }
         let saved: Vec<ElemPlan> = under
             .iter()
-            .map(|&x| std::mem::take(&mut self.tables[t.index()].plans[x.index()]))
+            .map(|&x| std::mem::take(&mut self.tables[wt.index()].plans[x.index()]))
             .collect();
         let saved_given: Vec<Option<HashMap<GivenId, Port>>> = under
             .iter()
-            .map(|&x| self.planned.given.remove(&(t, x)))
+            .map(|&x| self.planned.given.remove(&(wt, x)))
             .collect();
         let (n_shares, n_reads, n_paths, n_warnings) = (
             self.planned.shares.len(),
@@ -304,18 +413,18 @@ impl Planning<'_> {
             self.planned.paths.len(),
             self.ar.warnings.len(),
         );
-        let r = self.plan_elem_body(t, w);
+        let r = self.plan_elem_body(wt, w);
         let produced: Vec<ElemPlan> = under
             .iter()
             .zip(saved)
-            .map(|(&x, s)| std::mem::replace(&mut self.tables[t.index()].plans[x.index()], s))
+            .map(|(&x, s)| std::mem::replace(&mut self.tables[wt.index()].plans[x.index()], s))
             .collect();
         let given: Vec<Option<HashMap<GivenId, Port>>> = under
             .iter()
             .zip(saved_given)
             .map(|(&x, s)| match s {
-                Some(s) => self.planned.given.insert((t, x), s),
-                None => self.planned.given.remove(&(t, x)),
+                Some(s) => self.planned.given.insert((wt, x), s),
+                None => self.planned.given.remove(&(wt, x)),
             })
             .collect();
         let shares = self.planned.shares.split_off(n_shares);
@@ -327,9 +436,18 @@ impl Planning<'_> {
             self.box_in_place(t, ne, error);
             return;
         }
+        // Each row `w`'s planning wrote, and the clone it goes to.
+        let mut clone_of: HashMap<ElemId, ElemId> = HashMap::from([(w, ne)]);
+        for &x in &under[1..] {
+            if let Some(y) = remap.elem(&mut self.ar, x) {
+                clone_of.insert(x, y);
+            }
+        }
         for ((&x, mut plan), given) in under.iter().zip(produced).zip(given) {
-            let to = if x == w { ne } else { remap.elem(x) };
-            if (x != w && plan.props.is_empty()) || (x != w && to == x) {
+            let Some(&to) = clone_of.get(&x) else {
+                continue;
+            };
+            if x != w && (plan.props.is_empty() || (wt == t && to == x)) {
                 continue;
             }
             remap.plan(&mut self.ar, &mut plan);
@@ -348,32 +466,32 @@ impl Planning<'_> {
             }
         }
         for mut share in shares {
-            share.e = if share.e == w {
-                ne
-            } else {
-                remap.elem(share.e)
+            let Some(&e) = clone_of.get(&share.e).filter(|_| share.t == wt) else {
+                continue;
             };
             share.referent = match share.referent {
-                Referent::Here(x) => Referent::Here(remap.elem(x)),
+                Referent::Here(x) => match remap.elem(&mut self.ar, x) {
+                    Some(y) => Referent::Here(y),
+                    None => Referent::Path(remap.elem_ref_pub(&mut self.ar, x), wt, x),
+                },
                 Referent::Path(p, rt, re) => {
                     Referent::Path(remap.reference(&mut self.ar, p), rt, re)
                 }
             };
+            share.t = t;
+            share.e = e;
             self.planned.shares.push(share);
         }
         for (rt, e, p) in reads {
-            let e = if rt == t && e == w {
-                ne
-            } else if rt == t {
-                remap.elem(e)
-            } else {
-                e
-            };
             let p = remap.reference(&mut self.ar, p);
-            self.planned.reads.push((rt, e, p));
+            match clone_of.get(&e).filter(|_| rt == wt) {
+                Some(&e) => self.planned.reads.push((t, e, p)),
+                None => self.planned.reads.push((rt, e, p)),
+            }
         }
         for mut path in paths {
             path.path = remap.reference(&mut self.ar, path.path);
+            path.t = t;
             self.planned.paths.push(path);
         }
     }

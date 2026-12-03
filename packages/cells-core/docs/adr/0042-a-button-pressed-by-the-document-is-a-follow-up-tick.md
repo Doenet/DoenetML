@@ -136,3 +136,7 @@ One step, landed 2026-11-23 with the suite green:
 - Specs: `components/inputs/update_value.spec.rs` and
   `trigger_set.spec.rs` (a rise, chains, a click, the cap, a set's
   children).
+
+2026-12-02 (ADR 0097): a container's `submitAllAnswers` carries out every
+answer's submit in its own tick, one tick in all; each answer's submit is
+an action that acted, for what waits on it.
