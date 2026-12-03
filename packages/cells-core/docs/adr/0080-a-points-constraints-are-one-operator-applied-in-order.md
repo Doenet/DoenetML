@@ -91,3 +91,8 @@ in document order, each to the previous one's result, and
   three coordinates. A bare extend of a constrained point shares the
   referent's constrained value, where the current core constrains the copy
   again in its own graph.
+
+## Migration
+
+- ADR 0100: a parabola is a target too (code `PARABOLA`), its nearest
+  point as the current core's.

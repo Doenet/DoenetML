@@ -2794,6 +2794,15 @@ const ANY_STATE: Record<string, Reader> = {
     // written) is not set.
     fixed: (g) => g("fixed") === 1,
     fixLocation: (g) => g("fixLocation") === 1,
+    // Whether its label, as its type reads it, holds math, which the
+    // current core's label writes between `\(` and `\)`.
+    labelHasLatex: (g, x) => {
+        const type = x.cells.table.componentType(x.idx);
+        const read = STATE[type]?.label;
+        if (!read) throw new CellsCoreGap(`state variable \`${type}.label\``);
+        const label = read(g, x);
+        return typeof label === "string" && label.includes("\\(");
+    },
 };
 
 /** The component fields the harness answers for every type: what a
