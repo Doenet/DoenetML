@@ -21,6 +21,10 @@ DoenetML, written as numbers or referencing numbers that are, and an info, which
 the values are in order, when either can change, as one that comes from an input does. Equal
 neighbors are in order; that run is what `side` is about.
 
+Ascending is the order [`<sort>{:dn}`](sort) puts the values in: maths with a numerical value
+by it, and those without one, such as `x` or `i`, after them, by their text. So `1 9 x` is in
+order and `1 x 9` is not.
+
 Write `allowUnsorted` on the operator and it reports where each target belongs among the values in
 ascending order, whatever order they are written in — so a list that is not sorted can be
 searched directly. The values themselves are left as they are.

@@ -295,6 +295,30 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
+    it("<tally>: a category written as text counts the math it reads as", async () => {
+        // The math `x+1` shows as `x + 1`, so comparing the category's own
+        // text would match nothing. With `type="text"` written, the category
+        // is only the text it was written as.
+        await expectTexts(
+            `
+<p name="p1"><tally categories="x+1 2x">x+1 2x 2x</tally></p>
+<p name="p2"><tally categories="apple fig">apple fig apple</tally></p>
+<p name="p3"><tally categories="(1,2)">(1,2) (3,4) (1,2)</tally></p>
+<p name="p4"><tally categories="x+1"><math>x+1</math></tally></p>
+<p name="p5"><tally type="text" categories="x+1"><math>x+1</math></tally></p>
+<p name="p6"><tally categories="x+1"><text>x+1</text></tally></p>
+`,
+            {
+                p1: "1, 2",
+                p2: "2, 1",
+                p3: "2",
+                p4: "1",
+                p5: "0",
+                p6: "1",
+            },
+        );
+    });
+
     it("equal values keep the order they were written in", async () => {
         await expectTexts(
             `

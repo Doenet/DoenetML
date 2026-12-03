@@ -4,6 +4,7 @@ import {
     comparableValueFromRaw,
     compareExtractedValues,
     compareForOrdering,
+    delimitersBalanced,
     isRealNumber,
     valuesAreEqual,
     returnBreakStringsIntoTypeSugarInstruction,
@@ -11,6 +12,7 @@ import {
 import { returnListTypeAttribute } from "../utils/listIndexOperators";
 import { returnBreakStringsIntoMathsBySpacesSugarInstruction } from "../utils/mathOperatorChildren";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { textToAst } from "../utils/math";
 import { countValuesInBins, cutPointsAscend } from "../utils/binning";
 
 /**
@@ -82,12 +84,18 @@ function categoriesAreEqual(category, other, numeric, typeWritten) {
 /**
  * Whether `value` is counted in `category`. A category written as text that
  * names a number (`comparableCategory`) is that number for a value with a
- * numerical value, and its text for a value without one, so
- * `categories="x 1"` counts the maths `x` and `1`, and the texts `x` and `1`
+ * numerical value, the math it reads as for a math without one, and its text
+ * for a text, so `categories="x 1"` counts the maths `x` and `1`,
+ * `categories="x+1"` the math `x+1` (shown `x + 1`), and the texts `x` and `1`
  * of a `<tally type="text">`. Otherwise as `valuesAreEqual`, pair by pair.
  */
 function valueIsInCategory(value, category, numeric) {
     if (category.fromText && !isRealNumber(value.numericalValue)) {
+        // A math is compared with the math the category reads as, so
+        // `categories="x+1"` counts the math `x+1`, whose text is `x + 1`.
+        if (value.mathValue !== undefined && category.mathText !== undefined) {
+            return value.textValue === category.mathText;
+        }
         return compareExtractedValues(value, category, false) === 0;
     }
     return valuesAreEqual(value, category, numeric && category.isNumeric);
@@ -401,7 +409,9 @@ function tallyValues({
     const comparableCategories =
         declaredCategories === null
             ? distinctValues(values, numeric)
-            : declaredCategories.map((raw) => comparableCategory(raw));
+            : declaredCategories.map((raw) =>
+                  comparableCategory(raw, { readAsMath: !typeWritten }),
+              );
 
     const counts = comparableCategories.map(() => 0);
     let anyUncounted = false;
@@ -489,22 +499,38 @@ function tallyValues({
  * written as text is not a number the values can equal, so a textual category
  * is also read the way `<number>` reads its own content, for the values that
  * have a numerical value (`valueIsInCategory`): `categories="1/2 1"` then names a half rather than a piece of text
- * no number can match. That is what lets `categories="apple fig"` and
+ * no number can match. With no `type` on the `<tally>` (`readAsMath`), it is
+ * also the math it reads as, for a math with no numerical value, as the text
+ * pieces among the values are: `categories="x+1"` counts the math `x+1`,
+ * shown `x + 1`. That is what lets `categories="apple fig"` and
  * `categories="1/2 1"` each count what they say with nothing to declare.
  *
  * Only text is reread. A category that arrived as a component —
  * `categories="$someList"` — already is the value it names, and rereading its
  * displayed form would lose the digits the display rounded away.
  */
-function comparableCategory(raw) {
+function comparableCategory(raw, { readAsMath = false } = {}) {
     const value = comparableValueFromRaw(raw);
 
     if (value === null || typeof raw !== "string") {
         return value;
     }
-    // Which of the two readings is compared is decided per value
+    // Which of the readings is compared is decided per value
     // (`valueIsInCategory`), as equality is (`valuesAreEqual`).
     value.fromText = true;
+
+    // The text of the math the category reads as, as a text piece among the
+    // values is read (D46 part 1 item 8), for a math value with no numerical
+    // value: `x+1` is the math `x + 1`, `apple` the math `a p p l e`. Not
+    // with a `type` written on the `<tally>`, which reads the categories
+    // only as it says.
+    if (readAsMath && delimitersBalanced(raw)) {
+        try {
+            value.mathText = me.fromAst(textToAst.convert(raw)).toString();
+        } catch (e) {
+            // not a math: compared by its text alone
+        }
+    }
 
     let numericalValue;
     try {
@@ -525,7 +551,13 @@ function comparableCategory(raw) {
     // repeated. Only a real number is worth comparing numerically; anything
     // else keeps the text it was written as, which at least compares.
     return typeof numericalValue === "number" && !Number.isNaN(numericalValue)
-        ? { numericalValue, textValue: raw, isNumeric: true, fromText: true }
+        ? {
+              numericalValue,
+              textValue: raw,
+              isNumeric: true,
+              fromText: true,
+              mathText: value.mathText,
+          }
         : value;
 }
 
