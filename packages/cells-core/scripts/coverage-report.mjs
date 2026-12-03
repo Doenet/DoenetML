@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Which code few tests reach: reads results/coverage/matrix.json.gz
-// (scripts/coverage-matrix.mjs) and writes docs/rare-code.md.
+// Which code few tests reach, and what the engine's code is there for:
+// reads results/coverage/matrix.json.gz (scripts/coverage-matrix.mjs) and
+// the capabilities kept by hand in scripts/capabilities.mjs, and writes
+// docs/rare-code.md and docs/capabilities.md.
 //
 // Usage: node scripts/coverage-report.mjs [--stdout]
 
@@ -8,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import capabilities from "./capabilities.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const srcDir = path.join(repo, "crates/cells-core/src");
@@ -62,6 +65,18 @@ for (const file of fs.readdirSync(srcDir, { recursive: true })) {
 const isTestFile = (file) =>
     /\.(spec|test)\.rs$/.test(file) ||
     testModules.some((m) => file === `${m}.rs` || file.startsWith(`${m}/`));
+
+/**
+ * A component's definition: a file in one of the families under
+ * `components/`. It is reached by its own spec and little else whatever
+ * the engine is like, so its lines are not classified; only its size is
+ * reported. The files directly in `components/` are the declaration
+ * language, which is engine.
+ */
+const isDefinition = (file) => /^components\/[^/]+\//.test(file);
+
+/** Files with fewer lines than this have no row of their own in the tree. */
+const SMALL = 40;
 
 // ---- The groups ------------------------------------------------------
 
@@ -170,17 +185,20 @@ const classOf = (line) => {
 const zero = () => Object.fromEntries(classes.map((c) => [c, 0]));
 
 const total = zero();
-const byModule = new Map();
-const byFile = new Map();
+/** Every engine folder and file, by path; a folder ends in `/`. */
+const byPath = new Map();
+const definitions = new Map();
 const byFn = new Map();
 const exclusive = new Map(goals.map((g) => [g.index, new Map()]));
 const reach = new Map(groupList.map((g) => [g.index, 0]));
 let all = 0;
 
-const moduleOf = (file) => {
+const ancestors = (file) => {
     const parts = file.split("/");
-    parts.pop();
-    return parts.slice(0, 3).join("/") || "(root)";
+    const paths = [file];
+    for (let i = parts.length - 1; i > 0; i--)
+        paths.push(parts.slice(0, i).join("/") + "/");
+    return paths;
 };
 const bump = (map, key, cls) => {
     let t = map.get(key);
@@ -196,10 +214,13 @@ for (const [file, f] of files) {
         // A `const fn` no test reaches ran when the crate was compiled,
         // where coverage does not see it.
         if (cls === "none" && fnOf(f, n)?.constant) continue;
+        if (isDefinition(file)) {
+            definitions.set(file, (definitions.get(file) ?? 0) + 1);
+            continue;
+        }
         all++;
         total[cls]++;
-        bump(byModule, moduleOf(file), cls);
-        bump(byFile, file, cls);
+        for (const p of ancestors(file)) bump(byPath, p, cls);
         for (const g of line.goals) reach.set(g, reach.get(g) + 1);
         if (cls === "rare" || cls === "none" || cls === "unit") {
             const fn = fnOf(f, n);
@@ -249,6 +270,38 @@ const top = (map, n) =>
         .join(", ");
 const groupName = (i) => groupList[i].name;
 
+/** The engine as a tree: a folder's row, then its folders and files. */
+const shareOf = (t) => t.rare / t.total;
+const row = (p, t) => {
+    const depth = p.replace(/\/$/, "").split("/").length - 1;
+    const name = p.endsWith("/") ? `**\`${p}\`**` : `\`${p}\``;
+    return [
+        "&nbsp;&nbsp;".repeat(depth) + name,
+        t.total,
+        pct(t.none, t.total),
+        pct(t.unit + t.sweep, t.total),
+        pct(t.rare, t.total),
+        pct(t.some, t.total),
+        pct(t.many, t.total),
+    ];
+};
+function tree(folder) {
+    const children = [...byPath.entries()].filter(([p]) => {
+        if (p === folder || !p.startsWith(folder)) return false;
+        const rest = p.slice(folder.length).replace(/\/$/, "");
+        return !rest.includes("/");
+    });
+    const rows = [];
+    for (const [p, t] of children.sort(
+        (a, b) => shareOf(b[1]) - shareOf(a[1]),
+    )) {
+        if (p.endsWith("/")) rows.push(row(p, t), ...tree(p));
+        else if (t.total >= SMALL) rows.push(row(p, t));
+    }
+    return rows;
+}
+const definitionLines = sum(definitions);
+
 const failed = matrix.tests.filter((t) => !t.ok);
 const out = [];
 out.push(`# Rare code
@@ -278,6 +331,13 @@ A line is **rare** when at most ${RARE} goals reach it. Test code
 \`testing\` feature) is left
 out. ${matrix.tests.length} tests in ${groupList.length} groups${failed.length ? `; ${failed.length} failed and may reach less than they should (${failed.map((t) => `\`${t.id}\``).join(", ")})` : ""}.
 
+A component's definition (a file in a family under \`components/\`:
+\`geometry/\`, \`values\/\`, ...) is left out as well: ${definitionLines} lines in
+${definitions.size} files. Its own spec reaches it and little else does, whatever the
+engine is like, so its lines say nothing here; the specs are still goals,
+and the last table gives the definitions' sizes. What is classified is
+the engine: ${all} lines.
+
 A \`const fn\` no test reaches is left out too: it ran when the crate was
 compiled, where coverage does not see it.
 
@@ -304,42 +364,24 @@ ${table(
     ],
 )}
 
-## Modules by rare lines
+## The engine, by folder and file
+
+Each row's lines, and the share of them in each band. Within a folder,
+the rows are ordered by rare share, highest first; a folder's row counts
+everything under it. A file of fewer than ${SMALL} lines has no row of its
+own.
 
 ${table(
-    ["module", "lines", "rare", "share", "no goal", "share"],
-    [...byModule.entries()]
-        .sort((a, b) => b[1].rare - a[1].rare)
-        .map(([m, t]) => {
-            const none = t.none + t.unit + t.sweep;
-            return [
-                `\`${m}\``,
-                t.total,
-                t.rare,
-                pct(t.rare, t.total),
-                none,
-                pct(none, t.total),
-            ];
-        }),
-)}
-
-"No goal" is lines reached by no test, by unit tests only or by sweeps
-only.
-
-## Files by rare lines
-
-${table(
-    ["file", "lines", "rare", "share", "no goal"],
-    [...byFile.entries()]
-        .sort((a, b) => b[1].rare - a[1].rare)
-        .slice(0, 50)
-        .map(([f, t]) => [
-            `\`${f}\``,
-            t.total,
-            t.rare,
-            pct(t.rare, t.total),
-            t.none + t.unit + t.sweep,
-        ]),
+    [
+        "path",
+        "lines",
+        "no test",
+        "unit or sweep only",
+        "rare",
+        `${RARE + 1} to 10`,
+        "over 10",
+    ],
+    tree(""),
 )}
 
 ## Functions by rare lines
@@ -366,9 +408,9 @@ ${table(
 
 ## Goals by the lines only they reach
 
-A goal's exclusive lines are the ones no other goal reaches: what the
-core holds for that goal alone, as far as the tests show. "Reaches" is
-every line the goal reaches, for scale.
+A goal's exclusive lines are the engine lines no other goal reaches: what
+the engine holds for that goal alone, as far as the tests show. "Reaches"
+is every engine line the goal reaches, for scale.
 
 ${table(
     ["goal", "tests", "reaches", "exclusive", "where"],
@@ -408,10 +450,332 @@ ${table(
 )}
 `);
 
-const text = out.join("\n");
-if (process.argv.includes("--stdout")) process.stdout.write(text);
-else {
-    const file = path.join(repo, "docs/rare-code.md");
-    fs.writeFileSync(file, text);
-    console.error(path.relative(repo, file));
+out.push(`## The largest component definitions
+
+Not classified above, but a definition's size is the cost of its
+component outside the engine, and a large one is a component the
+declaration language does not express compactly.
+
+${table(
+    ["definition", "lines"],
+    [...definitions.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 30)
+        .map(([f, n]) => [`\`${f}\``, n]),
+)}
+`);
+
+// ---- Capabilities ----------------------------------------------------
+
+/** A goal asks for a capability when it reaches this many of its lines
+ * beyond the common path (or all of them, where there are fewer). */
+const DEMAND = 10;
+/** A line outside every capability runs for one when the goals that reach
+ * it and the goals that ask for the capability overlap this much (the
+ * size of the intersection over the size of the union). */
+const BEHIND = 0.5;
+
+const half = goals.length / 2;
+/** Reached by at least half the goals: what a document runs whatever it
+ * asks for. */
+const isCommon = (line) => line.goals.size >= half;
+
+/** Every classified line: the engine's, as the tallies above count them. */
+function* engineLines() {
+    for (const [file, f] of files) {
+        if (isDefinition(file)) continue;
+        for (const [n, line] of f.lines) {
+            if (classOf(line) === "none" && fnOf(f, n)?.constant) continue;
+            yield [file, n, line];
+        }
+    }
 }
+
+/** Which capability declares each line: `file:line` -> its index. */
+const declaredBy = new Map();
+const caps = capabilities.map((c, index) => ({
+    ...c,
+    index,
+    common: 0,
+    particular: 0,
+    unreached: 0,
+    behind: 0,
+    behindWhere: new Map(),
+    demand: new Map(),
+    demanders: new Set(),
+}));
+for (const cap of caps) {
+    for (const entry of cap.entries) {
+        const [where, fn] = entry.split("::");
+        for (const [file, f] of files) {
+            if (where.endsWith("/") ? !file.startsWith(where) : file !== where)
+                continue;
+            for (const n of f.lines.keys()) {
+                if (fn && fnOf(f, n)?.name !== fn) continue;
+                declaredBy.set(`${file}:${n}`, cap.index);
+            }
+        }
+    }
+}
+for (const [file, n, line] of engineLines()) {
+    const c = declaredBy.get(`${file}:${n}`);
+    if (c === undefined) continue;
+    const cap = caps[c];
+    if (line.goals.size === 0) cap.unreached++;
+    else if (isCommon(line)) cap.common++;
+    else {
+        cap.particular++;
+        for (const g of line.goals)
+            cap.demand.set(g, (cap.demand.get(g) ?? 0) + 1);
+    }
+}
+for (const cap of caps) {
+    const need = Math.min(DEMAND, cap.particular);
+    for (const [g, n] of cap.demand)
+        if (need > 0 && n >= need) cap.demanders.add(g);
+}
+
+/** The capability whose demanders best match a set of goals, if any does
+ * well enough; by the set's signature, since many lines share one. */
+const nearest = new Map();
+function nearestTo(goalSet, signature) {
+    let found = nearest.get(signature);
+    if (found !== undefined) return found;
+    found = { cap: null, score: 0 };
+    for (const cap of caps) {
+        if (!cap.demanders.size) continue;
+        let both = 0;
+        for (const g of goalSet) if (cap.demanders.has(g)) both++;
+        const score = both / (goalSet.size + cap.demanders.size - both);
+        if (score > found.score) found = { cap, score };
+    }
+    nearest.set(signature, found);
+    return found;
+}
+
+const split = { declared: 0, behind: 0, shared: 0, unexplained: 0, none: 0 };
+const clusters = new Map();
+const unexplainedIn = new Map();
+for (const [file, n, line] of engineLines()) {
+    if (declaredBy.has(`${file}:${n}`)) split.declared++;
+    else if (line.goals.size === 0) split.none++;
+    else if (isCommon(line)) split.shared++;
+    else {
+        const signature = [...line.goals].sort((a, b) => a - b).join(",");
+        const near = nearestTo(line.goals, signature);
+        if (near.score >= BEHIND) {
+            split.behind++;
+            near.cap.behind++;
+            near.cap.behindWhere.set(
+                file,
+                (near.cap.behindWhere.get(file) ?? 0) + 1,
+            );
+        } else {
+            split.unexplained++;
+            let c = clusters.get(signature);
+            if (!c)
+                clusters.set(
+                    signature,
+                    (c = {
+                        goals: [...line.goals],
+                        lines: 0,
+                        where: new Map(),
+                        near,
+                    }),
+                );
+            c.lines++;
+            c.where.set(file, (c.where.get(file) ?? 0) + 1);
+            unexplainedIn.set(file, (unexplainedIn.get(file) ?? 0) + 1);
+        }
+    }
+}
+
+const names = (indices, n) => {
+    const list = [...indices].map(groupName).sort();
+    return (
+        list
+            .slice(0, n)
+            .map((g) => `\`${g}\``)
+            .join(", ") + (list.length > n ? `, … (${list.length})` : "")
+    );
+};
+const own = (cap) => cap.particular + cap.behind;
+const perDemander = (cap) =>
+    cap.demanders.size ? own(cap) / cap.demanders.size : 0;
+
+/** For each goal, the capabilities at most this many goals ask for. */
+const FEW = 3;
+const soleCost = new Map();
+for (const cap of caps) {
+    if (!cap.demanders.size || cap.demanders.size > FEW) continue;
+    for (const g of cap.demanders) {
+        let t = soleCost.get(g);
+        if (!t) soleCost.set(g, (t = { lines: 0, caps: [] }));
+        t.lines += own(cap) / cap.demanders.size;
+        t.caps.push(cap.name);
+    }
+}
+
+const capsText = `# Capabilities
+
+What the engine's code is there for, and which tests ask for it:
+generated by \`scripts/coverage-report.mjs\` from the capabilities listed
+by hand in \`scripts/capabilities.mjs\` and a coverage run of every test at
+\`${matrix.commit}\`${matrix.dirty ? " with uncommitted changes" : ""}. Regenerate it with \`npm run coverage\`; do not edit
+it. To change a capability, edit \`scripts/capabilities.mjs\`.
+\`docs/rare-code.md\` is the same run by folder and file, and says what a
+goal, a sweep and the engine are.
+
+## How to read it
+
+A **capability** is something a document may ask of the engine, named by
+the files and functions that exist for it (its *declared* lines). The
+report splits a capability's declared lines by who reaches them:
+
+- **common**: at least half of the ${goals.length} goals. This is what a document runs
+  whatever it asks for: a guard, or a mechanism every document goes
+  through. Coverage cannot say what needs these lines; turning the
+  mechanism off (\`LoadOptions\`) or stubbing it can.
+- **particular**: fewer than half. A goal **asks for** the capability when
+  it reaches ${DEMAND} of these (or all of them, where there are fewer).
+- **unreached**: no goal.
+
+A line outside every capability is **behind** one when the goals that
+reach it are mostly the goals that ask for that capability (their overlap
+is at least ${BEHIND} of their union). It was not written down as that
+capability's, but it runs when the capability is asked for and not
+otherwise.
+
+A capability's **own** lines are its particular lines and the lines
+behind it, and **per goal** is those over the goals that ask for it: the
+engine code the capability costs for each purpose it serves. A high
+number is heavy machinery for few purposes. A capability every document
+asks for has a low one whatever its size, and its cost is its common
+lines.
+
+This is correlation over the tests there are. A capability with one thin
+test looks cheap and little asked for; a goal whose documents happen to
+use a capability counts as asking for it.
+
+## Where the engine's lines fall
+
+${table(
+    ["lines", "", "share"],
+    [
+        ["declared by a capability", split.declared, pct(split.declared, all)],
+        ["behind a capability", split.behind, pct(split.behind, all)],
+        [
+            "shared: outside every capability, reached by at least half the goals",
+            split.shared,
+            pct(split.shared, all),
+        ],
+        [
+            "unexplained: outside every capability, reached by fewer, behind none",
+            split.unexplained,
+            pct(split.unexplained, all),
+        ],
+        [
+            "outside every capability, reached by no goal",
+            split.none,
+            pct(split.none, all),
+        ],
+        ["**all**", all, ""],
+    ],
+)}
+
+## Capabilities by what each costs per goal
+
+${table(
+    [
+        "capability",
+        "asked for by",
+        "common",
+        "particular",
+        "unreached",
+        "behind",
+        "per goal",
+    ],
+    [...caps]
+        .sort((a, b) => perDemander(b) - perDemander(a))
+        .map((c) => [
+            c.name,
+            c.demanders.size,
+            c.common,
+            c.particular,
+            c.unreached,
+            c.behind,
+            c.demanders.size ? perDemander(c).toFixed(0) : "",
+        ]),
+)}
+
+## What each capability is
+
+${table(
+    ["capability", "what", "asked for by", "lines behind it"],
+    caps.map((c) => [
+        c.name,
+        c.what,
+        c.demanders.size ? names(c.demanders, 6) : "no goal",
+        top(c.behindWhere, 3),
+    ]),
+)}
+
+## Goals by the capabilities few others ask for
+
+A capability at most ${FEW} goals ask for, with its own lines shared among
+them: what the engine holds for this goal that little else uses.
+
+${table(
+    ["goal", "lines", "capabilities"],
+    [...soleCost.entries()]
+        .sort((a, b) => b[1].lines - a[1].lines)
+        .map(([g, t]) => [
+            `\`${groupName(g)}\``,
+            t.lines.toFixed(0),
+            t.caps.join(", "),
+        ]),
+)}
+
+## Unexplained code
+
+Lines outside every capability that fewer than half the goals reach and
+that are behind no capability. First by file:
+
+${table(
+    ["file", "unexplained lines"],
+    [...unexplainedIn.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 20)
+        .map(([f, n]) => [`\`${f}\``, n]),
+)}
+
+Then grouped by exactly which goals reach them.
+A large group is a purpose \`scripts/capabilities.mjs\` does not name yet,
+or a capability that should be split. "Nearest" is the capability whose
+goals overlap the group's most.
+
+${table(
+    ["lines", "reached by", "where", "nearest"],
+    [...clusters.values()]
+        .sort((a, b) => b.lines - a.lines)
+        .slice(0, 40)
+        .map((c) => [
+            c.lines,
+            names(c.goals, 4),
+            top(c.where, 3),
+            c.near.cap ? `${c.near.cap.name} ${c.near.score.toFixed(2)}` : "",
+        ]),
+)}
+`;
+
+const reports = [
+    ["docs/rare-code.md", out.join("\n")],
+    ["docs/capabilities.md", capsText],
+];
+if (process.argv.includes("--stdout"))
+    for (const [, text] of reports) process.stdout.write(text);
+else
+    for (const [file, text] of reports) {
+        fs.writeFileSync(path.join(repo, file), text);
+        console.error(file);
+    }

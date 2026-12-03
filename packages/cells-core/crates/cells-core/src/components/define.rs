@@ -1786,11 +1786,12 @@ macro_rules! component {
     (@kind Math) => { $crate::components::AttrKind::Math };
     (@kind Ref) => { $crate::components::AttrKind::Ref };
     (@kind Component) => { $crate::components::AttrKind::Component };
+    (@kind Link) => { $crate::components::AttrKind::Link };
     (@kind After($ev:ident)) => { $crate::components::AttrKind::After($crate::components::Event::$ev) };
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Math, Ref"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -1812,6 +1813,7 @@ macro_rules! component {
     (@field Math) => { Option<Box<[$crate::dast::NodeId]>> };
     (@field Ref) => { Option<$crate::compile::ir::RefId> };
     (@field Component) => { Option<$crate::compile::ir::RefId> };
+    (@field Link) => { Option<$crate::compile::api::LinkAttr> };
     (@field After($ev:ident)) => { bool };
     (@get Scalar, $r:ident, $a:expr) => { $r.scalar($a) };
     (@get Value, $r:ident, $a:expr) => { $r.scalar($a) };
@@ -1832,6 +1834,7 @@ macro_rules! component {
     (@get Math, $r:ident, $a:expr) => { $r.math($a) };
     (@get Ref, $r:ident, $a:expr) => { $r.reference($a) };
     (@get Component, $r:ident, $a:expr) => { $r.reference($a) };
+    (@get Link, $r:ident, $a:expr) => { $r.link($a) };
     (@get After($ev:ident), $r:ident, $a:expr) => { $r.bool($a, false) };
     (@planner $kind:ident) => { $crate::compile::api::Planner::$kind };
     (@planner $kind:ident ($f:path)) => { $crate::compile::api::Planner::$kind($f) };

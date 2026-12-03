@@ -213,7 +213,6 @@ impl ComponentType {
             | StyleDefinitions
             | VariantControl
             | Title
-            | Ref
             | List
             | ListItem
             | InlineMath
@@ -354,6 +353,13 @@ impl ComponentType {
                 ("hideFutureSections", Is(Boolean)),
             ],
             Label => &[("value", Is(Text))],
+            // Where a link goes and what it shows.
+            Ref => &[
+                ("url", Is(Text)),
+                ("linkText", Is(Text)),
+                ("activityId", Is(Text)),
+                ("activityUrlPostfix", Is(Text)),
+            ],
 
             // The values.
             Number => &[("value", Is(Number))],

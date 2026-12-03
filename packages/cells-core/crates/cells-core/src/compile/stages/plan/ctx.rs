@@ -156,13 +156,15 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The text of a value's content joined (ADR 0053), as
     /// [`children_joined`](Self::children_joined) joins the children: a
-    /// text piece as written, a reference's value as `Join` writes it, in
-    /// hidden ports of `wiring`; an `<updateValue type="text">`'s new
-    /// value. None when an element is among them.
+    /// text piece as written, a reference read through `show` (the source
+    /// of its text: as `Join` writes it for an `<updateValue type="text">`,
+    /// by what its referent is for a `<text>`), in hidden ports of
+    /// `wiring`. None when an element is among them.
     pub(crate) fn content_joined(
         &mut self,
         v: &ValueChildren,
         wiring: &mut ElemWiring,
+        show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
         let scope = self.scope_for(&v.nodes);
         let d = self.p.rd.dast;
@@ -173,7 +175,8 @@ impl<'a> PlanCtx<'_, 'a> {
                     Source::Leaf(Leaf::GivenText(Some(self.p.ar.intern_literal(d, d.str(n)))))
                 }
                 NodeKind::Macro => {
-                    Source::reference(self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?)
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
+                    show(self, wiring, p)
                 }
                 NodeKind::Element => return Ok(None),
                 NodeKind::Other => continue,

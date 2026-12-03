@@ -113,6 +113,7 @@
         <list><ref to="https://doenet.org">a</ref><ref to="https://doenet.org">b</ref></list>
         <list>(1,2) (3,4)</list>
         <integer>3.7</integer> <intComma>25236501.35</intComma>
+        <coords>(1,2)</coords>
         <pluralize>dog</pluralize>
     </p>
     <p>
@@ -192,6 +193,10 @@
     <answer>
         <mathInput name="mi"><label>Answer</label></mathInput>
         <award><when>$mi = x</when></award>
+    </answer>
+    <answer>
+        <considerAsResponses>$P1</considerAsResponses>
+        <award><when>$P1 = (0,0)</when></award>
     </answer>
     <answer>
         <shortDescription>Pick one</shortDescription>
@@ -291,6 +296,7 @@
     <math anchor="(2,3)" positionFromAnchor="upperRight" draggable="false">x^2</math>
     <text anchor="$P1">origin</text>
     <integer>2</integer> <intComma>2000</intComma> <pluralize>dog</pluralize>
+    <coords>(4,5)</coords>
     <list>1 2</list> <list>(1,2) (3,4)</list>
     <list><circle center="(6,1)" radius="1" /><circle center="(2,1)" radius="1" /></list>
     <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>

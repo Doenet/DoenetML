@@ -80,9 +80,11 @@ fn census() {
     // set's twelve inputs and `sir.doenet`'s ten count one each, here and
     // below. A graph's layout (ADR 0100) is three texts settled at load,
     // an author's values at their defaults: the golden set's fourteen
-    // graphs and `sir.doenet`'s one count three each here.
+    // graphs and `sir.doenet`'s one count three each here. A `<ref>`'s
+    // address and text (ADR 0101) are four given text values no student's
+    // action writes: `sir.doenet`'s one ref counts four here.
     assert_eq!(golden.0, 357, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1267, "sir.doenet as Context counted it");
+    assert_eq!(sir.0, 1271, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be.
     assert!(golden.1 > 0 && golden.1 <= 179, "golden set: {golden:?}");
