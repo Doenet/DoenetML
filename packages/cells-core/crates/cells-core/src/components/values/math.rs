@@ -37,6 +37,10 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // 1 when it is written `unordered`, or holds one reference to a
+        // math that is (planned as a display setting is: a sole child's,
+        // ADR 0102); not given (NaN) otherwise.
+        unordered: display,
         ..anchor
     }
     attributes {

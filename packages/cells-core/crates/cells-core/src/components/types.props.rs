@@ -360,7 +360,12 @@ impl ComponentType {
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
             IntComma => &[("value", Is(Integer))],
             // A math written as a tuple's entries (ADR 0064 §1).
-            Math | Coords => &[("value", Is(Math)), ("entries", ListOf(Math))],
+            Math | Coords => &[
+                ("value", Is(Math)),
+                ("entries", ListOf(Math)),
+                // Whether it compares in any order (ADR 0102).
+                ("unordered", Is(Boolean)),
+            ],
             Interval => &[("value", Is(Math))],
             Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],

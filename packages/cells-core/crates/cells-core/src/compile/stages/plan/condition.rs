@@ -9,6 +9,10 @@
 use super::Planning;
 use crate::compile::*;
 
+/// How many references deep a comparison follows a math that holds one
+/// reference to find whether it is written `unordered` (ADR 0102).
+const UNORDERED_DEPTH: usize = 8;
+
 /// How `=` compares two expressions that are not both numeric: as written
 /// (`symbolicEquality`) or by value, after `post` on both sides, and how
 /// values with entries match (`matchPartial`, `unorderedCompare`,
@@ -396,12 +400,52 @@ impl<'a> Planning<'a> {
             .filter(|&p| {
                 self.rd
                     .static_target(&self.ar, t, p)
-                    .is_some_and(|(tt, e)| {
-                        let node = self.rd.referent_row(tt, e).node;
-                        node != NodeId::NONE && self.rd.attr_on(node, "unordered")
-                    })
+                    .is_some_and(|(tt, e)| self.written_unordered(tt, e))
             })
             .collect()
+    }
+
+    /// Whether element `e` of template `t` is a math written `unordered`,
+    /// or a `<math>` whose content is one bare reference to one (ADR 0102:
+    /// `<math name="m">$u</math>` is unordered as `u` is, as its `unordered`
+    /// prop follows a sole child's), read from the source, at most
+    /// [`UNORDERED_DEPTH`] references deep.
+    fn written_unordered(&self, mut t: TemplateId, mut e: ElemId) -> bool {
+        let d = self.rd.dast;
+        for _ in 0..UNORDERED_DEPTH {
+            let row = self.rd.referent_row(t, e);
+            let node = row.node;
+            if node == NodeId::NONE {
+                return false;
+            }
+            if d.attr(node, "unordered").is_some() {
+                return self.rd.attr_on(node, "unordered");
+            }
+            if row.component_type != crate::components::ComponentType::Math {
+                return false;
+            }
+            let mut sole = None;
+            for &n in d.children(node) {
+                match d.kind(n) {
+                    NodeKind::Text if d.str(n).trim().is_empty() => {}
+                    NodeKind::Macro if sole.is_none() => sole = Some(n),
+                    _ => return false,
+                }
+            }
+            let Some(m) = sole else {
+                return false;
+            };
+            if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
+                return false;
+            }
+            let Ok(Some((hops, next))) = self.rd.lookup(t, row.name_scope, d.macro_path(m)[0])
+            else {
+                return false;
+            };
+            t = self.rd.template_up(t, hops);
+            e = next;
+        }
+        false
     }
 
     /// The content as the engine spells it: text as written, each `$ref`

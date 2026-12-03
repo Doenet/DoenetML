@@ -77,3 +77,31 @@ fn a_set_matches_partly() {
     assert_eq!(credit("{3,2,3,1,1}"), 1.0);
     assert_eq!(credit("3"), 1.0 / 3.0);
 }
+
+#[test]
+fn a_math_holding_one_reference_to_an_unordered_math_is_unordered() {
+    // ADR 0102: `value_references.test.ts`, "unordered follows the
+    // referent into a comparison and into the holder".
+    let doc = load(
+        r#"<math name="u" unordered>(1,2)</math>
+           <boolean name="b1">$u = (2,1)</boolean>
+           <boolean name="b2">(1,2) = (2,1)</boolean>
+           <math name="m">$u</math>
+           <boolean name="b3">$m = (2,1)</boolean>
+           <math name="m3">$m</math>
+           <math name="o" unordered="false">$u</math>
+           <boolean name="b4">$o = (2,1)</boolean>
+           <math name="plain">(1,2)</math>"#,
+    )
+    .unwrap();
+    let get = |name: &str, prop: &str| doc.value(name, prop).unwrap();
+    assert_eq!(get("b1", "value"), 1.0);
+    assert_eq!(get("b2", "value"), 0.0);
+    assert_eq!(get("b3", "value"), 1.0);
+    assert_eq!(get("b4", "value"), 0.0);
+    assert_eq!(get("u", "unordered"), 1.0);
+    assert_eq!(get("m", "unordered"), 1.0);
+    assert_eq!(get("m3", "unordered"), 1.0);
+    assert_eq!(get("o", "unordered"), 0.0);
+    assert!(get("plain", "unordered").is_nan());
+}

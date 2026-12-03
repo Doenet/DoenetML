@@ -1350,7 +1350,12 @@ const STATE: Record<string, Record<string, Reader>> = {
     ray: rayReaders,
     angle: angleReaders,
     mathInput: { ...mathReaders, valueForDisplay: inputValueForDisplay },
-    math: mathReaders,
+    math: {
+        ...mathReaders,
+        // Written `unordered`, or holding one reference to a math that is
+        // (ADR 0102); not given (NaN) is false.
+        unordered: (g) => g("unordered") === 1,
+    },
     // The current core's number values are plain numbers.
     number: {
         value: (g) => g("value"),
