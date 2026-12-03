@@ -9,7 +9,7 @@
 
 Points and vectors read content whose size is known only from its value coordinate by coordinate, and vectors made from a point, or of one dimension, can be dragged.
 
-- `<point x="3">$ml[$i]</point>` (and the same `<vector>`) is `(3, 5)` while the entry is `(4,5)`, and `3`, of one dimension, while it is `5`. While `x`, `y` and `z` override the content entirely, the point says so, with the message `<point x="3">5</point>` gives: an info when the content can change, and a warning when the DoenetML decides it, as for `<point x="3"><math>5</math></point>`, which had no message before.
+- `<point x="3">$ml[$i]</point>` (and the same `<vector>`) is `(3, 5)` while the entry is `(4,5)`, and `3`, of one dimension, while it is `5`. While `x`, `y` and `z` override the content entirely, the point says so, with the message `<point x="3">5</point>` gives: an info when the content can change, and a warning when the DoenetML decides it, as for `<point x="3"><math>5</math></point>`, which had no message before. `<point x="3" z="7">5</point>` is `(3, 0, 7)`, its `y` not from the content, and now says so too.
 - Content in angle brackets, such as `⟨5,6⟩`, warns like `(5,6)` when `x` and `y` override it.
 - An array in square brackets, such as `<point>[5,6]</point>`, isn't coordinates: its coordinate is blank (before, the point was one-dimensional with `[5, 6]` as its coordinate), with a warning suggesting `(5, 6)`, or an info when the content can change.
 - Dragging `<vector z="7">$Q</vector>` of a point `Q` in the plane moves `Q` and keeps the vector's `z`. Before, the vector didn't move. Of a `<math>` of one coordinate, `<vector z="7">$m</vector>` dragged now keeps `m` one coordinate; before, `m` became three coordinates, the last blank.

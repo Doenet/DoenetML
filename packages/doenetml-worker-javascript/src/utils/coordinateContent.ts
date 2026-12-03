@@ -61,20 +61,20 @@ export function holdsOneTuple(children: any[]): boolean {
 /**
  * Whether content of `contentDimensions` coordinates gives a coordinate of
  * a point whose coordinate attributes written are `written` (`x`, `y`,
- * `z`, in order): some coordinate up to the point's number of dimensions
- * has no attribute. Content whose number of coordinates isn't known (a
- * reference that names nothing, or a point or vector child) counts as two,
- * as a point given only `x` is a point in the plane: so
- * `<point x="3">$nothing</point>` takes its `y` from the content, and
- * `<point x="3" y="4">$nothing</point>` takes nothing from it (D49).
+ * `z`, in order): some coordinate the content has has no attribute. A
+ * coordinate past those of the content isn't from it, but is 0
+ * (`<point x="3" z="7">5</point>` is `(3, 0, 7)`, its content overridden
+ * entirely). Content whose number of coordinates isn't known (a reference
+ * that names nothing, or a point or vector child) counts as two, as a point
+ * given only `x` is a point in the plane: so `<point x="3">$nothing</point>`
+ * takes its `y` from the content, and `<point x="3" y="4">$nothing</point>`
+ * takes nothing from it (D49).
  */
 export function contentGivesACoordinate(
     written: boolean[],
     contentDimensions = 2,
 ): boolean {
-    const attributeDimensions = written[2] ? 3 : written[1] ? 2 : 0;
-    const numDimensions = Math.max(contentDimensions, attributeDimensions);
-    for (let i = 0; i < numDimensions; i++) {
+    for (let i = 0; i < contentDimensions; i++) {
         if (!written[i]) {
             return true;
         }

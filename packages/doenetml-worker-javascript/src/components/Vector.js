@@ -1082,10 +1082,13 @@ export default class Vector extends GraphicalComponent {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["displacement"],
                     },
-                    // a copy shows its source's content, which the source
-                    // reports
+                    // a copy, linked or not (`copy="$v"`), shows its
+                    // source's content, which the source reports
                     shadowSource: {
                         dependencyType: "shadowSource",
+                    },
+                    unlinkedCopySource: {
+                        dependencyType: "unlinkedCopySource",
                     },
                 };
 
@@ -1131,7 +1134,9 @@ export default class Vector extends GraphicalComponent {
                                 ],
                                 sizeFromValue:
                                     dependencyValues.contentSizeFromValue,
-                                isCopy: dependencyValues.shadowSource !== null,
+                                isCopy:
+                                    dependencyValues.shadowSource !== null ||
+                                    dependencyValues.unlinkedCopySource != null,
                                 namesNothing:
                                     dependencyValues.contentNamesNothing,
                                 level: levelFromSource(

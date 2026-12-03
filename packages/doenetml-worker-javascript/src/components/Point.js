@@ -722,10 +722,13 @@ export default class Point extends GraphicalComponent {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["coords"],
                 },
-                // a copy shows its source's content, which the source
-                // reports
+                // a copy, linked or not (`copy="$P"`), shows its source's
+                // content, which the source reports
                 shadowSource: {
                     dependencyType: "shadowSource",
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
                 },
             }),
             definition: function ({ dependencyValues }) {
@@ -790,7 +793,9 @@ export default class Point extends GraphicalComponent {
                                           dependencyValues.contentSizeFromValue,
                                       isCopy:
                                           dependencyValues.shadowSource !==
-                                          null,
+                                              null ||
+                                          dependencyValues.unlinkedCopySource !=
+                                              null,
                                       namesNothing:
                                           dependencyValues.contentNamesNothing,
                                       level: levelFromSource(

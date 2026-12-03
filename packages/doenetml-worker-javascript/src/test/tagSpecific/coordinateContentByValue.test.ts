@@ -163,6 +163,54 @@ describe("A point's or vector's content, as its value is @group4", async () => {
             expect(await second.text("p")).eq("[(5, 6)]");
             expect(second.diagnostics("doenet-i0053")).eqls([]);
         });
+
+        it(`<${componentType} x="3" z="7"> overrides content of one coordinate entirely: its \`y\` is 0, not from the content`, async () => {
+            const overriddenByXZ = (level: string) =>
+                `${level}: Every coordinate of this \`<${componentType}>\` is given by \`x\`, \`z\`, so its content isn't used. Remove the content or \`x\`, \`z\`.`;
+            const { text, diagnostics, type } = await load(`
+    <mathList name="ml">5, (4,5)</mathList>
+    <mathInput name="i" prefill="1"><shortDescription>i</shortDescription></mathInput>
+    <graph decorative>
+      <${componentType} name="P" x="3" z="7">$ml[$i]</${componentType}>
+    </graph>
+    <p name="p">[$P]</p>
+    `);
+            expect(await text("p")).eq("[(3, 0, 7)]");
+            expect(diagnostics("doenet-w0202")).eqls([overriddenByXZ("info")]);
+
+            // a tuple gives `y`
+            await type("i", "2");
+            expect(await text("p")).eq("[(3, 5, 7)]");
+            expect(diagnostics("doenet-w0202")).eqls([]);
+
+            // decided by the DoenetML: a warning at load
+            const second = await load(`
+    <graph decorative><${componentType} name="P" x="3" z="7">5</${componentType}></graph>
+    <p name="p">[$P]</p>
+    `);
+            expect(await second.text("p")).eq("[(3, 0, 7)]");
+            expect(second.diagnostics("doenet-w0202")).eqls([
+                overriddenByXZ("warning"),
+            ]);
+        });
+
+        it(`<${componentType} copy="$P"/> doesn't report again what P's content gives`, async () => {
+            const { text, diagnostics } = await load(`
+    <math name="m">5</math>
+    <graph decorative>
+      <${componentType} name="P" x="3">$m</${componentType}>
+      <${componentType} name="A">[5,6]</${componentType}>
+      <${componentType} copy="$P" name="P2"/>
+      <${componentType} copy="$A" name="A2"/>
+    </graph>
+    <p name="p">[$P2][$A2]</p>
+    `);
+            expect(await text("p")).eq("[3][＿]");
+            expect(diagnostics("doenet-w0202")).eqls([
+                `info: ${overriddenByX(componentType)}`,
+            ]);
+            expect(diagnostics("doenet-i0053")).toHaveLength(1);
+        });
     }
 
     it("<vector>$Q</vector> of a point drags, writing Q only its own coordinates (INT-1)", async () => {
