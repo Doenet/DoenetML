@@ -1,7 +1,11 @@
+import type { ComponentInfoObjects } from "./componentInfoObjects";
+
 /**
- * The entry types a `<list>`'s `type` names (D46 part 1 item 11), each a tag
- * name matched exactly (D63.4), with the typed list class a `<list>` of that
- * type is made (`utils/dast/listTypesAtLoad.ts`).
+ * The types with a typed list, each a tag name matched exactly (D63.4), with
+ * the typed list class a `<list>` of that type is made
+ * (`utils/dast/listTypesAtLoad.ts`): the value types and the objects
+ * `point`, `vector` and `interval`. A `<list>` of any other object, or of
+ * content, stays a `<list>` (`listTypeNamed`, D83).
  */
 export const LIST_TYPES: Readonly<Record<string, string>> = Object.freeze({
     math: "mathList",
@@ -12,6 +16,86 @@ export const LIST_TYPES: Readonly<Record<string, string>> = Object.freeze({
     vector: "vectorList",
     interval: "intervalList",
 });
+
+/**
+ * The value types a `<list>`'s `type` names (D83 item 1): how its entries are
+ * read and held. Integer, number and math are one type (D44 decision 3), so
+ * there is no `integer`.
+ */
+export const LIST_VALUE_TYPES: readonly string[] = Object.freeze([
+    "math",
+    "number",
+    "text",
+    "boolean",
+]);
+
+/** What a `<list>`'s `type` names (D83), by `listTypeNamed`. */
+export type ListTypeNamed =
+    /** a value type, `LIST_VALUE_TYPES` */
+    | { kind: "value"; type: string }
+    /** an object tag, admitting that tag and the tags built on it */
+    | { kind: "object"; tag: string }
+    /** `content`, which is one type (D46 part 2) */
+    | { kind: "content" }
+    /**
+     * no type of list (`doenet-e0099`), with the type to write instead, if
+     * one is meant: `number` for `integer`, `content` for a content tag
+     */
+    | { kind: "none"; suggestion?: "number" | "content" };
+
+/**
+ * What `type`, written on a `<list>` (matched exactly, D63.4), names (D83):
+ * 1. a value type: `math`, `number`, `text` or `boolean`; `integer` is no
+ *    type of list, suggesting `number`;
+ * 2. an object tag (D46 part 2: neither a value nor content, nor a
+ *    composite, a list or an input), as `point`, `atom` or `polygon`;
+ * 3. `content`; a content tag (`p`, `section`) is no type of list,
+ *    suggesting `content`;
+ * 4. anything else (`group`, an input, a composite) is no type of list.
+ */
+export function listTypeNamed(
+    type: string,
+    componentInfoObjects: ComponentInfoObjects,
+): ListTypeNamed {
+    if (LIST_VALUE_TYPES.includes(type)) {
+        return { kind: "value", type };
+    }
+    if (type === "content") {
+        return { kind: "content" };
+    }
+    if (type === "integer") {
+        return { kind: "none", suggestion: "number" };
+    }
+    const componentClass: any = Object.prototype.hasOwnProperty.call(
+        componentInfoObjects.allComponentClasses,
+        type,
+    )
+        ? componentInfoObjects.allComponentClasses[type]
+        : undefined;
+    if (
+        componentClass === undefined ||
+        type.startsWith("_") ||
+        componentClass.excludeFromSchema
+    ) {
+        return { kind: "none" };
+    }
+    if (componentClass.isContent) {
+        return { kind: "none", suggestion: "content" };
+    }
+    if (
+        // a value other than the value types, or an input
+        componentClass.isValue ||
+        componentInfoObjects.isCompositeComponent({
+            componentType: type,
+            includeNonStandard: true,
+        }) ||
+        componentClass.listEntryComponentType !== undefined ||
+        componentClass.listEntryTypeAttribute !== undefined
+    ) {
+        return { kind: "none" };
+    }
+    return { kind: "object", tag: type };
+}
 
 /**
  * The count properties of the typed lists that `<list>` doesn't have: it has

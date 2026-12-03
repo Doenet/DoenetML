@@ -226,10 +226,10 @@ describe("the path the viewer actually takes", () => {
         );
         expect(
             format({
-                message: "numDimensions mismatch in vector.",
-                code: "doenet-w0008",
+                message: "numDimensions mismatch in ray.",
+                code: "doenet-w0006",
             }),
-        ).toBe("Discrepancia de numDimensions en el vector.");
+        ).toBe("Discrepancia de numDimensions en la semirrecta.");
     });
 
     it("leaves English alone through the same path", () => {
@@ -239,10 +239,10 @@ describe("the path the viewer actually takes", () => {
         );
         expect(
             format({
-                message: "numDimensions mismatch in vector.",
-                code: "doenet-w0008",
+                message: "numDimensions mismatch in ray.",
+                code: "doenet-w0006",
             }),
-        ).toBe("numDimensions mismatch in vector.");
+        ).toBe("numDimensions mismatch in ray.");
     });
 });
 

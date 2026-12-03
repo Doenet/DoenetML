@@ -58,7 +58,32 @@ ray-dimension-mismatch = numDimensions mismatch in ray.
 # tag names stay in English.
 vector-overprescribed-head = The `head` attribute is ignored: a `<vector>` written with `tail` and `displacement` ends where they put it.
 
-vector-dimension-mismatch = numDimensions mismatch in vector.
+# Two of what gives a `<vector>` its value have different numbers of
+# coordinates, so it has none (#2737). $first names the one that gives the
+# displacement, as written: attribute names in backticks (`x` and `y`;
+# `displacement`; `xs`; `tail`), or `content`, for the vector's content.
+# $second is the attribute it disagrees with, `head` or `tail`. $firstCount
+# and $secondCount are how many coordinates each has. $firstNames is how
+# many attributes $first names (2 for `x` and `y`), for the verb. $add,
+# unless `none`, is the coordinate attributes to write beside $first so
+# that it has as many as $second (`y` beside `x`). Tag and attribute names
+# stay in English.
+vector-dimension-mismatch = { $first ->
+        [content] The content of this `<vector>` gives it { $firstCount ->
+            [one] 1 coordinate
+           *[other] { $firstCount } coordinates
+        }
+       *[other] { $first } { $firstNames ->
+            [one] gives
+           *[other] give
+        } this `<vector>` { $firstCount ->
+            [one] 1 coordinate
+           *[other] { $firstCount } coordinates
+        }
+    }, and its `{ $second }` has { $secondCount }, so the vector has no value. { $add ->
+        [none] Give them the same number of coordinates.
+       *[other] Write { $add } too, so that both have { $secondCount }.
+    }
 
 ## Attracting and constraining
 
@@ -1430,11 +1455,19 @@ list-math-child-with-commas = { $where ->
     }
 
 # A `<list>`'s `type` names no type of list (D76: an invalid attribute value is
-# an error). The `type` is ignored and the list's type is decided from what it
-# holds, as if no `type` were written. $type is what the author wrote, and
-# $allowed the types a list may be, each already in double quotes and joined.
-# Both are DoenetML, which stays in English.
-list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }. It is ignored, and the list's type is decided from what it holds.
+# an error; D83). The `type` is ignored and the list's type is decided from
+# what it holds, as if no `type` were written. $type is what the author wrote,
+# and $allowed the keywords a list's type may be (the value types and
+# `content`), each already in double quotes and joined; the tag of an object
+# is a type too. $suggestion is `number` for `integer` (integers, numbers and
+# maths are one type), `content` for the tag of content (`p`, `section`: all
+# content is one type), and `none` otherwise. The types and tags are
+# DoenetML, which stays in English.
+list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }, or the tag of an object, such as `point` or `atom`.{ $suggestion ->
+        [number] {" "}Write `type="number"`: integers, numbers and maths are one type.
+        [content] {" "}Write `type="content"`: all content is one type.
+       *[none] {""}
+    } It is ignored, and the list's type is decided from what it holds.
 
 # A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
@@ -1860,9 +1893,22 @@ type-change-property-not-one-value = { $holds ->
 # angle made from a math or a text (D78 decision 3); or a number, for a
 # number made from a text. `numberInContent` is for a `<number>` whose
 # content holds a text that isn't a number (`<number>$t</number>`, REF-5):
-# $source is then empty.
+# $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
+# whose content (or `coords` or `displacement`) is an array in square
+# brackets, `[5, 6]`, which isn't coordinates (#2737): $suggestion is the
+# same entries in parentheses, `(5, 6)`, and $source is empty.
+# `arrayInList` is the same for an entry of a list of points or vectors,
+# written in a list and not as a tag of its own (`[3,4]` in
+# `<lineSegment endpoints="[3,4] (1,2)">` or in a `<pointList>`): the message
+# is at the list, or at the attribute that holds it. `arrayInAttribute` is
+# the same for a point or vector written as an attribute of another tag
+# (`<ray endpoint="[3,4]">`): $source is the attribute's name, and the
+# message is at the attribute.
 type-change-value-not-convertible =
     { $valueCheck ->
+        [arrayInList] An entry of this list, { $value }, is an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
+        [arrayInAttribute] `{ $source }` reads { $value }, an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
+        [arrayInContent] This `<{ $componentType }>` reads { $value }, an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
         [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.
@@ -2805,8 +2851,11 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
 # collection $first (`repeat`, `select`, `conditionalContent`), each holding
-# $firstCount components; or, for a `<list>` only, "type", the list's `type`
-# attribute, written as $first. Likewise for $second (never "type"). $suggestType is `yes` when
+# $firstCount components; "emptyContent", an empty list of content (an empty
+# `<list type="content">`, or an empty `<list>` with no `type` written in one),
+# which is content where it is an item; or, for a `<list>` only, "type", the
+# list's `type` attribute, written as $first. Likewise for $second (never
+# "type"). $suggestType is `yes` when
 # one of them is text the author wrote and the other a number, math or text,
 # so that `type` (how to read the text) can make them one type; it can't
 # beside a `<p>`, a point, a boolean or a group. $wrap says how to make them
@@ -2820,11 +2869,13 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # `no` otherwise. $mTag is `m` when $wrap isn't `m`.
 reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
         [type] `type="{ $first }"`
+        [emptyContent] an empty list of content
         [group] a `<group>` of { $firstCount } components
         [item] the items of a `<{ $first }>` (each of { $firstCount } components)
         [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
        *[one] a `<{ $first }>`
     } and { $secondKind ->
+        [emptyContent] an empty list of content
         [group] a `<group>` of { $secondCount } components
         [item] the items of a `<{ $second }>` (each of { $secondCount } components)
         [piece] `{ $secondPiece }` (read as a `<{ $second }>`)
@@ -3082,17 +3133,20 @@ action-target-not-a-component = The `target` of this `<{ $component }>`, `{ $ref
 # `for`, `type` and the tags stay in English.
 repeat-for-items-of-several-types = { $reason ->
         [type] This `<repeat>` says `type="{ $type }"`, so every item of its `for` is to be a { $type }, but `for` has { $firstKind ->
+            [emptyContent] an empty list of content
             [group] a `<group>` of { $firstCount } components
             [item] the items of a `<{ $first }>` (each of { $firstCount } components)
             [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
            *[one] a `<{ $first }>`
         }. Remove `type`, or give that item a `<repeat>` of its own.
        *[mix] The `for` of a `<repeat>` holds items of one type, but it has { $firstKind ->
+            [emptyContent] an empty list of content
             [group] a `<group>` of { $firstCount } components
             [item] the items of a `<{ $first }>` (each of { $firstCount } components)
             [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
            *[one] a `<{ $first }>`
         } and { $secondKind ->
+            [emptyContent] an empty list of content
             [group] a `<group>` of { $secondCount } components
             [item] the items of a `<{ $second }>` (each of { $secondCount } components)
             [piece] `{ $secondPiece }` (read as a `<{ $second }>`)

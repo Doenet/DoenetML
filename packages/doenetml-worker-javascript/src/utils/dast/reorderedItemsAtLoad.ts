@@ -70,6 +70,7 @@ import { isCopySource, unwrapSource } from "./convertNormalizedDast";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
 import { sequenceEntryComponentType } from "../sequence";
 import { kindOfComponentType } from "../componentKinds";
+import { LIST_TYPES, listTypeNamed } from "../listTypes";
 import { typeHasProperty } from "./typeChangeAtLoad";
 import { propertyDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 
@@ -77,7 +78,10 @@ import { propertyDifferingOnlyInCase, suggestionArgs } from "./nameCase";
  * An item of a `<sort>` or `<shuffle>`: one component, of the tag `tag`, or
  * an item holding `count` components, which is a `<group>` (`how` is
  * `"group"`) or an item of the collection `tag` (`"item"`), whose
- * components a `<collect>` of `first` collects, if known.
+ * components a `<collect>` of `first` collects, if known; or an empty list
+ * of content (`"emptyContent"`, `tag` `list`, `count` 0: an empty
+ * `<list type="content">`, or an empty `<list>` with no `type` written in
+ * one), which is content where it is an item (D46 part 1 item 16, D83).
  */
 type Item =
     | {
@@ -95,7 +99,7 @@ type Item =
           kind: "several";
           tag: string;
           count: number;
-          how: "group" | "item";
+          how: "group" | "item" | "emptyContent";
           first?: string;
           /** what it holds, as written */
           children: (SerializedComponent | string)[];
@@ -1050,6 +1054,24 @@ export function itemReader({
               )?.type;
     }
 
+    /**
+     * The object tag a `<list>`'s literal `type` names, when it has no typed
+     * list (`type="polygon"`, D83 item 2), else `undefined`.
+     */
+    function writtenObjectTag(list: SerializedComponent): string | undefined {
+        const attribute = attributeOf(list, "type");
+        const value =
+            attribute === undefined ? undefined : literalText(attribute);
+        if (value === undefined) {
+            return undefined;
+        }
+        const named = listTypeNamed(value, componentInfoObjects);
+        return named.kind === "object" &&
+            !Object.prototype.hasOwnProperty.call(LIST_TYPES, named.tag)
+            ? named.tag
+            : undefined;
+    }
+
     /** Whether `item` is one component of a tag built on `base`. */
     function isOf(item: Item, base: string) {
         return item.kind === "one" && inherits(item.tag, base);
@@ -1217,9 +1239,25 @@ export function itemReader({
             // collection is of its kind (#2735), as an empty typed list is
             // of its type (every list has a type, D46)
             const emptyOf = component.doenetAttributes?.emptyCollectionOf;
-            return emptyOf
-                ? { items: [emptyOf as Item], unknown: false }
-                : itemsOfChildren(component.children ?? [], seen);
+            if (emptyOf) {
+                return { items: [emptyOf as Item], unknown: false };
+            }
+            const found = itemsOfChildren(component.children ?? [], seen);
+            const writtenTag = writtenObjectTag(component);
+            if (writtenTag === undefined) {
+                return found;
+            }
+            // its items are of the type written, whatever their own tags
+            // (TYPE-1, D83 item 2): the items of `<list type="polygon">`
+            // are polygons, a `<triangle>` among them
+            return {
+                ...found,
+                items: found.items.map((item) =>
+                    item.kind === "one" && inherits(item.tag, writtenTag)
+                        ? { kind: "one", tag: writtenTag }
+                        : item,
+                ),
+            };
         }
         if (type === "group") {
             return wrapperItems(
@@ -1966,7 +2004,12 @@ export function checkReorderedItemsAtLoad({
             ? written
             : eachComponent(written, new Set());
         if (SORTS.has(component.componentType)) {
-            const several = items.find((item) => item.kind === "several");
+            // an empty list of content holds no component to
+            // compare: it is content, but nothing to sort
+            const several = items.find(
+                (item) =>
+                    item.kind === "several" && item.how !== "emptyContent",
+            );
             if (several?.kind === "several") {
                 return {
                     code: "doenet-e0077",
@@ -1980,9 +2023,19 @@ export function checkReorderedItemsAtLoad({
             }
         }
         const firstOfType = new Map<string, Item>();
+        const isEmptyContent = (item: Item | undefined) =>
+            item?.kind === "several" && item.how === "emptyContent";
         for (const item of items) {
             const key = typeOf(item);
-            if (key !== undefined && !firstOfType.has(key)) {
+            // the first of its type, else a component in place of an empty
+            // list of content, so that a sort of content with
+            // nothing to compare it by is still `doenet-e0080`
+            if (
+                key !== undefined &&
+                (!firstOfType.has(key) ||
+                    (isEmptyContent(firstOfType.get(key)) &&
+                        !isEmptyContent(item)))
+            ) {
                 firstOfType.set(key, item);
             }
         }

@@ -30,12 +30,16 @@ import {
 import { returnGraphControlOrderAttribute } from "../utils/graphical";
 import {
     COORDINATE_ATTRIBUTES,
+    contentAttributes,
+    contentDiagnosticsFromValue,
     contentGivesACoordinate,
     contentHoldsMoreThanErrors,
     contentUnusedDiagnostic,
+    isArrayOfCoordinates,
     nonTupleContentDimensions,
     unusedContentAttribute,
 } from "../utils/coordinateContent";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 
 export default class Point extends GraphicalComponent {
     constructor(args) {
@@ -118,6 +122,17 @@ export default class Point extends GraphicalComponent {
         // overrides entirely, made but not read (D49, D67, `doenet-w0202`).
         attributes._unusedContent = {
             createComponentOfType: "coords",
+            excludeFromSchema: true,
+        };
+        // Set by sugar, not by authors: whether the number of coordinates
+        // of the content is decided only by its value
+        // (`<point x="3">$ml[$i]</point>`), so whether `x`, `y` and `z`
+        // override it entirely is decided as it changes (D49 decision 3,
+        // `doenet-w0202`; `contentAttributes`)
+        attributes._contentSizeFromValue = {
+            createPrimitiveOfType: "boolean",
+            createStateVariable: "contentSizeFromValue",
+            defaultValue: false,
             excludeFromSchema: true,
         };
 
@@ -460,6 +475,10 @@ export default class Point extends GraphicalComponent {
                             doenetAttributes: {},
                         },
                     },
+                    ...contentAttributes({
+                        contentDimensions,
+                        coordinatesWritten,
+                    }),
                 },
                 newChildren: [
                     ...nonComponentChildrenBegin,
@@ -687,6 +706,40 @@ export default class Point extends GraphicalComponent {
                     childGroups: ["pointsAndVectors"],
                     variableNames: ["numDimensions"],
                 },
+                // what the content gives is judged as its value is (D49
+                // decision 3, `contentDiagnosticsFromValue`): an info when
+                // it can change, a warning when the DoenetML decides it
+                // (DIAG-2)
+                contentSizeFromValue: {
+                    dependencyType: "stateVariable",
+                    variableName: "contentSizeFromValue",
+                },
+                contentNamesNothing: {
+                    dependencyType: "stateVariable",
+                    variableName: "contentNamesNothing",
+                },
+                decidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["coords"],
+                },
+                // a copy, linked or not (`copy="$P"`), shows its source's
+                // content, which the source reports
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                },
+                // an entry written in a list (`endpoints="[3,4] (1,2)"`)
+                entryOfList: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "entryOfList",
+                },
+                // an attribute of another component (`<ray endpoint="[3,4]">`)
+                isAttributeChildFor: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "isAttributeChildFor",
+                },
             }),
             definition: function ({ dependencyValues }) {
                 // console.log(`numDimensions definition`)
@@ -736,6 +789,36 @@ export default class Point extends GraphicalComponent {
                     return {
                         setValue: { numDimensions },
                         checkForActualChange: { numDimensions: true },
+                        conditionDiagnostics:
+                            dependencyValues.coords !== null
+                                ? contentDiagnosticsFromValue({
+                                      componentType: "point",
+                                      value: coords.expand().simplify(),
+                                      written: [
+                                          dependencyValues.x !== null,
+                                          dependencyValues.y !== null,
+                                          dependencyValues.z !== null,
+                                      ],
+                                      sizeFromValue:
+                                          dependencyValues.contentSizeFromValue,
+                                      isCopy:
+                                          dependencyValues.shadowSource !==
+                                              null ||
+                                          dependencyValues.unlinkedCopySource !=
+                                              null,
+                                      namesNothing:
+                                          dependencyValues.contentNamesNothing,
+                                      entryOfList: Boolean(
+                                          dependencyValues.entryOfList,
+                                      ),
+                                      attribute:
+                                          dependencyValues.isAttributeChildFor ??
+                                          undefined,
+                                      level: levelFromSource(
+                                          dependencyValues.decidedByDoenetML,
+                                      ),
+                                  })
+                                : [],
                     };
                 } else {
                     if (dependencyValues.xs !== null) {
@@ -898,10 +981,14 @@ export default class Point extends GraphicalComponent {
                                 }
                             }
                         }
-                    } else {
-                        if (arrayKeys.includes("0")) {
-                            newXs[0] = coords;
-                        }
+                    } else if (arrayKeys.includes("0")) {
+                        // an array (`[5, 6]`) isn't coordinates: the one it
+                        // gives is blank, with `doenet-i0053` (#2737)
+                        newXs[0] =
+                            globalDependencyValues.coords !== null &&
+                            isArrayOfCoordinates(coords)
+                                ? me.fromAst("\uff3f")
+                                : coords;
                     }
                 } else {
                     for (let arrayKey of arrayKeys) {

@@ -36,7 +36,7 @@ export default class List extends Shuffle {
 
     static componentDocs = {
         summary:
-            "A list of maths, numbers, texts, booleans, points, vectors or intervals, of the type its `type` says or its items have, or of other components (objects or content)",
+            "A list of maths, numbers, texts, booleans, objects such as points, or content, of the type its `type` says or its items have",
     };
 
     // The blanks between its children separate the entries of a typed list
@@ -77,20 +77,37 @@ export default class List extends Shuffle {
             // a tag name, matched exactly (D63.4); one in another case is
             // given the tag's spelling, with a warning, for now
             valueNamesComponentType: true,
+            // a value type, an object tag or `content` (D83, `listTypeNamed`
+            // in `utils/listTypes.ts`), decided at load: the schema's values
+            // are every one of them, and these are offered
+            namesListType: true,
             highlighted: true,
             description:
-                "The type of the list's entries. Omit it and the entries are of the type of the components in the list, with text beside them read as that type; text alone is read as math.",
-            validValues: [
+                "The type of the list's items: a value type (`math`, `number`, `text` or `boolean`), the tag of an object (`point`, `polygon`, `atom`, …), which admits that tag and the tags built on it, or `content`. Omit it and the items are of the type of the components in the list, with text beside them read as that type; text alone is read as math.",
+            suggestedValues: [
                 {
                     value: "math",
-                    description: "A list of maths (the default for text).",
+                    description:
+                        "A list of maths (the default for text). A `<number>` or `<integer>` in it is a math.",
                 },
-                { value: "number", description: "A list of numbers." },
+                {
+                    value: "number",
+                    description:
+                        "A list of numbers: text is read as numbers (`1/3` is 0.333…), and a `<math>` in it holds its numerical value.",
+                },
                 { value: "text", description: "A list of texts." },
                 { value: "boolean", description: "A list of booleans." },
+                {
+                    value: "content",
+                    description:
+                        "A list of content, such as paragraphs and sections, shown one after another.",
+                },
                 { value: "point", description: "A list of points." },
                 { value: "vector", description: "A list of vectors." },
-                { value: "interval", description: "A list of intervals." },
+                {
+                    value: "interval",
+                    description: "A list of intervals.",
+                },
             ],
         };
 
