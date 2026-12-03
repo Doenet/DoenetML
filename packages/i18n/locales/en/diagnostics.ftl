@@ -58,7 +58,27 @@ ray-dimension-mismatch = numDimensions mismatch in ray.
 # tag names stay in English.
 vector-overprescribed-head = The `head` attribute is ignored: a `<vector>` written with `tail` and `displacement` ends where they put it.
 
-vector-dimension-mismatch = numDimensions mismatch in vector.
+# Two of what gives a `<vector>` its value have different numbers of
+# coordinates, so it has none (#2737). $first names the one that gives the
+# displacement, as written: attribute names in backticks (`x`, `y`;
+# `displacement`; `xs`; `tail`), or `content`, for the vector's content.
+# $second is the attribute it disagrees with, `head` or `tail`. $firstCount
+# and $secondCount are how many coordinates each has. $add, unless `none`,
+# is the coordinate attributes to write beside $first so that it has as
+# many as $second (`y` beside `x`). Tag and attribute names stay in English.
+vector-dimension-mismatch = { $first ->
+        [content] The content of this `<vector>` gives it { $firstCount ->
+            [one] 1 coordinate
+           *[other] { $firstCount } coordinates
+        }
+       *[other] { $first } gives this `<vector>` { $firstCount ->
+            [one] 1 coordinate
+           *[other] { $firstCount } coordinates
+        }
+    }, and its `{ $second }` has { $secondCount }, so the vector has no value. { $add ->
+        [none] Give them the same number of coordinates.
+       *[other] Write { $add } too, so that both have { $secondCount }.
+    }
 
 ## Attracting and constraining
 
@@ -1860,9 +1880,13 @@ type-change-property-not-one-value = { $holds ->
 # angle made from a math or a text (D78 decision 3); or a number, for a
 # number made from a text. `numberInContent` is for a `<number>` whose
 # content holds a text that isn't a number (`<number>$t</number>`, REF-5):
-# $source is then empty.
+# $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
+# whose content (or `coords` or `displacement`) is an array in square
+# brackets, `[5, 6]`, which isn't coordinates (#2737): $suggestion is the
+# same entries in parentheses, `(5, 6)`, and $source is empty.
 type-change-value-not-convertible =
     { $valueCheck ->
+        [arrayInContent] This `<{ $componentType }>` reads { $value }, an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
         [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.

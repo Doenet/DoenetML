@@ -6498,24 +6498,24 @@ describe("Vector Tag Tests @group4", function () {
         expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.end.column).eq(25);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "numDimensions mismatch in vector",
+        expect(diagnosticsByType.warnings[1].message).eq(
+            "`tail` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.end.column).eq(58);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            "numDimensions mismatch in vector",
+        expect(diagnosticsByType.warnings[2].message).eq(
+            "`displacement` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.column).eq(66);
 
-        expect(diagnosticsByType.warnings[3].message).contain(
-            "numDimensions mismatch in vector",
+        expect(diagnosticsByType.warnings[3].message).eq(
+            "`displacement` gives this `<vector>` 3 coordinates, and its `tail` has 2, so the vector has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[3].position.start.line).eq(6);
         expect(diagnosticsByType.warnings[3].position.start.column).eq(5);

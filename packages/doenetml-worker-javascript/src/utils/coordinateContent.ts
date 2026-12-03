@@ -14,7 +14,9 @@
  * content the attributes override entirely is a warning at load
  * (`doenet-w0202`).
  */
+import me from "math-expressions";
 import { codedDiagnostic } from "./diagnostics";
+import { numCoordinatesOf } from "./math";
 import { breakEmbeddedStringByCommas } from "../components/commonsugar/breakstrings";
 
 /** The attributes that give a point's coordinates one by one. */
@@ -84,19 +86,177 @@ export function contentGivesACoordinate(
  * How many coordinates `children`, content of a `<point>` or `<vector>`
  * that isn't one tuple, give, where the DoenetML decides it: one, for
  * content that is only text that can't be a tuple or a vector (`5`, `2x`);
- * otherwise `undefined`. A reference or a tag (`$Q`, `<math>…</math>`) can
- * hold a tuple, and text with brackets or commas (`(1,2)+(3,4)`) can be
- * one once it is simplified, so their number isn't known at load.
+ * as many as it has, for text that is one vector in angle brackets
+ * (`⟨5,6⟩`, which math-expressions reads as a vector, #2737); otherwise
+ * `undefined`. A reference or a tag (`$Q`, `<math>…</math>`) can hold a
+ * tuple, and other text with brackets or commas (`(1,2)+(3,4)`) can be one
+ * once it is simplified, so their number isn't known at load: it is decided
+ * as the value is (`Point.numDimensions`, `Vector.numDimDisplacement`).
  */
 export function nonTupleContentDimensions(children: any[]): number | undefined {
     if (!children.every((child) => typeof child === "string")) {
         return undefined;
     }
-    const text = children.join("");
-    if (text.trim() === "" || /[()[\]{},<>⟨⟩\\]/.test(text)) {
+    const text = children.join("").trim();
+    if (text === "") {
+        return undefined;
+    }
+    const inAngleBrackets = innerOfOneBracketGroup(text, "⟨", "⟩");
+    if (inAngleBrackets !== undefined) {
+        const result = breakEmbeddedStringByCommas({
+            childrenList: [inAngleBrackets],
+        });
+        return result.success ? result.pieces.length : undefined;
+    }
+    if (/[()[\]{},<>⟨⟩\\]/.test(text)) {
         return undefined;
     }
     return 1;
+}
+
+/**
+ * What `text` holds between `open` and `close`, when the whole of it is one
+ * group in those brackets: `⟨5,6⟩`, but not `⟨1,2⟩+⟨3,4⟩`. Any closer
+ * closes any opener, as in VAL-12 (D53 item 2).
+ */
+function innerOfOneBracketGroup(
+    text: string,
+    open: string,
+    close: string,
+): string | undefined {
+    if (text[0] !== open || text[text.length - 1] !== close) {
+        return undefined;
+    }
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+        if ("([{⟨".includes(text[i])) {
+            depth++;
+        } else if (")]}⟩".includes(text[i])) {
+            depth--;
+            if (depth === 0 && i < text.length - 1) {
+                return undefined;
+            }
+        }
+    }
+    return depth === 0 ? text.slice(1, -1) : undefined;
+}
+
+/**
+ * The attributes a `<point>`'s or `<vector>`'s sugar adds beside its
+ * content: with `attributeName`, where the content is (`displacement` or
+ * `xs`), so a message can name it as written (DIAG-3, a vector's
+ * `doenet-w0008`); and whether how many coordinates it gives is decided
+ * only by its value (`<point x="3">$ml[$i]</point>`), so whether `x`, `y`
+ * and `z` override it entirely is decided as the value changes (D49
+ * decision 3), with `doenet-w0202` (`contentDiagnosticsFromValue`). A
+ * point adds only what it needs, so that a point in a `<repeat>` can still
+ * be a list of points (`utils/dast/repeatLists.ts`).
+ */
+export function contentAttributes({
+    attributeName,
+    contentDimensions,
+    coordinatesWritten,
+}: {
+    attributeName?: string;
+    contentDimensions: number | undefined;
+    coordinatesWritten: boolean[];
+}) {
+    const attributes: Record<string, any> = {};
+    if (attributeName) {
+        attributes._contentIn = {
+            type: "primitive",
+            name: "_contentIn",
+            primitive: { type: "string", value: attributeName },
+        };
+    }
+    if (contentDimensions === undefined && coordinatesWritten.some(Boolean)) {
+        attributes._contentSizeFromValue = {
+            type: "primitive",
+            name: "_contentSizeFromValue",
+            primitive: { type: "boolean", value: true },
+        };
+    }
+    return attributes;
+}
+
+/**
+ * The diagnostics of the content of a `<point>` or `<vector>` that are
+ * decided as its value is (D49 decision 3, DIAG-2), from `value`, the math
+ * the content gives now, `written`, whether `x`, `y` and `z` are written,
+ * and `level`, `info` when the content can change and `warning` when the
+ * DoenetML decides it:
+ * - an array (`[5, 6]`), which isn't coordinates (D82: `[ ]` make an array,
+ *   `( )` a tuple and `⟨ ⟩` a vector): its coordinate is blank, with
+ *   `doenet-i0053` (`isArrayOfCoordinates` reads it);
+ * - with `sizeFromValue`, content of as few coordinates as `x`, `y` and
+ *   `z` override entirely (`<point x="3">$ml[$i]</point>` while the entry
+ *   is `5`): `doenet-w0202`, as it is at load for `<point x="3">5</point>`.
+ *   Content that names nothing has no coordinates to override: the point is
+ *   missing (D49 decision 1).
+ */
+export function contentDiagnosticsFromValue({
+    componentType,
+    value,
+    written,
+    sizeFromValue,
+    namesNothing,
+    isCopy = false,
+    level,
+}: {
+    componentType: string;
+    value: any;
+    written: boolean[];
+    sizeFromValue: boolean;
+    namesNothing: boolean;
+    /** a copy, whose source reports what it shows */
+    isCopy?: boolean;
+    level: "warning" | "info";
+}) {
+    if (!value || namesNothing || isCopy) {
+        return [];
+    }
+    if (isArrayOfCoordinates(value)) {
+        return [
+            codedDiagnostic({
+                type: level,
+                code: "doenet-i0053",
+                args: {
+                    componentType,
+                    valueCheck: "arrayInContent",
+                    value: value.toString(),
+                    suggestion: me
+                        .fromAst(["tuple", ...value.tree.slice(1)])
+                        .toString(),
+                    source: "",
+                    sourceType: "math",
+                },
+            }),
+        ];
+    }
+    if (!sizeFromValue) {
+        return [];
+    }
+    if (contentGivesACoordinate(written, numCoordinatesOf(value))) {
+        return [];
+    }
+    return [
+        contentUnusedDiagnostic({
+            componentType,
+            reason: "coordinates",
+            written,
+            type: level,
+        }),
+    ];
+}
+
+/**
+ * Whether `value`, what a point's or vector's content or `coords` gives, is
+ * an array (`[5, 6]`), which isn't coordinates: the coordinate it gives is
+ * blank (`＿`), with `doenet-i0053` (`contentDiagnosticsFromValue`).
+ */
+export function isArrayOfCoordinates(value: any): boolean {
+    const tree = value?.tree;
+    return Array.isArray(tree) && tree[0] === "array";
 }
 
 /**
@@ -124,13 +284,16 @@ export function contentUnusedDiagnostic({
     componentType,
     reason,
     written = [],
+    type = "warning",
 }: {
     componentType: string;
     reason: "coords" | "displacement" | "xs" | "coordinates";
     written?: boolean[];
+    /** `info` when a value that can change decides it (DIAG-2) */
+    type?: "warning" | "info";
 }) {
     return codedDiagnostic({
-        type: "warning",
+        type,
         code: "doenet-w0202",
         args: {
             componentType,

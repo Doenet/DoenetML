@@ -91,12 +91,21 @@ Each coordinate is taken from `x`, `y` or `z` first, then from `coords` or `xs`,
 then from the point's content: `<point x="3">(5,6)</point>{:dn}` is `(3, 6)`. Content
 that the attributes override entirely, as in `<point x="3" y="4">(5,6)</point>{:dn}`,
 `<point x="3">5</point>{:dn}`, `<point coords="(3,4)">(5,6)</point>{:dn}` or
-`<point xs="3 4">(5,6)</point>{:dn}`, isn't used, and gives a warning. With `x`,
-`y` and `z`, the warning comes only where how many coordinates the content holds can
-be read as written: a tuple such as `(5,6)` or `(5,$n)`, or a single value written
-without brackets, braces, commas or a backslash, such as `5` or `2x`. Other content, such as a reference, a tag or an expression like
-`(1,2)+(3,4)`, gives none, since its size is known only once the document runs:
-`<point x="3" y="4">$Q</point>{:dn}` is `(3, 4)` without one.
+`<point xs="3 4">(5,6)</point>{:dn}`, isn't used, and gives a warning.
+Content whose size is known only once the document runs, such as a reference, a tag
+or an expression like `(1,2)+(3,4)`, gives as many coordinates as its value has, and
+`x`, `y` and `z` override them one by one. So with `$ml[$i]` an entry of a list,
+`<point x="3">$ml[$i]</point>{:dn}` is `(3, 5)` while the entry is `(4,5)`, and `3`,
+a point of one dimension, while it is `5`: a single value never gives `y`. To get
+`(3, 5)` from a single value, write `<point x="3" y="$ml[$i]"/>{:dn}`. While the
+content is overridden entirely, the point says so: with an info when the content can
+change, as here, and with a warning when the document decides it, as for
+`<point x="3"><math>5</math></point>{:dn}`.
+
+An array in square brackets, such as `[5,6]`, isn't coordinates: the content of
+`<point>[5,6]</point>{:dn}` gives a blank coordinate, with a warning suggesting
+`(5,6)`. A vector in angle brackets, `⟨5,6⟩`, gives the coordinates `5` and `6`.
+
 A point is missing only when a coordinate it uses names nothing:
 `<point x="3" y="4">$nothing</point>{:dn}` is `(3, 4)`, while
 `<point x="3">$nothing</point>{:dn}` is missing, since its `y` would come from
