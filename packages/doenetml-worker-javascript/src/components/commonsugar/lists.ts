@@ -110,7 +110,10 @@ export function returnGroupIntoListEntriesOfComponentType({
                     : undefined,
                 attributes: {},
                 state: {},
-                doenetAttributes: {},
+                // an entry the author wrote in a list, not a tag of its own,
+                // so a message about it names the list (a `<point>`'s
+                // `doenet-i0053` for `[3,4]` in `endpoints="[3,4] (1,2)"`)
+                doenetAttributes: { entryOfList: true },
             };
         }
 
