@@ -17,4 +17,3 @@ A name the cases of a `<conditionalContent>` or the options of a `<select>` that
 - An index into a `<select>` with no options (`$s[1]`, `<math extend="$s[1]"/>`) is the new error `doenet-e0103` at load, in place of the info `doenet-i0054`.
 - A `<select copy="$s" numToSelect="1"/>` is read as the one pick it makes, so `<math extend="$t"/>` of it is a math. Before, it was the error `doenet-e0064` whenever `$s` picks several. Writing `numToSelect="2"` on a copy of a one-pick select now gives that error, where it gave a blank with no message.
 - A `<math extend="$s"/>` of a pick, case or iteration holding a `<setup>` and a math is made from the math. It was blank.
-- A reference in error used as a function argument (`$$f($cc.x)`) reports its own error alone. It also gave a warning with no position, saying the `function` attribute of `<evaluate>` had an invalid format.

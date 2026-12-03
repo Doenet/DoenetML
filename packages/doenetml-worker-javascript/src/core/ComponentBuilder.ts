@@ -811,18 +811,6 @@ export async function createChildrenThenComponent({
         );
         serializedComponent = convertResult.component;
 
-        // What its attributes hold is never expanded, as the component is
-        // not made: `$$f($cc.x)` with `$cc.x` in error leaves the `$f` in
-        // the `function` attribute a `_copy`. Its error says why, so an
-        // attribute holding that is not reported as invalid too, with no
-        // position (`doenet-w0106`, `ChildMatcher.ts`; one cause, one
-        // diagnostic, DIAG-4).
-        for (const attribute of Object.values(attributes)) {
-            const attributeIdx = attribute?.component?.componentIdx;
-            if (attributeIdx !== undefined) {
-                delete core.unmatchedChildren[attributeIdx];
-            }
-        }
         attributes = {};
         componentClass =
             core.componentInfoObjects.allComponentClasses[
