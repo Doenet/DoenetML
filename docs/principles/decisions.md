@@ -3189,7 +3189,10 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    the point `3`, one-dimensional, the content overridden entirely (an info, since a value
    decides it, DIAG-2; `<point x="3">5</point>` is `w0202` at load); an entry `(4, 5)` makes
    `(3, 5)`; a missing entry makes the point missing (decision 1). A scalar never fills `y`: for
-   `(3, 5)` write `<point x="3" y="$ml[$i]"/>`. The same for a vector. In #2737.
+   `(3, 5)` write `<point x="3" y="$ml[$i]"/>`. The same for a vector. **Done by #2772** (closing
+   #2737), which also lets `<vector>$Q</vector>` of a point and a 1D vector drag, gives `w0202` for
+   `⟨5,6⟩`, and reads an array as no coordinates (`<point>[5,6]</point>` has a blank coordinate,
+   D82). Leftovers #2778 (a vector with `x` alone, an array's level: decisions).
 
 **Done by #2650** (closing #2596), for a point; the warning is `doenet-w0202`. For a vector, only
 a written `displacement` overrides its content. Left for a decision (#2655): a vector's `x`/`y`/`z`
@@ -4250,7 +4253,10 @@ objects or content, empty until an action fills it (`addItem`, #2690), needs a w
    suggest a distinction that doesn't exist.
 4. **Anything else** (`type="group"`, an input, a composite) is `e0099`.
 
-Issue: #2720.
+Issue: #2720. **Done by #2771** (closing #2720): one definition (`listTypeNamed`), read by the load
+and the schema, so the editor checks the same set; the items of a typed object list are of the
+type written wherever they are read (`<list type="triangle">` of a `type="polygon"` list's items
+is `e0076`); an empty `type="content"` list is content.
 
 ## D84. An answer's responses are a record, reached by name (decided, December 2026)
 
