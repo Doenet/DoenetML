@@ -462,6 +462,9 @@ pub enum Role {
     /// A `<list>` of objects or content (D46 part 2): its items are its
     /// element children, which a literal index reaches.
     ItemList,
+    /// The values an answer records as responses beside its inputs (a
+    /// `<considerAsResponses>`, ADR 0098).
+    ConsiderAsResponses,
 }
 
 impl Role {
@@ -488,6 +491,7 @@ impl Role {
         Role::ImplicitBooleanInput,
         Role::ImplicitChoiceInput,
         Role::ItemList,
+        Role::ConsiderAsResponses,
     ];
 }
 
@@ -667,6 +671,11 @@ pub enum Scored {
         weight: usize,
         /// 1 while its responses are the ones it last submitted.
         just_submitted: usize,
+        /// A literal 0/1: whether it is hand graded (ADR 0098), when its
+        /// progress is `responded`, not its credit.
+        hand_graded: usize,
+        /// 1 once it was answered: a hand-graded item's progress.
+        responded: usize,
     },
     /// Holds the credit of the scored items inside it (a section): a scored
     /// item itself, its credit weighted by `weight`, when the literal flag

@@ -332,9 +332,18 @@ impl<'c> Builder<'c> {
             let (weight, credit, progress) =
                 match self.components.component_type[k.index()].scored() {
                     Some(Scored::Skip) => continue,
-                    Some(Scored::Item { credit, weight, .. }) => {
+                    Some(Scored::Item {
+                        credit,
+                        weight,
+                        hand_graded,
+                        responded,
+                        ..
+                    }) => {
                         let credit = self.item_credit(k, credit);
-                        (self.slot(k, weight), credit, credit)
+                        let progress = self
+                            .item_progress(k, hand_graded, responded)
+                            .unwrap_or(credit);
+                        (self.slot(k, weight), credit, progress)
                     }
                     Some(Scored::Aggregates { weight, .. }) if self.aggregates(k) => {
                         let credit = self.credit_slots(k).0;
@@ -551,6 +560,22 @@ impl<'c> Builder<'c> {
         self.op_slot(OpSpec::NanTo, &[checked, zero], scope)
     }
 
+    /// The progress of item `k` where it is not its credit: a
+    /// hand-graded answer's (its literal `hand_graded` flag on) is
+    /// `responded`, 1 once answered (ADR 0098); None for any other.
+    fn item_progress(
+        &mut self,
+        k: CompIdx,
+        hand_graded: usize,
+        responded: usize,
+    ) -> Option<SlotId> {
+        let flag = self.slot(k, hand_graded);
+        if !matches!(self.sources[flag.index()], BuiltSource::Const(v) if v != 0.0) {
+            return None;
+        }
+        Some(self.item_credit(k, responded))
+    }
+
     /// The slot of `c`'s progress credit, when its type declares one.
     fn progress_slot(&self, c: CompIdx) -> Option<SlotId> {
         self.components.component_type[c.index()]
@@ -681,7 +706,17 @@ impl<'c> Builder<'c> {
         let ty = self.components.component_type[k.index()];
         match ty.scored() {
             Some(Scored::Skip) => return None,
-            Some(Scored::Item { credit, .. }) => return Some(self.item_credit(k, credit)),
+            Some(Scored::Item {
+                credit,
+                hand_graded,
+                responded,
+                ..
+            }) => {
+                return Some(match self.item_progress(k, hand_graded, responded) {
+                    Some(progress) => progress,
+                    None => self.item_credit(k, credit),
+                });
+            }
             Some(Scored::Aggregates { .. }) if self.aggregates(k) => {
                 return self.progress_slot(k);
             }

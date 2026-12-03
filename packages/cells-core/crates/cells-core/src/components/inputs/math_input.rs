@@ -44,6 +44,9 @@ component! {
         bindValueTo: Ref,
         // Its value a list of maths, decided at load (D81 item 3).
         list: LiteralFlag,
+        // `false` keeps the multi-letter symbols a student types whole: a
+        // literal, read when what is typed is parsed (ADR 0098).
+        splitSymbols: LiteralFlag,
     }
     params { VALUE_CHANGED }
     children: Value,
@@ -64,6 +67,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let blank = matches!(attrs.children.value, ChildValue::Blank);
+    // Parsing what is typed reads a literal only (ADR 0098).
+    if matches!(attrs.splitSymbols, Some(None)) {
+        return Err(Error::Unsupported(
+            "<mathInput splitSymbols> written with a reference: only a literal is modelled".into(),
+        ));
+    }
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.

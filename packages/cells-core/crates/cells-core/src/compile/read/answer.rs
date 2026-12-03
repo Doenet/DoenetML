@@ -177,6 +177,45 @@ impl SourceReader<'_> {
         (!choices.is_empty() && choices.iter().all(|&n| d.str(n) == "choice")).then_some(choices)
     }
 
+    /// How answer `el` reads its math text and what is typed into the
+    /// input it makes (ADR 0098): with a literal `splitSymbols="false"`,
+    /// multi-letter symbols whole; one written with a reference is
+    /// refused.
+    pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
+        let Some(a) = self.dast.attr(el, "splitSymbols") else {
+            return Ok(None);
+        };
+        match self.attr_text(a) {
+            Some(text) if text.trim().eq_ignore_ascii_case("false") => Ok(Some(MathRead {
+                opts: Some(crate::sym::ParseOpts {
+                    no_split: true,
+                    ..Default::default()
+                }),
+            })),
+            Some(_) => Ok(None),
+            None => Err(Error::Unsupported(
+                "<answer splitSymbols> written with a reference: only a literal is modelled".into(),
+            )),
+        }
+    }
+
+    /// Whether answer `el` is hand graded (ADR 0098): `handGraded`, a
+    /// literal flag; one written with a reference is refused.
+    pub(in crate::compile) fn hand_graded(&self, el: NodeId) -> Result<bool> {
+        let Some(a) = self.dast.attr(el, "handGraded") else {
+            return Ok(false);
+        };
+        match self.attr_text(a) {
+            Some(text) => Ok(!matches!(
+                text.trim().to_ascii_lowercase().as_str(),
+                "false" | "none"
+            )),
+            None => Err(Error::Unsupported(
+                "<answer handGraded> written with a reference: only a literal is modelled".into(),
+            )),
+        }
+    }
+
     /// How many of answer `el`'s awards are credited (`numAwardsCredited`,
     /// 1 without one): a literal positive integer (ADR 0077).
     pub(in crate::compile) fn num_awards_credited(&self, el: NodeId) -> Result<u8> {
@@ -235,6 +274,10 @@ impl SourceReader<'_> {
         ];
         for &name in OUT_OF_SCOPE {
             if case_ok && name == "caseInsensitiveMatch" {
+                continue;
+            }
+            // An answer's literal `splitSymbols` (ADR 0098).
+            if tag == "answer" && name == "splitSymbols" {
                 continue;
             }
             if self.dast.attr(el, name).is_some() {
@@ -387,6 +430,32 @@ impl SourceReader<'_> {
                 boolean: None,
             }),
         }
+    }
+
+    /// The value reference `p` reads, as an answer records it (ADR 0098):
+    /// the element it names, in its template, and the prop it reads; None
+    /// with an index.
+    pub(in crate::compile) fn value_target(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId, Option<RefProp>)> {
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() {
+            return None;
+        }
+        let (at, x) = self.static_target(ar, t, p)?;
+        Some((at, x, plan.prop))
+    }
+
+    /// How many references a `<considerAsResponses>` (at `el`) holds.
+    pub(in crate::compile) fn considered_count(&self, el: NodeId) -> usize {
+        self.dast
+            .children(el)
+            .iter()
+            .filter(|&&n| self.dast.kind(n) == NodeKind::Macro)
+            .count()
     }
 
     /// The input a reference plan names (`$mi`, `$mi.value`), as (hops,

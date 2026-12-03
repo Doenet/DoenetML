@@ -144,6 +144,20 @@ impl<'a> SourceReader<'a> {
         self.settled.when_refs.get(&m).copied()
     }
 
+    /// Every `response` outlining made in answer `e` of template `t` for a
+    /// value that is no input (ADR 0098), each with the reference that
+    /// reads the live value.
+    pub(in crate::compile) fn value_responses_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(RefId, ElemId)] {
+        self.settled
+            .value_responses
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
     /// Every `response` outlining made in answer `e` of template `t`, each
     /// with the input it records.
     pub(in crate::compile) fn answer_responses_of(

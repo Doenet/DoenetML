@@ -1214,6 +1214,13 @@ impl<'a> SourceReader<'a> {
             Some(r) => (0, vec![Step::Elem(r)]),
             None => (hops, steps),
         };
+        // One that stands for a value's response reads the response's own
+        // value, the prop it named recorded there (ADR 0098).
+        let prop = if self.settled.value_reads.contains(&m) {
+            None
+        } else {
+            prop
+        };
         let _p = crate::trace::tally("push");
         let plan = RefPlan {
             hops,

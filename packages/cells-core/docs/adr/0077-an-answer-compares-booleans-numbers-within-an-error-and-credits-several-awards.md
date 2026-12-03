@@ -102,3 +102,9 @@ second).
 credit is (its responses are the ones it submitted), `maxNumAttempts`,
 `numAttemptsLeft` and `disabled`, and delegates its check work to a
 section-wide check work above it.
+
+2026-12-03 (ADR 0098): item 8 is widened: a point, number, boolean or
+math named by `referencesAreResponses` or `<considerAsResponses>`, or
+read by a when of an answer that has no response else, is recorded at
+submit. From "Left": a literal `splitSymbols="false"` is read; one
+bound to a value stays refused.

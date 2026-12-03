@@ -389,6 +389,9 @@ component_types! {
     /// A `<pointList>` of a repeat's points: one extending a
     /// `<regularPolygon>`'s vertices (ADR 0091).
     PointListOverIterations => geometry::over_iterations::point_list::DEFINITION,
+    /// `<considerAsResponses>` in an `<answer>`: the values it names are
+    /// responses the answer records at submit (ADR 0098).
+    ConsiderAsResponses => values::consider_as_responses::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
