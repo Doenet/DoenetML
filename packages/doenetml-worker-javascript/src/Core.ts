@@ -187,8 +187,10 @@ export default class Core {
      * Found from the serialized document at load, and, like
      * {@link readerWritable}, kept current as components are made after load
      * (an iteration of a repeat, whose references name its own components).
+     * A name read after an index (`$r[1].aw`) is kept as the text
+     * `"<index of r>.aw"` (`referencedAfterIndex` in `ChildMatcher.ts`).
      */
-    componentsReferencedWhole: Set<ComponentIdx> = new Set();
+    componentsReferencedWhole: Set<ComponentIdx | string> = new Set();
     nComponentsInit: number;
     cid: string | null;
     flags: Record<string, any>;
