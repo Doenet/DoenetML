@@ -126,14 +126,24 @@ export default React.memo(function Graph(props: UseDoenetRendererProps) {
         };
     }, []);
 
-    const graphicalChildren = [...children];
+    const renderedChildren = [...children];
     if (SVs.descriptionChildInd !== -1) {
-        graphicalChildren.splice(SVs.descriptionChildInd, 1);
+        renderedChildren.splice(SVs.descriptionChildInd, 1);
     }
+    // A child in error is left out of what the graph draws, and its error
+    // shown below the graph, as a container shows a child's error (DIAG-5).
+    const isError = (child: React.ReactNode) =>
+        React.isValidElement(child) &&
+        (child.props as any)?.componentInstructions?.rendererType === "_error";
+    const graphicalChildren = renderedChildren.filter(
+        (child) => !isError(child),
+    );
+    const errorChildren = renderedChildren.filter(isError);
 
     if (SVs.haveGraphParent) {
         // have have graph parent, then don't render graph
         // but just render children so that will be inside parent graph
+        // (an error in it is reported, but not shown inside the parent)
         return (
             <>
                 <span id={id} />
@@ -202,7 +212,7 @@ export default React.memo(function Graph(props: UseDoenetRendererProps) {
         minWidth: 0,
     };
 
-    return (
+    const graph = (
         <GraphFrame
             id={id}
             SVs={SVs}
@@ -247,6 +257,16 @@ export default React.memo(function Graph(props: UseDoenetRendererProps) {
                 );
             }}
         </GraphFrame>
+    );
+
+    if (errorChildren.length === 0) {
+        return graph;
+    }
+    return (
+        <>
+            {graph}
+            {errorChildren}
+        </>
     );
 });
 
