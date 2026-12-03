@@ -277,6 +277,83 @@ describe("what the warning suggests makes the items readable", () => {
         );
         expect(message).not.toContain("`type`");
     });
+
+    it("nor one whose type would make its `for` an error", async () => {
+        // the item of the `for` is a group of a math and a text, which
+        // `type="math"` makes `doenet-e0081`
+        const [message] = await unreadableMessages(
+            `<group name="mt"><math>1</math><text>a</text></group>` +
+                cc(
+                    `<repeat name="x" for="$mt" valueName="v">$v</repeat>`,
+                    `<mathList name="x">1 2</mathList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+        );
+        expect(message).toContain(
+            "Give the `<repeat>` items whose type is known",
+        );
+        expect(message).not.toContain("`type`");
+    });
+
+    it("a repeat whose `for` is an error has only that error", async () => {
+        // `doenet-e0081` is shown in place of the iterations (DIAG-4)
+        await expectBoth(
+            `<textList name="tl">a b</textList>` +
+                cc(
+                    `<repeat name="x" for="$tl" valueName="v" type="math">$v</repeat>`,
+                    `<mathList name="x">1 2</mathList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+            [],
+            { texts: {}, diagnostics: ["error doenet-e0081"] },
+        );
+    });
+});
+
+describe("a bare reference to a collection in a branch", () => {
+    // `<group name="x">$ml</group>` holds the items of `ml`
+    const lists = `<mathList name="ml">1 2</mathList><sort name="s"><math>2</math><math>1</math></sort>`;
+
+    it("holds its items, alike", async () => {
+        for (const reference of ["$ml", "$s"]) {
+            await expectBoth(
+                lists +
+                    cc(
+                        `<group name="x">${reference}</group>`,
+                        `<mathList name="x">3</mathList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                ["p"],
+                { texts: { p: "1, 2" }, diagnostics: [] },
+            );
+        }
+    });
+
+    it("holds its items, which differ", async () => {
+        await expectBoth(
+            lists +
+                cc(
+                    `<group name="x">$ml</group>`,
+                    `<textList name="x">a</textList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+            ["p"],
+            { texts: { p: "" }, diagnostics: ["error doenet-e0094"] },
+        );
+    });
+
+    it("of a collect with no componentType, suggests it", async () => {
+        const [message] = await unreadableMessages(
+            group +
+                `<collect name="q" from="$g"/>` +
+                cc(
+                    `<group name="x">$q</group>`,
+                    `<mathList name="x">1 2</mathList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+        );
+        expect(message).toContain("Write `componentType` on the `<collect>`");
+    });
 });
 
 describe("a sort of a property of several values", () => {

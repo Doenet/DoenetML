@@ -93,6 +93,7 @@ import {
     type NameAfterCollection,
 } from "./namesAfterCollectionsAtLoad";
 import { collectionDescriber } from "./collectionsAtLoad";
+import { kindOfComponentType } from "../componentKinds";
 import {
     copyPicksOne,
     isOnePickChooserWritten,
@@ -1375,8 +1376,9 @@ export function checkTypeChangesAtLoad({
      * The type the value `placeholder` of a `<repeat>` is read as when its
      * `for` doesn't give it (`referentType` is `undefined`), as `reading`
      * says: the repeat's written `type`, which types every item (D44
-     * decision 4), or a math, assumed (`assumeTyped`). `undefined` when not
-     * so read, or for a `for` in error (`doenet-e0081`), reported already.
+     * decision 4), or a math, assumed (`assumeTyped`) where `type="math"`
+     * would type it. `undefined` when not so read, or for a `for` in error
+     * (`doenet-e0081`), reported already.
      */
     function valueTypeAsRead(placeholder: SerializedComponent | undefined) {
         if (
@@ -1398,7 +1400,19 @@ export function checkTypeChangesAtLoad({
             return undefined;
         }
         if (reading.assumeTyped === repeat.componentIdx) {
-            return "math";
+            // as `type="math"` would type it, unless that would make an item
+            // of its `for` of another type an error (`repeatForError`)
+            const mathKey = kindOfComponentType(
+                "math",
+                componentInfoObjects,
+            )?.type;
+            const found = reader.forItemsOf(repeat);
+            return (found?.items ?? []).every((item) => {
+                const key = reader!.typeOf(item);
+                return key === undefined || key === mathKey;
+            })
+                ? "math"
+                : undefined;
         }
         // as the sugar reads it (`typeWrittenOn` in `reorderedItemsAtLoad.ts`)
         const written = literalText(attributeOf(repeat, "type"));
@@ -2874,6 +2888,38 @@ export function checkTypeChangesAtLoad({
         return itemType;
     }
 
+    /**
+     * The collection a bare reference `x` (`$ml`: no names or index after
+     * it, no tag written, nothing added) shows, so that its items are read
+     * from it (`<group name="x">$ml</group>` holds `ml`'s items), else
+     * `undefined`.
+     */
+    function shownByBareCopy(
+        x: SerializedComponent,
+    ): SerializedComponent | undefined {
+        if (
+            x.componentType !== "_copy" ||
+            literalText(x.attributes?._createComponentOfType) !== undefined ||
+            (x.children ?? []).some(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            )
+        ) {
+            return undefined;
+        }
+        const ref = refOf(x);
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            (ref.unresolvedPath && ref.unresolvedPath.length > 0)
+        ) {
+            return undefined;
+        }
+        const referent = referents.componentsByIdx.get(ref.nodeIdx);
+        return referent && collections.isCollection(referent)
+            ? referent
+            : undefined;
+    }
+
     /** `collectionItemType`'s item type, read as `reading` says. */
     function itemTypeRead(component: SerializedComponent): string | undefined {
         if (
@@ -2939,11 +2985,13 @@ export function checkTypeChangesAtLoad({
             itemType?: string;
             unreadable?: SerializedComponent;
         } => {
-            const itemType = collectionItemType(x);
+            // a bare `$ml` shows the collection `ml`, whose items are read
+            const read = shownByBareCopy(x) ?? x;
+            const itemType = collectionItemType(read);
             return {
                 type: declaredType(x),
                 itemType,
-                ...(itemType === UNREADABLE_ITEM_TYPE && { unreadable: x }),
+                ...(itemType === UNREADABLE_ITEM_TYPE && { unreadable: read }),
             };
         };
         const shown = collections.standsFor(component);
@@ -3379,12 +3427,23 @@ export function checkTypeChangesAtLoad({
             const collectionsAlike = allCollections && readableAlike;
             // (a nested branch container's too, `unreadableBelow`, whose
             // `itemType` is that of the ones it read)
-            const unreadableAt = collectionsAlike
-                ? declarations.findIndex(
-                      ({ itemType, unreadableBelow }) =>
-                          itemType === UNREADABLE_ITEM_TYPE || unreadableBelow,
-                  )
-                : -1;
+            // (one whose `for` is not an error, reported already, if any:
+            // `forInError`)
+            const isUnreadable = ({
+                itemType,
+                unreadableBelow,
+            }: (typeof declarations)[number]) =>
+                itemType === UNREADABLE_ITEM_TYPE || unreadableBelow;
+            const unreadableFirst = declarations.findIndex(
+                (declaration) =>
+                    isUnreadable(declaration) &&
+                    !forInError(declaration.unreadable),
+            );
+            const unreadableAt = !collectionsAlike
+                ? -1
+                : unreadableFirst >= 0
+                  ? unreadableFirst
+                  : declarations.findIndex(isUnreadable);
             // Collections whose item types are known and differ (a
             // `<repeat>` of maths and one of texts) differ whatever their tags
             // (the D74 amendment): the message names their item types. Those
@@ -4039,6 +4098,22 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * Whether `collection` is a `<repeat>` whose `for` is an error
+     * (`doenet-e0081`), shown in place of its iterations: that its items
+     * can't be read is not reported again (DIAG-4).
+     */
+    function forInError(collection: SerializedComponent | undefined) {
+        if (
+            collection?.componentType !== "repeat" ||
+            collection.extending !== undefined
+        ) {
+            return false;
+        }
+        reader ??= collections.reader;
+        return reader.repeatForError(collection) !== undefined;
+    }
+
+    /**
      * What `doenet-w0224` suggests for the collection `collection`, of the
      * tag `tag`, whose item type can't be read, so that what it suggests
      * makes it readable: `componentType` on a `<collect>`; `type` on a
@@ -4441,7 +4516,11 @@ export function checkTypeChangesAtLoad({
         if (!declared) {
             return false;
         }
-        if (declared.status === "ok" && declared.itemTypeUnreadable) {
+        if (
+            declared.status === "ok" &&
+            declared.itemTypeUnreadable &&
+            !forInError(declared.itemTypeUnreadable.collection)
+        ) {
             // Collections, the item type of one of which can't be read: not
             // checked, a warning, and the reference shows the one shown
             // (#2745 item 1), bare or on a tag
