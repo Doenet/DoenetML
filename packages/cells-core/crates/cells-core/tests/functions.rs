@@ -3,7 +3,7 @@
 //! that samples a function itself asks for them (`Document::function_value`).
 
 use cells_core::Document;
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 
 fn at(doc: &mut Document, name: &str, x: f64) -> Option<f64> {
     let c = doc.resolve_path(name).unwrap();

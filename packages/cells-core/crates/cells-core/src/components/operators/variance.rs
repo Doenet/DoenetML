@@ -65,7 +65,7 @@ fn spelled(op: Reduction, population: bool, texts: &[String]) -> String {
 }
 
 /// Its `value`: over numbers, an instruction over `population` and a
-/// hidden port per operand ([`operands`]); over math, an `Evaluate` of
+/// hidden port per operand ([`operands_up_to`]); over math, an `Evaluate` of
 /// `expr` ([`over_math`]).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();

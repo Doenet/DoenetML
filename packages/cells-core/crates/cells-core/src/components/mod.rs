@@ -1548,7 +1548,9 @@ mod tests {
         // the items of a list of components it is given by reference.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
         // own ports (a parabola's equation over its coefficients).
-        const PLAN_CTX_METHODS: usize = 60;
+        // ADR 0102 added `lenient_math`, an attribute's math read as a
+        // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
+        const PLAN_CTX_METHODS: usize = 61;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

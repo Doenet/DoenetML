@@ -124,7 +124,7 @@ impl Spelled {
 }
 
 /// Its `value`: over numbers, an instruction over a hidden port per operand
-/// ([`operands`]). With no operand it has no value, as in the current
+/// ([`operands_up_to`]). With no operand it has no value, as in the current
 /// core; a `<count>` counts its pieces; a `<min>` or `<max>` of one operand
 /// is that operand, so a request on it writes there, as the current core's
 /// does when one operand can change (of several, this core writes none).

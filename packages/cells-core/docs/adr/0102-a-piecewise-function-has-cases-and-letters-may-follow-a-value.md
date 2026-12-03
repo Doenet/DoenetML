@@ -7,7 +7,8 @@ core names no type) and ADR 0053 (text in the tick).
 
 ## Context
 
-Two user decisions of sweep 6:
+Two user decisions of sweep 6, and the math and function gaps of its list
+(decisions 4 to 10):
 
 - `<me>f(x)=$f</me>` over a `<piecewiseFunction>` was refused (`cannot copy
   a <piecewiseFunction>`, 7 tests of `piecewisefunction.test.ts`): like the
@@ -58,10 +59,55 @@ Two user decisions of sweep 6:
    `SymKind::Letters` is now a lookup that makes no string, so an entry past
    `zz` is the missing value.
 
+Sweep 6 also closed these math and function gaps, each as the current core
+does it:
+
+4. **A reduction of many operands is chunked** (`operators::reduce`): a
+   `<sum>`, `<product>`, `<min>`, `<max>` or `<mean>` of more than 63
+   operands reduces chunks of 63 and then the chunks' results (a mean is the
+   sum of chunk sums over the count), and a `<variance>` or
+   `<standardDeviation>` reduces chunk sums and sums of squares
+   (`Reduction::SumOfSquares`) and combines them
+   (`Reduction::VarianceOfSums`); up to `MAX_REDUCED` = 63 x 63 operands,
+   refused beyond.
+5. **`unordered` follows a sole reference**: a `<math>` (`<coords>`) whose
+   content is one reference to a math that is `unordered` is unordered too,
+   as a display setting is (`unordered: display`), and a comparison reads it
+   so (`condition.rs` `written_unordered`, through at most 8 references).
+6. **A label may be the LaTeX of math a prop reference holds**: a
+   `<function>`'s `label` is read as other labels are, and a label whose
+   value is math (`<label>$m.value</label>`) is that math's LaTeX in
+   `\(..\)`, as the current core's.
+7. **An `<evaluate>` simplifies or expands its value as written**
+   (`simplify`, `expand`; `curve::post_code`); otherwise as its function
+   says.
+8. **`<extractMath>` and `<extractMathOperator>`** (`sym/extract.rs`) read
+   the math's tree as the current core's (`["+", "a", ...]`): an operand, a
+   called function, its arguments, the number of operands, or every
+   operand; and the top operator, a string. A tick makes no string (ADR
+   0053), so the compile interns every operator the current core's tree may
+   name (`extract::OPERATORS`) and `SymKind::MathOperator` looks it up; an
+   operator not among them (an author's own operation) is the missing
+   value. An `operand` with no `operandNumber` warns (doenet-w0058).
+9. **A `<math>` may read numbers in scientific notation**
+   (`parseScientificNotation`, read while outlining as `format` is, ADR
+   0083: `ParseOpts::scientific`).
+10. **A `<math>` simplifies under its `assumptions`**
+    (`SymKind::SimplifyAssuming`): with a full `simplify`, its expression
+    (expanded first when `expand` says, as `normalizeMathExpression` does)
+    is simplified under the assumptions, a relation, an `and` of them or a
+    list of either, read as a `<math>`'s own text is (`x ∈ R` is the
+    engine's to read) and may follow a value. A simplify short of full
+    ignores them.
+
 ## Consequences
 
 - Parity: `piecewisefunction.test.ts` 2 → 9; `uniqueVariants.test.ts` gains
-  "can get unique with repeat without variants".
+  "can get unique with repeat without variants"; decisions 4 to 10:
+  `mathoperators.test.ts` 28 → 36 (chunked reductions, `<extractMath>`,
+  `<extractMathOperator>`), `math.test.ts` 30 → 34 (scientific notation,
+  assumptions), `evaluate.test.ts` 15 → 17, `functionTag.test.ts` 88 → 90
+  (labels with math), `value_references.test.ts` 6 → 7 (`unordered`).
 - Not done: a piece whose domain is not numeric (`(s, t)`) is left out of
   the cases, as it is of the evaluation; the current core shows it
   (`{s} < x < t`, "latex combines pieces", "ignore function pieces with
@@ -72,7 +118,15 @@ Two user decisions of sweep 6:
   do; the current core floors it.
 - Cost: a `<piecewiseFunction>` has one more cell and instruction (its
   cases); a structural sequence of letters with a parameter that follows a
-  value interns 702 strings (1404 when its case follows a value).
+  value interns 702 strings (1404 when its case follows a value). A
+  reduction past 63 operands has a hidden cell and instruction per chunk;
+  an `<extractMathOperator>` interns the 49 operator strings; a `<math>`
+  with `assumptions` has two hidden cells (its expression and the
+  assumptions) and one instruction more.
+- Not done here: `parseScientificNotation` on a `<mathInput>` or
+  `<matrixInput>` (their tests read `rawRendererValue`, out of scope);
+  `assumptions` in a comparison; a `<math>` inside a `<round>` (an element
+  inside math, COMP-1).
 
 ## Migration
 
