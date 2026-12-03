@@ -15,9 +15,10 @@
  * added is marked `shown`, has no position, and is never quoted: what is
  * reported quotes the reference as written (`originalPath`).
  *
- * Which `<select>` picks one is read as the load marked it
- * (`markOnePickChoosers`): `numToSelect` left out or written as `1`, and,
- * on a copy that doesn't write one, as the one it copies picks.
+ * Which `<select>` picks one is read by the one definition of a
+ * one-shown-thing at load (`isOneShownThingAtLoad`, D72 item 5):
+ * `numToSelect` left out or written as `1`, and, on a copy that doesn't
+ * write one, as the one it copies picks, through a chain of copies.
  *
  * Runs after sugar and before the type checks at load. The function it
  * returns puts each path back as the resolver left it, once those checks
@@ -25,7 +26,9 @@
  * it was written.
  */
 import type { SerializedComponent } from "./types";
+import type { ComponentInfoObjects } from "../componentInfoObjects";
 import { unwrapSource } from "./convertNormalizedDast";
+import { isOneShownThingAtLoad, literalText } from "./oneShownAtLoad";
 
 /** The index added before an index after a one-shown-thing. */
 export const SHOWN_INDEX = { value: ["1"], shown: true };
@@ -37,24 +40,26 @@ export function isShownIndex(index: any): boolean {
 
 /**
  * Whether the component `node` (or the one a `_copy` makes) is a
- * `<conditionalContent>` or a `<select>` that picks one, as the resolver
- * reads it.
+ * one-shown-thing the resolver stops at with an index left unresolved: a
+ * `<conditionalContent>` or a `<select>` that picks one, by the one
+ * definition (`isOneShownThingAtLoad`, D72 item 5), also written with
+ * `copy` or `extend`. Another chooser that picks one makes a list of values,
+ * whose index the worker reads into its one value as it runs
+ * (`intoOnePickValue`).
  */
-function showsOne(node: SerializedComponent): boolean {
-    const createdType =
+function showsOne(
+    node: SerializedComponent,
+    componentAt: (idx: number) => SerializedComponent | undefined,
+    componentInfoObjects: ComponentInfoObjects,
+): boolean {
+    const type =
         node.componentType === "_copy"
-            ? (node.attributes?._createComponentOfType as any)?.primitive?.value
-            : undefined;
-    const type = createdType ?? node.componentType;
-    if (type === "conditionalContent") {
-        return true;
-    }
-    if (type !== "select") {
-        return false;
-    }
-    // marked at load (`markOnePickChoosers`), also a copy, which picks one
-    // by its own `numToSelect`, or, with none written, by its source's
-    return node.doenetAttributes?.onePick === true;
+            ? literalText(node.attributes?._createComponentOfType)
+            : node.componentType;
+    return (
+        (type === "conditionalContent" || type === "select") &&
+        isOneShownThingAtLoad(node, componentAt, componentInfoObjects)
+    );
 }
 
 /**
@@ -65,6 +70,7 @@ function showsOne(node: SerializedComponent): boolean {
  */
 export function readIndexIntoWhatIsShownAtLoad(
     serializedComponents: (SerializedComponent | string)[],
+    componentInfoObjects: ComponentInfoObjects,
 ): () => void {
     const byIdx = new Map<number, SerializedComponent>();
     const references: SerializedComponent[] = [];
@@ -117,7 +123,10 @@ export function readIndexIntoWhatIsShownAtLoad(
             continue;
         }
         const target = byIdx.get(ref.nodeIdx);
-        if (!target || !showsOne(target)) {
+        if (
+            !target ||
+            !showsOne(target, (idx) => byIdx.get(idx), componentInfoObjects)
+        ) {
             continue;
         }
         const unresolvedPath = ref.unresolvedPath;

@@ -75,18 +75,14 @@ import { isShownIndex } from "./oneShownIndexAtLoad";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
 import type { SerializedComponent, SerializedAttribute } from "./types";
 import { documentReferents } from "./valueReferences";
-import { itemReader } from "./reorderedItemsAtLoad";
+import type { itemReader } from "./reorderedItemsAtLoad";
 import { unwrapSource } from "./convertNormalizedDast";
 import { typeChangeRule, unrelatedTypeChangeArgs } from "../typeChange";
 import { codedDiagnostic } from "../diagnostics";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { sequenceEntryComponentType } from "../sequence";
 import { errorComponentState } from "./errors";
-import {
-    holdsError,
-    isAuthoredListType,
-    listEntryCountAtLoad,
-} from "./listEntryCountAtLoad";
+import { holdsError, isAuthoredListType } from "./listEntryCountAtLoad";
 import { TAGS_MAKING_THEIR_CONTENT } from "../../components/abstract/Copy";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { ownSettingOfWrapper } from "../wrappers";
@@ -95,9 +91,9 @@ import { writtenComponentType } from "../listTypes";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import {
     checkNamesAfterCollectionsAtLoad,
-    collectionTagAsWritten,
     type NameAfterCollection,
 } from "./namesAfterCollectionsAtLoad";
+import { collectionDescriber } from "./collectionsAtLoad";
 import type { DiagnosticRecord } from "@doenet/utils";
 
 /** What `doenetAttributes.typeChangeAtLoad` holds for an error. */
@@ -609,6 +605,11 @@ export function checkTypeChangesAtLoad({
     let reader: ReturnType<typeof itemReader> | undefined;
     // The type of each property, from its component or the DoenetML (TYPE)
     const properties = propertyTypeReader({ componentInfoObjects, referents });
+    // What a collection is, holds and counts (`collectionsAtLoad.ts`)
+    const collections = collectionDescriber({
+        componentInfoObjects,
+        referents,
+    });
 
     /**
      * What each composite or copy a reference names holds
@@ -1142,11 +1143,7 @@ export function checkTypeChangesAtLoad({
         if (!isAuthoredListType(list.componentType, componentInfoObjects)) {
             return { types: new Set(), skip: true };
         }
-        const entries = listEntryCountAtLoad(
-            list,
-            componentInfoObjects,
-            componentAt,
-        );
+        const entries = collections.countOf(list);
         const type = allClasses[list.componentType]?.listEntryComponentType;
         if (entries?.kind !== "written" || typeof type !== "string") {
             return { types: new Set(), skip: true };
@@ -2407,7 +2404,7 @@ export function checkTypeChangesAtLoad({
         if (repeat?.componentType !== "repeat") {
             return undefined;
         }
-        reader ??= itemReader({ componentInfoObjects, referents });
+        reader ??= collections.reader;
         const found = reader.forItemsOf(repeat);
         if (
             !found ||
@@ -2524,15 +2521,7 @@ export function checkTypeChangesAtLoad({
     function collectionItemType(
         component: SerializedComponent,
     ): string | undefined {
-        if (
-            collectionTagAsWritten(
-                component,
-                (idx) =>
-                    referents.componentsByIdx.get(idx) ??
-                    referents.copiesByCreatedIdx.get(idx),
-                componentInfoObjects,
-            ) === undefined
-        ) {
+        if (!collections.isCollection(component)) {
             return undefined;
         }
         const held = holding(component, new Set());
@@ -4781,10 +4770,6 @@ export function checkTypeChangesAtLoad({
         );
     }
 
-    function componentAt(idx: number) {
-        return referents.componentsByIdx.get(idx);
-    }
-
     /**
      * The error for a scalar tag made from the list the author writes
      * `list`, when the DoenetML decides that it does not hold one entry
@@ -4794,11 +4779,7 @@ export function checkTypeChangesAtLoad({
     function authoredListCountError(
         list: SerializedComponent,
     ): TypeChangeAtLoadError | undefined {
-        const entries = listEntryCountAtLoad(
-            list,
-            componentInfoObjects,
-            componentAt,
-        );
+        const entries = collections.countOf(list);
         if (entries?.kind !== "written" || entries.count === 1) {
             return undefined;
         }
@@ -4969,15 +4950,8 @@ export function checkTypeChangesAtLoad({
             return found;
         };
         const named = namedBy(path);
-        const componentAt = (idx: number) =>
-            referents.componentsByIdx.get(idx) ??
-            referents.copiesByCreatedIdx.get(idx);
         for (const node of named ?? []) {
-            const sourceType = collectionTagAsWritten(
-                node,
-                componentAt,
-                componentInfoObjects,
-            );
+            const sourceType = collections.tagOf(node);
             if (sourceType !== undefined) {
                 return {
                     code: "doenet-e0065",
@@ -6216,11 +6190,7 @@ export function checkTypeChangesAtLoad({
                     component.componentType,
                     componentInfoObjects,
                 ) &&
-                listEntryCountAtLoad(
-                    component,
-                    componentInfoObjects,
-                    componentAt,
-                )?.kind === "byValue"
+                collections.countOf(component)?.kind === "byValue"
             ) {
                 // How many entries it holds is decided by a value, so a tag
                 // made from it is missing, with an info, while it does not

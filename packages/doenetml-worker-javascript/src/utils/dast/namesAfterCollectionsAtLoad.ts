@@ -40,10 +40,9 @@
  * reference decided here as it is.
  */
 import type { ComponentInfoObjects } from "../componentInfoObjects";
-import type { SerializedComponent, SerializedAttribute } from "./types";
+import type { SerializedComponent } from "./types";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { documentReferents } from "./valueReferences";
-import { unwrapSource } from "./convertNormalizedDast";
 import { codedDiagnostic } from "../diagnostics";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { ownPropertiesOfComposite } from "../numItems";
@@ -57,6 +56,14 @@ import {
     COUNT_PROPERTIES_NOT_ON_LIST,
     writtenComponentType,
 } from "../listTypes";
+import { collectionWritten } from "./collectionsAtLoad";
+import {
+    attributeOf,
+    copyPicksOne,
+    isOnePickChooserWritten,
+    literalText,
+    refOf,
+} from "./oneShownAtLoad";
 
 /**
  * The reference `reference`, as written, with `numItems` in place of the
@@ -69,18 +76,6 @@ function numItemsInPlaceOf(reference: string, name: string) {
         ? reference
         : `${reference.slice(0, at)}.numItems${reference.slice(at + name.length + 1)}`;
 }
-
-/** The collections built as composites, besides a `<select>`. */
-const COMPOSITE_COLLECTIONS = new Set([
-    "repeat",
-    "repeatForSequence",
-    "collect",
-    "sort",
-    "shuffle",
-    // a `<list>` of objects or content (one of values is made a typed list
-    // when the document loads, before this is read)
-    "list",
-]);
 
 /**
  * The collections a name written inside which belongs to an item, not to
@@ -163,106 +158,6 @@ export function namesAfterCollectionsDiagnostics(
         }
     }
     return diagnostics;
-}
-
-/** The attributes that say how many a chooser or sampler picks. */
-const PICK_ATTRIBUTES = ["numToSelect", "numSamples"];
-
-/**
- * The tag `componentType`, written as `node`, if it is a collection
- * (COLL-1): a chooser or sampler picks as `node` says, or, when a copy
- * doesn't say, as the one it copies (`copied`, the collection that is, if
- * any), else one; any other tag is a collection whatever it holds (a list,
- * a `<sequence>`, a `<repeat>`, a `<collect>`, …).
- */
-export function collectionWritten(
-    componentType: string,
-    node: SerializedComponent,
-    copied: () => string | undefined,
-    componentInfoObjects: ComponentInfoObjects,
-): string | undefined {
-    const componentClass = (
-        componentInfoObjects.allComponentClasses as Record<string, any>
-    )[componentType];
-    if (!componentClass) {
-        return undefined;
-    }
-    const attributes = componentClass.createAttributesObject();
-    const pickAttribute = PICK_ATTRIBUTES.find((name) => name in attributes);
-    if (pickAttribute) {
-        const picks = attributeOf(node, pickAttribute);
-        if (picks === undefined) {
-            return node.componentType === "_copy" && copied() === componentType
-                ? componentType
-                : undefined;
-        }
-        return literalText(picks)?.trim() === "1" ? undefined : componentType;
-    }
-    return COMPOSITE_COLLECTIONS.has(componentType) ||
-        componentClass.listEntryComponentType !== undefined
-        ? componentType
-        : undefined;
-}
-
-/**
- * The tag of the collection `node` is written as (COLL-1), or `undefined`
- * when it is not one. Unlike a name after it (`collectionAt`), a `<group>`
- * is not looked through: a `<group>` is a group, whatever it holds, so a
- * tag made from it is made from a group (D64). A tag written with `copy` or
- * `extend` is the tag written, and a bare reference stands for what it
- * names.
- */
-export function collectionTagAsWritten(
-    node: SerializedComponent,
-    componentAt: (idx: number) => SerializedComponent | undefined,
-    componentInfoObjects: ComponentInfoObjects,
-    seen: Set<number> = new Set(),
-): string | undefined {
-    if (seen.has(node.componentIdx)) {
-        return undefined;
-    }
-    seen.add(node.componentIdx);
-    if (node.componentType === "group") {
-        return undefined;
-    }
-    if (node.componentType !== "_copy") {
-        const tag = collectionWritten(
-            node.componentType,
-            node,
-            () => undefined,
-            componentInfoObjects,
-        );
-        // a typed list made from a `<list>` is written `<list>`
-        return tag === undefined ? undefined : writtenComponentType(node);
-    }
-    const ref = refOf(node);
-    const copied = () => {
-        const target =
-            ref && ref.nodeIdx >= 0 && !((ref.unresolvedPath?.length ?? 0) > 0)
-                ? componentAt(ref.nodeIdx)
-                : undefined;
-        return target
-            ? collectionTagAsWritten(
-                  target,
-                  componentAt,
-                  componentInfoObjects,
-                  seen,
-              )
-            : undefined;
-    };
-    const literal = literalText(node.attributes?._createComponentOfType);
-    const written =
-        literal === undefined
-            ? undefined
-            : componentInfoObjects.componentTypeAsWritten(literal);
-    if (written === undefined) {
-        // a bare reference stands for what it names
-        return copied();
-    }
-    if (written === "group") {
-        return undefined;
-    }
-    return collectionWritten(written, node, copied, componentInfoObjects);
 }
 
 /**
@@ -1418,55 +1313,6 @@ export function checkNamesAfterCollectionsAtLoad({
     return found;
 }
 
-/** The reference a `_copy`, or a reference in an attribute, is of. */
-function refOf(component: SerializedComponent) {
-    const extending: any = component.extending;
-    if (!extending) {
-        return undefined;
-    }
-    return unwrapSource(extending) as
-        | {
-              nodeIdx: number;
-              unresolvedPath: any[] | null;
-              originalPath: any[];
-          }
-        | undefined;
-}
-
-/** The text an attribute is written as, if it is only text. */
-function literalText(attribute: SerializedAttribute | undefined) {
-    if (attribute === undefined) {
-        return undefined;
-    }
-    const attr: any = attribute;
-    if (attr.type === "primitive") {
-        return String(attr.primitive.value);
-    }
-    const children =
-        attr.type === "component"
-            ? attr.component?.children
-            : attr.type === "unresolved"
-              ? attr.children
-              : undefined;
-    if (
-        Array.isArray(children) &&
-        children.every((child: unknown) => typeof child === "string")
-    ) {
-        return children.join("").trim();
-    }
-    return undefined;
-}
-
-/**
- * An attribute of `component`, matched exactly (NAME-0, D51): one written
- * in another case was given the component's spelling before the document
- * loads (`doenet-w0197`), or is an attribute the component doesn't have.
- */
-function attributeOf(component: SerializedComponent, name: string) {
-    const attributes = component.attributes ?? {};
-    return Object.hasOwn(attributes, name) ? attributes[name] : undefined;
-}
-
 /**
  * What a `<group>` holds, as an author counts it (COLL-3): not blank text,
  * nor a `<setup>`.
@@ -1565,109 +1411,6 @@ function withIndex(
           ? `.${corrected}${source.substring(nameEnd, end)}`
           : source.substring(at, end);
     return `${dollars}${source.substring(start, at)}${index}${rest}`;
-}
-
-/**
- * Whether `node` is a chooser or sampler written to pick one (`<select>`,
- * `<selectFromSequence>`, … with no `numToSelect` or `numSamples`, or one
- * written as a literal `1`), which is not a collection (D72, COLL-1): it
- * stands for what it picks, so an index after it reaches into the pick, and
- * it has no `numItems`. A tag written with `extend` or `copy` is left out,
- * as the resolver leaves it out (`branch_container_kind` in Rust): it picks
- * as many as the one it copies.
- */
-export function isOnePickChooserWritten(
-    node: SerializedComponent,
-    componentInfoObjects: ComponentInfoObjects,
-): boolean {
-    if (node.componentType === "_copy" || node.extending) {
-        return false;
-    }
-    const componentClass = (
-        componentInfoObjects.allComponentClasses as Record<string, any>
-    )[node.componentType];
-    if (!componentClass) {
-        return false;
-    }
-    const attributes = componentClass.createAttributesObject();
-    if (!PICK_ATTRIBUTES.some((name) => name in attributes)) {
-        return false;
-    }
-    if (
-        Object.keys(node.attributes ?? {}).some((name) =>
-            ["copy", "extend", "copywithstate"].includes(name.toLowerCase()),
-        )
-    ) {
-        return false;
-    }
-    return (
-        collectionWritten(
-            node.componentType,
-            node,
-            () => undefined,
-            componentInfoObjects,
-        ) === undefined
-    );
-}
-
-/**
- * Whether `node`, a tag written with `copy` or `extend` of a chooser or
- * sampler (a `_copy` making one), picks one: its own `numToSelect` or
- * `numSamples` written as a literal `1`, or, with none written, what it
- * copies picks one (an extend is the same chooser, REF-7; a copy without one
- * takes its source's, CPY-1). `componentAt` finds the component a reference
- * resolved to. The resolver can't see the source's attribute
- * (`branch_container_kind` in Rust), but the DoenetML decides it.
- */
-function copyPicksOne(
-    node: SerializedComponent,
-    componentAt: (idx: number) => SerializedComponent | undefined,
-    componentInfoObjects: ComponentInfoObjects,
-    seen: Set<number> = new Set(),
-): boolean {
-    if (node.componentType !== "_copy" || seen.has(node.componentIdx)) {
-        return false;
-    }
-    seen.add(node.componentIdx);
-    const chooser = literalText(node.attributes?._createComponentOfType);
-    const componentClass =
-        chooser === undefined
-            ? undefined
-            : (componentInfoObjects.allComponentClasses as Record<string, any>)[
-                  chooser
-              ];
-    if (!componentClass) {
-        return false;
-    }
-    const pickAttribute = PICK_ATTRIBUTES.find(
-        (name) => name in componentClass.createAttributesObject(),
-    );
-    if (!pickAttribute) {
-        return false;
-    }
-    const written = attributeOf(node, pickAttribute);
-    if (written !== undefined) {
-        return literalText(written)?.trim() === "1";
-    }
-    const ref = refOf(node);
-    const target =
-        ref && ref.nodeIdx >= 0 && !((ref.unresolvedPath?.length ?? 0) > 0)
-            ? componentAt(ref.nodeIdx)
-            : undefined;
-    if (!target) {
-        return false;
-    }
-    if (target.componentType === "_copy") {
-        return (
-            literalText(target.attributes?._createComponentOfType) ===
-                chooser &&
-            copyPicksOne(target, componentAt, componentInfoObjects, seen)
-        );
-    }
-    return (
-        target.componentType === chooser &&
-        isOnePickChooserWritten(target, componentInfoObjects)
-    );
 }
 
 /**

@@ -149,6 +149,19 @@ const AUTHORED_LISTS = new Set([
 const REORDERED = new Set(["sort", "shuffle"]);
 
 /**
+ * The collections an index picks one of the items of (`$l[2]`, `$so[2]`,
+ * `$sel[1]`), each read as one of those items. (A repeat's iteration is
+ * read from its template.)
+ */
+const ITEMS_PICKED_BY_INDEX = new Set([
+    "list",
+    "select",
+    "sort",
+    "shuffle",
+    "collect",
+]);
+
+/**
  * The components that take items of one type: those that reorder them, and
  * a `<tally>` and `<markers>`, whose categories or markers are of one type
  * (D45 decision 6).
@@ -989,7 +1002,9 @@ export function inputsWrittenWhereNotShownAtLoad({
 /**
  * What the items of a collection are, read from the DoenetML (COLL-4,
  * COLL-5), with `referents` the document's (`documentReferents`): the
- * reading a `<sort>`, `<shuffle>` and a repeat's `for` share.
+ * reading a `<sort>`, `<shuffle>` and a repeat's `for` share, and the items
+ * of the one description of a collection at load (`collectionsAtLoad.ts`),
+ * which every pass reading items reads them with.
  */
 export function itemReader({
     componentInfoObjects,
@@ -1193,7 +1208,7 @@ export function itemReader({
             // flattened into its items, unless it is an error itself
             return component.doenetAttributes?.reorderErrorAtLoad
                 ? UNKNOWN
-                : itemsOfChildren(component.children ?? [], seen);
+                : itemsOfChildren(sugaredChildren(component), seen);
         }
         if (type === "list") {
             // a `<list>` of objects or content (one of values is made a
@@ -1367,17 +1382,17 @@ export function itemReader({
             path[0].name === "" &&
             path[0].index?.length === 1
         ) {
-            // An index into a `<list>` of objects or content (`$l[2]`) is
-            // one of its items, which are all of one type, so is read as its
-            // first item.
-            const listNode =
+            // An index into a collection whose items an index picks among
+            // (`$l[2]` of a `<list>` of objects or content, `$so[2]`,
+            // `$sel[1]`) is one of its items, read as the first when they
+            // are all of one type.
+            const picked = itemPickedFrom(
                 componentsByIdx.get(ref.nodeIdx) ??
-                copiesByCreatedIdx.get(ref.nodeIdx);
-            if (listNode?.componentType === "list") {
-                const listItems = itemsOf(listNode, seen);
-                return listItems.unknown || listItems.items.length === 0
-                    ? UNKNOWN
-                    : { items: [listItems.items[0]], unknown: false };
+                    copiesByCreatedIdx.get(ref.nodeIdx),
+                seen,
+            );
+            if (picked !== undefined) {
+                return picked;
             }
         }
         if (path.length > 0) {
@@ -1454,6 +1469,122 @@ export function itemReader({
             }
         }
         return itemsOf(node, seen);
+    }
+
+    /**
+     * What an index into `node` picks (`itemsOfCopy`), when `node` is a
+     * collection whose items an index picks among, else `undefined`: one of
+     * its items, read as the first when the DoenetML gives them as all of
+     * one type and tag, as the tag they share when they are of one type but
+     * not one tag (`$so[3]` of `<sort>3 $m 2</sort>` is a math, which may
+     * be `$m`, not a number), or not known.
+     */
+    function itemPickedFrom(
+        node: SerializedComponent | undefined,
+        seen: Set<number>,
+    ): Items | undefined {
+        if (
+            node === undefined ||
+            !ITEMS_PICKED_BY_INDEX.has(node.componentType) ||
+            (node.componentType !== "list" && node.extending !== undefined)
+        ) {
+            return undefined;
+        }
+        const found = itemsOf(node, seen);
+        const types = new Set(found.items.map((item) => typeOf(item)));
+        if (
+            found.unknown ||
+            found.items.length === 0 ||
+            types.size !== 1 ||
+            types.has(undefined)
+        ) {
+            return UNKNOWN;
+        }
+        const first = found.items[0];
+        const tag = sharedTag(found.items);
+        return {
+            items: [
+                tag === undefined || tag === first.tag
+                    ? first.kind === "one"
+                        ? // any item may be picked, not the text written
+                          // first: a message names `$so[2]` of `<sort>3 1
+                          // 2</sort>` as a number, not as `3` (DIAG-3)
+                          { ...first, piece: undefined }
+                        : first
+                    : { kind: "one", tag },
+            ],
+            unknown: false,
+        };
+    }
+
+    const sugared = new Map<
+        SerializedComponent,
+        (SerializedComponent | string)[]
+    >();
+
+    /**
+     * The children of `component`, a `<sort>` or `<shuffle>`, as its sugar
+     * makes them (`returnBreakStringsIntoTypeSugarInstruction`): text
+     * written in it, read before the sugar runs, is the components the
+     * sugar makes of it, so that a pass before the sugar reads the items a
+     * pass after it reads (`<list>$so <text>hi</text></list>` of `<sort
+     * name="so">3 1 2</sort>`, D46). After the sugar, no text is left but
+     * blanks, and the children are read as they are.
+     */
+    function sugaredChildren(
+        component: SerializedComponent,
+    ): (SerializedComponent | string)[] {
+        const children = component.children ?? [];
+        if (
+            !children.some(
+                (child) => typeof child === "string" && child.trim() !== "",
+            )
+        ) {
+            return children;
+        }
+        const known = sugared.get(component);
+        if (known) {
+            return known;
+        }
+        // the attributes the sugar is given (`applySugar`): those written
+        // as a primitive
+        const componentAttributes: Record<string, unknown> = {};
+        for (const [name, attribute] of Object.entries(
+            component.attributes ?? {},
+        )) {
+            const attr: any = attribute;
+            if (attr.type === "primitive") {
+                componentAttributes[name] = attr.primitive;
+            }
+        }
+        let result = children;
+        for (const instruction of allClasses[
+            component.componentType
+        ]?.returnSugarInstructions() ?? []) {
+            if (instruction.childrenRegex) {
+                const childTypes = result
+                    .map((child) => (typeof child === "string" ? "s" : "n"))
+                    .join("");
+                const match = childTypes.match(instruction.childrenRegex);
+                if (!match || match[0].length !== result.length) {
+                    continue;
+                }
+            }
+            const made = instruction.replacementFunction({
+                matchedChildren: [...result],
+                componentAttributes,
+                writtenAttributeNames: Object.keys(component.attributes ?? {}),
+                componentInfoObjects,
+                // indices no component of the document has, so that none
+                // made here is taken for one being read (`seen`)
+                nComponents: -1e9,
+            });
+            if (made?.success && made.newChildren) {
+                result = made.newChildren;
+            }
+        }
+        sugared.set(component, result);
+        return result;
     }
 
     /** Whether the copy `copy` is written with children it adds. */
@@ -1719,8 +1850,20 @@ export function itemReader({
         ) {
             return undefined;
         }
+        return sharedTag(found.items);
+    }
+
+    /**
+     * The tag the items `items`, all of one type (`typeOf`), share: the tag
+     * of each, or, for values of tags built on one another, the widest
+     * (integer, then number, then math), and for objects of tags built on
+     * one, that one (D44 decisions 2 and 3, D46: a `<number>` beside a
+     * `<math>` is a math). `undefined` for items of several components or
+     * content of several tags, or an item whose type isn't known.
+     */
+    function sharedTag(items: Item[]): string | undefined {
         const tags = new Set<string>();
-        for (const item of found.items) {
+        for (const item of items) {
             if (item.kind !== "one" || typeOf(item) === undefined) {
                 return undefined;
             }
@@ -1729,7 +1872,7 @@ export function itemReader({
         if (tags.size === 1) {
             return [...tags][0];
         }
-        const key = typeOf(found.items[0])!;
+        const key = typeOf(items[0])!;
         if (key === "math") {
             for (const widest of ["integer", "number"]) {
                 if ([...tags].every((tag) => inherits(tag, widest))) {

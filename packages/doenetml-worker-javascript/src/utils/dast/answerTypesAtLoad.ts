@@ -58,8 +58,7 @@ import { unwrapSource } from "./convertNormalizedDast";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { answerContentType } from "../answerContentType";
 import { allComponents } from "./copiedAwards";
-import { listReferenceReader } from "./listArgumentsAtLoad";
-import { collectionTagAsWritten } from "./namesAfterCollectionsAtLoad";
+import { collectionDescriber } from "./collectionsAtLoad";
 import { hasCommaOutsideBrackets } from "./listsInMathAtLoad";
 import { LIST_INPUT } from "./listInputsAtLoad";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
@@ -142,13 +141,11 @@ export function decideAnswerTypesAtLoad({
     const { responseRead, tagOfComponent, inputsForAnswer } =
         propertyTypeReader({ componentInfoObjects, referents });
 
-    const { namesList } = listReferenceReader({
+    const collections = collectionDescriber({
         componentInfoObjects,
         referents,
     });
-    const componentAt = (idx: number) =>
-        referents.componentsByIdx.get(idx) ??
-        referents.copiesByCreatedIdx.get(idx);
+    const { namesList } = collections;
 
     function inherits(componentType: string, base: string) {
         return componentInfoObjects.isInheritedComponentType({
@@ -520,11 +517,7 @@ export function decideAnswerTypesAtLoad({
                 return isSourceList(c);
             }
         }
-        if (
-            collectionTagAsWritten(c, componentAt, componentInfoObjects) !==
-                undefined ||
-            isChoiceOfLists(c)
-        ) {
+        if (collections.isCollection(c) || isChoiceOfLists(c)) {
             return true;
         }
         // a copy with no content of its own (`<group copy="$g"/>`) shows
@@ -724,11 +717,7 @@ export function decideAnswerTypesAtLoad({
 
     /** A collection written out (`<collect>`, `<sequence>`), not a reference. */
     function isWrittenCollection(c: SerializedComponent) {
-        return (
-            c.componentType !== "_copy" &&
-            collectionTagAsWritten(c, componentAt, componentInfoObjects) !==
-                undefined
-        );
+        return c.componentType !== "_copy" && collections.isCollection(c);
     }
 
     for (const answer of answers) {

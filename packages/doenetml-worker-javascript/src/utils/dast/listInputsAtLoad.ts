@@ -14,7 +14,10 @@
  */
 import type { SerializedComponent } from "./types";
 import { attributeOf, literalText } from "./choiceErrorsAtLoad";
+import type { ComponentInfoObjects } from "../componentInfoObjects";
 import { unwrapSource } from "./convertNormalizedDast";
+import { isOneShownThingAtLoad, isWrapperOfOneAtLoad } from "./oneShownAtLoad";
+import { ONE_SHOWN_WRAPPERS } from "../wrappers";
 
 export const LIST_INPUT = "_mathListInput";
 
@@ -198,12 +201,6 @@ export function convertListInputsAtLoad({
 }
 
 /**
- * A group, or a one-shown-thing, written as a list's whole content: it
- * stands for what it holds or shows (D85 item 7, D72, COLL-3).
- */
-const WRITTEN_ONE_SHOWN = ["group", "conditionalContent", "select"];
-
-/**
  * Mark each authored list whose whole content is one reference
  * (`<mathList>$mi</mathList>`, `<list>$ml</list>`, and the reference an
  * `extend` or `copy` of a list is made with), nothing else written beside
@@ -215,47 +212,114 @@ const WRITTEN_ONE_SHOWN = ["group", "conditionalContent", "select"];
  * rule decides the count (D85 amended, item 3; `wholeContentList` in
  * `AuthoredValueList.js`). After the value references, while the reference
  * is still a `_copy` (a composite) only where it gives a list or a component.
- * A group or one-shown-thing written as the whole content (a
- * `<conditionalContent>`, a `<select>`) is marked as a reference is: it
- * stands for the one list it shows now, if it does (D85 item 7).
+ * A one-shown-thing or a wrapper of one written as the whole content (a
+ * `<conditionalContent>`, a `<select>` that picks one, a `<group>` of one;
+ * the one definition, `oneShownAtLoad.ts`, D72 item 5) is marked as a
+ * reference is: it stands for the one list it shows now, if it does (D85
+ * item 7). A chooser that picks another count, or a count given by a
+ * reference, is a collection (COLL-1), and a group of several holds several
+ * (COLL-3): a list holding one is written entry by entry, its count fixed
+ * (D85 item 3). Each authored list with a component written in it is
+ * marked too (`doenetAttributes.componentWritten`): its entries aren't its
+ * own, though the component shows nothing now (D85 item 3).
  */
 export function markWholeContentReferencesAtLoad({
     serializedComponents,
     componentInfoObjects,
 }: {
     serializedComponents: (SerializedComponent | string)[];
-    componentInfoObjects: { allComponentClasses: Record<string, any> };
+    componentInfoObjects: ComponentInfoObjects;
 }) {
+    const byIdx = new Map<number, SerializedComponent>();
+    function collect(component: SerializedComponent) {
+        byIdx.set(component.componentIdx, component);
+        const createdIdx = component.attributes?._createComponentIdx;
+        if (createdIdx !== undefined) {
+            const idx = Number(literalText(createdIdx));
+            if (Number.isInteger(idx) && !byIdx.has(idx)) {
+                byIdx.set(idx, component);
+            }
+        }
+        for (const child of component.children ?? []) {
+            if (typeof child === "object") {
+                collect(child);
+            }
+        }
+        for (const attribute of Object.values(component.attributes ?? {})) {
+            if (attribute.type === "component") {
+                collect(attribute.component);
+            }
+        }
+    }
+    for (const component of serializedComponents) {
+        if (typeof component === "object") {
+            collect(component);
+        }
+    }
+    const componentAt = (idx: number) => byIdx.get(idx);
+
     function visit(component: SerializedComponent) {
         const children = component.children ?? [];
         // an authored list (`AuthoredValueList`), the class that says
         // whether it takes a write as a whole
         if (
-            componentInfoObjects.allComponentClasses[component.componentType]
-                ?.listTakesWholeWrite !== undefined
+            (componentInfoObjects.allComponentClasses as Record<string, any>)[
+                component.componentType
+            ]?.listTakesWholeWrite !== undefined
         ) {
             const written = children.filter(
                 (child) => typeof child !== "string" || child.trim() !== "",
             );
+            // a component written in it (beside a `<setup>`), even one that
+            // shows nothing now (an empty `<group>`, a `<conditionalContent>`
+            // showing no case): its entries aren't its own, and a write can't
+            // add or remove one, so its count is fixed (D85 item 3;
+            // `entriesOwn`)
+            if (
+                written.some(
+                    (child) =>
+                        typeof child === "object" &&
+                        child.componentType !== "setup",
+                )
+            ) {
+                component.doenetAttributes = {
+                    ...component.doenetAttributes,
+                    componentWritten: true,
+                };
+            }
             const only = written.length === 1 ? written[0] : undefined;
             if (
                 typeof only === "object" &&
                 ((only.componentType === "_copy" &&
                     only.extending !== undefined) ||
-                    WRITTEN_ONE_SHOWN.includes(only.componentType))
+                    // one the worker passes through as it runs
+                    // (`ONE_SHOWN_WRAPPERS`): a chooser of values, such as
+                    // a `<selectFromSequence>`, is a list of its own
+                    (ONE_SHOWN_WRAPPERS.includes(only.componentType) &&
+                        isOneShownThingAtLoad(
+                            only,
+                            componentAt,
+                            componentInfoObjects,
+                        )) ||
+                    isWrapperOfOneAtLoad(only))
             ) {
-                // a reference, or a group or one-shown-thing written there
-                // (`<list><conditionalContent>…</conditionalContent></list>`),
-                // which stands for the one list it shows now, if it does
-                // (D85 item 7; `wholeContentShown`)
+                // a reference, or a one-shown-thing or a wrapper of one
+                // written there (`<list><conditionalContent>…
+                // </conditionalContent></list>`), which stands for the one
+                // list it shows now, if it does (D85 item 7;
+                // `wholeContentShown`)
                 component.doenetAttributes = {
                     ...component.doenetAttributes,
                     wholeContentReference: only.componentIdx,
                 };
             } else if (
                 typeof only === "object" &&
-                componentInfoObjects.allComponentClasses[only.componentType]
-                    ?.listTakesWholeWrite !== undefined
+                (
+                    componentInfoObjects.allComponentClasses as Record<
+                        string,
+                        any
+                    >
+                )[only.componentType]?.listTakesWholeWrite !== undefined
             ) {
                 // an authored list written as the whole content
                 // (`<list><mathList>1 2</mathList></list>`, `<list><mathList
