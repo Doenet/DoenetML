@@ -31,3 +31,7 @@ pub const COUNT: usize = Props::AT.count;
 /// The position of `allIteratesWithInitial`: as a number, how many values that list
 /// holds.
 pub const ALL: usize = Props::AT.allIteratesWithInitial;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "function_iterates.spec.rs"]
+mod spec;

@@ -184,6 +184,20 @@ containers! {
     };
 }
 
+// The specs of the inline modules here sit beside this file.
+#[cfg(all(test, feature = "testing"))]
+#[path = "group.spec.rs"]
+mod group_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "reference.spec.rs"]
+mod reference_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "setup.spec.rs"]
+mod setup_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "sticky_group.spec.rs"]
+mod sticky_group_spec;
+
 /// `<stickyGroup>`: members that snap to one another when dragged.
 pub mod sticky_group {
     use super::*;

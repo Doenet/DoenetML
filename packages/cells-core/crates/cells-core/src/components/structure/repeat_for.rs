@@ -18,3 +18,7 @@ component! {
     presentation { asList }
     machinery: RepeatFor,
 }
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "repeat_for.spec.rs"]
+mod spec;

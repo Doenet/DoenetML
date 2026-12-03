@@ -150,46 +150,6 @@ fn an_error_a_growth_would_find_is_reported_at_load() {
     }
 }
 
-// An interface name is typed over every branch (ADR 0076 §5): a text of
-// `$c2.v`, a number in each of `c2`'s cases, is that number's text (ADR
-// 0053), where it once aliased the number and left the choice holding a
-// number in one case and a text in the other. A name that is a text in
-// one case and a number in another is in no interface.
-#[test]
-fn an_interface_name_is_typed_over_its_branches() {
-    let doc = load(
-        r#"<booleanInput name="g"/><numberInput name="n"/>
-<conditionalContent name="c2">
-  <case condition="$g"><number name="v">$n</number></case>
-  <else><number name="v">2</number></else>
-</conditionalContent>
-<conditionalContent name="cc">
-  <case condition="$g"><text name="t">hi</text></case>
-  <else><text name="t">$c2.v</text></else>
-</conditionalContent>
-<p name="p">$cc.t</p>"#,
-    )
-    .unwrap();
-    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
-    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2");
-    let doc = load(
-        r#"<booleanInput name="g"/>
-<conditionalContent name="cc">
-  <case condition="$g"><text name="t">hi</text></case>
-  <else><number name="t">2</number></else>
-</conditionalContent>
-<p>$cc.t</p>"#,
-    )
-    .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-not-in-interface"),
-        "{:?}",
-        doc.diagnostics()
-    );
-}
-
 // What a reference to a whole pick needs of its referent holds of every
 // option, as the abstract build stands for them all: a prefill names a
 // value that is not computed in each, though iteration 2, whose pick could

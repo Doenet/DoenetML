@@ -17,3 +17,7 @@ component! {
 
 /// The position of `count`: how many components it collects.
 pub const COUNT: usize = Props::AT.count;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "collect.spec.rs"]
+mod spec;

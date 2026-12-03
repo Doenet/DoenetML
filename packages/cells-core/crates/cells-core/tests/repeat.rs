@@ -63,14 +63,6 @@ fn repeat_expands_to_its_count_and_names_are_scoped() {
 }
 
 #[test]
-fn sequence_from_to_step_defines_the_count_and_values() {
-    let doc = load(r#"<repeatForSequence name="r" from="0" to="1" step="0.25" valueName="v"><number name="m">$v</number></repeatForSequence>"#).unwrap();
-    assert_eq!(doc.value("r", "count"), Some(5.0));
-    assert_eq!(val(&doc, &["r", "5", "m"], "value"), 1.0);
-    assert_eq!(val(&doc, &["r", "2", "m"], "value"), 0.25);
-}
-
-#[test]
 fn changing_the_count_rebuilds_within_the_tick_and_keeps_moved_points() {
     let mut doc = load(POINTS).unwrap();
     // Move iteration 2's point, then shrink past it, then grow back.
@@ -106,19 +98,6 @@ fn changing_the_count_rebuilds_within_the_tick_and_keeps_moved_points() {
     );
     assert_eq!(val(&doc, &["r", "5", "p"], "x"), 5.0);
     assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn bad_counts_are_floored_clamped_and_capped() {
-    let mut doc = load(r#"<numberInput name="n" value="2.9"/><repeatForSequence name="r" length="$n" maxNumber="4"><point/></repeatForSequence>"#).unwrap();
-    let r = doc.resolve_path("r").unwrap();
-    assert_eq!(doc.children(r).count(), 2);
-    for (ask, expect) in [(-3.0, 0), (f64::NAN, 0), (1e9, 4), (3.2, 3)] {
-        let n = doc.cell("n", "value").unwrap();
-        doc.request(&[req(n, ask)]);
-        let r = doc.resolve_path("r").unwrap();
-        assert_eq!(doc.children(r).count(), expect, "length {ask}");
-    }
 }
 
 #[test]
@@ -183,35 +162,6 @@ fn single_component_iteration_can_be_referenced_bare() {
         doc.prop_cells(copy, "x").unwrap()[0],
         cell(&doc, &["r", "2"], "x")
     );
-}
-
-#[test]
-fn collect_gathers_through_a_repeat_and_follows_its_growth() {
-    let mut doc = load(&format!(
-        "{POINTS}<graph name=\"g2\"><collect name=\"c\" componentType=\"point\" from=\"$g\"/></graph><number name=\"second\">$c[2].y</number><number name=\"cnt\">$c.count</number>"
-    ))
-    .unwrap();
-    assert_eq!(doc.value("cnt", "value"), Some(3.0));
-    assert_eq!(doc.value("second", "value"), Some(1.0));
-    let c = doc.resolve_path("c").unwrap();
-    assert_eq!(doc.children(c).count(), 3);
-    // The copies share cells with the originals.
-    let Child::Component(copy1) = doc.children(c).next().unwrap() else {
-        panic!()
-    };
-    assert_eq!(
-        doc.prop_cells(copy1, "x"),
-        Some(vec![cell(&doc, &["r", "1", "p"], "x")])
-    );
-    // Growing the repeat grows the collect in the same rebuild.
-    let n = doc.cell("n", "value").unwrap();
-    doc.request(&[req(n, 5.0)]);
-    assert_eq!(doc.value("cnt", "value"), Some(5.0));
-    assert_eq!(doc.children(doc.resolve_path("c").unwrap()).count(), 5);
-    // A request on the collect count is dropped: it is a counted value,
-    // not state (ADR 0028).
-    let tick = doc.request(&[req(doc.cell("cnt", "value").unwrap(), 9.0)]);
-    assert_eq!(tick.dropped.len(), 1);
 }
 
 #[test]
@@ -548,24 +498,4 @@ fn an_index_after_an_iteration_names_a_component_of_it_by_place() {
         assert_eq!(doc.rendered_text(c), "11", "{name}");
     }
     assert_eq!(reference::check(&doc), None);
-}
-
-/// `<repeat for>` over a `<repeatForSequence>` with a body of its own is a
-/// repeat over its iterations to the current core (`repeat.test.ts`), not
-/// over the numbers it counts: refused, as a repeat over a repeat is. Over
-/// a structural `<sequence>` it reads the numbers.
-#[test]
-fn a_repeat_over_a_repeat_with_a_body_is_refused() {
-    let (code, m) = load_error(
-        r#"<mathList name="m">11 22 33 44</mathList>
-        <repeatForSequence from="2" to="3" valueName="i" name="rounded"><round>$m[$i]</round></repeatForSequence>
-        <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>"#,
-    );
-    assert_eq!(code, "cells-unsupported", "{m}");
-    let doc = load(
-        r#"<mathInput name="n" prefill="3"/><sequence name="s" from="2" to="$n"/>
-        <p name="p"><repeat for="$s" valueName="i">$i</repeat></p>"#,
-    )
-    .unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2, 3");
 }

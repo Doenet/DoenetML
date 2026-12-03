@@ -1,0 +1,221 @@
+//! `<conditionalContent>` and `<feedback>`: the first `<case>` whose
+//! condition holds, else the `<else>`, else nothing; `choice` its place.
+//! A name every branch has, of one type, is named through the choice
+//! (`$cc.x`), the active branch's; requests through it land there. The
+//! `<case>` it holds is specified here: it has no spec of its own.
+
+use crate::spec;
+
+spec! {
+    conditional_content;
+
+    case "names through it follow the active case" {
+        doenet r#"<numberInput name="n" value="5"/>
+                  <conditionalContent name="cc">
+                    <case condition="$n > 0"><number name="x">1</number> <numberInput name="w" value="10"/></case>
+                    <case condition="$n < 0"><number name="x">-1</number> <numberInput name="w" value="20"/></case>
+                    <else><number name="x">0</number> <numberInput name="w" value="30"/></else>
+                  </conditionalContent>
+                  <number name="sx">$cc.x</number>
+                  <number name="sw">$cc.w</number>"#;
+        expect { "cc.choice" = 1, "sx.value" = 1, "sw.value" = 10, "cc.x.value" = 1 }
+        request { "n.value" = -3 }
+        expect { "cc.choice" = 2, "sx.value" = -1, "sw.value" = 20 }
+        request { "n.value" = 0 }
+        expect { "cc.choice" = 3, "sx.value" = 0, "sw.value" = 30 }
+    }
+
+    case "no comparison holds of NaN: the else" {
+        doenet r#"<numberInput name="n" value="5"/>
+                  <conditionalContent name="cc">
+                    <case condition="$n > 0"><number name="x">1</number></case>
+                    <else><number name="x">0</number></else>
+                  </conditionalContent>"#;
+        request { "n.value" = f64::NAN }
+        expect { "cc.choice" = 2, "cc.x.value" = 0 }
+    }
+
+    case "a request through it lands on the active case, which keeps it" {
+        doenet r#"<numberInput name="n" value="5"/>
+                  <conditionalContent name="cc">
+                    <case condition="$n > 0"><numberInput name="w" value="10"/></case>
+                    <case condition="$n < 0"><numberInput name="w" value="20"/></case>
+                    <else><numberInput name="w" value="30"/></else>
+                  </conditionalContent>
+                  <mathInput name="sw" bindValueTo="$cc.w"/>"#;
+        request { "sw.value" = 11 }
+        expect { "sw.value" = 11, "cc.w.value" = 11 }
+        request { "n.value" = -1 }
+        expect { "sw.value" = 20 }
+        request { "sw.value" = 21 }
+        request { "n.value" = 2 }
+        expect { "sw.value" = 11 }
+        request { "n.value" = -2 }
+        expect { "sw.value" = 21 }
+    }
+
+    case "a request cannot choose a case" {
+        doenet r#"<numberInput name="n" value="5"/>
+                  <conditionalContent name="cc">
+                    <case condition="$n > 0"><number name="x">1</number></case>
+                    <else><number name="x">0</number></else>
+                  </conditionalContent>
+                  <mathInput name="c" bindValueTo="$cc.choice"/>"#;
+        request { "c.value" = 2 }
+        dropped(1)
+        expect { "cc.choice" = 1 }
+    }
+
+    case "a condition on it is one case; none holding, nothing is chosen" {
+        doenet r#"<numberInput name="n" value="0"/>
+                  <conditionalContent name="pos" condition="$n > 0"><number name="k">1</number></conditionalContent>"#;
+        expect { "pos.choice" = 0 }
+        request { "n.value" = 2 }
+        expect { "pos.choice" = 1 }
+    }
+
+    case "a feedback shows while its condition holds" {
+        doenet r#"<mathInput name="n" prefill="1"/>
+                  <feedback name="f" condition="$n > 2"><p>big</p></feedback>"#;
+        expect { "f.choice" = 0 }
+        request { "n.value" = 5 }
+        expect { "f.choice" = 1 }
+    }
+
+    case "conditions read connectives, parentheses and entities" {
+        doenet r#"<numberInput name="n" value="0"/>
+                  <booleanInput name="b"/>
+                  <conditionalContent name="cc">
+                    <case condition="not ($n>0 or $n<0 or $n=0)"><number name="r">1</number></case>
+                    <case condition="$n &gt;= 2 and !$b"><number name="r">2</number></case>
+                    <case condition="($n + 1) * 2 = 4 || $b"><number name="r">3</number></case>
+                    <case condition="$n != 0 && true"><number name="r">4</number></case>
+                    <else><number name="r">5</number></else>
+                  </conditionalContent>
+                  <number name="out">$cc.r</number>"#;
+        expect { "out.value" = 5 }
+        request { "n.value" = f64::NAN }
+        expect { "out.value" = 1 }
+        request { "n.value" = 3 }
+        expect { "out.value" = 2 }
+        request { "n.value" = 1 }
+        expect { "out.value" = 3 }
+        request { "n.value" = 3, "b.value" = 1 }
+        expect { "out.value" = 3 }
+        request { "n.value" = -1, "b.value" = 0 }
+        expect { "out.value" = 4 }
+    }
+
+    case "a condition may read another choice's names" {
+        doenet r#"<numberInput name="n" value="1"/>
+                  <conditionalContent name="cc1">
+                    <case condition="$n > 0"><number name="sign">1</number></case>
+                    <else><number name="sign">-1</number></else>
+                  </conditionalContent>
+                  <conditionalContent name="cc2">
+                    <case condition="$cc1.sign > 0"><number name="v">100</number></case>
+                    <else><number name="v">200</number></else>
+                  </conditionalContent>
+                  <number name="out">$cc2.v</number>"#;
+        expect { "out.value" = 100 }
+        request { "n.value" = -1 }
+        expect { "out.value" = 200 }
+    }
+
+    case "a condition reading its own names is a cycle" {
+        doenet r#"<conditionalContent name="cc">
+                    <case condition="$cc.x > 0"><number name="x">1</number></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>"#;
+        diagnostics["doenet-e0005"]
+    }
+
+    case "texts are chosen as numbers are" {
+        doenet r#"<booleanInput name="b"/>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><text name="t">dog</text></case>
+                    <else><text name="t">cat</text></else>
+                  </conditionalContent>
+                  <text name="copy">$cc.t</text>"#;
+        expect { "copy.value" = "cat" }
+        request { "b.value" = 1 }
+        expect { "copy.value" = "dog" }
+    }
+
+    case "a math chosen may be symbolic" {
+        doenet r#"<booleanInput name="b"/>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><math name="m">x^2</math></case>
+                    <else><math name="m">x+1</math></else>
+                  </conditionalContent>
+                  <math name="copy" expand>2 $cc.m</math>"#;
+        expect { "copy.expr" = "2 x + 2" }
+        request { "b.value" = 1 }
+        expect { "copy.expr" = "2 x^2" }
+    }
+
+    case "a name is typed over every branch: a text of a number in each is its text" {
+        doenet r#"<booleanInput name="g"/><numberInput name="n"/>
+                  <conditionalContent name="c2">
+                    <case condition="$g"><number name="v">$n</number></case>
+                    <else><number name="v">2</number></else>
+                  </conditionalContent>
+                  <conditionalContent name="cc">
+                    <case condition="$g"><text name="t">hi</text></case>
+                    <else><text name="t">$c2.v</text></else>
+                  </conditionalContent>"#;
+        expect { "cc.t.value" = "2" }
+        request { "g.value" = 1 }
+        expect { "cc.t.value" = "hi" }
+    }
+
+    case "a name of another type in another branch is not named through it" {
+        doenet r#"<numberInput name="ni"/>
+                  <conditionalContent name="cc">
+                    <case condition="$ni = 1"><math name="x">a + 2 b</math></case>
+                    <else><text name="x">Hi there</text></else>
+                  </conditionalContent>
+                  <math>$cc.x</math>"#;
+        diagnostics["cells-not-in-interface"]
+    }
+
+    case "a name missing from a branch is not named through it" {
+        doenet r#"<numberInput name="n"/>
+                  <conditionalContent name="cc">
+                    <case condition="$n > 0"><number name="x">1</number></case>
+                    <else><number name="y">2</number></else>
+                  </conditionalContent>
+                  <number>$cc.x</number>"#;
+        diagnostics["cells-not-in-interface"]
+    }
+
+    case "without an else, no name is named through it" {
+        doenet r#"<numberInput name="n"/>
+                  <conditionalContent name="cc" condition="$n > 0"><number name="x">1</number></conditionalContent>
+                  <number>$cc.x</number>"#;
+        diagnostics["cells-not-in-interface"]
+    }
+
+    case "a bare name inside a branch is private: it names nothing" {
+        doenet r#"<numberInput name="n"/>
+                  <conditionalContent name="cc"><case condition="$n > 0"><number name="x">1</number></case><else><number name="x">2</number></else></conditionalContent>
+                  <number name="m">$x</number>"#;
+        diagnostics["doenet-w0104"]
+        expect { "m.value" = crate::program::MISSING }
+    }
+
+    case "an extend of it is refused" {
+        doenet r#"<numberInput name="n"/>
+                  <conditionalContent name="cc" condition="$n>0"><number>1</number></conditionalContent>
+                  <conditionalContent extend="$cc"/>"#;
+        diagnostics["cells-banned"]
+    }
+
+    case "hide hides what it shows" {
+        doenet r#"<booleanInput name="h" prefill="true"/>
+                  <conditionalContent name="cc" hide="$h"><case condition="true"><number name="x">1</number></case></conditionalContent>"#;
+        expect { "cc.hide" = 1, "cc.choice" = 1 }
+        request { "h.value" = 0 }
+        expect { "cc.hide" = 0 }
+    }
+}

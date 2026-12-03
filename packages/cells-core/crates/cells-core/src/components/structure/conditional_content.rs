@@ -24,3 +24,7 @@ component! {
 pub const CHOICE: usize = Props::AT.choice;
 /// The position of `hide`: 1 when what the choice shows is hidden.
 pub const HIDE: usize = Props::AT.hide;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "conditional_content.spec.rs"]
+mod spec;

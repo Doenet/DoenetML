@@ -1,6 +1,6 @@
-//! `<functionIterates>`, `<repeat for>` over its iterates, tuples,
-//! `<clampNumber>`, `<polyline>`, `prefill="$n"` and `<triggerSet>`, alone
-//! and together in the SIR simulation.
+//! Tuples, `<clampNumber>`, `prefill="$n"` and `<triggerSet>`, alone and
+//! together with `<functionIterates>`, `<repeat for>` over its iterates and
+//! `<polyline>` in the SIR simulation.
 
 use cells_core::components::ComponentType;
 use cells_core::testing::reference;
@@ -42,50 +42,6 @@ fn sir(s0: f64, i0: f64, r0: f64, a: f64, b: f64, n: usize) -> Vec<[f64; 3]> {
         out.push([s - b * s * i, i + b * s * i - a * i, r + a * i]);
     }
     out
-}
-
-const LOGISTIC: &str = r#"
-<number name="r">2.5</number>
-<function name="f" variables="u">$r u (1 - u)</function>
-<numberInput name="n" value="4"/>
-<functionIterates name="fi" function="$f" initialValue="0.5" numIterates="$n"/>
-<repeat name="rp" for="$fi.allIteratesWithInitial" valueName="x" indexName="i">
-  <number name="v">$x[1]</number>
-  <number name="t">$i - 1</number>
-</repeat>
-"#;
-
-#[test]
-fn scalar_iterates() {
-    let mut doc = load(LOGISTIC).unwrap();
-    assert_eq!(reference::check(&doc), None);
-    let mut u = 0.5;
-    for k in 1..=5 {
-        assert!(
-            close(val(&doc, &format!("rp[{k}].v"), "value"), u),
-            "iterate {k}"
-        );
-        assert_eq!(val(&doc, &format!("rp[{k}].t"), "value"), (k - 1) as f64);
-        u = 2.5 * u * (1.0 - u);
-    }
-    assert!(doc.resolve_path("rp[6]").is_none());
-    // More iterates: a rebuild, and the new ones follow on.
-    let t = set(&mut doc, "n", "value", 6.0);
-    assert!(t.rebuilt);
-    assert_eq!(val(&doc, "fi", "allIteratesWithInitial"), 7.0);
-    let mut u = 0.5;
-    for _ in 0..6 {
-        u = 2.5 * u * (1.0 - u);
-    }
-    assert!(close(val(&doc, "rp[7].v", "value"), u));
-}
-
-#[test]
-fn iterates_leave_out_the_initial_value() {
-    let src = LOGISTIC.replace("allIteratesWithInitial", "iterates");
-    let doc = load(&src).unwrap();
-    assert!(close(val(&doc, "rp[1].v", "value"), 2.5 * 0.5 * 0.5));
-    assert!(doc.resolve_path("rp[5]").is_none());
 }
 
 #[test]

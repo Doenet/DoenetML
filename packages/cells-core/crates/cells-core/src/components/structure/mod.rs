@@ -22,6 +22,12 @@ pub(crate) mod distributions;
 
 pub(crate) mod sample_multivariate_random_number;
 
+/// The spec of `repeat_for_sequence`, an inline module below, so its spec
+/// file sits beside this one.
+#[cfg(all(test, feature = "testing"))]
+#[path = "repeat_for_sequence.spec.rs"]
+mod repeat_for_sequence_spec;
+
 pub(crate) mod repeat_for_sequence {
     use super::*;
     use crate::compile::api::{ItemCtx, Wire};
