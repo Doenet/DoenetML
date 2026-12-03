@@ -17,6 +17,13 @@ import {
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { numCoordinatesOf } from "../utils/math";
+import {
+    coordinatesOf,
+    coordinatesValue,
+    entryEditKeepsOwnDimension,
+} from "./abstract/GraphicalValueList";
+import me from "math-expressions";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
     canChange,
@@ -823,6 +830,12 @@ export default class UpdateValue extends InlineComponent {
                 continue;
             }
 
+            // a point, vector or other graphical object keeps its dimension
+            // (INT-1, D85 item 6): another one is refused, saying why
+            if (await this.dimensionRefusal({ target, stateVariable, value })) {
+                continue;
+            }
+
             updateInstructions.push({
                 updateType: "updateValue",
                 componentIdx: target.componentIdx,
@@ -909,8 +922,134 @@ export default class UpdateValue extends InlineComponent {
                 args: {
                     count: 0,
                     maxNumber: 0,
+                    numDimensions: 0,
                     sources: [],
                     ...args,
+                    numEntries,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
+    }
+
+    /**
+     * Whether writing `value` to `stateVariable` of `target` would give a
+     * point, vector or other graphical object another dimension, adding a
+     * diagnostic that says why when it would (`doenet-w0223`; ACT-2a: an
+     * update that can't be applied is reported, never silent). An edit
+     * doesn't change an object's dimension (INT-1, D85 item 6); the write
+     * would snap back, as a bound input does. The variable is the object's
+     * coordinates when it is a location (`isLocation`) that holds as many
+     * coordinates as the object has dimensions: the object's own (`$P`,
+     * `$V.tail`), or one of its points (`$poly.vertices[2]`,
+     * `$l.points[1]`, `$pl[2]`, whose dimension is its own, unless the
+     * list's entries share the list's, as a `<vectorList>`'s do); one
+     * coordinate (`$P.x`) is not. It is a
+     * warning when the DoenetML decides it: `newValue` and the target are
+     * written with no value that can change (DIAG-2).
+     */
+    async dimensionRefusal({ target, stateVariable, value }) {
+        if (!(value instanceof me.class)) {
+            return false;
+        }
+        const ctx = this.coreFunctions.changeContext();
+        const component = ctx.components[target.componentIdx];
+        const name =
+            component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+        if (
+            !component?.state?.[name]?.isLocation ||
+            !component.state.numDimensions
+        ) {
+            return false;
+        }
+        const current = target.stateValues[stateVariable];
+        let currentCount = null;
+        if (Array.isArray(current)) {
+            currentCount = current.length;
+        } else if (current instanceof me.class) {
+            currentCount = numCoordinatesOf(current);
+        }
+        // an entry of a list of points has its own dimension (D53 item 1)
+        let list = component;
+        let entryVariable = name;
+        let listClass = component.constructor;
+        let listEntry =
+            listClass.entriesHaveListDimensions !== undefined &&
+            component.state[name].arrayStateVariable ===
+                listClass.listValuesArrayName;
+        if (!listEntry) {
+            // a vector shadowing an entry of a vector list
+            // (`<vector extend="$vl[1]"/>`) is written as the entry is
+            const shadowed = await shadowedVectorListEntry(
+                component,
+                name,
+                ctx.components,
+            );
+            if (shadowed) {
+                ({ list, entryVariable } = shadowed);
+                listClass = list.constructor;
+                listEntry = true;
+            }
+        }
+        const numEntries = numCoordinatesOf(value);
+        let numDimensions;
+        if (listEntry && listClass.entriesHaveListDimensions) {
+            // an entry of a vector list shows the list's dimension; the
+            // `<vector>` or text it comes from keeps its own, and is
+            // written either (`entryEditKeepsOwnDimension`)
+            numDimensions = await list.stateValues.numDimensions;
+            const arrayKey = (await list.state[entryVariable].arrayKeys)?.[0];
+            const endpoints = (await list.stateValues.entryChildEndpoints)?.[
+                arrayKey
+            ];
+            const ownNumDimensions = endpoints
+                ? coordinatesOf(endpoints.tail).length
+                : (await list.stateValues.entryNumDimensions)?.[arrayKey];
+            if (
+                Number.isFinite(ownNumDimensions) &&
+                currentCount === numDimensions
+            ) {
+                if (
+                    entryEditKeepsOwnDimension(
+                        coordinatesValue(value),
+                        ownNumDimensions,
+                        numDimensions,
+                    )
+                ) {
+                    return false;
+                }
+                numDimensions = currentCount = ownNumDimensions;
+            }
+        } else {
+            numDimensions = listEntry
+                ? currentCount
+                : await component.stateValues.numDimensions;
+        }
+        if (currentCount !== numDimensions || numEntries === numDimensions) {
+            return false;
+        }
+        const decided =
+            partsDecidedByDoenetML({
+                component: this,
+                attributeNames: ["newValue"],
+                ctx,
+            }) && !canChange(component, ctx);
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    maxNumber: 0,
+                    sources: [],
+                    reason: "dimension",
+                    numDimensions,
                     numEntries,
                     reference: referenceText ? `$${referenceText}` : "",
                 },
@@ -1100,4 +1239,41 @@ async function fixedCanChange({ list, reason, ctx }) {
         }
     }
     return false;
+}
+
+/**
+ * The entry of a vector list (`entriesHaveListDimensions`) whose value the
+ * displacement (`name`) of the vector `component` shadows, through copies
+ * (`<vector extend="$vl[1]"/>`, a copy of that): `{ list, entryVariable }`,
+ * or `null` when the displacement is not the entry's.
+ */
+async function shadowedVectorListEntry(component, name, components) {
+    if (name !== "displacement" && name !== "displacementCoords") {
+        return null;
+    }
+    let vector = component;
+    while (vector?.shadows && vector.state.displacementShadow) {
+        if (
+            (await vector.stateValues.sourceOfDisplacement) !== null ||
+            !(await vector.stateValues.basedOnDisplacement)
+        ) {
+            return null;
+        }
+        const next = components[vector.shadows.componentIdx];
+        const entryVariable = vector.shadows.propVariable;
+        if (entryVariable === undefined) {
+            vector = next;
+            continue;
+        }
+        const listClass = next?.constructor;
+        if (
+            listClass?.entriesHaveListDimensions &&
+            next.state[entryVariable]?.arrayStateVariable ===
+                listClass.listValuesArrayName
+        ) {
+            return { list: next, entryVariable };
+        }
+        return null;
+    }
+    return null;
 }

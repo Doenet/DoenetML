@@ -1441,6 +1441,29 @@ export function markUnspecifiedComponents(tree: any[]) {
 }
 
 /**
+ * How many coordinates a math expression gives a point or vector: the
+ * entries of a tuple or vector, else one.
+ */
+export function numCoordinatesOf(expression: any) {
+    const tree = expression?.tree;
+    if (Array.isArray(tree) && vectorOperators.includes(tree[0])) {
+        return tree.length - 1;
+    }
+    return 1;
+}
+
+/**
+ * Whether an edit sets `desiredValue` as the coordinates of an object of
+ * `numDimensions` dimensions without changing its dimension. An object's
+ * dimension is not changed from the inverse direction (INT-1, D85 item 6):
+ * an edit giving a point, vector or other graphical object more or fewer
+ * coordinates than it has snaps back, rather than keeping some of them.
+ */
+export function editKeepsDimension(desiredValue: any, numDimensions: number) {
+    return numCoordinatesOf(desiredValue) === numDimensions;
+}
+
+/**
  * Preprocess the desired value within the inverse definition of a math state variable
  * to fill in any any vector components.
  *

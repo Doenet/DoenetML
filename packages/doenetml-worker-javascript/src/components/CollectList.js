@@ -761,8 +761,8 @@ const VECTOR_WRITTEN_VARIABLES = ["tail", "head", "displacement"];
  * The definitions a list form of `<collect>` of points or vectors replaces
  * those of `GraphicalValueList` with, which read the list's children, by
  * reading the components it collects instead (`collectedSources`): the
- * number of dimensions, the largest of theirs; the values, with that many
- * coordinates each; each entry's source as the child its renderer is drawn
+ * number of dimensions, the largest of theirs; the values, each with its
+ * own coordinates, or for vectors with that many; each entry's source as the child its renderer is drawn
  * as (`entryChildren`: label, style, `draggable`, `fixed`, `hide`, and the
  * source a click or a drag of a vector goes to); and, for vectors, the tail
  * and head of each (`entryChildEndpoints`), a write to which goes to the
@@ -809,8 +809,62 @@ function returnCollectedGraphicalDefinitions(listClass, definitions) {
         },
     };
 
-    // Each value has the list's number of dimensions, as a point or vector
-    // list's does.
+    // The number of dimensions of each entry, its source's: the component
+    // collected, or the entry of a list collected.
+    collected.entryNumDimensions = {
+        stateVariablesDeterminingDependencies: ["collectedSources"],
+        returnDependencies({ stateValues }) {
+            const dependencies = {
+                entryStructure: {
+                    dependencyType: "stateVariable",
+                    variableName: "entryStructure",
+                },
+                collectedSources: {
+                    dependencyType: "stateVariable",
+                    variableName: "collectedSources",
+                },
+            };
+            for (const [
+                ind,
+                source,
+            ] of stateValues.collectedSources.entries()) {
+                dependencies[`source${ind}`] = {
+                    dependencyType: "stateVariable",
+                    componentIdx: source.componentIdx,
+                    variableName:
+                        source.listInd === undefined
+                            ? "numDimensions"
+                            : "entryNumDimensions",
+                    variablesOptional: true,
+                };
+            }
+            return dependencies;
+        },
+        definition({ dependencyValues }) {
+            return {
+                setValue: {
+                    entryNumDimensions: dependencyValues.entryStructure.map(
+                        ({ collectedInd }) => {
+                            let n = dependencyValues[`source${collectedInd}`];
+                            if (Array.isArray(n)) {
+                                n =
+                                    n[
+                                        dependencyValues.collectedSources[
+                                            collectedInd
+                                        ]?.listInd
+                                    ];
+                            }
+                            return Number.isFinite(n) ? n : 1;
+                        },
+                    ),
+                },
+            };
+        },
+    };
+
+    // Each value has its own number of dimensions, or the list's for a
+    // vector list's entries, as a point or vector list's does
+    // (`entriesHaveListDimensions`).
     const values = definitions[arrayName];
     collected[arrayName] = {
         ...values,
@@ -829,10 +883,12 @@ function returnCollectedGraphicalDefinitions(listClass, definitions) {
             const result = values.arrayDefinitionByKey(args);
             const entries = result.setValue[arrayName];
             for (const arrayKey in entries) {
-                entries[arrayKey] = withNumDimensions(
-                    entries[arrayKey],
-                    args.globalDependencyValues.numDimensions,
-                );
+                entries[arrayKey] = listClass.entriesHaveListDimensions
+                    ? withNumDimensions(
+                          entries[arrayKey],
+                          args.globalDependencyValues.numDimensions,
+                      )
+                    : coordinatesValue(entries[arrayKey]);
             }
             return result;
         },

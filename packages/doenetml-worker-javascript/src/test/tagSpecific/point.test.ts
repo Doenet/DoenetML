@@ -4783,32 +4783,32 @@ describe("Point tag tests @group4", async () => {
 
         await check_items(["x", "y", "z"]);
 
-        // can't decrease dimension from inverse direction 1
+        // can't decrease dimension from inverse direction: the edit snaps
+        // back, rather than keeping the coordinates past those typed
+        // (INT-1, D85 item 6)
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("coords1b"),
             latex: "(u,v)",
             core,
         });
 
-        await check_items(["u", "v", "z"]);
+        await check_items(["x", "y", "z"]);
 
-        // can't decrease dimension from inverse direction 2
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("coords2b"),
             latex: "(s,t)",
             core,
         });
 
-        await check_items(["s", "t", "z"]);
+        await check_items(["x", "y", "z"]);
 
-        // can't decrease dimension from inverse direction 3
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("coords3b"),
             latex: "(q,r)",
             core,
         });
 
-        await check_items(["q", "r", "z"]);
+        await check_items(["x", "y", "z"]);
 
         // Back to 2D point
         await updateMathInputValue({
@@ -4819,28 +4819,37 @@ describe("Point tag tests @group4", async () => {
 
         await check_items(["p", "q"]);
 
-        // can't increase dimension from inverse direction 1
+        // can't increase dimension from inverse direction: the edit snaps
+        // back, rather than keeping the first coordinates typed (INT-1,
+        // D85 item 6)
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("coords1b"),
             latex: "(a,b,c)",
             core,
         });
 
-        await check_items(["a", "b"]);
+        await check_items(["p", "q"]);
 
-        // can't increase dimension from inverse direction 2
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("coords2b"),
             latex: "(d,e,f)",
             core,
         });
 
-        await check_items(["d", "e"]);
+        await check_items(["p", "q"]);
 
-        // can't increase dimension from inverse direction 3
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("coords3b"),
             latex: "(g,h,i)",
+            core,
+        });
+
+        await check_items(["p", "q"]);
+
+        // the same dimension is still written
+        await updateMathInputValue({
+            componentIdx: await resolvePathToNodeIdx("coords3b"),
+            latex: "(g,h)",
             core,
         });
 

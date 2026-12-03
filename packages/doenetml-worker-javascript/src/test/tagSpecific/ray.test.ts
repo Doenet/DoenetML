@@ -3397,72 +3397,25 @@ describe("Ray Tag Tests @group1", function () {
         });
         await check_items();
 
-        // cannot change dimnension through direction
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivd"),
-            latex: "(9,8,7)",
-            core,
-        });
-        d = [9, 8];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through endpoint
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivt"),
-            latex: "(-5,-6,-7)",
-            core,
-        });
-        t = [-5, -6];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through through
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivh"),
-            latex: "(9,-9,7)",
-            core,
-        });
-        h = [9, -9];
-        d[0] = h[0] - t[0];
-        d[1] = h[1] - t[1];
-        await check_items();
-
-        // cannot change dimnension through copied through
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2h"),
-            latex: "(0,1,2,3)",
-            core,
-        });
-        h = [0, 1];
-        d[0] = h[0] - t[0];
-        d[1] = h[1] - t[1];
-        await check_items();
-
-        // cannot change dimnension through copied endpoint
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2t"),
-            latex: "\\langle 2, 4, 6, 8 \\rangle",
-            core,
-        });
-        t = [2, 4];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through copied direction
-        // Note: =4 as third component is intentional
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2d"),
-            latex: "\\langle -8, -6, =4, -2 \\rangle",
-            core,
-        });
-        d = [-8, -6];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
+        // cannot change dimension through direction, endpoint or through,
+        // of the ray or a copy: the edit snaps back, rather than keeping
+        // the first coordinates (INT-1, D85 item 6)
+        for (const [name, latex] of [
+            ["mivd", "(9,8,7)"],
+            ["mivt", "(-5,-6,-7)"],
+            ["mivh", "(9,-9,7)"],
+            ["miv2h", "(0,1,2,3)"],
+            ["miv2t", "\\langle 2, 4, 6, 8 \\rangle"],
+            // Note: =4 as third component is intentional
+            ["miv2d", "\\langle -8, -6, =4, -2 \\rangle"],
+        ]) {
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx(name),
+                latex,
+                core,
+            });
+            await check_items();
+        }
     });
 
     it("ray with through and endpoint, endpoint constrained to grid", async () => {

@@ -314,7 +314,9 @@ The uses of the following standard graphical attributes are illustrated: `hide`,
 
 
 
-The `numDimensions` property returns the number of dimesions of the `<vector>{:dn}`.
+The `numDimensions` property returns the number of dimensions of the `<vector>{:dn}`.
+
+An edit doesn't change it: typing a value with another number of coordinates into a `<mathInput/>{:dn}` bound to the vector (or its `head`, `tail` or `displacement`), adding a row to a `<matrixInput/>{:dn}` bound to it, or setting one with an `<updateValue/>{:dn}`, leaves the vector as it was (the `<updateValue/>{:dn}` says why).
 
 
 

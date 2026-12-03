@@ -7,6 +7,7 @@ import GraphicalValueList, {
     numericalCoordinates,
     vectorOf,
     withNumDimensions,
+    entryEditKeepsOwnDimension,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
 import {
@@ -61,6 +62,9 @@ export default class VectorList extends GraphicalValueList {
     static listValuesEntryPrefix = "vectorValue";
 
     static coordinatesArrayName = "vectors";
+
+    // The tails and heads are computed with the list's number of dimensions.
+    static entriesHaveListDimensions = true;
     static coordinatesArrayPrefix = "vectorX";
 
     static get listEntryChildRendererVariables() {
@@ -1158,17 +1162,49 @@ export function withDisplacementsWrittenWithTails(
                     args.workspace.writtenEntries = {};
                 }
                 const writtenEntries = args.workspace.writtenEntries;
+                // the entries an earlier piece of the same write was
+                // refused for
+                if (!args.workspace.refusedEntries) {
+                    args.workspace.refusedEntries = {};
+                }
+                const refused = args.workspace.refusedEntries;
                 const written = {};
                 for (const [arrayKey, value] of Object.entries(toChildren)) {
-                    let displacement = withNumDimensions(
-                        coordinatesValue(convertValueToMathExpression(value)),
-                        args.globalDependencyValues.numDimensions,
+                    if (refused[arrayKey]) {
+                        return { success: false };
+                    }
+                    const before = (await args.stateValues[arrayName])[
+                        arrayKey
+                    ];
+                    const given = coordinatesValue(
+                        convertValueToMathExpression(value),
                     );
+                    let displacement;
+                    if (
+                        !entryEditKeepsOwnDimension(
+                            given,
+                            coordinatesOf(endpointsOf(arrayKey).tail).length,
+                            args.globalDependencyValues.numDimensions,
+                        )
+                    ) {
+                        // a write split by coordinate is refused whole, as
+                        // `graphicalEntryValuesDefinition` refuses it: the
+                        // vector is written what it had before the write
+                        refused[arrayKey] = true;
+                        if (writtenEntries[arrayKey] === undefined) {
+                            return { success: false };
+                        }
+                        displacement = before;
+                    } else {
+                        displacement = withNumDimensions(
+                            given,
+                            args.globalDependencyValues.numDimensions,
+                        );
+                    }
                     if (hasUnspecifiedCoordinate(displacement)) {
                         displacement = withSpecifiedCoordinates(
                             displacement,
-                            writtenEntries[arrayKey] ??
-                                (await args.stateValues[arrayName])[arrayKey],
+                            writtenEntries[arrayKey] ?? before,
                         );
                     }
                     writtenEntries[arrayKey] = displacement;
