@@ -17,6 +17,8 @@ import {
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { numCoordinatesOf } from "../utils/math";
+import me from "math-expressions";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
     canChange,
@@ -823,6 +825,12 @@ export default class UpdateValue extends InlineComponent {
                 continue;
             }
 
+            // a point, vector or other graphical object keeps its dimension
+            // (INT-1, D85 item 6): another one is refused, saying why
+            if (await this.dimensionRefusal({ target, stateVariable, value })) {
+                continue;
+            }
+
             updateInstructions.push({
                 updateType: "updateValue",
                 componentIdx: target.componentIdx,
@@ -909,8 +917,78 @@ export default class UpdateValue extends InlineComponent {
                 args: {
                     count: 0,
                     maxNumber: 0,
+                    numDimensions: 0,
                     sources: [],
                     ...args,
+                    numEntries,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
+    }
+
+    /**
+     * Whether writing `value` to `stateVariable` of `target` would give a
+     * point, vector or other graphical object another dimension, adding a
+     * diagnostic that says why when it would (`doenet-w0223`; ACT-2a: an
+     * update that can't be applied is reported, never silent). An edit
+     * doesn't change an object's dimension (INT-1, D85 item 6); the write
+     * would snap back, as a bound input does. The variable is the object's
+     * coordinates when it is a location (`isLocation`) that holds as many
+     * coordinates as the object has dimensions: the object's own (`$P`,
+     * `$V.tail`), or one of its points (`$poly.vertices[2]`,
+     * `$l.points[1]`, `$pl[2]`); one coordinate (`$P.x`) is not. It is a
+     * warning when the DoenetML decides it: `newValue` and the target are
+     * written with no value that can change (DIAG-2).
+     */
+    async dimensionRefusal({ target, stateVariable, value }) {
+        if (!(value instanceof me.class)) {
+            return false;
+        }
+        const ctx = this.coreFunctions.changeContext();
+        const component = ctx.components[target.componentIdx];
+        const name =
+            component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+        if (
+            !component?.state?.[name]?.isLocation ||
+            !component.state.numDimensions
+        ) {
+            return false;
+        }
+        const numDimensions = await component.stateValues.numDimensions;
+        const current = target.stateValues[stateVariable];
+        let currentCount = null;
+        if (Array.isArray(current)) {
+            currentCount = current.length;
+        } else if (current instanceof me.class) {
+            currentCount = numCoordinatesOf(current);
+        }
+        const numEntries = numCoordinatesOf(value);
+        if (currentCount !== numDimensions || numEntries === numDimensions) {
+            return false;
+        }
+        const decided =
+            partsDecidedByDoenetML({
+                component: this,
+                attributeNames: ["newValue"],
+                ctx,
+            }) && !canChange(component, ctx);
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    maxNumber: 0,
+                    sources: [],
+                    reason: "dimension",
+                    numDimensions,
                     numEntries,
                     reference: referenceText ? `$${referenceText}` : "",
                 },

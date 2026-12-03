@@ -8,6 +8,7 @@ import {
 import {
     evaluateToNumber,
     isUnspecifiedComponentValue,
+    editKeepsDimension,
 } from "../../utils/math";
 import { parseMathText } from "../MathList";
 
@@ -941,6 +942,14 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             for (const [arrayKey, value] of Object.entries(
                 args.desiredStateVariableValues[arrayName],
             )) {
+                // An edit can't change an entry's dimension (INT-1, D85
+                // item 6): more or fewer coordinates snap back, rather than
+                // keeping the first ones or filling in zeros.
+                if (
+                    !editKeepsDimension(coordinatesValue(value), numDimensions)
+                ) {
+                    return { success: false };
+                }
                 let entry = withNumDimensions(
                     coordinatesValue(convertValueToMathExpression(value)),
                     numDimensions,

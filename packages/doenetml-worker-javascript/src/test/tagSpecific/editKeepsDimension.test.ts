@@ -1,0 +1,450 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import {
+    movePoint,
+    updateMathInputValue,
+    updateMatrixInputNumColumns,
+    updateMatrixInputNumRows,
+    updateValue,
+} from "../utils/actions";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * An edit doesn't change an object's dimension (INT-1, D85 item 6,
+ * Doenet/DoenetML#2734): typing into an input bound to a point, vector or
+ * other graphical object a value with more or fewer coordinates than it has
+ * snaps back, rather than keeping the first coordinates. An `<updateValue>`
+ * doing the same is refused with `doenet-w0223`. The forward direction still
+ * changes it (`<point coords="$m"/>` follows `m`), a `<math>` is one value
+ * that takes any, and a drag never changes the dimension.
+ */
+describe("An edit keeps the dimension of a point or vector @group4", async () => {
+    async function load(doenetML: string, initialState?: any) {
+        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
+            { doenetML, initialState },
+        );
+        async function sv(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        }
+        /** The value as text: a point's or vector's coordinates. */
+        async function text(name: string) {
+            const values = await sv(name);
+            return (
+                values.value ??
+                values.coords ??
+                values.displacementCoords
+            ).toString();
+        }
+        /** The coordinates of each point of a line, polygon or list. */
+        async function points(name: string, variable: string) {
+            return (await sv(name))[variable].map((point: any) =>
+                Array.isArray(point)
+                    ? point.map((x: any) => x.tree)
+                    : point.tree.slice(1),
+            );
+        }
+        async function type(name: string, latex: string) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        async function click(name: string) {
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        async function drag(name: string, x: number, y: number) {
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx(name),
+                x,
+                y,
+                core,
+            });
+        }
+        const diagnostics = () =>
+            core
+                .core!.diagnostics.filter(
+                    (diagnostic: any) => diagnostic.type !== "accessibility",
+                )
+                .map((diagnostic: any) => ({
+                    type: diagnostic.type,
+                    code: diagnostic.code,
+                }));
+        const messages = (code: string) =>
+            core
+                .core!.diagnostics.filter(
+                    (diagnostic: any) => diagnostic.code === code,
+                )
+                .map((diagnostic: any) => diagnostic.message);
+        async function reload() {
+            await core.saveImmediately();
+            return await load(doenetML, scoreState.state);
+        }
+        return {
+            core,
+            resolvePathToNodeIdx,
+            sv,
+            text,
+            points,
+            type,
+            click,
+            drag,
+            diagnostics,
+            messages,
+            reload,
+        };
+    }
+
+    /** The rows of the issue's table, each with a bound `<mathInput>`. */
+    function table(coords: string) {
+        return `
+    <math name="t">${coords}</math>
+    <point name="P">${coords}</point>
+    <math name="m">${coords}</math>
+    <point name="Pm" coords="$m"/>
+    <vector name="V">${coords}</vector>
+    <mathInput name="it">$t</mathInput>
+    <mathInput name="iP">$P</mathInput>
+    <mathInput name="iPm">$Pm</mathInput>
+    <mathInput name="iV">$V</mathInput>
+    `;
+    }
+
+    for (const [description, doenetML, before, typed] of [
+        [
+            "2D to 3D",
+            `${table("(1,2)")}
+    <point name="Pxy" x="1" y="2"/>
+    <mathInput name="iPxy">$Pxy</mathInput>`,
+            "(1, 2)",
+            "(4,5,6)",
+        ],
+        [
+            "3D to 2D",
+            `${table("(1,2,3)")}
+    <point name="Pxy" x="1" y="2" z="3"/>
+    <mathInput name="iPxy">$Pxy</mathInput>`,
+            "(1, 2, 3)",
+            "(4,5)",
+        ],
+        [
+            "2D to 1D",
+            `${table("(1,2)")}
+    <point name="Pxy" x="1" y="2"/>
+    <mathInput name="iPxy">$Pxy</mathInput>`,
+            "(1, 2)",
+            "4",
+        ],
+    ]) {
+        it(`a bound mathInput, ${description}: the point or vector snaps back, the math changes`, async () => {
+            const loaded = await load(doenetML);
+            for (const name of ["it", "iP", "iPm", "iPxy", "iV"]) {
+                await loaded.type(name, typed);
+            }
+            const typedText = (await loaded.sv("it")).value.toString();
+            expect(typedText).not.eq(before);
+
+            // a math is one value: it takes any number of coordinates
+            expect(await loaded.text("t")).eq(typedText);
+
+            // a point or vector keeps its value, its source too, and the
+            // input shows it again (INT-1)
+            for (const name of ["P", "Pm", "m", "Pxy", "V"]) {
+                expect(await loaded.text(name), name).eq(before);
+            }
+            for (const name of ["iP", "iPm", "iPxy", "iV"]) {
+                expect((await loaded.sv(name)).value.toString(), name).eq(
+                    before,
+                );
+            }
+            // a bound input snaps back with no message
+            expect(loaded.diagnostics()).eqls([]);
+
+            // a value of the same dimension is still written, also to the
+            // source of the coordinates
+            const same = before.replace(/[0-9]/g, "9");
+            for (const name of ["iP", "iPm", "iPxy", "iV"]) {
+                await loaded.type(name, same);
+            }
+            for (const name of ["P", "Pm", "m", "Pxy", "V"]) {
+                expect(await loaded.text(name), name).eq(same);
+            }
+        });
+    }
+
+    it("a point following m still changes dimension when m is typed into", async () => {
+        const loaded = await load(`
+    <math name="m">(1,2)</math>
+    <point name="Pm" coords="$m"/>
+    <point name="Pc"><math>$m</math></point>
+    <mathInput name="im">$m</mathInput>
+    <mathInput name="iPm">$Pm</mathInput>
+    `);
+        await loaded.type("im", "(4,5,6)");
+        expect(await loaded.text("m")).eq("(4, 5, 6)");
+        expect(await loaded.text("Pm")).eq("(4, 5, 6)");
+        expect((await loaded.sv("Pm")).numDimensions).eq(3);
+        expect(await loaded.text("Pc")).eq("(4, 5, 6)");
+
+        // and the point, now 3D, takes 3D edits, not 2D ones
+        await loaded.type("iPm", "(7,8,9)");
+        expect(await loaded.text("m")).eq("(7, 8, 9)");
+        await loaded.type("iPm", "(1,2)");
+        expect(await loaded.text("m")).eq("(7, 8, 9)");
+        expect(await loaded.text("Pm")).eq("(7, 8, 9)");
+
+        await loaded.type("im", "(1,2)");
+        expect(await loaded.text("Pm")).eq("(1, 2)");
+        expect((await loaded.sv("Pm")).numDimensions).eq(2);
+    });
+
+    it("a line's points, a polygon's vertices, a pointList's items and a vector's head snap back", async () => {
+        const loaded = await load(`
+    <graph>
+      <line name="l" through="(1,2) (3,4)"/>
+      <polygon name="poly" vertices="(1,2) (3,4) (5,7)"/>
+      <pointList name="pl">(1,2) (3,4)</pointList>
+      <vector name="V" tail="(0,0)" head="(1,2)"/>
+    </graph>
+    <mathInput name="il">$l.points[1]</mathInput>
+    <mathInput name="ipoly">$poly.vertices[1]</mathInput>
+    <mathInput name="ipl">$pl[1]</mathInput>
+    <mathInput name="ihead">$V.head</mathInput>
+    <mathInput name="itail">$V.tail</mathInput>
+    `);
+        for (const name of ["il", "ipoly", "ipl", "ihead", "itail"]) {
+            await loaded.type(name, "(8,9,10)");
+        }
+        expect(await loaded.points("l", "points")).eqls([
+            [1, 2],
+            [3, 4],
+        ]);
+        expect(await loaded.points("poly", "vertices")).eqls([
+            [1, 2],
+            [3, 4],
+            [5, 7],
+        ]);
+        expect(await loaded.points("pl", "points")).eqls([
+            [1, 2],
+            [3, 4],
+        ]);
+        expect((await loaded.sv("V")).head.map((x: any) => x.tree)).eqls([
+            1, 2,
+        ]);
+        expect((await loaded.sv("V")).tail.map((x: any) => x.tree)).eqls([
+            0, 0,
+        ]);
+        for (const name of ["il", "ipoly", "ipl", "ihead"]) {
+            expect((await loaded.sv(name)).value.toString(), name).eq("(1, 2)");
+        }
+
+        // the same dimension is written
+        for (const name of ["il", "ipoly", "ipl", "ihead"]) {
+            await loaded.type(name, "(8,9)");
+        }
+        expect((await loaded.points("l", "points"))[0]).eqls([8, 9]);
+        expect((await loaded.points("poly", "vertices"))[0]).eqls([8, 9]);
+        expect((await loaded.points("pl", "points"))[0]).eqls([8, 9]);
+        expect((await loaded.sv("V")).head.map((x: any) => x.tree)).eqls([
+            8, 9,
+        ]);
+        expect(loaded.diagnostics()).eqls([]);
+    });
+
+    it("an updateValue giving another dimension is refused, with a warning", async () => {
+        const loaded = await load(`
+    <math name="t">(1,2)</math>
+    <point name="P">(1,2)</point>
+    <math name="m">(1,2)</math>
+    <point name="Pm" coords="$m"/>
+    <point name="Pxy" x="1" y="2"/>
+    <vector name="V">(1,2)</vector>
+    <point name="P3">(1,2,3)</point>
+    <graph>
+      <line name="l" through="(1,2) (3,4)"/>
+      <polygon name="poly" vertices="(1,2) (3,4) (5,7)"/>
+      <pointList name="pl">(1,2) (3,4)</pointList>
+    </graph>
+    <updateValue name="ut" target="$t" newValue="(4,5,6)"/>
+    <updateValue name="uP" target="$P" newValue="(4,5,6)"/>
+    <updateValue name="uPm" target="$Pm" newValue="(4,5,6)"/>
+    <updateValue name="uPxy" target="$Pxy" newValue="(4,5,6)"/>
+    <updateValue name="uV" target="$V" newValue="(4,5,6)"/>
+    <updateValue name="uP3" target="$P3" newValue="(4,5)"/>
+    <updateValue name="uPOne" target="$P" newValue="4"/>
+    <updateValue name="ul" target="$l.points[2]" newValue="(4,5,6)"/>
+    <updateValue name="upoly" target="$poly.vertices[2]" newValue="(4,5,6)"/>
+    <updateValue name="upl" target="$pl[2]" newValue="(4,5,6)"/>
+    <updateValue name="utail" target="$V.tail" newValue="(4,5,6)"/>
+    <updateValue name="uPSame" target="$P" newValue="(7,8)"/>
+    `);
+        for (const name of [
+            "ut",
+            "uP",
+            "uPm",
+            "uPxy",
+            "uV",
+            "uP3",
+            "uPOne",
+            "ul",
+            "upoly",
+            "upl",
+            "utail",
+        ]) {
+            await loaded.click(name);
+        }
+        expect(await loaded.text("t")).eq("(4, 5, 6)");
+        for (const name of ["P", "Pm", "m", "Pxy", "V"]) {
+            expect(await loaded.text(name), name).eq("(1, 2)");
+        }
+        expect(await loaded.text("P3")).eq("(1, 2, 3)");
+        expect(await loaded.points("l", "points")).eqls([
+            [1, 2],
+            [3, 4],
+        ]);
+        expect(await loaded.points("poly", "vertices")).eqls([
+            [1, 2],
+            [3, 4],
+            [5, 7],
+        ]);
+        expect(await loaded.points("pl", "points")).eqls([
+            [1, 2],
+            [3, 4],
+        ]);
+        expect((await loaded.sv("V")).tail.map((x: any) => x.tree)).eqls([
+            0, 0,
+        ]);
+
+        // `$Pm` takes its coordinates from `m`, which a reader can change
+        // (an action writes to it through `$Pm`), so its dimension can
+        // change: an info (DIAG-2)
+        expect(loaded.diagnostics()).eqls([
+            { type: "warning", code: "doenet-w0223" },
+            { type: "info", code: "doenet-w0223" },
+            ...Array(8).fill({ type: "warning", code: "doenet-w0223" }),
+        ]);
+        const advice = (n: number) =>
+            `An action doesn't change the dimension of a point, vector or other graphical object: give the new value ${n} coordinates.`;
+        const has = (n: number, k: number) =>
+            `it has ${n} coordinates, and the new value has ${k}. ${advice(n)}`;
+        expect(loaded.messages("doenet-w0223")).eqls([
+            `This \`<updateValue>\` can't set \`$P\`: ${has(2, 3)}`,
+            `This \`<updateValue>\` can't set \`$Pm\`: ${has(2, 3)}`,
+            `This \`<updateValue>\` can't set \`$Pxy\`: ${has(2, 3)}`,
+            `This \`<updateValue>\` can't set \`$V\`: ${has(2, 3)}`,
+            `This \`<updateValue>\` can't set \`$P3\`: ${has(3, 2)}`,
+            `This \`<updateValue>\` can't set \`$P\`: ${has(2, 1)}`,
+            `This \`<updateValue>\` can't set \`$l.points[2]\`: ${has(2, 3)}`,
+            `This \`<updateValue>\` can't set \`$poly.vertices[2]\`: ${has(2, 3)}`,
+            `This \`<updateValue>\` can't set \`$pl[2]\`: ${has(2, 3)}`,
+            `This \`<updateValue>\` can't set \`$V.tail\`: ${has(2, 3)}`,
+        ]);
+
+        // the same dimension is written, with no message
+        await loaded.click("uPSame");
+        expect(await loaded.text("P")).eq("(7, 8)");
+        expect(loaded.diagnostics().length).eq(10);
+    });
+
+    it("a matrixInput bound to a vector keeps its size; bound to a math it changes", async () => {
+        const loaded = await load(`
+    <vector name="V">(1,2)</vector>
+    <math name="mm">(1,2)</math>
+    <matrixInput name="miV">$V</matrixInput>
+    <matrixInput name="mim">$mm</matrixInput>
+    `);
+        await updateMatrixInputNumRows({
+            numRows: 3,
+            componentIdx: await loaded.resolvePathToNodeIdx("miV"),
+            core: loaded.core,
+        });
+        await updateMatrixInputNumColumns({
+            numColumns: 2,
+            componentIdx: await loaded.resolvePathToNodeIdx("miV"),
+            core: loaded.core,
+        });
+        expect(await loaded.text("V")).eq("(1, 2)");
+        expect((await loaded.sv("miV")).value.toString()).eq("[[1], [2]]");
+
+        await updateMatrixInputNumRows({
+            numRows: 3,
+            componentIdx: await loaded.resolvePathToNodeIdx("mim"),
+            core: loaded.core,
+        });
+        expect(await loaded.text("mm")).eq("(1, 2, ＿)");
+    });
+
+    it("an edit is refused after a reload too, and one of the same dimension is kept", async () => {
+        let loaded = await load(table("(1,2)"));
+        await loaded.type("iP", "(4,5)");
+        await loaded.type("iV", "(6,7,8)");
+        await loaded.type("iPm", "(6,7,8)");
+        expect(await loaded.text("P")).eq("(4, 5)");
+        expect(await loaded.text("V")).eq("(1, 2)");
+
+        loaded = await loaded.reload();
+        expect(await loaded.text("P")).eq("(4, 5)");
+        expect(await loaded.text("V")).eq("(1, 2)");
+        expect(await loaded.text("m")).eq("(1, 2)");
+        expect((await loaded.sv("iV")).value.toString()).eq("(1, 2)");
+
+        for (const name of ["iP", "iPm", "iV"]) {
+            await loaded.type(name, "(9,9,9)");
+        }
+        expect(await loaded.text("P")).eq("(4, 5)");
+        expect(await loaded.text("Pm")).eq("(1, 2)");
+        expect(await loaded.text("m")).eq("(1, 2)");
+        expect(await loaded.text("V")).eq("(1, 2)");
+    });
+
+    // `<point z="7">$Q</point>` shows `(3, 0, 7)` before a drag, as
+    // `<point z="7">(3)</point>` does: `Q` gives the first coordinate, `z`
+    // the third, and the one in between, which nothing gives, is the
+    // point's own (D67 decision 6). A drag writes to `Q` only the
+    // coordinate it gives, and keeps the middle one as the point's own, so
+    // `Q` keeps its dimension (D85 item 6).
+    it("a drag writes to the source only the coordinates it gives", async () => {
+        const loaded = await load(`
+    <graph>
+      <point name="Q">(3)</point>
+      <math name="Qm">3</math>
+      <point name="A" z="7">$Q</point>
+      <point name="B" z="7">$Qm</point>
+      <point name="C" z="7">(3)</point>
+    </graph>
+    `);
+        for (const name of ["A", "B", "C"]) {
+            expect(await loaded.text(name), name).eq("(3, 0, 7)");
+        }
+        for (const name of ["A", "B", "C"]) {
+            await loaded.drag(name, -1, -2);
+        }
+        for (const name of ["A", "B", "C"]) {
+            expect(await loaded.text(name), name).eq("(-1, -2, 7)");
+        }
+        expect(await loaded.text("Q")).eq("-1");
+        expect(await loaded.text("Qm")).eq("-1");
+        expect((await loaded.sv("Q")).numDimensions).eq(1);
+
+        // and the middle coordinate, the point's own, is kept through a
+        // reload
+        const reloaded = await loaded.reload();
+        expect(await reloaded.text("A")).eq("(-1, -2, 7)");
+        expect(await reloaded.text("Q")).eq("-1");
+
+        // a drag never changes the dimension
+        await reloaded.drag("Q", 4, 5);
+        expect(await reloaded.text("Q")).eq("4");
+        expect(await reloaded.text("A")).eq("(4, -2, 7)");
+    });
+});

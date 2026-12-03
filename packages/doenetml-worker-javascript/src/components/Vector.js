@@ -10,6 +10,7 @@ import {
     markUnspecifiedComponents,
     isUnspecifiedComponentValue,
     evaluateToNumber,
+    editKeepsDimension,
 } from "../utils/math";
 import {
     convertValueToMathExpression,
@@ -2682,7 +2683,22 @@ export default class Vector extends GraphicalComponent {
                     setValue: { displacementCoords: me.fromAst(coordsAst) },
                 };
             },
-            inverseDefinition({ desiredStateVariableValues }) {
+            async inverseDefinition({
+                desiredStateVariableValues,
+                stateValues,
+            }) {
+                // An edit can't change the vector's dimension (INT-1, D85
+                // item 6): more or fewer coordinates snap back, rather than
+                // keeping the first ones.
+                if (
+                    !editKeepsDimension(
+                        desiredStateVariableValues.displacementCoords,
+                        await stateValues.numDimensions,
+                    )
+                ) {
+                    return { success: false };
+                }
+
                 let coordsAst =
                     desiredStateVariableValues.displacementCoords.tree;
                 let newDisplacement;

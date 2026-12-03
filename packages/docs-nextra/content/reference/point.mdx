@@ -582,6 +582,8 @@ The above listed `<point>{:dn}` attributes are also accessible as properties.
 
 The `numDimensions` property renders the number of dimensions required to define the point.
 
+An edit doesn't change it: typing a value with another number of coordinates into a `<mathInput/>{:dn}` bound to the point, or setting one with an `<updateValue/>{:dn}`, leaves the point as it was (the `<updateValue/>{:dn}` gives a warning). The number of dimensions still follows what the point is defined from: `<point coords="$m"/>{:dn}` becomes three-dimensional when `m` does.
+
 
 
 ---
