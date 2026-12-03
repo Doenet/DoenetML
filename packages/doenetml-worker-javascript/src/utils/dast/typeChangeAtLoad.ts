@@ -1687,6 +1687,20 @@ export function checkTypeChangesAtLoad({
             };
         }
 
+        if (
+            (componentType === "sort" || componentType === "shuffle") &&
+            x.extending === undefined
+        ) {
+            // A `<sort>` or `<shuffle>` whose items are not of one type is
+            // its own error (`doenet-e0076`, `checkReorderedItemsAtLoad`),
+            // which a tag made from it shows: nothing more is reported of
+            // it there (DIAG-4).
+            reader ??= collections.reader;
+            if (reader.reorderError(x) !== undefined) {
+                return { types: new Set(), skip: true };
+            }
+        }
+
         if (HOLD_CHILDREN.has(componentType)) {
             const held = childrenHolding(children, "other", seen);
             return {
@@ -1986,6 +2000,30 @@ export function checkTypeChangesAtLoad({
      * submitted response, whose type is decided when the document runs:
      * when that variable makes `writtenType`, or no type of its own.
      */
+    /**
+     * Whether `componentType` is an input, which a reader edits (built on
+     * `_input`, or a `<slider>` and the like, which stand for their value).
+     */
+    function isInput(componentType: string) {
+        return (
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: componentType,
+                baseComponentType: "_input",
+            }) ||
+            [
+                "slider",
+                "codeEditor",
+                "subsetOfRealsInput",
+                "orbitalDiagramInput",
+            ].some((base) =>
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: componentType,
+                    baseComponentType: base,
+                }),
+            )
+        );
+    }
+
     function readsImplicitProp(sourceType: string, writtenType: string) {
         const variable = (allClasses[sourceType] as any)
             ?.variableForImplicitProp;
@@ -2058,6 +2096,23 @@ export function checkTypeChangesAtLoad({
             ["case", "else", "option"].includes(writtenType)
         ) {
             return undefined;
+        }
+        if (
+            readsImplicitProp(sourceType, writtenType) &&
+            isInput(writtenType) &&
+            !isInput(sourceType)
+        ) {
+            // An input made from an `<answer>`, an `<award>` or a
+            // `<choice>`, which reads as its value only where a value is
+            // read (REF-1a): an input is none of them, so it can't be made
+            // from one (REF-5, D77), whatever the value's type.
+            const rule = becomes(sourceType, writtenType);
+            if (!rule.allowed) {
+                return {
+                    code: "doenet-e0065",
+                    args: unrelatedArgs(rule, sourceType, writtenType),
+                };
+            }
         }
         if (readsImplicitProp(sourceType, writtenType)) {
             // A tag made from the value of an input whose value's type the

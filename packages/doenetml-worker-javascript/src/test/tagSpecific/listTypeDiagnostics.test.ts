@@ -580,6 +580,31 @@ describe("list type diagnostics @group3", async () => {
         }
     });
 
+    it("an error inside a value tag in a list is the list's error: nothing more where it is read", async () => {
+        for (const [source, code] of [
+            [`<list name="k"><math><bogus/></math> 3</list>`, "doenet-e0002"],
+            [`<math name="k"><mathInput/></math>`, "doenet-e0100"],
+            [
+                `<list name="k"><math><group><bogus/></group></math> 3</list>`,
+                "doenet-e0002",
+            ],
+        ]) {
+            for (const reader of [
+                `<list>$k <text>a</text></list>`,
+                `<sort>$k <text>a</text></sort>`,
+                `<tally>$k <text>a</text></tally>`,
+                `<repeat for="$k" type="text" valueName="v"><text>$v</text></repeat>`,
+                `<boolean>$k = true</boolean>`,
+            ]) {
+                const { diagnostics } = await load(
+                    `${source}<p name="p">${reader}</p>`,
+                );
+                expect(codes(diagnostics.errors), source + reader).eqls([code]);
+                expect(diagnostics.warnings, source + reader).eqls([]);
+            }
+        }
+    });
+
     it("collections of one type in the branches still make a list of that type", async () => {
         const { textOf, typeOf, diagnostics } = await load(`
     <booleanInput name="b"/>

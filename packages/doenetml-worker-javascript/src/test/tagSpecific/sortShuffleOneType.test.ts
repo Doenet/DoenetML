@@ -504,6 +504,27 @@ describe("sort and shuffle take one type @group4", () => {
         expect(result.warnings).eqls([]);
     });
 
+    it("a tag made from a sort, shuffle or list in error reports nothing more", async () => {
+        // The error is reported once, at its cause (DIAG-4): not again as
+        // a tag made from several (`doenet-e0064`, suggesting `$s[1]`) or
+        // of another type (`doenet-e0065`).
+        const result = await bothBuilds({
+            doenetML: `<p name="p1"><sort name="s"><math>1</math><text>a</text></sort></p>
+            <p name="p2"><shuffle name="sh"><math>1</math><text>a</text></shuffle></p>
+            <p name="p3"><list name="l"><math>1</math><text>a</text></list></p>
+            <p name="p4"><list name="l2" extend="$l"/></p>
+            <p name="p5"><math extend="$s"/><math extend="$sh"/><math extend="$l2"/></p>
+            <p name="p6" extend="$l2"/>`,
+            names: ["p5"],
+        });
+        expect(result.errors.map((e) => e.split(":")[0])).eqls([
+            "doenet-e0076",
+            "doenet-e0076",
+            "doenet-e0076",
+        ]);
+        expect(result.warnings).eqls([]);
+    });
+
     it("the numItems of a sort, shuffle or sortIndices in error is a blank that reports nothing more", async () => {
         // It shows the error in place of its items: what it would sort is
         // not its items (DIAG-5), however the property is written or read.

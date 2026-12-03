@@ -9682,6 +9682,9 @@ async function typeChangeStatus({
     const sourceType = typeStoodFor(sourceComponent);
     if (
         sourceType === "_error" ||
+        // a list holding only errors reported already
+        // (`listTypesAtLoad.ts`), which it shows
+        sourceComponent.doenetAttributes?.holdsOnlyErrors ||
         sourceType === "setup" ||
         // what is missing with no type to be missing as (`Missing.js`), as a
         // missing `<group>`: the copy is missing too (`missingSourceInPlace`)

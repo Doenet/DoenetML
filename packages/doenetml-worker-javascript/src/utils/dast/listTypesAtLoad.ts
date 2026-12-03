@@ -1441,6 +1441,28 @@ export function decideListTypesAtLoad({
                 if (unread) {
                     itemTypeUnknown(list, unread.child);
                 }
+                if (
+                    childItems.length > 0 &&
+                    items.length === 0 &&
+                    (list.children ?? []).every(
+                        (child) =>
+                            typeof child !== "string" || child.trim() === "",
+                    ) &&
+                    childItems.every(
+                        ({ child, error }) =>
+                            child.componentType === "_error" || error,
+                    )
+                ) {
+                    // It holds only errors reported already (`<list
+                    // extend="$l"/>` of a list in error), so shows them: a
+                    // tag made from it reports nothing more of it as the
+                    // document runs, though it is read as a list of maths
+                    // (DIAG-4, `Copy.js`).
+                    list.doenetAttributes = {
+                        ...list.doenetAttributes,
+                        holdsOnlyErrors: true,
+                    };
+                }
                 hintsForMathText(list);
             } else {
                 const [key] = [...firstOfType.keys()];

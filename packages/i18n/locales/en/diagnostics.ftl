@@ -1474,19 +1474,29 @@ list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so 
 # $copyAttribute, `copy` or `copyWithState`, as written),
 # whose source holds it: a copy is its source's DoenetML pasted in place, so
 # the input is a new one written there (CPY-1); the message then suggests a
-# reference to the input in place of the copy. The tags, $copyAttribute and `$x` are
-# DoenetML, which stays in English.
+# reference to the input in place of the copy. When $copied is `choices`,
+# the input is in a `<choice>` of the source of an inline `<choiceInput>` or
+# `<answer>` made with `copy` or `extend` ($copyTag and $copyAttribute, as
+# written, `extend` among them), whose source shows its choices as a list:
+# the copy shows them as text in its menu, where the input can't be shown.
+# The tags, $copyAttribute and `$x` are DoenetML, which stays in English.
 input-written-where-not-shown = { $copied ->
-        [yes] This `<{ $copyTag } { $copyAttribute }>` pastes its source's `<{ $input }>` here as a new input, which is shown where it is written, but the `<{ $tag }>` it is in
-       *[other] This `<{ $input }>` is an input, which is shown where it is written, but the `<{ $tag }>` it is written in
-    } { $reason ->
-        [names] names something in a few words, so an input in it has no meaning
-        [link] is the text of a link, clicked as a whole, so an input in it can't be used
-        [choice] is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input
-       *[other] doesn't show its children
-    }. { $copied ->
-        [yes] To use the input's value there, put a reference to the input, such as `$x` for a `<{ $input } name="x"/>`, in place of the copy.
-       *[other] Write the `<{ $input }>` outside the `<{ $tag }>` with a name, such as `<{ $input } name="x"/>`, and put `$x`, its value, in the `<{ $tag }>`.
+        [choices] This `<{ $copyTag } { $copyAttribute }>` is inline, a menu showing each choice as text, but a choice it { $copyAttribute ->
+            [extend] shows
+           *[other] pastes
+        } from its source holds a `<{ $input }>`, an input, which can't be shown there. Make it from a source whose choices hold no input, or show it as a list of choices, not inline.
+       *[other] { $copied ->
+            [yes] This `<{ $copyTag } { $copyAttribute }>` pastes its source's `<{ $input }>` here as a new input, which is shown where it is written, but the `<{ $tag }>` it is in
+           *[other] This `<{ $input }>` is an input, which is shown where it is written, but the `<{ $tag }>` it is written in
+        } { $reason ->
+            [names] names something in a few words, so an input in it has no meaning
+            [link] is the text of a link, clicked as a whole, so an input in it can't be used
+            [choice] is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input
+           *[other] doesn't show its children
+        }. { $copied ->
+            [yes] To use the input's value there, put a reference to the input, such as `$x` for a `<{ $input } name="x"/>`, in place of the copy.
+           *[other] Write the `<{ $input }>` outside the `<{ $tag }>` with a name, such as `<{ $input } name="x"/>`, and put `$x`, its value, in the `<{ $tag }>`.
+        }
     }
 
 # An info (D82): a list in brackets in a `<math>` is its items written
