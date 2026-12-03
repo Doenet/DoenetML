@@ -216,6 +216,28 @@ describe("the type a <list> names (D83) @group3", async () => {
         );
     });
 
+    it("the items of a list of a type written are of that type, read through a reference or written in another list (TYPE-1)", async () => {
+        const { component, diagnostics } = await load(`
+    <graph>
+      <list name="l" type="polygon"><triangle /></list>
+      <list name="r" type="triangle">$l</list>
+      <list name="w" type="triangle"><list type="polygon"><triangle /></list></list>
+      <list name="ok" type="polygon">$l <list type="triangle"><triangle /></list></list>
+    </graph>
+    `);
+        expect((await component("l")).componentType).eq("list");
+        expect((await component("r")).componentType).eq("_error");
+        expect((await component("w")).componentType).eq("_error");
+        expect((await component("ok")).componentType).eq("list");
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0076",
+            "doenet-e0076",
+        ]);
+        expect(diagnostics.errors[0].message).eq(
+            '`<list>` takes items of one type, but it has `type="triangle"` and a `<polygon>`. Give each type a `<list>` of its own.',
+        );
+    });
+
     it("type=content takes a <p> and a section, shown one after another", async () => {
         const { component, textOf, diagnostics } = await load(`
     <div name="d"><list name="l" type="content"><p>one</p><section><title>S</title><p>two</p></section><group><p>three</p><p>four</p></group></list></div>

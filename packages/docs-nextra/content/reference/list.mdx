@@ -39,7 +39,9 @@ lower case as shown (`type="Atom"` works for now, with a warning):
   decided by the tag written, never by a value: a list with `type="polygon"`
   takes a `<triangle>{:dn}` and a `<rectangle>{:dn}`, while one with
   `type="triangle"` takes only triangles, not a `<polygon>{:dn}` with three
-  vertices.
+  vertices. The items of a list with `type="polygon"` are polygons wherever
+  they are read, even a `<triangle>{:dn}` among them: a reference to that list
+  in a list with `type="triangle"` is an error.
 - **Content:** `type="content"` takes content, such as paragraphs, sections and
   a `<group>{:dn}` of several components, all one type. Naming a content tag,
   as `type="p"` or `type="section"`, is an error suggesting `type="content"`.
