@@ -354,6 +354,61 @@ describe("a bare reference to a collection in a branch", () => {
         );
         expect(message).toContain("Write `componentType` on the `<collect>`");
     });
+
+    it("of a wrapper stands for what the wrapper stands for", async () => {
+        // a group of `$ml`, a one-pick select of a `<mathList>`, a
+        // `<conditionalContent>` of one, and a reference to a reference
+        const wrappers =
+            lists +
+            `<group name="g">$ml</group><group name="g2">$g</group>` +
+            `<select name="s1"><option><mathList>1 2</mathList></option></select>` +
+            `<conditionalContent name="c1"><case condition="true"><mathList>1 2</mathList></case></conditionalContent>`;
+        for (const reference of ["$g", "$g2", "$s1", "$c1"]) {
+            await expectBoth(
+                wrappers +
+                    cc(
+                        `<group name="x">${reference}</group>`,
+                        `<mathList name="x">3</mathList>`,
+                    ) +
+                    `<p name="p">$cc.x</p><p name="p1"><math extend="$cc.x[1]"/></p>`,
+                ["p", "p1"],
+                { texts: { p: "1, 2", p1: "1" }, diagnostics: [] },
+            );
+            await expectBoth(
+                wrappers +
+                    cc(
+                        `<group name="x">${reference}</group>`,
+                        `<textList name="x">a</textList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                ["p"],
+                { texts: { p: "" }, diagnostics: ["error doenet-e0094"] },
+            );
+        }
+    });
+
+    it("of a wrapper of a collect with no componentType, suggests it", async () => {
+        const [message] = await unreadableMessages(
+            group +
+                `<collect name="q" from="$g"/><group name="gq">$q</group>` +
+                cc(
+                    `<group name="x">$gq</group>`,
+                    `<mathList name="x">1 2</mathList>`,
+                ) +
+                `<p name="p">$cc.x</p>`,
+        );
+        expect(message).toContain("Write `componentType` on the `<collect>`");
+    });
+
+    it("of a group of one math is that math", async () => {
+        await expectBoth(
+            `<group name="g"><math>4</math></group>` +
+                cc(`<group name="x">$g</group>`, `<math name="x">3</math>`) +
+                `<p name="p">$cc.x</p>`,
+            ["p"],
+            { texts: { p: "4" }, diagnostics: [] },
+        );
+    });
 });
 
 describe("a sort of a property of several values", () => {

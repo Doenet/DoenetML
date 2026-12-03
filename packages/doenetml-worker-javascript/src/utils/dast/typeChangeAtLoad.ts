@@ -2889,9 +2889,9 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
-     * The collection a bare reference `x` (`$ml`: no names or index after
-     * it, no tag written, nothing added) shows, so that its items are read
-     * from it (`<group name="x">$ml</group>` holds `ml`'s items), else
+     * The component a bare reference `x` (`$ml`: no names or index after
+     * it, no tag written, nothing added) shows, so that it is read as that
+     * component (`<group name="x">$ml</group>` holds `ml`'s items), else
      * `undefined`.
      */
     function shownByBareCopy(
@@ -2914,11 +2914,11 @@ export function checkTypeChangesAtLoad({
         ) {
             return undefined;
         }
-        const referent = referents.componentsByIdx.get(ref.nodeIdx);
-        return referent && collections.isCollection(referent)
-            ? referent
-            : undefined;
+        return referents.componentsByIdx.get(ref.nodeIdx);
     }
+
+    /** The wrappers `standsFor` is reading through bare references. */
+    const followedReferents = new Set<SerializedComponent>();
 
     /** `collectionItemType`'s item type, read as `reading` says. */
     function itemTypeRead(component: SerializedComponent): string | undefined {
@@ -2985,8 +2985,25 @@ export function checkTypeChangesAtLoad({
             itemType?: string;
             unreadable?: SerializedComponent;
         } => {
+            const referent = shownByBareCopy(x);
+            if (
+                referent &&
+                !collections.isCollection(referent) &&
+                collections.standsFor(referent)?.length &&
+                !followedReferents.has(referent)
+            ) {
+                // a bare `$g` of a wrapper `g` stands for what `g` stands
+                // for, as `g` written there would (COLL-3)
+                followedReferents.add(referent);
+                try {
+                    return standsFor(referent);
+                } finally {
+                    followedReferents.delete(referent);
+                }
+            }
             // a bare `$ml` shows the collection `ml`, whose items are read
-            const read = shownByBareCopy(x) ?? x;
+            const read =
+                referent && collections.isCollection(referent) ? referent : x;
             const itemType = collectionItemType(read);
             return {
                 type: declaredType(x),
