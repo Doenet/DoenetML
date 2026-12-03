@@ -2218,6 +2218,17 @@ export function checkTypeChangesAtLoad({
         return [...result];
     }
 
+    /**
+     * Whether a `writtenType` can be made from one component of `type`
+     * (`fixedTypeError`), as an index into a collection of them would give.
+     */
+    function typeFits(type: string, writtenType: string) {
+        return (
+            fixedTypeError({ types: new Set([type]) }, writtenType) ===
+            undefined
+        );
+    }
+
     /** The error for a scalar tag `writtenType` made from `held`, if any. */
     function scalarError(
         held: Holding,
@@ -2264,6 +2275,16 @@ export function checkTypeChangesAtLoad({
                     // too: each type held is checked, as which comes first
                     // is not known here (a `<shuffle>` of a `<p>` and a
                     // `<div>`)
+                    // what it holds can't be made into `writtenType` at
+                    // all (a `<text>` from a `<collect>` of `<p>`s), so no
+                    // index or name is suggested: `$c[1]` would be an error
+                    // too (DIAG-3)
+                    ...(held.types.size > 0 &&
+                        !held.unknown &&
+                        !held.groupItem &&
+                        [...held.types].every(
+                            (type) => !typeFits(type, writtenType),
+                        ) && { itemsFit: "false" }),
                     indexSelectsOne:
                         (direct &&
                             tag === sourceTag &&
@@ -4695,7 +4716,7 @@ export function checkTypeChangesAtLoad({
                 if (
                     isAuthoredListType(node.componentType, componentInfoObjects)
                 ) {
-                    return authoredListCountError(node);
+                    return authoredListCountError(node, writtenType!);
                 }
                 return fixedTypeError(itemHolding(node, seen), writtenType!);
             }
@@ -4980,10 +5001,30 @@ export function checkTypeChangesAtLoad({
      */
     function authoredListCountError(
         list: SerializedComponent,
+        writtenType: string,
     ): TypeChangeAtLoadError | undefined {
         const entries = collections.countOf(list);
         if (entries?.kind !== "written" || entries.count === 1) {
             return undefined;
+        }
+        const entryType = collections.entryTagOf(list);
+        if (
+            entries.count > 0 &&
+            entryType !== undefined &&
+            !typeFits(entryType, writtenType)
+        ) {
+            return {
+                code: "doenet-e0064",
+                args: {
+                    reason: "count",
+                    sourceType: writtenComponentType(list),
+                    part: "other",
+                    count: entries.count,
+                    holdsNothing: "false",
+                    indexSelectsOne: "false",
+                    itemsFit: "false",
+                },
+            };
         }
         return {
             code: "doenet-e0064",

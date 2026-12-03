@@ -16,7 +16,12 @@
  *
  * Anything else is one argument: a math, even one whose value is a list
  * (`$$f($m)`, a math is one value), an entry (`$$f($l[1])`), a property of
- * one value (`$$f($P.x)`), a `<group>` (a wrapper, not a list, COLL-3).
+ * one value (`$$f($P.x)`), a `<group>` of one (a wrapper, not a list,
+ * COLL-3). A reference that is an argument by itself to what isn't a value
+ * a function takes (`$$f($c)` of a `<circle>`, a `<group>` of several,
+ * which is a container and not spread, D81 item 5, or a
+ * one-shown-thing that can show either) is a type mix too, `doenet-w0203`
+ * at the reference, and a blank (#2731 items 19–21).
  *
  * `convertEvaluate` (`convertToCopy.ts`) wraps each argument in a `<math>`,
  * one input of the `<evaluate>`'s `input`, a `<mathList>`, and marks one
@@ -75,14 +80,19 @@ export function spreadListArgumentsAtLoad({
         ),
     );
     const diagnostics: DiagnosticRecord[] = [];
-    // only references in an input may name a list
+    // only references in an input, or in an argument, may name a list or
+    // be an argument by themselves
     if (
         !evaluates.some((evaluate) =>
             inputOf(evaluate)!.children.some(
                 (child) =>
                     typeof child === "object" &&
                     (child.componentType === "_copy" ||
-                        child.doenetAttributes?.functionCallArgument === true),
+                        (child.children ?? []).some(
+                            (grandchild) =>
+                                typeof grandchild === "object" &&
+                                grandchild.componentType === "_copy",
+                        )),
             ),
         )
     ) {
@@ -163,25 +173,23 @@ export function spreadListArgumentsAtLoad({
         return false;
     }
 
-    // A list whose items a function doesn't take (see above).
+    // A list whose items a function doesn't take, or a reference that is
+    // an argument by itself to what isn't a value (see above).
     for (const evaluate of evaluates) {
-        for (const child of inputOf(evaluate)!.children) {
-            if (
-                typeof child !== "object" ||
-                child.componentType !== "_copy" ||
-                // what a one-shown-thing shows is its own: a `<group>` of
-                // several shown spreads, as in `input="$cc"`
-                !namesList(child, false)
-            ) {
-                continue;
-            }
+        for (const { child, form } of argumentReferences(
+            inputOf(evaluate)!.children,
+        )) {
             const { items, unknown } = reader.itemsOf(child, new Set());
             if (unknown) {
                 continue;
             }
             const notTaken = items.find((item) =>
                 item.kind === "several"
-                    ? true
+                    ? // what a one-shown-thing shows spreads, a case
+                      // holding several components among them (#2717 item
+                      // 12), but a `<group>` of several is a container
+                      // (COLL-3), not spread (D81 item 5)
+                      form !== "shown" || item.how === "group"
                     : allClasses[item.tag] !== undefined &&
                       !takes(item.tag) &&
                       // values that are true or false are values: a list of
@@ -216,6 +224,7 @@ export function spreadListArgumentsAtLoad({
                         reason: "functionGivenNotValues",
                         source,
                         itemType,
+                        form,
                     },
                     position: child.position,
                     sourceDoc: child.sourceDoc,
@@ -243,6 +252,56 @@ export function spreadListArgumentsAtLoad({
         }
     }
     return diagnostics;
+
+    /**
+     * The references among `children`, an `<evaluate>`'s inputs, read as
+     * arguments: one naming a list (`$$f($l)`, `input="$l"`, also in
+     * brackets, `$$f(($l))`), and one that is an argument by itself
+     * (`$$f($c)`, `input="$c"`), which may name one component or what a
+     * one-shown-thing shows (`form`).
+     */
+    function argumentReferences(children: (SerializedComponent | string)[]) {
+        const found: {
+            child: SerializedComponent;
+            form: "list" | "one" | "shown";
+        }[] = [];
+        const add = (child: SerializedComponent, alone: boolean) => {
+            if (child.componentType !== "_copy") {
+                return;
+            }
+            if (namesList(child, false)) {
+                found.push({ child, form: "list" });
+            } else if (alone) {
+                const ref: any = unwrapSource(child.extending as any);
+                const shown =
+                    ref &&
+                    ref.nodeIdx >= 0 &&
+                    (ref.unresolvedPath ?? []).length === 0 &&
+                    collections.showsOne(collections.componentAt(ref.nodeIdx));
+                found.push({ child, form: shown ? "shown" : "one" });
+            }
+        };
+        for (const child of children) {
+            if (typeof child !== "object") {
+                continue;
+            }
+            if (child.componentType === "_copy") {
+                add(child, true);
+                continue;
+            }
+            const inner = (child.children ?? []).filter(
+                (grandchild): grandchild is SerializedComponent =>
+                    typeof grandchild === "object",
+            );
+            for (const grandchild of inner) {
+                add(
+                    grandchild,
+                    child.doenetAttributes?.functionCallArgument === true,
+                );
+            }
+        }
+        return found;
+    }
 }
 
 /** The `<mathList>` an `<evaluate>` reads its inputs from, if any. */

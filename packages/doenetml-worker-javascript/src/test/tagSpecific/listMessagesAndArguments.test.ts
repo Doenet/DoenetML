@@ -296,6 +296,48 @@ describe("list messages and arguments @group3", async () => {
         });
     });
 
+    it("e0064 suggests no index when an item can't make the tag either (#2731 item 23)", async () => {
+        const { diagnostics } = await load(`
+    <p name="a">A</p><p name="b">B</p>
+    <collect name="c" componentType="p" from="$a $b"/>
+    <select name="s" numToSelect="2"><option><p>x</p></option><option><p>y</p></option></select>
+    <list name="l">1 2</list>
+    <list name="lp"><point>(1,2)</point><point>(3,4)</point></list>
+    <pointList name="pl">(1,2) (3,4)</pointList>
+    <point name="A">(1,2)</point><pointList name="pr">$A (3,4)</pointList>
+    <mathList name="ml">1 2</mathList>
+    <text extend="$c"/>
+    <text extend="$s"/>
+    <atom extend="$l"/>
+    <text extend="$lp"/>
+    <text extend="$pl"/>
+    <text extend="$pr"/>
+    <point extend="$ml"/>
+    `);
+        const messages = diagnostics.errors.map(({ code, message }) => [
+            code,
+            message,
+        ]);
+        const fit = (tag: string, source: string) => [
+            "doenet-e0064",
+            `A \`<${tag}>\` can't be made from \`${source}\`: it can hold several components, and they aren't of a type a \`<${tag}>\` can be made from, so an index into it wouldn't make one either. To show what it holds, write \`${source}\`.`,
+        ];
+        expect(messages).eqls([
+            fit("text", "$c"),
+            fit("text", "$s"),
+            fit("atom", "$l"),
+            fit("text", "$lp"),
+            fit("text", "$pl"),
+            // a point is made from a math, so `$ml[1]` is suggested
+            [
+                "doenet-e0064",
+                "A `<point>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To read them all as one value, write `<point>$ml</point>`.",
+            ],
+            // counted as the document runs (`Copy.js`)
+            fit("text", "$pr"),
+        ]);
+    });
+
     describe("a list given to a function (item 11)", () => {
         it("of what aren't values is a blank with w0203", async () => {
             const { textOf, diagnostics } = await load(`
@@ -442,6 +484,117 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p10")).eq("(1, 2) + (3, 4)");
             expect(diagnostics.warnings.map((w) => w.code)).not.contains(
                 "doenet-w0203",
+            );
+        });
+    });
+
+    describe("what isn't a value given to a function by itself (#2731 items 19–21)", () => {
+        it("one object is w0203 at the reference, as a list of them is, also in brackets", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f">x^2</function>
+    <circle name="c"/>
+    <list name="cl"><circle/><circle center="(2,2)"/></list>
+    <p name="p1">$$f($c)</p>
+    <p name="p2"><evaluate function="$f" input="$c"/></p>
+    <p name="p3">$$f(($cl))</p>
+    <p name="p4"><evaluate function="$f" input="($cl)"/></p>
+    `);
+            for (const name of ["p1", "p2", "p3", "p4"]) {
+                expect(await textOf(name), name).eq("＿²");
+            }
+            expect(diagnostics.errors).eqls([]);
+            expect(
+                diagnostics.warnings.map(({ code, message, position }) => [
+                    code,
+                    message,
+                    position?.start.line,
+                ]),
+            ).eqls([
+                [
+                    "doenet-w0203",
+                    "`$c` is a `<circle>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `$c.` followed by the property's name.",
+                    5,
+                ],
+                [
+                    "doenet-w0203",
+                    "`$c` is a `<circle>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `$c.` followed by the property's name.",
+                    6,
+                ],
+                [
+                    "doenet-w0203",
+                    "`$cl` holds `<circle>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$cl[1].` followed by the property's name.",
+                    7,
+                ],
+                [
+                    "doenet-w0203",
+                    "`$cl` holds `<circle>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$cl[1].` followed by the property's name.",
+                    8,
+                ],
+            ]);
+        });
+
+        it("a group of several is w0203, directly and as what a conditionalContent shows, pointing to a collect (D81 item 5)", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <function name="f1">x^2</function>
+    <group name="g"><math>1</math><math>2</math></group>
+    <conditionalContent name="cc"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>
+    <collect name="co" componentType="math" from="$g"/>
+    <collect name="cco" componentType="math" from="$cc"/>
+    <p name="p1">$$f($g)</p>
+    <p name="p2">$$f1($g)</p>
+    <p name="p3"><evaluate function="$f" input="$g"/></p>
+    <p name="p4">$$f($cc)</p>
+    <p name="p5"><evaluate function="$f" input="$cc"/></p>
+    <p name="p6">$$f($co)</p>
+    <p name="p7">$$f($cco)</p>
+    `);
+            const texts: string[] = [];
+            for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]) {
+                texts.push(await textOf(name));
+            }
+            expect(texts).eqls(["＿", "＿²", "＿", "＿", "＿", "3", "3"]);
+            expect(diagnostics.errors).eqls([]);
+            const group =
+                '`$g` holds several components, a container, not a value, so a function can\'t take it as an argument, and it is a blank here. To give a function the maths it holds, make them a list first, such as `<collect name="x" componentType="math" from="$g"/>`, and give the function `$x`.';
+            const shown =
+                '`$cc` can show a `<group>` of several components, a container, not a value, so a function can\'t take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="$cc"/>`, and give the function `$x`.';
+            expect(
+                diagnostics.warnings.map(({ code, message }) => [
+                    code,
+                    message,
+                ]),
+            ).eqls([
+                ["doenet-w0203", group],
+                ["doenet-w0203", group],
+                ["doenet-w0203", group],
+                ["doenet-w0203", shown],
+                ["doenet-w0203", shown],
+            ]);
+        });
+
+        it("content a conditionalContent shows beside another argument is w0203 at the reference (item 21)", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <conditionalContent name="cc"><case condition="true"><p>hi</p></case></conditionalContent>
+    <p name="p1">$$f($cc, 1)</p>
+    <p name="p2"><evaluate function="$f" input="$cc 1"/></p>
+    `);
+            expect(await textOf("p1")).eq("＿ + 1");
+            expect(await textOf("p2")).eq("＿ + 1");
+            expect(diagnostics.errors).eqls([]);
+            expect(
+                diagnostics.warnings.map(({ code, message, position }) => [
+                    code,
+                    message,
+                    position?.start.line,
+                ]),
+            ).eqls(
+                [4, 5].map((line) => [
+                    "doenet-w0203",
+                    "`$cc` can show content, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `$cc.` followed by the property's name.",
+                    line,
+                ]),
             );
         });
     });
@@ -607,14 +760,26 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p5")).eq("7");
             // a `<group>` is one argument (D81): the math of what it holds
             expect(await textOf("p6")).eq("1 + (1, 2)");
-            // several shown, or a `<group>` of several, spread
+            // several shown spread; a `<group>` of several is a container,
+            // not spread (D81 item 5, #2731 item 20)
             expect(await textOf("p7")).eq("3");
             expect(await textOf("p8")).eq("＿");
-            expect(await textOf("p9")).eq("3");
-            expect(await textOf("p10")).eq("＿");
-            // what isn't a value shown blanks the whole call
-            expect(await textOf("p11")).eq("＿");
+            expect(await textOf("p9")).eq("＿");
+            expect(await textOf("p10")).eq("＿ + 1");
+            // what isn't a value shown is a blank in its place (#2731 item
+            // 21)
+            expect(await textOf("p11")).eq("＿ + 1");
             expect(diagnostics.errors).eqls([]);
+            expect(
+                diagnostics.warnings.map(({ code, message }) => [
+                    code,
+                    message.slice(0, 22),
+                ]),
+            ).eqls([
+                ["doenet-w0203", "`$gtwo` can show a `<g"],
+                ["doenet-w0203", "`$gtwo` can show a `<g"],
+                ["doenet-w0203", "`$para` can show conte"],
+            ]);
         });
     });
 });

@@ -1231,7 +1231,13 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   `circle`, `content` for content such as `<p>`s, or `several` for an
 #   item of several components, as a `<group>` of several or an iteration of
 #   a `<repeat>` holding several, which no property or index after `$l[1]`
-#   reaches into). The argument is a blank.
+#   reaches into). The argument is a blank. $form is `list` for a list
+#   given so, `one` for a reference that is an argument by itself to one
+#   component that isn't a value (`$$f($c)` of a `<circle>`; `several` for
+#   a `<group>` of several, which isn't spread, D81 item 5), and `shown`
+#   for one to a `<conditionalContent>` or a chooser picking one, which can
+#   show such a component, or a `<group>` of several (`$$f($cc)`). For
+#   several, the message says to collect the maths with a `<collect>` first.
 # - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
 #   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
 #   $source as written, `$l`) or a tag written there ($form `tag`, $source
@@ -1296,10 +1302,22 @@ boolean-number-mix = { $reason ->
            *[other] `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `({ $source })`, or give them to a function, such as `$$f({ $source })`; to use one item, write `{ $source }[1]`.
         }
         [mathInputBoundToList] A `<mathInput>` holds one math, and `{ $source }` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{ $source }</mathInput>`.
-        [functionGivenNotValues] { $itemType ->
-            [several] `{ $source }` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name="P"`, and write `{ $source }[1].P`.
-            [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
-           *[other] `{ $source }` holds `<{ $itemType }>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+        [functionGivenNotValues] { $form ->
+            [one] { $itemType ->
+                [several] `{ $source }` holds several components, a container, not a value, so a function can't take it as an argument, and it is a blank here. To give a function the maths it holds, make them a list first, such as `<collect name="x" componentType="math" from="{ $source }"/>`, and give the function `$x`.
+                [content] `{ $source }` is content, not a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `{ $source }.` followed by the property's name.
+               *[other] `{ $source }` is a `<{ $itemType }>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `{ $source }.` followed by the property's name.
+            }
+            [shown] { $itemType ->
+                [several] `{ $source }` can show a `<group>` of several components, a container, not a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="{ $source }"/>`, and give the function `$x`.
+                [content] `{ $source }` can show content, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{ $source }.` followed by the property's name.
+               *[other] `{ $source }` can show a `<{ $itemType }>`, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{ $source }.` followed by the property's name.
+            }
+           *[other] { $itemType ->
+                [several] `{ $source }` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name="P"`, and write `{ $source }[1].P`.
+                [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+               *[other] `{ $source }` holds `<{ $itemType }>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+            }
         }
        *[numberAsBoolean] { $form ->
             [tag] This `{ $source }` is a number, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.
@@ -1735,64 +1753,70 @@ type-change-from-container = A `<{ $componentType }>` can't be made from `{ $sou
 # it may hold, as when a `<conditionalContent>` beside other components may
 # show nothing. $indexSelectsOne is "true" when `$source[1]`
 # names one component (with `entries`, the list's first entry), so the
-# message suggests it; an entry has no name of its own. `numToSelect`, `<else>`
+# message suggests it; an entry has no name of its own. $itemsFit is "false"
+# when no component it holds is of a type the tag can be made from (a
+# `<text>` from a `<collect>` of `<p>`s), so the message suggests no index
+# or name, which would be an error too. `numToSelect`, `<else>`
 # and the tags are DoenetML and stay in English.
 type-change-composite-not-one =
-    { $reason ->
-        [numToSelect] { $indexSelectsOne ->
-            [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` holds one only when its `{ $attribute }` is written as 1 or left out. To use its first pick, write `{ $source }[1]`. To read all it picks as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-           *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` holds one only when its `{ $attribute }` is written as 1 or left out. To read all it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-        }
-        [anyNumber] { $indexSelectsOne ->
-            [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-           *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` can hold any number. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-        }
-       *[count] { $part ->
-            [case] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a case of the `<{ $sourceType }>` { $mayHoldFewer ->
-                [true] may hold up to { $count }
-               *[other] holds { $holdsNothing ->
-                    [true] nothing
-                   *[other] { $count }
+    { $itemsFit ->
+        [false] A `<{ $componentType }>` can't be made from `{ $source }`: it can hold several components, and they aren't of a type a `<{ $componentType }>` can be made from, so an index into it wouldn't make one either. To show what it holds, write `{ $source }`.
+       *[other] { $reason ->
+                [numToSelect] { $indexSelectsOne ->
+                    [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` holds one only when its `{ $attribute }` is written as 1 or left out. To use its first pick, write `{ $source }[1]`. To read all it picks as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                   *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` holds one only when its `{ $attribute }` is written as 1 or left out. To read all it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
                 }
-            }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-            [option] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and an option of the `<{ $sourceType }>` { $mayHoldFewer ->
-                [true] may hold up to { $count }
-               *[other] holds { $holdsNothing ->
-                    [true] nothing
-                   *[other] { $count }
+                [anyNumber] { $indexSelectsOne ->
+                    [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                   *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` can hold any number. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
                 }
-            }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-            [iteration] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and an iteration of the `<{ $sourceType }>` { $mayHoldFewer ->
-                [true] may hold up to { $count }
-               *[other] holds { $holdsNothing ->
-                    [true] nothing
-                   *[other] { $count }
+               *[count] { $part ->
+                    [case] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a case of the `<{ $sourceType }>` { $mayHoldFewer ->
+                        [true] may hold up to { $count }
+                       *[other] holds { $holdsNothing ->
+                            [true] nothing
+                           *[other] { $count }
+                        }
+                    }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                    [option] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and an option of the `<{ $sourceType }>` { $mayHoldFewer ->
+                        [true] may hold up to { $count }
+                       *[other] holds { $holdsNothing ->
+                            [true] nothing
+                           *[other] { $count }
+                        }
+                    }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                    [iteration] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and an iteration of the `<{ $sourceType }>` { $mayHoldFewer ->
+                        [true] may hold up to { $count }
+                       *[other] holds { $holdsNothing ->
+                            [true] nothing
+                           *[other] { $count }
+                        }
+                    }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                    [entries] { $indexSelectsOne ->
+                        [true] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, write `{ $source }[1]`. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                       *[other] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, write an index after the name of the `<{ $sourceType }>`, such as `[1]`, giving it a name if it has none. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                    }
+                   *[other] { $holdsNothing ->
+                        [true] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>` that holds nothing.
+                       *[other] { $indexSelectsOne ->
+                            [true] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, write `{ $source }[1]` or name it. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                           *[other] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                        }
+                    }
                 }
-            }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-            [entries] { $indexSelectsOne ->
-                [true] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
-                    [true] may hold up to
-                   *[other] holds
-                } { $count }. To use one of them, write `{ $source }[1]`. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-               *[other] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
-                    [true] may hold up to
-                   *[other] holds
-                } { $count }. To use one of them, write an index after the name of the `<{ $sourceType }>`, such as `[1]`, giving it a name if it has none. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
             }
-           *[other] { $holdsNothing ->
-                [true] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>` that holds nothing.
-               *[other] { $indexSelectsOne ->
-                    [true] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
-                    [true] may hold up to
-                   *[other] holds
-                } { $count }. To use one of them, write `{ $source }[1]` or name it. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-                   *[other] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
-                    [true] may hold up to
-                   *[other] holds
-                } { $count }. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-                }
-            }
-        }
     }
 
 # $componentType is a tag that makes its list of values itself from its

@@ -9776,8 +9776,17 @@ async function typeChangeStatus({
                     part: "other",
                     count,
                     holdsNothing: count === 0 ? "true" : "false",
-                    // An index selects an entry of a list.
-                    indexSelectsOne: "true",
+                    // An index selects an entry of a list, unless an entry
+                    // can't be made into the tag either (a `<text>` from a
+                    // `<pointList>`), when no index is suggested (DIAG-3)
+                    ...(count > 0 &&
+                    !typeChangeRule({
+                        writtenType,
+                        sourceType: sourceClass.listEntryComponentType,
+                        componentInfoObjects,
+                    }).allowed
+                        ? { indexSelectsOne: "false", itemsFit: "false" }
+                        : { indexSelectsOne: "true" }),
                 },
             });
         }
