@@ -3285,9 +3285,11 @@ reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branc
 # value `unknown` when not known), can't be read when the document loads: whether its items
 # are of one type in every branch can't be checked (the D74 amendment). The
 # reference shows the collection shown. The branch and container arguments
-# are those of `reference-name-missing-in-some-branch`. The suggestion names
-# the attribute that gives the type: `componentType` on a `<collect>`, else
-# `type` (a `<repeat>`, `<sort>`, `<shuffle>` or `<list>`).
+# are those of `reference-name-missing-in-some-branch`. $remedy is what makes
+# the items readable: `componentType` on the `<collect>` (`componentType`),
+# `type` on the `<repeat>`, which types its value (`type`), or else items of
+# a type the load reads (`items`): a `<sort>`'s or `<shuffle>`'s `type` types
+# only the text written in it.
 
 reference-name-item-type-unreadable = `{ $reference }`: the type of the items of `{ $name }` in { $branch ->
         [else] the `<else>`
@@ -3303,10 +3305,13 @@ reference-name-item-type-unreadable = `{ $reference }`: the type of the items of
         [item] item
         [someItem] item
        *[other] case
-    }. { $tag ->
-        [collect] Write `componentType` on the `<collect>` to say which, such as `componentType="math"`.
-        [unknown] Write `componentType` on a `<collect>`, or `type` on a `<repeat>`, to say which.
-       *[other] Write `type` on the `<{ $tag }>` to say which, or `componentType` on a `<collect>` it reads.
+    }. { $remedy ->
+        [componentType] Write `componentType` on the `<collect>` to say which, such as `componentType="math"`.
+        [type] Write `type` on the `<repeat>` to say which, such as `type="math"`.
+       *[items] Give { $tag ->
+            [unknown] it
+           *[other] the `<{ $tag }>`
+        } items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.
     }
 
 # As `reference-name-missing-in-some-branch`, where two branches declare $name

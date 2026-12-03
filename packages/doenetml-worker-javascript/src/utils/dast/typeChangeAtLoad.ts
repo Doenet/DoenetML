@@ -253,6 +253,8 @@ type BranchDeclaration =
            */
           itemTypeUnreadable?: {
               tag?: string;
+              /** the collection, when known (`unreadableRemedy`) */
+              collection?: SerializedComponent;
               branch: "case" | "else" | "option";
               ordinal: number;
               container: SerializedComponent;
@@ -335,6 +337,11 @@ type VisibleDeclaration =
            * (`itemTypeUnreadable`)
            */
           unreadableBelow?: boolean;
+          /**
+           * The collection whose item type can't be read, this one or one
+           * below (`unreadableBelow`), for the message's suggestion
+           */
+          unreadable?: SerializedComponent;
       }
     | { failure: BranchDeclaration }
     | {
@@ -695,18 +702,61 @@ export function checkTypeChangesAtLoad({
      * one of them is being found already (it is reached from inside a
      * cycle through it), it is found again, and that meets the cycle.
      */
-    const heldByIdx = new Map<
-        number,
-        { held: Holding; touched: Set<number> }
-    >();
+    let heldByIdx = new Map<number, { held: Holding; touched: Set<number> }>();
     /**
      * What one instance of each selector or repeat an index selects holds
      * (`instanceHolding`), kept as `heldByIdx` keeps what all of it holds.
      */
-    const instanceByIdx = new Map<
+    let instanceByIdx = new Map<
         number,
         { held: Holding; touched: Set<number> }
     >();
+
+    /**
+     * How `holding` reads what it can't read otherwise, for the item type of
+     * a collection the every-branch rule compares (`collectionItemType`):
+     * - `typedRepeats`: the value of a `<repeat>` with a written `type` is of
+     *   that type, whatever its `for` holds (D44 decision 4);
+     * - `entries`: a property of several values (`$P.xs`) is any number of
+     *   components of its entries' type, as a `<sort>` or `<shuffle>`
+     *   reads it (COLL-4);
+     * - `assumeTyped`: the value of the `<repeat>` of that index is a math,
+     *   to find whether writing `type` on it would make its items readable
+     *   (`unreadableRemedy`).
+     * Each way is read with caches of its own (`readingAs`).
+     */
+    let reading: {
+        typedRepeats?: boolean;
+        entries?: boolean;
+        assumeTyped?: number;
+    } = {};
+    const cachesByReading = new Map<
+        string,
+        { held: typeof heldByIdx; instance: typeof instanceByIdx }
+    >();
+    cachesByReading.set(JSON.stringify(reading), {
+        held: heldByIdx,
+        instance: instanceByIdx,
+    });
+
+    /** `compute`, with `holding` reading as `how` says (`reading`). */
+    function readingAs<T>(how: typeof reading, compute: () => T): T {
+        const key = JSON.stringify(how);
+        let caches = cachesByReading.get(key);
+        if (!caches) {
+            caches = { held: new Map(), instance: new Map() };
+            cachesByReading.set(key, caches);
+        }
+        const before = { reading, heldByIdx, instanceByIdx };
+        reading = how;
+        heldByIdx = caches.held;
+        instanceByIdx = caches.instance;
+        try {
+            return compute();
+        } finally {
+            ({ reading, heldByIdx, instanceByIdx } = before);
+        }
+    }
     /** How many times a search met what it was finding already. */
     let seenHits = 0;
     /**
@@ -1079,12 +1129,21 @@ export function checkTypeChangesAtLoad({
             return { types: new Set(), unknown: "property" };
         }
         if (
-            property.several ||
             isHolder(property.type) ||
             property.type === "group" ||
             allClasses[property.type]?.listEntryComponentType !== undefined
         ) {
             return { types: new Set(), skip: true };
+        }
+        if (property.several) {
+            // any number of values of its type, when the item type of a
+            // `<sort>` or `<shuffle>` holding it is read (`reading`)
+            return reading.entries && allClasses[property.type] !== undefined
+                ? {
+                      notOne: { reason: "anyNumber" },
+                      types: new Set([property.type]),
+                  }
+                : { types: new Set(), skip: true };
         }
         return { types: new Set([property.type]) };
     }
@@ -1312,6 +1371,44 @@ export function checkTypeChangesAtLoad({
             : held;
     }
 
+    /**
+     * The type the value `placeholder` of a `<repeat>` is read as when its
+     * `for` doesn't give it (`referentType` is `undefined`), as `reading`
+     * says: the repeat's written `type`, which types every item (D44
+     * decision 4), or a math, assumed (`assumeTyped`). `undefined` when not
+     * so read, or for a `for` in error (`doenet-e0081`), reported already.
+     */
+    function valueTypeAsRead(placeholder: SerializedComponent | undefined) {
+        if (
+            placeholder?.componentType !== "_placeholder" ||
+            !(reading.typedRepeats || reading.assumeTyped !== undefined)
+        ) {
+            return undefined;
+        }
+        const setup = referents.parentByIdx.get(placeholder.componentIdx);
+        const repeat =
+            setup?.componentType === "_repeatSetup"
+                ? referents.parentByIdx.get(setup.componentIdx)
+                : undefined;
+        if (repeat?.componentType !== "repeat") {
+            return undefined;
+        }
+        reader ??= collections.reader;
+        if (reader.repeatForError(repeat) !== undefined) {
+            return undefined;
+        }
+        if (reading.assumeTyped === repeat.componentIdx) {
+            return "math";
+        }
+        // as the sugar reads it (`typeWrittenOn` in `reorderedItemsAtLoad.ts`)
+        const written = literalText(attributeOf(repeat, "type"));
+        return reading.typedRepeats &&
+            written !== undefined &&
+            ["math", "text", "number", "boolean"].includes(written)
+            ? written
+            : undefined;
+    }
+
     /** What a bare reference `$y` holds: y's tag, or what y holds. */
     function referenceHolding(
         copy: SerializedComponent,
@@ -1371,7 +1468,8 @@ export function checkTypeChangesAtLoad({
             );
         }
         const referent = referents.componentsByIdx.get(ref.nodeIdx);
-        const referentType = referents.referentType(ref.nodeIdx);
+        const referentType =
+            referents.referentType(ref.nodeIdx) ?? valueTypeAsRead(referent);
         if (referentType === undefined) {
             return { types: new Set(), unknown: "reference" };
         }
@@ -2756,6 +2854,28 @@ export function checkTypeChangesAtLoad({
         if (!collections.isCollection(component)) {
             return undefined;
         }
+        // the value of a `<repeat>` with a written `type` is of that type
+        // (D44 decision 4)
+        const itemType = readingAs({ typedRepeats: true }, () =>
+            itemTypeRead(component),
+        );
+        if (
+            itemType === undefined &&
+            (component.componentType === "sort" ||
+                component.componentType === "shuffle")
+        ) {
+            // A `<sort>` or `<shuffle>` holds the entries of a property of
+            // several values (`<sort>$P.xs</sort>`, COLL-4): items of its
+            // type, not one it can't compare (#2745, D75.3)
+            return readingAs({ typedRepeats: true, entries: true }, () =>
+                itemTypeRead(component),
+            );
+        }
+        return itemType;
+    }
+
+    /** `collectionItemType`'s item type, read as `reading` says. */
+    function itemTypeRead(component: SerializedComponent): string | undefined {
         if (
             component.componentType === "repeat" ||
             component.componentType === "repeatForSequence"
@@ -2810,13 +2930,22 @@ export function checkTypeChangesAtLoad({
     function standsFor(component: SerializedComponent): {
         type?: string;
         itemType?: string;
+        unreadable?: SerializedComponent;
     } {
         const own = (
             x: SerializedComponent,
-        ): { type?: string; itemType?: string } => ({
-            type: declaredType(x),
-            itemType: collectionItemType(x),
-        });
+        ): {
+            type?: string;
+            itemType?: string;
+            unreadable?: SerializedComponent;
+        } => {
+            const itemType = collectionItemType(x);
+            return {
+                type: declaredType(x),
+                itemType,
+                ...(itemType === UNREADABLE_ITEM_TYPE && { unreadable: x }),
+            };
+        };
         const shown = collections.standsFor(component);
         if (shown === undefined || shown.length === 0) {
             return own(component);
@@ -2932,7 +3061,10 @@ export function checkTypeChangesAtLoad({
             itemType: declared.itemType,
             canBeAbsent: declared.canBeAbsent,
             ...(declared.unknownBelow && { unknownBelow: true }),
-            ...(declared.itemTypeUnreadable && { unreadableBelow: true }),
+            ...(declared.itemTypeUnreadable && {
+                unreadableBelow: true,
+                unreadable: declared.itemTypeUnreadable.collection,
+            }),
         };
     }
 
@@ -3192,6 +3324,7 @@ export function checkTypeChangesAtLoad({
                       itemType?: string;
                       canBeAbsent: boolean;
                       unreadableBelow?: boolean;
+                      unreadable?: SerializedComponent;
                   }),
         );
         // Compared by what each stands for (`standsFor`, COLL-3), nested
@@ -3202,6 +3335,7 @@ export function checkTypeChangesAtLoad({
                 itemType?: string;
                 canBeAbsent: boolean;
                 unreadableBelow?: boolean;
+                unreadable?: SerializedComponent;
             }[],
         ): BranchDeclaration => {
             const knownTypes = declarations
@@ -3360,6 +3494,7 @@ export function checkTypeChangesAtLoad({
                 ...(unreadableAt >= 0 && {
                     itemTypeUnreadable: {
                         tag: declarations[unreadableAt].type,
+                        collection: declarations[unreadableAt].unreadable,
                         ...branchesOf[unreadableAt],
                         container,
                         name: names.filter((name) => name !== INDEX)[
@@ -3874,11 +4009,16 @@ export function checkTypeChangesAtLoad({
         const place = repeat
             ? (unreadable.container as any).itemPlaces[unreadable.ordinal - 1]
             : undefined;
+        const collection = unreadable.collection;
+        const tag =
+            (collection ? declaredType(collection) : undefined) ??
+            unreadable.tag;
         return {
             code: "doenet-w0224",
             args: {
                 name: unreadable.name,
-                tag: unreadable.tag ?? "unknown",
+                tag: tag ?? "unknown",
+                remedy: unreadableRemedy(collection, tag),
                 ...(place?.part
                     ? {
                           branch: place.part.branch,
@@ -3896,6 +4036,37 @@ export function checkTypeChangesAtLoad({
                       }),
             },
         };
+    }
+
+    /**
+     * What `doenet-w0224` suggests for the collection `collection`, of the
+     * tag `tag`, whose item type can't be read, so that what it suggests
+     * makes it readable: `componentType` on a `<collect>`; `type` on a
+     * `<repeat>` whose items its value makes unreadable, which then types
+     * them (D44 decision 4, `valueTypeAsRead`); otherwise `items`, items of
+     * a type the load reads (a `<sort>`'s or `<shuffle>`'s `type` types only
+     * the text written in it).
+     */
+    function unreadableRemedy(
+        collection: SerializedComponent | undefined,
+        tag: string | undefined,
+    ): "componentType" | "type" | "items" {
+        if (tag === "collect") {
+            return "componentType";
+        }
+        if (
+            collection?.componentType === "repeat" &&
+            attributeOf(collection, "type") === undefined
+        ) {
+            const typed = readingAs(
+                { typedRepeats: true, assumeTyped: collection.componentIdx },
+                () => itemTypeRead(collection),
+            );
+            if (typed !== undefined && typed !== UNREADABLE_ITEM_TYPE) {
+                return "type";
+            }
+        }
+        return "items";
     }
 
     /**
