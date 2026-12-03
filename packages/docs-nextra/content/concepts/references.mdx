@@ -183,10 +183,20 @@ shows the case its own conditions select, as `cc` does.
 A copy of a property, such as `<math copy="$P.x"/>{:dn}`, has no DoenetML to
 write again, so it holds the value the property had when the copy was made.
 
+#### When a drag reaches one value twice
+
+A point at `($x, $x+1)`, dragged to (3, 10), asks `x` to be 3 for its first
+coordinate and 9 for its second. The first coordinate wins, so `x` becomes 3
+and the point lands at (3, 4). The same holds for every graphical component:
+the first coordinate of the first point written wins, whether that point is a
+vertex of a `<polygon>{:dn}` or `<polyline>{:dn}`, an endpoint of a
+`<lineSegment>{:dn}`, a point a `<curve>{:dn}` or `<circle>{:dn}` passes
+through, a corner of a `<rectangle>{:dn}`, or a point a `<repeat>{:dn}` makes.
+
 #### Changing `fixed` through a reference
 
-An input bound to a reference's `fixed`, or an `<updateValue>{:dn}` that
-targets it, changes it this way:
+An input bound to a reference's `fixed` or `fixLocation`, or an
+`<updateValue>{:dn}` that targets it, changes it this way:
 
 - an `extend` shares `x`'s `fixed`, so changing it changes `x`'s, and it can
   be turned on and off again, also when it makes another type
@@ -199,7 +209,8 @@ targets it, changes it this way:
   `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`, or
   `<math extend="$mi"/>{:dn}`, as a reference to an input is its value), or to
   an entry of a list (`<math extend="$ml[1]"/>{:dn}`, `$ml[1].fixed{:dn}`)
-  can't change it: the input snaps back. The
+  can't change it: the input snaps back. A property is a value, not the
+  component, so this holds for `fixLocation` as for `fixed`. The
   entries of a `<sequence>{:dn}` are fixed, and a reference to one can't unfix
   it.
 
