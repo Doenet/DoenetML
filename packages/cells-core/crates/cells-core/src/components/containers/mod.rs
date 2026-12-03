@@ -46,6 +46,66 @@ pub(crate) mod style;
 
 pub use section::SECTION_TAGS;
 
+#[cfg(all(test, feature = "testing"))]
+#[path = "document.spec.rs"]
+mod document_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "p.spec.rs"]
+mod p_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "short_description.spec.rs"]
+mod short_description_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "title.spec.rs"]
+mod title_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "list.spec.rs"]
+mod list_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "list_item.spec.rs"]
+mod list_item_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "inline_math.spec.rs"]
+mod inline_math_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "display_math.spec.rs"]
+mod display_math_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "math_row.spec.rs"]
+mod math_row_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "side_by_side.spec.rs"]
+mod side_by_side_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "stack.spec.rs"]
+mod stack_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "tabular.spec.rs"]
+mod tabular_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "spreadsheet.spec.rs"]
+mod spreadsheet_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "row.spec.rs"]
+mod row_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "cell.spec.rs"]
+mod cell_spec;
+
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
     use super::*;

@@ -1,0 +1,7 @@
+its layout attributes are presentation: cells 6 · essential 1 · constant 4 · instrs 1 · components 7
+a size in em is relative: cells 4 · essential 0 · constant 4 · instrs 0 · components 5
+absolute sizes are read as relative, with a warning: cells 4 · essential 0 · constant 4 · instrs 0 · components 5
+a width with no unit is absolute: cells 4 · essential 0 · constant 4 · instrs 0 · components 5
+a reference in a layout attribute is refused: cells 5 · essential 0 · constant 5 · instrs 0 · components 4
+an attribute nothing reads is refused: cells 4 · essential 0 · constant 4 · instrs 0 · components 3
+no reference names a layout attribute: cells 4 · essential 0 · constant 4 · instrs 0 · components 5

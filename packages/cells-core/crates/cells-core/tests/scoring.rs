@@ -1,11 +1,13 @@
 //! Credit and section numbers, in scenarios that follow the current core's
-//! tests, including answers in conditional content.
+//! tests, including answers in conditional content. The document's own
+//! credit (`document.test.ts`) is its spec's
+//! (`components/containers/document.spec.rs`).
 
 mod common;
 
 use cells_core::Document;
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::{load, load_error, load_unpruned};
+use cells_core::testing::test_utils::{load, load_error};
 use common::{close, set, type_into};
 
 /// Type into `input` and submit `answer`.
@@ -32,52 +34,6 @@ macro_rules! assert_credit {
         let (a, b): (f64, f64) = ($a, $b);
         assert!(close(a, b), "expected credit {b}, got {a}");
     };
-}
-
-#[test]
-fn a_document_with_nothing_scored_has_full_credit() {
-    // document.test.ts:10
-    let doc = load_unpruned("<p>Hello</p>").unwrap();
-    assert_eq!(doc_credit(&doc), 1.0);
-    let pct = doc.comp_cells(doc.root)[1];
-    assert_eq!(doc.cells[pct.index()], 100.0);
-}
-
-#[test]
-fn an_empty_problem_counts_as_one_full_credit_item() {
-    // document.test.ts:25
-    let mut doc = load(r#"<mathInput name="mi"/><p><answer name="a" response="$mi">x</answer></p><problem name="pr"/>"#).unwrap();
-    assert_credit!(doc_credit(&doc), 0.5);
-    assert_eq!(credit(&doc, "pr"), 1.0);
-    answer(&mut doc, "mi", "a", "x");
-    assert_credit!(doc_credit(&doc), 1.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn weights_of_answers_and_problems() {
-    // document.test.ts:106: weight-0 items count for nothing.
-    let mut doc = load_unpruned(
-        r#"
-<mathInput name="m1"/><answer name="x" response="$m1">x</answer>
-<mathInput name="m2"/><answer name="a" response="$m2" weight="0">a</answer>
-<problem name="p1"><mathInput name="m3"/><answer name="y" response="$m3">y</answer></problem>
-<problem name="p2" weight="0"><mathInput name="m4"/><answer name="b" response="$m4">b</answer></problem>
-<problem name="p3"><mathInput name="m5"/><answer name="z" response="$m5">z</answer></problem>
-"#,
-    )
-    .unwrap();
-    assert_credit!(doc_credit(&doc), 0.0);
-    answer(&mut doc, "m1", "x", "x");
-    assert_credit!(doc_credit(&doc), 1.0 / 3.0);
-    answer(&mut doc, "m2", "a", "a");
-    assert_credit!(doc_credit(&doc), 1.0 / 3.0);
-    answer(&mut doc, "m4", "b", "b");
-    assert_eq!(credit(&doc, "p2"), 1.0);
-    assert_credit!(doc_credit(&doc), 1.0 / 3.0);
-    answer(&mut doc, "m3", "y", "y");
-    assert_credit!(doc_credit(&doc), 2.0 / 3.0);
-    assert_eq!(doc.value("p1", "percentCreditAchieved"), Some(100.0));
 }
 
 #[test]
