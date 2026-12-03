@@ -166,7 +166,9 @@ document loads, so write it as text (`inline`, `inline="true"` or
 that doesn't write `inline` takes the one written on its source (not one
 the source takes from an `<answer>{:dn}` holding it). The choices of an inline
 `<choiceInput>{:dn}` are shown as text in its menu, so they may not hold an
-input; the choices of one shown as a list of choices may.
+input; the choices of one shown as a list of choices may. So an inline one
+made with `copy` or `extend` from one shown as a list of choices, one of whose
+choices holds an input, is an error too.
 
 
 ---
