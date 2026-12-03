@@ -715,7 +715,7 @@ describe("Shuffle tag tests @group1", async () => {
         expect(result.sort()).eqls(options.sort());
     });
 
-    it("string children with no type are read as what they look like", async () => {
+    it("string children with no type are maths", async () => {
         // These used to warn and shuffle nothing at all.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -746,7 +746,7 @@ describe("Shuffle tag tests @group1", async () => {
             resolvePathToNodeIdx,
             options,
             must_be_reordered: [],
-            replacements_all_of_type: "text",
+            replacements_all_of_type: "math",
         });
 
         let diagnosticsByType = getDiagnosticsByType(core);

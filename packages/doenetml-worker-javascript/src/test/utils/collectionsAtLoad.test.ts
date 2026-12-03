@@ -75,10 +75,21 @@ describe("one description of a collection at load", () => {
     it("a sort of text, read before the sugar, holds what its sugar makes", () => {
         const numbers = tag("sort", ["3 1 2"]);
         const texts = tag("shuffle", ["b a"], { type: "text" });
-        const { describe, itemsOf } = describer([numbers, texts]);
+        // text pieces are maths unless `type` says otherwise (D46 part 1
+        // item 8): letters and tuples too
+        const letters = tag("sort", ["b a"]);
+        const tuples = tag("shuffle", ["(3,4) (1,2)"]);
+        const { describe, itemsOf } = describer([
+            numbers,
+            texts,
+            letters,
+            tuples,
+        ]);
         expect(describe(numbers)).toEqual({ tag: "sort", itemType: "math" });
         expect(itemsOf(numbers).items).toHaveLength(3);
         expect(describe(texts)).toEqual({ tag: "shuffle", itemType: "text" });
+        expect(describe(letters)).toEqual({ tag: "sort", itemType: "math" });
+        expect(describe(tuples)).toEqual({ tag: "shuffle", itemType: "math" });
     });
 
     it("a reference stands for what it names", () => {
@@ -153,5 +164,25 @@ describe("one description of a collection at load", () => {
         expect(showsOne(several)).toBe(false);
         expect(isCollection(several)).toBe(true);
         expect(namesList(refSeveral, false)).toBe(true);
+    });
+
+    it("the tag of a list's entries, also by a `type` it is written with", () => {
+        const list = tag("textList", ["a b"]);
+        const letters = tag("sequence", [], { type: "letters" });
+        const numbers = tag("sequence");
+        const picks = tag("selectFromSequence", [], { type: "letters" });
+        const group = tag("group", [tag("math")]);
+        const { entryTagOf } = describer([
+            list,
+            letters,
+            numbers,
+            picks,
+            group,
+        ]);
+        expect(entryTagOf(list)).toBe("text");
+        expect(entryTagOf(letters)).toBe("text");
+        expect(entryTagOf(numbers)).toBe("number");
+        expect(entryTagOf(picks)).toBe("text");
+        expect(entryTagOf(group)).toBeUndefined();
     });
 });

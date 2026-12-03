@@ -1,6 +1,6 @@
 import ListIndexBaseOperator from "./abstract/ListIndexBaseOperator";
 import ListIndexBaseListOperator from "./abstract/ListIndexBaseListOperator";
-import { compareExtractedValues } from "../utils/listValues";
+import { compareForOrdering, valuesAreEqual } from "../utils/listValues";
 
 /**
  * Operators that report a position within a list.
@@ -57,7 +57,7 @@ function indexOfExtreme({ values, numeric, wantSmaller }) {
 
     let bestInd = 0;
     for (let ind = 1; ind < values.length; ind++) {
-        let comparison = compareExtractedValues(
+        let comparison = compareForOrdering(
             values[ind],
             values[bestInd],
             numeric,
@@ -117,7 +117,7 @@ export class IndexOf extends ListIndexBaseListOperator {
         return Object.assign(super.returnStateVariableDefinitions(), {
             locate: returnLocateDefinition(({ values, target, numeric }) => {
                 for (let [ind, value] of values.entries()) {
-                    if (compareExtractedValues(value, target, numeric) === 0) {
+                    if (valuesAreEqual(value, target, numeric)) {
                         return { index: ind + 1 };
                     }
                 }
@@ -193,7 +193,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
             }
             if (
                 previous !== null &&
-                compareExtractedValues(previous, value, numeric) > 0
+                compareForOrdering(previous, value, numeric) > 0
             ) {
                 return "unsortedValues";
             }
@@ -268,6 +268,11 @@ export class SearchSorted extends ListIndexBaseListOperator {
                     // touch, dominates until lists reach the thousands with
                     // comparably many targets.
                     //
+                    // A blank (`isBlankMath`) equals nothing, so `side`
+                    // does not move the target past one (D37): a blank
+                    // target goes after every other value and before any
+                    // blank, whichever the side.
+                    //
                     // Under `allowUnsorted` none of that holds, because the list is not
                     // in order and the position of an entry says nothing about
                     // where the target belongs. Counting the entries below it
@@ -285,7 +290,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
                     if (dependencyValues.allowUnsorted) {
                         let count = 0;
                         for (const value of values) {
-                            const comparison = compareExtractedValues(
+                            const comparison = compareForOrdering(
                                 value,
                                 target,
                                 numeric,
@@ -293,7 +298,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
                             if (
                                 comparison < 0 ||
                                 (dependencyValues.side === "right" &&
-                                    comparison === 0)
+                                    valuesAreEqual(value, target, numeric))
                             ) {
                                 count++;
                             }
@@ -303,7 +308,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
 
                     let index = 1;
                     for (let [ind, value] of values.entries()) {
-                        let comparison = compareExtractedValues(
+                        let comparison = compareForOrdering(
                             value,
                             target,
                             numeric,
@@ -311,7 +316,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
                         if (
                             comparison < 0 ||
                             (dependencyValues.side === "right" &&
-                                comparison === 0)
+                                valuesAreEqual(value, target, numeric))
                         ) {
                             index = ind + 2;
                         }

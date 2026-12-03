@@ -33766,7 +33766,7 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text.",
+                    "description": "Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type=\"text\"` for words.",
                     "highlighted": true,
                     "values": [
                         "number",
@@ -34804,7 +34804,7 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text.",
+                    "description": "Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type=\"text\"` for words.",
                     "highlighted": true,
                     "values": [
                         "number",
@@ -35601,9 +35601,9 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text. Also decides how `target` is read, since it has no type of its own.",
+                    "description": "Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type=\"text\"` for words. Also decides how `target` is read, since it has no type of its own.",
                     "highlighted": true,
-                    "defaultValue": null,
+                    "defaultValue": "math",
                     "values": [
                         "number",
                         "math",
@@ -36124,9 +36124,9 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text. Also decides how `target` is read, since it has no type of its own.",
+                    "description": "Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type=\"text\"` for words. Also decides how `target` is read, since it has no type of its own.",
                     "highlighted": true,
-                    "defaultValue": null,
+                    "defaultValue": "math",
                     "values": [
                         "number",
                         "math",
@@ -36679,7 +36679,7 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text. Also overrides how `categories` is read, which is otherwise text.",
+                    "description": "Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type=\"text\"` to count words. Also overrides how `categories` is read, which is otherwise text.",
                     "highlighted": true,
                     "values": [
                         "number",
@@ -127253,7 +127253,7 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to sort bare string children as. Omit it and, beside components of one type written as tags, they are read as that type where they read as it (only text with coordinates as a point or vector, only `true` or `false` as a boolean); otherwise they are read as what they look like: every piece naming a number sorts by value, anything else sorts alphabetically.",
+                    "description": "Component type to sort bare string children as. Omit it and, beside components of one type written as tags, they are read as that type where they read as it (only text with coordinates as a point or vector, only `true` or `false` as a boolean); otherwise they are maths, as in a `<list>`: those with a numerical value sort by it, before those without, which sort by their text. Write `type=\"text\"` to sort words.",
                     "highlighted": true,
                     "values": [
                         "number",
@@ -127784,7 +127784,7 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to sort bare string children as. Omit it and, beside components of one type written as tags, they are read as that type where they read as it (only text with coordinates as a point or vector, only `true` or `false` as a boolean); otherwise they are read as what they look like: every piece naming a number sorts by value, anything else sorts alphabetically.",
+                    "description": "Component type to sort bare string children as. Omit it and, beside components of one type written as tags, they are read as that type where they read as it (only text with coordinates as a point or vector, only `true` or `false` as a boolean); otherwise they are maths, as in a `<list>`: those with a numerical value sort by it, before those without, which sort by their text. Write `type=\"text\"` to sort words.",
                     "highlighted": true,
                     "values": [
                         "number",
@@ -128267,7 +128267,7 @@
                 },
                 {
                     "name": "type",
-                    "description": "Component type to read bare string children as. Omit it and, beside components of one type written as tags, they are read as that type where they read as it (only text with coordinates as a point or vector, only `true` or `false` as a boolean); otherwise they are read as what they look like: every piece naming a number makes them numbers, anything else makes them text.",
+                    "description": "Component type to read bare string children as. Omit it and, beside components of one type written as tags, they are read as that type where they read as it (only text with coordinates as a point or vector, only `true` or `false` as a boolean); otherwise they are maths, as in a `<list>`. Write `type=\"text\"` to shuffle words.",
                     "highlighted": true,
                     "values": [
                         "number",

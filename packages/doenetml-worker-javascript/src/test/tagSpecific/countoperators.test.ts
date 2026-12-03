@@ -237,7 +237,8 @@ describe("Counting operator tag tests @group4", async () => {
                 core,
                 resolvePathToNodeIdx,
                 name: "pCategories",
-                text: "1",
+                // the category is the math as first written
+                text: "2/2",
             });
 
             const { infos } = await messagesFor(`
@@ -291,12 +292,13 @@ describe("Counting operator tag tests @group4", async () => {
             expect(infos.length).eq(0);
         });
 
-        it("bare string children are read as what they look like", async () => {
-            // Words count as words and numbers as numbers, with nothing to
-            // declare. Both of these used to warn and count nothing.
+        it("bare string children are maths, and words with type text", async () => {
+            // Text is maths with no `type` (D46 part 1 item 8), so numbers
+            // count by value; words need `type="text"`, as in a `<list>`.
+            // Both of these used to warn and count nothing.
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
-    <tally name="words">apple fig apple</tally>
+    <tally name="words" type="text">apple fig apple</tally>
     <p name="pWords">$words.categories | $words</p>
 
     <tally name="nums">10 2 10</tally>

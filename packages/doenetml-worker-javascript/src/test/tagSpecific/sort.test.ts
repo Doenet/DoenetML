@@ -837,31 +837,25 @@ describe("Sort tag tests @group4", async () => {
         expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(1);
     });
 
-    it("string children with no type are read as what they look like", async () => {
-        // Words are text and numbers are numbers, so neither needs saying.
-        // These used to warn and sort nothing at all.
+    it("string children with no type are maths", async () => {
+        // Pieces of text are maths unless `type` says otherwise (D46 part 1
+        // item 8, amended December 2026), as in a `<list>`. These used to
+        // warn and sort nothing at all, and then were read as numbers when
+        // every piece named one, and as texts otherwise.
         for (const [children, sorted] of [
             ["d a b", "a, b, d"],
             ["10 2 1", "1, 2, 10"],
-            // Read as numbers, so the half sorts by value and renders as one.
-            ["1/2 2 1", "0.5, 1, 2"],
-            // Read the way DoenetML reads a number, which is not the way
-            // JavaScript reads one. `parseScientificNotation` is declared on 42
-            // components and defaults to false, and it recognizes an uppercase
-            // exponent only, so `1e3` is never scientific notation and these
-            // are words. `0x10` and `0b101` are not a DoenetML notation at all;
-            // `<number>` accepts them only because it asks `Number()` first,
-            // which is #1849. An author who wants an exponent read can say so
-            // with `<math parseScientificNotation="true">`.
-            ["1e3 5e2 2e4", "1e3, 2e4, 5e2"],
-            ["0x10 9", "0x10, 9"],
-            // The math pass has to be Doenet's own reading of a function name,
-            // not just any math parser's. `nCr` is a function to both; `min`
-            // and `mean` are functions only to Doenet, so read by the other
-            // one these sorted as the words `min(1,2)` and `mean(1,2,3)`.
-            ["nCr(4,2) 3", "3, 6"],
-            ["min(1,2) 3", "1, 3"],
-            ["mean(1,2,3) 1", "1, 2"],
+            // A math, so the half sorts by value and is kept as written.
+            ["1/2 2 1", "1/2, 1, 2"],
+            // `parseScientificNotation` is off, so `1e3` is not a number: a
+            // math with no numerical value, ordered by its text.
+            ["1e3 5e2 2e4", "1 e3, 2 e4, 5 e2"],
+            ["0x10 9", "9, 0 x10"],
+            // Maths with a numerical value come first, by value, and those
+            // with none after them, by their text.
+            ["nCr(4,2) 3", "3, nCr(4, 2)"],
+            ["min(1,2) 3", "min(1, 2), 3"],
+            ["mean(1,2,3) 1", "1, mean(1, 2, 3)"],
         ] as [string, string][]) {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<p name="pList"><sort>${children}</sort></p>`,
@@ -879,17 +873,21 @@ describe("Sort tag tests @group4", async () => {
         }
     });
 
-    it("one non-numeric string sends the whole list to text", async () => {
-        // The same rule the values follow when they arrive as components: a
-        // list is numeric only if every one of them is, so `10` sorts before
-        // `2` here exactly as it would in a `<textList>`.
+    it("maths with a numerical value come before those without", async () => {
+        // `10 2 x` as maths: `2` and `10` by value, then `x` by its text.
+        // With `type="text"` the three are texts, ordered letter by letter.
         let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<p name="pList"><sort>10 2 x</sort></p>`,
+            doenetML: `<p name="pList"><sort>10 2 x</sort></p>
+<p name="pText"><sort type="text">10 2 x</sort></p>`,
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("pList")].stateValues
+                .text,
+        ).eq("2, 10, x");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pText")].stateValues
                 .text,
         ).eq("10, 2, x");
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
@@ -904,14 +902,14 @@ describe("Sort tag tests @group4", async () => {
 
         const sorted_result = ["a", "b", "d"];
 
-        // Read as text, which is what three words are — the invalid value is
+        // Read as maths, as text with no `type` is — the invalid value is
         // dropped rather than replaced by a guess, so the children are read as
         // though no type had been written.
         await test_sort({
             core,
             resolvePathToNodeIdx,
             sorted_result,
-            replacements_all_of_type: "text",
+            replacements_all_of_type: "math",
         });
 
         let diagnosticsByType = getDiagnosticsByType(core);
@@ -1122,7 +1120,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="3" />
-    <sort name="s">5 $m 1 20 30</sort>
+    <sort name="s" hide="false">5 $m 1 20 30</sort>
     <p name="pList">$s</p>
     <p name="pSecond">$s[2]</p>
   `,
@@ -1186,7 +1184,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="5" />
-    <sort name="s">1 2 3 4 $m</sort>
+    <sort name="s" hide="false">1 2 3 4 $m</sort>
     <p name="pList">$s</p>
   `,
             });
@@ -1259,7 +1257,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="3" />
-    <sort name="s">1 2 $m 4</sort>
+    <sort name="s" hide="false">1 2 $m 4</sort>
     <p name="pList">$s</p>
   `,
             });
@@ -1390,7 +1388,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="3" />
-    <sort name="s">5 $m 1 20 30</sort>
+    <sort name="s" hide="false">5 $m 1 20 30</sort>
     <p name="pList">$s</p>
     <p name="pCopy">$s</p>
     <p name="pCopySecond">$s[2]</p>

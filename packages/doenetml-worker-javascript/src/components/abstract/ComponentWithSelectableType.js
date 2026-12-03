@@ -424,6 +424,35 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
             },
         };
 
+        // The component type each value came from, before it was converted
+        // to `type`: `text` for text written in the list, or the type of a
+        // component referenced on its own (`$c`). `<tally>` reads a category
+        // written as text as a math, but not a `<math>` it was given, whose
+        // own settings (`splitSymbols`) the text it converts to has lost.
+        stateVariableDefinitions.componentTypesOfValues = {
+            returnDependencies: () => ({
+                anythingForSelectedType: {
+                    dependencyType: "child",
+                    childGroups: ["anything"],
+                },
+                childForValue: {
+                    dependencyType: "stateVariable",
+                    variableName: "childForValue",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const children = dependencyValues.anythingForSelectedType;
+                return {
+                    setValue: {
+                        componentTypesOfValues:
+                            dependencyValues.childForValue.map(
+                                ({ child }) => children[child]?.componentType,
+                            ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.values = {
             description:
                 "The list of values, with type determined by the type attribute.",

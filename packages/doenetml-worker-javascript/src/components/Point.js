@@ -20,6 +20,8 @@ import {
     markUnspecifiedComponents,
     isUnspecifiedComponentValue,
     evaluateToNumber,
+    editKeepsDimension,
+    numCoordinatesOf,
 } from "../utils/math";
 import {
     returnConstraintDefinitions,
@@ -955,7 +957,6 @@ export default class Point extends GraphicalComponent {
                 globalDependencyValues,
                 dependencyValuesByKey,
                 dependencyNamesByKey,
-                arraySize,
             }) {
                 // console.log(`invertUnconstrainedXs, ${componentIdx}`);
                 // console.log(desiredStateVariableValues)
@@ -967,15 +968,33 @@ export default class Point extends GraphicalComponent {
                 let coordsDependency;
                 let coordsTree;
                 let setCoords = false;
+                // how many coordinates `coords` gives, which a write gives it
+                // back: the coordinates past them are the point's own, as the
+                // definition reads them (`<point z="7">$Q</point>` of a `Q`
+                // with one coordinate), so a drag never asks `Q` for another
+                // dimension (D85 item 6)
+                let numSourceCoords;
 
                 if (globalDependencyValues.coords !== null) {
                     basedOnCoords = true;
                     coordsDependency = "coords";
-                    coordsTree = Array(arraySize[0] + 1);
+                    numSourceCoords = numCoordinatesOf(
+                        globalDependencyValues.coords.stateValues.value
+                            .expand()
+                            .simplify(),
+                    );
                 } else if (globalDependencyValues.coordsShadow !== null) {
                     basedOnCoords = true;
                     coordsDependency = "coordsShadow";
-                    coordsTree = Array(arraySize[0] + 1);
+                    numSourceCoords = numCoordinatesOf(
+                        globalDependencyValues.coordsShadow
+                            .tuples_to_vectors()
+                            .expand()
+                            .simplify(),
+                    );
+                }
+                if (basedOnCoords) {
+                    coordsTree = Array(numSourceCoords + 1);
                 }
 
                 for (let arrayKey of Object.keys(
@@ -994,9 +1013,17 @@ export default class Point extends GraphicalComponent {
                             childIndex: 0,
                             variableIndex: 0,
                         });
-                    } else if (basedOnCoords) {
+                    } else if (
+                        basedOnCoords &&
+                        Number(arrayKey) < numSourceCoords
+                    ) {
                         coordsTree[Number(arrayKey) + 1] = desiredValue.tree;
                         setCoords = true;
+                    } else if (basedOnCoords) {
+                        instructions.push({
+                            setEssentialValue: "unconstrainedXs",
+                            value: { [arrayKey]: desiredValue },
+                        });
                     } else {
                         let varEnding = Number(arrayKey) + 1;
                         let xs = dependencyValuesByKey[arrayKey].xs;
@@ -1042,7 +1069,7 @@ export default class Point extends GraphicalComponent {
 
                 if (setCoords) {
                     let desiredCoords;
-                    if (arraySize[0] === 1) {
+                    if (numSourceCoords === 1) {
                         desiredCoords = me.fromAst(coordsTree[1]);
                     } else {
                         coordsTree[0] = "vector";
@@ -1260,6 +1287,19 @@ export default class Point extends GraphicalComponent {
 
                 // if not draggable, then disallow initial change
                 if (initialChange && !(await stateValues.draggable)) {
+                    return { success: false };
+                }
+
+                // An edit can't change the point's dimension (INT-1, D85
+                // item 6): more or fewer coordinates snap back, rather than
+                // keeping the first ones. The forward direction still does
+                // (`<point coords="$m"/>` follows `m`).
+                if (
+                    !editKeepsDimension(
+                        desiredStateVariableValues.coords,
+                        await stateValues.numDimensions,
+                    )
+                ) {
                     return { success: false };
                 }
 

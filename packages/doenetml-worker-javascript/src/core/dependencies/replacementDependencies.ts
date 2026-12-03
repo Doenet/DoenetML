@@ -257,10 +257,48 @@ export class ReplacementDependency extends Dependency {
             const wrapperTypes = this.throughOneShown
                 ? ONE_SHOWN_WRAPPERS
                 : ["group"];
+            // What a wrapper holds, as an author counts it (COLL-3, as
+            // `componentsOfWrapper` and the load's `isWrapperOfOneAtLoad`
+            // count it): not blank text or a `<setup>` (D85 item 7).
             const nonBlank = (components: any[]) =>
-                components.filter(
-                    (x: any) => typeof x !== "string" || x.trim() !== "",
+                components.filter((x: any) =>
+                    typeof x === "string"
+                        ? x.trim() !== ""
+                        : x?.componentType !== "setup",
                 );
+            // A chooser is passed through only when the load read it as
+            // picking one (`onePick`, `markOnePickChoosers`, D72 item 5),
+            // also when a reference names it: one whose `numToSelect` is a
+            // reference, or another number, is a collection (COLL-1),
+            // whatever it picks now, and its picks are its items.
+            const components = this.dependencyHandler._components;
+            const isChooserOfSeveral = (component: any) =>
+                component?.componentType === "select" &&
+                component.doenetAttributes?.onePick !== true;
+            const namesChooserOfSeveral = (component: any) => {
+                if (component?.componentType !== "_copy") {
+                    return false;
+                }
+                const extended = component.state?.extendedComponent;
+                const unresolvedPath = component.state?.unresolvedPath;
+                if (
+                    extended?.isResolved !== true ||
+                    unresolvedPath?.isResolved !== true ||
+                    (unresolvedPath.value?.length ?? 0) > 0
+                ) {
+                    return false;
+                }
+                const named = extended.value
+                    ? components[extended.value.componentIdx]
+                    : undefined;
+                return isChooserOfSeveral(named);
+            };
+            const isWrapper = (component: any) =>
+                wrapperTypes.includes(component.componentType) &&
+                !isChooserOfSeveral(component);
+            const isReference = (component: any) =>
+                component.componentType === "_copy" &&
+                !namesChooserOfSeveral(component);
             const shownReplacements = (component: any) => {
                 let shown = component.replacements ?? [];
                 if (
@@ -278,16 +316,18 @@ export class ReplacementDependency extends Dependency {
                 const content = nonBlank(shownReplacements(component));
                 return (
                     content.length === 1 &&
-                    [...wrapperTypes, "_copy"].includes(
-                        content[0].componentType,
-                    )
+                    (isWrapper(content[0]) || isReference(content[0]))
                 );
             };
+            replacements = replacements.filter(
+                (x: any) => x?.componentType !== "setup",
+            );
             let content = nonBlank(replacements);
             while (
+                !namesChooserOfSeveral(composite) &&
                 content.length === 1 &&
-                (wrapperTypes.includes(content[0].componentType) ||
-                    (content[0].componentType === "_copy" &&
+                (isWrapper(content[0]) ||
+                    (isReference(content[0]) &&
                         (!content[0].isExpanded || passesThrough(content[0]))))
             ) {
                 const groupOrReference = content[0];
@@ -306,7 +346,9 @@ export class ReplacementDependency extends Dependency {
                     };
                 }
                 this.compositesFound.push(groupOrReference.componentIdx);
-                replacements = shownReplacements(groupOrReference);
+                replacements = shownReplacements(groupOrReference).filter(
+                    (x: any) => x?.componentType !== "setup",
+                );
                 content = nonBlank(replacements);
             }
         }

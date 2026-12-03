@@ -11,6 +11,7 @@ import {
     preprocessMathInverseDefinition,
     removeFunctionsMathExpressionClass,
     isUnspecifiedComponentValue,
+    numCoordinatesOf,
 } from "../utils/math";
 import { giveListEntriesToIndexParent } from "./listEntryResolverNodes";
 import { isReferenceShadow } from "../utils/referenceShadow";
@@ -889,6 +890,16 @@ export class EssentialValueWriter {
                     desiredValuesForArray[arrayKey] = instruction.value[ind];
                 }
             } else if (instruction.value instanceof me.class) {
+                if (
+                    stateVarObj.numDimensions === 1 &&
+                    changesDimension(
+                        component.state[arrayStateVariable],
+                        instruction.value,
+                        arrayKeys.length,
+                    )
+                ) {
+                    return;
+                }
                 desiredValuesForArray = spreadMathOverArrayKeys(
                     instruction.value,
                     arrayKeys,
@@ -921,12 +932,19 @@ export class EssentialValueWriter {
                 stateVarObj.numDimensions === 1 &&
                 desiredValue instanceof me.class
             ) {
-                desiredValue = spreadMathOverArrayKeys(
-                    desiredValue,
-                    stateVarObj.getAllArrayKeys(
-                        inverseDefinitionArgs.arraySize,
-                    ),
+                const arrayKeys = stateVarObj.getAllArrayKeys(
+                    inverseDefinitionArgs.arraySize,
                 );
+                if (
+                    changesDimension(
+                        stateVarObj,
+                        desiredValue,
+                        arrayKeys.length,
+                    )
+                ) {
+                    return;
+                }
+                desiredValue = spreadMathOverArrayKeys(desiredValue, arrayKeys);
             }
 
             inverseDefinitionArgs.desiredStateVariableValues = {
@@ -1974,6 +1992,20 @@ export class EssentialValueWriter {
             newStateVariableValues,
         });
     }
+}
+
+/**
+ * Whether writing the math expression `value` over `numKeys` keys of the
+ * location array `arrayStateVarObj` (a point's or vector's coordinates, one
+ * vertex of a polygon, one point of a line) would give the object another
+ * dimension. An edit can't (INT-1, D85 item 6): it snaps back, rather than
+ * keeping the first coordinates or leaving the last ones as they were.
+ */
+function changesDimension(arrayStateVarObj: any, value: any, numKeys: number) {
+    return (
+        Boolean(arrayStateVarObj?.isLocation) &&
+        numCoordinatesOf(value) !== numKeys
+    );
 }
 
 /**

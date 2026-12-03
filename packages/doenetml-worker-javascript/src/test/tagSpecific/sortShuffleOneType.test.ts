@@ -119,7 +119,7 @@ describe("sort and shuffle take one type @group4", () => {
             {
                 // a reference whose type the DoenetML gives
                 doenetML: `<text name="t">a</text><sort name="s">$t 3 1</sort>`,
-                error: "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and `3` (read as a `<number>`). Give each type a `<sort>` of its own, or write `type` to say how to read the text.",
+                error: "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and `3` (read as a `<math>`). Give each type a `<sort>` of its own, or write `type` to say how to read the text.",
             },
         ];
         for (const { doenetML, error } of cases) {
@@ -148,18 +148,24 @@ describe("sort and shuffle take one type @group4", () => {
     });
 
     it("text read as a type is named as written", async () => {
+        // Text is a math with no `type` (D46 part 1 item 8), so beside a
+        // reference to a math it is one type, and beside a reference to a
+        // text it is another.
         const result = await bothBuilds({
-            doenetML: `<math name="m">x</math><p name="p1"><sort>$m z</sort></p>
-            <p name="p2"><sort type="math">$m z</sort></p>`,
-            names: ["p1", "p2"],
+            doenetML: `<math name="m">x</math><text name="t">x</text>
+            <p name="p1"><sort>$t z</sort></p>
+            <p name="p2"><sort type="text">$t z</sort></p>
+            <p name="p3"><sort>$m z</sort></p>`,
+            names: ["p1", "p2", "p3"],
         });
         expect(result.errors).eqls([
-            "doenet-e0076: `<sort>` takes items of one type, but it has a `<math>` and `z` (read as a `<text>`). Give each type a `<sort>` of its own, or write `type` to say how to read the text.",
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and `z` (read as a `<math>`). Give each type a `<sort>` of its own, or write `type` to say how to read the text.",
         ]);
         expect(result.texts.p2).eq("x, z");
+        expect(result.texts.p3).eq("x, z");
     });
 
-    it("text beside components with no value to compare is read as text", async () => {
+    it("text beside components with no value to compare is read as a math", async () => {
         // It was left out, with `doenet-w0015`. No `type` reads text as a
         // `<p>`, so the error doesn't suggest one; nor beside a point.
         const result = await bothBuilds({
@@ -168,8 +174,8 @@ describe("sort and shuffle take one type @group4", () => {
             names: ["p1"],
         });
         expect(result.errors).eqls([
-            "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<p>` and `b` (read as a `<text>`). Give each type a `<shuffle>` of its own.",
-            "doenet-e0076: `<sort>` takes items of one type, but it has a `<point>` and `3` (read as a `<number>`). Give each type a `<sort>` of its own.",
+            "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<p>` and `b` (read as a `<math>`). Give each type a `<shuffle>` of its own.",
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<point>` and `3` (read as a `<math>`). Give each type a `<sort>` of its own.",
         ]);
         expect(result.warnings).eqls([]);
     });
@@ -178,7 +184,7 @@ describe("sort and shuffle take one type @group4", () => {
         // `3` beside a `<vector>` was `(3, 0)` built as a list and `3` as a
         // composite, and beside a `<boolean>` it was `true`. Text with
         // coordinates reads as a point or vector, and `true` and `false` as
-        // a boolean; other text is read as what it looks like.
+        // a boolean; other text is a math, as text with no `type` is.
         const result = await bothBuilds({
             doenetML: `<p name="p1"><sort><vector>(1,2)</vector> 3</sort></p>
             <p name="p2"><sort><boolean>true</boolean> 3</sort></p>
@@ -188,9 +194,9 @@ describe("sort and shuffle take one type @group4", () => {
             names: ["p1", "p2", "p3", "p4", "p5"],
         });
         expect(result.errors).eqls([
-            "doenet-e0076: `<sort>` takes items of one type, but it has a `<vector>` and `3` (read as a `<number>`). Give each type a `<sort>` of its own.",
-            "doenet-e0076: `<sort>` takes items of one type, but it has a `<boolean>` and `3` (read as a `<number>`). Give each type a `<sort>` of its own.",
-            "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<point>` and `x` (read as a `<text>`). Give each type a `<shuffle>` of its own.",
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<vector>` and `3` (read as a `<math>`). Give each type a `<sort>` of its own.",
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<boolean>` and `3` (read as a `<math>`). Give each type a `<sort>` of its own.",
+            "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<point>` and `x` (read as a `<math>`). Give each type a `<shuffle>` of its own.",
         ]);
         expect(result.texts).eqls({
             p1: "",
@@ -461,7 +467,7 @@ describe("sort and shuffle take one type @group4", () => {
             names: ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
         });
         expect(result.errors).eqls([
-            "doenet-e0076: `<sortIndices>` takes items of one type, but it has a `<point>` and `3` (read as a `<number>`). Give each type a `<sortIndices>` of its own.",
+            "doenet-e0076: `<sortIndices>` takes items of one type, but it has a `<point>` and `3` (read as a `<math>`). Give each type a `<sortIndices>` of its own.",
             "doenet-e0076: `<sortIndices>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<sortIndices>` of its own.",
             "doenet-e0076: `<sortIndices>` takes items of one type, but it has a `<point>` and a `<vector>`. Give each type a `<sortIndices>` of its own.",
             'doenet-e0077: `<sortIndices>` can\'t compare a `<group>` of 2 components. To sort its components, sort a `<collect>` of them (`<collect componentType="number" from="$g"/>` of a group `g`), or write them in the `<sortIndices>` without the group.',

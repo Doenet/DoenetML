@@ -4,13 +4,19 @@ import {
 } from "./abstract/ReorderedValueList";
 import { entryKind } from "./abstract/ValueListComponent";
 import Sort, { returnSortAttributes } from "./Sort";
-import { compareForSorting } from "../utils/listValues";
+import {
+    compareForSorting,
+    isBlankMath,
+    isRealNumber,
+    numberBlankMark,
+} from "../utils/listValues";
 import { coordinatesOf, coordinatesValue } from "./abstract/GraphicalValueList";
 
 /**
  * The list form of `<sort>` (`reorderedValueListClass`): the values of its
- * children, sorted as `<sort>` sorts them (`compareExtractedValues`), by
- * value when every value is a number and as text otherwise; points and
+ * children, sorted as `<sort>` sorts them (`compareForSorting`): by value
+ * when every value is a number, and otherwise those with a numerical value by
+ * it, before the rest by their text; points and
  * vectors by one coordinate (`sortByComponent`), of a vector's displacement
  * or, with `sortVectorsBy="tail"`, its tail. Equal values keep the order of
  * the children.
@@ -181,8 +187,9 @@ function sortListClass(Base) {
 /**
  * What an entry of `kind` is compared by, as `extractComparableValue`
  * compares a component of its type: a number by its value, a math by the
- * number it evaluates to (or as text, if any value is not a number), a text
- * and a boolean as text.
+ * number it evaluates to (`compareForSorting` orders one with none, such as
+ * `x` or `i`, after those with one, by its text), a text and a boolean as
+ * text.
  */
 function comparableEntryValue(value, kind) {
     if (kind === "number") {
@@ -190,6 +197,8 @@ function comparableEntryValue(value, kind) {
             numericalValue: value,
             textValue: String(value),
             numeric: true,
+            // a number with no value is a blank (D10), placed last
+            ...numberBlankMark(value),
         };
     }
     if (kind === "math") {
@@ -197,7 +206,9 @@ function comparableEntryValue(value, kind) {
         return {
             numericalValue,
             textValue: value.toString(),
-            numeric: !Number.isNaN(numericalValue),
+            numeric: isRealNumber(numericalValue),
+            // a blank, placed last (`compareForSorting`)
+            ...(isBlankMath(value) ? { blank: true } : {}),
         };
     }
     return {
@@ -222,7 +233,7 @@ function comparableCoordinate(value, sortByComponent) {
     return {
         numericalValue,
         textValue: coordinate.toString(),
-        numeric: !Number.isNaN(numericalValue),
+        numeric: isRealNumber(numericalValue),
     };
 }
 

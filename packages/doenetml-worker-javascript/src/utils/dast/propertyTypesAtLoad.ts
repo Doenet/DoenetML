@@ -545,8 +545,11 @@ export function propertyTypeReader({
 
     /**
      * A `<tally>`'s `categories` (`CountOperators.js`): of its `type` when
-     * they are written, else a number when every value it counts is a
-     * number by its tag, and a text otherwise, or with none.
+     * they are written, else of the type of the values it counts: a number
+     * when every value is a number by its tag, a math when they are numbers
+     * and maths, with at least one math (D44: number and math are one type;
+     * text pieces with no `type` are maths, D46 part 1 item 8), and a text
+     * otherwise, or with none.
      */
     function tallyType(
         node: SerializedComponent,
@@ -575,7 +578,10 @@ export function propertyTypeReader({
         );
         if (
             items.some(
-                (item) => item.kind === "one" && !inherits(item.tag, "number"),
+                (item) =>
+                    item.kind === "one" &&
+                    !inherits(item.tag, "number") &&
+                    !inherits(item.tag, "math"),
             )
         ) {
             return "text";
@@ -583,7 +589,14 @@ export function propertyTypeReader({
         if (unknown) {
             return undefined;
         }
-        return items.length > 0 ? "number" : "text";
+        if (items.length === 0) {
+            return "text";
+        }
+        return items.some(
+            (item) => item.kind === "one" && inherits(item.tag, "math"),
+        )
+            ? "math"
+            : "number";
     }
 
     /** `<markers>`' `markers` (`Markers.js`): any text makes them texts. */
