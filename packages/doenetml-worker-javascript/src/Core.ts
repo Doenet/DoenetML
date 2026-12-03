@@ -59,7 +59,15 @@ import { buildReaderWritableIndex } from "./utils/readerWritable";
 import { changeContext } from "./utils/decidedByDoenetML";
 
 /** A coded diagnostic `ChildMatcher` recorded for `Core` to raise later. */
-type UnmatchedChildren = { code: DiagnosticCode; args: DiagnosticArgs };
+type UnmatchedChildren = {
+    code: DiagnosticCode;
+    args: DiagnosticArgs;
+    /**
+     * Where the first child it names is written, to mark it at when the
+     * parent is written nowhere (the `<document>`, DIAG-4).
+     */
+    child?: { position?: any; sourceDoc?: number };
+};
 
 /**
  * Constructor arguments passed in from `CoreWorker`. The resolver callbacks
@@ -847,13 +855,16 @@ export default class Core {
                 let parent = this._components[Number(componentIdxStr)];
                 const unmatched =
                     this.unmatchedChildren[Number(componentIdxStr)];
+                // at the parent, or, for one written nowhere (the
+                // `<document>`), at the first child it names (DIAG-4)
+                const where = parent.position ? parent : unmatched.child;
                 this.addDiagnostic(
                     codedDiagnostic({
                         type: "warning",
                         code: unmatched.code,
                         args: unmatched.args,
-                        position: parent.position,
-                        sourceDoc: parent.sourceDoc,
+                        position: where?.position,
+                        sourceDoc: where?.sourceDoc,
                     }),
                 );
             }

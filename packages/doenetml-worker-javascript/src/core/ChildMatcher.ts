@@ -154,6 +154,7 @@ export async function deriveChildResultsFromDefiningChildren({
                             ),
                         ].join(", "),
                     },
+                    child: firstWritten(childGroupResults.misplacedChildren),
                 };
             } else {
                 delete core.unmatchedChildren[parent.componentIdx];
@@ -243,6 +244,10 @@ export async function deriveChildResultsFromDefiningChildren({
                             ...misplacedChildrenTypes,
                         ].join(", "),
                     },
+                    child: firstWritten([
+                        ...childGroupResults.unmatchedChildren,
+                        ...childGroupResults.misplacedChildren,
+                    ]),
                 };
             }
         }
@@ -1290,4 +1295,19 @@ function valueAdapterOf(
             ],
         },
     } as any;
+}
+
+/**
+ * Where the first of `children` that is written somewhere is, for a
+ * `doenet-w0107` on a parent written nowhere (the `<document>`).
+ */
+function firstWritten(
+    children: any[],
+): { position?: any; sourceDoc?: number } | undefined {
+    const child = children.find(
+        (child) => typeof child === "object" && child?.position,
+    );
+    return child
+        ? { position: child.position, sourceDoc: child.sourceDoc }
+        : undefined;
 }
