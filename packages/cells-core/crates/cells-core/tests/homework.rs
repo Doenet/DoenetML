@@ -14,18 +14,6 @@ fn submit(doc: &mut Document, answer: &str) {
 }
 
 #[test]
-fn feedback_shows_while_its_condition_holds() {
-    let mut doc = load(
-        r#"<mathInput name="n" prefill="1"/>
-<feedback name="f" condition="$n > 2"><p>big</p></feedback>"#,
-    )
-    .unwrap();
-    assert_eq!(v(&doc, "f", "choice"), 0.0);
-    set(&mut doc, "n", "value", 5.0);
-    assert_eq!(v(&doc, "f", "choice"), 1.0);
-}
-
-#[test]
 fn a_hint_is_closed_until_opened() {
     let mut doc = load(r#"<hint name="h"><p>try the chain rule</p></hint>"#).unwrap();
     assert_eq!(v(&doc, "h", "open"), 0.0);

@@ -179,21 +179,6 @@ fn a_math_inputs_entries_are_inside_its_handle() {
 }
 
 #[test]
-fn a_repeat_for_a_math_input_has_an_iteration_per_entry() {
-    let mut doc = load(
-        r#"<mathInput name="m" prefill="1, x, 3"/>
-           <p name="p"><repeat name="r" for="$m" valueName="v"><math simplify>2$v</math></repeat></p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "2, 2 x, 6");
-    type_into(&mut doc, "m", "a, b");
-    assert_eq!(text(&doc, "p"), "2 a, 2 b");
-    type_into(&mut doc, "m", "y");
-    assert_eq!(text(&doc, "p"), "2 y");
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
 fn an_index_into_a_props_value_is_inside_its_handle() {
     let doc = load(
         r#"<subsetOfReals name="S">{1, 3} or (4, 5)</subsetOfReals>

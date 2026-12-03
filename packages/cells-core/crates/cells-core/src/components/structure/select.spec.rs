@@ -1,0 +1,113 @@
+//! `<select>`: `numToSelect` of its options, drawn at load from the
+//! document seed without replacement (or with `withReplacement`), each
+//! pick read by its place (`$s[2].v`). Its parameters are document
+//! constants (ADR 0037). The spec loads at one seed: which options it
+//! draws there is what a case pins, not the draw.
+
+use crate::spec;
+
+spec! {
+    select;
+
+    case "numToSelect options, none twice" {
+        doenet r#"<select name="s" numToSelect="2">
+                    <option><number name="v">1</number></option>
+                    <option><number name="v">2</number></option>
+                    <option><number name="v">3</number></option>
+                    <option><number name="v">4</number></option>
+                  </select>
+                  <number name="a">$s[1].v</number>
+                  <number name="b">$s[2].v</number>"#;
+        expect { "a.value" = 4, "b.value" = 3 }
+    }
+
+    case "with replacement, an option may be drawn again" {
+        doenet r#"<mathInput prefill="a" name="x"/>
+                  <select name="s" withReplacement numToSelect="3"><option><math name="v">$x</math></option></select>"#;
+        expect { "s[1].v.expr" = "a", "s[2].v.expr" = "a", "s[3].v.expr" = "a" }
+        request { "x.expr" = "b" }
+        expect { "s[2].v.expr" = "b" }
+    }
+
+    case "numToSelect may read a number" {
+        doenet r#"<number name="n">3</number>
+                  <select name="s" numToSelect="$n" withReplacement>
+                    <option><number name="v">1</number></option>
+                    <option><number name="v">1</number></option>
+                  </select>
+                  <number name="c">$s[3].v</number>"#;
+        expect { "c.value" = 1 }
+    }
+
+    case "more picks than options is refused" {
+        doenet r#"<number name="n">3</number>
+                  <select numToSelect="$n"><option><number>1</number></option><option><number>2</number></option></select>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "options all of weight 0 are refused" {
+        doenet r#"<select name="s"><option selectWeight="0"><number>1</number></option></select>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "a numToSelect a student can change is refused" {
+        doenet r#"<select name="s" numToSelect="$n"><option><number>1</number></option></select><numberInput name="n"/>"#;
+        diagnostics["cells-choice-not-constant"]
+    }
+
+    case "a numToSelect that differs between iterations is refused" {
+        doenet r#"<repeatForSequence length="3" indexName="i">
+                    <select numToSelect="$i"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
+                  </repeatForSequence>"#;
+        diagnostics["cells-choice-domain"]
+    }
+
+    case "a place inside a pick is refused" {
+        doenet r#"<select name="s" numToSelect="2">
+                    <option><number name="v">1</number></option>
+                    <option><number name="v">2</number></option>
+                  </select>
+                  <number>$s[1][1]</number>"#;
+        diagnostics["cells-banned"]
+    }
+
+    case "a name through it needs one pick" {
+        doenet r#"<select name="s" numToSelect="2">
+                    <option><number name="v">1</number></option>
+                    <option><number name="v">2</number></option>
+                  </select>
+                  <number>$s.v</number>"#;
+        diagnostics["cells-banned"]
+    }
+
+    case "with one pick, a name through it is the pick's" {
+        doenet r#"<select name="s"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
+                  <number name="c">$s.v + 1</number>"#;
+        expect { "c.value" = 8 }
+    }
+
+    case "pieces written in it are options of math" {
+        doenet r#"<select name="s">x y z</select><math name="m">$s</math>"#;
+        expect { "m.expr" = "z" }
+    }
+
+    case "pieces are options of its type" {
+        doenet r#"<select name="n" type="number" numToSelect="3">5 5 5</select>
+                  <select name="t" type="text" numToSelect="2">a a</select>
+                  <select name="b" type="boolean">true</select>
+                  <number name="nn">$n[3]</number>
+                  <text name="tt">$t[2]</text>
+                  <boolean name="bb">$b</boolean>"#;
+        expect { "nn.value" = 5, "tt.value" = "a", "bb.value" = 1 }
+    }
+
+    case "pieces of no type load" {
+        doenet r#"<select name="s" type="nothing">x</select>"#;
+    }
+
+    case "hide hides its picks" {
+        doenet r#"<select name="s" hide><option><number>1</number></option></select>
+                  <select name="t"><option><number>1</number></option></select>"#;
+        expect { "s.hide" = 1, "t.hide" = 0 }
+    }
+}

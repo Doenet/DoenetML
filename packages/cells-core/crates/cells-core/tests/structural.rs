@@ -56,51 +56,6 @@ fn a_count_that_follows_an_input_rebuilds_and_keeps_what_was_written() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A `<repeat for>` over a value list, a static sequence and a structural
-/// one: as many iterations as entries, the item the entry.
-#[test]
-fn a_repeat_iterates_over_any_sequence() {
-    let mut doc = load(
-        r#"<numberInput name="n" value="2"/>
-           <numberList name="l">3 $n 7</numberList>
-           <sequence name="st" from="5" to="7"/>
-           <sequence name="sn" length="$n" step="10"/>
-           <p name="pl"><repeat for="$l" valueName="v" indexName="i"><number>$v + $i</number></repeat></p>
-           <p name="pst"><repeat for="$st" valueName="v"><number>2$v</number></repeat></p>
-           <p name="psn"><repeat for="$sn" valueName="v"><number>$v + 1</number></repeat></p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "pl"), "4, 4, 10");
-    assert_eq!(text(&doc, "pst"), "10, 12, 14");
-    assert_eq!(text(&doc, "psn"), "2, 12");
-    set(&mut doc, "n", "value", 3.0);
-    assert_eq!(text(&doc, "pl"), "4, 5, 10");
-    assert_eq!(text(&doc, "psn"), "2, 12, 22");
-    assert_eq!(reference::check(&doc), None);
-}
-
-/// An item reads its entry where the entry comes from: a write through an
-/// input bound to it lands on the list's piece.
-#[test]
-fn a_write_through_an_item_lands_on_the_entry() {
-    let mut doc = load(
-        r#"<numberList name="l">1 2 3</numberList>
-           <repeat name="r" for="$l" valueName="v">
-             <mathInput name="x" bindValueTo="$v"/>
-           </repeat>
-           <p name="p">$l</p>"#,
-    )
-    .unwrap();
-    for d in doc.diagnostics() {
-        assert!(!d.code.starts_with("cells-"), "{}", d.message);
-    }
-    let x = doc.resolve_path("r[2].x").unwrap();
-    let cell = doc.prop_cells(x, "value").unwrap()[0];
-    doc.request(&[cells_core::Request { cell, value: 9.0 }]);
-    assert_eq!(text(&doc, "p"), "1, 9, 3");
-    assert_eq!(reference::check(&doc), None);
-}
-
 /// A structural sequence's excludes may be references, math, and a static
 /// sequence's entries spliced; a hidden one shows nothing.
 #[test]

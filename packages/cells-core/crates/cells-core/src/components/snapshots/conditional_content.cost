@@ -1,0 +1,18 @@
+names through it follow the active case: cells 22 · essential 4 · constant 8 · instrs 10 · components 16
+no comparison holds of NaN: the else: cells 11 · essential 1 · constant 6 · instrs 4 · components 7
+a request through it lands on the active case, which keeps it: cells 18 · essential 4 · constant 7 · instrs 7 · components 11
+a request cannot choose a case: cells 11 · essential 1 · constant 6 · instrs 4 · components 8
+a condition on it is one case; none holding, nothing is chosen: cells 9 · essential 1 · constant 5 · instrs 3 · components 5
+a feedback shows while its condition holds: cells 11 · essential 1 · constant 6 · instrs 4 · components 5
+conditions read connectives, parentheses and entities: cells 38 · essential 2 · constant 10 · instrs 26 · components 16
+a condition may read another choice's names: cells 24 · essential 1 · constant 9 · instrs 14 · components 15
+a condition reading its own names is a cycle: cells 2 · essential 0 · constant 2 · instrs 0 · components 2
+texts are chosen as numbers are: cells 16 · essential 1 · constant 8 · instrs 7 · components 9
+a math chosen may be symbolic: cells 20 · essential 1 · constant 10 · instrs 9 · components 9
+a name is typed over every branch: a text of a number in each is its text: cells 20 · essential 2 · constant 7 · instrs 11 · components 14
+a name of another type in another branch is not named through it: cells 6 · essential 1 · constant 4 · instrs 1 · components 4
+a name missing from a branch is not named through it: cells 5 · essential 1 · constant 4 · instrs 0 · components 4
+without an else, no name is named through it: cells 5 · essential 1 · constant 4 · instrs 0 · components 4
+a bare name inside a branch is private: it names nothing: cells 12 · essential 1 · constant 7 · instrs 4 · components 8
+an extend of it is refused: cells 9 · essential 1 · constant 5 · instrs 3 · components 6
+hide hides what it shows: cells 8 · essential 1 · constant 7 · instrs 0 · components 5

@@ -14,3 +14,7 @@ component! {
     presentation { asList }
     machinery: Choice,
 }
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "select.spec.rs"]
+mod spec;

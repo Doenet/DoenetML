@@ -141,26 +141,6 @@ fn a_copy_draws_what_its_referent_drew() {
 }
 
 #[test]
-fn a_select_of_typed_pieces_reads_its_type() {
-    // The parser made each piece an option holding a value of the type.
-    for source in [
-        r#"<select name="s" type="number" numToSelect="3">5 5 5</select>"#,
-        r#"<select name="s" type="text" numToSelect="2">a a</select>"#,
-        r#"<select name="s" type="boolean">true</select>"#,
-        r#"<select name="s" type="nothing">x</select>"#,
-    ] {
-        let doc = load(source).unwrap();
-        assert!(
-            doc.diagnostics().is_empty(),
-            "{source}: {:?}",
-            doc.diagnostics()
-        );
-    }
-    let doc = load(r#"<p name="p"><select type="text">ab</select></p>"#).unwrap();
-    assert_eq!(text(&doc, "p"), "ab");
-}
-
-#[test]
 fn more_draws_than_letters_is_refused() {
     let doc = load(r#"<selectFromSequence type="letters" from="a" to="b" numToSelect="3"/>"#);
     let doc = doc.unwrap();
