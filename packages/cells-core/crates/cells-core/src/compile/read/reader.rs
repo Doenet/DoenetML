@@ -144,6 +144,24 @@ impl<'a> SourceReader<'a> {
         self.settled.when_refs.get(&m).copied()
     }
 
+    /// The responses answer `e` of template `t` owns in the iterations of
+    /// a `<repeat>` in it: (body template, input, response).
+    pub(in crate::compile) fn iteration_responses_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> impl Iterator<Item = (TemplateId, ElemId, ElemId)> + 'a {
+        let mut found: Vec<_> = self
+            .settled
+            .iteration_responses
+            .iter()
+            .filter(move |(_, (_, owner))| *owner == (t, e))
+            .map(|(&(tb, x), &(r, _))| (tb, x, r))
+            .collect();
+        found.sort_by_key(|&(tb, x, _)| (tb, x));
+        found.into_iter()
+    }
+
     /// Every `response` outlining made in answer `e` of template `t`, each
     /// with the input it records.
     pub(in crate::compile) fn answer_responses_of(
