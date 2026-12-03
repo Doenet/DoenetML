@@ -187,8 +187,17 @@ impl<'a, 'c> Signer<'a, 'c> {
                 let ac = g.comps[a];
                 let (aty, anp) = (ac.component_type, ac.n_public as usize);
                 let label = |s: &Self, p: &str| format!("{p}@{}", s.ancestor_label(a));
+                // A `hide` that is constantly false or missing (which hides
+                // nothing, D70) decides nothing, so a container that could
+                // hide but never does (a `<section>` wrapped around an
+                // input) leaves the derivation as it was.
                 if let Some(h) = aty.prop_index("hide") {
-                    seeds.push((label(&self, "hide"), self.prop_cell(a, h)));
+                    let cell = self.prop_cell(a, h);
+                    let never = self.is_const(cell)
+                        && matches!(self.value(cell), Value::Raw(v) if v == 0.0 || v.is_nan());
+                    if !never {
+                        seeds.push((label(&self, "hide"), cell));
+                    }
                 }
                 // What a structure around it names: a gate's `active`, a
                 // choice's `choice`, and every prop of a repeat.

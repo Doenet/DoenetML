@@ -78,9 +78,11 @@ fn census() {
     // `<updateValue>`s no longer count their `hide` here. An input's
     // `valueChanged` (ADR 0094) is the student's to write: the golden
     // set's twelve inputs and `sir.doenet`'s ten count one each, here and
-    // below.
+    // below. A `<ref>`'s address and text (sweep 6) are four given text
+    // values no student's action writes: `sir.doenet`'s one ref counts
+    // four here.
     assert_eq!(golden.0, 315, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1264, "sir.doenet as Context counted it");
+    assert_eq!(sir.0, 1268, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be.
     assert!(golden.1 > 0 && golden.1 <= 179, "golden set: {golden:?}");

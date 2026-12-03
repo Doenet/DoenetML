@@ -210,7 +210,7 @@ fn new_value(
                 ChildValue::Text { id: Some(id), .. } => {
                     Ok(Wire::given_text(GivenId::Attr(attr::newValue, 0), id))
                 }
-                _ => match ctx.content_joined(&v, wiring)? {
+                _ => match ctx.content_joined(&v, wiring, |_, _, p| Source::reference(p))? {
                     Some(joined) => Ok(joined.into()),
                     None => Err(crate::error::Error::Unsupported(
                         "<updateValue type=\"text\"> with an element in its new value".into(),

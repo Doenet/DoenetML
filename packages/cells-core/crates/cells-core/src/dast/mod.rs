@@ -305,12 +305,18 @@ impl Dast {
         &self.children[s..s + c]
     }
 
-    /// The attributes of element `n`, in source order.
+    /// The attributes of element `n`, in source order; none for any other
+    /// node (a macro's span of the same columns is its path parts).
     pub fn attrs(
         &self,
         n: NodeId,
     ) -> impl DoubleEndedIterator<Item = AttrId> + ExactSizeIterator + Clone + use<> {
-        AttrId::span(self.a_start[n.index()], self.a_count[n.index()])
+        let count = if self.kind(n) == NodeKind::Element {
+            self.a_count[n.index()]
+        } else {
+            0
+        };
+        AttrId::span(self.a_start[n.index()], count)
     }
 
     /// The name of attribute `a`, as written.
