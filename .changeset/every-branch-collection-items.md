@@ -1,0 +1,20 @@
+---
+"@doenet/doenetml": patch
+"@doenet/standalone": patch
+"@doenet/doenetml-iframe": patch
+"@doenet/doenetml-headless": patch
+"@doenet/vscode-extension": patch
+"doenet-vscode-extension": patch
+---
+
+A name the cases of a `<conditionalContent>` or the options of a `<select>` that picks one all declare as collections is checked, when the document loads, to hold one type of item in every branch, in every form a reference takes.
+
+- A collection whose item type can't be read when the document loads (a `<collect>` with no `componentType`, a `<repeat>` over one) is the new warning `doenet-w0224`, which suggests writing the type. It used to be the error `doenet-e0094` beside a collection whose type could be read, and said nothing beside another unreadable one. A collection beside a single component is still `doenet-e0094`.
+- A name inside the items is checked too: `$cc.x[1].y`, where `y` is a `<math>` in one case's items and a `<text>` in another's, is `doenet-e0094`. `$cc.r.P`, after a `<repeat>` in one case and a component in another, is `doenet-e0094` where it was the warning `doenet-w0200`.
+- An iteration of a `<repeat>` that isn't one component makes the repeat a collection of iterations. So beside a `<select numToSelect="2">` of maths it is `doenet-e0094`, and `<math extend="$cc.x[1]"/>` of it is `doenet-e0066`.
+- Choosers nested in the branches are compared by what they show, as other one-shown-things are. **This reverses the earlier rule that compared them by tag.** A one-pick `<select>` of texts beside one of numbers is now `doenet-e0094`. A one-pick `<select>` of a math beside a `<math>` is no longer an error.
+- A tag made from an item of such a name (`<math extend="$cc.x[1]"/>`, `<text extend="$cc.x[1]"/>`) is `doenet-e0066` when the item types differ, agreeing with the bare reference.
+- An index into a `<select>` with no options (`$s[1]`, `<math extend="$s[1]"/>`) is the new error `doenet-e0103` at load, in place of the info `doenet-i0054`.
+- A `<select copy="$s" numToSelect="1"/>` is read as the one pick it makes, so `<math extend="$t"/>` of it is a math. Before, it was the error `doenet-e0064` whenever `$s` picks several. Writing `numToSelect="2"` on a copy of a one-pick select now gives that error, where it gave a blank with no message.
+- A `<math extend="$s"/>` of a pick, case or iteration holding a `<setup>` and a math is made from the math. It was blank.
+- A reference in error used as a function argument (`$$f($cc.x)`) reports its own error alone. It also gave a warning with no position, saying the `function` attribute of `<evaluate>` had an invalid format.
