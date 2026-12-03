@@ -4481,6 +4481,14 @@ yet" condition fail this way.
 6. **An answer's response before the first submission is blank in every form:** `$a`,
    `$a.submittedResponse` and the fields of `$a.submittedResponses` (today the singular names
    nothing while `$a` is blank).
+7. **`valueOnBlank`** (decided December 2026) on `<math>`, `<number>`, `<integer>` and `<text>` (a
+   `<boolean>` is never blank): when the tag's value would be `＿`, it is this value instead, read
+   as the tag's type, and an ordinary value from then on (shown, compared; `<isBlank>` of it is
+   false). `<number name="doorSelected" valueOnBlank="0">` is `0` until the student answers.
+   Writes are unchanged (INT-1). Not on lists for now. On `<number>`, `valueOnNaN` keeps covering
+   any `NaN`, a blank included (as its documented use with an empty `<mathInput>` does);
+   `valueOnBlank` covers only blanks; with both written, a blank takes `valueOnBlank` and a `NaN`
+   from a computation (`0/0`) `valueOnNaN`. `<isBlank>` stays for conditions.
 
 **What it gives back:** D70's worry, a `false` from a comparison with something naming nothing
 matching a response, returns only for a reference whose value is blank at run time: D75 makes one
