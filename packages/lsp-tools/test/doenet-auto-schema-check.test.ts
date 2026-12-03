@@ -679,6 +679,49 @@ describe("AutoCompleter", () => {
         expect(diagnostics).toMatchInlineSnapshot("[]");
     });
 
+    it("reports a value naming a tag in another case as the core's w0197, and names a type as the core reads it (#2731 item 24)", async () => {
+        const violations = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    doenetSchema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.message]);
+        const caseWarning = (
+            attribute: string,
+            value: string,
+            suggestion: string,
+            tag: string,
+        ) => [
+            "doenet-w0197",
+            `Names are case-sensitive: write \`${attribute}="${suggestion}"\`, not \`${attribute}="${value}"\`, on a \`<${tag}>\`. It is applied for now, but will be an error in a later release.`,
+        ];
+        // as the core's `correctValueNameCase`, for any attribute naming a
+        // tag (`valueNamesComponentType`)
+        expect(await violations(`<list type="Math">1 2</list>`)).toEqual([
+            caseWarning("type", "Math", "math", "list"),
+        ]);
+        expect(
+            await violations(
+                `<point name="P"/><collect componentType="Point" from="$P"/>`,
+            ),
+        ).toEqual([caseWarning("componentType", "Point", "point", "collect")]);
+        // a content tag in another case: the warning, then the error for
+        // the tag it is read as
+        const p = await violations(`<list type="P"><p/></list>`);
+        expect(p.map(([code]) => code)).toEqual([
+            "doenet-w0197",
+            "doenet-e0099",
+        ]);
+        expect(p[1][1]).toContain('`type="p"` names no type of list');
+        // the type as the core names it, entities decoded
+        const [[code, message]] = await violations(
+            `<list type="&amp;">1</list>`,
+        );
+        expect(code).toEqual("doenet-e0099");
+        expect(message).toContain('`type="&"` names no type of list');
+    });
+
     it("reports a `<list>` type naming no type of list as the core's error, not a warning", async () => {
         const violations = async (source: string) =>
             (
@@ -720,8 +763,13 @@ describe("AutoCompleter", () => {
             ],
         ]);
         for (const tag of ["p", "section", "P"]) {
-            const [[code, , message]] = await violations(
-                `<list type="${tag}"><p/></list>`,
+            const found = await violations(`<list type="${tag}"><p/></list>`);
+            // `P` is first the core's `doenet-w0197`, then read as `p`
+            const [code, , message] = found[found.length - 1];
+            expect(found.map(([code]) => code)).toEqual(
+                tag === "P"
+                    ? ["doenet-w0197", "doenet-e0099"]
+                    : ["doenet-e0099"],
             );
             expect(code).toEqual("doenet-e0099");
             expect(message).toContain(
@@ -761,17 +809,23 @@ describe("AutoCompleter", () => {
             "triangle",
             "atom",
             "line",
-            "Atom",
         ]) {
             expect(await violations(`<list type="${type}">1</list>`)).toEqual(
                 [],
             );
         }
-        // the core's other diagnostics of `type`, not this one: a value in
-        // another case (`doenet-w0197`), a reference (`doenet-e0090`), no
-        // value (`doenet-e0072`)
-        expect(await violations(`<list type="Math">1</list>`)).toEqual([]);
-        expect(await violations(`<list type="MATH">1</list>`)).toEqual([]);
+        // a value in another case is the core's `doenet-w0197`, not this
+        // error (#2731 item 24); a reference (`doenet-e0090`) and no value
+        // (`doenet-e0072`) are the core's other diagnostics, not reported
+        // here
+        for (const type of ["Math", "MATH", "Atom"]) {
+            expect(
+                (await violations(`<list type="${type}">1</list>`)).map(
+                    ([code]) => code,
+                ),
+                type,
+            ).toEqual(["doenet-w0197"]);
+        }
         expect(await violations(`<list type="$t">1</list>`)).toEqual([]);
         expect(await violations(`<list type>1</list>`)).toEqual([]);
         // another tag's enumerated attribute is still `doenet-w0116`

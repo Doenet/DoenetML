@@ -331,6 +331,35 @@ export async function getSchemaViolations(
                     continue;
                 }
 
+                // A value naming a tag (`<collect componentType>`, a
+                // `<list>`'s `type`) is matched exactly (NAME-0, D62); one
+                // naming a tag in another case is applied under the tag's
+                // spelling, with the core's `doenet-w0197`, for now
+                // (`correctValueNameCase` in the worker).
+                const valueCorrected = valueNameCaseCorrection(
+                    this,
+                    name,
+                    attrName,
+                    attr,
+                );
+                if (valueCorrected !== undefined) {
+                    ret.push(
+                        codedLspDiagnostic({
+                            code: "doenet-w0197",
+                            message: `Names are case-sensitive: write \`${attr.name}="${valueCorrected.suggestion}"\`, not \`${attr.name}="${valueCorrected.value}"\`, on a \`<${name}>\`. It is applied for now, but will be an error in a later release.`,
+                            args: {
+                                kind: "value",
+                                attribute: attr.name,
+                                value: valueCorrected.value,
+                                suggestion: valueCorrected.suggestion,
+                                componentType: name,
+                            },
+                            range: attributeRange(attr),
+                            severity: DiagnosticSeverity.Warning,
+                        }),
+                    );
+                }
+
                 // If there are no macros/functions in the attribute value and the list of allowed values is non-empty,
                 // check that the value is in the list of allowed values.
                 // Pass the direct parent so the alias-aware path picks
@@ -359,7 +388,12 @@ export async function getSchemaViolations(
                         !hasMacroOrFunctionChild(attr.children) &&
                         attr.children.length > 0
                     ) {
-                        const type = toXml(attr.children);
+                        // as the core reads it: its text, entities
+                        // decoded, under the tag's spelling when it names
+                        // one in another case
+                        const type =
+                            valueCorrected?.suggestion ??
+                            attributeText(attr.children);
                         if (!allowedValues.lowerCase.has(type.toLowerCase())) {
                             const schemaAttribute = this.schemaElementsByName[
                                 name
@@ -475,6 +509,56 @@ export async function getSchemaViolations(
     );
 
     return ret;
+}
+
+/**
+ * The text of an attribute's value as the core reads it: its text with
+ * entities decoded (`&amp;` is `&`).
+ */
+function attributeText(nodes: DastNodes[]): string {
+    return nodes
+        .map((node) => (node.type === "text" ? node.value : toXml(node)))
+        .join("");
+}
+
+/**
+ * For the attribute `attr` (`attrName`) of a `<name>`, whose value names a
+ * tag (`namesComponentType`), written as text naming a tag only in another
+ * case (`componentType="Point"`): the value as written and the tag's
+ * spelling, as the core corrects it (`correctValueNameCase`). Otherwise
+ * `undefined`: a value matching a tag exactly, or none, or two that differ
+ * only in case, or one holding a reference.
+ */
+function valueNameCaseCorrection(
+    autoCompleter: AutoCompleter,
+    name: string,
+    attrName: string,
+    attr: DastAttribute,
+): { value: string; suggestion: string } | undefined {
+    const schemaAttribute = autoCompleter.schemaElementsByName[
+        name
+    ]?.attributes.find((a) => a.name === attrName);
+    if (
+        !schemaAttribute?.namesComponentType ||
+        attr.children.length === 0 ||
+        hasMacroOrFunctionChild(attr.children)
+    ) {
+        return undefined;
+    }
+    // trimmed, as the core reads a tag's name
+    const value = attributeText(attr.children).trim();
+    if (
+        Object.prototype.hasOwnProperty.call(
+            autoCompleter.schemaElementsByName,
+            value,
+        )
+    ) {
+        return undefined;
+    }
+    const matches = Object.keys(autoCompleter.schemaElementsByName).filter(
+        (tag) => tag.toLowerCase() === value.toLowerCase(),
+    );
+    return matches.length === 1 ? { value, suggestion: matches[0] } : undefined;
 }
 
 /**

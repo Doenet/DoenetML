@@ -168,6 +168,8 @@ type AttributeObject = {
     suggestedValues?: ValidValueEntry[];
     /** See `AttributeDefinition.namesListType` in the worker. */
     namesListType?: boolean;
+    /** See `AttributeDefinition.valueNamesComponentType` in the worker. */
+    valueNamesComponentType?: boolean;
     valueForTrue?: unknown;
     valueForFalse?: unknown;
     description: string;
@@ -503,6 +505,13 @@ type SchemaAttribute = {
      * (`suggestedValuesOnly`).
      */
     valueSuggestions?: Record<string, string>;
+    /**
+     * `true` when the attribute's value names a tag (`<collect
+     * componentType>`, a `<list>`'s `type`), matched exactly (NAME-0, D62):
+     * a value naming a tag in another case is applied under the tag's
+     * spelling, with `doenet-w0197`, for now.
+     */
+    namesComponentType?: boolean;
     /**
      * `true` when the attribute is list-valued (e.g. `createComponentOfType:
      * "textList"`) and declares `validValues`. In that case `validValues`
@@ -1026,6 +1035,9 @@ export function getSchema(
             // Docs-only grouping metadata, surfaced into the reference docs.
             if (attrDef.groupName !== undefined) {
                 attrSpec.groupName = attrDef.groupName;
+            }
+            if (attrDef.valueNamesComponentType) {
+                attrSpec.namesComponentType = true;
             }
             if (attrDef.highlighted !== undefined) {
                 attrSpec.highlighted = attrDef.highlighted;
