@@ -314,13 +314,17 @@ pub(crate) fn n_variables(
 /// `simplify` (on unless `none` or `false`, or a level short of full,
 /// ADR 0095) and `expand`.
 fn substitute_post(attrs: &Attrs) -> f64 {
+    post_code(attrs.simplify.as_deref(), attrs.expand, true)
+}
+
+/// The code of what is done to an expression after substituting
+/// (`program::substitute_post`) for `simplify` and `expand` as written,
+/// full simplification when `simplify` is not written and `by_default`.
+pub(crate) fn post_code(simplify: Option<&str>, expand: bool, by_default: bool) -> f64 {
     use crate::program::{Simplify, SimplifyLevel as L};
-    let (simplify, level) = match attrs
-        .simplify
-        .as_deref()
-        .map(crate::program::simplify_level)
-    {
-        None | Some(Some(Simplify::Full)) | Some(None) => (true, 0),
+    let (simplify, level) = match simplify.map(crate::program::simplify_level) {
+        None => (by_default, 0),
+        Some(Some(Simplify::Full)) | Some(None) => (true, 0),
         Some(Some(Simplify::None)) => (false, 0),
         Some(Some(Simplify::Level(level))) => (
             false,
@@ -331,7 +335,7 @@ fn substitute_post(attrs: &Attrs) -> f64 {
             },
         ),
     };
-    f64::from(u8::from(simplify) | (u8::from(attrs.expand) << 1) | (level << 2))
+    f64::from(u8::from(simplify) | (u8::from(expand) << 1) | (level << 2))
 }
 
 /// What a function of one variable is besides its expression (ADR 0049):

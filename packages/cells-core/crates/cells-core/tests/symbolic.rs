@@ -277,3 +277,19 @@ fn a_lookahead_writes_no_cell_and_the_tick_after_it_agrees() {
     assert_eq!(runs(&doc) - ran - looked, runs(&fresh) - ran_fresh);
     assert_eq!(reference::check(&doc), None);
 }
+
+#[test]
+fn an_evaluate_simplifies_or_expands_its_value_as_written() {
+    // ADR 0102: a `<function simplify="none">`'s value, simplified or
+    // expanded by its `<evaluate>`, as the current core's (a math).
+    let doc = load_unpruned(
+        r#"<function name="f" simplify="none">(x+1)^2 + 0 x</function>
+           <evaluate name="plain" function="$f" input="y" forceSymbolic/>
+           <evaluate name="s" function="$f" input="y" forceSymbolic simplify/>
+           <evaluate name="e" function="$f" input="y" forceSymbolic expand/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "plain"), "(y + 1)^2 + 0 y");
+    assert_eq!(text(&doc, "s"), "(y + 1)^2");
+    assert_eq!(text(&doc, "e"), "y^2 + 2 y + 1");
+}
