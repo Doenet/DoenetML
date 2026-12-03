@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { updateBooleanInputValue } from "../utils/actions";
+import { submitAnswer, updateBooleanInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -137,6 +137,34 @@ describe("A reference to a hidden component @group3", async () => {
             p1: "[a] [b] [r1] [2] [1] [1]",
             p2: "[(1, 2)] [1] [2]",
         });
+    });
+
+    // A bare reference to an input or an answer is its value (REF-1a), a
+    // property, and is shown (VAL-1, D29 rule 4); an `extend` of the input
+    // is the input again, and is hidden with it (D65, #2750 item 8).
+    it("a bare reference to a hidden input or answer is shown, and an extend of the input is hidden", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<mathInput name="mi" hide prefill="x+1" />
+<answer name="a" hide><mathInput name="ai" prefill="y" /><award>y</award></answer>
+<p name="p">[$mi] [$a] [<mathInput extend="$mi" name="mi2" />]</p>
+`,
+        });
+
+        const stateValues = async (name: string) =>
+            (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx(name)
+            ].stateValues;
+
+        // blank until a response is submitted
+        expect((await stateValues("p")).text).eq("[x + 1] [＿] []");
+        expect((await stateValues("mi2")).hidden).eq(true);
+
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("a"),
+            core,
+        });
+        expect((await stateValues("p")).text).eq("[x + 1] [y] []");
     });
 
     it("a reference follows its source's hide as it changes", async () => {
