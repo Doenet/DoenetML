@@ -58,3 +58,7 @@ pub const CREDIT: usize = Props::AT.credit;
 pub const WEIGHT: usize = Props::AT.weight;
 /// The position of `numSubmissions`: how many submits there have been.
 pub const NUM_SUBMISSIONS: usize = Props::AT.numSubmissions;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "answer.spec.rs"]
+mod spec;

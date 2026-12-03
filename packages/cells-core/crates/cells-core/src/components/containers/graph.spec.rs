@@ -1,0 +1,103 @@
+//! `<graph>`: its visible ranges, as given or ±10, which pan and zoom
+//! request; its scales, whose request keeps the midpoint; its aspect
+//! ratio, and with `identicalAxisScales` the ranges not given that follow
+//! from it (ADR 0084, as the current core's `graph.test.ts` reads them); a
+//! graph inside a graph; and `fixAxes`, which holds the ranges.
+
+use crate::spec;
+
+spec! {
+    graph;
+
+    case "no attributes: from -10 to 10 both ways" {
+        doenet r#"<graph name="g"/>"#;
+        expect { "g.xmin" = -10, "g.xmax" = 10, "g.ymin" = -10, "g.ymax" = 10,
+                 "g.xScale" = 20, "g.yScale" = 20, "g.aspectRatio" = 1 }
+        // Pan and zoom ask for all four.
+        request { "g.xmin" = -4, "g.xmax" = 6, "g.ymin" = 0, "g.ymax" = 5 }
+        expect { "g.xmin" = -4, "g.xmax" = 6, "g.ymin" = 0, "g.ymax" = 5,
+                 "g.xScale" = 10, "g.yScale" = 5 }
+    }
+
+    case "the ranges given, and the current core's names for them" {
+        doenet r#"<graph name="g" xmin="2" xmax="8" ymin="-3" aspectRatio="2"/>"#;
+        expect { "g.xMin" = 2, "g.xMax" = 8, "g.yMin" = -3, "g.yMax" = 10, "g.aspectRatio" = 2 }
+    }
+
+    case "a scale request keeps the midpoint; one not positive is refused" {
+        doenet r#"<graph name="g" xmin="2" xmax="8" ymin="-3" ymax="7" />
+                  <mathInput name="xs" bindValueTo="$g.xScale" />"#;
+        expect { "g.xScale" = 6, "g.yScale" = 10 }
+        request { "xs.value" = 4 }
+        expect { "g.xmin" = 3, "g.xmax" = 7, "g.ymin" = -3, "g.ymax" = 7 }
+        request { "xs.value" = -2 }
+        dropped(1)
+        expect { "g.xmin" = 3, "g.xmax" = 7, "g.ymin" = -3, "g.ymax" = 7 }
+    }
+
+    case "identical scales: no range given" {
+        doenet r#"<mathInput name="ar" prefill="2" />
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" />"#;
+        expect { "g.xmin" = -10, "g.xmax" = 10, "g.ymin" = -5, "g.ymax" = 5 }
+    }
+
+    case "identical scales: xmin given" {
+        doenet r#"<mathInput name="ar" prefill="2" />
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" xmin="-5" />"#;
+        expect { "g.xmin" = -5, "g.xmax" = 15, "g.ymin" = -5, "g.ymax" = 5 }
+    }
+
+    case "identical scales: every range given, the larger scale wins" {
+        doenet r#"<mathInput name="ar" prefill="2" />
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" xmin="-50" xmax="30" ymin="-20" ymax="40" />"#;
+        // A request on a range that follows from two given ones is refused.
+        diagnostics["cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice"]
+        expect { "g.xmin" = -50, "g.xmax" = 70, "g.ymin" = -20, "g.ymax" = 40 }
+    }
+
+    case "identical scales: the ratio follows the scales, and a range is written as given" {
+        doenet r#"<graph name="g" identicalAxisScales />
+                  <mathInput name="xm" bindValueTo="$g.xMin" />"#;
+        request { "xm.value" = -5 }
+        expect { "g.xmin" = -5, "g.xmax" = 10, "g.ymin" = -10, "g.ymax" = 10, "g.aspectRatio" = 0.75 }
+    }
+
+    case "identical scales without an aspect ratio: the ratio follows the scales" {
+        doenet r#"<graph name="g" identicalAxisScales xmin="-5" />"#;
+        expect { "g.aspectRatio" = 0.75 }
+    }
+
+    case "a graph inside a graph has its parent's ranges" {
+        doenet r#"<graph name="p" xmin="1" xmax="7" ymin="-5" ymax="3"><graph name="g" /></graph>
+                  <mathInput name="xs" bindValueTo="$g.xScale" />"#;
+        expect { "g.xmin" = 1, "g.xmax" = 7, "g.ymin" = -5, "g.ymax" = 3 }
+        request { "xs.value" = 10 }
+        expect { "g.xmin" = -1, "g.xmax" = 9, "p.xmin" = -1, "p.xmax" = 9 }
+    }
+
+    case "fixAxes given by a reference holds the ranges while it is set" {
+        doenet r#"<booleanInput name="fa" prefill="true"/>
+                  <booleanInput name="f" prefill="false"/>
+                  <graph name="g" xmin="-5" fixAxes="$fa" fixed="$f"/>"#;
+        request { "g.xmin" = -3 }
+        dropped(1)
+        request { "g.ymax" = 3 }
+        dropped(1)
+        expect { "g.xmin" = -5, "g.ymax" = 10 }
+        request { "fa.value" = 0 }
+        request { "g.xmin" = -3 }
+        expect { "g.xmin" = -3 }
+        // `fixed` holds them too.
+        request { "f.value" = 1 }
+        request { "g.xmin" = -1 }
+        dropped(1)
+        expect { "g.xmin" = -3 }
+    }
+
+    case "a literal fixAxes holds the ranges" {
+        doenet r#"<graph name="g" fixAxes/>"#;
+        request { "g.xmin" = -3 }
+        dropped(1)
+        expect { "g.xmin" = -10 }
+    }
+}

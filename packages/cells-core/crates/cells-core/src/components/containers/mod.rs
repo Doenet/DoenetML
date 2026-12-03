@@ -322,3 +322,13 @@ containers! {
         renders: InGraph,
     };
 }
+
+/// The hint's and the legend's specs: each is an inline module above, so
+/// its spec file sits beside this one.
+#[cfg(all(test, feature = "testing"))]
+#[path = "hint.spec.rs"]
+mod hint_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "legend.spec.rs"]
+mod legend_spec;
