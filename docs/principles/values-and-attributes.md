@@ -401,6 +401,9 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
     a missing operand as not true. A comparison with a missing operand is missing too:
     `＿ = 1` and `not (＿ = 1)` are `＿` (D70, revising D40's `false`), since a `false` could
     equal a response. A missing condition doesn't hold and gives no credit.
+    An author who wants a fallback writes `valueOnMissing` on the value tag (`<boolean
+    valueOnMissing="false">`, decided December 2026, D70, #2782); a condition reading a missing
+    value as `false` gives an info suggesting it.
 
   **Done by #2543** (closing #2460): a `<number>` is missing while its value is a `NaN` and a child
   is a missing input; numeric operators, `<median>`, `<clampNumber>` and `<wrapNumberPeriodic>`
