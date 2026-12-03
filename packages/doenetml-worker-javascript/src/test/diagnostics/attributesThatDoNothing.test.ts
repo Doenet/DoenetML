@@ -100,15 +100,17 @@ describe("A <proof> has no number to include @group4", () => {
             "includeAutoNumber",
             "includeAutoNumberIfNoTitle",
         ]) {
-            const doenetML = `<proof ${attribute}><p>a</p></proof>`;
-            const { errors, warnings, marked } = await load(doenetML);
+            const doenetML = `<proof name="pr" ${attribute}><p>a</p></proof>`;
+            const { errors, warnings, marked, stateOf } = await load(doenetML);
             expect(warnings).eqls([]);
             expect(errors.map((e) => e.code)).eqls(["doenet-e0004"]);
             expect(errors[0].message).eq(
                 `Invalid attribute "${attribute}" for a component of type \`<proof>\`.`,
             );
-            // written plainly, the tag is in error, and marked whole
-            expect(marked(errors)).eqls([doenetML]);
+            // marked at the attribute, and the proof is made without it
+            // (D76 decision 5)
+            expect(marked(errors)).eqls([attribute]);
+            expect((await stateOf("pr")).componentType).eq("proof");
         }
     });
 

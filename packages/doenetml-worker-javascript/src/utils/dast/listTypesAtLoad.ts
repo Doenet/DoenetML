@@ -59,11 +59,13 @@
  * A `<list>` it holds or names is decided first, so that it is read as the
  * typed list it is made.
  *
- * Errors, each making the `<list>` an `_error` in its place:
- * - `doenet-e0076`: items of more than one type (COLL-4), or, with `type`
- *   written, an item of another type;
- * - `doenet-e0004`: an attribute that the list of the decided type doesn't
- *   take (D76), such as `displayDigits` on a text list.
+ * An error making the `<list>` an `_error` in its place: `doenet-e0076`,
+ * items of more than one type (COLL-4), or, with `type` written, an item of
+ * another type.
+ *
+ * An attribute that the list of the decided type doesn't take (D76), such
+ * as `displayDigits` on a text list, is `doenet-e0004` at the attribute, and
+ * the list is made as if it weren't written (D76 decision 5).
  *
  * A `type` naming no type of list is an error (`doenet-e0099`, D76), and
  * is ignored: the type is decided from the items. So are `integer`,
@@ -368,6 +370,43 @@ export function decideListTypesAtLoad({
                 sourceDoc: component.sourceDoc,
             }),
         );
+    }
+
+    /**
+     * An attribute `name` of `list` that the list of its decided type
+     * doesn't take (one of `taken`) is `doenet-e0004` at the attribute, and
+     * the list is made as if it weren't written (D76 decision 5).
+     */
+    function attributeNotTaken(
+        list: SerializedComponent,
+        name: string,
+        taken: string[],
+    ) {
+        // written as a component (`displayDigits="3"`) or as a primitive
+        const attribute: any = list.attributes[name];
+        const written = attribute.position
+            ? attribute
+            : (attribute.component ?? list);
+        const where = written.position ? written : list;
+        diagnostics.push(
+            codedDiagnostic({
+                type: "error",
+                code: "doenet-e0004",
+                args: {
+                    attribute: name,
+                    componentType: "list",
+                    ...suggestionArgs(
+                        nameDifferingOnlyInCase(name, [
+                            ...taken,
+                            ...ATTRIBUTES_OF_EVERY_TAG,
+                        ]),
+                    ),
+                },
+                position: where.position,
+                sourceDoc: where.sourceDoc,
+            }),
+        );
+        delete list.attributes[name];
     }
 
     /**
@@ -840,23 +879,7 @@ export function decideListTypesAtLoad({
             ) {
                 continue;
             }
-            makeError(
-                list,
-                new DiagnosticError({
-                    code: "doenet-e0004",
-                    args: {
-                        attribute: name,
-                        componentType: "list",
-                        ...suggestionArgs(
-                            nameDifferingOnlyInCase(name, [
-                                ...collectionAttributes,
-                                ...ATTRIBUTES_OF_EVERY_TAG,
-                            ]),
-                        ),
-                    },
-                }),
-            );
-            return;
+            attributeNotTaken(list, name, collectionAttributes);
         }
 
         // an empty list of the type written is of that type where it is an
@@ -1447,23 +1470,7 @@ export function decideListTypesAtLoad({
             ) {
                 continue;
             }
-            makeError(
-                list,
-                new DiagnosticError({
-                    code: "doenet-e0004",
-                    args: {
-                        attribute: name,
-                        componentType: "list",
-                        ...suggestionArgs(
-                            nameDifferingOnlyInCase(name, [
-                                ...Object.keys(classAttributes),
-                                ...ATTRIBUTES_OF_EVERY_TAG,
-                            ]),
-                        ),
-                    },
-                }),
-            );
-            return;
+            attributeNotTaken(list, name, Object.keys(classAttributes));
         }
 
         delete list.attributes.type;
