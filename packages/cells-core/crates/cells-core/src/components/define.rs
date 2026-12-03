@@ -1070,6 +1070,7 @@ macro_rules! component {
         $(reads_as: $ras:ident,)?
         $(roles: [$($role:ident),* $(,)?],)?
         $(structure: $stkind:ident $({ $($stfield:ident : $stprop:ident),* $(,)? })?,)?
+        $(encloses: $ekind:ident,)?
         $(needs: $needs:ident,)?
         $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
@@ -1102,6 +1103,7 @@ macro_rules! component {
                 $(.reads_as($crate::components::ComponentType::$ras))?
                 $(.roles(&[$($crate::components::Role::$role),*]))?
                 $(.structure_kind($crate::components::define::component!(@structure $stkind $({ $($stfield : $stprop),* })?)))?
+                $(.encloses($crate::components::define::component!(@encloses $ekind)))?
                 $(.needs($crate::components::Needs::$needs))?
                 $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
@@ -1147,7 +1149,7 @@ macro_rules! component {
         $(response: $rkind:ident ($rprop:ident),)?
         $(value: $vkind:ident $(($($vprop:ident),+ $(,)?))?,)?
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
-        $(encloses: $ekind:ident ($($eprop:ident),+ $(,)?),)?
+        $(encloses: $ekind:ident $(($($eprop:ident),+ $(,)?))?,)?
         $(needs: $needs:ident,)?
         $(list_item: $liro:ident,)?
         $(scored: $sckind:ident $(($($scprop:ident),+ $(,)?))?,)?
@@ -1267,7 +1269,7 @@ macro_rules! component {
                 $(.text($crate::components::TextKind::$tkind(
                     $($crate::components::define::at(PROPS, stringify!($tprop))),+
                 )))?
-                $(.encloses($crate::components::define::component!(@encloses $ekind($($eprop),+))))?
+                $(.encloses($crate::components::define::component!(@encloses $ekind $(($($eprop),+))?)))?
                 $(.needs($crate::components::Needs::$needs))?
                 $(.list_item($crate::components::ListItemRole::$liro))?
                 $(.scored($crate::components::define::component!(@scored $sckind $(($($scprop),+))?)))?
@@ -1643,6 +1645,9 @@ macro_rules! component {
                 $crate::components::define::at(PROPS, stringify!($ymax)),
             ],
         }
+    };
+    (@encloses Notation) => {
+        $crate::components::Encloses::Notation
     };
     (@encloses Sticky($threshold:ident, $relative:ident)) => {
         $crate::components::Encloses::Sticky {

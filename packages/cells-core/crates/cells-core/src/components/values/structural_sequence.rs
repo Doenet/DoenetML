@@ -91,17 +91,46 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     let letters = kind == SeqKind::Letters;
-    let mut lowercase = 1.0;
-    if letters {
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let mut lowercase = Wire::constant(1.0);
+    let literal = [&attrs.from, &attrs.to, &attrs.step, &attrs.length]
+        .into_iter()
+        .all(|s| s.as_ref().is_none_or(|s| ctx.source_text(s).is_some()));
+    if letters && literal {
         // Letters counted as numbers from literal parameters, every one
         // interned, so an entry makes no string (ADR 0074).
         let run = letters_of(ctx, &attrs)?;
         run.interned(ctx)?;
-        lowercase = run.case();
+        lowercase = Wire::constant(run.case());
         attrs.from = Some(Source::constant(run.from));
         attrs.to = None;
         attrs.step = Some(Source::constant(run.step));
         attrs.length = Some(Source::constant(run.length as f64));
+    } else if letters {
+        // A parameter follows a value (ADR 0104): letters counted as
+        // numbers in the tick, the letters of every number to
+        // `MAX_LETTERS` interned now, so an entry makes no string, and an
+        // entry past them missing.
+        let case = letters_case(ctx, &attrs);
+        let cases: &[bool] = match case {
+            Some(lower) => &[lower][..],
+            None => &[true, false][..],
+        };
+        for &lower in cases {
+            for n in 1..=MAX_LETTERS {
+                ctx.intern(&crate::program::texts::letters(n, lower));
+            }
+        }
+        lowercase = match (case, attrs.from.as_ref().or(attrs.to.as_ref())) {
+            (Some(lower), _) => Wire::constant(if lower { 1.0 } else { 0.0 }),
+            (None, Some(source)) => {
+                let held = wiring.hidden(source.clone());
+                Wire::computed(OpSpec::Sym(SymKind::LettersLowercase), vec![held])
+            }
+            (None, None) => unreachable!("a case read in the tick reads a parameter"),
+        };
+        attrs.from = letters_number(ctx, &mut wiring, "from", attrs.from.take())?;
+        attrs.to = letters_number(ctx, &mut wiring, "to", attrs.to.take())?;
     }
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let given = [attrs.from, attrs.to, attrs.step, attrs.length];
@@ -140,7 +169,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "<sequence> whose count follows a value, excluding more than {MAX_EXCLUDE} values"
         )));
     }
-    let mut wiring = ElemWiring::of(ctx.component_type());
     let mut mask = 0u8;
     let mut inputs = Vec::new();
     for (bit, source) in given.into_iter().enumerate() {
@@ -200,9 +228,52 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             counted,
         ),
         hide,
-        lowercase: Wire::constant(lowercase),
+        lowercase,
     });
     Ok(wiring)
+}
+
+/// The most letters a sequence of letters whose parameters follow a value
+/// shows (ADR 0104): the numbers 1 to 702, `a` to `zz`, whose letters the
+/// compile interns; an entry past them is missing.
+pub(crate) const MAX_LETTERS: u64 = 702;
+
+/// Whether a sequence of letters with a parameter that follows a value
+/// shows lower case, as the current core's `lowercase` reads it: unless its
+/// `from`, else its `to`, is all upper case. None when that parameter is a
+/// reference, read in the tick (`SymKind::LettersLowercase`).
+fn letters_case(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Option<bool> {
+    let Some(source) = attrs.from.as_ref().or(attrs.to.as_ref()) else {
+        return Some(true);
+    };
+    ctx.source_text(source)
+        .map(|text| !text.chars().all(|c| c.is_ascii_uppercase()))
+}
+
+/// A letters parameter (`from`, `to`) as its number: a literal's, else the
+/// text a reference names read as letters in the tick
+/// (`SymKind::LetterNumber`).
+fn letters_number(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    source: Option<Source>,
+) -> Result<Option<Source>> {
+    let Some(source) = source else {
+        return Ok(None);
+    };
+    Ok(Some(match ctx.source_text(&source) {
+        Some(text) => {
+            Source::constant(letters_to_number(&text).ok_or_else(|| Error::BadValue {
+                attr: name.into(),
+                text: text.trim().into(),
+            })?)
+        }
+        None => {
+            let held = wiring.hidden(source);
+            Source::computed(OpSpec::Sym(SymKind::LetterNumber), vec![held])
+        }
+    }))
 }
 
 /// A sequence of letters' run from its literal parameters (`from` and

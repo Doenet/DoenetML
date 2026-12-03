@@ -1,8 +1,10 @@
 //! How a `<math>` asks its text to be read (ADR 0083): as LaTeX
 //! (`format="latex"`), without splitting multi-letter symbols
 //! (`splitSymbols="false"`), with other function symbols
-//! (`functionSymbols`). Each is a literal attribute; the engine parses the
-//! math's text with them wherever it parses that text.
+//! (`functionSymbols`), with numbers in scientific notation
+//! (`parseScientificNotation`, ADR 0104: `1E-15` a number, where text reads
+//! `1 E - 15`). Each is a literal attribute; the engine parses the math's
+//! text with them wherever it parses that text.
 
 use math_expressions as me;
 use me::Expr;
@@ -22,6 +24,9 @@ pub struct ParseOpts {
     /// The symbols read as functions when applied (`f(x)`), in place of
     /// the default `f` and `g`.
     pub function_symbols: Option<Vec<String>>,
+    /// Numbers in scientific notation (`1E-15`), where the engine reads
+    /// them as products by default.
+    pub scientific: bool,
 }
 
 impl ParseOpts {
@@ -34,6 +39,7 @@ impl ParseOpts {
     pub(crate) fn convert(&self, text: &str) -> Result<Expr, String> {
         if self.latex {
             let mut opts = super::engine::latex_options();
+            opts.parse_scientific_notation = self.scientific;
             if let Some(f) = &self.function_symbols {
                 opts.function_symbols = f.clone();
             }
@@ -42,6 +48,7 @@ impl ParseOpts {
                 .map_err(|e| e.to_string());
         }
         let mut opts = super::engine::text_options();
+        opts.parse_scientific_notation = self.scientific;
         if self.no_split {
             opts.split_symbols = false;
         }

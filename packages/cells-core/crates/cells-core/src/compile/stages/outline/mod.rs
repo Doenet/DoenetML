@@ -702,7 +702,8 @@ impl<'a> Outlining<'a> {
     }
 
     /// How a `<math>`'s own text is read, from its literal `format`,
-    /// `splitSymbols` and `functionSymbols` (ADR 0083). One written with a
+    /// `splitSymbols`, `functionSymbols` (ADR 0083) and
+    /// `parseScientificNotation` (ADR 0104). One written with a
     /// reference is read by default here; its record refuses it.
     fn math_read(&self, el: NodeId) -> MathRead {
         let d = self.dast;
@@ -716,6 +717,8 @@ impl<'a> Outlining<'a> {
                     .map(str::to_string)
                     .collect()
             }),
+            scientific: text("parseScientificNotation")
+                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
         };
         MathRead {
             opts: (!opts.is_default()).then_some(opts),

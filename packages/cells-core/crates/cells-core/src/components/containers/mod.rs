@@ -275,6 +275,7 @@ containers! {
     /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
     /// shows the referent's value.
     inline_math: ["m"] {
+        encloses: Notation,
         props {
             // Planned as a display setting is (ADR 0071).
             hide: display,
@@ -284,6 +285,7 @@ containers! {
 
     /// `<md>` and `<me>`: displayed math notation, one line per `<mrow>`.
     display_math: ["md", "me"] {
+        encloses: Notation,
         props {
             // Planned as a display setting is (ADR 0071).
             hide: display,
@@ -292,7 +294,9 @@ containers! {
     };
 
     /// `<mrow>`: one line of an `<md>`, LaTeX like an `<m>`.
-    math_row: ["mrow"];
+    math_row: ["mrow"] {
+        encloses: Notation,
+    };
 }
 
 pub(crate) mod aside;

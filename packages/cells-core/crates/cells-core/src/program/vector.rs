@@ -807,6 +807,16 @@ pub enum Reduction {
     Variance,
     /// The square root of [`Reduction::Variance`].
     StandardDeviation,
+    /// The sum of the squares.
+    SumOfSquares,
+    /// Inputs (population, n, sum, sum of squares): the variance of `n`
+    /// values with that sum and sum of squares, as [`Reduction::Variance`]
+    /// computes it, its square root when `root`: a spread of more values
+    /// than one instruction reads, from their sums in chunks.
+    VarianceOfSums {
+        /// Whether it is the standard deviation.
+        root: bool,
+    },
     /// The least.
     Min,
     /// The greatest.
@@ -1034,6 +1044,14 @@ impl Reduction {
             }
             Reduction::Variance => variance(inp),
             Reduction::StandardDeviation => variance(inp).sqrt(),
+            Reduction::SumOfSquares => inp.iter().map(|x| x * x).sum(),
+            Reduction::VarianceOfSums { root } => match *inp {
+                [population, n, sum, squares] => {
+                    let v = spread(population, n, sum, squares);
+                    if root { v.sqrt() } else { v }
+                }
+                _ => f64::NAN,
+            },
             Reduction::Min => inp.iter().fold(f64::INFINITY, |a, &c| {
                 if a.is_nan() || c.is_nan() {
                     f64::NAN
@@ -1177,6 +1195,12 @@ fn variance(inp: &[f64]) -> f64 {
     };
     let n = xs.len() as f64;
     let (sum, squares) = xs.iter().fold((0.0, 0.0), |(s, q), &x| (s + x, q + x * x));
+    spread(population, n, sum, squares)
+}
+
+/// The variance of `n` values of sum `sum` and sum of squares `squares`:
+/// a population's when `population` holds, else a sample's.
+fn spread(population: f64, n: f64, sum: f64, squares: f64) -> f64 {
     let spread = squares - sum * sum / n;
     if population != 0.0 && !population.is_nan() {
         spread / n

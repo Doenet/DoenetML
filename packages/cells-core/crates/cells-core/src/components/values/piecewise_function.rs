@@ -16,13 +16,21 @@ component! {
     /// or outside its own `domain`. Without one, its domain is the least
     /// interval holding its pieces'. Drawn in a graph as one curve, the
     /// `SAMPLES` cells from `samples` on over the graph's x-range cut to
-    /// its domain; its pieces are not drawn on their own. Like the current
-    /// core's, it has no formula, so math cannot read it; its derivative
-    /// is not taken.
+    /// its domain; its pieces are not drawn on their own. Its formula,
+    /// `expr`, is its pieces combined into cases (ADR 0104,
+    /// `SymKind::PiecewiseCases`), in its variable (`variables`, else its
+    /// first piece's), which math reads and LaTeX writes as a `cases`
+    /// environment; its derivative is not taken.
     tags: ["piecewiseFunction"],
+    flags: [copyable],
     renders: InGraphAlone,
     roles: [PiecewiseFunction],
+    default_prop: expr,
     props {
+        // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
+        expr: by_planner { expr_of: expr, rendered },
+        // The math cell holding its variable's symbol.
+        variable: by_planner,
         domainMin: by_planner,
         domainMax: by_planner,
         domainMinClosed: by_planner,
@@ -47,10 +55,21 @@ component! {
         globalInfimum: by_planner { expr_when: globalInfimum },
         globalMaximum: by_planner { expr_when: globalMaximum },
         globalSupremum: by_planner { expr_when: globalSupremum },
+        // How its formula shows, as a `<function>`'s.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+    }
+    alternate_names {
+        formula: expr,
     }
     attributes {
         domain: Math,
         xscale: Scalar,
+        variables: Entries,
     }
     planner: Plan(plan),
 }
@@ -63,7 +82,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     let fp = curve::Props::PORTS;
     let mut pieces = Vec::new();
-    for piece in ctx.children_playing(Role::Function) {
+    let children = ctx.children_playing(Role::Function);
+    // Its variable: the one `variables` names, else its first piece's,
+    // else `x` (ADR 0104).
+    let written = curve::variables_of(ctx, "variables", attrs.variables.clone())?
+        .into_iter()
+        .next()
+        .flatten();
+    let variable = match (written, children.first()) {
+        (Some(v), _) => v.wire,
+        (None, Some(first)) => Wire::from(first.port(fp.variable)),
+        (None, None) => Wire::from(ctx.symbol("x")),
+    };
+    for piece in children {
         for port in [
             fp.expr,
             fp.variable,
@@ -76,6 +107,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let n = pieces.len() / crate::program::PIECE_CELLS;
+    let mut cases = vec![at.variable];
+    cases.extend(pieces.iter().copied());
+    let expr = Wire::computed(OpSpec::Sym(SymKind::PiecewiseCases), cases);
     let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
     let mut f = vec![
         at.domainMin,
@@ -104,6 +138,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if n == 0 {
         let [xmin, xmax] = graph_range(ctx);
         wiring.set_planned(Planned {
+            expr: expr.clone(),
+            variable: variable.clone(),
             domainMin: d0,
             domainMax: d1,
             domainMinClosed: d2,
@@ -139,6 +175,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     ];
     inputs.extend(pieces);
     wiring.set_planned(Planned {
+        expr,
+        variable,
         domainMin: d0,
         domainMax: d1,
         domainMinClosed: d2,

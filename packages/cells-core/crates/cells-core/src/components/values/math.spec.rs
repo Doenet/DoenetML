@@ -147,4 +147,24 @@ spec! {
         request { "a.value" = -1 }
         expect { "m.value" = -3 }
     }
+
+    // ADR 0104: `unordered` follows the referent into a comparison and
+    // into a math holding one reference to it, unless that math says not
+    // (`value_references.test.ts`).
+    case "a math holding one reference to an unordered math is unordered" {
+        doenet r#"<math name="u" unordered>(1,2)</math>
+                  <boolean name="b1">$u = (2,1)</boolean>
+                  <boolean name="b2">(1,2) = (2,1)</boolean>
+                  <math name="m">$u</math>
+                  <boolean name="b3">$m = (2,1)</boolean>
+                  <math name="m3">$m</math>
+                  <math name="o" unordered="false">$u</math>
+                  <boolean name="b4">$o = (2,1)</boolean>
+                  <math name="plain">(1,2)</math>"#;
+        expect {
+            "b1.value" = 1, "b2.value" = 0, "b3.value" = 1, "b4.value" = 0,
+            "u.unordered" = 1, "m.unordered" = 1, "m3.unordered" = 1, "o.unordered" = 0,
+            "plain.unordered" = f64::NAN,
+        }
+    }
 }

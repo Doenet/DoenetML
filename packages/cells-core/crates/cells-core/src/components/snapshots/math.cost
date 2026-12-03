@@ -15,3 +15,4 @@ a reading attribute bound to a reference is refused: cells 8 · essential 2 · c
 text the compile does not read is the engine's: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
 an evaluation in math is the function's formula at its input: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 an evaluation in math follows its input and the numbers its formula reads: cells 13 · essential 2 · constant 7 · instrs 4 · components 7
+a math holding one reference to an unordered math is unordered: cells 20 · essential 0 · constant 20 · instrs 0 · components 10

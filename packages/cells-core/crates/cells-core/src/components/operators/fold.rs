@@ -5,12 +5,12 @@
 //! (ADR 0043).
 
 use super::over_math::{self, Kind};
-use super::{PieceKind, operands};
+use super::{MAX_REDUCED, PieceKind, operands_up_to, reduce};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::limits::byte;
-use crate::program::{Reduction, VecOp};
+use crate::limits::MAX_VEC_IN;
+use crate::program::Reduction;
 
 component! {
     /// A number over its children read as a list (ADR 0041), or over math the
@@ -103,7 +103,7 @@ impl Spelled {
 }
 
 /// Its `value`: over numbers, an instruction over a hidden port per operand
-/// ([`operands`]). With no operand it has no value, as in the current
+/// ([`operands_up_to`]). With no operand it has no value, as in the current
 /// core; a `<count>` counts its pieces; a `<min>` or `<max>` of one operand
 /// is that operand, so a request on it writes there, as the current core's
 /// does when one operand can change (of several, this core writes none).
@@ -183,12 +183,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Fold::Count => Wire::constant(pieces.len() as f64),
         Fold::Reduce(op, _) => {
             let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
-            let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, single)?;
+            let max = match op {
+                Reduction::Sum
+                | Reduction::Product
+                | Reduction::Min
+                | Reduction::Max
+                | Reduction::Mean => MAX_REDUCED,
+                _ => MAX_VEC_IN - 1,
+            };
+            let args = operands_up_to(ctx, &mut wiring, pieces, PieceKind::Math, single, max)?;
             if single {
                 Wire::own(args[0])
             } else {
-                let n = byte(args.len());
-                Source::vector(VecOp::Reduce { op, n }, args).into()
+                reduce(ctx, &mut wiring, op, None, args)?.into()
             }
         }
     };

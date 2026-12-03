@@ -776,7 +776,7 @@ impl<'c> Stamp<'c> {
             if ty.renders() == Renders::InGraphAlone {
                 continue;
             }
-            let in_graph = in_graph || ty.graph_bounds().is_some();
+            let in_graph = in_graph || ty.graph_bounds().is_some() || ty.is_notation();
             let sticky = sticky || ty.is_sticky_group();
             for k in self.children(c) {
                 stack.push((k, in_graph, sticky));
