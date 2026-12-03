@@ -3807,6 +3807,22 @@ award) reads `false`, so `hide="$nothing != 1"` no longer hides. An input left b
 not missing: `$mi != x` is true while `mi` is empty. `<isNumber>`, `<isBetween>`, `<matchesPattern>`
 and the like are missing with a missing operand. `credit="$nothing"` gives no credit.
 
+**`valueOnMissing`** (decided December 2026, after an author was bitten by `hide="not $selected"`
+with `selected` comparing an answer's response before the first submission: `not ＿` is `＿`,
+read as `false`, so nothing hid). The value tags (`<math>`, `<number>`, `<integer>`, `<text>`,
+`<boolean>`) take `valueOnMissing`, beside `<number>`'s `valueOnNaN`: when the tag's value would
+be missing (VAL-5, this decision), it is that value instead, read as the tag's type (as ACT-2a
+reads `newValue`), and an ordinary value from then on: shown, compared, read by conditions.
+`<boolean name="selected" valueOnMissing="false">$selectDoorNum = $d</boolean>` is `false` until
+the answer is submitted. Missing and `NaN` stay distinct (a blank input or `0/0` is `NaN`, a
+value; missing is the absence of one), so a `<number>` may have both. Writes are unchanged
+(INT-1): a bound input writes through to the tag's sources, or snaps back. Not on lists for now.
+**With an info:** a condition (`hide`, a case's `condition`, an award's `<when>`) reading a
+missing value as `false` gives an info at that attribute while it lasts (DIAG-2), naming the
+value that is missing and suggesting `valueOnMissing="false"` on the boolean it comes from.
+Authors seldom notice infos; it is there to point to when an author asks, and for whoever helps
+them. Issue: #2782.
+
 ## D71. A container's extend can present more; a value's or object's can't (decided, November 2026; REF-7)
 
 **Why.** REF-7 allowed children only on a `<group>` or `<module>` extend, but every other tag
