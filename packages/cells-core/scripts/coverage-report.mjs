@@ -63,6 +63,18 @@ const isTestFile = (file) =>
     /\.(spec|test)\.rs$/.test(file) ||
     testModules.some((m) => file === `${m}.rs` || file.startsWith(`${m}/`));
 
+/**
+ * A component's definition: a file in one of the families under
+ * `components/`. It is reached by its own spec and little else whatever
+ * the engine is like, so its lines are not classified; only its size is
+ * reported. The files directly in `components/` are the declaration
+ * language, which is engine.
+ */
+const isDefinition = (file) => /^components\/[^/]+\//.test(file);
+
+/** Files with fewer lines than this have no row of their own in the tree. */
+const SMALL = 40;
+
 // ---- The groups ------------------------------------------------------
 
 const groups = new Map();
@@ -170,17 +182,20 @@ const classOf = (line) => {
 const zero = () => Object.fromEntries(classes.map((c) => [c, 0]));
 
 const total = zero();
-const byModule = new Map();
-const byFile = new Map();
+/** Every engine folder and file, by path; a folder ends in `/`. */
+const byPath = new Map();
+const definitions = new Map();
 const byFn = new Map();
 const exclusive = new Map(goals.map((g) => [g.index, new Map()]));
 const reach = new Map(groupList.map((g) => [g.index, 0]));
 let all = 0;
 
-const moduleOf = (file) => {
+const ancestors = (file) => {
     const parts = file.split("/");
-    parts.pop();
-    return parts.slice(0, 3).join("/") || "(root)";
+    const paths = [file];
+    for (let i = parts.length - 1; i > 0; i--)
+        paths.push(parts.slice(0, i).join("/") + "/");
+    return paths;
 };
 const bump = (map, key, cls) => {
     let t = map.get(key);
@@ -196,10 +211,13 @@ for (const [file, f] of files) {
         // A `const fn` no test reaches ran when the crate was compiled,
         // where coverage does not see it.
         if (cls === "none" && fnOf(f, n)?.constant) continue;
+        if (isDefinition(file)) {
+            definitions.set(file, (definitions.get(file) ?? 0) + 1);
+            continue;
+        }
         all++;
         total[cls]++;
-        bump(byModule, moduleOf(file), cls);
-        bump(byFile, file, cls);
+        for (const p of ancestors(file)) bump(byPath, p, cls);
         for (const g of line.goals) reach.set(g, reach.get(g) + 1);
         if (cls === "rare" || cls === "none" || cls === "unit") {
             const fn = fnOf(f, n);
@@ -249,6 +267,38 @@ const top = (map, n) =>
         .join(", ");
 const groupName = (i) => groupList[i].name;
 
+/** The engine as a tree: a folder's row, then its folders and files. */
+const shareOf = (t) => t.rare / t.total;
+const row = (p, t) => {
+    const depth = p.replace(/\/$/, "").split("/").length - 1;
+    const name = p.endsWith("/") ? `**\`${p}\`**` : `\`${p}\``;
+    return [
+        "&nbsp;&nbsp;".repeat(depth) + name,
+        t.total,
+        pct(t.none, t.total),
+        pct(t.unit + t.sweep, t.total),
+        pct(t.rare, t.total),
+        pct(t.some, t.total),
+        pct(t.many, t.total),
+    ];
+};
+function tree(folder) {
+    const children = [...byPath.entries()].filter(([p]) => {
+        if (p === folder || !p.startsWith(folder)) return false;
+        const rest = p.slice(folder.length).replace(/\/$/, "");
+        return !rest.includes("/");
+    });
+    const rows = [];
+    for (const [p, t] of children.sort(
+        (a, b) => shareOf(b[1]) - shareOf(a[1]),
+    )) {
+        if (p.endsWith("/")) rows.push(row(p, t), ...tree(p));
+        else if (t.total >= SMALL) rows.push(row(p, t));
+    }
+    return rows;
+}
+const definitionLines = sum(definitions);
+
 const failed = matrix.tests.filter((t) => !t.ok);
 const out = [];
 out.push(`# Rare code
@@ -278,6 +328,13 @@ A line is **rare** when at most ${RARE} goals reach it. Test code
 \`testing\` feature) is left
 out. ${matrix.tests.length} tests in ${groupList.length} groups${failed.length ? `; ${failed.length} failed and may reach less than they should (${failed.map((t) => `\`${t.id}\``).join(", ")})` : ""}.
 
+A component's definition (a file in a family under \`components/\`:
+\`geometry/\`, \`values\/\`, ...) is left out as well: ${definitionLines} lines in
+${definitions.size} files. Its own spec reaches it and little else does, whatever the
+engine is like, so its lines say nothing here; the specs are still goals,
+and the last table gives the definitions' sizes. What is classified is
+the engine: ${all} lines.
+
 A \`const fn\` no test reaches is left out too: it ran when the crate was
 compiled, where coverage does not see it.
 
@@ -304,42 +361,24 @@ ${table(
     ],
 )}
 
-## Modules by rare lines
+## The engine, by folder and file
+
+Each row's lines, and the share of them in each band. Within a folder,
+the rows are ordered by rare share, highest first; a folder's row counts
+everything under it. A file of fewer than ${SMALL} lines has no row of its
+own.
 
 ${table(
-    ["module", "lines", "rare", "share", "no goal", "share"],
-    [...byModule.entries()]
-        .sort((a, b) => b[1].rare - a[1].rare)
-        .map(([m, t]) => {
-            const none = t.none + t.unit + t.sweep;
-            return [
-                `\`${m}\``,
-                t.total,
-                t.rare,
-                pct(t.rare, t.total),
-                none,
-                pct(none, t.total),
-            ];
-        }),
-)}
-
-"No goal" is lines reached by no test, by unit tests only or by sweeps
-only.
-
-## Files by rare lines
-
-${table(
-    ["file", "lines", "rare", "share", "no goal"],
-    [...byFile.entries()]
-        .sort((a, b) => b[1].rare - a[1].rare)
-        .slice(0, 50)
-        .map(([f, t]) => [
-            `\`${f}\``,
-            t.total,
-            t.rare,
-            pct(t.rare, t.total),
-            t.none + t.unit + t.sweep,
-        ]),
+    [
+        "path",
+        "lines",
+        "no test",
+        "unit or sweep only",
+        "rare",
+        `${RARE + 1} to 10`,
+        "over 10",
+    ],
+    tree(""),
 )}
 
 ## Functions by rare lines
@@ -366,9 +405,9 @@ ${table(
 
 ## Goals by the lines only they reach
 
-A goal's exclusive lines are the ones no other goal reaches: what the
-core holds for that goal alone, as far as the tests show. "Reaches" is
-every line the goal reaches, for scale.
+A goal's exclusive lines are the engine lines no other goal reaches: what
+the engine holds for that goal alone, as far as the tests show. "Reaches"
+is every engine line the goal reaches, for scale.
 
 ${table(
     ["goal", "tests", "reaches", "exclusive", "where"],
@@ -405,6 +444,21 @@ out.push(`## The sweeps
 ${table(
     ["test", "lines reached"],
     sweeps.map((t) => [`\`${t.id}\``, reached(t)]).sort((a, b) => b[1] - a[1]),
+)}
+`);
+
+out.push(`## The largest component definitions
+
+Not classified above, but a definition's size is the cost of its
+component outside the engine, and a large one is a component the
+declaration language does not express compactly.
+
+${table(
+    ["definition", "lines"],
+    [...definitions.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 30)
+        .map(([f, n]) => [`\`${f}\``, n]),
 )}
 `);
 
