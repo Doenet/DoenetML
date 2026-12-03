@@ -121,3 +121,30 @@ fn a_ref_has_an_address_and_a_text() {
     assert_eq!(text(&doc, "p5"), "https://doenet.org and See paragraph");
     assert_eq!(text(&doc, "p6"), "https://doenet.org");
 }
+
+/// A point with an element among its coordinates, in a repeat, is boxed
+/// on a later compile; an extend of it by an entry from outside the repeat
+/// read props of the box, which has none (a wasm "unreachable" at load).
+/// It loads, and the extend is a type mismatch, as one of the whole
+/// repeat is.
+#[test]
+fn an_extend_of_a_boxed_entry_of_a_repeat_loads() {
+    let doc = load(
+        r#"
+<repeatForSequence name="mp" length="2" valueName="i">
+  <point>(1, <number copy="$i" />)</point>
+</repeatForSequence>
+<point extend="$mp[2]" name="P" />
+"#,
+    )
+    .unwrap();
+    let found: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert!(
+        found.iter().any(|c| c == "cells-extend-type-mismatch"),
+        "{found:?}"
+    );
+}
