@@ -11472,7 +11472,7 @@ function isBesideContent(child, componentInfoObjects, components) {
  * be made from (`typeChangeRule`'s `unrelated`: a `<point>` or a `<circle>`
  * on a `<number>`). One the tag reads as what it stands in as (a `<line>`
  * on a `<number>`, a blank with its own warning) is read as on the tag
- * written alone. A reference whose type isn't known yet (a composite) is
+ * written alone. A composite, or a reference whose type isn't known yet, is
  * taken.
  */
 function isNotTakenByCopy(child, repl, componentInfoObjects, components) {
@@ -11488,7 +11488,13 @@ function isNotTakenByCopy(child, repl, componentInfoObjects, components) {
         componentType === undefined ||
         componentType.startsWith("_") ||
         !componentClass ||
-        !componentInfoObjects.allComponentClasses[componentType]
+        !componentInfoObjects.allComponentClasses[componentType] ||
+        // what a composite stands for is its content, and a `<setup>`
+        // (where a blank's component is kept) is taken anywhere
+        componentInfoObjects.isCompositeComponent({
+            componentType,
+            includeNonStandard: true,
+        })
     ) {
         return false;
     }

@@ -800,6 +800,27 @@ export function checkBooleanNumberMixAtLoad({
     }
 
     /**
+     * `child` as the author wrote it, as `asWritten`, for what stands in as
+     * a value (`standsInOf`): a composite written in place showing it
+     * (`<conditionalContent>`) is of the form `shown`, whose message names
+     * the tag it shows (#2707 item 5).
+     */
+    function asWrittenStandIn(child: SerializedComponent): {
+        source: string;
+        form: "reference" | "tag" | "shown";
+    } {
+        const written = asWritten(child);
+        return written.form === "tag" &&
+            child.componentType !== "_copy" &&
+            componentInfoObjects.isCompositeComponent({
+                componentType: child.componentType,
+                includeNonStandard: true,
+            })
+            ? { ...written, form: "shown" }
+            : written;
+    }
+
+    /**
      * `child` as the author wrote it, as `asWritten`, with the form `list`
      * for a reference to a list (`$bl`), whose message suggests an entry
      * (`$bl[1]`).
@@ -983,7 +1004,7 @@ export function checkBooleanNumberMixAtLoad({
     }: {
         reason: MixReason;
         source: string;
-        form: "reference" | "tag" | "list" | "literal" | "expression";
+        form: "reference" | "tag" | "list" | "literal" | "expression" | "shown";
         literal?: string;
         position: SerializedComponent["position"];
         sourceDoc: number | undefined;
@@ -1252,7 +1273,7 @@ export function checkBooleanNumberMixAtLoad({
                 // `<boolean extend="$ion"/>` does (#2677 item 4)
                 found.push({
                     reason: "standsInAs",
-                    ...asWritten(child!),
+                    ...asWrittenStandIn(child!),
                     written: fullyAsWritten(child!),
                     children: [child!],
                     standsIn: { ...standsIn, componentType: "boolean" },
@@ -1763,7 +1784,7 @@ export function checkBooleanNumberMixAtLoad({
                         }
                         warn({
                             reason: "standsInAs",
-                            ...asWritten(child),
+                            ...asWrittenStandIn(child),
                             position: child.position ?? fallback,
                             sourceDoc: child.sourceDoc ?? component.sourceDoc,
                             inAttribute,

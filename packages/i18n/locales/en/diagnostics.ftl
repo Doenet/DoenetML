@@ -1259,7 +1259,9 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   doesn't take that (`<number>$line</number>`, D69). $sourceType is its
 #   tag, $componentType the value tag's, $standsInAs the tags it is read as
 #   (with $standsInAsCount their number), and $property a property of it
-#   that gives what is meant (`slope`), or `none`.
+#   that gives what is meant (`slope`), or `none`. $form `shown` is for a
+#   composite written in the value tag ($source, such as
+#   `<conditionalContent>`) that shows such a component, a $sourceType.
 # - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
 #   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
 #   components that are not values a function takes, neither as themselves
@@ -1320,6 +1322,13 @@ boolean-number-mix = { $reason ->
            *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
         }
         [standsInAs] { $form ->
+            [shown] { $standsInAsCount ->
+                [one] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
+               *[other] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
+            } { $property ->
+                [none] To show it, write the `{ $source }` outside the `<{ $componentType }>`.
+               *[other] To use its { $property }, give the `{ $source }` a name and write that name followed by `.{ $property }`.
+            }
             [tag] { $standsInAsCount ->
                 [one] This `{ $source }` is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
                *[other] This `{ $source }` is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
