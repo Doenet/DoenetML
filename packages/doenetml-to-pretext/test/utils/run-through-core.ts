@@ -2,11 +2,54 @@
  * This file exports an object that can be used in tests. It spawns a headless browser and
  * and loads the doenet core worker into that browser.
  */
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { remote } from "webdriverio";
 import type { FlatDastRoot } from "@doenet/doenetml-worker";
 // @ts-ignore
 import _convertScript from "./dist/dast-to-flat-dast/index.js?raw";
 const convertScript: string = _convertScript;
+
+/**
+ * Serve the test page and the convert script to the browser over loopback.
+ *
+ * The convert script is ~37 MB. It used to be pushed into the page as the
+ * argument of a `browser.execute`, serialized through WebDriver, which took
+ * ~32 s of a browser startup on a 4-core machine — most of the 40 s the
+ * `beforeAll` of `pretext-export.test.ts` then had. Fetched by Chrome itself,
+ * it loads in a few seconds. Serving the page from a real HTTP origin also
+ * keeps what the old `browser.mock` was for: module workers from blob URLs need
+ * a non-null origin, and Chrome rejects them on about:blank.
+ *
+ * One server for the whole test process, started on first use; `unref` so it
+ * never keeps the process alive.
+ */
+let pageServer: Promise<string> | undefined;
+function servePage(): Promise<string> {
+    pageServer ??= new Promise((resolve, reject) => {
+        const server = http.createServer((req, res) => {
+            if (req.url === "/convert.js") {
+                res.writeHead(200, { "Content-Type": "text/javascript" });
+                res.end(convertScript);
+            } else {
+                res.writeHead(200, { "Content-Type": "text/html" });
+                res.end(
+                    '<!DOCTYPE html><html><head><script type="module" src="/convert.js"></script></head><body></body></html>',
+                );
+            }
+        });
+        server.on("error", (error) => {
+            pageServer = undefined;
+            reject(error);
+        });
+        server.listen(0, "127.0.0.1", () => {
+            server.unref();
+            const { port } = server.address() as AddressInfo;
+            resolve(`http://127.0.0.1:${port}/`);
+        });
+    });
+    return pageServer;
+}
 
 /**
  * How long the *page* is given to produce an answer. Resolving rather than
@@ -211,34 +254,28 @@ export class RunThroughCore {
                 }),
             );
             const b = browser;
-            await steps.run("open page", async () => {
-                // Mock a URL to serve a minimal HTML page so the browser has a
-                // real HTTP origin. Module workers from blob URLs require a
-                // non-null origin; Chrome rejects type:"module" workers created
-                // on about:blank (null origin).
-                const pageMock = await b.mock(
-                    "http://doenetml-test.localhost/",
-                );
-                pageMock.respond(
-                    "<!DOCTYPE html><html><head></head><body></body></html>",
-                    { headers: { "Content-Type": "text/html" } },
-                );
-                await b.url("http://doenetml-test.localhost/");
-            });
             await steps.run("subscribe to page logs", async () => {
                 // Set up logging of console.log messages from scripts the
                 // browser is executing
                 await b.sessionSubscribe({ events: ["log.entryAdded"] });
                 b.on("log.entryAdded", (entry) => this.onLog(entry));
             });
-            await steps.run("load convert script", () =>
-                b.execute((source) => {
-                    const scriptElement = document.createElement("script");
-                    scriptElement.type = "module";
-                    scriptElement.textContent = source;
-                    document.head.appendChild(scriptElement);
-                }, convertScript),
+            // The page loads the convert script itself (see `servePage`);
+            // a module script in <head> runs before the load event that
+            // `url()` waits for.
+            await steps.run("load page and convert script", async () =>
+                b.url(await servePage()),
             );
+            await steps.run("check convert script loaded", async () => {
+                const loaded = await b.execute(
+                    () => typeof (window as any).sharedConverter === "function",
+                );
+                if (!loaded) {
+                    throw new Error(
+                        "The page loaded, but the convert script did not define sharedConverter",
+                    );
+                }
+            });
             return b;
         })();
         // Settle quietly if this startup is walked away from below; the
@@ -275,8 +312,10 @@ export class RunThroughCore {
             );
         }
 
-        console.info(
-            `[run-through-core] browser ready in ${steps.elapsed()} ms (${steps.summary()}); ChromeDriver: ${chromedriverSource()}`,
+        // Straight to stderr: vitest does not print what a passing file sends
+        // to `console`, and this line is wanted most when a run passes slowly.
+        process.stderr.write(
+            `[run-through-core] browser ready in ${steps.elapsed()} ms (${steps.summary()}); ChromeDriver: ${chromedriverSource()}\n`,
         );
         this.browser = result;
         return result;
