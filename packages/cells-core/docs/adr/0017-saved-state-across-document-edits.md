@@ -361,7 +361,7 @@ chosen in the same dialog.
   to a newer one; the platform refuses it or restores it into the newer
   version first, if that edit is safe.
 - `ARCHITECTURE.md`'s "Checking a change" gains `tests/safe_edits.rs`.
-  `CONTEXT.md` gains *touched*, *view state*, *input*, *input signature*,
+  `GLOSSARY.md` gains *touched*, *view state*, *input*, *input signature*,
   *domain*, *derivation* and *safe for every student*, and its *element
   key* becomes the stable key.
 
@@ -494,7 +494,7 @@ session generator can start after 3.
    from), which step 3's *starting value* now fixes. Its oracle allows
    what step 2 allows: an untouched prop takes the new start, and a
    graph's own bounds the author's new ones.
-7. **Docs.** `ARCHITECTURE.md` and `CONTEXT.md` as Consequences says,
+7. **Docs.** `ARCHITECTURE.md` and `GLOSSARY.md` as Consequences says,
    `document/state.rs`'s header, and this ADR's status. The editor's
    dialog (step 7) and pinning an attempt to a release are the
    platform's, and not part of this migration.

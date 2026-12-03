@@ -33,6 +33,14 @@ pub struct CompareOpts {
     /// The allowed error applies in exponents too
     /// (`includeErrorInNumberExponents`).
     pub error_in_exponents: bool,
+    /// How each side of a pair is simplified first, as
+    /// [`simplify_level`](crate::program::simplify_level) reads
+    /// `simplifyOnCompare` (ADR 0095), where nothing before simplified
+    /// them: a comparison of two references in the engine
+    /// ([`Post::ComparePair`](crate::program::Post::ComparePair)).
+    pub simplify: crate::program::Simplify,
+    /// Each side of a pair expanded first (`expandOnCompare`), likewise.
+    pub expand: bool,
 }
 
 impl CompareOpts {

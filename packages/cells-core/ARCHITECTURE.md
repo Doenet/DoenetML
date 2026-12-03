@@ -1,6 +1,6 @@
 # Architecture
 
-This is the map of the cells core. `CONTEXT.md` defines the vocabulary and
+This is the map of the cells core. `GLOSSARY.md` defines the vocabulary and
 `docs/adr/` records why things are the way they are. Unless a path says
 otherwise, it is relative to `crates/cells-core/src/`.
 
@@ -455,6 +455,20 @@ rustdoc (`npm run doc`, the `_guide` module), each a file under
   both in its ADR: a pass that makes a tick cheaper is paid for at every
   load, and the load is where it shows. `docs/load-cost.md` has the load's
   history and where its time goes.
+- `npm run coverage` runs every test in a process of its own under
+  coverage instrumentation (it needs `rustup component add
+  llvm-tools-preview`, and takes about five minutes) and rewrites
+  `docs/rare-code.md`: which lines of the core few tests reach, by module,
+  file, function and the test group that reaches them. It is a map of
+  where machinery serves few purposes, not a gate; rerun it when the
+  question comes up. It rewrites `docs/capabilities.md` too: what the
+  engine's code is there for, from the capabilities listed by hand in
+  `scripts/capabilities.mjs` (each a name and the files or functions
+  that exist for it), which tests ask for each, and what each costs per
+  test that asks. Code that moves or a new mechanism means an edit to
+  that list; `npm run lint` fails on an entry that names nothing, and
+  the report's unexplained code is what the list does not cover yet. `npm run coverage:report` rewrites the report from
+  the last run's table (`results/coverage/matrix.json.gz`).
 - `npm run doc` builds the contributor docs as CI does, with private
   items and warnings denied, so a broken intra-doc link fails;
   `npm run doc:public` builds the API alone, what `cells-wasm`, the

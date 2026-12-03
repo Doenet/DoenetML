@@ -323,7 +323,7 @@ fold over its draw and its parameters: the seed and the scope".
   refusal, which add rather than change values, and by the draw
   (`SequencePick` with a draw leaf and the same stream gives the same
   pick; a test holds every golden pick equal before and after).
-- `CONTEXT.md`'s *Load-time choice* says what a choice may read; *Constant*
+- `GLOSSARY.md`'s *Load-time choice* says what a choice may read; *Constant*
   gains the pick's new row; a *Range* entry names the evaluator's value.
   `ARCHITECTURE.md`'s Check item lists the evaluator after define.
 
@@ -367,7 +367,7 @@ otherwise.
    from there by `expand_choice`. Test: the drawability refusals of
    `tests/choice.rs` unchanged through the new path; `numToSelect="$i"`
    refused with its message.
-7. **Docs.** ADR 0009's amendment, ADR 0028's row, `CONTEXT.md`,
+7. **Docs.** ADR 0009's amendment, ADR 0028's row, `GLOSSARY.md`,
    `ARCHITECTURE.md`, and `docs/seeded-selections-over-constants.md`
    marked as superseded by this ADR where they differ.
 

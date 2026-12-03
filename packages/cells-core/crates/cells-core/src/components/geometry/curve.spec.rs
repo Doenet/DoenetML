@@ -88,6 +88,14 @@ spec! {
         expect { "c.samplesX" = 0, "c.samples" = -1 }
     }
 
+    case "its spline's tension, as written" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)"/>
+                    <curve name="u" splineForm="uniform" splineTension="0.4" through="(1, 2) (3, 4)"/>
+                  </graph>"#;
+        expect { "c.splineTension" = 0.8, "u.splineTension" = 0.4 }
+    }
+
     case "control vectors written as vectors" {
         doenet r#"<graph>
                     <curve name="c" through="(1, 2) (3, 4)">
@@ -103,7 +111,7 @@ spec! {
         expect { "c.samplesX" = 1, "c.samples" = 2, "d.samplesX" = 1 }
     }
 
-    case "a control vector direction it does not know is refused" {
+    case "a control vector direction it does not know is an error" {
         doenet r#"<graph>
                     <curve name="c" through="(1, 2) (3, 4)">
                       <bezierControls>
@@ -111,6 +119,55 @@ spec! {
                       </bezierControls>
                     </curve>
                   </graph>"#;
+        diagnostics["cells-bad-attribute-value"]
+    }
+
+    case "its control directions, vectors and points, by its points (ADR 0091)" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6)">
+                      <bezierControls>
+                        <controlVectors>(3,1)</controlVectors>
+                        <controlVectors direction="both">(1,0) (0,1)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                    <curve name="d" through="(1, 2) (3, 4)"/>
+                  </graph>"#;
+        expect {
+            "c.vectorControlDirections" = [4, 1, 0],
+            // The last, none, from the spline through its one neighbor.
+            // Each side a list of points, x then y (ADR 0091).
+            "c.previousControls" = [3.0, 1.0, 1.0, 0.0, 32.0 / 15.0, -8.0 / 15.0],
+            "c.nextControls" = [-3.0, -1.0, 0.0, 1.0, -32.0 / 15.0, 8.0 / 15.0],
+            "c.previousControlPoints" = [4.0, 3.0, 4.0, 4.0, -43.0 / 15.0, 82.0 / 15.0],
+            "c.nextControlPoints" = [-2.0, 1.0, 3.0, 5.0, -107.0 / 15.0, 98.0 / 15.0],
+            "d.vectorControlDirections" = [0, 0],
+        }
+    }
+
+    case "a control vector or point by its side and point, or by the current core's indexing (ADR 0091)" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6)">
+                      <bezierControls>
+                        <controlVectors>(3,1)</controlVectors>
+                        <controlVectors direction="both">(1,0) (0,1)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                  </graph>
+                  <point name="a" extend="$c.nextControls[1]"/>
+                  <point name="b" extend="$c.controlVectors[2][2]"/>
+                  <number name="c1">$c.controlVectors[1][2][2]</number>
+                  <number name="c2">$c.controlVectors[2][1].x</number>
+                  <point name="d" extend="$c.controlPoints[1][1]"/>
+                  <number name="e">$c.previousControlPoints[2].y</number>"#;
+        expect {
+            "a.x" = -3, "a.y" = -1, "b.x" = 0, "b.y" = 1, "c1.value" = -1,
+            "c2.value" = 1, "d.x" = 4, "d.y" = 3, "e.value" = 4,
+        }
+    }
+
+    case "both control vectors at a point, or all of them, wait for a decision (ADR 0091)" {
+        doenet r#"<graph><curve name="c" through="(1, 2) (3, 4)"/></graph>
+                  <p>$c.controlVectors[1]</p>"#;
         diagnostics["cells-unsupported"]
     }
 }

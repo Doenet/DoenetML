@@ -57,6 +57,10 @@ pub struct ComponentDef {
     /// iteration of a repeat-like element, settled once names resolve
     /// (ADR 0075): a polyline whose count follows the repeat's.
     pub over_iterations: Option<ComponentType>,
+    /// The names a repeat-like type's iterations' items go by, as a
+    /// list's points do (ADR 0091): `$rp.vertices` is `$rp`,
+    /// `$rp.vertices[2]` and `$rp.vertex2` are `$rp[2]`.
+    pub items_named: Option<ItemsNamed>,
     /// What a child element of a tag is under an element of the type, in
     /// place of what the tag alone makes it (ADR 0055): a `<matrix>`'s
     /// `<row>` is a `<matrixRow>`.
@@ -265,6 +269,10 @@ pub enum AttrKind {
     /// component an action of the type acts on (ADR 0040). The compile
     /// records it on the element's plan and the build resolves it.
     Component,
+    /// Literal text, or one reference to a component, not a prop (a
+    /// `<ref>`'s `to="https://doenet.org"` or `to="$sec"`): the text, or
+    /// the reference.
+    Link,
     /// References to components, separated by spaces, whose `event`
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
@@ -455,6 +463,15 @@ pub enum Role {
     /// The input an answer makes of the `<choice>`s written in it, which
     /// it holds (ADR 0088).
     ImplicitChoiceInput,
+    /// A `<list>` of objects or content (D46 part 2): its items are its
+    /// element children, which a literal index reaches.
+    ItemList,
+    /// A container whose sequence is its children (a `<group>`, ADR 0041,
+    /// decision 1): a `<repeat for>` over it is over its items.
+    Group,
+    /// The values an answer records as responses beside its inputs (a
+    /// `<considerAsResponses>`, ADR 0098).
+    ConsiderAsResponses,
 }
 
 impl Role {
@@ -480,6 +497,9 @@ impl Role {
         Role::ImplicitTextInput,
         Role::ImplicitBooleanInput,
         Role::ImplicitChoiceInput,
+        Role::ItemList,
+        Role::Group,
+        Role::ConsiderAsResponses,
     ];
 }
 
@@ -650,12 +670,20 @@ pub enum Scored {
     /// Never looked into for scored items (`<setup>`).
     Skip,
     /// A scored item (an answer): its `credit`, no credit while NaN,
-    /// weighted by `weight`.
+    /// weighted by `weight`, and whether it was `just_submitted` (ADR
+    /// 0097).
     Item {
         /// The item's credit.
         credit: usize,
         /// The item's weight.
         weight: usize,
+        /// 1 while its responses are the ones it last submitted.
+        just_submitted: usize,
+        /// A literal 0/1: whether it is hand graded (ADR 0098), when its
+        /// progress is `responded`, not its credit.
+        hand_graded: usize,
+        /// 1 once it was answered: a hand-graded item's progress.
+        responded: usize,
     },
     /// Holds the credit of the scored items inside it (a section): a scored
     /// item itself, its credit weighted by `weight`, when the literal flag
@@ -679,6 +707,14 @@ pub(crate) enum Settle {
     /// first) names, which must be copyable, under what the second names
     /// (a `<collect componentType from>`).
     CollectsByAttr(&'static str, &'static str),
+    /// Its type, a typed list, from its literal `type` and the types of
+    /// its items (a `<list>`), settled once names resolve.
+    ListByEntry(
+        fn(
+            Option<&str>,
+            &[ComponentType],
+        ) -> crate::error::Result<crate::components::values::list::Settled>,
+    ),
 }
 
 /// What `extend="$x.prop"` makes of the value for an element of a type
@@ -796,6 +832,15 @@ pub struct Structural {
     pub when: &'static [&'static str],
     /// The type of a structural one.
     pub is: ComponentType,
+}
+
+/// The names of a repeat-like type's items ([`ComponentDef::items_named`]).
+#[derive(Debug, Clone, Copy)]
+pub struct ItemsNamed {
+    /// The names of them all: `vertices`.
+    pub names: &'static [&'static str],
+    /// The name of one, before its 1-based number: `vertex`.
+    pub one: &'static str,
 }
 
 /// The component a repeat-like type makes per iteration (ADR 0040,
@@ -947,6 +992,20 @@ pub struct ListProp {
     /// name and one cell per entry, after the entries, in this order: a
     /// `<shuffle>`'s `componentOrder`, a `<tally>`'s `categories`.
     pub sequences: &'static [&'static str],
+    /// The list's named sequences of points over the element's own ports
+    /// (ADR 0091, amended), each public by its name and two cells per
+    /// entry, x then y, after the one-cell sequences, in this order: a
+    /// curve's `previousControls`, its `nextControls`. `$c.nextControls[2]`
+    /// is a point, `$c.nextControls[2][1]` and `$c.nextControls[2].x` its
+    /// first coordinate. Each counts after the one-cell sequences in
+    /// [`PropAt::Sequence`].
+    pub point_sequences: &'static [&'static str],
+    /// Names for several named sequences read entry first, then sequence
+    /// (ADR 0091, amended): `controlVectors: [previousControls,
+    /// nextControls]` makes `$c.controlVectors[k][j]` the `j`-th's entry
+    /// `k`, the reference planner reading it as that sequence indexed by
+    /// `k` (`$c.controlVectors[2][1]` is `$c.previousControls[2]`).
+    pub groups: &'static [(&'static str, &'static [&'static str])],
     /// A capped list (ADR 0041, decision 2, a dynamic sequence): the table
     /// prop holding its live length. Its entries are as many as its cap,
     /// those past the live length the missing value; an entry's row hides
@@ -1059,7 +1118,8 @@ pub enum PropAt {
     /// The list as a whole (`throughPoints`).
     List,
     /// One of the list's named sequences as a whole, by its position
-    /// among them ([`ListProp::sequences`]).
+    /// among them: [`ListProp::sequences`], then
+    /// [`ListProp::point_sequences`].
     Sequence(usize),
 }
 
@@ -1161,6 +1221,14 @@ pub struct Flags {
     /// A division that is collapsible, and starts closed, unless it says
     /// otherwise (an aside, a proof).
     pub collapsible: bool,
+    /// A repeat-like type whose items are wired from its table alone, no
+    /// state of their own (ADR 0091): a copy that aliases its table, an
+    /// `extend` of it or a clone in a copied container, has the same
+    /// items, so it may be copied (a `<regularPolygon>`).
+    pub derived_items: bool,
+    /// A press whose write its target can't take says so, a warning as
+    /// the document runs (`doenet-w0223`, D85): an `<updateValue>`.
+    pub warns_when_dropped: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
@@ -1253,6 +1321,9 @@ pub enum Collection {
     /// The picks of a load-time select, each an option's template stamped
     /// once; a reference's `Item` into them (`$s[k]`).
     Picks,
+    /// The items of a list of components (D46 part 2): its children, by
+    /// an index only the run decides (`$l[$k]`).
+    Items,
     /// A matrix input's boxes (ADR 0045), by row: the item of each item of
     /// its iterations, each standing for the expression its type's default
     /// prop stands for.
@@ -1288,6 +1359,20 @@ pub enum AggOp {
     /// How many leading steps are complete: whose progress credit is 1,
     /// or that hold nothing scored (ADR 0062).
     Completed,
+    /// 1 while every item in an active case was just submitted: its
+    /// responses are the ones last submitted (ADR 0097); 1 with no item.
+    JustSubmitted,
+    /// The credit a section-wide check work reports (ADR 0097): the
+    /// items' weighted mean of their own such credit (else their credit),
+    /// each weighing the same when none weighs anything; the missing value
+    /// unless the port at `suppress` (whether it suppresses its answers'
+    /// buttons) is 1 and that mean answers what its credit does not (no
+    /// item weighs anything, or one is a container that aggregates).
+    CheckWorkCredit {
+        /// The position of the port holding whether it suppresses its
+        /// answers' buttons.
+        suppress: u8,
+    },
 }
 
 /// A prop wired from a collection: `op` over the ports of `over`.

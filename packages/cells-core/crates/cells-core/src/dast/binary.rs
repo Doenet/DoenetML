@@ -62,6 +62,8 @@ impl Dast {
             path_i_count: r.u32s(n_path),
             idx_c_start: r.u32s(n_index),
             idx_c_count: r.u32s(n_index),
+            // The binary format carries no parser error nodes.
+            parse_errors: Vec::new(),
         };
         // Bounds checks so accessors can index without panicking on bad input.
         let ns = StrId::from_index(dast.strings.len());

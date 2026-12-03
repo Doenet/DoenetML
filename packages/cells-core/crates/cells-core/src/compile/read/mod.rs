@@ -23,6 +23,7 @@ mod points;
 mod reader;
 mod rebase;
 mod refs;
+pub(in crate::compile) mod same_as;
 mod source;
 mod types;
 mod values;

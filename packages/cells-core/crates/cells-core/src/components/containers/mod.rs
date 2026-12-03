@@ -35,6 +35,7 @@ pub(crate) mod image;
 pub(crate) mod layout;
 pub(crate) mod markup;
 pub(crate) mod media;
+pub(crate) mod reference;
 pub mod section;
 pub(crate) mod video;
 
@@ -49,18 +50,78 @@ pub use section::SECTION_TAGS;
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
     use super::*;
+    use crate::compile::api::*;
+    use crate::document::ActionView;
+    use crate::error::Result;
+    use crate::tick::Request;
 
     component! {
         /// The root. `creditAchieved` and `percentCreditAchieved` are
-        /// aggregates over the scored items.
+        /// aggregates over the scored items. With `sectionWideCheckWork`
+        /// it submits every answer at once (ADR 0097).
         tags: ["document"],
         flags: [style_scope],
         roles: [Root],
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
             percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            sectionWideCheckWork: by_planner { boolean },
+            numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+            maxNumAttempts: by_planner,
+            numAttemptsLeft: by_planner { read_by_action, rendered },
+            suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+            createSubmitAllButton: by_planner { rendered, boolean },
+            justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+        creditAchievedForCheckWork: by_planner { rendered },
         }
-        planner: Props,
+        presentation {
+            showCorrectness,
+            colorCorrectness,
+            colorAnswersSeparately,
+            submitLabel,
+            submitLabelNoCorrectness,
+        }
+        attributes {
+            sectionWideCheckWork: OptFlag,
+            maxNumAttempts: Value,
+        }
+        actions { submitAllAnswers: submit_all }
+        planner: Plan(plan),
+    }
+
+    /// `submitAllAnswers`: each answer not just submitted submits, and the
+    /// submission counts (ADR 0097).
+    fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+        super::check_work::submit_all(view, Props::AT.numAttemptsLeft, Props::AT.numSubmissions)
+    }
+
+    /// Its section-wide check work; it holds no other wiring.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let attrs = Attrs::of(ctx.record());
+        let at = Props::PORTS;
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let check = super::check_work::plan(
+            ctx,
+            &mut wiring,
+            super::check_work::Ports {
+                section_wide: at.sectionWideCheckWork,
+                num_submissions: at.numSubmissions,
+                max_num_attempts: at.maxNumAttempts,
+                suppress: at.suppressAnswerSubmitButtons,
+            },
+            attrs.sectionWideCheckWork,
+            attrs.maxNumAttempts,
+        );
+        wiring.set_planned(Planned {
+            sectionWideCheckWork: check.section_wide,
+            numSubmissions: check.num_submissions,
+            maxNumAttempts: check.max_num_attempts,
+            numAttemptsLeft: check.num_attempts_left,
+            suppressAnswerSubmitButtons: check.suppress,
+            createSubmitAllButton: check.create_button,
+            creditAchievedForCheckWork: check.credit_for_check_work,
+        });
+        Ok(wiring)
     }
 
     /// The position of `creditAchieved`: the weighted credit of the document's scored items.
@@ -70,15 +131,6 @@ pub mod document {
 }
 
 containers! {
-    /// `<p>`: a rendered container; `hide` is its only prop, planned as a
-    /// display setting is (ADR 0071).
-    p: ["p"] {
-        list_item: Baseline,
-        props {
-            hide: display,
-        }
-    };
-
     /// `<shortDescription>`: the accessible description of its parent (a
     /// graph, an input); text, not rendered in place.
     short_description: ["shortDescription"] {
@@ -117,6 +169,7 @@ containers! {
     /// `<group>`: a rendered container with no props of its own. The
     /// prototype renders `<label>` (`label.rs`) the same way.
     group: ["group"] {
+        roles: [Group],
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.
         rewrite { rendered: ConditionalContent }
@@ -160,23 +213,6 @@ containers! {
         list_item: Title,
     };
 
-    /// `<ref to="...">`: a link around its content. The renderer reads
-    /// `to`.
-    reference: ["ref"] {
-        presentation { to }
-    };
-
-    /// `<ul>`.
-    list: ["ul"] {
-        // The marker the renderer draws (`<ol>` shares the definition).
-        presentation { marker }
-    };
-
-    /// `<li>`.
-    list_item: ["li"] {
-        list_item: Item,
-    };
-
     /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
     /// shows the referent's value.
     inline_math: ["m"] {
@@ -201,6 +237,7 @@ containers! {
 }
 
 pub(crate) mod aside;
+pub(crate) mod check_work;
 
 containers! {
     /// `<sideBySide>`: its children in columns, `widths` wide, between

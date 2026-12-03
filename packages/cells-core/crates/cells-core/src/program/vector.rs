@@ -50,8 +50,18 @@
 //! |                          |                                       | the midpoint                                                         |                   |
 //! | `Turn`                   | (P1, V, a) → V + the unit ray toward  | none: an angle's third point follows its measure                     | none              |
 //! |                          | P1 turned by a                        |                                                                      |                   |
-//! | `RegularPolygon{n, by}`  | (P, Q) → the n vertices about a       | one vertex: turn and scale about the center; several: the center     | P, Q              |
-//! |                          | center, by [`RegularBy`]              | moves to their mean, the first sets the turn and size                |                   |
+//! | `RegularFrame{by}`       | (P, Q, n) → a regular polygon's       | the center alone translates; the first vertex (with the center, or   | P, Q, never n     |
+//! |                          | center C and first vertex V, by       | about it) turns and scales it; P and Q as [`RegularBy`] says         |                   |
+//! |                          | [`RegularBy`]                         |                                                                      |                   |
+//! | `RegularVertex`          | (C, V, n, k) → vertex k: V turned     | the first vertex the requested one turns back to, about C            | V                 |
+//! |                          | 2πk/n about C                         |                                                                      |                   |
+//! | `RegularSizes`           | (r, n) → the inradius, side length,   | each size asked writes the circumradius it scales                    | r                 |
+//! |                          | perimeter and area of circumradius r  |                                                                      |                   |
+//! | `RegularRadius{from}`    | (s, n) → the circumradius whose size  | the size of the circumradius asked                                   | s                 |
+//! |                          | `from` is s                           |                                                                      |                   |
+//! | `BezierControl{..}`      | (τ, the point and its neighbors, the  | as its direction says: the symmetric vector (one side negated), the  | S, A, N, B        |
+//! |                          | direction, S, A, N, B) → its control  | previous side's A, the next side's N or B; none from the spline      |                   |
+//! |                          | vectors, by its direction             |                                                                      |                   |
 //! | `Scan{op, n}`            | n inputs → running sums, products,    | none: an operator component's result is not set by a request         | none              |
 //! |                          | minima, maxima, or differences        |                                                                      |                   |
 //! | `Sort{n}`                | n inputs → them in order              | none                                                                 | none              |
@@ -168,7 +178,7 @@ pub enum Reflex {
     Always,
 }
 
-/// How a [`VecOp::RegularPolygon`] finds its center `C` and first vertex
+/// How a [`VecOp::RegularFrame`] finds its center `C` and first vertex
 /// `V` from its two input points `P`, `Q`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RegularBy {
@@ -353,14 +363,46 @@ pub enum VecOp {
     /// radians, NaN when an input is not finite: an angle's third point
     /// from its first point, its vertex and its measure. No inverse.
     Turn,
-    /// Inputs (px, py, qx, qy); outputs the `n` vertices of a regular
-    /// polygon, counterclockwise from its first vertex `V` about its
-    /// center `C`, which follow from the inputs as `by` says.
-    RegularPolygon {
-        /// How many vertices.
-        n: u8,
+    /// Inputs (px, py, qx, qy, n); outputs a regular polygon of `n`
+    /// vertices' center `C` and first vertex `V` (cx, cy, vx, vy), which
+    /// follow from the inputs as `by` says (ADR 0091: its count is a
+    /// cell, so a vertex is an iteration's own [`VecOp::RegularVertex`]).
+    RegularFrame {
         /// How the center and first vertex follow from the inputs.
         by: RegularBy,
+    },
+    /// Inputs (cx, cy, vx, vy, n, k); outputs vertex `k` (from 0) of the
+    /// regular polygon of `n` vertices about `C` whose first is `V`: `V`
+    /// turned `2πk/n` counterclockwise about `C`.
+    RegularVertex,
+    /// Inputs (r, n); outputs the inradius, side length, perimeter and
+    /// area of the regular polygon of `n` vertices and circumradius `r`.
+    RegularSizes,
+    /// Inputs (s, n); outputs the circumradius of the regular polygon of
+    /// `n` vertices whose size `from` (an output of
+    /// [`VecOp::RegularSizes`], by position) is `s`.
+    RegularRadius {
+        /// Which size `s` is: 0 the inradius, 1 the side length, 2 the
+        /// perimeter, 3 the area.
+        from: u8,
+    },
+    /// Inputs (τ, px−, py−, px, py, px+, py+, dir, Sx, Sy, Ax, Ay, Nx, Ny,
+    /// Bx, By); outputs a Bézier spline's point's control vectors toward
+    /// the previous point and toward the next (ADR 0091), as its direction
+    /// `dir` ([`bezier_controls`](crate::program::bezier_controls)) says,
+    /// the current core's `controlVectors`: from the spline through its
+    /// neighbors (`none`), the symmetric `S` and its opposite
+    /// (`symmetric`), `A` and the spline's on the next side (`previous`),
+    /// the spline's on the previous side and `N` (`next`), or `A` and `B`
+    /// (`both`). The first point has no previous neighbor, the last no
+    /// next (their inputs are not read).
+    BezierControl {
+        /// The point is the spline's first.
+        first: bool,
+        /// The point is the spline's last.
+        last: bool,
+        /// Its tangents are uniform, not centripetal (`splineForm`).
+        uniform: bool,
     },
     /// `n` inputs to a list of values over their prefixes ([`Scan`]): an
     /// operator component's running sum, product, minimum or maximum (`n`
@@ -1919,7 +1961,10 @@ impl VecOp {
             VecOp::Reduce { n, .. } => n as usize,
             VecOp::Wrap => 3,
             VecOp::Pair { dim, .. } => 2 * dim as usize,
-            VecOp::RegularPolygon { .. } => 4,
+            VecOp::RegularFrame { .. } => 5,
+            VecOp::RegularVertex => 6,
+            VecOp::RegularSizes | VecOp::RegularRadius { .. } => 2,
+            VecOp::BezierControl { .. } => 16,
             VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
             VecOp::Turn => 5,
@@ -1977,7 +2022,10 @@ impl VecOp {
             VecOp::Clamp | VecOp::Wrap => 1,
             VecOp::Centroid { n } => first(2 * n as usize),
             VecOp::Pair { dim, .. } => first(2 * dim as usize),
-            VecOp::RegularPolygon { .. } => first(4),
+            VecOp::RegularFrame { .. } => first(4),
+            VecOp::RegularVertex => 0b1100,
+            VecOp::RegularSizes | VecOp::RegularRadius { .. } => 1,
+            VecOp::BezierControl { .. } => 0xff00,
             VecOp::Extent | VecOp::Span => first(2),
             VecOp::AngleAt { .. }
             | VecOp::Turn
@@ -2078,7 +2126,9 @@ impl VecOp {
             | VecOp::AngleAt { .. } => 1,
             VecOp::WeightedMean { .. } | VecOp::Centroid { .. } | VecOp::Turn => 2,
             VecOp::Pair { dim, .. } => 2 * dim as usize,
-            VecOp::RegularPolygon { n, .. } => 2 * n as usize,
+            VecOp::RegularFrame { .. } | VecOp::RegularSizes | VecOp::BezierControl { .. } => 4,
+            VecOp::RegularVertex => 2,
+            VecOp::RegularRadius { .. } => 1,
             VecOp::Scan {
                 op: Scan::Differences,
                 n,
@@ -2297,9 +2347,30 @@ impl VecOp {
                 out[0] = if finite { vx + theta.cos() } else { f64::NAN };
                 out[1] = if finite { vy + theta.sin() } else { f64::NAN };
             }
-            VecOp::RegularPolygon { n, by } => {
-                let ([cx, cy], [vx, vy]) = regular_center_vertex(n as usize, by, inp);
-                regular_vertices(n as usize, [cx, cy], [vx - cx, vy - cy], out);
+            VecOp::RegularFrame { by } => {
+                let ([cx, cy], [vx, vy]) = regular_center_vertex(inp[4], by, inp);
+                out[..4].copy_from_slice(&[cx, cy, vx, vy]);
+            }
+            VecOp::RegularVertex => {
+                let [x, y] = regular_vertex(inp);
+                out[0] = x;
+                out[1] = y;
+            }
+            VecOp::RegularSizes => {
+                for (k, o) in out.iter_mut().enumerate() {
+                    *o = regular_size(k as u8, inp[0], inp[1]);
+                }
+            }
+            VecOp::RegularRadius { from } => {
+                out[0] = regular_radius(from, inp[0], inp[1]);
+            }
+            VecOp::BezierControl {
+                first,
+                last,
+                uniform,
+            } => {
+                let [c0, c1] = bezier_control(first, last, uniform, inp);
+                out[..4].copy_from_slice(&[c0[0], c0[1], c1[0], c1[1]]);
             }
             VecOp::Scan { op, n } => scan(op, &inp[..n as usize], out),
             VecOp::Sort { n, decreasing } => {
@@ -2760,46 +2831,105 @@ impl VecOp {
                 true
             }
             VecOp::AngleAt { .. } | VecOp::Turn => false,
-            VecOp::RegularPolygon { n, by } => {
-                let n = n as usize;
-                let Some(first) = (0..2 * n).find(|&k| desired[k].is_some()) else {
+            VecOp::RegularFrame { by } => {
+                let n = inp[4];
+                let ([cx, cy], [vx, vy]) = regular_center_vertex(n, by, inp);
+                let center_asked = desired[0].is_some() || desired[1].is_some();
+                let vertex_asked = desired[2].is_some() || desired[3].is_some();
+                // The center alone translates it; the first vertex turns
+                // and scales it about the center asked, else its own.
+                let center = [want(0), want(1)];
+                let v = if vertex_asked {
+                    [want(2), want(3)]
+                } else if center_asked {
+                    [vx + center[0] - cx, vy + center[1] - cy]
+                } else {
                     return false;
                 };
-                let k = first / 2;
-                let one = (0..2 * n).all(|i| desired[i].is_none() || i / 2 == k);
-                // One vertex turns and scales the polygon about its center;
-                // several move the center to their mean, as the current
-                // core does, and the first sets the turn and size.
-                let (center, _) = regular_center_vertex(n, by, inp);
-                let center = if one {
-                    center
-                } else {
-                    let (sx, sy) = (0..n).fold((0.0, 0.0), |(sx, sy), i| {
-                        (sx + want(2 * i), sy + want(2 * i + 1))
-                    });
-                    [sx / n as f64, sy / n as f64]
-                };
-                let (dx, dy) = (want(2 * k) - center[0], want(2 * k + 1) - center[1]);
-                let (s, c) = (-(k as f64) * TAU / n as f64).sin_cos();
-                let u = [dx * c - dy * s, dx * s + dy * c];
-                let v = [center[0] + u[0], center[1] + u[1]];
+                let u = [v[0] - center[0], v[1] - center[1]];
                 let next = match by {
                     RegularBy::CenterVertex => [center[0], center[1], v[0], v[1]],
                     RegularBy::CenterOffset => [center[0], center[1], u[0], u[1]],
                     RegularBy::VertexOffset => [v[0], v[1], -u[0], -u[1]],
                     RegularBy::Adjacent => {
-                        let (s, c) = (TAU / n as f64).sin_cos();
-                        let next = [
+                        let (s, c) = (TAU / n).sin_cos();
+                        [
+                            v[0],
+                            v[1],
                             center[0] + u[0] * c - u[1] * s,
                             center[1] + u[0] * s + u[1] * c,
-                        ];
-                        [v[0], v[1], next[0], next[1]]
+                        ]
                     }
                 };
                 // Two given points (the center and a vertex, two
                 // vertices) move as one group, as `Pair`'s do.
                 let together = matches!(by, RegularBy::CenterVertex | RegularBy::Adjacent);
                 write_points(inputs, inp, &next, together, out)
+            }
+            // The first vertex that the one asked is, turned back about
+            // the center: the polygon turns and scales about it.
+            VecOp::RegularVertex => {
+                let (n, k) = (inp[4], inp[5]);
+                let (dx, dy) = (want(0) - inp[0], want(1) - inp[1]);
+                let (s, c) = (-k * TAU / n).sin_cos();
+                let v = [inp[0] + dx * c - dy * s, inp[1] + dx * s + dy * c];
+                if v.iter().any(|x| !x.is_finite()) {
+                    return false;
+                }
+                out.group(vec![PointRequest {
+                    cells: [inputs[2], inputs[3]],
+                    values: v,
+                }]);
+                true
+            }
+            VecOp::RegularSizes => {
+                let Some(k) = (0..4).find(|&k| desired[k].is_some()) else {
+                    return false;
+                };
+                let r = regular_radius(k as u8, want(k), inp[1]);
+                if !r.is_finite() {
+                    return false;
+                }
+                out.write(inputs[0], r);
+                true
+            }
+            // A side's vector writes what gives it, as its direction says;
+            // a side the spline gives is not written.
+            VecOp::BezierControl { .. } => {
+                use super::bezier_controls::{BOTH, NEXT, PREVIOUS, SYMMETRIC};
+                let side = |k: usize| desired[k].is_some() || desired[k + 1].is_some();
+                let mut write = |at: usize, v: [f64; 2]| {
+                    out.group(vec![PointRequest {
+                        cells: [inputs[at], inputs[at + 1]],
+                        values: v,
+                    }]);
+                };
+                let (prev, next) = ([want(0), want(1)], [want(2), want(3)]);
+                let (s, a, n, b) = (8, 10, 12, 14);
+                match inp[7] {
+                    SYMMETRIC if side(0) => write(s, prev),
+                    SYMMETRIC if side(2) => write(s, [-next[0], -next[1]]),
+                    PREVIOUS if side(0) => write(a, prev),
+                    NEXT if side(2) => write(n, next),
+                    BOTH if side(0) || side(2) => {
+                        if side(0) {
+                            write(a, prev);
+                        }
+                        if side(2) {
+                            write(b, next);
+                        }
+                    }
+                    _ => return false,
+                }
+                true
+            }
+            VecOp::RegularRadius { from } => {
+                let s = regular_size(from, want(0), inp[1]);
+                if !s.is_finite() {
+                    return false;
+                }
+                out.write(inputs[0], s);
+                true
             }
         }
     }
@@ -2869,21 +2999,25 @@ fn angle_at(inp: &[f64], reflex: Reflex) -> f64 {
     }
 }
 
-/// A regular polygon's center and first vertex from its inputs.
-fn regular_center_vertex(n: usize, by: RegularBy, inp: &[f64]) -> ([f64; 2], [f64; 2]) {
+/// A regular polygon's center and first vertex from its inputs, of `n`
+/// vertices.
+fn regular_center_vertex(n: f64, by: RegularBy, inp: &[f64]) -> ([f64; 2], [f64; 2]) {
     let (p, q) = ([inp[0], inp[1]], [inp[2], inp[3]]);
     match by {
         RegularBy::CenterVertex => (p, q),
         RegularBy::CenterOffset => (p, [p[0] + q[0], p[1] + q[1]]),
         RegularBy::VertexOffset => ([p[0] + q[0], p[1] + q[1]], p),
-        // The center is an inradius from the side's midpoint, to its left.
+        // The center is an inradius from the side's midpoint, to its left,
+        // computed as the current core does, to the last bit.
         RegularBy::Adjacent => {
             let (sx, sy) = (q[0] - p[0], q[1] - p[1]);
-            let inradius = 0.5 / (PI / n as f64).tan();
+            let side = (sx.powi(2) + sy.powi(2)).sqrt();
+            let inradius = side / (2.0 * (PI / n).tan());
+            let (ux, uy) = (-sy / side, sx / side);
             (
                 [
-                    (p[0] + q[0]) / 2.0 - sy * inradius,
-                    (p[1] + q[1]) / 2.0 + sx * inradius,
+                    (p[0] + q[0]) / 2.0 + ux * inradius,
+                    (p[1] + q[1]) / 2.0 + uy * inradius,
                 ],
                 p,
             )
@@ -2891,13 +3025,58 @@ fn regular_center_vertex(n: usize, by: RegularBy, inp: &[f64]) -> ([f64; 2], [f6
     }
 }
 
-/// The `n` vertices about `center`, the first at `center + u`, turning
-/// counterclockwise, into `out`.
-fn regular_vertices(n: usize, center: [f64; 2], u: [f64; 2], out: &mut [f64]) {
-    for k in 0..n {
-        let (s, c) = (k as f64 * TAU / n as f64).sin_cos();
-        out[2 * k] = center[0] + u[0] * c - u[1] * s;
-        out[2 * k + 1] = center[1] + u[0] * s + u[1] * c;
+/// Vertex `k` (from 0) of a regular polygon of `n` vertices about `C`
+/// whose first is `V`, from inputs (cx, cy, vx, vy, n, k).
+fn regular_vertex(inp: &[f64]) -> [f64; 2] {
+    let ([cx, cy], [vx, vy], n, k) = ([inp[0], inp[1]], [inp[2], inp[3]], inp[4], inp[5]);
+    let (s, c) = (k * TAU / n).sin_cos();
+    let (ux, uy) = (vx - cx, vy - cy);
+    [cx + ux * c - uy * s, cy + ux * s + uy * c]
+}
+
+/// A regular polygon's size `k` (0 the inradius, 1 the side length, 2 the
+/// perimeter, 3 the area) per its circumradius `r`, of `n` vertices.
+fn regular_size(k: u8, r: f64, n: f64) -> f64 {
+    match k {
+        0 => r * (PI / n).cos(),
+        1 => r * 2.0 * (PI / n).sin(),
+        2 => r * 2.0 * n * (PI / n).sin(),
+        _ => r * r * n / 2.0 * (TAU / n).sin(),
+    }
+}
+
+/// The circumradius whose size `k` ([`regular_size`]) is `s`; NaN for an
+/// area below 0.
+fn regular_radius(k: u8, s: f64, n: f64) -> f64 {
+    match k {
+        0..=2 => s / regular_size(k, 1.0, n),
+        _ => (s / regular_size(k, 1.0, n)).sqrt(),
+    }
+}
+
+/// A Bézier spline's point's control vectors toward the previous point
+/// and toward the next ([`VecOp::BezierControl`]'s inputs `inp`).
+fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64; 2]; 2] {
+    use super::bezier_controls::{BOTH, NEXT, NONE, PREVIOUS, SYMMETRIC};
+    let tension = inp[0];
+    let p = [inp[3], inp[4]];
+    let prev = (!first).then(|| [inp[1], inp[2]]);
+    let next = (!last).then(|| [inp[5], inp[6]]);
+    let at = |k: usize| [inp[k], inp[k + 1]];
+    let neg = |v: [f64; 2]| [-v[0], -v[1]];
+    // One side alone, from the neighbor on either side, as the current
+    // core's `calculateControlVectorFromSpline`.
+    let one_sided = || super::spline_vector(tension, uniform, prev.or(next), p, None);
+    match inp[7] {
+        NONE => {
+            let v = super::spline_vector(tension, uniform, prev, p, next);
+            [v, neg(v)]
+        }
+        SYMMETRIC => [at(8), neg(at(8))],
+        PREVIOUS => [at(10), one_sided()],
+        NEXT => [one_sided(), at(12)],
+        BOTH => [at(10), at(14)],
+        _ => [[f64::NAN; 2]; 2],
     }
 }
 
@@ -3163,8 +3342,12 @@ fn parabola_through_two(a: f64, [x1, y1]: [f64; 2], [x2, y2]: [f64; 2]) -> [f64;
     }
 }
 
-/// The vertex of `y = a x² + b x + c`; not finite when `a` is 0.
+/// The vertex of `y = a x² + b x + c`; NaN when `a` is 0 (a line has
+/// none), as the current core's blank.
 fn parabola_vertex(a: f64, b: f64, c: f64) -> [f64; 2] {
+    if a == 0.0 {
+        return [f64::NAN; 2];
+    }
     let x = -b / (2.0 * a);
     [x, c - b * b / (4.0 * a)]
 }
@@ -3726,21 +3909,31 @@ mod writes {
             VecOp::SegmentPolar,
             VecOp::SegmentMirror,
             VecOp::SegmentMeasures,
-            VecOp::RegularPolygon {
-                n: 3,
+            VecOp::RegularFrame {
                 by: RegularBy::CenterVertex,
             },
-            VecOp::RegularPolygon {
-                n: 4,
+            VecOp::RegularFrame {
                 by: RegularBy::CenterOffset,
             },
-            VecOp::RegularPolygon {
-                n: 5,
+            VecOp::RegularFrame {
                 by: RegularBy::VertexOffset,
             },
-            VecOp::RegularPolygon {
-                n: 6,
+            VecOp::RegularFrame {
                 by: RegularBy::Adjacent,
+            },
+            VecOp::RegularVertex,
+            VecOp::RegularSizes,
+            VecOp::RegularRadius { from: 0 },
+            VecOp::RegularRadius { from: 3 },
+            VecOp::BezierControl {
+                first: false,
+                last: false,
+                uniform: false,
+            },
+            VecOp::BezierControl {
+                first: true,
+                last: false,
+                uniform: true,
             },
             VecOp::Scan {
                 op: Scan::Sum,
@@ -3968,7 +4161,12 @@ mod writes {
             VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),
             VecOp::Pair { .. } => vec![vec![0], vec![1]],
             VecOp::Centroid { .. } => points(1).collect(),
-            VecOp::RegularPolygon { n, .. } => points(n as usize).collect(),
+            VecOp::RegularFrame { .. } => points(2).collect(),
+            VecOp::RegularVertex => points(1).collect(),
+            VecOp::BezierControl { .. } => points(2).collect(),
+            VecOp::RegularSizes | VecOp::RegularRadius { .. } => {
+                (0..op.n_out()).map(|k| vec![k]).collect()
+            }
             VecOp::First { .. }
             | VecOp::Choose { .. }
             | VecOp::WeightedMean { .. }

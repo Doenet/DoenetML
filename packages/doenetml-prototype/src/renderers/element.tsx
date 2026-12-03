@@ -55,8 +55,26 @@ export const Element = React.memo(
         // XXX: Is this behavior still correct? Do we need to fix the types?
         // @ts-ignore
         if (value.type === "error") {
+            // A box the cells core made for a parser error keeps its
+            // children, which it shows after its message (its ADR 0096).
             // @ts-ignore
-            return <DastErrorComponent errorNode={value} />;
+            const kept: FlatDastElementContent[] | undefined = value.children;
+            return (
+                // @ts-ignore
+                <DastErrorComponent errorNode={value}>
+                    {kept && kept.length > 0
+                        ? flatDastChildrenToReactChildren(
+                              kept,
+                              constraint,
+                              extendAncestorChain(
+                                  ancestors ?? "",
+                                  id,
+                                  annotation,
+                              ),
+                          )
+                        : null}
+                </DastErrorComponent>
+            );
         }
 
         if (ancestors == null) {

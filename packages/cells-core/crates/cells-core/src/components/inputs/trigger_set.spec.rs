@@ -9,10 +9,11 @@ spec! {
         doenet r#"<number name="n">1</number><number name="np">$n + 1</number>
                   <boolean name="b"/><not name="nb">$b</not>
                   <triggerSet name="ts"><label>both</label>
-                    <updateValue target="$n" newValue="$np"/>
+                    <updateValue name="u" target="$n" newValue="$np"/>
                     <updateValue target="$b" newValue="$nb"/>
                   </triggerSet>"#;
-        expect { "ts.hide" = 0 }
+        // What is inside is hidden: the set presses it.
+        expect { "ts.hide" = 0, "u.hide" = 1 }
         act("ts", "trigger")
         expect { "n.value" = 2, "b.value" = 1 }
         act("ts", "triggerActions")

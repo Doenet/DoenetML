@@ -5,7 +5,7 @@
 pub(crate) use super::ir::RefId;
 pub(crate) use super::ir::expr::{ExprId, Token, tuple_entries};
 pub(crate) use super::ir::record::{
-    ChildValue, ListPiece, Member, PieceFrag, PointAttr, Record, ValueChildren,
+    ChildValue, LinkAttr, ListPiece, Member, PieceFrag, PointAttr, Record, ValueChildren,
 };
 pub(crate) use super::ir::{
     Absent, Arg, Attr, DefaultPoint, DrawOn, ElemWiring, Flow, GivenId, GivenPoint, Leaf, MathText,

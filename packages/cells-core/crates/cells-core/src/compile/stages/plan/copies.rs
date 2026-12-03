@@ -388,6 +388,7 @@ impl<'a> Planning<'a> {
         let ty = self.rd.own_row(t, e).planned_as;
         let wants_math =
             self.parsed.math(t, e).is_some() && !self.writes_content(self.rd.own_row(t, e).node);
+        let copy = self.rd.own_row(t, e).copy;
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
@@ -416,12 +417,15 @@ impl<'a> Planning<'a> {
             }
             let row = self.rd.referent_row(rt, re);
             // The next link: what this one extends, when it is an element
-            // of the same type.
+            // of the same type. A container extend shares what it does not
+            // write with its referent, so an extend need not look past it;
+            // a copy shares nothing, and takes what the whole chain writes
+            // (ADR 0056).
             let next = row
                 .extend
                 .filter(|&np| {
                     row.cloned
-                        || (!row.component_type.container()
+                        || ((!row.component_type.container() || copy.unlinked())
                             && self.ar.refs[np.index()].prop.is_none())
                 })
                 .and_then(|np| self.extend_referent(rt, np))

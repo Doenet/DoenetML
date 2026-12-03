@@ -45,11 +45,15 @@ macro_rules! over_value {
                 alternate_names {
                     numValues: numComponents,
                     numPoints: numComponents,
+                    numItems: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
                 attributes {
                     extend: Ref,
+                    // At most this many items: more are not shown, and a
+                    // write of more snaps back (D85 item 8).
+                    maxNumber: Literal(f64::INFINITY),
                 }
                 children: List,
                 planner: Plan(plan),
@@ -59,8 +63,10 @@ macro_rules! over_value {
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
                 let at = Props::PORTS;
-                let (expr, count) = plan_over(ctx, attrs.extend, &attrs.children, at.expr)?;
                 let mut wiring = ElemWiring::of(ctx.component_type());
+                let max = attrs.maxNumber?;
+                let (expr, count) =
+                    plan_over(ctx, &mut wiring, attrs.extend, &attrs.children, at.expr, max)?;
                 wiring.set_planned(Planned {
                     expr,
                     numComponents: count,
@@ -98,13 +104,56 @@ over_value! {
 /// (`SymKind::ListCount`). `value` is the port the value goes in.
 fn plan_over(
     ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
     extend: Option<RefId>,
     children: &[ListPiece],
     value: Port,
+    max: f64,
 ) -> Result<(Wire, Wire)> {
+    // The value read through `maxNumber` (D85 item 8): at most that many
+    // items shown, and a write of more dropped.
+    let max = if max.is_finite() && max >= 0.0 {
+        max.min(f64::from(u32::MAX - 1)) as u32
+    } else {
+        u32::MAX
+    };
+    let mut capped = |source: Source| -> Wire {
+        if max == u32::MAX {
+            return source.into();
+        }
+        let base = wiring.hidden(source);
+        Wire::computed(OpSpec::Sym(SymKind::ListAtMost { max }), vec![base])
+    };
     let p = match (extend, children) {
         (Some(p), []) => p,
         (None, [ListPiece::Reference(p)]) => *p,
+        // A list of its own pieces, written as a whole (D85 item 2): the
+        // list of them, an essential math cell a write changes, any count.
+        (None, pieces) if pieces.iter().all(|x| matches!(x, ListPiece::Text(_))) => {
+            let text: Vec<&str> = pieces
+                .iter()
+                .map(|x| match x {
+                    ListPiece::Text(t) => t.as_str(),
+                    _ => unreachable!("checked above"),
+                })
+                .collect();
+            let tree = if text.is_empty() {
+                None
+            } else {
+                Some(
+                    crate::sym::Engine::new()
+                        .parse_given(&text.join(", "))
+                        .map_err(|reason| Error::BadMath {
+                            text: text.join(", "),
+                            reason,
+                        })?,
+                )
+            };
+            return Ok((
+                capped(Source::Leaf(Leaf::GivenMath(tree))),
+                Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+            ));
+        }
         _ => {
             return Err(Error::Internal(
                 "a list over a math value reads one reference".into(),
@@ -115,9 +164,19 @@ fn plan_over(
         .entry_math(&ListEntry::Ref(p))
         .expect("a reference is math");
     Ok((
-        Source::sym_expr(id, Post::None).into(),
+        capped(Source::sym_expr(id, Post::None)),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
     ))
+}
+
+/// Whether `ty` is a list over a math value, whose count follows it: one
+/// written as a whole reads its value as a list (D85).
+pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as C;
+    matches!(
+        ty,
+        C::OverValueMathList | C::OverValueNumberList | C::OverValuePointList
+    )
 }
 
 /// Entry `k` of the owner's value, read as a list's.

@@ -37,6 +37,40 @@ spec! {
         expect { "n.value" = 4 }
     }
 
+    case "an expression is set on a math's expression, simplified as asked" {
+        doenet r#"<math name="x">x</math><math name="y">y</math>
+                  <updateValue name="t" target="$x" newValue="3$x" simplify><label>t</label></updateValue>
+                  <updateValue name="u" target="$y" newValue="$y + $y"><label>u</label></updateValue>"#;
+        act("t", "trigger")
+        expect { "x.expr" = "3 x" }
+        act("t", "trigger")
+        expect { "x.expr" = "9 x" }
+        act("u", "trigger")
+        expect { "y.expr" = "y + y" }
+    }
+
+    case "a point is set by a tuple, coordinate by coordinate" {
+        doenet r#"<point name="P">(1,2)</point><point name="Q">(3,4)</point>
+                  <updateValue name="a" target="$P" newValue="(3,7)"><label>a</label></updateValue>
+                  <updateValue name="b" target="$Q.coords" newValue="($P.x + 1, 0)"><label>b</label></updateValue>
+                  <updateValue name="c" target="$Q.x" newValue="2$Q.x"><label>c</label></updateValue>"#;
+        act("a", "trigger")
+        expect { "P.x" = 3, "P.y" = 7 }
+        act("b", "trigger")
+        expect { "Q.x" = 4, "Q.y" = 0 }
+        act("c", "trigger")
+        expect { "Q.x" = 8, "Q.y" = 0 }
+    }
+
+    case "math text that reads as an expression sets a number to its value" {
+        doenet r#"<number name="n">1</number><number name="m">1</number>
+                  <updateValue name="a" target="$n" newValue="1+1" type="number"><label>a</label></updateValue>
+                  <updateValue name="b" target="$m" newValue="6/2"><label>b</label></updateValue>"#;
+        act("a", "trigger")
+        act("b", "trigger")
+        expect { "n.value" = 2, "m.value" = 3 }
+    }
+
     case "a condition that becomes true presses it, once per rise" {
         doenet r#"<graph><point name="P">(-1, 2)</point></graph>
                   <number name="n">0</number><number name="np">$n + 1</number>
@@ -70,6 +104,19 @@ spec! {
         // Pressing `b` presses nothing else.
         act("b", "trigger")
         expect { "n.value" = 2, "m.value" = 5 }
+    }
+
+    case "a student's change of an input it waits on presses it (ADR 0094)" {
+        doenet r#"<booleanInput name="bi"><label>b</label></booleanInput>
+                  <number name="n">1</number><number name="np">$n + 1</number>
+                  <updateValue name="uv" target="$n" newValue="$np" triggerWith="$bi"/>"#;
+        request { "bi.value" = 1 }
+        expect { "n.value" = 2 }
+        // The same value again changes nothing: no press.
+        request { "bi.value" = 1 }
+        expect { "n.value" = 2 }
+        request { "bi.value" = 0 }
+        expect { "n.value" = 3 }
     }
 
     case "a condition given, it waits on nothing else" {

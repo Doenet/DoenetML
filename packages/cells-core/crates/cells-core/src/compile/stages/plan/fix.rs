@@ -119,10 +119,27 @@ impl<'a> Planning<'a> {
             if !holds {
                 continue;
             }
-            let Some(giver) = self.rd.nearest_attr(t, e, row.name, row.inherited) else {
+            let flag = match self.rd.nearest_attr(t, e, row.name, row.inherited) {
+                Some(giver) => Some(self.giver_flag(giver, row.name)?),
+                None => None,
+            };
+            // A type with a prop of the attribute's name (a graph's
+            // `fixAxes`) holds the flag as a value too, set while it or
+            // the element's `fixed` is (ADR 0100).
+            if let Some(pi) = component_type
+                .prop_index(row.name)
+                .filter(|&pi| pi < n_props)
+            {
+                let own = flag.clone().unwrap_or_else(|| Source::constant(0.0));
+                let fixed = component_type.hold_prop(0).map(Port::table);
+                self.tables[t.index()].plans[e.index()].props[pi] = match (as_arg(&own), fixed) {
+                    (Some(a), Some(f)) => Source::Flow(Flow::Op(OpSpec::Max, vec![a, Arg::Own(f)])),
+                    _ => own,
+                };
+            }
+            let Some(flag) = flag else {
                 continue;
             };
-            let flag = self.giver_flag(giver, row.name)?;
             let flag = match flag {
                 f if is_constant(&f, 0.0) => continue,
                 f if is_constant(&f, 1.0) => HoldFlag::Always,

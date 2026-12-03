@@ -14,7 +14,7 @@ fn rigid_polygon_rotates_about_its_centroid_when_one_vertex_is_dragged() {
              <point name="p1">(3,7)</point><point name="p2">(-4,-1)</point><point name="p3">(8,2)</point><point name="p4">(-3,4)</point>
              <polygon vertices="$p1 $p2 $p3 $p4" name="pg" rigid/>
            </graph>
-           <graph name="g2"><polygon extend="$g1.pg" name="pg"/><pointList extend="$pg.vertices" name="vs"/></graph>
+           <graph name="g2"><polygon extend="$g1.pg" name="pg"/><list type="point" extend="$pg.vertices" name="vs"/></graph>
            <graph extend="$g2" name="g3"/>"#,
     )
     .unwrap();
@@ -90,4 +90,36 @@ fn self_referencing_shapes_are_not_cycles() {
     assert_eq!((v(&doc, "pg", "x4"), v(&doc, "pg", "y4")), (-2.0, 10.0));
     let doc2 = load(r#"<graph><point name="A">(1,2)</point><line name="l" through="$A ($l.point1.y, $l.point1.x)"/></graph>"#).unwrap();
     assert_eq!((v(&doc2, "l", "x2"), v(&doc2, "l", "y2")), (2.0, 1.0));
+}
+
+/// A point list that extends a repeat of points is a point list over
+/// them (ADR 0091): a drag of one writes the repeat's point.
+#[test]
+fn a_point_list_extending_a_repeats_points_is_over_them() {
+    let mut doc = load(
+        r#"<graph><repeat name="r" for="1 2 3" valueName="v"><point name="P">(0, 1)</point></repeat>
+             <list type="point" name="vs" extend="$r"/></graph>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "vs", "numPoints"), 3.0);
+    let coords = |doc: &cells_core::Document, path: &str| {
+        let c = doc.resolve_path(path).unwrap();
+        let cells = doc.prop_cells(c, "coords").unwrap();
+        (doc.cells[cells[0].index()], doc.cells[cells[1].index()])
+    };
+    assert_eq!(coords(&doc, "vs[3]"), (0.0, 1.0));
+    let second = doc.resolve_path("vs[2]").unwrap();
+    let cells = doc.prop_cells(second, "coords").unwrap();
+    let t = doc.request(&[
+        cells_core::Request {
+            cell: cells[0],
+            value: 5.0,
+        },
+        cells_core::Request {
+            cell: cells[1],
+            value: 4.0,
+        },
+    ]);
+    assert!(t.dropped.is_empty());
+    assert_eq!(coords(&doc, "r[2].P"), (5.0, 4.0));
 }

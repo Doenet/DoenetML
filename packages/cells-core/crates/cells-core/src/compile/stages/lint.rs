@@ -2,8 +2,10 @@
 //! one walk over its elements before anything is compiled. Today the
 //! accessibility rules, by what each type needs ([`Needs`]): a `<graph>`
 //! needs a `<shortDescription>` child or `decorative`; an input needs one,
-//! or a `<label>` child, a `label` attribute or `labelIsName`; and a
-//! side-by-side's sizes in absolute units, read as relative (ADR 0089).
+//! or a `<label>` child, a `label` attribute or `labelIsName` with a name
+//! (a child that is blank counts for nothing, ADR 0096); and a
+//! side-by-side's sizes in absolute units, read as relative (ADR 0089);
+//! and what the parser's error nodes say (ADR 0096).
 //! Lint reads attributes with [`Dast::attr_peek`], which records no read.
 
 use std::collections::BTreeMap;
@@ -14,7 +16,9 @@ use crate::diagnostics::Diagnostic;
 
 /// The lint's diagnostics for `dast`, in node order.
 pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
-    NodeId::below(dast.len())
+    // What the parser marked as an error, a warning or an info (ADR 0096).
+    let parsed = dast.parse_errors().iter().map(Diagnostic::parse);
+    let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element)
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
         .flat_map(|(n, t)| {
@@ -22,16 +26,33 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
                 crate::components::containers::layout::absolute_sizes(dast, n, t),
             )
         })
-        .collect()
+        .collect();
+    list.extend(parsed);
+    crate::diagnostics::sort(&mut list);
+    list
 }
 
 fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<Diagnostic> {
+    // A child of the tag that is not blank: the last one, which is the one
+    // the current core reads, with something other than whitespace in it.
     let has_child = |tag: &str| {
         d.children(el)
             .iter()
-            .any(|&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
+            .rev()
+            .find(|&&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
+            .is_some_and(|&n| !blank(d, n))
     };
     let described = has_child("shortDescription");
+    // `labelIsName` labels it with a name the author wrote (the
+    // normalizer's own start with `_`), unless it is written false.
+    let named = || {
+        d.attr_peek(el, "labelIsName")
+            .is_some_and(|a| !attr_text(d, a).trim().eq_ignore_ascii_case("false"))
+            && d.attr_peek(el, "name").is_some_and(|a| {
+                let name = attr_text(d, a);
+                !name.trim().is_empty() && !name.trim().starts_with('_')
+            })
+    };
     let (code, message) = match component_type.def().needs {
         Some(Needs::Description) if !described && d.attr_peek(el, "decorative").is_none() => (
             "doenet-a0001",
@@ -44,8 +65,13 @@ fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<
         Some(Needs::Label)
             if !described
                 && !has_child("label")
-                && d.attr_peek(el, "label").is_none()
-                && d.attr_peek(el, "labelIsName").is_none() =>
+                && d.attr_peek(el, "label").is_none_or(|a| {
+                    attr_text(d, a).trim().is_empty()
+                        && d.attr_children(a)
+                            .iter()
+                            .all(|&n| d.kind(n) == NodeKind::Text)
+                })
+                && !named() =>
         {
             (
                 "doenet-a0003",
@@ -64,4 +90,26 @@ fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<
         message.replace("{tag}", tag),
         args,
     ))
+}
+
+/// Whether element `n` holds nothing but whitespace: no text other than
+/// whitespace, no reference, and every element in it blank in turn (the
+/// `<m>   </m>` of a `<label>`). A reference is not blank, whatever it
+/// names; the current core reads the text it makes when it runs.
+fn blank(d: &Dast, n: NodeId) -> bool {
+    d.children(n).iter().all(|&c| match d.kind(c) {
+        NodeKind::Text => d.str(c).trim().is_empty(),
+        NodeKind::Element => blank(d, c),
+        NodeKind::Macro => false,
+        NodeKind::Other => true,
+    })
+}
+
+/// The literal text of attribute `a`: its text children, joined.
+fn attr_text(d: &Dast, a: crate::dast::AttrId) -> String {
+    d.attr_children(a)
+        .iter()
+        .filter(|&&n| d.kind(n) == NodeKind::Text)
+        .map(|&n| d.str(n))
+        .collect()
 }

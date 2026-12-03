@@ -196,7 +196,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {
                 let id =
                     ctx.operator_expr(&args, |texts| spelled.of(texts).expect("a type over math"));
-                kind.expr(Some(id), post)
+                kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
             }
         }
     };

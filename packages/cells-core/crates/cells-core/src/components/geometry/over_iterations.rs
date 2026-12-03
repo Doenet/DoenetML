@@ -1,7 +1,8 @@
 //! A `<polyline>` or `<polygon>` whose `vertices` name a structural
 //! sequence of points (ADR 0075): a repeat whose iterations each hold one
 //! point (`vertices="$r"`), or another such shape (`extend="$g1.pg"`, a
-//! clone in a copied container). Outlining settles it once names resolve
+//! clone in a copied container). A `<list type="point">` that extends one
+//! (`extend="$rp.vertices"` of a `<regularPolygon>`, ADR 0091) is one too. Outlining settles it once names resolve
 //! (`settle_over_iterations`), and it is a repeat-like type (ADR 0041,
 //! step 4): its count, `numVertices`, aliases the source's count, a
 //! structural cell, and its item per iteration is a point aliasing the
@@ -81,3 +82,35 @@ const _: () = assert!(
         && polyline::VERTICES_DRAGGABLE == polygon::VERTICES_DRAGGABLE,
     "the two shapes over iterations share a table"
 );
+
+/// A list of the points of a repeat's iterations (ADR 0091): a `<list
+/// type="point">` that extends a repeat-like element holding a point per
+/// iteration (`extend="$rp.vertices"`), its points that element's, which
+/// a drag of one writes.
+pub(crate) mod point_list {
+    use super::*;
+
+    component! {
+        /// A list of points of a repeat's iterations.
+        tags: ["pointList"],
+        flags: [internal, copyable, located],
+        structure: Repeat { count: numPoints },
+        // A point per iteration, aliasing the source's; the machinery
+        // wires it.
+        item: Point(vertex),
+        items_named { names: [points], one: point }
+        props {
+            // How many points: the source's count.
+            numPoints: by_planner { rendered },
+        }
+        alternate_names {
+            numComponents: numPoints,
+            numValues: numPoints,
+            numItems: numPoints,
+        }
+        // Whether a renderer shows the entries separated by commas.
+        presentation { asList }
+        children: None,
+        machinery: OverIterations,
+    }
+}

@@ -59,6 +59,24 @@ impl Outlining<'_> {
                 continue;
             };
             let ty = self.outlined(rt).elems[re.index()].component_type;
+            // Over a `<group>`, a value of the type its items share
+            // (ADR 0041, decision 1: a group's sequence is its children).
+            if is_plain_group(&self.outlined(rt).elems[re.index()]) {
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_none() && plan.entries.is_empty() {
+                    let mut items = Vec::new();
+                    if self.group_item_kinds(rt, re, &mut items)
+                        && let Some(kind) = value_kind(&items)
+                    {
+                        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                        let item = crate::compile::stages::plan::item_type(kind);
+                        let it = &mut self.outlined_mut(sub).elems[0];
+                        it.component_type = item;
+                        it.planned_as = item;
+                    }
+                }
+                continue;
+            }
             let names_list = match self.ar.refs[p.index()].prop {
                 None => true,
                 Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
@@ -90,5 +108,107 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+}
+
+/// Whether row `el` is a `<group>` that is no choice: a container whose
+/// children are its items.
+fn is_plain_group(el: &Elem) -> bool {
+    el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)
+}
+
+/// The kind of value a component of type `ty` is, by how it shows in
+/// text (ADR 0038): a number, a text, a boolean or a math.
+fn kind_of(ty: ComponentType) -> Option<crate::components::EntryKind> {
+    use crate::components::{EntryKind, TextKind};
+    Some(match ty.text_kind()? {
+        TextKind::Number(_) | TextKind::Grouped(_) => EntryKind::Number,
+        TextKind::Text(_) => EntryKind::Text,
+        TextKind::Boolean(_) => EntryKind::Boolean,
+        TextKind::Math(..) | TextKind::Held(_) => EntryKind::Math,
+        _ => return None,
+    })
+}
+
+/// The kind of value items of kinds `items` are, when they share one: a
+/// number, a text, a boolean, or a math (numbers among maths made maths).
+fn value_kind(items: &[crate::components::EntryKind]) -> Option<crate::components::EntryKind> {
+    use crate::components::EntryKind;
+    let mut out: Option<EntryKind> = None;
+    for &k in items {
+        out = Some(match (out, k) {
+            (None, k) => k,
+            (Some(a), b) if a == b => a,
+            (Some(EntryKind::Number | EntryKind::Math), EntryKind::Number | EntryKind::Math) => {
+                EntryKind::Math
+            }
+            _ => return None,
+        });
+    }
+    out
+}
+
+/// Outlining, the items of a `<group>` a repeat is over.
+impl Outlining<'_> {
+    /// The kinds of value of the items of group `g` of template `t`,
+    /// pushed to `out`: each element child's (a nested group's items in
+    /// its place), each a list's entries, and what each `$ref` child
+    /// names. False when one is no value outlining can type, or text.
+    fn group_item_kinds(
+        &mut self,
+        t: TemplateId,
+        g: ElemId,
+        out: &mut Vec<crate::components::EntryKind>,
+    ) -> bool {
+        use crate::components::{AuthorType, PropType};
+        let entry = |ty: ComponentType| match AuthorType::of(ty) {
+            Some(AuthorType::Tag(x) | AuthorType::List(x)) => Some(x),
+            _ => None,
+        };
+        let children = self.outlined(t).elems[g.index()].children.clone();
+        for child in children {
+            match child {
+                Child::Text(s) => {
+                    if !self.dast.strings.get(s).trim().is_empty() {
+                        return false;
+                    }
+                }
+                Child::Elem(x) if is_plain_group(&self.outlined(t).elems[x.index()]) => {
+                    if !self.group_item_kinds(t, x, out) {
+                        return false;
+                    }
+                }
+                Child::Elem(x) => {
+                    // A sequence whose type its element decides: the type
+                    // of its entries' rows.
+                    let row = self.outlined(t).elems[x.index()]
+                        .component_type
+                        .entry_row()
+                        .and_then(kind_of);
+                    let own = self.rd().elem_author_type(t, x).and_then(entry);
+                    match own.and_then(kind_of).or(row) {
+                        Some(k) => out.push(k),
+                        None => return false,
+                    }
+                }
+                Child::Macro(id) => {
+                    let node = self.outlined(t).ref_children[id.index()].node;
+                    let rd = Reader::new(self.dast, &self.settled);
+                    let Ok(q) = rd.plan_ref_naming(&mut self.ar, t, g, node) else {
+                        return false;
+                    };
+                    match rd.ref_type(&self.ar, t, q) {
+                        Typed::Is(PropType::Is(x) | PropType::ListOf(x)) => {
+                            match kind_of(entry(x).unwrap_or(x)) {
+                                Some(k) => out.push(k),
+                                None => return false,
+                            }
+                        }
+                        _ => return false,
+                    }
+                }
+            }
+        }
+        true
     }
 }

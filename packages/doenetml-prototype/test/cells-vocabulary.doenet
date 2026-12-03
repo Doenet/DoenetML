@@ -106,10 +106,14 @@
         $n $t $b <math>x+1</math> <evaluate function="$f" input="2" />
         <clampNumber lowerValue="0" upperValue="1">5</clampNumber>
         $it.iterates
-        <numberList>1 2 3</numberList> <textList>a b</textList>
-        <mathList name="ml">x y+1</mathList> $ml[2]
-        <booleanList>true false</booleanList>
+        <list type="number">1 2 3</list> <list type="text">a b</list>
+        <list name="ml">x y+1</list> $ml[2]
+        <list type="boolean">true false</list>
+        <list>1 2 3</list> <list type="text">a b</list>
+        <list><ref to="https://doenet.org">a</ref><ref to="https://doenet.org">b</ref></list>
+        <list>(1,2) (3,4)</list>
         <integer>3.7</integer> <intComma>25236501.35</intComma>
+        <coords>(1,2)</coords>
         <pluralize>dog</pluralize>
     </p>
     <p>
@@ -191,10 +195,19 @@
         <award><when>$mi = x</when></award>
     </answer>
     <answer>
+        <considerAsResponses>$P1</considerAsResponses>
+        <award><when>$P1 = (0,0)</when></award>
+    </answer>
+    <answer>
         <shortDescription>Pick one</shortDescription>
         <choice credit="1">yes</choice>
         <choice>no</choice>
     </answer>
+    <section sectionWideCheckWork maxNumAttempts="3">
+        <title>Checked together</title>
+        <answer>x</answer>
+        <p sectionWideCheckWork><answer>y</answer></p>
+    </section>
     <triggerSet>
         <label>Go</label>
         <updateValue target="$n" newValue="4" />
@@ -221,7 +234,7 @@
         <slopeField>y - x</slopeField> <vectorField>(-y, x)</vectorField>
         <interval>(1, 2)</interval>
         <subsetOfReals>(1, 2) union [3, 4]</subsetOfReals>
-        <intervalList>(1, 2) [3, 4)</intervalList>
+        <list type="interval">(1, 2) [3, 4)</list>
         <matrix><row>a b</row><row>c d</row></matrix>
         <matrix><column>1 3</column><column>2 4</column></matrix>
     </p>
@@ -241,7 +254,7 @@
     $P1 $P2 $P3 $l1 $l2
     <lineSegment />
     <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />
-    <pointList extend="$poly.vertices" />
+    <list type="point" extend="$poly.vertices" />
     <repeatForSequence name="r" from="1" to="3" valueName="v">
         <point>($v, $v)</point>
     </repeatForSequence>
@@ -283,6 +296,10 @@
     <math anchor="(2,3)" positionFromAnchor="upperRight" draggable="false">x^2</math>
     <text anchor="$P1">origin</text>
     <integer>2</integer> <intComma>2000</intComma> <pluralize>dog</pluralize>
+    <coords>(4,5)</coords>
+    <list>1 2</list> <list>(1,2) (3,4)</list>
+    <list><circle center="(6,1)" radius="1" /><circle center="(2,1)" radius="1" /></list>
+    <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
 </graph>

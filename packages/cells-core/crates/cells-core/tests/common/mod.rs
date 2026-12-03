@@ -45,7 +45,8 @@ impl RequestUnchecked for Document {
 
 /// Type math text into a mathInput: a request on its `expr` cell.
 pub fn type_into(doc: &mut Document, name: &str, s: &str) -> TickOutcome {
-    let h = doc.parse_math(s).unwrap();
+    let input = doc.resolve_path(name).unwrap();
+    let h = doc.parse_math_for(input, s).unwrap();
     doc.request(&[req(doc, name, "expr", h)])
 }
 

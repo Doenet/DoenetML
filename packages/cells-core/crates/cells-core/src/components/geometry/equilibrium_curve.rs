@@ -34,6 +34,8 @@ component! {
         domainMaxClosed: by_planner,
         flipFunction: by_planner,
         variableForChild: by_planner,
+        splineForm: by_planner,
+        splineTension: by_planner,
         functionExpr2: by_planner,
         variable2: by_planner,
         domainMin2: by_planner,
@@ -51,6 +53,18 @@ component! {
         attribute: through,
         interactive: true,
         rendered: true,
+        // A curve's (ADR 0091).
+        sequences: [vectorControlDirections],
+        point_sequences: [
+            previousControls,
+            nextControls,
+            previousControlPoints,
+            nextControlPoints,
+        ],
+        groups: [
+            controlVectors: [previousControls, nextControls],
+            controlPoints: [previousControlPoints, nextControlPoints],
+        ],
     }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.

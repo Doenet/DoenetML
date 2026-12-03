@@ -34,7 +34,7 @@ fn an_evaluation_in_math_is_the_formula_at_its_input() {
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(v(&doc, "m", "value"), 5.0);
-    assert_eq!(text(&doc, "s"), "(y + 1)^2");
+    assert_eq!(text(&doc, "s"), "(y + 1)²");
     assert_eq!(v(&doc, "n", "value"), 16.0);
     assert_eq!(reference::check(&doc), None);
 }

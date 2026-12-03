@@ -54,6 +54,13 @@ impl ActionView<'_> {
         self.doc.text_value(self.doc.comp_cells(self.comp)[prop])
     }
 
+    /// Whether prop `prop` is a math cell, holding an expression's handle
+    /// rather than a number.
+    pub fn holds_math(&self, prop: usize) -> bool {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        self.doc.value_types[cell.index()] == crate::program::ValueType::Math
+    }
+
     /// A request for `value` on prop `prop` of the component, which must be
     /// one an action may write: marked `written_by_action` or
     /// `interactive` (ADR 0018).
@@ -77,6 +84,65 @@ impl ActionView<'_> {
             Child::Component(k) => Some(k),
             Child::Text(_) => None,
         })
+    }
+
+    /// The current value of prop `prop` (a position in its type's table) of
+    /// another component, `comp`.
+    pub fn value_of(&self, comp: CompIdx, prop: usize) -> f64 {
+        self.doc.cells[self.doc.comp_cells(comp)[prop].index()]
+    }
+
+    /// The components under the component, in document order, whose type
+    /// lists the action `name`, not looking inside one (an answer's
+    /// descendants: ADR 0097).
+    pub fn descendants_acting(&self, name: &str) -> Vec<CompIdx> {
+        let mut out = Vec::new();
+        let mut stack: Vec<CompIdx> = self.children().collect();
+        stack.reverse();
+        while let Some(c) = stack.pop() {
+            if self.doc.action(c, name).is_some() {
+                out.push(c);
+                continue;
+            }
+            let at = stack.len();
+            stack.extend(self.doc.children(c).filter_map(|k| match k {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            }));
+            stack[at..].reverse();
+        }
+        out
+    }
+
+    /// The responses below the component that are not its children: an
+    /// answer's in the iterations of a `<repeat>` in it (D84 item 8), in
+    /// order.
+    pub fn responses_below(&self) -> Vec<CompIdx> {
+        let mut out = Vec::new();
+        let mut todo: Vec<CompIdx> = self.children().collect();
+        todo.reverse();
+        while let Some(c) = todo.pop() {
+            let mut kids: Vec<CompIdx> = self
+                .doc
+                .children(c)
+                .filter_map(|k| match k {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .collect();
+            for &k in &kids {
+                if self
+                    .doc
+                    .component_type(k)
+                    .plays(crate::components::Role::Response)
+                {
+                    out.push(k);
+                }
+            }
+            kids.reverse();
+            todo.extend(kids);
+        }
+        out
     }
 
     /// The component its `target` names (a `Component` attribute), when
@@ -125,7 +191,21 @@ impl Document {
             return TickOutcome::default();
         };
         let fired = fired.into_inner();
-        self.tick_and_follow(&requests, &[], false, &fired)
+        // Read before the tick, which may rebuild and number the
+        // components anew.
+        let warns = self.component_type(comp).def().flags.warns_when_dropped;
+        let node = self.components.dast_node[comp.index()];
+        let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        // An `<updateValue>` whose write its target can't take changes
+        // nothing, which it says (D85 item 3, `doenet-w0223`).
+        if warns && !out.dropped.is_empty() {
+            out.warnings.push(crate::Diagnostic::warning(
+                "doenet-w0223",
+                (node != NodeId::NONE).then_some(node),
+                "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),
+            ));
+        }
+        out
     }
 
     /// A tick, and its follow-ups (ADR 0042): each button the tick
@@ -172,6 +252,38 @@ impl Document {
             fold(&mut out, tick);
             queue.extend(self.follow_ups(&before, &acted));
         }
+        out
+    }
+
+    /// The inputs `requests` change, each as having acted (ADR 0094, a
+    /// student's change of an input is the input's action): the component
+    /// owning a requested cell whose value the request changes, or the
+    /// input that owns it (a matrix input's box, a fraction input's).
+    /// None when nothing waits on an event.
+    pub(super) fn inputs_changed(&self, requests: &[Request]) -> Vec<(CompIdx, Event)> {
+        use crate::components::Needs;
+        if self.pressed.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for r in requests {
+            let have = self.cells[r.cell.index()];
+            if have.to_bits() == r.value.to_bits() || (have.is_nan() && r.value.is_nan()) {
+                continue;
+            }
+            let owner =
+                CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&r.cell));
+            let mut c = owner;
+            while let Some(k) = c {
+                if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
+                    out.push((k, Event::Act));
+                    break;
+                }
+                c = self.parent(k);
+            }
+        }
+        out.sort_unstable_by_key(|&(c, _)| c);
+        out.dedup();
         out
     }
 
@@ -285,6 +397,7 @@ impl Document {
 /// changed cell.
 fn fold(out: &mut TickOutcome, tick: TickOutcome) {
     out.dropped.extend(tick.dropped);
+    out.warnings.extend(tick.warnings);
     out.rebuild_passes += tick.rebuild_passes;
     if tick.rebuild_error.is_some() {
         out.rebuild_error = tick.rebuild_error;

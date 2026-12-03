@@ -4,14 +4,20 @@
 //! synthetic children. It plans nothing.
 
 mod answer;
+mod blank_text;
 mod choice;
 mod copies;
 mod inner;
+mod lists;
 mod over_iterations;
 mod over_values;
 mod repeat_items;
 
 use crate::compile::*;
+
+/// How a `<list>`'s type settles it ([`Settle::ListByEntry`]).
+type ListSettle =
+    fn(Option<&str>, &[ComponentType]) -> Result<crate::components::values::list::Settled>;
 
 /// Outlining's view: the source, what it settles as it makes it, the rows of
 /// the tables it makes for each element, the [`Outline`] it fills for the
@@ -46,6 +52,9 @@ struct Outlining<'a> {
     /// value or not by what it names once every name is in the table (ADR
     /// 0063).
     over_values: Vec<(TemplateId, ElemId)>,
+    /// Each `<list>`, settled as a typed list once names resolve, with
+    /// how its type settles it.
+    lists: Vec<(TemplateId, ElemId, ListSettle)>,
     /// The shapes whose `vertices` are one reference, or that extend
     /// another, each over a repeat's points or not by what it names once
     /// every name is in the table (ADR 0075).
@@ -57,6 +66,15 @@ struct Outlining<'a> {
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,
+    /// By (template, copy), the container copies holding a clone of a
+    /// repeat whose items follow its table (ADR 0091): at most one each.
+    derived_clones: HashSet<(TemplateId, ElemId)>,
+    /// The elements holding one of the parser's error nodes (ADR 0096).
+    parse_holders: HashSet<NodeId>,
+    /// Whether the element whose children are being outlined, or the
+    /// nearest one that does not stand as its children, keeps blank text
+    /// (ADR 0096).
+    blank_receiver: bool,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -97,9 +115,13 @@ impl<'a> Outlining<'a> {
             expanded: HashSet::new(),
             repeat_items: Vec::new(),
             over_values: Vec::new(),
+            lists: Vec::new(),
             over_iterations: Vec::new(),
             clone_stops: HashMap::new(),
             ref_copies: HashSet::new(),
+            derived_clones: HashSet::new(),
+            parse_holders: blank_text::parse_holders(dast),
+            blank_receiver: true,
         }
     }
 
@@ -131,12 +153,15 @@ impl<'a> Outlining<'a> {
                     Some(e),
                     ROOT_SCOPE,
                     dast.children(Dast::ROOT),
+                    false,
                 );
                 self.outlined_mut(TemplateId::new(0)).elems[e.index()].children = kids;
                 vec![Child::Elem(e)]
             }
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
+        crate::trace::span("lists").run(|| self.settle_lists());
+        crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -285,6 +310,30 @@ impl<'a> Outlining<'a> {
         e
     }
 
+    /// Push element `el`, which holds one of the parser's error nodes and
+    /// cannot show it, as a box that keeps its children (ADR 0096): an
+    /// `_error` with the element's name, no props, and its children
+    /// outlined as any element's, under its name, keeping the blank text
+    /// the element's own type keeps. They are planned and built as usual,
+    /// as the current core's `_error` keeps and renders the children of
+    /// what it replaced.
+    fn push_parse_box(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> ElemId {
+        let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
+        let e = ElemId::from_index(self.outlined(t).elems.len());
+        let _ = self.push_elem(t, el, Role::Refused.ty(), name, name_scope);
+        self.drop_unregistered_name(t, e);
+        let receiver = self.blank_receiver;
+        self.blank_receiver = blank_text::keeps_blank_text(&self.author_tag(el));
+        let keep = self.keeps_blank(el);
+        let d = self.dast;
+        let kids = self.add_children(t, Some(e), e, d.children(el), keep);
+        self.blank_receiver = receiver;
+        self.outlined_mut(t).elems[e.index()].children = kids;
+        self.boxes
+            .make_box_keeping_children(&self.settled.templates, &mut self.tables, t, e);
+        e
+    }
+
     /// Leaves `e` its name only when the name table holds the name for it:
     /// a box made for a duplicate name carries none.
     fn drop_unregistered_name(&mut self, t: TemplateId, e: ElemId) {
@@ -316,7 +365,7 @@ impl<'a> Outlining<'a> {
     /// repeat-like type with an item of its own (a matrix input's row, a
     /// repeat over its columns; ADR 0045): a template whose one child is
     /// that item, made the same way in turn.
-    fn add_item_body(&mut self, t: TemplateId, it: ElemId) {
+    pub(super) fn add_item_body(&mut self, t: TemplateId, it: ElemId) {
         let ty = self.outlined(t).elems[it.index()].component_type;
         let Some(item) = ty.def().item else { return };
         if !matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. })) {
@@ -337,8 +386,35 @@ impl<'a> Outlining<'a> {
         if self.boxes.prior.contains(&el) {
             return self.push_error_elem(t, el, name_scope);
         }
+        // An element holding one of the parser's error nodes that cannot
+        // show it among its contents is an `_error` itself, as in the
+        // current core, keeping its children; the error node's diagnostic
+        // is the one reported (ADR 0096).
+        if self.parse_holders.contains(&el)
+            && !blank_text::shows_child_errors(&self.author_tag(el))
+            && !blank_text::stands_as_children(self.dast.str(el))
+        {
+            // A tag no type has is reported all the same.
+            let tag = self.dast.str(el);
+            if ComponentType::from_tag(tag).is_none() {
+                self.boxes
+                    .record(el, &Error::UnsupportedTag(tag.to_string()));
+            } else {
+                self.boxes.record_quiet(el);
+            }
+            return self.push_parse_box(t, el, name_scope);
+        }
         let n = self.outlined(t).elems.len();
-        match self.add_elem_inner(t, el, name_scope) {
+        // The blank text its children keep reaches it, or, for one that
+        // stands as its children, its parent (ADR 0096).
+        let receiver = self.blank_receiver;
+        let tag = self.author_tag(el);
+        if !blank_text::stands_as_children(&tag) {
+            self.blank_receiver = blank_text::keeps_blank_text(&tag);
+        }
+        let made = self.add_elem_inner(t, el, name_scope);
+        self.blank_receiver = receiver;
+        match made {
             Ok(e) => e,
             // The element is boxed where it fails (ADR 0027): the one
             // made for it, when it got that far, else a new one.
@@ -371,7 +447,13 @@ impl<'a> Outlining<'a> {
             Some(p) => p.child_type(tag),
             None => ComponentType::from_tag(tag),
         }
-        .ok_or_else(|| Error::UnsupportedTag(tag.to_string()))?;
+        .ok_or_else(|| match crate::components::values::list::retired(tag) {
+            Some(written) => Error::RetiredListTag {
+                tag: tag.to_string(),
+                written: written.to_string(),
+            },
+            None => Error::UnsupportedTag(tag.to_string()),
+        })?;
         // `<group rendered="c">` is a conditional content with one case.
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR
@@ -407,8 +489,10 @@ impl<'a> Outlining<'a> {
                 Some(StructureKind::Repeat { .. })
             );
         // An extend of a repeat would need its template cloned, which no
-        // stage does; refused rather than built empty (REF-7).
-        if repeats && d.attr(el, "extend").is_some() {
+        // stage does; refused rather than built empty (REF-7). A type
+        // whose items follow its table alone (ADR 0091) has nothing in
+        // its body to clone: its copy aliases the table.
+        if repeats && !component_type.def().flags.derived_items && d.attr(el, "extend").is_some() {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its iterations instead, as $r[2]"
             )));
@@ -479,7 +563,16 @@ impl<'a> Outlining<'a> {
                     if let Some(iname) = self.rd().attr_name_str(el, "indexName") {
                         self.add_synthetic(sub, Role::Index.ty(), iname);
                     }
-                    let kids = self.add_children(sub, None, ROOT_SCOPE, d.children(el));
+                    let keep = self.keeps_blank(el);
+                    let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(el), keep);
+                    // A repeat's template drops the blank text it starts
+                    // and ends with, as the current core's trims it.
+                    let blank = |k: &Child| matches!(k, Child::Text(s) if d.strings.get(*s).trim().is_empty());
+                    while kids.last().is_some_and(blank) {
+                        kids.pop();
+                    }
+                    let lead = kids.iter().take_while(|k| blank(k)).count();
+                    kids.drain(..lead);
                     self.outlined_mut(sub).children = kids;
                 }
                 self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
@@ -508,6 +601,9 @@ impl<'a> Outlining<'a> {
                 self.outlined_mut(t).elems[e.index()].children = kids;
             }
             _ if component_type.plays(Role::When) => {}
+            // What a `<considerAsResponses>` names its answer reads (ADR
+            // 0098); it holds no component.
+            _ if component_type.plays(Role::ConsiderAsResponses) => {}
             // A list's element children are components of it, each read
             // as a reference to it is (ADR 0041), beside its presentational
             // ones; its text and `$ref`s are pieces its record holds.
@@ -517,9 +613,26 @@ impl<'a> Outlining<'a> {
                     .iter()
                     .copied()
                     .filter(|&n| d.kind(n) == NodeKind::Element)
+                    .filter(|&n| {
+                        // An `<li>` written directly in a `<list>` is left
+                        // out, with a warning (D46 part 1, item 4).
+                        let out = crate::components::values::list::is_list(component_type)
+                            && crate::components::values::list::leaves_out(d.str(n));
+                        if out {
+                            self.ar.warn(
+                                n,
+                                "doenet-w0212",
+                                &format!(
+                                    "an <{}> in a <list> is left out: it belongs in a <ul> or an <ol>",
+                                    d.str(n)
+                                ),
+                            );
+                        }
+                        !out
+                    })
                     .collect();
                 if !elements.is_empty() {
-                    let kids = self.add_children(t, Some(e), child_scope, &elements);
+                    let kids = self.add_children(t, Some(e), child_scope, &elements, false);
                     self.outlined_mut(t).elems[e.index()].children = kids;
                 }
             }
@@ -536,12 +649,13 @@ impl<'a> Outlining<'a> {
                     .filter(|&n| self.rd().is_presentation_child(n) || self.rd().is_owned_input(n))
                     .collect();
                 if !presentational.is_empty() {
-                    let kids = self.add_children(t, Some(e), child_scope, &presentational);
+                    let kids = self.add_children(t, Some(e), child_scope, &presentational, false);
                     self.outlined_mut(t).elems[e.index()].children = kids;
                 }
             }
             _ => {
-                let kids = self.add_children(t, Some(e), child_scope, d.children(el));
+                let keep = self.keeps_blank(el);
+                let kids = self.add_children(t, Some(e), child_scope, d.children(el), keep);
                 self.outlined_mut(t).elems[e.index()].children = kids;
             }
         }
@@ -577,6 +691,10 @@ impl<'a> Outlining<'a> {
                     .filter(|k| k.copyable())
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
             }
+            Some(Settle::ListByEntry(settle)) => {
+                self.lists.push((t, e, settle));
+                return Ok(());
+            }
             None => return Ok(()),
         };
         self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
@@ -604,12 +722,36 @@ impl<'a> Outlining<'a> {
         }
     }
 
+    /// Whether element `el` keeps the blank text among its children: its
+    /// type keeps it, and so does the element it reaches (ADR 0096).
+    fn keeps_blank(&self, el: NodeId) -> bool {
+        blank_text::keeps_blank_text(&self.author_tag(el)) && self.blank_receiver
+    }
+
+    /// The tag element `el`'s type has in the current core: its own, or a
+    /// `<division>`'s `type` (`<division type="section">`, as the
+    /// normalizer writes a `<section>`).
+    fn author_tag(&self, el: NodeId) -> String {
+        let d = self.dast;
+        let tag = d.str(el);
+        if tag == "division"
+            && let Some(ty) = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a))
+        {
+            return ty.trim().to_string();
+        }
+        tag.to_string()
+    }
+
+    /// The children `nodes` of an element, outlined. With `keep_blank`
+    /// (an element whose type keeps them, [`blank_text`]), whitespace-only
+    /// text stays as written, as the current core keeps it (ADR 0096).
     fn add_children(
         &mut self,
         t: TemplateId,
         owner: Option<ElemId>,
         name_scope: ElemId,
         nodes: &[NodeId],
+        keep_blank: bool,
     ) -> Vec<Child> {
         let d = self.dast;
         let mut kids = Vec::with_capacity(nodes.len());
@@ -624,11 +766,13 @@ impl<'a> Outlining<'a> {
                     }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }
-                // Whitespace-only text between lines is layout and would only
-                // become a DOM node; a space between inline items is content
-                // (`The $animal $verb.`).
+                // Among the children of a type that does not keep it,
+                // whitespace-only text between lines is layout and would
+                // only become a DOM node; a space between inline items is
+                // content (`The $animal $verb.`).
                 NodeKind::Text
-                    if d.str(n).trim().is_empty()
+                    if !keep_blank
+                        && d.str(n).trim().is_empty()
                         && (d.str(n).contains('\n') || kids.is_empty()) => {}
                 NodeKind::Text => kids.push(Child::Text(d.str_id(n))),
                 NodeKind::Macro => {
@@ -645,6 +789,11 @@ impl<'a> Outlining<'a> {
                     });
                     self.work.macros.push((t, id));
                     kids.push(Child::Macro(id));
+                }
+                // One of the parser's error nodes stands as an `_error`
+                // (ADR 0096).
+                NodeKind::Other if d.is_parse_error(n) => {
+                    kids.push(Child::Elem(self.push_error_elem(t, n, name_scope)));
                 }
                 NodeKind::Other => {}
             }

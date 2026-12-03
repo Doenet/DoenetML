@@ -24,8 +24,9 @@
 //!
 //! A target is a code and its points: `LINE`, `SEGMENT` and `RAY` (two
 //! points, a ray from the first through the second), `POINT` (one),
-//! `CIRCLE` (its center and radius), and `POLYGON` and `POLYLINE` (`n`,
-//! then `n` points). `sx`, `sy` are the graph's scales when the constraint
+//! `CIRCLE` (its center and radius), `PARABOLA` (its coefficients `a`,
+//! `b`, `c`, ADR 0100), and `POLYGON` and `POLYLINE` (`n`, then `n`
+//! points). `sx`, `sy` are the graph's scales when the constraint
 //! is `relativeToGraphScales`, else 1: a line, a segment and a ray are
 //! projected in them, and an attraction's distance is measured in them,
 //! as in the current core.
@@ -61,6 +62,8 @@ pub mod code {
     pub const POLYGON: f64 = 21.0;
     /// An open polyline: how many vertices, then each.
     pub const POLYLINE: f64 = 22.0;
+    /// A parabola `y = a x² + b x + c`: its coefficients (ADR 0100).
+    pub const PARABOLA: f64 = 23.0;
 
     /// How many operands a target of `code` reads after its code, given
     /// the count that follows a polygon's; None for no target's code.
@@ -68,7 +71,7 @@ pub mod code {
         Some(match code {
             LINE | SEGMENT | RAY => 4,
             POINT => 2,
-            CIRCLE => 3,
+            CIRCLE | PARABOLA => 3,
             POLYGON | POLYLINE => 1 + 2 * count as usize,
             _ => return None,
         })
@@ -90,6 +93,8 @@ pub enum Target {
     Point,
     /// A circle: its center and radius.
     Circle,
+    /// A parabola: its coefficients `a`, `b`, `c` (ADR 0100).
+    Parabola,
 }
 
 impl Target {
@@ -101,6 +106,7 @@ impl Target {
             Target::Ray => code::RAY,
             Target::Point => code::POINT,
             Target::Circle => code::CIRCLE,
+            Target::Parabola => code::PARABOLA,
         }
     }
 }
@@ -283,6 +289,7 @@ fn nearest(t: f64, ops: &[f64], p: [f64; 2], [sx, sy]: [f64; 2]) -> Option<[f64;
             let theta = (p[1] - cy).atan2(p[0] - cx);
             [cx + r * theta.cos(), cy + r * theta.sin()]
         }
+        code::PARABOLA => nearest_on_parabola([ops[0], ops[1], ops[2]], p, [sx, sy])?,
         code::LINE | code::SEGMENT | code::RAY => {
             let (a, b) = ([ops[0] / sx, ops[1] / sy], [ops[2] / sx, ops[3] / sy]);
             let lo = if t == code::LINE {
@@ -325,6 +332,88 @@ fn nearest(t: f64, ops: &[f64], p: [f64; 2], [sx, sy]: [f64; 2]) -> Option<[f64;
         _ => return None,
     };
     (q[0].is_finite() && q[1].is_finite()).then_some(q)
+}
+
+/// The point of the parabola `y = a x² + b x + c` nearest `p`, measured
+/// in `scales`, as the current core's `Parabola.js` finds it: a line when
+/// `a` is 0, else the real roots of the cubic whose roots are where the
+/// distance is least, the nearest of them; None when a coefficient is no
+/// number.
+fn nearest_on_parabola([a, b, c]: [f64; 3], p: [f64; 2], [sx, sy]: [f64; 2]) -> Option<[f64; 2]> {
+    if !(a.is_finite() && b.is_finite() && c.is_finite()) {
+        return None;
+    }
+    let (x1, x2) = (p[0] / sx, p[1] / sy);
+    let a0 = a * sx * sx / sy;
+    let b0 = b * sx / sy;
+    let c0 = c / sy;
+    if a0 == 0.0 {
+        // The line y = b0 x + c0.
+        let denom = b0 * b0 + 1.0;
+        return Some([
+            (x1 + b0 * x2 - b0 * c0) / denom * sx,
+            (b0 * (x1 + b0 * x2) + c0) / denom * sy,
+        ]);
+    }
+    let f = |x: f64| a0 * x * x + b0 * x + c0;
+    let d2 = c0 - x2;
+    let lead = 2.0 * a0 * a0;
+    let roots = cardano(
+        3.0 * a0 * b0 / lead,
+        (2.0 * a0 * d2 + b0 * b0 + 1.0) / lead,
+        (b0 * d2 - x1) / lead,
+        1e-14,
+    );
+    let mut best: Option<(f64, f64, f64)> = None;
+    for x in roots {
+        let fx = f(x);
+        let d = (x1 - x).powi(2) + (x2 - fx).powi(2);
+        if best.is_none_or(|(_, _, bd)| d < bd) {
+            best = Some((x, fx, d));
+        }
+    }
+    let (x, fx, _) = best?;
+    Some([x * sx, fx * sy])
+}
+
+/// The real roots of `x³ + b x² + c x + d`, as `cardano` of linalg.js,
+/// which the current core's `Parabola.js` copies: a triple root once, and
+/// a double root once beside the simple one.
+fn cardano(b: f64, c: f64, d: f64, eps: f64) -> Vec<f64> {
+    // x -> x - b/3: x³ + p x + q.
+    let p = -b * b / 3.0 + c;
+    let q = 2.0 / 27.0 * b * b * b - b * c / 3.0 + d;
+    if q.abs() <= eps {
+        if p.abs() <= eps {
+            return vec![-b / 3.0];
+        }
+        let s = p.abs().sqrt();
+        if p < 0.0 {
+            return vec![-s - b / 3.0, -b / 3.0, s - b / 3.0];
+        }
+        return vec![-b / 3.0];
+    }
+    let disc = -27.0 * q * q - 4.0 * p * p * p;
+    if disc.abs() <= eps {
+        let cr = (-q / 2.0).cbrt();
+        return vec![2.0 * cr - b / 3.0, -cr - b / 3.0];
+    }
+    if disc > 0.0 {
+        let dd = (disc / 108.0).sqrt();
+        let m = (q * q / 4.0 + disc / 108.0).cbrt().sqrt() * 2.0;
+        let arg = dd.atan2(-q / 2.0);
+        let third = 2.0 * std::f64::consts::PI / 3.0;
+        let mut r = [
+            (arg / 3.0).cos(),
+            (arg / 3.0 + third).cos(),
+            (arg / 3.0 - third).cos(),
+        ];
+        r.sort_by(f64::total_cmp);
+        return r.iter().map(|x| m * x - b / 3.0).collect();
+    }
+    let dd = (-disc / 108.0).sqrt();
+    let (alpha, beta) = ((-q / 2.0 + dd).cbrt(), (-q / 2.0 - dd).cbrt());
+    vec![alpha + beta - b / 3.0]
 }
 
 /// The point of the line from `a` to `b` nearest `p`, its parameter held
@@ -407,6 +496,26 @@ mod tests {
         assert_eq!(apply(1.1, 2.5, &grid(0.0)), (1.1, 2.5, false));
         assert_eq!(apply(1.1, 2.5, &grid(1.0)), (1.0, 2.5, true));
         assert_eq!(apply(1.1, 1.9, &grid(0.0)), (1.0, 2.0, true));
+    }
+
+    #[test]
+    fn a_point_goes_to_the_nearest_point_of_a_parabola() {
+        // y = x²: (0, 5) is nearest (±√4.5, 4.5); the larger root is the
+        // last of the three, but both are as near, and the first found
+        // wins.
+        let (x, y, used) = apply(0.0, 5.0, &[NEAREST, 1.0, 1.0, 1.0, PARABOLA, 1.0, 0.0, 0.0]);
+        assert!(used);
+        assert!((x.abs() - 4.5f64.sqrt()).abs() < 1e-9 && (y - 4.5).abs() < 1e-9);
+        // (0, -1) is nearest the vertex.
+        let (x, y, _) = apply(
+            0.0,
+            -1.0,
+            &[NEAREST, 1.0, 1.0, 1.0, PARABOLA, 1.0, 0.0, 0.0],
+        );
+        assert!(x.abs() < 1e-9 && y.abs() < 1e-9);
+        // With `a` 0, the line y = 2x + 1.
+        let (x, y, _) = apply(0.0, 0.0, &[NEAREST, 1.0, 1.0, 1.0, PARABOLA, 0.0, 2.0, 1.0]);
+        assert!((x + 0.4).abs() < 1e-9 && (y - 0.2).abs() < 1e-9);
     }
 
     #[test]

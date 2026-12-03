@@ -16,12 +16,14 @@
         "build": "npm run build:rust",
         "build:rust": "wireit",
         "test": "wireit",
-        "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings",
+        "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && node scripts/capabilities-check.mjs",
         "doc": "RUSTDOCFLAGS='-D warnings' cargo doc -p cells-core --no-deps --document-private-items --features testing",
         "doc:public": "RUSTDOCFLAGS='-D warnings' cargo doc -p cells-core --no-deps --features testing",
         "fixtures": "wireit",
         "stats": "cargo run --release -p cells-bench --bin stats",
         "golden-diff": "wireit",
+        "coverage": "wireit",
+        "coverage:report": "node scripts/coverage-report.mjs",
         "parse": "node scripts/parse-dast.mjs"
     },
     "homepage": "https://github.com/Doenet/DoenetML#readme",
@@ -70,6 +72,14 @@
                 "fixtures/*.doenet",
                 "!fixtures/sir.doenet"
             ]
+        },
+        "coverage": {
+            "command": "node scripts/coverage-matrix.mjs && node scripts/coverage-report.mjs",
+            "dependencies": [
+                "../parser:build"
+            ],
+            "files": [],
+            "output": []
         },
         "golden-diff": {
             "command": "scripts/golden-diff.sh",

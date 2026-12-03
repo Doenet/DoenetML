@@ -137,6 +137,9 @@ impl SourceReader<'_> {
                     ty = Some(*component_type);
                 }
                 Step::Item(Collection::ListPoints, _) => ty = Some(Role::ListPoint.ty()),
+                Step::Item(Collection::Items, _) => {
+                    ty = cur.and_then(|c| self.item_type(t, c));
+                }
                 Step::Item(Collection::Picks, _) => {
                     let Some(Body::Choice(cid)) =
                         cur.map(|c| &self.outlined(t).elems[c.index()].body)
@@ -149,12 +152,11 @@ impl SourceReader<'_> {
                 Step::Item(..) => return Typed::Unknown,
                 Step::Iface(cid, id) => {
                     // Typed over every component of the name (COMP-11).
-                    let name = self.names().text(*id).to_string();
                     let hits: Vec<(TemplateId, ElemId)> = self
                         .choice(*cid)
                         .branches
                         .iter()
-                        .filter_map(|&b| match self.name_at(b, ROOT_SCOPE, &name) {
+                        .filter_map(|&b| match self.names().at_path(b, id) {
                             NameHit::One(x) => Some((b, x)),
                             _ => None,
                         })
@@ -202,6 +204,17 @@ impl SourceReader<'_> {
                     Some(PropType::Is(entry)) => Some(PropType::ListOf(entry)),
                     _ => read,
                 }
+            }
+            // What an answer's input decides (D55): a text answer's
+            // response is a text.
+            Some(PropType::ByElement)
+                if ty.def().machinery == Some(crate::components::Machinery::Answer)
+                    && let Some(c) = cur
+                    && self
+                        .answer_is_text(t, c, self.elem(t, c).node)
+                        .unwrap_or(false) =>
+            {
+                Some(PropType::Is(Role::TextValue.ty()))
             }
             other => other,
         };
@@ -270,7 +283,7 @@ mod tests {
 
     #[test]
     fn a_name_its_prop_and_an_entry() {
-        let src = r#"<point name="P">(1,2)</point><numberList name="l">1 2</numberList>
+        let src = r#"<point name="P">(1,2)</point><list type="number" name="l">1 2</list>
             <math name="m">x+1</math><boolean name="b">true</boolean>
             <p>$P $P.x $l $l[2] $m $b $P[1] $nothing</p>"#;
         assert_eq!(

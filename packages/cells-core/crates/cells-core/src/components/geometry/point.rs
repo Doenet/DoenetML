@@ -462,6 +462,12 @@ fn ride_graph(
         return Err(Error::Unsupported("<attractTo> a function's graph".into()));
     }
     let _ = raw_y;
+    // What an evaluation of a function reads: its formula, or an
+    // interpolated function's pieces (`evalExpr`, ADR 0095).
+    let evaluated = match ctx.reference_type(p)? {
+        Some(ty) if function && ty.prop_index("evalExpr").is_some() => "evalExpr",
+        _ => expr,
+    };
     let mut refs = |wiring: &mut ElemWiring, props: &[&'static str]| -> Result<Vec<Port>> {
         props
             .iter()
@@ -480,8 +486,8 @@ fn ride_graph(
         ]));
     }
     // A function's (ADR 0049): `x` held in its domain, `y` the function
-    // there.
-    let mut props = vec![expr];
+    // there, as an evaluation of it reads it.
+    let mut props = vec![evaluated];
     props.extend(crate::components::FUNCTION_PROPS);
     let f = refs(wiring, &props)?;
     let domain = [f[2], f[3], f[4], f[5]];

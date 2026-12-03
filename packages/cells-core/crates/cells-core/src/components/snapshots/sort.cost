@@ -1,17 +1,17 @@
-numbers in increasing order: cells 40 · essential 0 · constant 40 · instrs 0 · components 9
-an operand from an input moves in the order: cells 25 · essential 1 · constant 15 · instrs 6 · components 9
-a write to a sorted entry is dropped: it would move the entry: cells 19 · essential 0 · constant 19 · instrs 0 · components 7
-a write to a shuffled entry lands on the operand it shows: cells 32 · essential 3 · constant 17 · instrs 10 · components 11
-a shuffle holds every operand once, in the order the seed drew: cells 44 · essential 0 · constant 44 · instrs 0 · components 13
-a shuffled value follows its operand, in the place drawn: cells 31 · essential 1 · constant 18 · instrs 10 · components 11
-an invalid type is reported and dropped: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
-points sort by their first coordinate, each entry a point: cells 34 · essential 10 · constant 9 · instrs 13 · components 9
-points sort by the coordinate sortByComponent names: cells 34 · essential 10 · constant 9 · instrs 13 · components 9
-points keep their order by a coordinate they do not have: cells 27 · essential 8 · constant 11 · instrs 8 · components 7
-vectors sort by their displacement: cells 37 · essential 12 · constant 7 · instrs 11 · components 7
-vectors sort by their tail, by the coordinate sortByComponent names: cells 51 · essential 16 · constant 8 · instrs 16 · components 9
-points sort by a prop they have, any spelling: cells 34 · essential 10 · constant 9 · instrs 13 · components 9
-a drag of a shuffled point lands on the point it shows: cells 27 · essential 12 · constant 11 · instrs 4 · components 8
-a drag of a sorted point is dropped: it would move the point: cells 30 · essential 12 · constant 8 · instrs 9 · components 8
-booleans sort false before true, each entry a boolean: cells 30 · essential 0 · constant 30 · instrs 0 · components 10
-a point among other values is refused: cells 6 · essential 2 · constant 4 · instrs 0 · components 3
+numbers in increasing order: cells 44 · essential 0 · constant 44 · instrs 0 · components 9
+an operand from an input moves in the order: cells 28 · essential 1 · constant 18 · instrs 6 · components 9
+a write to a sorted entry is dropped: it would move the entry: cells 23 · essential 1 · constant 22 · instrs 0 · components 7
+a write to a shuffled entry lands on the operand it shows: cells 36 · essential 4 · constant 20 · instrs 10 · components 11
+a shuffle holds every operand once, in the order the seed drew: cells 48 · essential 0 · constant 48 · instrs 0 · components 13
+a shuffled value follows its operand, in the place drawn: cells 35 · essential 1 · constant 22 · instrs 10 · components 11
+an invalid type is reported and dropped: cells 22 · essential 0 · constant 22 · instrs 0 · components 5
+points sort by their first coordinate, each entry a point: cells 37 · essential 10 · constant 12 · instrs 13 · components 9
+points sort by the coordinate sortByComponent names: cells 37 · essential 10 · constant 12 · instrs 13 · components 9
+points keep their order by a coordinate they do not have: cells 29 · essential 8 · constant 13 · instrs 8 · components 7
+vectors sort by their displacement: cells 41 · essential 12 · constant 11 · instrs 11 · components 7
+vectors sort by their tail, by the coordinate sortByComponent names: cells 55 · essential 16 · constant 12 · instrs 16 · components 9
+points sort by a prop they have, any spelling: cells 37 · essential 10 · constant 12 · instrs 13 · components 9
+a drag of a shuffled point lands on the point it shows: cells 30 · essential 12 · constant 14 · instrs 4 · components 8
+a drag of a sorted point is dropped: it would move the point: cells 33 · essential 12 · constant 11 · instrs 9 · components 8
+booleans sort false before true, each entry a boolean: cells 32 · essential 0 · constant 32 · instrs 0 · components 10
+a point among other values is refused: cells 9 · essential 2 · constant 7 · instrs 0 · components 3

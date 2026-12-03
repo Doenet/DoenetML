@@ -88,6 +88,14 @@ component! {
         // cell, four numbers per variable; else no value (its domain is
         // the four props above).
         domainsExpr: by_planner,
+        // How an evaluation of it shows its value, as the current core's
+        // `<evaluate>` takes them from its function (ADR 0095).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
     }
     // `$f.formula`: its expression, as the current core names it.
     alternate_names {
@@ -291,13 +299,27 @@ pub(crate) fn n_variables(
 
 /// What a symbolic evaluation of a function does to the substituted
 /// expression (ADR 0081), as `program::substitute_post` reads it: its
-/// `simplify` (on unless `none` or `false`) and `expand`.
+/// `simplify` (on unless `none` or `false`, or a level short of full,
+/// ADR 0095) and `expand`.
 fn substitute_post(attrs: &Attrs) -> f64 {
-    let simplify = attrs
+    use crate::program::{Simplify, SimplifyLevel as L};
+    let (simplify, level) = match attrs
         .simplify
         .as_deref()
-        .is_none_or(|s| !matches!(s.trim().to_ascii_lowercase().as_str(), "none" | "false"));
-    f64::from(u8::from(simplify) | (u8::from(attrs.expand) << 1))
+        .map(crate::program::simplify_level)
+    {
+        None | Some(Some(Simplify::Full)) | Some(None) => (true, 0),
+        Some(Some(Simplify::None)) => (false, 0),
+        Some(Some(Simplify::Level(level))) => (
+            false,
+            match level {
+                L::Numbers => 1,
+                L::NumbersPreserveOrder => 2,
+                L::NormalizeOrder => 3,
+            },
+        ),
+    };
+    f64::from(u8::from(simplify) | (u8::from(attrs.expand) << 1) | (level << 2))
 }
 
 /// What a function of one variable is besides its expression (ADR 0049):

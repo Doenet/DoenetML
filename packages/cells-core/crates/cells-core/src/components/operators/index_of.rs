@@ -57,8 +57,14 @@ pub(crate) enum Find {
 }
 
 /// A diagnostic for an `<indexOf>` or `<searchSorted>` with no `target`,
-/// which no document can answer.
-const NO_TARGET: &str = "cells-index-no-target";
+/// which no document can answer: the registry's
+/// index-operator-missing-target.
+const NO_TARGET: &str = "doenet-w0134";
+/// An info for an operator with no values at all to look through: the
+/// registry's index-operator-no-values. Only a fact of the source is
+/// reported, an operator with no operands written; a list that is empty
+/// for a while as it runs is not (ADR 0013).
+const NO_VALUES: &str = "doenet-i0049";
 
 /// Its `value`: an instruction over the target, for the two that take
 /// one, and a hidden port per operand ([`operands`]).
@@ -126,14 +132,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let value = match (takes_target, attrs.target) {
         // No position, as the current core answers (0), with the warning.
         (true, None) => {
-            ctx.warn(
+            ctx.warn_with(
                 NO_TARGET,
-                &format!("<{}> has no `target` to look for", ty.tag()),
+                &format!(
+                    "`{}` has no `target` to look for, so it cannot report a position and gives 0.",
+                    ty.tag()
+                ),
+                &[("component", ty.tag().to_string())],
             );
             Wire::constant(0.0)
         }
         // Nothing to look through: no position.
-        _ if pieces.is_empty() => Wire::constant(0.0),
+        _ if pieces.is_empty() => {
+            ctx.warn_with(
+                NO_VALUES,
+                &format!(
+                    "`{}` has no values to look through, so it gives 0, which is not the index of any item.",
+                    ty.tag()
+                ),
+                &[("component", ty.tag().to_string())],
+            );
+            Wire::constant(0.0)
+        }
         (_, target) => {
             let mut args = Vec::new();
             if let Some(target) = target {

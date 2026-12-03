@@ -356,6 +356,62 @@ impl Document {
         {
             return;
         }
+        // A `<sort>` or `<shuffle>` of components (D46 part 2) shows them
+        // in its order (`componentOrder`, after its entries): content one
+        // after another, objects separated by commas.
+        if ty
+            .prop_index("inOrderOfComponents")
+            .and_then(value)
+            .is_some_and(|v| v == 1.0)
+        {
+            // Its items: a copied list of components among its children
+            // its items (COLL-4).
+            let mut kids: Vec<CompIdx> = Vec::new();
+            let mut todo: Vec<CompIdx> = self
+                .children(c)
+                .filter_map(|ch| match ch {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .collect();
+            todo.reverse();
+            while let Some(k) = todo.pop() {
+                if self
+                    .component_type(k)
+                    .plays(crate::components::Role::ItemList)
+                {
+                    let mut more: Vec<CompIdx> = self
+                        .children(k)
+                        .filter_map(|ch| match ch {
+                            Child::Component(k) => Some(k),
+                            Child::Text(_) => None,
+                        })
+                        .collect();
+                    more.reverse();
+                    todo.extend(more);
+                } else {
+                    kids.push(k);
+                }
+            }
+            let n = kids.len();
+            let start = ty.prop_defs().len() + n;
+            let order = cells.get(start..start + n).unwrap_or(&[]);
+            for (i, cell) in order.iter().enumerate() {
+                let at = self.cells[cell.index()];
+                let Some(&k) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
+                    continue;
+                };
+                let content = self
+                    .component_type(k)
+                    .typing()
+                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content);
+                if i > 0 && !content {
+                    out.push_str(", ");
+                }
+                self.push_text(k, out);
+            }
+            return;
+        }
         let shape = self.components.shape(c);
         // A value list shows its entries, separated by commas (ADR 0041).
         // A point list's own points (`(1, 2), (3, 4)`) likewise; a shape's

@@ -16,6 +16,7 @@ mod decl;
 pub(crate) mod define;
 pub(crate) mod geometry;
 pub(crate) mod inputs;
+pub mod one_value;
 pub(crate) mod operators;
 pub mod prop;
 mod shape;
@@ -146,7 +147,7 @@ component_types! {
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
-    P => containers::p::DEFINITION,
+    P => containers::check_work::P,
     ShortDescription => containers::short_description::DEFINITION,
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
@@ -164,8 +165,8 @@ component_types! {
     Section => containers::section::DEFINITION,
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
-    List => containers::list::DEFINITION,
-    ListItem => containers::list_item::DEFINITION,
+    List => containers::check_work::UL,
+    ListItem => containers::check_work::LI,
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
@@ -199,7 +200,7 @@ component_types! {
     Sq => containers::markup::SQ,
     C => containers::markup::C,
     Attr => containers::markup::ATTR,
-    Span => containers::markup::SPAN,
+    Span => containers::check_work::SPAN,
     Tag => containers::markup::TAG,
     Tagc => containers::markup::TAGC,
     Tage => containers::markup::TAGE,
@@ -213,10 +214,10 @@ component_types! {
     Rsq => containers::markup::RSQ,
     Br => containers::markup::BR,
     Hr => containers::markup::HR,
-    Div => containers::markup::DIV,
+    Div => containers::check_work::DIV,
     Pre => containers::markup::PRE,
     BlockQuote => containers::markup::BLOCK_QUOTE,
-    Ol => containers::markup::OL,
+    Ol => containers::check_work::OL,
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
     Introduction => containers::blocks::introduction::DEFINITION,
@@ -305,6 +306,10 @@ component_types! {
     Interval => values::interval::DEFINITION,
     SubsetOfReals => values::subset_of_reals::DEFINITION,
     IntervalList => values::interval_list::DEFINITION,
+    /// `<list>`: settled at load as the typed list of its entry type (D46).
+    UntypedList => values::list::DEFINITION,
+    /// A `<list>` of objects or content, settled from one (D46 part 2).
+    ItemList => values::item_list::DEFINITION,
     StructuralSequence => values::structural_sequence::DEFINITION,
     Matrix => values::matrix::DEFINITION,
     MatrixRow => values::matrix::row::DEFINITION,
@@ -381,6 +386,14 @@ component_types! {
     /// `<vectorField>`: arrows of a function's two outputs over a graph
     /// (ADR 0092).
     VectorField => geometry::field::VECTOR_FIELD,
+    /// A `<pointList>` of a repeat's points: one extending a
+    /// `<regularPolygon>`'s vertices (ADR 0091).
+    PointListOverIterations => geometry::over_iterations::point_list::DEFINITION,
+    /// `<considerAsResponses>` in an `<answer>`: the values it names are
+    /// responses the answer records at submit (ADR 0098).
+    ConsiderAsResponses => values::consider_as_responses::DEFINITION,
+    /// `<coords>`: a math whose tuples are vectors.
+    Coords => values::coords::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -799,10 +812,7 @@ impl ComponentType {
                 format!("{}{k}", self.given_coords().map_or("", |c| c[j])).into()
             }
             PropSel::At(PropAt::List) | PropSel::TableList => list_name().into(),
-            PropSel::At(PropAt::Sequence(i)) => list
-                .and_then(|l| l.sequences.get(i).copied())
-                .unwrap_or("")
-                .into(),
+            PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
                 let named = |parts: &[&str]| self.parts_sel(parts) == sel;
                 if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
@@ -832,7 +842,7 @@ impl ComponentType {
         if list.names.contains(&name) {
             return Some(PropAt::List);
         }
-        if let Some(i) = list.sequences.iter().position(|&s| s == name) {
+        if let Some(i) = self.shape().sequence_position(name) {
             return Some(PropAt::Sequence(i));
         }
         let index = |s: &str| s.parse::<usize>().ok().filter(|&k| k >= 1);
@@ -1512,7 +1522,23 @@ mod tests {
         // ADR 0088 added `set_formula_binds`, the variables a function's
         // formula binds, which an evaluation inlined in it must not
         // capture.
-        const PLAN_CTX_METHODS: usize = 51;
+        // ADR 0053 (sweep 5) added `content_joined`, an `<updateValue
+        // type="text">`'s new value of text and references joined.
+        // ADR 0095 added `may_be_number`, whether an operator's operand
+        // may hold a number as it runs, so a sum of numbers is a number.
+        // The list plan (step 4) added `item_count`, how many items a
+        // list of components holds (D46 part 2).
+        // ADR 0096 added `ref_shown` back (a callAction's missing-action
+        // warning names its target as written) and `warn_with`, a coded
+        // warning with the values of its message's blanks.
+        // ADR 0097 added `check_work_ancestor`, the prop of the nearest
+        // container a section-wide check work may be under.
+        // The list plan (step 4) added `component_rows`, a sort's or a
+        // shuffle's components as its rows (D46 part 2), and `item_refs`,
+        // the items of a list of components it is given by reference.
+        // ADR 0100 added `own_ports_expr`, a math cell over the element's
+        // own ports (a parabola's equation over its coefficients).
+        const PLAN_CTX_METHODS: usize = 60;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
@@ -1636,7 +1662,6 @@ mod tests {
         use super::ComponentType::*;
         &[
             Document,
-            Graph,
             Point,
             Number,
             NumberInput,
@@ -1648,7 +1673,6 @@ mod tests {
             MathInput,
             ChoiceInput,
             Choice,
-            P,
             ShortDescription,
             Hint,
             Setup,
@@ -1661,8 +1685,6 @@ mod tests {
             Group,
             Title,
             Ref,
-            List,
-            ListItem,
             InlineMath,
             DisplayMath,
             MathRow,

@@ -23,6 +23,9 @@ impl<'c> Builder<'c> {
                     && self.compiled.plans.templates[inst.template.index()]
                         .plan(inst.elem)
                         .points_from_elsewhere())
+                || self.compiled.plans.templates[inst.template.index()]
+                    .plan(inst.elem)
+                    .keeps_children
             {
                 continue;
             }

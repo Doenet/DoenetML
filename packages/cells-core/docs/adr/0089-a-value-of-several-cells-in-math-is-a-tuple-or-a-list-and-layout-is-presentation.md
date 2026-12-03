@@ -143,3 +143,15 @@ Done 2026-11-26. Decisions 1 to 3 tested by `tests/math_multi_cell.rs`
 and `tests/principles.rs`, decision 4 by `tests/math_functions.rs`,
 decision 5 by `components/containers/layout.rs`'s tests and the bridge's
 (`bridge.test.ts`).
+
+2026-12-01 (sweep 5, inputs): one reference alone to a value of several
+cells, read as the tuple of them with nothing applied (`<mathInput
+bindValueTo="$P">`, an `<updateValue>` whose target is a point), is
+built as the tuple of its cells, `SymKind::Tuple` (ADR 0064 §1), not a
+template, so a request for a tuple writes each coordinate; the template
+graph makes the same. A math input or an `<updateValue>` bound to a
+point reads it so (it was an arity mismatch). Still refused by the
+refusal analysis (`program/refuse.rs`): a point whose two coordinates
+come from one vector operator's shared inputs (a ray's `through`),
+where the tuple counts each shared source twice
+(`tests/bound_math_input.rs`).

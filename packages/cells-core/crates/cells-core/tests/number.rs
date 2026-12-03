@@ -87,8 +87,8 @@ fn a_written_literal_number_is_saved_and_restored() {
 #[test]
 fn a_number_reading_a_math_cell_evaluates_it() {
     let mut doc = load(
-        r#"<mathInput name="mi" prefill="1, 2, 3"/>
-           <mathList name="ml">4 5 6</mathList>
+        r#"<mathInput name="mi" prefill="(1, 2, 3)"/>
+           <list name="ml">4 5 6</list>
            <function name="f">x^4-8x^2+8</function>
            <number name="n0">7</number>
            <number name="n1" extend="$mi[2]"/>
@@ -103,7 +103,7 @@ fn a_number_reading_a_math_cell_evaluates_it() {
     assert_eq!(v(&doc, "n2", "value"), 6.0);
     assert_eq!(v(&doc, "n3", "value"), 8.0);
     assert_eq!(v(&doc, "n4", "value"), 3.0);
-    common::type_into(&mut doc, "mi", "1, x, 9");
+    common::type_into(&mut doc, "mi", "(1, x, 9)");
     assert!(v(&doc, "n1", "value").is_nan());
     assert_eq!(v(&doc, "n4", "value"), 9.0);
     assert_eq!(type_into(&mut doc, "w", 4.0), 0);

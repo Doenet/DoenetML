@@ -3,8 +3,12 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::program::{OpSpec, SymKind, VecOp, texts::Sep};
+use crate::tick::Request;
+
+use super::check_work;
 
 component! {
     /// `<section>`, `<subsection>`, `<subsubsection>`, `<problem>`,
@@ -70,6 +74,18 @@ component! {
         openState: by_planner { interactive, rendered },
         notCollapsible: computed(OpSpec::Not, [collapsible]),
         open: computed(OpSpec::Max, [notCollapsible, openState]),
+        // Its section-wide check work (ADR 0097, `check_work.rs`).
+        sectionWideCheckWork: by_planner { boolean },
+        numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+        maxNumAttempts: by_planner,
+        numAttemptsLeft: by_planner { read_by_action, rendered },
+        suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+        createSubmitAllButton: by_planner { rendered, boolean },
+        justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+        creditAchievedForCheckWork: by_planner { rendered },
+        // Shown neither drawn nor in its parent's text; planned as a
+        // display setting is (ADR 0071).
+        hide: display,
     }
     // How its heading reads: the renderer's, from its number and title;
     // the colors its heading bar shows its progress in (the steps of a
@@ -83,6 +99,12 @@ component! {
         completedColorDarkMode,
         inProgressColorDarkMode,
         notStartedColorDarkMode,
+        // How its section-wide check work shows (ADR 0097).
+        showCorrectness,
+        colorCorrectness,
+        colorAnswersSeparately,
+        submitLabel,
+        submitLabelNoCorrectness,
     }
     attributes {
         weight: Value,
@@ -100,8 +122,17 @@ component! {
         noAutoTitle: LiteralFlag,
         collapsible: Flag(false),
         startOpen: Flag(true),
+        sectionWideCheckWork: OptFlag,
+        maxNumAttempts: Value,
     }
+    actions { submitAllAnswers: submit_all }
     planner: Plan(plan),
+}
+
+/// `submitAllAnswers`: each answer in it not just submitted submits, and
+/// the submission counts (ADR 0097).
+fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    check_work::submit_all(view, Props::AT.numAttemptsLeft, Props::AT.numSubmissions)
 }
 
 /// The word a section's title shows for its `label` ("Problem").
@@ -325,14 +356,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ))),
         }
     };
+    let mut wiring = ElemWiring::of(ComponentType::Section);
+    let at = Props::PORTS;
+    let check = check_work::plan(
+        ctx,
+        &mut wiring,
+        check_work::Ports {
+            section_wide: at.sectionWideCheckWork,
+            num_submissions: at.numSubmissions,
+            max_num_attempts: at.maxNumAttempts,
+            suppress: at.suppressAnswerSubmitButtons,
+        },
+        attrs.sectionWideCheckWork.clone(),
+        attrs.maxNumAttempts.clone(),
+    );
     // A step of a cascade aggregates its scores, whatever it says, so it
-    // is scored, and complete, as one (ADR 0062).
-    let aggregate = flag(
-        "aggregateScores",
+    // is scored, and complete, as one (ADR 0062); and so does one with
+    // section-wide check work (ADR 0097).
+    let aggregate = check_work::aggregates(
+        &tag,
         attrs.aggregateScores,
-        section_tag.aggregates_scores,
-    )?
-    .max(f64::from(ctx.is_step()));
+        section_tag.aggregates_scores || ctx.is_step(),
+        check.literal,
+    )? || ctx.is_step();
     let include = flag(
         "includeParentNumber",
         attrs.includeParentNumber,
@@ -346,7 +392,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
         )));
     }
-    let mut wiring = ElemWiring::of(ComponentType::Section);
     let section_number = section_number(ctx, &mut wiring, include != 0.0 && !section_tag.list_item);
     let word = match &attrs.renameTo {
         Some(word) => word.trim().to_string(),
@@ -355,7 +400,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let title = title(ctx, &mut wiring, &attrs, &word);
     wiring.set_planned(Planned {
         weight: attrs.weight.unwrap_or(Source::given(1.0)).into(),
-        aggregateScores: Wire::constant(aggregate),
+        aggregateScores: Wire::constant(f64::from(aggregate)),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),
         listItem: Wire::constant(f64::from(section_tag.list_item)),
@@ -364,6 +409,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         title: title.into(),
         collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
         openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
+        sectionWideCheckWork: check.section_wide,
+        numSubmissions: check.num_submissions,
+        maxNumAttempts: check.max_num_attempts,
+        numAttemptsLeft: check.num_attempts_left,
+        suppressAnswerSubmitButtons: check.suppress,
+        createSubmitAllButton: check.create_button,
+        creditAchievedForCheckWork: check.credit_for_check_work,
     });
     Ok(wiring)
 }

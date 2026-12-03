@@ -235,3 +235,18 @@ makes: a text piece as written, a reference's or a child's value.
   string up by text: the planner interns every string it can be, so it
   makes none (decision 3's one maker stays the join). `SymKind::
   LetterNumber` reads a text as its letters' number.
+- *Done 2026-12-01 (sweep 5, inputs):* an `<updateValue type="text">`'s
+  new value of text and references (`newValue="$hello hello"`) is a
+  concatenation, `JoinWith` with `Sep::Empty`, of its pieces
+  (`PlanCtx::content_joined`, as `children_joined` joins a label's
+  children); a literal is a given text, blank the empty text.
+- *Done 2026-12-03 (sweep 6, content):* a `<text>` of text and references
+  (`<text>Hello $ti, $n is $b.</text>`) is their concatenation as well,
+  `PlanCtx::content_joined` with each reference read as its referent
+  shows in text (a number by its display settings, a math as its text, a
+  list's entries joined), where it was refused. The blank text between
+  two pieces of a value's content is kept (`$verb $animal` is `is fox`),
+  and blank text beside one reference leaves it a reference. An element
+  among its children (`<text>We <text>could</text></text>`) stays
+  refused: building it under a value's children is an open question
+  (COMP-1).

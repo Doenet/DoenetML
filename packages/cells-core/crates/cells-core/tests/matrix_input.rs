@@ -202,6 +202,68 @@ fn an_entry_by_row_then_column_writes_back() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// Bound to a `<math>` of math text, the math is the author's value a
+/// student writes (ADR 0018). Math text that is an expression (a matrix
+/// in LaTeX) is resized by a resize, and a box the resize added takes
+/// what is typed into it, as the current core's `matrixinput.test.ts`
+/// ("bind to matrix") does. Math text written as a tuple holds its
+/// entries (ADR 0064 §1): typing into a box writes its entry, and its
+/// count of entries is fixed, so a resize is dropped, as a `<matrix>`'s.
+#[test]
+fn bound_to_math_text_a_resize_writes_it() {
+    let mut doc = load_unpruned(
+        r#"<math name="m0" format="latex">\begin{matrix}a &amp; b\\c &amp; d\end{matrix}</math>
+           <matrixInput name="mi" bindValueTo="$m0"/>
+           <matrix extend="$mi.value" name="m1"/>"#,
+    )
+    .unwrap();
+    resize(&mut doc, "mi", "numRows", 3.0);
+    assert_eq!(text(&doc, "m0", "expr"), "[[a, b], [c, d], [＿, ＿]]");
+    type_into(&mut doc, "mi", 2, 0, "q");
+    assert_eq!(text(&doc, "m0", "expr"), "[[a, b], [c, d], [q, ＿]]");
+    assert_eq!(text(&doc, "m1", "expr"), "[[a, b], [c, d], [q, ＿]]");
+    assert_eq!(reference::check(&doc), None);
+
+    let mut doc = load_unpruned(
+        r#"<math name="t">(a,b)</math>
+           <matrixInput name="mi" bindValueTo="$t"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "mi", "expr"), "[[a], [b]]");
+    type_into(&mut doc, "mi", 1, 0, "q");
+    assert_eq!(text(&doc, "t", "expr"), "(a, q)");
+    resize(&mut doc, "mi", "numRows", 3.0);
+    assert_eq!(text(&doc, "t", "expr"), "(a, q)");
+    assert_eq!(doc.value("mi", "numRows"), Some(2.0));
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// Bound, a matrix input remembers its largest grid (ADR 0094): what a
+/// shrink cut off comes back when it grows again, as the current core's
+/// boxes keep what was typed into them.
+#[test]
+fn bound_it_remembers_its_largest_grid() {
+    let mut doc = load_unpruned(
+        r#"<mathInput name="m" prefill="(a,b)"/>
+           <matrixInput name="mi" bindValueTo="$m"/>"#,
+    )
+    .unwrap();
+    resize(&mut doc, "mi", "numRows", 3.0);
+    type_into(&mut doc, "mi", 2, 0, "q");
+    assert_eq!(text(&doc, "m", "expr"), "(a, b, q)");
+    resize(&mut doc, "mi", "numRows", 2.0);
+    assert_eq!(text(&doc, "m", "expr"), "(a, b)");
+    resize(&mut doc, "mi", "numColumns", 2.0);
+    assert_eq!(text(&doc, "m", "expr"), "[[a, ＿], [b, ＿]]");
+    type_into(&mut doc, "mi", 0, 1, "c");
+    resize(&mut doc, "mi", "numColumns", 1.0);
+    resize(&mut doc, "mi", "numRows", 3.0);
+    assert_eq!(text(&doc, "m", "expr"), "[[a], [b], [q]]");
+    resize(&mut doc, "mi", "numColumns", 2.0);
+    assert_eq!(text(&doc, "m", "expr"), "[[a, c], [b, ＿], [q, ＿]]");
+    assert_eq!(reference::check(&doc), None);
+}
+
 /// As an answer's input, its matrix is the response.
 #[test]
 fn as_an_answer_input() {

@@ -199,8 +199,24 @@ impl<'c> Stamp<'c> {
                         self.needs_index(count, ip, t);
                         (items.into_iter().map(At::Comp).collect(), follows)
                     }
-                    Step::Item(Collection::ListPoints, ip) => {
-                        let points: Vec<At> = self.children(c).into_iter().map(At::Comp).collect();
+                    Step::Item(Collection::ListPoints | Collection::Items, ip) => {
+                        // A list of components' items: a copied list of
+                        // components among its children its items (COLL-4).
+                        let mut kids = Vec::new();
+                        let mut todo = self.children(c);
+                        todo.reverse();
+                        while let Some(k) = todo.pop() {
+                            if matches!(step, Step::Item(Collection::Items, _))
+                                && self.component_type(k).plays(Role::ItemList)
+                            {
+                                let mut more = self.children(k);
+                                more.reverse();
+                                todo.extend(more);
+                            } else {
+                                kids.push(k);
+                            }
+                        }
+                        let points: Vec<At> = kids.into_iter().map(At::Comp).collect();
                         self.needs_index(Count::Fixed(points.len() as u32), ip, t);
                         (points, false)
                     }
@@ -493,6 +509,13 @@ impl<'c> Stamp<'c> {
             },
         };
         let ty = self.component_type(c);
+        // An error box (an element boxed on a later compile) has no props:
+        // what reads one reads the missing value, and what fails about it
+        // is reported where it was boxed and by the checks of what names
+        // it (an extend of it).
+        if ty.plays(Role::Refused) {
+            return none(label);
+        }
         let sel = match prop {
             Some(p) => Some(p.sel),
             None => {

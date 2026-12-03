@@ -24,7 +24,7 @@ fn bound_read_from_a_sibling_is_a_forward_min() {
         r#"<numberInput name="numPages" value="5"/>
            <numberInput name="stored" value="2"/>
            <number name="upper">min($stored, $numPages)</number>
-           <number name="page">clamp($upper, 1, 1e300)</number>"#,
+           <number name="page">clamp($upper, 1, 1000000)</number>"#,
     )
     .unwrap();
     set_unchecked(&mut doc, "page", "value", 9.0);

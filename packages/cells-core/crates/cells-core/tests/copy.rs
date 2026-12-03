@@ -558,3 +558,132 @@ fn a_copy_of_an_iteration_value_reads_it() {
         );
     }
 }
+
+const GROUP_SNAPSHOT: &str = r#"<booleanInput name="show"><label>show</label></booleanInput>
+<graph name="g1">
+  <group name="gr">
+    <point name="P" x="1" y="2"/>
+    <point name="Q" x="$P.x" y="5"/>
+  </group>
+</graph>
+<graph name="g2">
+  <conditionalContent name="cc">
+    <case condition="$show"><group name="h" COPY="$gr"/></case>
+    <else><group name="h"><point name="P" x="0" y="0"/><point name="Q" x="0" y="0"/></group></else>
+  </conditionalContent>
+</graph>
+<number name="px">$cc.h.P.x</number>
+<number name="qx">$cc.h.Q.x</number>"#;
+
+/// A group copied into a case, from outside it (CPY-2's snapshot idiom):
+/// a copy with state shows the group as the reader left it when the case
+/// first opens, and keeps it; a reference inside the copied part names the
+/// copy's counterpart. A copy shows the group as written; an extend stays
+/// linked.
+#[test]
+fn a_group_copied_into_a_case_is_a_snapshot() {
+    for (kind, at_open, after_move) in [
+        ("copyWithState", 5.0, 5.0),
+        ("copy", 1.0, 1.0),
+        ("extend", 5.0, 7.0),
+    ] {
+        let mut doc = load(&GROUP_SNAPSHOT.replace("COPY", kind)).unwrap();
+        no_errors(&doc);
+        move_point(&mut doc, "gr.P", 5.0, 5.0);
+        set(&mut doc, "show", "value", 1.0);
+        assert_eq!(v(&doc, "px", "value"), at_open, "{kind}");
+        assert_eq!(v(&doc, "qx", "value"), at_open, "{kind}: Q reads its P");
+        move_point(&mut doc, "gr.P", 7.0, 7.0);
+        assert_eq!(v(&doc, "px", "value"), after_move, "{kind}");
+        assert_eq!(v(&doc, "qx", "value"), after_move, "{kind}");
+        if kind != "extend" {
+            // The copy's P moves its own Q, not the group's.
+            move_point(&mut doc, "cc.h.P", -1.0, -1.0);
+            assert_eq!(v(&doc, "qx", "value"), -1.0, "{kind}");
+            assert_eq!(
+                (v(&doc, "gr.P", "x"), v(&doc, "gr.Q", "x")),
+                (7.0, 7.0),
+                "{kind}"
+            );
+        }
+    }
+}
+
+/// The snapshot survives a reload.
+#[test]
+fn a_group_snapshot_survives_a_reload() {
+    let src = GROUP_SNAPSHOT.replace("COPY", "copyWithState");
+    let mut doc = load(&src).unwrap();
+    move_point(&mut doc, "gr.P", 5.0, 5.0);
+    set(&mut doc, "show", "value", 1.0);
+    move_point(&mut doc, "gr.P", 7.0, 7.0);
+    let saved = doc.save_state();
+    let mut again = load(&src).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(
+        (v(&again, "gr.P", "x"), v(&again, "px", "value")),
+        (7.0, 5.0)
+    );
+}
+
+/// A group copied into a case from another template: its `$ref` children
+/// name its own parts, a reference out of it keeps its referent, and a
+/// group in a repeat's iteration copies through the path that names it.
+#[test]
+fn a_group_copied_across_templates_reads_through_its_path() {
+    let src = r#"<booleanInput name="show" prefill="true"><label>show</label></booleanInput>
+<graph><point name="K" x="2" y="0"/></graph>
+<group name="gr">
+  <booleanInput name="b"><label>b</label></booleanInput>
+  <boolean name="c">$b</boolean>
+  <number name="k">$K.x</number>
+</group>
+<repeatForSequence name="r" from="1" to="2" valueName="v">
+  <group name="it"><number name="n">10 $v</number></group>
+</repeatForSequence>
+<conditionalContent name="cc">
+  <case condition="$show">
+    <group name="h" copy="$gr"/>
+    <group name="j" copy="$r[2].it"/>
+  </case>
+  <else>
+    <group name="h"><booleanInput name="b"><label>b</label></booleanInput><boolean name="c">false</boolean><number name="k">0</number></group>
+    <group name="j"><number name="n">0</number></group>
+  </else>
+</conditionalContent>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    set(&mut doc, "cc.h.b", "value", 1.0);
+    assert_eq!(
+        (v(&doc, "cc.h.c", "value"), v(&doc, "gr.c", "value")),
+        (1.0, 0.0)
+    );
+    assert_eq!(v(&doc, "cc.h.k", "value"), 2.0);
+    move_point(&mut doc, "K", 6.0, 0.0);
+    assert_eq!(v(&doc, "cc.h.k", "value"), 6.0);
+    assert_eq!(v(&doc, "cc.j.n", "value"), 20.0);
+}
+
+/// A copy of an extend of a container takes what the whole chain writes:
+/// the extend's referent's attributes too (ADR 0056).
+#[test]
+fn a_copy_of_an_extended_container_takes_the_chains_attributes() {
+    for kind in ["copy", "copyWithState"] {
+        let doc = load(&format!(
+            r#"<graph name="g" xmax="5"><point name="A">(1,2)</point></graph>
+<graph extend="$g" name="g2" xmin="-3"/>
+<graph {kind}="$g2" name="g3"/>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        assert_eq!(
+            (
+                v(&doc, "g3", "xMin"),
+                v(&doc, "g3", "xMax"),
+                v(&doc, "g3.A", "x")
+            ),
+            (-3.0, 5.0, 1.0),
+            "{kind}"
+        );
+    }
+}

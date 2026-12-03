@@ -28,6 +28,9 @@ component! {
     default_prop: numbers,
     props {
         numComponents: list_len { rendered },
+        // Shown neither drawn nor in its parent's text; planned as a
+        // display setting is (ADR 0071).
+        hide: display,
     }
     list {
         names: [numbers, values],
@@ -99,7 +102,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None => Wire::own(numbers[k]),
                 Some(exprs) => {
                     let id = ctx.operator_expr(exprs, |texts| spelled(scan, texts, k));
-                    let expr = wiring.hidden_wire(kind.expr(Some(id), Post::None));
+                    let post = over_math::numbers_post(ctx, kind, exprs, Post::None);
+                    let expr = wiring.hidden_wire(kind.expr(Some(id), post));
                     Source::held_of(expr, numbers[k]).into()
                 }
             })

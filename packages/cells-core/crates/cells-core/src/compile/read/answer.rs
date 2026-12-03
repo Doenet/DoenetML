@@ -79,8 +79,10 @@ impl SourceReader<'_> {
     }
 
     /// What an answer with no `type` compares as its inputs decide (D55):
-    /// the one kind of value every input written in it is. `None` with a
-    /// `type`, with no input written, or with inputs of several kinds.
+    /// the one type the inputs written in it share, through composites
+    /// (D84 item 8), as the "same as" graph resolved it
+    /// (`compile/read/same_as.rs`). `None` with a `type`, with no input
+    /// written, or with inputs of no one type.
     pub(in crate::compile) fn answer_inputs_kind(
         &self,
         t: TemplateId,
@@ -90,14 +92,10 @@ impl SourceReader<'_> {
         if self.dast.attr_peek(el, "type").is_some() {
             return None;
         }
-        let mut kinds = self
-            .elem_children(t, e)
-            .into_iter()
-            .map(|k| &self.outlined(t).elems[k.index()])
-            .filter(|k| k.node != NodeId::NONE && k.component_type.response().is_some())
-            .map(|k| k.component_type.input_value_kind());
-        let first = kinds.next()??;
-        kinds.all(|k| k == Some(first)).then_some(first)
+        match self.same_as(t, e, crate::components::Place::Children)? {
+            super::same_as::Resolved::Is(ty) => crate::components::PropType::Is(*ty).value_kind(),
+            _ => None,
+        }
     }
 
     /// Whether answer `e` (at `el`) compares a text (ADR 0067): it is
@@ -179,6 +177,45 @@ impl SourceReader<'_> {
         (!choices.is_empty() && choices.iter().all(|&n| d.str(n) == "choice")).then_some(choices)
     }
 
+    /// How answer `el` reads its math text and what is typed into the
+    /// input it makes (ADR 0098): with a literal `splitSymbols="false"`,
+    /// multi-letter symbols whole; one written with a reference is
+    /// refused.
+    pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
+        let Some(a) = self.dast.attr(el, "splitSymbols") else {
+            return Ok(None);
+        };
+        match self.attr_text(a) {
+            Some(text) if text.trim().eq_ignore_ascii_case("false") => Ok(Some(MathRead {
+                opts: Some(crate::sym::ParseOpts {
+                    no_split: true,
+                    ..Default::default()
+                }),
+            })),
+            Some(_) => Ok(None),
+            None => Err(Error::Unsupported(
+                "<answer splitSymbols> written with a reference: only a literal is modelled".into(),
+            )),
+        }
+    }
+
+    /// Whether answer `el` is hand graded (ADR 0098): `handGraded`, a
+    /// literal flag; one written with a reference is refused.
+    pub(in crate::compile) fn hand_graded(&self, el: NodeId) -> Result<bool> {
+        let Some(a) = self.dast.attr(el, "handGraded") else {
+            return Ok(false);
+        };
+        match self.attr_text(a) {
+            Some(text) => Ok(!matches!(
+                text.trim().to_ascii_lowercase().as_str(),
+                "false" | "none"
+            )),
+            None => Err(Error::Unsupported(
+                "<answer handGraded> written with a reference: only a literal is modelled".into(),
+            )),
+        }
+    }
+
     /// How many of answer `el`'s awards are credited (`numAwardsCredited`,
     /// 1 without one): a literal positive integer (ADR 0077).
     pub(in crate::compile) fn num_awards_credited(&self, el: NodeId) -> Result<u8> {
@@ -237,6 +274,10 @@ impl SourceReader<'_> {
         ];
         for &name in OUT_OF_SCOPE {
             if case_ok && name == "caseInsensitiveMatch" {
+                continue;
+            }
+            // An answer's literal `splitSymbols` (ADR 0098).
+            if tag == "answer" && name == "splitSymbols" {
                 continue;
             }
             if self.dast.attr(el, name).is_some() {
@@ -391,8 +432,109 @@ impl SourceReader<'_> {
         }
     }
 
+    /// The value reference `p` reads, as an answer records it (ADR 0098):
+    /// the element it names, in its template, and the prop it reads; None
+    /// with an index.
+    pub(in crate::compile) fn value_target(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId, Option<RefProp>)> {
+        let plan = &ar.refs[p.index()];
+        // No index, into a list or a collection.
+        if !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || (plan.node != NodeId::NONE && self.dast.macro_has_index(plan.node))
+        {
+            return None;
+        }
+        let (at, x) = self.static_target(ar, t, p)?;
+        Some((at, x, plan.prop))
+    }
+
+    /// How many references a `<considerAsResponses>` (at `el`) holds.
+    pub(in crate::compile) fn considered_count(&self, el: NodeId) -> usize {
+        self.dast
+            .children(el)
+            .iter()
+            .filter(|&&n| self.dast.kind(n) == NodeKind::Macro)
+            .count()
+    }
+
     /// The input a reference plan names (`$mi`, `$mi.value`), as (hops,
     /// element) and its type; None for anything else.
+    /// The inputs written inside child `k` of an answer, in template `t`,
+    /// where `k` is content or a group of several that holds them as
+    /// written (D84 item 8): every input under it, in order, not into an
+    /// answer in it. `None` for any other child, or one holding an award,
+    /// which belongs to the answer itself.
+    pub(in crate::compile) fn inputs_inside(
+        &self,
+        t: TemplateId,
+        k: ElemId,
+    ) -> Option<Vec<ElemId>> {
+        use crate::components::types::TypeKind;
+        let el = &self.outlined(t).elems[k.index()];
+        let ty = el.component_type;
+        // A `<repeat>`: its inputs are each iteration's, a response per
+        // iteration (`iteration_responses`), none the answer's own.
+        if matches!(el.body, Body::Repeat { .. }) && el.node != NodeId::NONE {
+            return Some(Vec::new());
+        }
+        let content = ty.typing().is_some_and(|x| x.kind == TypeKind::Content);
+        let group = ty.type_decl() == crate::components::TypeDecl::ByElement
+            && ty.structure_kind().is_some()
+            && matches!(el.body, Body::Plain);
+        if !(content || group) || ty.def().machinery == Some(Machinery::Answer) {
+            return None;
+        }
+        let mut out = Vec::new();
+        for c in self.elem_children(t, k) {
+            let kid = &self.outlined(t).elems[c.index()];
+            if kid.component_type.plays(Role::Award) {
+                return None;
+            }
+            if kid.node != NodeId::NONE && kid.component_type.response().is_some() {
+                out.push(c);
+            } else if let Some(more) = self.inputs_inside(t, c) {
+                out.extend(more);
+            }
+        }
+        Some(out)
+    }
+
+    /// The input reference `p`, planned from template `t`, names in an
+    /// iteration of a `<repeat>` that is a child of answer `e` (`$r[1].mi`):
+    /// the body template and the input there. None for any other.
+    pub(in crate::compile) fn iteration_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let r = &ar.refs[p.index()];
+        if r.hops != 0 || !r.prop.is_none_or(|p| p.is("value")) || !r.entries.is_empty() {
+            return None;
+        }
+        let [.., Step::Elem(rep), Step::Iter(_), Step::Elem(x)] = r.steps[..] else {
+            return None;
+        };
+        if !self.elem_children(t, e).contains(&rep) {
+            return None;
+        }
+        let Body::Repeat { template: tb } = self.outlined(t).elems[rep.index()].body else {
+            return None;
+        };
+        let input = self.outlined(tb).elems[x.index()].component_type;
+        matches!(
+            input.response(),
+            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
+        )
+        .then_some((tb, x))
+    }
+
     pub(in crate::compile) fn input_named(
         &self,
         ar: &Arenas,

@@ -6,8 +6,8 @@ spec! {
     set_small_to_zero;
 
     case "below the default threshold, and above it" {
-        doenet r#"<setSmallToZero name="a">1e-15</setSmallToZero>
-                  <setSmallToZero name="b">1e-13</setSmallToZero>
+        doenet r#"<setSmallToZero name="a">0.000000000000001</setSmallToZero>
+                  <setSmallToZero name="b">0.0000000000001</setSmallToZero>
                   <setSmallToZero name="c">-3</setSmallToZero>"#;
         expect { "a.value" = 0, "b.value" = 1e-13, "c.value" = -3, "a.threshold" = 1e-14 }
     }

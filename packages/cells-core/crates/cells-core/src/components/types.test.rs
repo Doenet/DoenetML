@@ -210,7 +210,9 @@ fn a_type_by_element_is_one_the_tag_cannot_type() {
                 t.structure_kind().is_some()
                     || t.entries_by_type()
                     || t.list_entry() == Some(EntryKind::Any)
-                    || t == C::Response,
+                    || t == C::Response
+                    // A `<list>`, settled as a typed list at load.
+                    || matches!(t.def().settle, Some(crate::components::Settle::ListByEntry(_))),
                 "{t:?}"
             );
         }
@@ -466,6 +468,7 @@ fn prop_names(t: ComponentType) -> Vec<&'static str> {
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
+        names.extend(list.point_sequences.iter().copied());
     }
     names
 }
@@ -652,7 +655,11 @@ fn every_place_wants_something() {
             t.places().contains(&place),
             "{t:?} has no {place:?} to override"
         );
-        if let Want::SameAs(other) = want {
+        // The graph's own places (an owner, the inputs written in it) are
+        // on every element.
+        if let Want::SameAs(other) = want
+            && !matches!(other, Place::Owner | Place::Inputs)
+        {
             assert!(
                 t.places().contains(&other),
                 "{t:?}'s {place:?} names {other:?}"

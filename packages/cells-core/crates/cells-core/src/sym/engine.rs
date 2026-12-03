@@ -70,7 +70,7 @@ impl Engine {
 
     /// Store `e`, or find it: the handle of an equal expression already
     /// stored.
-    fn push(&mut self, e: Expr) -> Handle {
+    pub(super) fn push(&mut self, e: Expr) -> Handle {
         let key = self.hasher.hash_one(&e);
         if let Some(&h) = self.index.get(&key) {
             if self.exprs[h.index()] == e {
@@ -116,11 +116,56 @@ impl Engine {
         Ok(self.push(e))
     }
 
+    /// The number `text` is, read as math reads text (D66 decision 6:
+    /// `1/2` is 0.5, `pi` is π; `1e3` is the product `1·e·3`, no literal),
+    /// stored nowhere, so a tick may read a text this way as often as it
+    /// changes. The missing value for text that is no real number (an
+    /// infinity is one), blank text included (D69: a number from a text that is no number is
+    /// missing).
+    pub fn number_of_text(&mut self, text: &str) -> f64 {
+        let text = text.trim();
+        // Plain decimals, the common case, without the parser.
+        if !text.is_empty()
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'+'))
+            && let Ok(v) = text.parse::<f64>()
+        {
+            return v;
+        }
+        let x = match self.convert_text(text) {
+            Ok(Expr::Blank) | Err(_) => f64::NAN,
+            Ok(e) if has_blank(&e) => f64::NAN,
+            Ok(e) => real(me::evaluate_to_constant(&e)),
+        };
+        if x.is_nan() {
+            crate::program::MISSING
+        } else {
+            x
+        }
+    }
+
+    /// The expression `text` is, read as math reads text, stored once
+    /// (the engine keeps one handle per expression): a text inside math
+    /// (REF-5, ADR 0064 §3). Text that is no math is the blank expression,
+    /// shown as `＿`, as an unparsable `<mathInput>` is, and so is text of
+    /// several values separated by commas: a math is one value (D81).
+    pub fn math_of_text(&mut self, text: &str) -> Handle {
+        let e = if crate::components::one_value::comma_outside_brackets(text) {
+            Expr::Blank
+        } else {
+            self.convert_text(text).unwrap_or(Expr::Blank)
+        };
+        self.push(e)
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
         }
-        self.parser.convert(text).map_err(|e| e.to_string())
+        self.parser
+            .convert(&super::workarounds::regroup_powers(text))
+            .map_err(|e| e.to_string())
     }
 
     /// Parse math text into a builder tree without storing it; `cellN<i>`
@@ -196,6 +241,54 @@ impl Engine {
         }
         let e = me::substitute(&self.exprs[template.index()], &subs);
         self.push(e)
+    }
+
+    /// `h` simplified to `level` (ADR 0095): numbers folded, with or
+    /// without reordering, or operands put in the default order.
+    pub fn simplify_level(&mut self, h: Handle, level: crate::program::SimplifyLevel) -> Handle {
+        use crate::program::SimplifyLevel as L;
+        let e = &self.exprs[h.index()];
+        let e = match level {
+            L::Numbers => me::evaluate_numbers(e),
+            L::NumbersPreserveOrder => me::evaluate_numbers_preserve_order(e),
+            L::NormalizeOrder => me::default_order(e),
+        };
+        self.push(e)
+    }
+
+    /// `h`, `template` instantiated over `cells`, as the number it
+    /// evaluates to when every cell leaf of `template` holds a number (a
+    /// math leaf an expression that is one: `5`, `-2`, not `6/2`), and it
+    /// evaluates to one; `None` otherwise (ADR 0095).
+    pub fn number_of_numbers(
+        &mut self,
+        template: Handle,
+        h: Handle,
+        cells: &[f64],
+    ) -> Option<Handle> {
+        let leaves = self
+            .leaves
+            .entry(template)
+            .or_insert_with(|| cell_leaves(&self.exprs[template.index()]));
+        let numbers = leaves.iter().all(|&(cell, math)| {
+            let v = cells[cell as usize];
+            if crate::program::is_missing(v) || v.is_nan() {
+                false
+            } else if math {
+                match &self.exprs[Handle::from_value(v).index()] {
+                    Expr::Num(_) => true,
+                    Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+                    _ => false,
+                }
+            } else {
+                true
+            }
+        });
+        if !numbers {
+            return None;
+        }
+        let v = self.evaluate(h, None);
+        (!v.is_nan()).then(|| self.num(v))
     }
 
     /// Parse math text with no cell leaves to a stored expression.
@@ -278,7 +371,7 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(me::LatexToAstOptions::default());
+            let mut p = me::LatexToAst::new(latex_options());
             me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
@@ -315,46 +408,83 @@ impl Engine {
     /// for, a transposed one while one row is; anything else becomes a
     /// matrix, as the current core's matrix input resizes a bound value.
     pub fn resize_matrix(&mut self, h: Handle, rows: u32, cols: u32) -> Handle {
+        self.resize_matrix_from(h, rows, cols, None)
+    }
+
+    /// `h` made `rows` by `cols` as [`Engine::resize_matrix`] makes it, an
+    /// entry the resize adds taken from `memory` at its row and column
+    /// where it has one (a bound matrix input's largest grid, ADR 0094),
+    /// else blank.
+    pub fn resize_matrix_from(
+        &mut self,
+        h: Handle,
+        rows: u32,
+        cols: u32,
+        memory: Option<Handle>,
+    ) -> Handle {
         let e = self.exprs[h.index()].clone();
-        let resized = |xs: Vec<Expr>, n: u32| -> Vec<Expr> {
+        let memory = memory.map(|m| self.exprs[m.index()].clone());
+        let fill = |r: u32, c: u32| {
+            memory
+                .as_ref()
+                .and_then(|m| grid_entry(m, r, c))
+                .unwrap_or(Expr::Blank)
+        };
+        let resized = |xs: Vec<Expr>, n: u32, at: &dyn Fn(u32) -> Expr| -> Vec<Expr> {
             let mut xs = xs;
-            xs.resize(n as usize, Expr::Blank);
+            let have = xs.len() as u32;
+            xs.truncate(n as usize);
+            xs.extend((have..n).map(at));
             xs
         };
         let out = match e {
             Expr::Seq(kind, xs) if is_vector(kind) && cols == 1 => {
-                Expr::Seq(kind, resized(xs, rows))
+                Expr::Seq(kind, resized(xs, rows, &|r| fill(r, 0)))
             }
             Expr::Pow(base, t) if is_transpose(&base, &t) && rows == 1 => match *base {
-                Expr::Seq(kind, xs) => Expr::Pow(Box::new(Expr::Seq(kind, resized(xs, cols))), t),
+                Expr::Seq(kind, xs) => Expr::Pow(
+                    Box::new(Expr::Seq(kind, resized(xs, cols, &|c| fill(0, c)))),
+                    t,
+                ),
                 _ => unreachable!("a transpose of a vector"),
             },
             Expr::Prime(base)
                 if rows == 1 && matches!(&*base, Expr::Seq(k, _) if is_vector(*k)) =>
             {
                 match *base {
-                    Expr::Seq(kind, xs) => {
-                        Expr::Prime(Box::new(Expr::Seq(kind, resized(xs, cols))))
-                    }
+                    Expr::Seq(kind, xs) => Expr::Prime(Box::new(Expr::Seq(
+                        kind,
+                        resized(xs, cols, &|c| fill(0, c)),
+                    ))),
                     _ => unreachable!("a transpose of a vector"),
                 }
             }
             e => {
                 let old = e.clone();
                 let m = me::Mat::generate(rows, cols, |r, c| {
-                    match grid_of(&old) {
-                        Grid::Matrix(m) => m.get(r, c).cloned(),
-                        Grid::Column(xs) if c == 0 => xs.get(r as usize).cloned(),
-                        Grid::Row(xs) if r == 0 => xs.get(c as usize).cloned(),
-                        Grid::One(x) if r == 0 && c == 0 => Some(x.clone()),
-                        _ => None,
-                    }
-                    .unwrap_or(Expr::Blank)
+                    grid_entry(&old, r, c).unwrap_or_else(|| fill(r, c))
                 });
                 Expr::Matrix(m)
             }
         };
         self.push(out)
+    }
+
+    /// The largest grid a bound matrix input has had (ADR 0094): `h`
+    /// read as a grid ([`Engine::matrix_size`]) over `memory`, the grid
+    /// before, as large as both, each entry `h`'s where it has one, else
+    /// `memory`'s, else blank.
+    pub fn remember_grid(&mut self, memory: Option<Handle>, h: Handle) -> Handle {
+        let (r1, c1) = self.matrix_size(h);
+        let (r0, c0) = memory.map_or((0, 0), |m| self.matrix_size(m));
+        let now = self.exprs[h.index()].clone();
+        let before = memory.map(|m| self.exprs[m.index()].clone());
+        let m = me::Mat::generate(r0.max(r1), c0.max(c1), |r, c| {
+            grid_entry(&now, r, c)
+                .or_else(|| before.as_ref().and_then(|b| grid_entry(b, r, c)))
+                .unwrap_or(Expr::Blank)
+        });
+        self.push(Expr::Matrix(m))
     }
 
     /// The cell each entry of a matrix's template is, by row, when the
@@ -464,12 +594,11 @@ impl Engine {
     /// scalar's first entry is `d` itself. None for an index that names
     /// no entry. A matrix's row `k` takes `d`'s entries, as many as its
     /// columns (one alone for one column); a transposed vector's one row
-    /// takes them all, still transposed (ADR 0060).
+    /// takes them all, still transposed (ADR 0060). The blank expression
+    /// is a scalar: a blank entry of a vector a bound matrix input grew
+    /// takes what is typed into its box.
     pub fn with_entry(&mut self, h: Handle, k: f64, d: Handle) -> Option<Handle> {
         let e = &self.exprs[h.index()];
-        if matches!(e, Expr::Blank) {
-            return None;
-        }
         let dx = &self.exprs[d.index()];
         let d_entries = || match Self::entries_of(dx) {
             Some(xs) => xs.to_vec(),
@@ -525,6 +654,20 @@ impl Engine {
 
     /// How many entries `h` holds read as a list's (ADR 0063): a list's
     /// items, else 1 (a tuple, a point, a scalar, the blank expression).
+    /// `h` read as a list's, its first `max` items where it has more (a
+    /// list with `maxNumber`, D85 item 8); else `h` itself.
+    pub fn list_at_most(&mut self, h: Handle, max: usize) -> Handle {
+        match Self::list_items(&self.exprs[h.index()]) {
+            Some(xs) if xs.len() > max => {
+                let e = Expr::Seq(me::expr::SeqKind::List, xs[..max].to_vec());
+                self.push(e)
+            }
+            _ => h,
+        }
+    }
+
+    /// How many entries `h` holds, read as a list's (ADR 0063): a list's
+    /// items, else 1.
     pub fn list_count(&self, h: Handle) -> usize {
         Self::list_items(&self.exprs[h.index()]).map_or(1, <[_]>::len)
     }
@@ -711,6 +854,15 @@ impl Engine {
 
     /// The tuple of the expressions `hs`, in order: a `<math>` written as
     /// a tuple, of its entries (ADR 0064 §1).
+    pub fn list(&mut self, hs: &[Handle]) -> Handle {
+        let e = Expr::Seq(
+            me::expr::SeqKind::List,
+            hs.iter().map(|h| self.exprs[h.index()].clone()).collect(),
+        );
+        self.push(e)
+    }
+
+    /// The tuple of `hs`.
     pub fn tuple(&mut self, hs: &[Handle]) -> Handle {
         let e = Expr::Seq(
             me::expr::SeqKind::Tuple,
@@ -740,6 +892,67 @@ impl Engine {
     /// The blank expression, `＿`.
     pub fn blank(&mut self) -> Handle {
         self.push(Expr::Blank)
+    }
+
+    /// The numerator and the denominator of `h` as a fraction input's
+    /// boxes show them, as the current core splits a value: a quotient's
+    /// two operands, a negated quotient's with the sign in the numerator,
+    /// the blank in both for the blank, anything else over 1.
+    fn fraction_parts(&self, h: Handle) -> (Expr, Expr) {
+        match &self.exprs[h.index()] {
+            Expr::Div(a, b) => ((**a).clone(), (**b).clone()),
+            Expr::Neg(x) if matches!(&**x, Expr::Div(..)) => {
+                let Expr::Div(a, b) = &**x else {
+                    unreachable!("matched above")
+                };
+                (Expr::Neg(a.clone()), (**b).clone())
+            }
+            Expr::Blank => (Expr::Blank, Expr::Blank),
+            e => (e.clone(), number(1.0)),
+        }
+    }
+
+    /// The fraction of a numerator and a denominator: their quotient, the
+    /// blank when both are blank.
+    fn fraction_of(&mut self, num: Expr, den: Expr) -> Handle {
+        if matches!((&num, &den), (Expr::Blank, Expr::Blank)) {
+            return self.blank();
+        }
+        self.push(Expr::Div(Box::new(num), Box::new(den)))
+    }
+
+    /// The numerator (or, with `den`, the denominator) of `h`, as a
+    /// fraction input's box shows it ([`Self::fraction_parts`]).
+    pub fn fraction_part(&mut self, h: Handle, den: bool) -> Handle {
+        let (n, d) = self.fraction_parts(h);
+        self.push(if den { d } else { n })
+    }
+
+    /// `h` with its numerator (or, with `den`, its denominator) replaced
+    /// by `d`: the fraction a fraction input bound to `h` writes when a
+    /// student types into that box.
+    pub fn with_fraction_part(&mut self, h: Handle, den: bool, d: Handle) -> Handle {
+        let (n, m) = self.fraction_parts(h);
+        let d = self.exprs[d.index()].clone();
+        if den {
+            self.fraction_of(n, d)
+        } else {
+            self.fraction_of(d, m)
+        }
+    }
+
+    /// `h` as a fraction input's fraction: its numerator over its
+    /// denominator ([`Self::fraction_parts`]), the blank when both are
+    /// blank (`＿/＿` too), as the current core's.
+    pub fn as_fraction(&mut self, h: Handle) -> Handle {
+        if matches!(&self.exprs[h.index()], Expr::Div(..)) {
+            let (n, d) = self.fraction_parts(h);
+            if !matches!((&n, &d), (Expr::Blank, Expr::Blank)) {
+                return h;
+            }
+        }
+        let (n, d) = self.fraction_parts(h);
+        self.fraction_of(n, d)
     }
 
     /// Whether `h` is or holds the blank expression.
@@ -848,9 +1061,11 @@ impl Engine {
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
-                real(me::evaluate_fast_f64(e, &b))
+                let mut v = [real(me::evaluate_fast_f64(e, &b))];
+                self.real_where_nan(h, name, &[x], &mut v);
+                or_f64(v[0], &self.exprs[h.index()], var)
             }
-            None => real(me::evaluate_to_constant(e)),
+            None => or_f64(real(me::evaluate_to_constant(e)), e, None),
         }
     }
 
@@ -858,6 +1073,30 @@ impl Engine {
     pub fn evaluate_many(&mut self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
         let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
         out.copy_from_slice(&ys[..out.len()]);
+        self.real_where_nan(h, var, xs, out);
+    }
+
+    /// Where `out` is NaN, `h` at `xs` in real arithmetic, as the current
+    /// core evaluates a function numerically: `1/x` at 0 is ∞ and `1/(-x)`
+    /// -∞, where the engine's complex arithmetic has no value (ADR 0095).
+    /// Only an expression the sampling tape compiles.
+    fn real_where_nan(&self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
+        if !out.iter().any(|v| v.is_nan()) {
+            return;
+        }
+        let Some(tape) = to_tree::<crate::index::CellIdx>(&self.exprs[h.index()])
+            .and_then(|tree| super::tape::Tape::compile(&tree, var))
+            .filter(|tape| tape.params.is_empty())
+        else {
+            return;
+        };
+        let mut ys = vec![f64::NAN; xs.len()];
+        tape.eval_many(&[], xs, &mut ys, &mut Vec::new());
+        for (o, y) in out.iter_mut().zip(ys) {
+            if o.is_nan() && y.is_infinite() {
+                *o = y;
+            }
+        }
     }
 
     /// Mathematical equality, by numeric sampling, over the lattice of
@@ -892,7 +1131,17 @@ impl Engine {
     pub fn compare_pair(&mut self, h: Handle, opts: CompareOpts) -> Handle {
         let v = match &self.exprs[h.index()] {
             Expr::Seq(me::expr::SeqKind::Tuple, xs) if xs.len() == 2 => {
-                super::compare::check_equality(&xs[0], &xs[1], opts, &self.eq)
+                let post = crate::program::Post::of_level(opts.simplify, opts.expand);
+                if post == crate::program::Post::None {
+                    super::compare::check_equality(&xs[0], &xs[1], opts, &self.eq)
+                } else {
+                    // Each side simplified and expanded first (ADR 0095).
+                    let (a, b) = (xs[0].clone(), xs[1].clone());
+                    let (a, b) = (self.push(a), self.push(b));
+                    let (a, b) = (post.apply(self, a), post.apply(self, b));
+                    let (a, b) = (&self.exprs[a.index()], &self.exprs[b.index()]);
+                    super::compare::check_equality(a, b, opts, &self.eq)
+                }
             }
             _ => 0.0,
         };
@@ -935,9 +1184,11 @@ impl Engine {
         display.latex(&self.exprs[h.index()])
     }
 
-    /// `h` as text, rounded and written as `display` asks.
+    /// `h` as text, rounded and written as `display` asks, numbers as
+    /// subscripts and superscripts in their Unicode forms (`x₁`, `x²`), as
+    /// the current core writes a math's `text` (ADR 0095).
     pub fn display_text(&self, h: Handle, display: &super::Display) -> String {
-        display.text(&self.exprs[h.index()])
+        super::display::super_subscripts_to_unicode(&display.text(&self.exprs[h.index()]))
     }
 
     /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.
@@ -976,15 +1227,28 @@ fn parser() -> TextToAst {
 }
 
 /// The math text parser's options: the engine's, with DoenetML's applied
-/// functions.
+/// functions, and no scientific notation, as DoenetML's
+/// `parseScientificNotation` is off by default (`2E+3` is `2·E + 3`).
 pub(crate) fn text_options() -> TextToAstOptions {
-    let mut opts = TextToAstOptions::default();
+    let mut opts = TextToAstOptions {
+        parse_scientific_notation: false,
+        ..Default::default()
+    };
     for f in DOENET_APPLIED {
         if !opts.applied_function_symbols.iter().any(|g| g == f) {
             opts.applied_function_symbols.push(f.to_string());
         }
     }
     opts
+}
+
+/// The LaTeX parser's options: the engine's, with no scientific notation,
+/// as [`text_options`].
+pub(crate) fn latex_options() -> me::LatexToAstOptions {
+    me::LatexToAstOptions {
+        parse_scientific_notation: false,
+        ..Default::default()
+    }
 }
 
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
@@ -1013,7 +1277,9 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
         Tree::Sym(s) if s == BLANK => Expr::Blank,
         Tree::Sym(s) => Expr::sym(s),
         // Checked to parse when it was written (`parse_tree`).
-        Tree::Written(text) => parser.convert(text).unwrap_or(Expr::Blank),
+        Tree::Written(text) => parser
+            .convert(&super::workarounds::regroup_powers(text))
+            .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
             if !leaves.contains(&(cell, *math)) {
@@ -1072,6 +1338,11 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
         Shape::Matrix { rows, cols } => me::Mat::new(rows, cols, xs)
             .map(Expr::Matrix)
             .unwrap_or(Expr::Blank),
+        Shape::Equation if xs.len() >= 2 => Expr::Relation {
+            ops: vec![me::expr::RelOp::Eq; xs.len() - 1],
+            operands: xs,
+        },
+        Shape::Equation => Expr::Blank,
     }
 }
 
@@ -1166,6 +1437,18 @@ fn grid_of(e: &Expr) -> Grid<'_> {
     }
 }
 
+/// Entry (`r`, `c`), from 0, of `e` read as a grid ([`grid_of`]); none
+/// past its size.
+fn grid_entry(e: &Expr, r: u32, c: u32) -> Option<Expr> {
+    match grid_of(e) {
+        Grid::Matrix(m) => m.get(r, c).cloned(),
+        Grid::Column(xs) if c == 0 => xs.get(r as usize).cloned(),
+        Grid::Row(xs) if r == 0 => xs.get(c as usize).cloned(),
+        Grid::One(x) if r == 0 && c == 0 => Some(x.clone()),
+        _ => None,
+    }
+}
+
 /// A tuple, vector or angle-bracket vector: what a matrix input reads as a
 /// column (the current core's `vectorOperators`).
 fn is_vector(kind: me::expr::SeqKind) -> bool {
@@ -1186,6 +1469,17 @@ pub(crate) fn number(v: f64) -> Expr {
         Expr::Const(me::MathConst::NegInf)
     } else {
         Expr::Num(Number::from_f64(v))
+    }
+}
+
+/// The engine's value `v` of `e`, or, where it has none, `e` as `f64`
+/// arithmetic (`workarounds::evaluate_f64`): the engine has no value at an
+/// infinity or a pole.
+fn or_f64(v: f64, e: &Expr, var: Option<(&str, f64)>) -> f64 {
+    if v.is_nan() {
+        super::workarounds::evaluate_f64(e, var)
+    } else {
+        v
     }
 }
 
@@ -1260,6 +1554,13 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(xs)?,
         ),
         Expr::Union(xs) => Tree::Shape(Shape::Union, all(xs)?),
+        // An equation over cells (ADR 0100); any other relation, and a
+        // constant one, only the engine reads, as written.
+        Expr::Relation { operands, ops }
+            if ops.iter().all(|op| *op == me::expr::RelOp::Eq) && !cell_leaves(e).is_empty() =>
+        {
+            Tree::Shape(Shape::Equation, all(operands)?)
+        }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),

@@ -18,6 +18,7 @@ mod lists;
 mod over_iterations;
 mod planner;
 mod remap;
+mod repeat_group;
 mod repeat_literal;
 mod rows;
 
@@ -163,33 +164,38 @@ impl<'a> Planning<'a> {
         }
         for (t, id) in ref_children {
             let RefChild { node: m, owner, .. } = self.rd.ref_children(t)[id.index()];
-            // Content of a box is not planned.
+            // Content of a box is not planned, unless the box keeps its
+            // children (ADR 0096).
             let dead = match owner {
-                Some(e) => self.tables[t.index()].is_box(e),
+                Some(e) => self.tables[t.index()].hides_contents(e),
                 None => self
                     .rd
                     .template_parent(t)
-                    .is_some_and(|(pt, pe)| self.tables[pt.index()].is_box(pe)),
+                    .is_some_and(|(pt, pe)| self.tables[pt.index()].hides_contents(pe)),
             };
             if dead {
                 continue;
             }
-            // A copy's `$ref` child is planned where its original sits,
-            // naming the clones of what it names in the copied part (ADR
-            // 0056).
-            let origin = self.clones.ref_child_origin(t, id).map(|(from, maps)| {
-                let owner = self.rd.ref_children(t)[from.index()].owner;
-                let maps: Vec<HashMap<ElemId, ElemId>> = maps.into_iter().cloned().collect();
-                (owner, remap::Remap::new(maps))
-            });
-            let owner = origin.as_ref().map_or(owner, |(o, _)| *o);
+            // A copy's `$ref` child, and one cloned from another
+            // template, is planned where its original sits, naming the
+            // clones of what it names in the copied part (ADR 0056) and
+            // reading the rest through the copy's path.
+            let origin = self
+                .clones
+                .ref_child_origin(t, id)
+                .map(|((ft, from), maps)| {
+                    let owner = self.rd.ref_children(ft)[from.index()].owner;
+                    let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
+                    (ft, owner, remap::Remap::new(*self.rd, maps, false))
+                });
+            let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
             let scope = match owner {
-                Some(e) => self.rd.child_scope(t, e),
+                Some(e) => self.rd.child_scope(pt, e),
                 None => ROOT_SCOPE,
             };
-            let planned = self.rd.plan_ref(&mut self.ar, t, scope, m);
+            let planned = self.rd.plan_ref(&mut self.ar, pt, scope, m);
             let planned = match origin {
-                Some((_, mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
+                Some((.., mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
                 None => planned,
             };
             let plan = match planned {
@@ -220,7 +226,7 @@ impl<'a> Planning<'a> {
             && row.copy.unlinked()
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
-            let maps = maps.into_iter().cloned().collect();
+            let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
             self.plan_unlinked_clone(t, e, w, maps);
             return;
         }
@@ -255,14 +261,16 @@ impl<'a> Planning<'a> {
             // plan.
             ElemShape::Cloned => {
                 self.plan_bare_copy(t, e);
+                // A clone of a repeat whose items follow its table (ADR
+                // 0091) wires its own item from its aliased table.
+                if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. }) {
+                    self.plan_iteration_names(t, e);
+                }
                 Ok(())
             }
             // The synthesized root; the other synthesized elements are
             // planned by what owns them and never reach here.
-            ElemShape::Synthetic => {
-                self.plan_synthetic(t, e);
-                Ok(())
-            }
+            ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => self.plan_extend_prop(t, e, p),
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
@@ -477,12 +485,24 @@ impl<'a> Planning<'a> {
     }
 
     /// Plans the synthesized root of a DAST that was not normalized: it has
-    /// no source, so only its aggregates, which every root's props are.
-    fn plan_synthetic(&mut self, t: TemplateId, e: ElemId) {
+    /// no source, so its type's planner plans it from no attribute and no
+    /// child (a document's check work, ADR 0097); with none, only its
+    /// aggregates.
+    fn plan_synthetic(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        if let Planner::Plan(plan) = Self::planner(component_type) {
+            let record = crate::compile::ir::record::Record::default();
+            let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;
+            let (props, list) = wiring.finish();
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.props = props;
+            plan.list = list;
+            return Ok(());
+        }
         let mut props = vec![Source::absent(); component_type.prop_defs().len()];
         mark_aggregates(component_type, &mut props);
         self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
     }
 }
 

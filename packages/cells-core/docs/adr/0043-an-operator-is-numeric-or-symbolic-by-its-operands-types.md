@@ -156,3 +156,17 @@ decide instead.
   number as written, and so is a call over a symbol (`sin(x)`). A request
   through such a math reaches the call and is dropped there (no inverse),
   as through a `<number>`'s.
+- 2026-12-02 (ADR 0095, the user's decision of sweep 5: "It's the job of
+  the `<sum>` tag to *sum* the numbers"): a list operator the static rule
+  types symbolic only by what its references may hold (every operand a
+  number as written or a reference) gives the number when every operand
+  holds one as it runs (`Post::NumberOverNumbers`): `<sum>1 $mi 2</sum>`
+  with `mi` holding 5 is 8, not `1 + 5 + 2`, and a `<sum>` over a math
+  list of numbers is their sum. The element's kind is still static
+  (`value` evaluates `expr`, a request on it is dropped); an operand that
+  is no number, math text that is none as written (`6/2`) and
+  `forceSymbolic` keep the expression as written. The first Consequence
+  above (a `<sum>` over an unbound `<mathInput>` holding `1` "gives the
+  same number" through an `Instantiate` and an `Evaluate`) now shows that
+  number too. The simplify levels left above (`numbers`,
+  `numbersPreserveOrder`, `normalizeOrder`) are taken up there as well.

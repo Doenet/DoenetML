@@ -348,7 +348,7 @@ otherwise.
    `signature_renamed` copy nothing. A `CompiledRef` is made only from a
    `Compiled` or by the check from the source it planned, so its plans
    always index into its source. No behavior changed.
-8. **Files by stage.** Move the files; `ARCHITECTURE.md` and `CONTEXT.md`
+8. **Files by stage.** Move the files; `ARCHITECTURE.md` and `GLOSSARY.md`
    name the new paths. Done: `outline/` (the walk; `copies.rs`,
    `choice.rs`, `answer.rs` for what outlining makes of each), `parse.rs`,
    `planning/` (the planners' machinery, `ctx.rs` and `planner.rs`),

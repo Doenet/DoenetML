@@ -62,7 +62,7 @@ fn a_count_that_follows_an_input_rebuilds_and_keeps_what_was_written() {
 fn a_repeat_iterates_over_any_sequence() {
     let mut doc = load(
         r#"<numberInput name="n" value="2"/>
-           <numberList name="l">3 $n 7</numberList>
+           <list type="number" name="l">3 $n 7</list>
            <sequence name="st" from="5" to="7"/>
            <sequence name="sn" length="$n" step="10"/>
            <p name="pl"><repeat for="$l" valueName="v" indexName="i"><number>$v + $i</number></repeat></p>
@@ -84,7 +84,7 @@ fn a_repeat_iterates_over_any_sequence() {
 #[test]
 fn a_write_through_an_item_lands_on_the_entry() {
     let mut doc = load(
-        r#"<numberList name="l">1 2 3</numberList>
+        r#"<list type="number" name="l">1 2 3</list>
            <repeat name="r" for="$l" valueName="v">
              <mathInput name="x" bindValueTo="$v"/>
            </repeat>

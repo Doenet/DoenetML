@@ -260,7 +260,7 @@ fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
 fn val_5_missing_propagates_and_is_not_nan() {
     use cells_core::program::is_missing;
     let doc = load(
-        r#"<numberList name="l">1 2</numberList><booleanList name="bl">true</booleanList>
+        r#"<list type="number" name="l">1 2</list><list type="boolean" name="bl">true</list>
            <number name="sum">$l[5] + 3</number>
            <number name="nan">0/0</number>
            <boolean name="and">$bl[3] and true</boolean>
@@ -283,7 +283,7 @@ fn val_5_missing_propagates_and_is_not_nan() {
 #[test]
 fn val_5_a_missing_value_earns_no_credit() {
     let mut doc = load(
-        r#"<numberList name="l">1</numberList>
+        r#"<list type="number" name="l">1</list>
            <answer name="a"><award><when>$l[5] = $l[5]</when></award></answer>"#,
     )
     .unwrap();
@@ -297,7 +297,7 @@ fn val_5_a_missing_value_earns_no_credit() {
 #[test]
 fn val_5_a_lowered_math_shows_the_blank_in_its_expression() {
     let mut doc = load(
-        r#"<numberList name="l">1 2</numberList><numberInput name="k" value="7"/>
+        r#"<list type="number" name="l">1 2</list><numberInput name="k" value="7"/>
            <p name="a"><math>$l[5]+1</math></p>
            <p name="b"><math>1 + $l[5]</math></p>
            <p name="c"><math>2 $l[$k] - 3</math></p>
@@ -320,19 +320,15 @@ fn val_5_a_lowered_math_shows_the_blank_in_its_expression() {
     assert_eq!(text(&doc, "c"), "1");
 }
 
-/// TYPE, VAL-3: a text read where a number or a boolean is wanted never
-/// reads its string id as the number; until the tick can convert text, it
-/// is refused.
+/// TYPE, VAL-3: a text read where a number is wanted never reads its
+/// string id as the number: it is the number the text writes, or missing
+/// (`ref_5_a_number_reads_a_text_as_math_does`).
 #[test]
 fn type_a_text_is_never_read_as_its_string_id() {
-    for src in [
-        r#"<text name="t">hi</text><number name="n">$t</number>"#,
-        r#"<text name="t">3</text><number name="n">$t</number>"#,
-    ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
-        assert!(message.contains("text value"), "{src}: {message}");
-    }
+    let doc = load(r#"<text name="t">hi</text><number name="n">$t</number>"#).unwrap();
+    assert!(missing(&doc, "n", "value"));
+    let doc = load(r#"<text name="t">3</text><number name="n">$t</number>"#).unwrap();
+    assert_eq!(v(&doc, "n", "value"), 3.0);
 }
 
 /// D36, TYPE: a tuple with a free symbol is a math, not a point whose
@@ -425,6 +421,254 @@ fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     assert_eq!(v(&doc, "tcmp", "value"), 1.0);
     assert_eq!(v(&doc, "bb", "value"), 1.0);
     assert_eq!(v(&doc, "nb", "value"), 0.0);
+}
+
+/// REF-5, D68 decision 4: a text shows a number, a boolean, a math or a
+/// point as its text: never the string a number's cell would be read as.
+#[test]
+fn ref_5_a_text_shows_a_value_of_another_type() {
+    let doc = load(
+        r#"<number name="n">3.5</number><boolean name="b">true</boolean>
+           <math name="m">x+1</math><math name="m3">3</math><math name="tu">(1,2)</math>
+           <point name="P">(1,2)</point>
+           <text name="tn">$n</text><text name="tb">$b</text><text name="tm">$m</text>
+           <text name="tm3">$m3</text><text name="ttu">$tu</text><text name="tp">$P</text>"#,
+    )
+    .unwrap();
+    for (name, shown) in [
+        ("tn", "3.5"),
+        ("tb", "true"),
+        ("tm", "x + 1"),
+        ("tm3", "3"),
+        ("ttu", "(1, 2)"),
+        ("tp", "(1, 2)"),
+    ] {
+        assert_eq!(text(&doc, name), shown, "{name}");
+    }
+}
+
+/// REF-5, D47, D68: a list's entry of another type than its entries is
+/// converted where the principles allow (a text list shows a number, a
+/// boolean or a math), a type mix where a boolean meets a number or a
+/// number or a text meets a boolean, and refused where a text would be
+/// read as a number, as `<number>$t</number>` is: never a string id read
+/// as a number, or a number as a string id.
+#[test]
+fn ref_5_d47_d68_a_list_entry_of_another_type() {
+    let doc = load(
+        r#"<number name="n">3</number><boolean name="b">true</boolean><math name="m">x</math>
+           <text name="t">true</text>
+           <list type="text" name="tl">$n $b $m <number>4</number> hi</list>
+           <list type="number" name="nl">$b <boolean>false</boolean> 2</list>
+           <list type="math" name="ml">$b 2</list>
+           <list type="boolean" name="bl">true $n $t <text>true</text> $b</list>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "tl"), "3, true, x, 4, hi");
+    assert_eq!(text(&doc, "nl"), "＿, ＿, 2");
+    assert_eq!(text(&doc, "ml"), "＿, 2");
+    assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
+    assert_eq!(warned(&doc, "cells-type-mix"), 6);
+}
+
+/// D81 item 1: a math is one value, so a comma outside brackets in what a
+/// type reads as one math (a `<math>`, a `<number>`, a point's content or
+/// `coords`, a `<mathInput>`'s `prefill`) is `doenet-e0098` at load, saying
+/// what to write instead; that element is boxed and the rest renders.
+/// Commas inside brackets are one value, and `<m>` and texts keep theirs.
+#[test]
+fn d81_a_comma_in_a_math_is_an_error() {
+    for (src, message) in [
+        (
+            r#"<math>1, 2</math>"#,
+            "A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`, as `<list>1, 2</list>`; for one value such as a tuple, put it in brackets.",
+        ),
+        (
+            r#"<math name="a">x</math><math>$a, 2</math>"#,
+            "A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`, as `<list>$a, 2</list>`; for one value such as a tuple, put it in brackets.",
+        ),
+        (
+            r#"<number>1,000</number>"#,
+            "A `<number>` is one number, so it can't hold several values separated by commas (`1,000`). For the number 1000, write it without the comma, as `<number>1000</number>`. For several numbers, write a `<list>` in place of the `<number>`, as `<list>1,000</list>`, or `<list type=\"number\">1,000</list>`.",
+        ),
+        (
+            r#"<point>1, 2</point>"#,
+            "A `<point>` holds one value, so what is written in it can't be several values separated by commas (`1, 2`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        ),
+        (
+            r#"<point coords="3, 4"/>"#,
+            "`coords` on a `<point>` is one value, so it can't hold several values separated by commas (`coords=\"3, 4\"`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        ),
+        (
+            r#"<mathInput prefill="1, 2"/>"#,
+            "`prefill` on a `<mathInput>` is one value, so it can't hold several values separated by commas (`prefill=\"1, 2\"`). For an input that takes a list, write `<mathInput list>`.",
+        ),
+    ] {
+        assert_eq!(
+            load_error(src),
+            ("doenet-e0098", message.to_string()),
+            "{src}"
+        );
+    }
+    let doc = load(
+        r#"<setup><math name="m">1, 2</math><math name="n">3</math></setup>
+           <p name="p">$m $n</p>
+           <p name="ok"><math>(1, 2)</math> <math>[1, 2)</math> <math>{1, 2}</math> <math>f(1, 2)</math> <math>⟨1, 2⟩</math> <math format="latex">\int x\,dx</math> <m>1, 2</m> <text>a, b</text></p>
+           <text name="t">1, 2</text><p name="tm"><math>$t + 1</math></p>"#,
+    )
+    .unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .count();
+    assert_eq!(errors, 1);
+    assert_eq!(text(&doc, "p"), "＿ 3");
+    assert_eq!(
+        text(&doc, "ok"),
+        "(1, 2) [1, 2) {1, 2} f(1, 2) ⟨1, 2⟩ ∫ x dx 1, 2 a, b"
+    );
+    // A text of several values read as math is the blank, and so is
+    // typing several into a plain math input: it is refused (D81 item 3).
+    assert_eq!(text(&doc, "tm"), "＿ + 1");
+    let mut doc = doc;
+    assert!(doc.parse_math("1, 2").is_err());
+    assert!(doc.parse_math("(1, 2)").is_ok());
+}
+
+/// REF-5, ADR 0064 §3: a math reads a text as the expression it writes,
+/// in every form (inside math text, made from a text, a math list's
+/// entry), and as the text changes; a text that is no math is the blank.
+/// Math lowered to numbers reads it as the number it writes.
+#[test]
+fn ref_5_a_math_reads_a_text_as_the_expression_it_writes() {
+    let mut doc = load(
+        r#"<text name="t">x^2</text><text name="sum">2+3</text><text name="bad">)(</text>
+           <p name="inside"><math>$t + 1</math></p>
+           <math name="made" extend="$t"/><p name="shown">$made</p>
+           <math name="m5">$sum</math><number name="n5">$m5</number>
+           <p name="list"><list type="math">$t <text>y</text> 1</list></p>
+           <p name="blank"><math>$bad + 1</math></p>
+           <number name="lowered">$sum + 1</number>
+           <textInput name="ti" prefill="a"/><p name="typed"><math>2$ti</math></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "inside"), "x² + 1");
+    assert_eq!(text(&doc, "shown"), "x²");
+    assert_eq!(v(&doc, "n5", "value"), 5.0);
+    assert_eq!(text(&doc, "list"), "x², y, 1");
+    assert_eq!(text(&doc, "blank"), "＿ + 1");
+    assert_eq!(v(&doc, "lowered", "value"), 6.0);
+    assert_eq!(text(&doc, "typed"), "2 a");
+    let id = doc.intern("b+c");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(text(&doc, "typed"), "2 (b + c)");
+}
+
+/// REF-5, D66 decision 6, D69: a number reads a text as the number it
+/// writes, as math reads text (`1/2` is 0.5, `pi` π, no JavaScript
+/// literal such as `1e3`), and a text that is no number as the missing
+/// value; in every form, and as the text changes.
+#[test]
+fn ref_5_a_number_reads_a_text_as_math_does() {
+    let mut doc = load(
+        r#"<text name="seven">7</text><text name="half">1/2</text><text name="pi">pi</text>
+           <text name="hello">hello</text><text name="lit">1e3</text><text name="blank"></text>
+           <number name="n7">$seven</number><number name="nhalf">$half</number>
+           <number name="npi">$pi</number><number name="nhello">$hello</number>
+           <number name="nlit">$lit</number><number name="nblank">$blank</number>
+           <integer name="i">$half</integer><number name="e" extend="$half"/>
+           <list type="number" name="l">$seven <text>2/4</text> $hello 1</list>
+           <textInput name="ti" prefill="3"/><number name="nti">$ti</number>
+           <number name="eti" extend="$ti"/>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "n7", "value"), 7.0);
+    assert_eq!(v(&doc, "nhalf", "value"), 0.5);
+    assert_close!(v(&doc, "npi", "value"), std::f64::consts::PI);
+    for name in ["nhello", "nlit", "nblank"] {
+        assert!(missing(&doc, name, "value"), "{name}");
+    }
+    assert_eq!(v(&doc, "i", "value"), 1.0);
+    assert_eq!(v(&doc, "e", "value"), 0.5);
+    assert_eq!(text(&doc, "l"), "7, 0.5, ＿, 1");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(v(&doc, "nti", "value"), 3.0);
+    let id = doc.intern("2/5");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(v(&doc, "nti", "value"), 0.4);
+    assert_eq!(v(&doc, "eti", "value"), 0.4);
+    let id = doc.intern("x");
+    set(&mut doc, "ti", "value", id);
+    assert!(missing(&doc, "nti", "value"));
+}
+
+/// D47 decision 4, D68: `hide` is true or false, so a number or a text
+/// given it is a type mix, the missing value, which hides nothing (D70).
+#[test]
+fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
+    let doc = load(
+        r#"<number name="n">1</number><text name="t">true</text>
+           <p name="p"><math hide="$n">x</math> <math hide="$t">y</math> z</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x y z");
+    assert_eq!(warned(&doc, "cells-type-mix"), 2);
+}
+
+/// COLL-4: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
+/// load, a number and a math one (D44): a mix is `doenet-e0076`. Bare
+/// text beside components is read as their type; with `type` written, the
+/// pieces have that type and count.
+#[test]
+fn coll_4_a_sort_or_shuffle_takes_one_type() {
+    for (src, kinds) in [
+        (
+            r#"<sort><text>b</text><number>1</number></sort>"#,
+            "text, number",
+        ),
+        (
+            r#"<shuffle><text>b</text><boolean>true</boolean></shuffle>"#,
+            "text, boolean",
+        ),
+        (
+            r#"<number name="n">2</number><boolean name="b">true</boolean><sort>$n $b</sort>"#,
+            "number, boolean",
+        ),
+        (
+            r#"<point name="P">(1,2)</point><sort>$P <number>1</number></sort>"#,
+            "point, number",
+        ),
+        (
+            r#"<sort type="number">3 <text>b</text></sort>"#,
+            "number, text",
+        ),
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "doenet-e0076", "{src}");
+        assert!(message.ends_with(kinds), "{src}: {message}");
+    }
+    let doc = load(
+        r#"<number name="n">2</number><boolean name="b">true</boolean><math name="m">pi</math>
+           <p name="nm"><sort><number>4</number> $m 1</sort></p>
+           <p name="texts"><sort><text>b</text> a 1</sort></p>
+           <p name="maths"><sort>$n x 1</sort></p>
+           <p name="bools"><sort>$b false</sort></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "nm"), "1, π, 4");
+    assert_eq!(text(&doc, "texts"), "1, a, b");
+    assert_eq!(text(&doc, "maths"), "1, 2, x");
+    assert_eq!(text(&doc, "bools"), "false, true");
 }
 
 /// D58: a text ordered against a number can never hold: missing, with a

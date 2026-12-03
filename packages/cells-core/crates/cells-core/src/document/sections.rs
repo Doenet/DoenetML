@@ -25,15 +25,34 @@ impl Document {
             Some((cells[submit.response], cells[submit.submitted]))
         };
         let mut out: Vec<(CellIdx, CellIdx)> = pair(answer).into_iter().collect();
-        for child in self.children(answer) {
-            if let Child::Component(r) = child
-                && self.component_type(r).plays(Role::Response)
-            {
-                let Some(pair) = pair(r) else { continue };
-                if !out.contains(&pair) {
+        // Its responses: its own children, and those in the iterations of
+        // a `<repeat>` in it (D84 item 8).
+        let mut todo: Vec<CompIdx> = self
+            .children(answer)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .collect();
+        todo.reverse();
+        while let Some(r) = todo.pop() {
+            if self.component_type(r).plays(Role::Response) {
+                if let Some(pair) = pair(r)
+                    && !out.contains(&pair)
+                {
                     out.push(pair);
                 }
+                continue;
             }
+            let mut kids: Vec<CompIdx> = self
+                .children(r)
+                .filter_map(|ch| match ch {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .collect();
+            kids.reverse();
+            todo.extend(kids);
         }
         out
     }
@@ -41,22 +60,35 @@ impl Document {
     /// The inputs an answer's responses read, one per response: the input
     /// named by `response=`, its input child (explicit or implicit), or
     /// the inputs its awards reference. A response that reads no input
-    /// (a blank `response=`) is left out.
+    /// (a blank `response=`, a value it records, ADR 0098) is left out.
     pub fn answer_inputs(&self, answer: CompIdx) -> Vec<CompIdx> {
+        self.answer_recorded(answer)
+            .into_iter()
+            .filter_map(|(_, input)| input)
+            .collect()
+    }
+
+    /// What an answer records at submit, one entry per response: its
+    /// submitted cell and the input it reads, none for a value it
+    /// records (ADR 0098). Its own response is left out when it reads no
+    /// input (a blank `response=`).
+    pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
         let reads = |c: CompIdx, cell: CellIdx| {
             self.component_type(c)
                 .response()
                 .is_some_and(|r| self.comp_cells(c)[r.prop()] == cell)
         };
+        let own = self.component_type(answer).def().submit.is_some();
         self.answer_responses(answer)
             .into_iter()
-            .filter_map(|(response, _)| {
+            .enumerate()
+            .filter_map(|(k, (response, submitted))| {
                 let found: Vec<CompIdx> = (CompIdx::below(self.components.len()))
                     .filter(|&c| reads(c, response))
                     .collect();
                 // The input itself over its copies: the answer's own child,
                 // else the one made from an element.
-                found
+                let input = found
                     .iter()
                     .copied()
                     .find(|&c| self.parent(c) == Some(answer))
@@ -66,7 +98,53 @@ impl Document {
                             .copied()
                             .find(|&c| self.components.dast_node[c.index()] != NodeId::NONE)
                     })
-                    .or_else(|| found.first().copied())
+                    .or_else(|| found.first().copied());
+                (input.is_some() || !(own && k == 0)).then_some((submitted, input))
+            })
+            .collect()
+    }
+
+    /// The name of each input [`answer_inputs`](Self::answer_inputs)
+    /// gives, in its order, as a field of the answer's responses reaches
+    /// it (D84 items 1 and 6): the names from the answer down to the
+    /// input (`sec1.m`), or its own name for one outside the answer (a
+    /// `forAnswer` input); `None` for an input with no name, which no
+    /// field reaches.
+    pub fn answer_response_names(&self, answer: CompIdx) -> Vec<Option<String>> {
+        self.answer_inputs(answer)
+            .into_iter()
+            .map(|input| {
+                let own = self.name(input)?.to_string();
+                let mut path = vec![own];
+                let mut below = input;
+                let mut at = self.parent(input);
+                while let Some(c) = at {
+                    if c == answer {
+                        path.reverse();
+                        return Some(path.join("."));
+                    }
+                    if let Some(n) = self.name(c) {
+                        // A repeat: the iteration the input is in, `r[2]`.
+                        let k = self
+                            .structure
+                            .repeats
+                            .iter()
+                            .find(|r| r.comp == c)
+                            .and_then(|r| {
+                                r.iter_scopes
+                                    .iter()
+                                    .position(|&s| s == self.components.scope[below.index()])
+                            });
+                        path.push(match k {
+                            Some(k) => format!("{n}[{}]", k + 1),
+                            None => n.to_string(),
+                        });
+                    }
+                    below = c;
+                    at = self.parent(c);
+                }
+                // Outside the answer: its own name.
+                Some(path.swap_remove(0))
             })
             .collect()
     }

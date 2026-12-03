@@ -11,7 +11,7 @@ use super::{ComponentType, PropType};
 use crate::components::{AttrKind, ChildrenKind, PropFrom};
 
 /// A place a value arrives at on an element of a type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Place {
     /// The attribute of this name.
     Attr(&'static str),
@@ -19,6 +19,12 @@ pub enum Place {
     Children,
     /// The element children of a group (`<award>`s of an `<answer>`).
     Group(&'static str),
+    /// The children of the element that owns this one (an `<award>`'s
+    /// `<answer>`), as that element types them.
+    Owner,
+    /// The one type the inputs written in the element share, through the
+    /// composites they are written in (D55, D84 item 8).
+    Inputs,
 }
 
 /// What a place wants (ADR 0076 §4).
@@ -59,6 +65,11 @@ pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
         Want::SameAs(Place::Attr("target")),
     ),
     (C::UpdateValue, Place::Attr("target"), Want::Component(&[])),
+    // An answer compares what its inputs are, and an award holds a value
+    // of what its answer compares (D55); a literal `type` names it
+    // instead (TYPE-5).
+    (C::Answer, Place::Children, Want::SameAs(Place::Inputs)),
+    (C::Award, Place::Children, Want::SameAs(Place::Owner)),
     // `simplify="full"`, `expand`: a keyword, or on.
     (C::Math, Place::Attr("simplify"), Want::Literal(C::Text)),
     (C::Math, Place::Attr("expand"), Want::Literal(C::Text)),
@@ -113,6 +124,9 @@ impl ComponentType {
                 let group = def.children.groups.iter().find(|g| g.name == name)?;
                 Some(Want::Component(group.types))
             }
+            // Places of the relation graph alone, which wants say nothing
+            // of.
+            Place::Owner | Place::Inputs => None,
         }
     }
 
@@ -151,7 +165,7 @@ impl AttrKind {
             K::Number { .. } | K::Literal { .. } => Want::Literal(C::Number),
             K::Text => Want::Literal(C::Text),
             K::Written => Want::Nothing,
-            K::Component | K::After(_) => Want::Component(&[]),
+            K::Component | K::Link | K::After(_) => Want::Component(&[]),
             K::Flag { .. } => Want::Value(PropType::Is(C::Boolean)),
             K::Point => Want::Value(PropType::Is(C::Point)),
             K::Points { .. } => Want::Value(PropType::ListOf(C::Point)),

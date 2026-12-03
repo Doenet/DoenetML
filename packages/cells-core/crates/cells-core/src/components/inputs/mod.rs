@@ -45,6 +45,15 @@ pub(crate) fn trigger_when(
     })
 }
 
+/// Whether a button sits inside a `<triggerSet>`, which presses it, so it
+/// is hidden, as the current core hides it (a dependency in the tree, ADR
+/// 0050).
+pub(crate) fn in_trigger_set(ctx: &mut crate::compile::api::PlanCtx<'_, '_>) -> bool {
+    use crate::components::ComponentType;
+    ctx.ancestor_prop(|ty| ty == ComponentType::TriggerSet, "hide")
+        .is_some()
+}
+
 /// The slider's spec: `slider` is an inline module below, so its spec file
 /// sits beside this one.
 #[cfg(all(test, feature = "testing"))]
@@ -76,8 +85,9 @@ pub mod boolean_input {
 
     component! {
         /// A checkbox: its value cell holds 0 or 1 like any other `f64` cell,
-        /// essential unless `bindValueTo` names another (a `<boolean>`'s),
-        /// and checked at first when `prefill` is true.
+        /// essential unless a `$ref` child or `bindValueTo` names another
+        /// (a `<boolean>`'s; a child wins), and checked at first when
+        /// `prefill` is true.
         tags: ["booleanInput"],
         flags: [copyable],
         reads_as: Boolean,
@@ -89,13 +99,57 @@ pub mod boolean_input {
         extend_value: Scalar(value),
         default_prop: value,
         props {
-            value: attr(0.0) { attribute: prefill, bind: bindValueTo, interactive, rendered },
+            value: children { attribute: prefill, bind: bindValueTo, interactive, rendered },
+            // Whether a student changed it: the bridge writes 1 with a
+            // student's write (ADR 0094).
+            valueChanged: by_planner { interactive },
         }
-        planner: Props,
+        alternate_names {
+            immediateValueChanged: valueChanged,
+        }
+        attributes {
+            prefill: Value,
+            bindValueTo: Ref,
+        }
+        params { VALUE_CHANGED }
+        children: Value,
+        planner: Plan(plan),
     }
 
     /// The position of `value`: 1 when checked, else 0.
     pub const VALUE: usize = Props::AT.value;
+
+    /// `value` aliases what a lone `$ref` child names, else what
+    /// `bindValueTo` names, as the current core reads them; otherwise it
+    /// is a given value, the `prefill`'s (unchecked when none).
+    fn plan(
+        ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    ) -> crate::error::Result<crate::compile::api::ElemWiring> {
+        use crate::compile::api::*;
+        let attrs = Attrs::of(ctx.record());
+        // An element child (a `<description>`) binds nothing, as before.
+        let element = attrs.children.element.is_some();
+        let value: Wire = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
+            (ChildValue::Reference(p), _) if !element => Source::reference(*p).into(),
+            (_, Some(p)) if element => Source::reference(*p).into(),
+            (ChildValue::Blank, Some(p)) => Source::reference(*p).into(),
+            (ChildValue::Blank, None) => Wire::attr(attr::prefill, attrs.prefill)
+                .unwrap_or_else(|| Wire::given_by(attr::prefill, 0.0)),
+            _ if element => Wire::attr(attr::prefill, attrs.prefill)
+                .unwrap_or_else(|| Wire::given_by(attr::prefill, 0.0)),
+            _ => {
+                return Err(crate::error::Error::Unsupported(
+                    "<booleanInput> with content other than one reference".into(),
+                ));
+            }
+        };
+        let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
+        wiring.set_planned(Planned {
+            value,
+            valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        });
+        Ok(wiring)
+    }
 }
 
 /// `<choice>`: one option of a `<choiceInput>`.

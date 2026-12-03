@@ -1,0 +1,301 @@
+//! `<list>`: the one tag for a list of values (D46 part 1, the list
+//! plan, step 1). Its entry type is decided at load: from a literal
+//! `type`, else from the components in it and what its references name,
+//! else math; outlining then makes it the typed list of that type
+//! ([`settled`]), so a `<list>` does all a typed list does.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::{Error, Result};
+use crate::program::{OpSpec, SymKind};
+
+component! {
+    /// `<list>`: settled by outlining as the typed list of its entry type
+    /// ([`settled`]); never planned as itself.
+    tags: ["list"],
+    flags: [copyable],
+    settle: ListByEntry(settled),
+    // Whether a renderer shows the entries separated by commas, as every
+    // list it may settle as reads.
+    presentation { asList }
+    attributes {
+        // The entry type, a literal tag name (D63.4).
+        r#type: Text,
+        maxNumber: Literal(f64::INFINITY),
+    }
+    children: List,
+    planner: Plan(plan),
+}
+
+/// A `<list>` is always settled as a typed list before planning.
+fn plan(_: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    Err(Error::Internal("a <list> left unsettled".into()))
+}
+
+/// The entry types `type` takes (D46 part 1, item 11), each with the
+/// typed list it makes; `None` for a type the core has no list of yet.
+const TYPES: [(&str, Option<ComponentType>); 7] = [
+    ("math", Some(ComponentType::MathList)),
+    ("number", Some(ComponentType::NumberList)),
+    ("text", Some(ComponentType::TextList)),
+    ("boolean", Some(ComponentType::BooleanList)),
+    ("point", Some(ComponentType::PointList)),
+    ("vector", None),
+    ("interval", Some(ComponentType::IntervalList)),
+];
+
+/// The tags `<list>` replaced (D46 part 1, item 6), each with the
+/// `<list>` an author writes instead.
+const RETIRED: [(&str, &str); 7] = [
+    ("mathList", "<list>"),
+    ("tupleList", "<list>"),
+    ("numberList", "<list type=\"number\">"),
+    ("textList", "<list type=\"text\">"),
+    ("booleanList", "<list type=\"boolean\">"),
+    ("pointList", "<list type=\"point\">"),
+    ("intervalList", "<list type=\"interval\">"),
+];
+
+/// What an author writes for `tag`, a typed list's tag that `<list>`
+/// replaced.
+pub(crate) fn retired(tag: &str) -> Option<&'static str> {
+    RETIRED.iter().find(|(t, _)| *t == tag).map(|&(_, w)| w)
+}
+
+/// Whether a child of tag `tag` written directly in a `<list>` is left
+/// out, with `doenet-w0212`: an `<li>`, which belongs in a `<ul>` or an
+/// `<ol>` (D46 part 1, item 4).
+pub(crate) fn leaves_out(tag: &str) -> bool {
+    tag == "li"
+}
+
+/// Whether elements of type `ty` are `<list>`s, whose children
+/// [`leaves_out`] says.
+pub(crate) fn is_list(ty: ComponentType) -> bool {
+    matches!(
+        ty.def().settle,
+        Some(crate::components::Settle::ListByEntry(_))
+    )
+}
+
+/// A list's entries as one value (D85): a hidden port per entry and the
+/// tuple of them, or with `list` the list of them, whose inverse writes
+/// each entry a value of as many entries changes, through what the entry
+/// reads, and none for a value of another count, which the entries can't
+/// take (D85 item 3).
+pub(crate) fn entries_op(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entries: &[ListEntry],
+    list: bool,
+) -> Result<Wire> {
+    let n = u8::try_from(entries.len())
+        .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
+    let mut ports = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let source = match entry {
+            // An entry that holds math: its expression, which a write
+            // through it writes, as a bound math input's (a symbolic
+            // `<math>`'s value is no number).
+            ListEntry::Ref(_) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
+                match ctx.entry_math(entry) {
+                    Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
+                    None => return Err(Error::Unsupported("an entry that is no value".into())),
+                }
+            }
+            ListEntry::Ref(q) => Source::reference(*q),
+            other => {
+                let id = ctx
+                    .entry_math(other)
+                    .ok_or_else(|| Error::Unsupported("an entry that is no value".into()))?;
+                // Lowered where numeric, else a math cell, as a `<math>`'s
+                // entries are (ADR 0064 §1).
+                match ctx.plan_expr(id) {
+                    Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)),
+                    planned => planned,
+                }
+            }
+        };
+        ports.push(wiring.hidden(source));
+    }
+    let kind = if list {
+        SymKind::ListOf { n, kinds: 0 }
+    } else {
+        SymKind::Tuple { n, kinds: 0 }
+    };
+    Ok(Wire::computed(OpSpec::Sym(kind), ports))
+}
+
+/// What a `<list>` settles as.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Settled {
+    /// The typed list it is.
+    pub ty: ComponentType,
+    /// A `type` written in another letter case (`Text`), applied.
+    pub case_warning: Option<String>,
+    /// A `type` naming no type of list (`doenet-e0099`), ignored.
+    pub unknown_type: Option<String>,
+}
+
+/// The typed list a `<list>` is: the one its literal `type` names (in
+/// any letter case), else the one for the type its items share (`items`,
+/// each item's author type: an element's, or what a reference names),
+/// else a math list. Items of no shared type are `doenet-e0076`.
+pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<Settled> {
+    let mut out = Settled {
+        ty: ComponentType::MathList,
+        case_warning: None,
+        unknown_type: None,
+    };
+    if let Some(w) = written.map(str::trim) {
+        match TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w)) {
+            Some((t, ty)) => {
+                if *t != w {
+                    out.case_warning = Some((*t).to_string());
+                }
+                out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
+                return Ok(out);
+            }
+            // Any other tag of an object or of content (D83): a list of
+            // those components; its items must be of it.
+            None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
+                Some(ty) => {
+                    if let Some(&other) = items
+                        .iter()
+                        .find(|&&i| !crate::components::types::is_a(i, ty))
+                    {
+                        return Err(Error::ListKindsMix {
+                            tag: "list".into(),
+                            kinds: format!("{}, {}", ty.tag(), other.tag()),
+                        });
+                    }
+                    out.ty = ComponentType::ItemList;
+                    return Ok(out);
+                }
+                None => out.unknown_type = Some(w.to_string()),
+            },
+        }
+    }
+    if items.is_empty() {
+        return Ok(out);
+    }
+    // A composite of several written as an item (a `<group>`) is kept
+    // whole: content, as a `<p>` is (D46 part 2, item 12).
+    let items: Vec<ComponentType> = items
+        .iter()
+        .map(|&t| match t.type_decl() {
+            crate::components::TypeDecl::ByElement => ComponentType::ItemList,
+            _ => t,
+        })
+        .collect();
+    let items = &items[..];
+    let entry = crate::components::types::join(items).ok_or_else(|| {
+        let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
+        tags.dedup();
+        Error::ListKindsMix {
+            tag: "list".into(),
+            kinds: tags.join(", "),
+        }
+    })?;
+    // Items of a type with no typed list (objects, content) make a list
+    // of those components (D46 part 2).
+    out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
+    Ok(out)
+}
+
+/// Whether `type="tag"` of type `ty` makes a list of those components
+/// (D83): an object or content, not an input, a composite or a value.
+fn holds_components_of(ty: ComponentType) -> bool {
+    use crate::components::types::TypeKind;
+    ty.response().is_none()
+        && ty
+            .typing()
+            .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
+}
+
+/// The typed list whose entries are of type `entry`, or of a type it is
+/// (an integer is a number).
+fn of_entry(entry: ComponentType) -> Option<ComponentType> {
+    crate::components::types::supertypes(entry)
+        .into_iter()
+        .find_map(|s| {
+            TYPES.iter().find_map(|(_, ty)| {
+                ty.filter(|ty| ty.type_decl() == crate::components::TypeDecl::ListOf(s))
+            })
+        })
+}
+
+/// A hint about a `<list>` with no `type` written as text alone, a list of
+/// maths (D46 part 1, items 5 and 13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Hint {
+    /// Its pieces are all words, one of several letters, which math reads
+    /// as a product (`red` is `r·e·d`): `type="text"` (`doenet-i0062`).
+    Words(String),
+    /// Its pieces are all tuples (`doenet-i0063` where it is in a graph,
+    /// which draws none of them): `type="point"`.
+    Tuples(String),
+}
+
+/// The hint for a `<list>` with no `type` whose content is `text` alone,
+/// if any: its pieces split as its entries are (at the commas outside
+/// brackets where there is one, else at the spaces).
+pub(crate) fn hint(text: &str) -> Option<Hint> {
+    let pieces = split_pieces(text);
+    if pieces.is_empty() {
+        return None;
+    }
+    if pieces.iter().all(|p| p.chars().all(char::is_alphabetic)) {
+        return pieces
+            .iter()
+            .find(|p| p.chars().count() > 1 && *p != "pi")
+            .map(|p| Hint::Words(p.clone()));
+    }
+    let tuple = |p: &str| {
+        p.starts_with('(') && p.ends_with(')') && split_pieces(&p[1..p.len() - 1]).len() > 1
+    };
+    pieces
+        .iter()
+        .all(|p| tuple(p))
+        .then(|| Hint::Tuples(pieces[0].clone()))
+}
+
+/// `text` split as a list's text is: at the commas outside brackets where
+/// there is one, else at the white space outside them.
+pub(crate) fn split_pieces(text: &str) -> Vec<String> {
+    let at_top = |sep: &dyn Fn(char) -> bool| {
+        let (mut out, mut piece, mut depth) = (Vec::new(), String::new(), 0i32);
+        let mut any = false;
+        for c in text.chars() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => {}
+            }
+            if depth <= 0 && sep(c) {
+                any = true;
+                out.push(std::mem::take(&mut piece));
+            } else {
+                piece.push(c);
+            }
+        }
+        out.push(piece);
+        (any, out)
+    };
+    let (commas, by_commas) = at_top(&|c| c == ',');
+    let pieces = if commas {
+        by_commas
+    } else {
+        at_top(&char::is_whitespace).1
+    };
+    pieces
+        .into_iter()
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "list.spec.rs"]
+mod spec;

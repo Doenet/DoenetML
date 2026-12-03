@@ -8,7 +8,7 @@ spec! {
     tally;
 
     case "counts declared categories, in the order declared" {
-        doenet r#"<numberList name="which">1 4 1 2 2 2 4</numberList>
+        doenet r#"<list type="number" name="which">1 4 1 2 2 2 4</list>
                   <tally name="t" categories="4 3 2 1">$which</tally>
                   <number name="second">$t[2]</number>"#;
         expect {
@@ -18,34 +18,34 @@ spec! {
     }
 
     case "the result is an ordinary list" {
-        doenet r#"<numberList name="which">1 4 1 2 2 2 4</numberList>
+        doenet r#"<list type="number" name="which">1 4 1 2 2 2 4</list>
                   <tally name="t" categories="1 2 3 4">$which</tally>
                   <sum name="sum">$t</sum>
-                  <numberList name="asNumbers">$t</numberList>
+                  <list type="number" name="asNumbers">$t</list>
                   <max name="max">$t</max>"#;
         expect { "sum.value" = 7, "asNumbers.numbers" = [2, 3, 0, 2], "max.value" = 3 }
     }
 
     case "a category written as an expression names its number" {
-        doenet r#"<numberList name="v">0.5 1 0.5</numberList>
+        doenet r#"<list type="number" name="v">0.5 1 0.5</list>
                   <tally name="t" categories="1/2 1">$v</tally>"#;
         expect { "t.numbers" = [2, 1] }
     }
 
     case "texts compare as text" {
-        doenet r#"<textList name="fruit">apple fig apple</textList>
+        doenet r#"<list type="text" name="fruit">apple fig apple</list>
                   <tally name="t" categories="apple fig pear">$fruit</tally>"#;
         expect { "t.numbers" = [2, 1, 0] }
     }
 
     case "booleans compare as true and false" {
-        doenet r#"<booleanList name="b">true false true</booleanList>
+        doenet r#"<list type="boolean" name="b">true false true</list>
                   <tally name="t" categories="true false">$b</tally>"#;
         expect { "t.numbers" = [2, 1] }
     }
 
     case "math compares by value when it is a number, else by its text" {
-        doenet r#"<mathList name="m">x y x 2/2</mathList>
+        doenet r#"<list name="m">x y x 2/2</list>
                   <tally name="t" type="math" categories="x y 1">$m</tally>"#;
         expect { "t.numbers" = [2, 1, 1] }
     }
@@ -57,8 +57,8 @@ spec! {
     }
 
     case "categories given as components" {
-        doenet r#"<numberList name="cats"><number>1/3</number><number>2/3</number></numberList>
-                  <numberList name="v"><number>1/3</number><number>1/3</number><number>2/3</number></numberList>
+        doenet r#"<list type="number" name="cats"><number>1/3</number><number>2/3</number></list>
+                  <list type="number" name="v"><number>1/3</number><number>1/3</number><number>2/3</number></list>
                   <tally name="t" categories="$cats">$v</tally>"#;
         expect { "t.numbers" = [2, 1] }
     }
@@ -72,21 +72,21 @@ spec! {
     }
 
     case "a repeated category counts in each slot, with a warning" {
-        doenet r#"<numberList name="n">1 1 2</numberList>
+        doenet r#"<list type="number" name="n">1 1 2</list>
                   <tally name="t" categories="1 1 2">$n</tally>"#;
         expect { "t.numbers" = [2, 2, 1] }
         diagnostics["doenet-w0142"]
     }
 
     case "an empty list has nothing to count" {
-        doenet r#"<numberList name="none" />
+        doenet r#"<list type="number" name="none" />
                   <tally name="t">$none</tally>
                   <tally name="d" categories="1 2">$none</tally>"#;
         expect { "t.numComponents" = 0, "d.numbers" = [0, 0] }
     }
 
     case "with no categories, the distinct values in order, a capped list" {
-        doenet r#"<numberList name="v">1 4 1 2</numberList>
+        doenet r#"<list type="number" name="v">1 4 1 2</list>
                   <tally name="t">$v</tally>
                   <number name="second">$t[2]</number>"#;
         expect {
@@ -98,7 +98,7 @@ spec! {
 
     case "with no categories, words and booleans" {
         doenet r#"<tally name="w">apple fig apple</tally>
-                  <booleanList name="b">true false true true</booleanList>
+                  <list type="boolean" name="b">true false true true</list>
                   <tally name="t" type="boolean">$b</tally>"#;
         expect {
             "w.numComponents" = 2, "w.numbers" = [2.0, 1.0, M],

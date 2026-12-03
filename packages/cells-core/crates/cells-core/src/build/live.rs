@@ -40,7 +40,14 @@ impl SlotCells {
         }
         let mut stack = self.live_roots(x);
         stack.extend(SlotId::below(n).filter(|&c| live[c.index()] && self.def(c) == c));
-        self.walk_live(x, stack, &mut live, |cell| !named[cell.index()]);
+        // The missing value (a reference whose referent this build does
+        // not have) is a constant every reader may share, a named slot
+        // among them (a copy's flags read from a referent not built yet):
+        // it is live wherever it is read.
+        let missing = x.missing.map(|s| self.cell_of(s));
+        self.walk_live(x, stack, &mut live, |cell| {
+            !named[cell.index()] || Some(cell) == missing
+        });
         SlotId::below(n)
             .map(|s| live[self.cell_of(s).index()])
             .collect()

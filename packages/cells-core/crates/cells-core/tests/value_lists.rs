@@ -18,8 +18,8 @@ fn a_math_list_shows_its_expressions() {
     let doc = load(
         r#"<math name="m">2z</math>
            <number name="n">5</number>
-           <mathList name="a">a b</mathList>
-           <mathList name="l">x y+1 $m $n <math>q</math> $a</mathList>
+           <list name="a">a b</list>
+           <list name="l">x y+1 $m $n <math>q</math> $a</list>
            <p name="p">$l</p>
            <p name="e">$l[1] $l[5] $a[2]</p>"#,
     )
@@ -32,7 +32,7 @@ fn a_math_list_shows_its_expressions() {
 #[test]
 fn an_entry_of_a_math_list_is_math_inside_math() {
     let doc = load(
-        r#"<mathList name="l">x y</mathList>
+        r#"<list name="l">x y</list>
            <math name="m">$l[1] + $l[2]</math>
            <p name="p">$m</p>"#,
     )
@@ -49,22 +49,22 @@ fn a_write_through_a_math_entry_lands_on_its_piece() {
         prune: false,
         ..Default::default()
     };
-    let src = r#"<mathList name="l">x y</mathList>
-           <mathList name="c">$l z</mathList>
+    let src = r#"<list name="l">x y</list>
+           <list name="c">$l z</list>
            <p name="p">$c</p>"#;
     let json = cells_core::testing::test_utils::dast_json(src);
     let (mut doc, _) = Document::load(json.as_bytes(), options).unwrap();
     assert_eq!(text(&doc, "p"), "x, y, z");
     let h = doc.parse_math("w^2").unwrap();
     set_unchecked(&mut doc, "c", "math2", h);
-    assert_eq!(text(&doc, "p"), "x, w^2, z");
+    assert_eq!(text(&doc, "p"), "x, w², z");
     assert_eq!(reference::check(&doc), None);
 }
 
 #[test]
 fn a_number_list_reads_math_and_element_children() {
     let doc = load(
-        r#"<p name="p"><numberList name="l">-1 8/2 <number>5</number> 9 <math>1+1</math></numberList></p>"#,
+        r#"<p name="p"><list type="number" name="l">-1 8/2 <number>5</number> 9 <math>1+1</math></list></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "-1, 4, 5, 9, 2");
@@ -73,8 +73,8 @@ fn a_number_list_reads_math_and_element_children() {
 #[test]
 fn nested_lists_contribute_their_entries() {
     let doc = load(
-        r#"<textList name="a">b c</textList>
-           <p name="p"><textList name="l">a $a <text>d</text> <textList>e f</textList></textList></p>
+        r#"<list type="text" name="a">b c</list>
+           <p name="p"><list type="text" name="l">a $a <text>d</text> <list type="text">e f</list></list></p>
            <p name="n">$l.numComponents</p>"#,
     )
     .unwrap();
@@ -82,27 +82,29 @@ fn nested_lists_contribute_their_entries() {
     assert_eq!(text(&doc, "n"), "6");
 }
 
-/// A `<math>` child that is a list gives its items as entries when it is
-/// the list's one child, or when `mergeMathLists` says so; not when it
-/// says not to.
+/// A math is one value (D81): a `<math>` written in a list with a comma
+/// outside brackets is `doenet-e0098`, suggesting the list itself; one in
+/// brackets (a tuple) is one entry, and so is a reference to a math.
 #[test]
-fn a_math_child_that_is_a_list_is_merged() {
+fn a_math_in_a_list_is_one_entry() {
+    let (code, message) = load_error(r#"<list type="number"><math>1,2,3</math></list>"#);
+    assert_eq!(code, "doenet-e0098");
+    assert!(message.contains("1, 2, 3"), "{message}");
     let doc = load(
-        r#"<p name="one"><numberList maxNumber="3"><math>1,2,3,4,5</math></numberList></p>
-           <p name="two"><mathList mergeMathLists="true"><math>a</math><math>b,c</math></mathList></p>
-           <p name="no"><mathList mergeMathLists="false"><math>b</math></mathList></p>"#,
+        r#"<math name="m">(x, y)</math>
+           <p name="t"><list name="l"><math>(1,2)</math> $m</list></p>
+           <number name="n">$l.numComponents</number>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "one"), "1, 2, 3");
-    assert_eq!(text(&doc, "two"), "a, b, c");
-    assert_eq!(text(&doc, "no"), "b");
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    assert_eq!(text(&doc, "t"), "(1, 2), (x, y)");
 }
 
 /// A list of no entries is the missing value where one value is read.
 #[test]
 fn an_empty_list_is_the_missing_value() {
     let doc = load(
-        r#"<numberList name="l"/>
+        r#"<list type="number" name="l"/>
            <number name="n">$l</number>
            <sum name="s">$l 2</sum>"#,
     )
@@ -116,10 +118,10 @@ fn an_empty_list_is_the_missing_value() {
 #[test]
 fn a_list_operator_contributes_its_entries() {
     let doc = load(
-        r#"<numberList name="nl">5 3 8 1</numberList>
+        r#"<list type="number" name="nl">5 3 8 1</list>
            <p name="count"><count><differences>30 75 87 147</differences></count></p>
            <p name="undo"><differences><cumulativeSum>$nl</cumulativeSum></differences></p>
-           <p name="sorted"><numberList><sort>$nl</sort> 9</numberList></p>"#,
+           <p name="sorted"><list type="number"><sort>$nl</sort> 9</list></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "count"), "3");
@@ -129,18 +131,15 @@ fn a_list_operator_contributes_its_entries() {
 }
 
 /// An element child of a list is an entry (ADR 0041), not content a value
-/// drops (COMP-1); `mergeMathLists` set by a cell would make the count
-/// follow a value, and is refused rather than read as false (VAL-7).
+/// drops (COMP-1); `mergeMathLists` is gone (D81).
 #[test]
-fn a_list_reads_its_element_children_and_refuses_a_bound_merge() {
+fn a_list_reads_its_element_children() {
     let doc =
-        load(r#"<p name="p"><numberList><number>3</number> <math>2 + 1</math></numberList></p>"#)
+        load(r#"<p name="p"><list type="number"><number>3</number> <math>2 + 1</math></list></p>"#)
             .unwrap();
     assert_eq!(text(&doc, "p"), "3, 3");
-    let (_, message) = load_error(
-        r#"<booleanInput name="b"/><mathList mergeMathLists="$b"><math>a, b</math></mathList>"#,
-    );
-    assert!(message.contains("mergeMathLists"), "{message}");
+    let (code, _) = load_error(r#"<list mergeMathLists="true">a</list>"#);
+    assert_eq!(code, "cells-unsupported-attribute");
 }
 
 /// A point list's own points show as pairs, and each is a row of the
@@ -148,9 +147,9 @@ fn a_list_reads_its_element_children_and_refuses_a_bound_merge() {
 #[test]
 fn a_point_list_shows_its_points_and_its_entries_are_rows() {
     let doc = load(
-        r#"<graph><pointList name="pl">(1,2) (3,4)</pointList></graph>
+        r#"<graph><list type="point" name="pl">(1,2) (3,4)</list></graph>
            <p name="p">$pl</p>
-           <numberList name="nl"><number name="a">5</number> 6</numberList>"#,
+           <list type="number" name="nl"><number name="a">5</number> 6</list>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
@@ -169,7 +168,7 @@ fn a_point_list_shows_its_points_and_its_entries_are_rows() {
 #[test]
 fn as_list_false_joins_the_entries() {
     let doc = load(
-        r#"<p name="p"><numberList asList="false">1 2 3</numberList></p>
+        r#"<p name="p"><list type="number" asList="false">1 2 3</list></p>
            <p name="q"><cumulativeSum asList="false">1 2 3</cumulativeSum></p>"#,
     )
     .unwrap();
@@ -184,7 +183,7 @@ fn as_list_false_joins_the_entries() {
 #[test]
 fn an_entry_inside_an_entry_of_a_math_list_or_a_repeat_s_item() {
     let doc = load(
-        r#"<mathList name="l">(1,2) 5 (3,4,7) x</mathList>
+        r#"<list name="l">(1,2) 5 (3,4,7) x</list>
            <p name="a">$l[1][1] $l[3][2] $l[2][1]</p>
            <p name="p"><repeat name="r" for="$l" valueName="v"><math>$v[1]</math></repeat></p>
            <p name="p2"><repeat name="r2" for="$l" valueName="v" indexName="i"><math>$v[1] + $i</math></repeat></p>"#,
