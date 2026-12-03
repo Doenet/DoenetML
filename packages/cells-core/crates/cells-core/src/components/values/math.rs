@@ -58,6 +58,9 @@ component! {
         format: Text,
         splitSymbols: Bool(true),
         functionSymbols: Text,
+        // Numbers in scientific notation (`1E-15`), read while outlining
+        // as `format` is (ADR 0102).
+        parseScientificNotation: Bool(false),
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,

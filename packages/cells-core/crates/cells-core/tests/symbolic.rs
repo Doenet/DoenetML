@@ -293,3 +293,15 @@ fn an_evaluate_simplifies_or_expands_its_value_as_written() {
     assert_eq!(text(&doc, "s"), "(y + 1)^2");
     assert_eq!(text(&doc, "e"), "y^2 + 2 y + 1");
 }
+
+#[test]
+fn a_math_may_read_numbers_in_scientific_notation() {
+    // ADR 0102: `math.test.ts`, "display small numbers as zero by default".
+    let doc = load(
+        r#"<math name="s" parseScientificNotation>2x + (1E-15)y</math>
+           <math name="p">2x + (1E-15)y</math>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s"), "2 x + 1 * 10^(-15) y");
+    assert_eq!(text(&doc, "p"), "2 x + (1 E - 15) y");
+}
