@@ -1024,6 +1024,12 @@ export class RustResolverAdapter {
                 indexed: boolean;
                 namesIndexed: boolean[];
             } | null = null;
+            // The other branches' declarations of the name, when every
+            // one is a collection (a `<repeat>` in one case and a
+            // `<select>` of several in another, alike by item type, D74's
+            // amendment): a property after it is offered only when every
+            // one's tag has it (#2745 item 7, as the worker's `e0093`)
+            let otherDeclarations: { otherDeclarations?: DastElement[] } = {};
 
             if (unresolvedPathParts.length > 0) {
                 // When there are unresolved parts, the path is invalid for
@@ -1213,6 +1219,19 @@ export class RustResolverAdapter {
                     };
                 }
                 resolvedNode = through.declarations[0];
+                const declaredTags = new Set(
+                    through.declarations.map(({ name }) => name),
+                );
+                if (
+                    declaredTags.size > 1 &&
+                    [...declaredTags].every((tag) =>
+                        this._componentTakesIndex(tag),
+                    )
+                ) {
+                    otherDeclarations = {
+                        otherDeclarations: through.declarations.slice(1),
+                    };
+                }
                 branchHop = {
                     container: coreResolvedNode,
                     names: unresolvedPathParts,
@@ -1265,6 +1284,7 @@ export class RustResolverAdapter {
             ) {
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: [],
                 };
@@ -1305,6 +1325,7 @@ export class RustResolverAdapter {
             if (branchHop) {
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: sharedBranchNames(
                         branchHop.container,
@@ -1329,6 +1350,7 @@ export class RustResolverAdapter {
             ) {
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: sharedBranchNames(
                         resolvedNode,
@@ -1366,6 +1388,7 @@ export class RustResolverAdapter {
                     getDerivedRepeatNamesFromElement(resolvedNode);
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: [...names, ...derivedRepeatNames],
                 };
@@ -1391,6 +1414,7 @@ export class RustResolverAdapter {
 
             return {
                 node: resolvedNode,
+                ...otherDeclarations,
                 unresolvedPathParts: [],
                 visibleDescendantNames,
             };
