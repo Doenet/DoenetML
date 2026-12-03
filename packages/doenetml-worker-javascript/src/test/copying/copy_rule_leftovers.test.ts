@@ -235,6 +235,19 @@ describe("A name among the entries a copy's own replace is an error at load (D75
         expect(d.errors()).eqls([message, message]);
     });
 
+    it("through a copy of such a copy", async () => {
+        const d = await load(`
+<mathList name="L"><math name="h">1</math> 2</mathList>
+<mathList copy="$L" name="L2"><math>3</math></mathList>
+<mathList copy="$L2" name="L3"/>
+<p name="p">$L3.h</p>
+`);
+        expect(d.errors()).eqls([
+            "doenet-w0104: No referent found for reference: `$L3.h`: `h` is among the entries of what the list copies, which the entries written in the copy replace.",
+        ]);
+        expect(await d.stateValue("p", "text")).eq("＿");
+    });
+
     it("a copy given no entries has its source's, which the name names", async () => {
         const d = await load(`
 <mathList name="L"><math name="h">1</math> 2</mathList>

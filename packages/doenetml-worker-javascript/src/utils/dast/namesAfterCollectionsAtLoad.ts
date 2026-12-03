@@ -303,28 +303,38 @@ export function checkNamesAfterCollectionsAtLoad({
      * which replace its source's (`contentReplaced`, `convertToCopy.ts`, D78
      * decision 2): `h` of `<mathList copy="$L" name="L2"><math>3</math>
      * </mathList>`, where `L` holds `<math name="h">`, is not in `L2`, so
-     * `$L2.h` can never give anything (D75).
+     * `$L2.h` can never give anything (D75). So is a copy of such a copy
+     * (`<mathList copy="$L2" name="L3"/>`), which holds only its entries.
      */
-    function replacedInCopy(idx: number, name: string): boolean {
+    function replacedInCopy(
+        idx: number,
+        name: string,
+        seen: Set<number> = new Set(),
+    ): boolean {
         const node = componentsByIdx.get(idx) ?? copiesByCreatedIdx.get(idx);
-        if (!node || declaresOutsideItems(node, name)) {
+        if (
+            !node ||
+            seen.has(node.componentIdx) ||
+            declaresOutsideItems(node, name)
+        ) {
             return false;
         }
+        seen.add(node.componentIdx);
         return (node.children ?? []).some((child) => {
-            if (
-                typeof child !== "object" ||
-                child.componentType !== "_copy" ||
-                !child.doenetAttributes?.contentReplaced
-            ) {
+            if (typeof child !== "object" || child.componentType !== "_copy") {
                 return false;
             }
             const ref = refOf(child);
-            return (
-                ref !== undefined &&
-                ref.nodeIdx >= 0 &&
-                !((ref.unresolvedPath?.length ?? 0) > 0) &&
-                writtenInside(ref.nodeIdx, name)
-            );
+            if (
+                ref === undefined ||
+                !(ref.nodeIdx >= 0) ||
+                (ref.unresolvedPath?.length ?? 0) > 0
+            ) {
+                return false;
+            }
+            return child.doenetAttributes?.contentReplaced
+                ? writtenInside(ref.nodeIdx, name)
+                : replacedInCopy(ref.nodeIdx, name, seen);
         });
     }
 
