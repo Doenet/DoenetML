@@ -742,6 +742,12 @@ describe.skipIf(!wasmAvailable)(
                     `<selectFromSequence name="x" from="1" to="3"/>`,
                     `<selectFromSequence name="x" type="letters" from="a" to="c"/>`,
                 ],
+                // a case holding a group of two stands for that group,
+                // a container, as a group of two beside it is
+                [
+                    `<conditionalContent name="x"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>`,
+                    `<group name="x"><math>1</math><math>2</math></group>`,
+                ],
                 // through a container nested in a branch: one-pick
                 // selects in its every case are a one-pick select
                 [
@@ -769,6 +775,10 @@ describe.skipIf(!wasmAvailable)(
                 [points, selectOf("<point>(1,2)</point>")],
                 [groupOfOneMath, `<text name="x">a</text>`],
                 [`<group name="x">hi</group>`, `<text name="x">a</text>`],
+                [
+                    `<conditionalContent name="x"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>`,
+                    math,
+                ],
                 // a reference, as what it names
                 [`<group name="x">$m</group>`, `<group name="x">$t</group>`],
                 // a chooser of numbers, as its entry type

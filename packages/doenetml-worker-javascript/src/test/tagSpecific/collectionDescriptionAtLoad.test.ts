@@ -394,6 +394,23 @@ ${uses}`;
             );
             expect(diagnostics).toEqual(["doenet-e0094"]);
         }
+        // a conditional content whose case holds a group of two stands
+        // for that group, a container (COLL-1, COLL-3): alike with a
+        // group of two, as two groups are (`e0094` on `main`, by tag), and
+        // not with a math
+        for (const [second, codes] of [
+            [`<group name="x"><math>3</math><math>4</math></group>`, []],
+            [`<math name="x">3</math>`, ["doenet-e0094"]],
+        ] as const) {
+            const { diagnostics } = await load(
+                doenetMLOf(
+                    `<conditionalContent name="x"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>`,
+                    second,
+                    `<p name="p">$cc.x</p>`,
+                ),
+            );
+            expect(diagnostics, second).toEqual(codes);
+        }
         // the same in a list made from it as in a list holding it: not
         // `e0094`, only the list's own `e0076` (a `<mathList>` beside a
         // `<textList>`, whichever is picked)

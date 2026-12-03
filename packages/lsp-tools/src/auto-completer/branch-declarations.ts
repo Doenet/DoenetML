@@ -456,6 +456,16 @@ function ownTag(element: DastElement): Compared {
     return { tag: element.name, itemType: collectionItemType(element) };
 }
 
+/** What COLL-3 counts among `nodes`: not blank text, a comment or a `<setup>`. */
+function counted(nodes: DastNodes[]): DastNodes[] {
+    return nodes.filter(
+        (node) =>
+            !(node.type === "text" && node.value.trim() === "") &&
+            node.type !== "comment" &&
+            !(node.type === "element" && node.name === "setup"),
+    );
+}
+
 /**
  * The one component among `nodes`, as COLL-3 counts what a wrapper holds:
  * not counting blank text, a comment or a `<setup>`. `undefined` when they
@@ -465,12 +475,7 @@ function ownTag(element: DastElement): Compared {
 function onlyComponent(
     nodes: DastNodes[],
 ): DastElement | "unknown" | undefined {
-    const content = nodes.filter(
-        (node) =>
-            !(node.type === "text" && node.value.trim() === "") &&
-            node.type !== "comment" &&
-            !(node.type === "element" && node.name === "setup"),
-    );
+    const content = counted(nodes);
     if (content.length !== 1) {
         return undefined;
     }
@@ -482,11 +487,22 @@ function onlyComponent(
 }
 
 /**
+ * Whether a `<group>` holds one thing, as COLL-3 counts (blank text, a
+ * comment or a `<setup>` aside): a component or one piece of text
+ * (`isWrapperOfOneAtLoad`), so that it is read through.
+ */
+function holdsOne(group: DastElement): boolean {
+    return counted(group.children as DastNodes[]).length === 1;
+}
+
+/**
  * What `element`, a wrapper, stands for, mirroring the description's
  * `standsFor` (`collectionsAtLoad.ts`, COLL-3): for a `<group>` of one
  * component, that component; for a one-shown-thing (`showsOne`), what each
  * of its cases (its `<else>` too) or options holds, when each holds one
- * component. Through a wrapper in them. `undefined` when `element` is not
+ * component. Through a wrapper in them; a `<group>` of several or none
+ * in them is a `<group>` (so a `<conditionalContent>` whose case holds a
+ * group of two is a `<group>`, as a group of two beside it is). `undefined` when `element` is not
  * a wrapper, or is a container: a wrapper of several or of one piece of
  * text, a case or option holding several, or one written with `copy` or
  * `extend`. `"unknown"` when what it stands for is not read here: a
@@ -532,7 +548,12 @@ function standsFor(element: DastElement): Compared[] | "unknown" | undefined {
             }
             continue;
         }
-        if (only.name !== "group" && !showsOne(only)) {
+        if (
+            (only.name !== "group" && !showsOne(only)) ||
+            (only.name === "group" && !holdsOne(only))
+        ) {
+            // a component, or a `<group>` of several or none, which is a
+            // container: its own tag, as the run time reads it
             shown.push(ownTag(only));
             continue;
         }
