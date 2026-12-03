@@ -1909,19 +1909,6 @@ export default class AuthoredValueList extends ValueListComponent {
                         if (!child) {
                             continue;
                         }
-                        // A `NaN` (`x` typed into an input bound to the
-                        // entry) is not written to a text it is made from
-                        // (`$ti`): a text that isn't a number makes a missing
-                        // number, not `NaN` (VAL-5), so the edit is refused
-                        // and the input snaps back (INT-1), as a `<number>`
-                        // made from a text refuses it (`Number.js`).
-                        if (
-                            typeof child.stateValues.value === "string" &&
-                            typeof value === "number" &&
-                            Number.isNaN(value)
-                        ) {
-                            return { success: false };
-                        }
                         instructions.push({
                             setDependency: dependencyNamesByKey[arrayKey].child,
                             desiredValue: valueForChild(value, child),

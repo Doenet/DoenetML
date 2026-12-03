@@ -318,6 +318,18 @@ describe("A NaN written back to a text is refused (INT-1, #2707 item 6) @group4"
         expect(await d.stateValue("nl", "numbers")).eqls([8, 2]);
         expect(d.diagnostics()).eqls([]);
     });
+
+    it("through an entry of a <numberList> written as a <text>", async () => {
+        const d = await load(`
+<numberList name="nl"><text name="t">4</text> 2</numberList>
+<mathInput name="mi" bindValueTo="$nl[1]"/>
+`);
+        await d.setMath("mi", "x");
+        expect(await d.stateValue("t", "value")).eq("4");
+        expect(await d.stateValue("nl", "numbers")).eqls([4, 2]);
+        await d.setMath("mi", "8");
+        expect(await d.stateValue("t", "value")).eq("8");
+    });
 });
 
 describe("An angle (D78 decision 3, VAL-5, #2707 item 7) @group4", () => {
