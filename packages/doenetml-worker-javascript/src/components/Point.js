@@ -730,6 +730,16 @@ export default class Point extends GraphicalComponent {
                 unlinkedCopySource: {
                     dependencyType: "unlinkedCopySource",
                 },
+                // an entry written in a list (`endpoints="[3,4] (1,2)"`)
+                entryOfList: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "entryOfList",
+                },
+                // an attribute of another component (`<ray endpoint="[3,4]">`)
+                isAttributeChildFor: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "isAttributeChildFor",
+                },
             }),
             definition: function ({ dependencyValues }) {
                 // console.log(`numDimensions definition`)
@@ -798,6 +808,12 @@ export default class Point extends GraphicalComponent {
                                               null,
                                       namesNothing:
                                           dependencyValues.contentNamesNothing,
+                                      entryOfList: Boolean(
+                                          dependencyValues.entryOfList,
+                                      ),
+                                      attribute:
+                                          dependencyValues.isAttributeChildFor ??
+                                          undefined,
                                       level: levelFromSource(
                                           dependencyValues.decidedByDoenetML,
                                       ),

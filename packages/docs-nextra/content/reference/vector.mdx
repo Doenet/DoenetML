@@ -101,7 +101,7 @@ as a reference, a tag or an expression like `(1,2)+(3,4)`, gives as many compone
 as its value has, as for a `<point>{:dn}`: `<vector x="3">$ml[$i]</vector>{:dn}` is
 `(3, 5)` while the entry is `(4,5)`, and `3`, a vector of one dimension, while it is
 `5`, with an info that the content isn't used. An array in square brackets, such as
-`[5,6]`, isn't a vector: it gives a blank component, with a warning.
+`[5,6]`, isn't a vector: it gives a blank component, with a warning. So does an entry of a `<vectorList>{:dn}` written that way, with the warning at the list.
 
 Dragging a vector whose content is a point, as in `<vector>$Q</vector>{:dn}`, moves
 `Q` by the components it gives: with `<vector z="7">$Q</vector>{:dn}` of a point `Q`

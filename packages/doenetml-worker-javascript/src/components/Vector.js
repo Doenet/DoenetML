@@ -1090,6 +1090,16 @@ export default class Vector extends GraphicalComponent {
                     unlinkedCopySource: {
                         dependencyType: "unlinkedCopySource",
                     },
+                    // an entry written in a list (`<vectorList>`)
+                    entryOfList: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "entryOfList",
+                    },
+                    // an attribute of another component (`<ray endpoint="[3,4]">`)
+                    isAttributeChildFor: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "isAttributeChildFor",
+                    },
                 };
 
                 if (!stateValues.basedOnDisplacement) {
@@ -1139,6 +1149,12 @@ export default class Vector extends GraphicalComponent {
                                     dependencyValues.unlinkedCopySource != null,
                                 namesNothing:
                                     dependencyValues.contentNamesNothing,
+                                entryOfList: Boolean(
+                                    dependencyValues.entryOfList,
+                                ),
+                                attribute:
+                                    dependencyValues.isAttributeChildFor ??
+                                    undefined,
                                 level: levelFromSource(
                                     dependencyValues.decidedByDoenetML,
                                 ),
@@ -1510,7 +1526,14 @@ export default class Vector extends GraphicalComponent {
                 // written (DIAG-3), and says what to write: with `x` alone
                 // beside a `head` of two, `y` (#2737)
                 const mismatch = (first, firstCount, second, secondCount) => {
+                    // `x`; `x` and `z`; `x`, `y` and `z`
+                    const listOf = (names) =>
+                        names.length > 1
+                            ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+                            : names.join("");
                     let firstName = first;
+                    // how many attributes `firstName` names, for the verb
+                    let firstNames = 1;
                     let add = "none";
                     if (first === "displacement") {
                         const written = COORDINATE_ATTRIBUTES.filter(
@@ -1518,9 +1541,10 @@ export default class Vector extends GraphicalComponent {
                         );
                         switch (dependencyValues.sourceOfDisplacement) {
                             case "componentAttrs":
-                                firstName = written
-                                    .map((name) => `\`${name}\``)
-                                    .join(", ");
+                                firstName = listOf(
+                                    written.map((name) => `\`${name}\``),
+                                );
+                                firstNames = written.length;
                                 if (
                                     firstCount < secondCount &&
                                     secondCount <= 3
@@ -1528,15 +1552,17 @@ export default class Vector extends GraphicalComponent {
                                     // the coordinates past those `x`,
                                     // `y` and `z` give: with `y` alone, `z`
                                     // (its `x` is already 0)
-                                    add = COORDINATE_ATTRIBUTES.slice(
-                                        firstCount,
-                                        secondCount,
-                                    )
-                                        .filter(
-                                            (name) => !written.includes(name),
+                                    add = listOf(
+                                        COORDINATE_ATTRIBUTES.slice(
+                                            firstCount,
+                                            secondCount,
                                         )
-                                        .map((name) => `\`${name}\``)
-                                        .join(", ");
+                                            .filter(
+                                                (name) =>
+                                                    !written.includes(name),
+                                            )
+                                            .map((name) => `\`${name}\``),
+                                    );
                                 }
                                 break;
                             case "displacementAttr":
@@ -1566,6 +1592,7 @@ export default class Vector extends GraphicalComponent {
                         code: "doenet-w0008",
                         args: {
                             first: firstName,
+                            firstNames,
                             firstCount,
                             second,
                             secondCount,

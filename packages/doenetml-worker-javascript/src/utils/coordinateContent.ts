@@ -201,6 +201,8 @@ export function contentDiagnosticsFromValue({
     sizeFromValue,
     namesNothing,
     isCopy = false,
+    entryOfList = false,
+    attribute,
     level,
 }: {
     componentType: string;
@@ -210,6 +212,17 @@ export function contentDiagnosticsFromValue({
     namesNothing: boolean;
     /** a copy, whose source reports what it shows */
     isCopy?: boolean;
+    /**
+     * an entry written in a list (`[3,4]` in `endpoints="[3,4] (1,2)"`),
+     * not a tag of its own: the message names the list (DIAG-3)
+     */
+    entryOfList?: boolean;
+    /**
+     * the attribute of another component that the author wrote it as
+     * (`endpoint="[3,4]"` of a `<ray>`), not a tag of its own: the message
+     * names the attribute (DIAG-3)
+     */
+    attribute?: string;
     level: "warning" | "info";
 }) {
     if (!value || namesNothing || isCopy) {
@@ -222,12 +235,16 @@ export function contentDiagnosticsFromValue({
                 code: "doenet-i0053",
                 args: {
                     componentType,
-                    valueCheck: "arrayInContent",
+                    valueCheck: entryOfList
+                        ? "arrayInList"
+                        : attribute
+                          ? "arrayInAttribute"
+                          : "arrayInContent",
                     value: value.toString(),
                     suggestion: me
                         .fromAst(["tuple", ...value.tree.slice(1)])
                         .toString(),
-                    source: "",
+                    source: (!entryOfList && attribute) || "",
                     sourceType: "math",
                 },
             }),

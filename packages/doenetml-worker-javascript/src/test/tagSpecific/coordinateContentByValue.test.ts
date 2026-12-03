@@ -55,7 +55,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
                 core,
             });
         }
-        return { sv, text, diagnostics, type, drag };
+        return { core, sv, text, diagnostics, type, drag };
     }
 
     const overriddenByX = (componentType: string) =>
@@ -327,6 +327,8 @@ describe("A point's or vector's content, as its value is @group4", async () => {
       <vector xs="3" head="(5,6,7)"/>
       <vector x="3" y="4" z="5" head="(5,6)"/>
       <vector y="3" head="(5,6,7)"/>
+      <vector x="3" z="5" head="(5,6)"/>
+      <vector x="3" head="(5,6,7)"/>
     </graph>
     `);
         expect(diagnostics("doenet-w0008")).eqls([
@@ -335,9 +337,70 @@ describe("A point's or vector's content, as its value is @group4", async () => {
             "warning: `displacement` gives this `<vector>` 3 coordinates, and its `tail` has 2, so the vector has no value. Give them the same number of coordinates.",
             "warning: `tail` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
             "warning: `xs` gives this `<vector>` 1 coordinate, and its `head` has 3, so the vector has no value. Give them the same number of coordinates.",
-            "warning: `x`, `y`, `z` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
+            "warning: `x`, `y` and `z` give this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
             // `y` gives two coordinates, the first 0: only `z` is missing
             "warning: `y` gives this `<vector>` 2 coordinates, and its `head` has 3, so the vector has no value. Write `z` too, so that both have 3.",
+            "warning: `x` and `z` give this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
+            "warning: `x` gives this `<vector>` 1 coordinate, and its `head` has 3, so the vector has no value. Write `y` and `z` too, so that both have 3.",
+        ]);
+    });
+
+    it("an array written as an entry of a list of points or vectors, or as an attribute, is blank, and the message names what was written (DIAG-3)", async () => {
+        const inList = (value: string, suggestion: string) =>
+            `warning: An entry of this list, ${value}, is an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as ${suggestion}.`;
+        const { core, sv, text } = await load(`
+    <graph decorative>
+      <lineSegment name="l" endpoints="[3,4] (1,2)"/>
+      <polygon name="g" vertices="(1,2) [5,6] (7,8)"/>
+      <pointList name="pl">[3,4] (1,2)</pointList>
+      <vectorList name="vl">[3,4] (1,2)</vectorList>
+      <point name="P">[3,4]</point>
+      <ray name="r" endpoint="[3,4]" through="(1,2)"/>
+      <circle name="c" center="[3,4]"/>
+    </graph>
+    <p name="p">$pl, $vl</p>
+    `);
+        expect(await text("p")).eq("＿, (1, 2), (＿, 0), (1, 2)");
+        expect(
+            (await sv("l")).endpoints.map((e: any) =>
+                e.map((x: any) => x.tree),
+            ),
+        ).eqls([
+            ["＿", 0],
+            [1, 2],
+        ]);
+        const found = core
+            .core!.diagnostics.filter((d: any) => d.code === "doenet-i0053")
+            .map((d: any) => [
+                `${d.type}: ${d.message}`,
+                d.position?.start.line,
+                d.position?.start.column,
+            ]);
+        expect(found).eqls([
+            // at the attribute that holds the list
+            [inList("[3, 4]", "(3, 4)"), 3, 29],
+            [inList("[5, 6]", "(5, 6)"), 4, 25],
+            // at the list
+            [inList("[3, 4]", "(3, 4)"), 5, 7],
+            [inList("[3, 4]", "(3, 4)"), 6, 7],
+            // a `<point>` the author wrote is named as one
+            [
+                "warning: This `<point>` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
+                7,
+                7,
+            ],
+            // a point written as an attribute of another tag: at the
+            // attribute
+            [
+                "warning: `center` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
+                9,
+                24,
+            ],
+            [
+                "warning: `endpoint` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
+                8,
+                21,
+            ],
         ]);
     });
 });
