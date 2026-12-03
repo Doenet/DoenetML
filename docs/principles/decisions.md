@@ -4066,7 +4066,15 @@ item 1):** a tag whose children are a set of like things it holds (definitions, 
 responses, constraints, awards, choices, actions) adds children on a copy, as a container does,
 marked by a class flag (`holdsItems`) that replaces the hand-written exceptions for `<answer>`,
 `<choiceInput>` and `<triggerSet>`; it doesn't change the tag's D46 kind, and an `extend` follows
-D71; item 1 **done by #2683** (closing #2676), leftovers
+D71; **`<spreadsheet>` is an object, and `holdsItems`** (decided December 2026,
+#2701 item 1): it is one thing with data the reader edits (`$s.cells`, points from cells), so an
+`extend` is the same spreadsheet and takes no rows (`e0057`); its cells are a set of like things,
+so a `copy` adds its written cells, rows and columns after the source's. To build on a
+spreadsheet, start a new one from it: `<spreadsheet>$s.cells <row rowNum="3">…</row></spreadsheet>`
+keeps the first rows linked, `<spreadsheet copy="$s"><row rowNum="3">…</row></spreadsheet>` starts
+them unlinked; `e0057`'s message and the reference page show both. The conservative choice: making
+it content later would only add options, except that `<list type="spreadsheet">` would become
+`type="content"` and `addChildren` aimed at an extend would go to the extend instead of its source; item 1 **done by #2683** (closing #2676), leftovers
 in #2686 (through a copy of a section, `$cc[1].r`); D74 through an iteration or a copy done by #2698.
 
 ## D79. An index into a list reads one entry, not the whole list (decided, November 2026; revises #2513's edge)
