@@ -1,0 +1,159 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/** The coordinates of a point's state. */
+function xsOf(point: any) {
+    return point.stateValues.xs.map((x: any) => x.tree);
+}
+
+async function load(doenetML: string) {
+    const { core, resolvePathToNodeIdx } = await createTestCore({ doenetML });
+    const stateVariables = await core.returnAllStateVariables(false, true);
+    async function stateOf(name: string) {
+        return stateVariables[await resolvePathToNodeIdx(name)];
+    }
+    const { errors, warnings, infos } = getDiagnosticsByType(core);
+    /** What each diagnostic marks in `doenetML`. */
+    function marked(diagnostics: any[]) {
+        return diagnostics.map((d) =>
+            d.position
+                ? doenetML.substring(
+                      d.position.start.offset,
+                      d.position.end.offset,
+                  )
+                : undefined,
+        );
+    }
+    return { core, stateOf, errors, warnings, infos, marked };
+}
+
+/**
+ * D76 decision 5 (#2738 item 1): an attribute the tag doesn't have is the
+ * error `doenet-e0004` at the attribute, and the tag is made as if it
+ * weren't written, in every form, written plainly too (DIAG-4, DIAG-5).
+ */
+describe("An attribute the tag doesn't have, written plainly @group4", () => {
+    it("is an error at the attribute, and the tag is made without it", async () => {
+        const doenetML = `<math name="m" foo="1">x</math>
+<p name="p" bar>$m</p>
+<number name="n" displayDigits="2" baz="3">1.2345</number>
+<point name="P" qux="1">(1,2)</point>`;
+        const { stateOf, errors, warnings, marked } = await load(doenetML);
+        expect(warnings).eqls([]);
+        expect(errors.map((e) => e.code)).eqls(Array(4).fill("doenet-e0004"));
+        expect(marked(errors)).eqls([`foo="1"`, `bar`, `baz="3"`, `qux="1"`]);
+        expect((await stateOf("m")).componentType).eq("math");
+        expect((await stateOf("p")).stateValues.text).eq("x");
+        // the attributes it has still apply
+        expect((await stateOf("n")).stateValues.text).eq("1.2");
+        expect(xsOf(await stateOf("P"))).eqls([1, 2]);
+    });
+
+    it("on a module, plainly, copied or extended, is at the attribute (#2738 item 3)", async () => {
+        const source = `<module name="mod"><moduleAttributes><text name="t">a</text></moduleAttributes><p>$t</p></module>`;
+        for (const doenetML of [
+            `<module name="m2" b="2"><moduleAttributes><text name="t">a</text></moduleAttributes><p>$t</p></module>`,
+            `${source}<module copy="$mod" b="2"/>`,
+            `${source}<module copyWithState="$mod" b="2"/>`,
+            `${source}<module extend="$mod" b="2"/>`,
+        ]) {
+            const { errors, marked } = await load(doenetML);
+            expect(
+                errors.map((e) => e.code),
+                doenetML,
+            ).eqls(["doenet-e0004"]);
+            expect(marked(errors), doenetML).eqls([`b="2"`]);
+        }
+    });
+});
+
+/**
+ * DIAG-5 (#2738 item 2): a child in error inside a `<graph>` or a `<point>`
+ * is left out of what it draws, with its error reported where it is written;
+ * the rest of the graph is drawn, and the point keeps its value.
+ */
+describe("A child in error in a graph or a point @group4", () => {
+    it("is left out of the graph, which draws the rest", async () => {
+        const doenetML = `<graph name="g"><foo/><point name="P">(1,2)</point><line name="l"><bar/></line><point name="Q">(3,4)</point></graph>`;
+        const { stateOf, errors, warnings, marked } = await load(doenetML);
+        expect(warnings).eqls([]);
+        expect(errors.map((e) => e.code)).eqls([
+            "doenet-e0002",
+            "doenet-e0002",
+        ]);
+        expect(marked(errors)).eqls([`<foo/>`, `<bar/>`]);
+        const graph = await stateOf("g");
+        expect(graph.componentType).eq("graph");
+        expect(
+            graph.stateValues.graphicalDescendants.map(
+                (c: any) => c.componentType,
+            ),
+        ).eqls(["point", "point"]);
+        expect(xsOf(await stateOf("P"))).eqls([1, 2]);
+        expect(xsOf(await stateOf("Q"))).eqls([3, 4]);
+    });
+
+    it("is left out of a point, which keeps its value and has no such constraint", async () => {
+        const doenetML = `<graph name="g">
+  <point name="P">(1.2,2)<foo/></point>
+  <point name="Q">(1.2,2)<constraints><constrainToGrid/></constraints></point>
+  <point name="R">(1.2,2)<attractTo><foo/></attractTo><constrainToGrid/></point>
+</graph>`;
+        const { stateOf, errors, warnings, marked } = await load(doenetML);
+        expect(warnings).eqls([]);
+        expect(marked(errors)).eqls([
+            `<foo/>`,
+            `<constraints><constrainToGrid/></constraints>`,
+            `<foo/>`,
+        ]);
+        expect((await stateOf("g")).componentType).eq("graph");
+        expect(xsOf(await stateOf("P"))).eqls([1.2, 2]);
+        // no constraint: not on the grid
+        expect(xsOf(await stateOf("Q"))).eqls([1.2, 2]);
+        // the constraint in error is left out, the other applies
+        expect(xsOf(await stateOf("R"))).eqls([1, 2]);
+    });
+});
+
+/**
+ * DIAG-4 (#2738 item 4): a top-level tag no parent uses is marked at the
+ * tag, as the `<document>` it is an invalid child of is written nowhere.
+ */
+describe("An invalid child of the document @group4", () => {
+    it("is marked at the child", async () => {
+        const doenetML = `<p>a</p>
+<award><when>true</when></award>`;
+        const { warnings, marked } = await load(doenetML);
+        expect(warnings.map((w) => w.code)).eqls(["doenet-w0107"]);
+        expect(marked(warnings)).eqls([`<award><when>true</when></award>`]);
+    });
+});
+
+/**
+ * D79, #2716, #2717 (#2738 item 8): a name after an index (`$r[1].aw`)
+ * names the tag in that iteration, so the tag it names is a definition,
+ * used where it is referenced, not a misplaced tag.
+ */
+describe("A tag in a repeat named after an index @group4", () => {
+    it("is a definition, with no w0107", async () => {
+        const { warnings, errors } = await load(
+            `<answer name="ans"><mathInput/><award copy="$r[1].aw"/></answer>
+<repeat name="r" for="1 2" valueName="v"><award name="aw"><when>true</when></award></repeat>`,
+        );
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+    });
+
+    it("a property after an index still uses no tag", async () => {
+        const { warnings } = await load(
+            `<p>$r[1].aw.awarded</p>
+<repeat name="r" for="1 2" valueName="v"><award name="aw"><when>true</when></award></repeat>`,
+        );
+        expect(warnings.map((w) => w.code)).eqls(["doenet-w0107"]);
+    });
+});
