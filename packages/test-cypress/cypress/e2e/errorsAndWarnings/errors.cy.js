@@ -176,4 +176,63 @@ describe("Error Tests", { tags: ["@group2"] }, function () {
             expect(P.stateValues.xs).eqls([1, 2]);
         });
     });
+
+    it("A graph shows below its board an error a repeat in it adds later, and keeps its description", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+<mathInput name="n" prefill="0"/>
+<sideBySide>
+<graph name="graph1">
+  <repeatForSequence length="$n" valueName="v">
+    <point>($v, 1)</point><bar/>
+  </repeatForSequence>
+  <point name="P">(1,2)</point>
+  <description><p>A described graph.</p></description>
+</graph>
+</sideBySide>
+<text name="text1">afterwards</text>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#text1").should("have.text", "afterwards");
+        cy.get("#graph1-container").should(
+            "contain.text",
+            "A described graph.",
+        );
+        // nothing in error is shown until the repeat adds it
+        cy.get("#graph1-container")
+            .parent()
+            .should("not.contain.text", "Invalid component type");
+
+        cy.get("#n textarea").type("{end}{backspace}2{enter}", {
+            force: true,
+        });
+
+        cy.get("#graph1-container")
+            .nextAll()
+            .should("contain.text", "Invalid component type: `<bar>`");
+        cy.get("#graph1-container").should(
+            "not.contain.text",
+            "Invalid component type",
+        );
+        cy.get("#graph1-container").should(
+            "contain.text",
+            "A described graph.",
+        );
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const graph = stateVariables[await win.resolvePath1("graph1")];
+            expect(
+                graph.stateValues.graphicalDescendants.map(
+                    (c) => c.componentType,
+                ),
+            ).eqls(["point", "point", "point"]);
+        });
+    });
 });
