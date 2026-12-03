@@ -501,6 +501,35 @@ export function addComponentsToResolver({
     }
 }
 
+/**
+ * Whether `diagnostic` is marked within `position` of `sourceDoc`, and not
+ * at all of it.
+ */
+function isWithin(
+    diagnostic: { position?: any; sourceDoc?: number },
+    position: any,
+    sourceDoc: number,
+): boolean {
+    const start = diagnostic.position?.start?.offset;
+    const end = diagnostic.position?.end?.offset;
+    const outerStart = position?.start?.offset;
+    const outerEnd = position?.end?.offset;
+    if (
+        typeof start !== "number" ||
+        typeof end !== "number" ||
+        typeof outerStart !== "number" ||
+        typeof outerEnd !== "number"
+    ) {
+        return false;
+    }
+    return (
+        (diagnostic.sourceDoc ?? 0) === (sourceDoc ?? 0) &&
+        start >= outerStart &&
+        end <= outerEnd &&
+        end - start < outerEnd - outerStart
+    );
+}
+
 export function gatherDiagnosticsAndAssignDoenetMLRange({
     core,
     components,
@@ -522,7 +551,17 @@ export function gatherDiagnosticsAndAssignDoenetMLRange({
         sourceDoc,
         overwriteDoenetMLRange,
     );
-    assignDoenetMLRange(diagnostics, position, sourceDoc);
+    // A diagnostic is marked where the composite is written, except one
+    // already marked inside it (an attribute of it, DIAG-4), which keeps its
+    // place: `e0004` at a `<module>`'s undeclared attribute (D76 decision 5).
+    const inside = diagnostics.filter((diagnostic) =>
+        isWithin(diagnostic, position, sourceDoc),
+    );
+    assignDoenetMLRange(
+        diagnostics.filter((diagnostic) => !inside.includes(diagnostic)),
+        position,
+        sourceDoc,
+    );
 
     // Add all diagnostics, preserving their existing type field
     for (const diagnostic of diagnostics) {
