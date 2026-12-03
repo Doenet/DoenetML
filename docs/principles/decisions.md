@@ -4336,7 +4336,12 @@ Leftovers #2756.
    vector can't resize it. An item of a `<pointList>` or `<collect>` keeps its own dimension (D53
    item 1; no longer padded with `0`). `<point z="7">$Q</point>` of a 1D `Q`: the middle
    coordinate is the point's own, as for `<point z="7">(3)</point>`, and a drag writes `Q` only
-   its own coordinate. Leftovers #2775 (a whole-list write to a point list, a decision).
+   its own coordinate. Leftovers #2775. **A whole-list write to a list of its own pieces may change
+   its entries' dimension** (decided December 2026, #2775 item 1): its entries are values written
+   in the list, replaced as text is (item 2), not objects edited in place, so
+   `<updateValue target="$pl" newValue="(1,2,3) (4,5,6)"/>` on `<pointList>(1,2) (3,4)</pointList>`
+   makes two 3D points. An edit to one entry keeps its dimension (this item); a list whose entries
+   come from elsewhere writes each through its source, which keeps its own.
 7. **A list whose whole content is one list passes the write to it whole** (decided December
    2026, on review of #2733): `<mathList>$mi</mathList>` of a `<mathInput list>`, `<list>$ml</list>`,
    and `<list extend="$ml"/>` are that list shown again (COLL-4 flattens it; an extend is the same
