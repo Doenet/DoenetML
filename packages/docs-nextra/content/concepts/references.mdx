@@ -81,7 +81,10 @@ kind of component it is (inputs and answers aside, below): a `<math>{:dn}`, a
 `<point>{:dn}`, a `<group>{:dn}`, a `<select>{:dn}`, a `<repeat>{:dn}`, a
 `<sequence>{:dn}` or another list. A reference written with its own `hide` is
 hidden or shown as it says, so `<group extend="$g" hide="false"/>{:dn}` shows a
-hidden group.
+hidden group. A reference to a named reference is hidden as that reference
+is: `$x2` of `<group name="x2" extend="$s"/>{:dn}` is hidden when the
+`<select>{:dn}` `s` is, and `$e2` of `<text name="e2" extend="$s" hide/>{:dn}`
+is hidden by its own `hide`.
 
 Hiding that comes from where a component sits does not carry to a reference.
 A reference to a component inside a hidden `<section>{:dn}` or `<p>{:dn}`, or

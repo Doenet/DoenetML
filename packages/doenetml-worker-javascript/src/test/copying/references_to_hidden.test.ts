@@ -139,6 +139,48 @@ describe("A reference to a hidden component @group3", async () => {
         });
     });
 
+    // A name can resolve to what a reference made rather than to the
+    // reference itself: `x2` of `<group name="x2" extend="$selh"/>` is the
+    // group made of the hidden select, inside the composites made for the
+    // name. A reference by the name is hidden by those composites, up to
+    // the one the reference made, but not by an authored container (D9 (a),
+    // #2750 item 5).
+    it("a reference to a named reference is hidden as that reference is", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<booleanInput name="h" prefill="true" />
+<select name="selh" hide="$h"><option><text name="tin">s1</text></option></select>
+<select name="sel"><option><text>s2</text></option></select>
+<group name="x2" extend="$selh" />
+<text name="e9" extend="$selh" />
+<text name="e2" extend="$sel" hide />
+<text name="e10" extend="$e9" />
+<text name="e3" extend="$selh" hide="false" />
+<group name="G" hide><text name="u">u</text></group>
+<group name="E" extend="$G"><text name="w">w</text></group>
+<group name="gh" hide><text name="t">t</text></group>
+
+<p name="p1">[$x2] [$e9] [$e2] [$e10] [<text extend="$e9" />]</p>
+<p name="p2">[$e3] [$w] [$t] [$x2.tin]</p>
+`,
+        });
+
+        expect(await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"])).eqls({
+            p1: "[] [] [] [] []",
+            p2: "[s1] [w] [t] [s1]",
+        });
+
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("h"),
+            core,
+        });
+        expect(await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"])).eqls({
+            p1: "[s1] [s1] [] [s1] [s1]",
+            p2: "[s1] [w] [t] [s1]",
+        });
+    });
+
     // A bare reference to an input or an answer is its value (REF-1a), a
     // property, and is shown (VAL-1, D29 rule 4); an `extend` of the input
     // is the input again, and is hidden with it (D65, #2750 item 8).
