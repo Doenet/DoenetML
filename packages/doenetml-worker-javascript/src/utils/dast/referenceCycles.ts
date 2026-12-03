@@ -1772,27 +1772,14 @@ export function breakReferenceCycles({
      *
      * `undefined`, which an index reads the whole list for, for a list
      * written with `extend` or `copy`, whose children are not all its
-     * entries; but a `copy` given entries of its own has only those
-     * (`contentReplaced`, `convertToCopy.ts`, D78 decision 2), so an entry
-     * of it is read as one of a list written alone (D79):
-     * `<numberList name="L2" copy="$L">5 <number>$L2[1]+1</number></numberList>`
-     * is `5, 6`.
+     * entries.
      */
     function entryReadEdges(
         list: SerializedComponent,
         entry: number,
     ): number[] | undefined {
         if (list.componentType === "_copy") {
-            const wrapping = parentOf.get(list.componentIdx);
-            if (
-                !list.doenetAttributes?.contentReplaced ||
-                wrapping === undefined ||
-                wrapping.doenetAttributes?.copyListViaComposite !==
-                    list.componentIdx
-            ) {
-                return undefined;
-            }
-            list = wrapping;
+            return undefined;
         }
         const splittingAttribute: any = list.attributes?._listSplitting;
         const splitting = listSplittingFromAttribute(
@@ -1809,18 +1796,6 @@ export function breakReferenceCycles({
                 if (before !== undefined) {
                     before += splitListEntries(child, splitting).length;
                 }
-                continue;
-            }
-            if (
-                child.componentType === "_copy" &&
-                child.doenetAttributes?.contentReplaced &&
-                list.doenetAttributes?.copyListViaComposite ===
-                    child.componentIdx
-            ) {
-                // the copy a list given entries of its own is made with:
-                // it gives the list what it takes from its source, and no
-                // entries
-                edges.push(child.componentIdx);
                 continue;
             }
             const known = knownEntryCount(child);
