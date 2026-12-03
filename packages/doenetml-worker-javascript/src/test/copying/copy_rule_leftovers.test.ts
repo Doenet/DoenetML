@@ -1,0 +1,348 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+import { updateMathInputValue } from "../utils/actions";
+import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
+import { copyChildrenReplaceContent } from "../../components/abstract/Copy";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * The leftovers of #2705 (#2707, PR 80 of #2509): the tags whose copies add
+ * children (`holdsItems`, D78 decision 2), a child a copy doesn't take
+ * (DIAG-1), a name among the entries a copy's own replace (D75), an entry of
+ * a list copy reading an earlier one (D79), a composite written in a value
+ * tag (D69), a `NaN` written back to a text (INT-1), and an angle made from
+ * a text holding LaTeX (D78 decision 3, VAL-5).
+ */
+async function load(doenetML: string) {
+    let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+        doenetML,
+    });
+
+    /** Every diagnostic, as `code: message`, errors first. */
+    function diagnostics() {
+        const all = getDiagnosticsByType(core);
+        return [...all.errors, ...all.warnings, ...all.infos].map(
+            (d: any) => `${d.code}: ${d.message}`,
+        );
+    }
+
+    /** The errors, as `code: message`. */
+    function errors() {
+        return getDiagnosticsByType(core).errors.map(
+            (d: any) => `${d.code}: ${d.message}`,
+        );
+    }
+
+    async function component(name: string) {
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        return stateVariables[await resolvePathToNodeIdx(name)];
+    }
+
+    async function stateValue(name: string, variable: string) {
+        return (await component(name)).stateValues[variable];
+    }
+
+    /** The types of the children `name` has. */
+    async function childTypes(name: string) {
+        return (await component(name)).activeChildren.map(
+            (child: any) => child.componentType,
+        );
+    }
+
+    async function setMath(name: string, latex: string) {
+        await updateMathInputValue({
+            latex,
+            componentIdx: await resolvePathToNodeIdx(name),
+            core,
+        });
+    }
+
+    async function reload() {
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+    }
+
+    return {
+        diagnostics,
+        errors,
+        stateValue,
+        childTypes,
+        setMath,
+        reload,
+    };
+}
+
+describe("A tag holding a set of like things adds children on a copy (D78 decision 2, #2707 item 1) @group4", () => {
+    it("the tags are marked with holdsItems, which the copy rule reads", () => {
+        const componentInfoObjects = createComponentInfoObjects();
+        const holders = Object.entries(componentInfoObjects.allComponentClasses)
+            .filter(
+                ([componentType, componentClass]: [string, any]) =>
+                    !componentType.startsWith("_") && componentClass.holdsItems,
+            )
+            .map(([componentType]) => componentType)
+            .sort();
+        expect(holders).eqls([
+            "annotations",
+            "answer",
+            "choiceInput",
+            "considerAsResponses",
+            "constraintUnion",
+            "feedbackDefinitions",
+            "styleDefinitions",
+            "triggerSet",
+        ]);
+        for (const componentType of holders) {
+            expect(
+                copyChildrenReplaceContent(componentType, componentInfoObjects),
+            ).eq(false);
+        }
+        // a value and an object still replace
+        expect(copyChildrenReplaceContent("number", componentInfoObjects)).eq(
+            true,
+        );
+        expect(copyChildrenReplaceContent("point", componentInfoObjects)).eq(
+            true,
+        );
+    });
+
+    it("a <considerAsResponses> copy given responses adds them", async () => {
+        const d = await load(`
+<answer name="a1"><mathInput name="mi"/><award><when>$mi=1</when></award>
+  <considerAsResponses name="car"><math>1</math></considerAsResponses>
+</answer>
+<answer name="a2"><mathInput name="mi2"/><award><when>$mi2=1</when></award>
+  <considerAsResponses name="car2" copy="$car"><math>2</math></considerAsResponses>
+</answer>
+`);
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.childTypes("car2")).eqls(["math", "math"]);
+        await d.reload();
+        expect(await d.childTypes("car2")).eqls(["math", "math"]);
+    });
+
+    it("an <annotations> copy given annotations adds them", async () => {
+        const d = await load(`
+<graph renderer="prefigure">
+  <point name="P"/>
+  <annotations name="an"><annotation ref="$P" text="first"/></annotations>
+  <annotations name="an2" copy="$an"><annotation ref="$P" text="second"/></annotations>
+</graph>
+`);
+        expect(await d.childTypes("an2")).eqls(["annotation", "annotation"]);
+    });
+
+    it("a <choiceInput> copy given choices adds them, as before", async () => {
+        const d = await load(`
+<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+<choiceInput name="ci2" copy="$ci"><choice>c</choice></choiceInput>
+`);
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("ci2", "choiceTexts")).eqls(["a", "b", "c"]);
+    });
+});
+
+describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, #2707 item 2) @group4", () => {
+    it("a <point> or a <circle> on a copy of a <number>", async () => {
+        const d = await load(`
+<number name="n">2</number>
+<number name="c" copy="$n"><point/></number>
+<number name="c2" copy="$n"><circle/></number>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<point>`",
+            "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<circle>`",
+        ]);
+        expect(await d.stateValue("c", "value")).eq(2);
+        expect(await d.stateValue("c2", "value")).eq(2);
+        await d.reload();
+        expect(await d.stateValue("c", "value")).eq(2);
+        expect(await d.stateValue("c2", "value")).eq(2);
+    });
+
+    it("a <label> on a copy of a tag that takes no label", async () => {
+        const d = await load(`
+<text name="t">hi</text>
+<text name="c" copy="$t"><label>L</label></text>
+<number name="n">2</number>
+<number name="c2" copy="$n"><label>L</label></number>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<label>`",
+            "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<label>`",
+        ]);
+        expect(await d.stateValue("c", "value")).eq("hi");
+        expect(await d.stateValue("c2", "value")).eq(2);
+    });
+
+    it("a reference to a <label> on a copy of a list", async () => {
+        const d = await load(`
+<label name="lab">L</label>
+<mathList name="ml">1 2</mathList>
+<mathList name="c" copy="$ml">$lab</mathList>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
+        ]);
+        expect((await d.stateValue("c", "maths")).map((m: any) => m.tree)).eqls(
+            [1, 2],
+        );
+    });
+
+    it("a child that makes the value still replaces it, also one read as what it stands in as", async () => {
+        const d = await load(`
+<number name="n">2</number>
+<number name="c" copy="$n">5</number>
+<number name="c2" copy="$n"><line through="(0,0) (1,2)"/></number>
+`);
+        expect(await d.stateValue("c", "value")).eq(5);
+        // as `<number><line/></number>` is: a blank, with its warning
+        expect(await d.stateValue("c2", "valueMissing")).eq(true);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0203: This `<line>` is read only as a `<math>`, which a `<number>` doesn't take, so it is a blank here. To use its slope, give it a name and write that name followed by `.slope`.",
+        ]);
+    });
+});
+
+describe("A name among the entries a copy's own replace is an error at load (D75, #2707 item 3) @group4", () => {
+    it("bare and as a tag", async () => {
+        const d = await load(`
+<mathList name="L"><math name="h">1</math> 2</mathList>
+<mathList copy="$L" name="L2"><math>3</math></mathList>
+<p name="p">$L2.h</p>
+<math name="m" extend="$L2.h"/>
+`);
+        const message =
+            "doenet-w0104: No referent found for reference: `$L2.h`: `h` is among the entries of what the list copies, which the entries written in the copy replace.";
+        expect(d.errors()).eqls([message, message]);
+        expect(await d.stateValue("p", "text")).eq("＿");
+        await d.reload();
+        expect(d.errors()).eqls([message, message]);
+    });
+
+    it("a copy given no entries has its source's, which the name names", async () => {
+        const d = await load(`
+<mathList name="L"><math name="h">1</math> 2</mathList>
+<mathList copy="$L" name="L3"/>
+<math name="m">$L3.h</math>
+`);
+        expect(d.diagnostics()).eqls([]);
+        expect((await d.stateValue("m", "value")).tree).eq(1);
+    });
+});
+
+describe("An entry of a list copy given entries reads an earlier one (D79, #2707 item 4) @group4", () => {
+    it("of a <numberList>, a <mathList> and a <textList>", async () => {
+        const d = await load(`
+<numberList name="L">1 2</numberList>
+<numberList name="L2" copy="$L">5 <number>$L2[1]+1</number></numberList>
+<numberList name="L3" copy="$L"><number>$L3[2]+1</number> 5</numberList>
+<mathList name="M">1 2</mathList>
+<mathList name="M2" copy="$M">5 <math>$M2[1]+1</math></mathList>
+<textList name="T">a b</textList>
+<textList name="T2" copy="$T">c <text>$T2[1]d</text></textList>
+`);
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("L2", "numbers")).eqls([5, 6]);
+        expect(await d.stateValue("L3", "numbers")).eqls([6, 5]);
+        expect(
+            (await d.stateValue("M2", "maths")).map((m: any) => m.tree),
+        ).eqls([5, ["+", 5, 1]]);
+        expect(await d.stateValue("T2", "texts")).eqls(["c", "cd"]);
+    });
+
+    it("a real cycle is still one", async () => {
+        const d = await load(`
+<numberList name="L">1 2</numberList>
+<numberList name="L2" copy="$L"><number>$L2[1]+1</number></numberList>
+`);
+        expect(d.errors()).eqls([
+            "doenet-e0005: Circular dependency detected involving `<numberList>` component.",
+        ]);
+    });
+});
+
+describe("A composite written in a value tag is judged as a stand-in (D69, #2707 item 5) @group4", () => {
+    it("a <line> a <conditionalContent> shows in a <number> is a blank, with a warning naming the slope", async () => {
+        const d = await load(`
+<boolean name="b">true</boolean>
+<number name="n"><conditionalContent><case condition="$b"><line through="(0,0) (1,2)"/></case></conditionalContent></number>
+<conditionalContent name="cc"><case condition="$b"><line through="(0,0) (1,2)"/></case></conditionalContent>
+<number name="s">$cc.slope</number>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0203: This `<line>`, shown by the `<conditionalContent>`, is read only as a `<math>`, which a `<number>` doesn't take, so it is a blank here. To use its slope, give the `<conditionalContent>` a name and write that name followed by `.slope`.",
+        ]);
+        expect(await d.stateValue("n", "valueMissing")).eq(true);
+        // the form suggested gives what is meant
+        expect(await d.stateValue("s", "value")).eq(2);
+    });
+
+    it("a <label> a <group> holds, written in a <text>, is its text, as written alone", async () => {
+        const d = await load(`
+<text name="t"><group><label>hi</label></group></text>
+`);
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("t", "value")).eq("hi");
+    });
+});
+
+describe("A NaN written back to a text is refused (INT-1, #2707 item 6) @group4", () => {
+    it("through an entry of a <numberList> made from a text input", async () => {
+        const d = await load(`
+<textInput name="ti" prefill="3"/>
+<numberList name="nl">$ti 2</numberList>
+<mathInput name="mi" bindValueTo="$nl[1]"/>
+`);
+        await d.setMath("mi", "x");
+        expect(await d.stateValue("ti", "value")).eq("3");
+        expect(await d.stateValue("nl", "numbers")).eqls([3, 2]);
+        // and a number is still written
+        await d.setMath("mi", "8");
+        expect(await d.stateValue("ti", "value")).eq("8");
+        expect(await d.stateValue("nl", "numbers")).eqls([8, 2]);
+        expect(d.diagnostics()).eqls([]);
+    });
+});
+
+describe("An angle (D78 decision 3, VAL-5, #2707 item 7) @group4", () => {
+    it("made from a text holding LaTeX without isLatex is what a math made from it is, missing with an info", async () => {
+        const d = await load(String.raw`
+<text name="t">\frac{\pi}{2}</text>
+<angle name="a" extend="$t"/>
+<math name="m" extend="$t"/>
+<text name="tl" isLatex>\frac{\pi}{2}</text>
+<angle name="al" extend="$tl"/>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-i0053: A `<angle>` can't be made from `$t` while its text, “\\frac{\\pi}{2}”, can't be read as math, so it is missing until it can. If the text is LaTeX, write `isLatex` on it.",
+        ]);
+        expect((await d.stateValue("m", "value")).tree).eq("＿");
+        expect((await d.stateValue("a", "radians")).tree).eq("＿");
+        expect((await d.stateValue("al", "radians")).tree).eqls(["/", "pi", 2]);
+    });
+
+    it("its degrees after an edit through its radians have no floating-point error", async () => {
+        const d = await load(`
+<math name="m">pi/2</math>
+<angle name="a" extend="$m"/>
+<mathInput name="mi">$a.radians</mathInput>
+`);
+        expect((await d.stateValue("a", "degrees")).tree).eq(90);
+        await d.setMath("mi", "\\pi/3");
+        expect((await d.stateValue("a", "degrees")).tree).eq(60);
+        // a measure not in terms of π is still converted as a number
+        await d.setMath("mi", "1");
+        expect((await d.stateValue("a", "degrees")).tree).closeTo(
+            180 / Math.PI,
+            1e-12,
+        );
+    });
+});
