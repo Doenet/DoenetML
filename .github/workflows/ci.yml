@@ -151,6 +151,22 @@ jobs:
             - name: Lint message catalogs
               run: npm run lint:i18n
 
+            # Without CHROMEDRIVER_PATH, webdriverio downloads a ChromeDriver
+            # during the tests that drive a browser (e.g. doenetml-to-pretext's
+            # pretext-export.test.ts), with no timeout on that download. The
+            # runner image ships a ChromeDriver matched to its Chrome and names
+            # its directory in CHROMEWEBDRIVER; use it when it is there. The
+            # devcontainer jobs get theirs from .devcontainer/features/chrome.
+            - name: Use the runner's preinstalled ChromeDriver
+              run: |
+                  if [ -x "${CHROMEWEBDRIVER:-}/chromedriver" ]; then
+                      echo "CHROMEDRIVER_PATH=$CHROMEWEBDRIVER/chromedriver" >> "$GITHUB_ENV"
+                      "$CHROMEWEBDRIVER/chromedriver" --version
+                      google-chrome --version || true
+                  else
+                      echo "No ChromeDriver in CHROMEWEBDRIVER; webdriverio will download one."
+                  fi
+
             - name: Test
               run: npm run test:all-no-worker-js
 
