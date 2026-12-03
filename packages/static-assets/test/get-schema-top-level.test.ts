@@ -142,6 +142,63 @@ describe("generated schema top-level elements", () => {
         expect(ulMarker.suggestedValuesOnly).toBeUndefined();
     });
 
+    it("a list's type takes the value types, content and object tags, offering a few (D83)", () => {
+        const schema = getSchema();
+        const list = schema.elements.find((element) => element.name === "list");
+        const type = list?.attributes.find(
+            (attribute) => attribute.name === "type",
+        );
+        if (!type) {
+            throw new Error("Expected list.type attribute");
+        }
+        expect(type.autocompleteValues?.map((entry) => entry.value)).toEqual([
+            "math",
+            "number",
+            "text",
+            "boolean",
+            "content",
+            "point",
+            "vector",
+            "interval",
+        ]);
+        expect(type.suggestedValuesOnly).toBe(true);
+        // every type a list may be, checked by the editor
+        for (const value of [
+            "math",
+            "number",
+            "text",
+            "boolean",
+            "content",
+            "point",
+            "polygon",
+            "triangle",
+            "atom",
+            "line",
+        ]) {
+            expect(type.values, value).toContain(value);
+        }
+        // values and content tags, inputs, composites and lists are not
+        for (const value of [
+            "integer",
+            "sum",
+            "p",
+            "section",
+            "mathInput",
+            "subsetOfRealsInput",
+            "group",
+            "repeat",
+            "list",
+            "mathList",
+        ]) {
+            expect(type.values, value).not.toContain(value);
+        }
+        // the type to write for `integer` and a content tag
+        expect(type.valueSuggestions?.integer).toBe("number");
+        expect(type.valueSuggestions?.p).toBe("content");
+        expect(type.valueSuggestions?.section).toBe("content");
+        expect(type.valueSuggestions?.group).toBeUndefined();
+    });
+
     describe("aliased elements carry children for context-aware LSP validation (#1174)", () => {
         // Before #1174, `AliasedSchemaElement` only carried help text. The
         // LSP fix needs `children` + `acceptsStringChildren` on the alias

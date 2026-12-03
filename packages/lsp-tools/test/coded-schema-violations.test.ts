@@ -85,6 +85,8 @@ const BROKEN_DOENETML: Record<string, string> = {
     "a value outside the attribute's enumeration": `<p hide="maybe">hi</p>`,
     "a list value outside the attribute's enumeration": `<sideBySide vAligns="top sideways" />`,
     "a list type that names no type of list": `<list type="banana">1 2</list>`,
+    "a list type of integers": `<list type="integer">1 2</list>`,
+    "a list type naming a content tag": `<list type="p"><p/></list>`,
     "a reference joined to the text beside it in a list": `<math name="a">y</math><mathList>2$a</mathList>`,
 };
 
