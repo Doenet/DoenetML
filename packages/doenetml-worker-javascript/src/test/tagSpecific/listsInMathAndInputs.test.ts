@@ -679,6 +679,61 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pc")).eq("1");
     });
 
+    it("a list with a component written in it has its count fixed, though it shows nothing (D85 item 3)", async () => {
+        // an empty `<group>`, two of them, a `<conditionalContent>` showing
+        // nothing or a `<select>` of no options gives the list no entries,
+        // but they are written in it: a write changes values, never adds or
+        // removes a written component, so another count snaps back. A list
+        // of its own text, or of nothing, takes any count (D85 item 2)
+        const doenetML = `
+    <mathList name="g1"><group/></mathList>
+    <mathInput list name="ig1">$g1</mathInput>
+    <mathList name="g2"><group/><group/></mathList>
+    <mathInput list name="ig2">$g2</mathInput>
+    <boolean name="b">false</boolean>
+    <mathList name="cc"><conditionalContent><case condition="$b"><mathList>1 2</mathList></case></conditionalContent></mathList>
+    <mathInput list name="icc">$cc</mathInput>
+    <mathList name="se"><select/></mathList>
+    <mathInput list name="ise">$se</mathInput>
+    <mathList name="t">1 2</mathList>
+    <mathInput list name="it">$t</mathInput>
+    <mathList name="e"/>
+    <mathInput list name="ie">$e</mathInput>
+    <p name="pg1">$g1</p>
+    <p name="pg2">$g2</p>
+    <p name="pcc">$cc</p>
+    <p name="pse">$se</p>
+    <p name="pt">$t</p>
+    <p name="pe">$e</p>
+    `;
+        const fixed = ["g1", "g2", "cc", "se"];
+        let loaded = await load(doenetML);
+        for (const name of fixed) {
+            await loaded.type(`i${name}`, "7, 8, 9");
+            expect(await loaded.text(`p${name}`)).eq("");
+            expect((await loaded.sv(`i${name}`)).rawRendererValue).eq("");
+        }
+        await loaded.type("it", "7, 8, 9");
+        expect(await loaded.text("pt")).eq("7, 8, 9");
+        await loaded.type("ie", "4, 5");
+        expect(await loaded.text("pe")).eq("4, 5");
+
+        // and after a reload
+        await loaded.core.saveImmediately();
+        loaded = await load(doenetML, loaded.scoreState.state);
+        for (const name of fixed) {
+            expect(await loaded.text(`p${name}`)).eq("");
+            await loaded.type(`i${name}`, "1");
+            expect(await loaded.text(`p${name}`)).eq("");
+        }
+        expect(await loaded.text("pt")).eq("7, 8, 9");
+        expect(await loaded.text("pe")).eq("4, 5");
+        await loaded.type("it", "1");
+        expect(await loaded.text("pt")).eq("1");
+        await loaded.type("ie", "1, 2, 3");
+        expect(await loaded.text("pe")).eq("1, 2, 3");
+    });
+
     it("a select written with copy of a one-pick select shows one, as its source does (D72 item 5)", async () => {
         // `<select copy="$s"/>` with no `numToSelect` of its own picks as `s`
         // does, one: an index after it reaches into the pick, a function
