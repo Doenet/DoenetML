@@ -13,7 +13,7 @@ component! {
     /// names; its entries are `intervals` (`interval1`, ...), and
     /// `numComponents` how many there are, at most `maxNumber`.
     tags: ["intervalList"],
-    flags: [copyable],
+    flags: [copyable, internal],
     default_prop: intervals,
     props {
         numComponents: list_len { rendered },
@@ -26,6 +26,7 @@ component! {
     }
     alternate_names {
         numValues: numComponents,
+        numItems: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

@@ -33,7 +33,7 @@ impl ParseOpts {
     /// `text` parsed with these options.
     pub(crate) fn convert(&self, text: &str) -> Result<Expr, String> {
         if self.latex {
-            let mut opts = me::LatexToAstOptions::default();
+            let mut opts = super::engine::latex_options();
             if let Some(f) = &self.function_symbols {
                 opts.function_symbols = f.clone();
             }
@@ -49,7 +49,7 @@ impl ParseOpts {
             opts.function_symbols = f.clone();
         }
         me::TextToAst::new(opts)
-            .convert(text)
+            .convert(&super::workarounds::regroup_powers(text))
             .map_err(|e| e.to_string())
     }
 }

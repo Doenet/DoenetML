@@ -109,6 +109,84 @@ impl Diagnostic {
     }
 }
 
+impl Diagnostic {
+    /// What one of the parser's error nodes says, at that node (ADR 0096):
+    /// of its severity, with its code where the parser named one of the
+    /// registry's (else `cells-parse-error`), its English sentence and the
+    /// values of its blanks.
+    pub fn parse(e: &crate::dast::ParseError) -> Diagnostic {
+        use crate::dast::Severity;
+        let kind = match e.severity {
+            Severity::Error => Kind::Error,
+            Severity::Warning => Kind::Warning,
+            Severity::Info => Kind::Info,
+        };
+        let code = e.code.as_deref().and_then(interned::registry_code);
+        // The blanks fill a registry code's message; with no code, none.
+        let args = match code {
+            Some(_) => e
+                .args
+                .iter()
+                .map(|(k, v)| interned::arg_name(k).map(|k| (k, v.clone())))
+                .collect::<Option<BTreeMap<_, _>>>()
+                .unwrap_or_default(),
+            None => BTreeMap::new(),
+        };
+        Diagnostic {
+            kind,
+            level: None,
+            code: code.unwrap_or("cells-parse-error"),
+            message: e.message.clone(),
+            node: Some(e.node),
+            args,
+        }
+    }
+}
+
+/// The parser's codes and the names of their blanks, as the `&'static str`
+/// a diagnostic holds: each distinct one is kept once, for the life of the
+/// process. Only what has the registry's form is taken, so the set stays
+/// small whatever a document carries.
+mod interned {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+
+    /// At most this many distinct strings are kept.
+    const CAP: usize = 1024;
+
+    fn intern(s: &str) -> Option<&'static str> {
+        static SET: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+        let mut set = SET.get_or_init(Default::default).lock().ok()?;
+        if let Some(&k) = set.get(s) {
+            return Some(k);
+        }
+        if set.len() >= CAP {
+            return None;
+        }
+        let k: &'static str = Box::leak(s.to_string().into_boxed_str());
+        set.insert(k);
+        Some(k)
+    }
+
+    /// A code of the i18n registry's form, `doenet-` then a letter (e, w,
+    /// i or a) and four digits.
+    pub(super) fn registry_code(code: &str) -> Option<&'static str> {
+        let rest = code.strip_prefix("doenet-")?.as_bytes();
+        let ok = rest.len() == 5
+            && matches!(rest[0], b'e' | b'w' | b'i' | b'a')
+            && rest[1..].iter().all(u8::is_ascii_digit);
+        ok.then(|| intern(code)).flatten()
+    }
+
+    /// The name of a blank: a word of at most 32 ASCII letters and digits.
+    pub(super) fn arg_name(name: &str) -> Option<&'static str> {
+        let ok = !name.is_empty()
+            && name.len() <= 32
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+        ok.then(|| intern(name)).flatten()
+    }
+}
+
 /// The order a list is reported in: by node, so the list follows the
 /// document, with findings about the whole document last.
 pub(crate) fn sort(list: &mut [Diagnostic]) {
@@ -134,7 +212,7 @@ impl Error {
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid
-            UnsupportedTag(_) => "doenet-e0002",
+            UnsupportedTag(_) | RetiredListTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
             DuplicateName(_) => "cells-duplicate-name",
             // reference-multiple-referents
@@ -163,6 +241,13 @@ impl Error {
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
+            ListKindsMix { .. } => "doenet-e0076",
+            TypeCycle(_) => "cells-type-cycle",
+            NoResponse(_) => "doenet-e0101",
+            SeveralResponses(_) => "doenet-e0102",
+            TypeChainSeveral { .. } => "cells-type-several",
+            MathListInList(_) | MathCommas(_) => "doenet-e0098",
+            ListTypeUnknown(_) => "doenet-e0099",
             OtherRelease { .. } => "cells-other-release",
             Banned(_) => "cells-banned",
             NotInInterface { .. } => "cells-not-in-interface",

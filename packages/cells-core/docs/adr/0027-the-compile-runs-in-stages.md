@@ -8,7 +8,10 @@ planning: no planner reads another element's plan. Amended 2026-11-01:
 the stages were numbered passes 1 to 5; they are named for what each
 makes, since a build already has passes (one per settling of the repeat
 counts). Shape is now *outline*, plans *plan* and finish *seal*; ADR
-0029 adds *parse* and *link*.
+0029 adds *parse* and *link*. Amended by ADR 0096: outlining boxes an
+element holding one of the parser's error nodes, unless its type shows a
+child's error, as the current core does; such a box keeps its children,
+which are planned and built as any element's (the one box that does).
 
 The compile (ADR 0015) becomes stages over the source, run once each,
 in a fixed order. A stage reads only what earlier stages finished, never

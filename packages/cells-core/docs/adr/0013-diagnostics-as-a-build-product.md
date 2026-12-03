@@ -5,6 +5,8 @@ Amended by ADR 0046: a reference that names nothing is a warning and the
 missing value, not an error on its element.
 Amended 2026-11-23: a cycle boxes the component it names, and the
 document loads (see the amendment at the end).
+Amended by ADR 0096: the parser's error nodes are lint findings, each of
+its own severity, an error standing as an `_error`.
 
 Every diagnostic the core reports about a document (an error, a warning,
 an info, an accessibility finding) is computed by one pure function of the
@@ -264,7 +266,7 @@ All in `packages/cells-core`, under `cargo test`:
 - A document with k faulty elements compiles k + 1 times at load. Errors
   are rare and compile is milliseconds; a document that compiles clean
   pays nothing.
-- `CONTEXT.md`: a diagnostic is a function of the document text alone,
+- `GLOSSARY.md`: a diagnostic is a function of the document text alone,
   computed by `diagnose` from the exhaustive build; a tick never produces
   one.
 

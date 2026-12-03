@@ -103,7 +103,7 @@ one unit; walk a chain directly rather than through the bitset (see
 ## How the tick works
 
 This section expands the paragraph at the top, with the vocabulary the
-rest of the report uses. `ARCHITECTURE.md` and `CONTEXT.md` describe the
+rest of the report uses. `ARCHITECTURE.md` and `GLOSSARY.md` describe the
 core in full; paths here are relative to `crates/cells-core/src/`.
 
 - **Cells.** `Document::cells` is a `Vec<f64>`. Cells are numbered

@@ -27,7 +27,10 @@ import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "../../CoreWo
 // path, as `test-core.ts` reads `doenetml/src/flags`: the worker's
 // package exports only its `dist/`.
 import { CellsTable, NONE } from "../../../../doenetml-worker/src/cells/table";
-import { resolveRendererAction } from "../../../../doenetml-worker/src/cells/actions";
+import {
+    resolveRendererAction,
+    withValueChanged,
+} from "../../../../doenetml-worker/src/cells/actions";
 import { CellsBridge } from "../../../../doenetml-worker/src/cells/bridge";
 import {
     LIST_LIKE,
@@ -49,6 +52,7 @@ import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
 import { latexToText } from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
+import { printDoenetMLrange, type DiagnosticRecord } from "@doenet/utils";
 import {
     cellLayout,
     colLayout,
@@ -251,12 +255,6 @@ function choiceInputFlag(x: { cells: Cells; idx: number }, name: string) {
         : false;
 }
 
-/** Answers submitted, each with its responses as they were at the
- * submission (`justSubmitted`): kept here, since the core has no cell for
- * it. An answer is just submitted while its responses are unchanged, as
- * the current core's is while what its credit reads is. */
-const justSubmitted = new Map<number, string>();
-
 /** An answer's current responses: each input's, a choice input's the
  * chosen choice's text, or none. */
 function currentResponsesOf(cells: Cells, answer: number): unknown[] {
@@ -272,21 +270,21 @@ function currentResponsesOf(cells: Cells, answer: number): unknown[] {
     );
 }
 
-/** An answer's current responses, as one key to compare. */
-function responsesKey(cells: Cells, answer: number): string {
-    return JSON.stringify(
-        currentResponsesOf(cells, answer).map((r: any) => r?.tree ?? r),
-    );
-}
-
 const answerReaders: Record<string, Reader> = {
     creditAchieved: (g) => {
         const c = g("credit");
         return Number.isNaN(c) ? 0 : c;
     },
     numSubmissions: (g) => g("numSubmissions"),
-    justSubmitted: (_g, x) =>
-        justSubmitted.get(x.idx) === responsesKey(x.cells, x.idx),
+    // Whether its responses are the ones it last submitted, and its check
+    // work and attempts, its own or a section-wide check work's (ADR 0097).
+    justSubmitted: (g) => g("justSubmitted") !== 0,
+    maxNumAttempts: (g) => g("maxNumAttempts"),
+    numAttemptsLeft: (g) => g("numAttemptsLeft"),
+    disabled: (g) => g("disabled") !== 0,
+    delegateCheckWork: (g) => g("delegateCheckWork") !== 0,
+    delegateCheckWorkToAncestor: (g) => g("delegateCheckWorkToAncestor") !== 0,
+    delegateCheckWorkToInput: (g) => g("delegateCheckWorkToInput") !== 0,
     // A copy of an answer (a clone in a copied problem) shares its
     // referent's inputs, which stand under the referent.
     inputChildren: (_g, x) =>
@@ -1178,7 +1176,48 @@ const curveReaders: Record<string, Reader> = {
         }
         return out;
     },
+    // Its Bézier controls (ADR 0091): each through point's direction, its
+    // control vectors toward the previous point and the next, and its
+    // control points, the point plus each.
+    vectorControlDirections: (_g, x) =>
+        Array.from(x.cells.propCells(x.idx, "vectorControlDirections")).map(
+            (c) => CONTROL_DIRECTIONS[x.cells.value(c)],
+        ),
+    controlVectors: (_g, x) =>
+        controlPairs(x, "previousControls", "nextControls", M),
+    numericalControlVectors: (_g, x) =>
+        controlPairs(x, "previousControls", "nextControls", (v) => v),
+    controlPoints: (_g, x) =>
+        controlPairs(x, "previousControlPoints", "nextControlPoints", M),
+    numericalControlPoints: (_g, x) =>
+        controlPairs(x, "previousControlPoints", "nextControlPoints", (v) => v),
 };
+
+/** A Bézier control's direction, by the code the cells core holds it as
+ * (ADR 0091). */
+const CONTROL_DIRECTIONS = ["none", "both", "previous", "next", "symmetric"];
+
+/** Each through point's pair of control vectors or points, toward the
+ * previous point and the next, from the curve's named sequences of points
+ * `prev` and `next`, two cells a point (ADR 0091). */
+function controlPairs(
+    x: Ctx,
+    prev: string,
+    next: string,
+    as: (v: number) => unknown,
+): unknown[] {
+    const [p, n] = [prev, next].map((name) =>
+        Array.from(x.cells.propCells(x.idx, name)),
+    );
+    const point = (cells: number[], k: number) => [
+        as(x.cells.value(cells[2 * k])),
+        as(x.cells.value(cells[2 * k + 1])),
+    ];
+    return Array.from({ length: p.length / 2 }, (_, k) => [
+        point(p, k),
+        point(n, k),
+    ]);
+}
 
 /**
  * JavaScript-core state variable name -> reader over the cells core's props,
@@ -1294,8 +1333,8 @@ const STATE: Record<string, Record<string, Reader>> = {
         hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     text: {
-        value: (_g, x) => x.cells.text(x.cell("value")!).trim(),
-        text: (_g, x) => x.cells.text(x.cell("value")!).trim(),
+        value: (_g, x) => x.cells.text(x.cell("value")!),
+        text: (_g, x) => x.cells.text(x.cell("value")!),
         hidden: (_g, x) => hiddenOf(x.cells, x.idx),
     },
     // `immediateValue` is the same cell as `value` in the cells core: a
@@ -1613,11 +1652,7 @@ const STATE: Record<string, Record<string, Reader>> = {
             return Number.isInteger(k) && k >= 1 ? [k] : [];
         },
         choiceOrder: (_g, x) => choiceOrderOf(x),
-        // The chosen choice's text (ADR 0077): the one value, or none.
-        selectedValues: (g, x) =>
-            g("selectedChoice") >= 1
-                ? [x.cells.text(x.cell("selectedValue")!)]
-                : [],
+        // The chosen choice's text (ADR 0077), or none.
         selectedValue: (g, x) =>
             g("selectedChoice") >= 1
                 ? x.cells.text(x.cell("selectedValue")!)
@@ -2388,6 +2423,245 @@ for (const type of ["booleanInput", "textInput", "mathInput", "slider"]) {
             inputShortDescription(x.cells.table, x.idx),
     };
 }
+// Whether a student changed an input (ADR 0094); typing commits in the
+// cells core, so its immediate value changed when its value did.
+for (const type of [
+    "booleanInput",
+    "textInput",
+    "mathInput",
+    "choiceInput",
+    "matrixInput",
+    "fractionInput",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        valueChanged: (g) => g("valueChanged") === 1,
+        immediateValueChanged: (g) => g("valueChanged") === 1,
+    };
+}
+/** The answer that reads input `c` (its child, or one its `forAnswer`
+ * names, ADR 0094), or null. */
+function answerReading(x: Ctx): number | null {
+    const t = x.cells.table;
+    const stack = [t.root()];
+    while (stack.length) {
+        const c = stack.pop()!;
+        if (
+            t.tag(c) === "answer" &&
+            Array.from(x.cells.core.answer_inputs(c) as Uint32Array).includes(
+                x.idx,
+            )
+        )
+            return c;
+        for (const ch of t.children(c))
+            if ("component" in ch) stack.push(ch.component);
+    }
+    return null;
+}
+/** What an input shows of the answer that reads it, as the current core
+ * passes it down: the answer's credit, whether it was just submitted, and
+ * whether it shows and colors correctness. */
+function inputAnswerReader(
+    read: (x: Ctx, answer: number) => unknown,
+    name: string,
+): Reader {
+    return (_g, x) => {
+        const a = answerReading(x);
+        if (a === null)
+            throw new CellsCoreGap(`\`${name}\` of an input no answer reads`);
+        return read(x, a);
+    };
+}
+const answerShowsCorrectness = (x: Ctx, a: number): boolean => {
+    for (let c: number | null = a; c !== null; c = x.cells.table.parent(c)) {
+        const v = attrFlag(x.cells, c, "showCorrectness");
+        if (v !== undefined) return v;
+    }
+    return !(attrFlag(x.cells, a, "handGraded") ?? false);
+};
+/** The container whose section-wide check work an input shows the
+ * correctness of (ADR 0097), as the current core's
+ * `descendantColorCorrectnessBasedOnIdx`: when the nearest container that
+ * may hold one suppresses its answers' buttons, the container making the
+ * button above it, unless that one colors its answers separately (a
+ * literal attribute the renderer reads); else null. */
+function checkWorkShownBy(x: Ctx): number | null {
+    const t = x.cells.table;
+    const flag = (c: number, prop: string): boolean | undefined => {
+        const cell = x.cells.propCells(c, prop);
+        return cell.length === 0 ? undefined : x.cells.value(cell[0]) !== 0;
+    };
+    let c = t.parent(x.idx);
+    while (c !== null && flag(c, "suppressAnswerSubmitButtons") === undefined)
+        c = t.parent(c);
+    if (c === null || !flag(c, "suppressAnswerSubmitButtons")) return null;
+    while (c !== null && !flag(c, "createSubmitAllButton")) c = t.parent(c);
+    if (c === null) return null;
+    return (attrFlag(x.cells, c, "colorAnswersSeparately") ?? false) ? null : c;
+}
+/** What an input shows of the container whose check work it is under
+ * (ADR 0097), else of the answer that reads it. */
+function inputShownReader(
+    read: (x: Ctx, answer: number) => unknown,
+    bySection: (x: Ctx, section: number) => unknown,
+    name: string,
+): Reader {
+    const byAnswer = inputAnswerReader(read, name);
+    return (g, x) => {
+        const s = checkWorkShownBy(x);
+        return s === null ? byAnswer(g, x) : bySection(x, s);
+    };
+}
+/** Whether a container shows the correctness of what it holds: its
+ * attribute, or its nearest ancestor's giving one, else true. */
+const containerShowsCorrectness = (x: Ctx, s: number): boolean => {
+    for (let c: number | null = s; c !== null; c = x.cells.table.parent(c)) {
+        const v = attrFlag(x.cells, c, "showCorrectness");
+        if (v !== undefined) return v;
+    }
+    return true;
+};
+for (const type of [
+    "booleanInput",
+    "textInput",
+    "mathInput",
+    "choiceInput",
+    "matrixInput",
+    "fractionInput",
+]) {
+    STATE[type] = {
+        ...STATE[type],
+        creditAchieved: inputShownReader(
+            (x, a) => {
+                const c = x.cells.value(x.cells.propCells(a, "credit")[0]);
+                return Number.isNaN(c) ? 0 : c;
+            },
+            (x, s) => {
+                const cfcw = x.cells.propCells(s, "creditAchievedForCheckWork");
+                const v = cfcw.length === 0 ? NaN : x.cells.value(cfcw[0]);
+                return Number.isNaN(v)
+                    ? x.cells.value(x.cells.propCells(s, "creditAchieved")[0])
+                    : v;
+            },
+            "creditAchieved",
+        ),
+        justSubmitted: inputShownReader(
+            (x, a) =>
+                x.cells.value(x.cells.propCells(a, "justSubmitted")[0]) !== 0,
+            (x, s) =>
+                x.cells.value(x.cells.propCells(s, "justSubmitted")[0]) !== 0,
+            "justSubmitted",
+        ),
+        showCorrectness: inputShownReader(
+            answerShowsCorrectness,
+            containerShowsCorrectness,
+            "showCorrectness",
+        ),
+        colorCorrectness: inputShownReader(
+            (x, a) =>
+                (attrFlag(x.cells, a, "colorCorrectness") ?? true) &&
+                answerShowsCorrectness(x, a),
+            (x, s) =>
+                (attrFlag(x.cells, s, "colorCorrectness") ?? true) &&
+                containerShowsCorrectness(x, s),
+            "colorCorrectness",
+        ),
+    };
+}
+// A button's label, as the bridge shows it.
+/** The containers that may hold a section-wide check work (ADR 0097), by
+ * the tag the author wrote. */
+const CHECK_WORK_TAGS = [
+    "document",
+    "p",
+    "div",
+    "span",
+    "ol",
+    "ul",
+    "li",
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+];
+/** A container's section-wide check work (ADR 0097): its button, its
+ * submissions and attempts, whether what it holds was just submitted, and
+ * its credit when it aggregates scores. How it shows correctness and its
+ * button's labels are literal attributes a renderer reads. */
+const checkWorkReaders: Record<string, Reader> = {
+    sectionWideCheckWork: (g) => g("sectionWideCheckWork") !== 0,
+    numSubmissions: (g) => g("numSubmissions"),
+    maxNumAttempts: (g) => g("maxNumAttempts"),
+    numAttemptsLeft: (g) => g("numAttemptsLeft"),
+    createSubmitAllButton: (g) => g("createSubmitAllButton") !== 0,
+    suppressAnswerSubmitButtons: (g) => g("suppressAnswerSubmitButtons") !== 0,
+    justSubmitted: (g) => g("justSubmitted") !== 0,
+    // The credit its button reports where its score does not answer it;
+    // the missing value (the current core's null) elsewhere.
+    creditAchievedForCheckWork: (g) => {
+        const v = g("creditAchievedForCheckWork");
+        return Number.isNaN(v) ? null : v;
+    },
+    creditAchieved: (g) => g("creditAchieved"),
+    percentCreditAchieved: (g) => g("percentCreditAchieved"),
+    aggregateScores: (g) => g("aggregateScores") !== 0,
+    weight: (g) => g("weight"),
+    showCorrectness: (_g, x) => containerShowsCorrectness(x, x.idx),
+    submitLabel: (_g, x) =>
+        x.cells.table.attr(x.idx, "submitLabel") ?? "Check Work",
+    submitLabelNoCorrectness: (_g, x) =>
+        x.cells.table.attr(x.idx, "submitLabelNoCorrectness") ??
+        "Submit Response",
+};
+for (const type of CHECK_WORK_TAGS) {
+    STATE[type] = { ...STATE[type], ...checkWorkReaders };
+}
+for (const type of ["callAction", "updateValue", "triggerSet"]) {
+    STATE[type] = {
+        ...STATE[type],
+        label: (_g, x) => label(x.cells.table, x.idx),
+    };
+}
+
+/** The state an `_error` carries to its renderer (`Error.js`), read off
+ * the record of the error it was built as: an element the cells core
+ * boxed for an error the current core makes too (ADR 0096). Only a box
+ * made for a parser error keeps its children, and such a box has a record
+ * of its own only for an unknown tag, whose message no child repeats. */
+const ERROR_STATE: Record<string, (r: DiagnosticRecord) => unknown> = {
+    message: (r) => r.message,
+    code: (r) => r.code ?? null,
+    args: (r) => r.args ?? null,
+    showMessage: () => true,
+    rangeMessage: (r) =>
+        r.position?.start.line === undefined
+            ? ""
+            : "Found on " + printDoenetMLrange(r.position) + ".",
+    rangeArgs: (r) =>
+        r.position?.start.line === undefined
+            ? null
+            : {
+                  span:
+                      r.position.start.line === r.position.end.line
+                          ? "line"
+                          : "lines",
+                  startLine: String(r.position.start.line),
+                  endLine: String(r.position.end.line),
+              },
+};
 
 /** State variables a type does not have, as the current core's does not:
  * a test asking whether one is there finds it is not. */
@@ -2618,6 +2892,9 @@ const FIELDS: Record<
  * typing into them, ADR 0045). */
 const STRUCTURE: Record<string, string[]> = {
     matrixInput: ["activeChildren", "numRows", "numColumns"],
+    // An answer's inputs are its structure too (a test finds them from a
+    // snapshot it took before typing into them).
+    answer: ["inputChildren"],
 };
 
 /** The current core's name of each button's press, carried out as the
@@ -2636,8 +2913,18 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     rectangle: ["movePolygon"],
     regularPolygon: ["movePolygon"],
     solution: ["revealSolution", "closeSolution"],
-    curve: ["moveThroughPoint"],
-    equilibriumCurve: ["moveThroughPoint", "switchCurve"],
+    // Its Bézier controls dragged and their directions changed (ADR 0091).
+    curve: [
+        "moveThroughPoint",
+        "moveControlVector",
+        "changeVectorControlDirection",
+    ],
+    equilibriumCurve: [
+        "moveThroughPoint",
+        "moveControlVector",
+        "changeVectorControlDirection",
+        "switchCurve",
+    ],
     matrixInput: ["updateNumRows", "updateNumColumns"],
     // Drags the bridge gates by what they may move (ADR 0070), and a
     // segment's end that holds the other when a slope or midpoint places it.
@@ -2677,6 +2964,13 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     label: ["labelClicked", "labelFocused"],
     image: ["imageClicked", "imageFocused"],
 };
+// A container's button submitting the answers it holds (ADR 0097).
+for (const type of CHECK_WORK_TAGS) {
+    BRIDGE_ACTIONS[type] = [
+        ...(BRIDGE_ACTIONS[type] ?? []),
+        "submitAllAnswers",
+    ];
+}
 
 function stripPositions(o: any): any {
     if (Array.isArray(o)) return o.map(stripPositions);
@@ -2722,6 +3016,24 @@ function readCopyAsCopyWithState(o: any): any {
 }
 
 /** A latex string typed into a mathInput, as the number the cells core stores. */
+/** Whether `latex` is a number as written (`4`, `-2.5`, `\\infty`), not
+ * math that only evaluates to one (`3+1`). */
+function latexIsNumber(latex: string): boolean {
+    if (Number.isNaN(latexToNumber(latex))) return false;
+    try {
+        const tree = me.fromLatex(latex.trim()).tree;
+        return (
+            typeof tree === "number" ||
+            (Array.isArray(tree) &&
+                tree.length === 2 &&
+                tree[0] === "-" &&
+                typeof tree[1] === "number")
+        );
+    } catch {
+        return false;
+    }
+}
+
 function latexToNumber(latex: string): number {
     const text = latex.trim();
     if (text === "") return NaN;
@@ -2793,9 +3105,6 @@ export async function createTestCoreCells({
         throw new CellsCoreGap(`load: ${String(e)}`);
     }
     const table = new CellsTable(core, wasm.memory);
-    // A new document has no answer just submitted: what an earlier test's
-    // core left here names components of another document.
-    justSubmitted.clear();
     // What the core reports, and the gap behind a component it built as
     // an error (`cells-diagnostics.ts`).
     const diagnostics = new CellsDiagnostics(
@@ -2880,7 +3189,17 @@ export async function createTestCoreCells({
             ...(r === null ? [] : [r]),
         ];
         for (const k of next) {
-            if (table.componentType(k) === "_error") return k;
+            if (table.componentType(k) === "_error") {
+                // What the parser marked as an error stands as one in
+                // the current core too (ADR 0096), and an element boxed
+                // for one keeps its children, which may show another.
+                if (diagnostics.fromParser(table.node(k))) {
+                    const e = errorShownBy(k, seen);
+                    if (e !== null) return e;
+                    continue;
+                }
+                return k;
+            }
             const e = errorShownBy(k, seen);
             if (e !== null) return e;
         }
@@ -2892,7 +3211,14 @@ export async function createTestCoreCells({
         componentType: string,
         name: string,
     ): unknown {
-        if (componentType === "_error") throw errorGap(idx);
+        if (componentType === "_error") {
+            // An error the current core makes too: the state its `_error`
+            // carries to the renderer, read off the error's record.
+            const record = diagnostics.errorRecord(table.node(idx));
+            const read = record && ERROR_STATE[name];
+            if (read) return read(record);
+            throw errorGap(idx);
+        }
         // The text (or LaTeX) of what holds an element the core built as
         // an error leaves that element out: the gap is the error's.
         if (name === "text" || name === "latex") {
@@ -3112,6 +3438,15 @@ export async function createTestCoreCells({
                 table.reload();
                 return;
             }
+            // A student's write to an input marks it changed (ADR 0094),
+            // as the bridge sends it.
+            const inputRequest = (pairs: [number, number][]) => {
+                const e = withValueChanged(table, componentIdx, {
+                    kind: "request",
+                    pairs,
+                });
+                request(e.kind === "request" ? e.pairs : pairs);
+            };
             switch (actionName) {
                 case "movePoint":
                     // A point its `draggable` forbids to drag stays, as the
@@ -3267,7 +3602,7 @@ export async function createTestCoreCells({
                         // and its id requested on the value cell.
                         const text = rawValues.get(componentIdx) ?? "";
                         const cell = propCells(componentIdx, "value")[0];
-                        request([[cell, core.intern(text)]]);
+                        inputRequest([[cell, core.intern(text)]]);
                         return;
                     }
                     const latex = rawValues.get(componentIdx) ?? "";
@@ -3287,10 +3622,12 @@ export async function createTestCoreCells({
                     // A matrix input's box always writes the expression
                     // typed, as the bridge's math input does (`e` is the
                     // symbol it reads as, not a number).
+                    // A number as typed, not math that evaluates to one
+                    // (`3+1` is kept as written, as the current core keeps
+                    // it).
                     const numeric =
                         componentType !== "_matrixComponentInput" &&
-                        (!Number.isNaN(latexToNumber(latex)) ||
-                            latex.trim() === "");
+                        (latexIsNumber(latex) || latex.trim() === "");
                     if (
                         holdsMath &&
                         !(
@@ -3309,10 +3646,10 @@ export async function createTestCoreCells({
                                 handle = NaN;
                             }
                         }
-                        request([[expr, handle]]);
+                        inputRequest([[expr, handle]]);
                         return;
                     }
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "value")[0],
                             latexToNumber(latex),
@@ -3321,7 +3658,7 @@ export async function createTestCoreCells({
                     return;
                 }
                 case "updateBoolean":
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "value")[0],
                             args.boolean ? 1 : 0,
@@ -3330,7 +3667,7 @@ export async function createTestCoreCells({
                     return;
                 case "updateSelectedIndices":
                     // A place as shown (ADR 0053); none chooses none.
-                    request([
+                    inputRequest([
                         [
                             propCells(componentIdx, "selectedIndex")[0],
                             Number(args.selectedIndices?.[0] ?? 0),
@@ -3344,10 +3681,6 @@ export async function createTestCoreCells({
                         );
                     core.submit(componentIdx);
                     table.reload();
-                    justSubmitted.set(
-                        componentIdx,
-                        responsesKey(cells, componentIdx),
-                    );
                     return;
                 default:
                     throw new CellsCoreGap(

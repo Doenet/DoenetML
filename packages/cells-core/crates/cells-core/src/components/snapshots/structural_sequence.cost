@@ -1,7 +1,7 @@
-to follows a number input: cells 15 · essential 1 · constant 8 · instrs 4 · components 6
-length, step and from follow inputs: cells 18 · essential 3 · constant 8 · instrs 5 · components 9
-excludes that are references: cells 19 · essential 1 · constant 14 · instrs 4 · components 8
-math in a parameter: cells 20 · essential 0 · constant 20 · instrs 0 · components 7
-all four given is refused: cells 4 · essential 0 · constant 4 · instrs 0 · components 3
-letters whose excludes follow a text (ADR 0074): cells 22 · essential 1 · constant 13 · instrs 8 · components 7
-math whose count follows a value is refused (ADR 0074): cells 4 · essential 1 · constant 2 · instrs 1 · components 4
+to follows a number input: cells 17 · essential 1 · constant 10 · instrs 4 · components 6
+length, step and from follow inputs: cells 20 · essential 3 · constant 10 · instrs 5 · components 9
+excludes that are references: cells 21 · essential 1 · constant 16 · instrs 4 · components 8
+math in a parameter: cells 22 · essential 0 · constant 22 · instrs 0 · components 7
+all four given is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+letters whose excludes follow a text (ADR 0074): cells 25 · essential 2 · constant 15 · instrs 8 · components 7
+math whose count follows a value is refused (ADR 0074): cells 9 · essential 2 · constant 6 · instrs 1 · components 4

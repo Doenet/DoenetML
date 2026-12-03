@@ -137,9 +137,10 @@ pub(super) fn plan_as(
             Some(coeffs) => coeffs,
             // A symbolic or nonlinear equation is not a line here.
             None => {
-                let w = ctx.warn(
+                let w = ctx.warn_with(
                     "doenet-w0004",
                     &format!("Invalid format for equation of line in variables {vx} and {vy}."),
+                    &[("variable1", vx.to_string()), ("variable2", vy.to_string())],
                 );
                 [
                     Source::undefined(w),

@@ -14,6 +14,14 @@ pub enum Error {
     /// The source uses a tag (or `<division type>`) this core has no component for.
     #[error("unsupported tag <{0}>")]
     UnsupportedTag(String),
+    /// A typed list's tag, which `<list>` replaced (D46 part 1, item 6).
+    #[error("<{tag}> is no longer a tag: write {written}")]
+    RetiredListTag {
+        /// The tag as written.
+        tag: String,
+        /// The `<list>` to write instead.
+        written: String,
+    },
     /// An element carries an attribute that nothing in the core reads, and that
     /// is not presentation.
     #[error(
@@ -180,6 +188,52 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// A `<math>` written in a list with a comma outside brackets
+    /// (`doenet-e0098`): a math is one value (D81).
+    #[error(
+        "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
+    )]
+    MathListInList(String),
+    /// A comma outside brackets in a type's one math value, its content or
+    /// an attribute (`doenet-e0098`, D81): the message says what to write
+    /// instead (`one_value::comma_message`).
+    #[error("{0}")]
+    MathCommas(String),
+    /// Places that each take their type from the next, in a cycle (ADR
+    /// 0076 §4): the chain.
+    #[error("a type that depends on itself: {0}")]
+    TypeCycle(String),
+    /// A field of an answer's responses naming none of them
+    /// (`doenet-e0101`, D84).
+    #[error("'${0}' names no response of the answer: name an input it records")]
+    NoResponse(String),
+    /// An answer's one response named where it has several
+    /// (`doenet-e0102`, D84 item 3).
+    #[error(
+        "'${0}' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi"
+    )]
+    SeveralResponses(String),
+    /// A place whose chain of "same as" places ends at types that are no
+    /// one type (ADR 0076 §4): the chain and the types.
+    #[error("{chain}, which are of more than one type ({types}): give them one type")]
+    TypeChainSeveral {
+        /// The chain, as an author reads it.
+        chain: String,
+        /// The types at its end.
+        types: String,
+    },
+    /// A `<list>`, `<sort>` or `<shuffle>` whose items share no type
+    /// (`doenet-e0076`, COLL-4).
+    #[error("a <{tag}> of items of more than one type: {kinds}")]
+    ListKindsMix {
+        /// The element's tag.
+        tag: String,
+        /// The types its items have, as named for an author.
+        kinds: String,
+    },
+    /// A `<list type>` naming no type of list (`doenet-e0099`).
+    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    ListTypeUnknown(String),
     /// Saved state handed to the core was written by another core release.
     #[error("saved state from core release {saved} cannot be restored by release {core}")]
     OtherRelease {

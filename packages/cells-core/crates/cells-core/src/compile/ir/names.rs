@@ -85,6 +85,37 @@ impl NameTable {
     }
 }
 
+impl NameTable {
+    /// What interface path `path` names in template `t`: its first name
+    /// from the template's root, each other from the element the one
+    /// before it named.
+    pub(in crate::compile) fn at_path(&self, t: TemplateId, path: &[NameId]) -> NameHit {
+        let mut scope = ROOT_SCOPE;
+        let mut hit = NameHit::None;
+        for &id in path {
+            hit = match self.entry(t, scope, id) {
+                None => NameHit::None,
+                Some(AMBIGUOUS) => NameHit::Ambiguous,
+                Some(e) => NameHit::One(e),
+            };
+            match hit {
+                NameHit::One(e) => scope = e,
+                _ => return hit,
+            }
+        }
+        hit
+    }
+
+    /// An interface path as written: its names joined by dots, the key of
+    /// a branch interface ([`ChoiceDef::iface`]).
+    pub(in crate::compile) fn path_text(&self, path: &[NameId]) -> String {
+        path.iter()
+            .map(|&id| self.text(id))
+            .collect::<Vec<_>>()
+            .join(".")
+    }
+}
+
 /// What a name names from a scope.
 pub(in crate::compile) enum NameHit {
     None,

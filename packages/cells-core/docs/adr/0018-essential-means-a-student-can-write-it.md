@@ -19,7 +19,7 @@ requests on cells.
 
 ## Context
 
-`CONTEXT.md` defines an essential cell as "part of the minimum independent
+`GLOSSARY.md` defines an essential cell as "part of the minimum independent
 data needed to recreate the document state" and "the only cells a write can
 ultimately land on". The second holds. The first does not: a cell's class
 is chosen by where its value comes from, not by whether anything can
@@ -206,7 +206,7 @@ cell is an input's.
 
 ## Consequences
 
-- `CONTEXT.md`'s *essential cell* becomes what it already claims to be:
+- `GLOSSARY.md`'s *essential cell* becomes what it already claims to be:
   the state a student can change, and the only cells a write lands on.
 - On `sir.doenet`, 10 essential cells instead of 622; a rebuild
   carries, and a save scans, only those.
@@ -380,7 +380,7 @@ snapshots only.
    which a cell a student wrote is fixed (the input's written cells
    change, so the edit is not called safe), and the rest of the file
    unchanged and green.
-7. **Docs.** `CONTEXT.md`'s *essential cell*, *fixed cell*, *request*
+7. **Docs.** `GLOSSARY.md`'s *essential cell*, *fixed cell*, *request*
    and *tick*; `ARCHITECTURE.md`'s idea, emit, "A user drags a point"
    (the refusal) and "An answer is submitted" (an action, not a
    request), "Add an operator" (declare the writes), and "Add a
@@ -479,6 +479,19 @@ Settled after the migration (2026-10-26):
   `Input::cells`, `essential_leaves`'s `writes` and `Op::writes` go;
   `OpSpec::writes` stays the one declaration, which the writable walk
   reads. Phase 6's row for `$a + $b` went with the condition it tested.
+- 2026-12-01 (sweep 5, inputs): a `<math>` of math text with nothing to
+  read (`<math>x</math>`, `<math>(a,b)</math>`) was a constant, while
+  `<math>5</math>` was already a given value; so an input bound to it,
+  a matrix input resizing it, or an `<updateValue>` setting it was
+  dropped. Its expression (`Flow::MathHandle` with no leaves) is now a
+  given value too, in the build and in the template graph alike, and
+  this rule classes it: state when a request can reach it, a constant
+  otherwise. No cost snapshot moved, since no other document writes
+  one. So is an entry of math text alone of a math written as a tuple
+  (`Flow::MathEntry`, ADR 0064 §1): `<math>(x, 2)</math>` bound to an
+  input takes `(y, 3)`. A tuple's count of entries is fixed, so a
+  matrix input bound to one cannot resize it (the request is dropped,
+  as a `<matrix>`'s); math text that is an expression resizes.
 
 ## Amendment: one record for every build, 2026-10-29
 

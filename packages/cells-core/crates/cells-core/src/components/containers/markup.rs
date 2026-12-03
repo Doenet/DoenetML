@@ -1,7 +1,8 @@
 //! Text markup: the inline tags around text (`<em>`, `<q>`, `<c>`, ...),
 //! the single characters (`<mdash/>`, `<lq/>`, ...) with the line break and
-//! the rule, the plain blocks (`<div>`, `<pre>`, `<blockQuote>`), and the
-//! ordered list. None has props: what each looks like is its renderer's.
+//! the rule, and the plain blocks (`<pre>`, `<blockQuote>`). None has
+//! props: what each looks like is its renderer's. (`<div>`, `<span>` and
+//! the lists hold check work, ADR 0097: `check_work.rs`.)
 //! Each tag is a type of its own, built from one of three definitions, so
 //! a renderer is told which tag it draws.
 //!
@@ -42,7 +43,7 @@ mod block {
 
     component! {
         /// A block around its children.
-        tags: ["div"],
+        tags: ["pre"],
         flags: [container],
         list_item: Wrapper,
         planner: Props,
@@ -68,8 +69,6 @@ pub(crate) const SQ: ComponentDef = inline::DEFINITION
 pub(crate) const C: ComponentDef = inline::DEFINITION.with_tags(&["c"]);
 /// `<attr>`: an attribute name, drawn as code.
 pub(crate) const ATTR: ComponentDef = inline::DEFINITION.with_tags(&["attr"]);
-/// `<span>`: an inline container with no look of its own.
-pub(crate) const SPAN: ComponentDef = inline::DEFINITION.with_tags(&["span"]);
 /// `<tag>`: its text as an opening tag, `<text>`.
 pub(crate) const TAG: ComponentDef = inline::DEFINITION
     .with_tags(&["tag"])
@@ -111,17 +110,10 @@ pub(crate) const BR: ComponentDef = character::DEFINITION.with_tags(&["br"]);
 /// `<hr/>`: a horizontal rule, a block; no text.
 pub(crate) const HR: ComponentDef = character::DEFINITION.with_tags(&["hr"]);
 
-/// `<div>`: a block with no look of its own.
-/// The divisions inside it are numbered among the divisions around it, as
-/// the current core's `<div>` passes their sequence through (ADR 0054).
-pub(crate) const DIV: ComponentDef = block::DEFINITION.passes_divisions();
 /// `<pre>`: preformatted text, its whitespace kept.
 pub(crate) const PRE: ComponentDef = block::DEFINITION.with_tags(&["pre"]);
 /// `<blockQuote>`: a quotation set off as a block.
 pub(crate) const BLOCK_QUOTE: ComponentDef = block::DEFINITION.with_tags(&["blockQuote"]);
-
-/// `<ol>`: an `<ul>` whose items are numbered, which is the renderer's.
-pub(crate) const OL: ComponentDef = super::list::DEFINITION.with_tags(&["ol"]);
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "markup.spec.rs"]

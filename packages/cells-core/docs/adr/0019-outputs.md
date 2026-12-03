@@ -277,7 +277,7 @@ Each phase leaves the tree green.
    pruning off identical; load, tick, rebuild and memory with
    `perf-diff.sh` and `cells-bench`; the parity dashboard, unchanged with
    the harness loading unpruned.
-5. **Docs.** `CONTEXT.md`: *output*, *root*, *live*, *dead cell*, and
+5. **Docs.** `GLOSSARY.md`: *output*, *root*, *live*, *dead cell*, and
    *fixed cell*'s and *derived cell*'s note that a dead one has no cell.
    `ARCHITECTURE.md`: emit, "A document loads", and "Add a component type"
    (mark what the renderer reads). This ADR's status.

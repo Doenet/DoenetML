@@ -32,14 +32,12 @@ fn loads(src: &str) -> Document {
 #[test]
 fn a_math_keeps_its_head() {
     let doc = loads(
-        r#"<math name="l">1, 2, x</math>
-           <math name="s">{1, 2}</math>
+        r#"<math name="s">{1, 2}</math>
            <math name="i">[1, 2)</math>
            <math name="j">(x, 3]</math>
            <math name="v">⟨1, 2⟩</math>
            <math name="a">[x, y]</math>"#,
     );
-    assert_eq!(text(&doc, "l"), "1, 2, x");
     assert_eq!(text(&doc, "s"), "{1, 2}");
     assert_eq!(text(&doc, "i"), "[1, 2)");
     assert_eq!(text(&doc, "j"), "(x, 3]");
@@ -94,18 +92,19 @@ fn values_with_entries_compare_by_the_lattice() {
     }
 }
 
+/// A math is one value (D81): one written as several, separated by commas
+/// outside brackets, is `doenet-e0098`, not a list told apart from a tuple.
 #[test]
-fn a_list_is_no_tuple() {
-    let doc = loads(
-        r#"<math name="l">1, 2</math><math name="t">(1, 2, 3)</math>
-           <math name="u">1, 2, 3</math><math name="w">x, 2</math>
-           <boolean name="b1">$l = $u</boolean>
-           <boolean name="b2">$w = (x, 2)</boolean>
-           <boolean name="b3">$w = x, 2</boolean>"#,
-    );
-    assert!(!truth(&doc, "b1"));
-    assert!(!truth(&doc, "b2"));
-    assert!(truth(&doc, "b3"));
+fn a_math_is_no_list() {
+    for src in [
+        r#"<math name="l">1, 2</math>"#,
+        r#"<math name="w">x, 2</math>"#,
+    ] {
+        let (code, _) = cells_core::testing::test_utils::load_error(src);
+        assert_eq!(code, "doenet-e0098", "{src}");
+    }
+    let doc = loads(r#"<math name="t">(1, 2, 3)</math><boolean name="b">$t = (1, 2, 3)</boolean>"#);
+    assert!(truth(&doc, "b"));
 }
 
 /// An answer compares a response with entries by the lattice: a set in
@@ -145,7 +144,9 @@ fn ast(doc: &Document, name: &str) -> String {
 /// `normalizeMathExpression`).
 #[test]
 fn create_vectors_and_intervals_normalize_the_value() {
-    let src = "(1,2,3),(4,5),[6,7],(8,9],[10,11)";
+    // One value, a set, holding each kind of tuple (D81: a math is one
+    // value, so the shapes are in braces, not a list).
+    let src = "{(1,2,3),(4,5),[6,7],(8,9],[10,11)}";
     let mut doc = loads(&format!(
         r#"<math name="m1">{src}</math>
            <math name="m2" createVectors>{src}</math>
@@ -157,19 +158,19 @@ fn create_vectors_and_intervals_normalize_the_value() {
     ));
     assert_eq!(
         ast(&doc, "m1"),
-        r#"["list",["tuple",1,2,3],["tuple",4,5],["array",6,7],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
+        r#"["set",["tuple",1,2,3],["tuple",4,5],["array",6,7],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
     );
     assert_eq!(
         ast(&doc, "m2"),
-        r#"["list",["vector",1,2,3],["vector",4,5],["array",6,7],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
+        r#"["set",["vector",1,2,3],["vector",4,5],["array",6,7],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
     );
     assert_eq!(
         ast(&doc, "m3"),
-        r#"["list",["tuple",1,2,3],["interval",["tuple",4,5],["tuple",false,false]],["interval",["tuple",6,7],["tuple",true,true]],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
+        r#"["set",["tuple",1,2,3],["interval",["tuple",4,5],["tuple",false,false]],["interval",["tuple",6,7],["tuple",true,true]],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
     );
     assert_eq!(
         ast(&doc, "m4"),
-        r#"["list",["vector",1,2,3],["vector",4,5],["interval",["tuple",6,7],["tuple",true,true]],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
+        r#"["set",["vector",1,2,3],["vector",4,5],["interval",["tuple",6,7],["tuple",true,true]],["interval",["tuple",8,9],["tuple",false,true]],["interval",["tuple",10,11],["tuple",true,false]]]"#
     );
     assert_eq!(ast(&doc, "v"), r#"["vector","a","b"]"#);
     assert_eq!(
@@ -216,13 +217,13 @@ fn an_interval_is_a_math_of_intervals() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// `<intervalList>` (ADR 0041, step 2): a math list whose pairs are
+/// `<list type="interval">` (ADR 0041, step 2): a math list whose pairs are
 /// intervals, written in text, by reference or as children.
 #[test]
 fn an_interval_list_holds_intervals() {
     let doc = loads(
         r#"<interval name="i">[0, 1)</interval>
-           <p name="p"><intervalList name="l">(1, 2) [3, 4] $i <interval>(5, 6]</interval></intervalList></p>"#,
+           <p name="p"><list type="interval" name="l">(1, 2) [3, 4] $i <interval>(5, 6]</interval></list></p>"#,
     );
     assert_eq!(text(&doc, "p"), "(1, 2), [3, 4], [0, 1), (5, 6]");
     assert_eq!(doc.value("l", "numComponents"), Some(4.0));

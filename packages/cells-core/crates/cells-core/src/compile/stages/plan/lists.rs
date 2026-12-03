@@ -253,6 +253,49 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].entry_elems = rows;
     }
 
+    /// A list of components `e` of template `t` (a `<sort>` or
+    /// `<shuffle>` of them, D46 part 2): its children, the components
+    /// written in it and the copies its references make, are its rows as
+    /// they stand.
+    pub(super) fn component_rows(&mut self, t: TemplateId, e: ElemId) {
+        self.tables[t.index()].plans[e.index()].keeps_children = true;
+    }
+
+    /// The items of the list of components reference `p`, planned from
+    /// template `t`, names, each a reference to it: none where `p` names
+    /// no such list, or one with an item written as a reference.
+    pub(super) fn item_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        if !self
+            .rd
+            .referent_row(rt, x)
+            .component_type
+            .plays(Role::ItemList)
+        {
+            return None;
+        }
+        let mut out = Vec::new();
+        for item in self.rd.list_items(rt, x) {
+            let Child::Elem(i) = item else {
+                return None;
+            };
+            let mut q = plan.clone();
+            q.steps.push(Step::Elem(i));
+            out.push(self.ar.push_ref(q));
+        }
+        Some(out)
+    }
+
     /// The points `pieces`, the children of point list `e` of template
     /// `t`, contribute (ADR 0041, decision 9): a piece of text or math
     /// text is a pair (`(1,2)`, `($a, 2)`); a reference or an element

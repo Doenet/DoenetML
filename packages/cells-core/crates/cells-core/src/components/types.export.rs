@@ -35,6 +35,8 @@ fn place(p: Place) -> Value {
         Place::Attr(name) => json!({ "attribute": name }),
         Place::Children => json!("children"),
         Place::Group(name) => json!({ "group": name }),
+        Place::Owner => json!("owner"),
+        Place::Inputs => json!("inputs"),
     }
 }
 
@@ -87,6 +89,7 @@ fn one(t: ComponentType) -> Value {
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
+        names.extend(list.point_sequences.iter().copied());
     }
     let props: serde_json::Map<String, Value> = names
         .into_iter()

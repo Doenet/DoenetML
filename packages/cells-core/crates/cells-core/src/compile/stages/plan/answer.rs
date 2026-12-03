@@ -137,7 +137,23 @@ impl<'a> Planning<'a> {
         let ports = answer::Props::PORTS;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
         let response_attr = d.attr(el, "response");
+        // Its `forAnswer` inputs (ADR 0094), a response each, first.
+        let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
+        for &(key, p) in self.rd.for_answer(t, e) {
+            let Some((_, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+                continue;
+            };
+            let r = self.outlined_response(t, e, key)?;
+            self.plan_response(t, r, p, input_type);
+            responses.push((key, r));
+        }
+        let mut made_input = false;
         let mut response = match (needs_input, response_attr, inputs.as_slice()) {
+            // An award with no `<when>` compares its first `forAnswer`
+            // input's response.
+            (true, None, []) if let Some(&(_, r)) = responses.first() => {
+                Source::alias(Arg::Elem(r, response::Props::PORTS.response))
+            }
             (true, Some(a), []) => self.rd.plan_value(
                 &mut self.ar,
                 t,
@@ -164,6 +180,7 @@ impl<'a> Planning<'a> {
                 Source::alias(Arg::Elem(*mi, Port::table(expr)))
             }
             (true, None, []) => {
+                made_input = true;
                 let mi = self.plan_implicit_input(t, e)?;
                 Source::alias(Arg::Elem(mi, math_input::Props::PORTS.expr))
             }
@@ -187,43 +204,194 @@ impl<'a> Planning<'a> {
             Source::sym_expr(id, Post::None)
         };
         let mut submitted = Source::Leaf(Leaf::GivenMath(None));
+        // Comparing a `forAnswer` input's response, it is that response,
+        // submitted copy and all: one response, not two.
+        if needs_input
+            && response_attr.is_none()
+            && inputs.is_empty()
+            && let Some(&(_, r)) = responses.first()
+        {
+            submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
+        }
         let weight = self.plan_weight(t, e, el)?;
 
         if forms.is_empty() {
+            self.plan_written_responses(t, e, &mut responses);
             let eq = self.equals_op(&[el])?;
-            wiring.set_public_sources(answer::Props {
-                response,
-                correct,
-                submitted,
-                credit: Source::computed(OpSpec::Sym(eq), vec![ports.submitted, ports.correct]),
-                weight,
-                numSubmissions: Source::given(0.0),
-            });
+            let responses: Vec<ElemId> = responses.iter().map(|&(_, r)| r).collect();
+            let one_input = made_input || inputs.len() == 1;
+            let props = self.answer_props(
+                t,
+                e,
+                el,
+                &mut wiring,
+                Formed {
+                    response,
+                    correct,
+                    submitted,
+                    credit: Source::computed(OpSpec::Sym(eq), vec![ports.submitted, ports.correct]),
+                    weight,
+                },
+                &responses,
+                one_input,
+            )?;
+            wiring.set_public_sources(props);
             self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
             return Ok(());
         }
 
         // Awards. Inputs the whens reference get a `response` child each.
-        let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
         for form in &forms {
             self.plan_award(t, e, el, form, &mut responses)?;
         }
+        // The inputs written in it its awards read none of, a response
+        // each too, after those (D84 item 8).
+        let read = responses.len();
+        self.plan_written_responses(t, e, &mut responses);
         let awards: Vec<ElemId> = forms.iter().map(|f| f.e).collect();
         let best = credited_awards(&mut wiring, &awards, credited);
-        if !needs_input && let Some(&(_, r)) = responses.first() {
+        if !needs_input
+            && read > 0
+            && let Some(&(_, r)) = responses.first()
+        {
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
         }
-        wiring.set_public_sources(answer::Props {
+        let responses: Vec<ElemId> = responses.iter().map(|&(_, r)| r).collect();
+        let one_input = made_input || inputs.len() == 1;
+        let props = self.answer_props(
+            t,
+            e,
+            el,
+            &mut wiring,
+            Formed {
+                response,
+                correct,
+                submitted,
+                credit: Source::own(best),
+                weight,
+            },
+            &responses,
+            one_input,
+        )?;
+        wiring.set_public_sources(props);
+        self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+        Ok(())
+    }
+
+    /// An answer's props from what its form planned (`formed`): its
+    /// submissions counted, and what section-wide check work reads of it
+    /// (ADR 0097). `justSubmitted` is 1 once it was submitted while each
+    /// live response (its own, then each of `responses`, its response
+    /// children) is the one submitted; its check work is the nearest
+    /// enclosing container's while that one suppresses its answers'
+    /// buttons, else its input's when it has `one_input` child; and its
+    /// attempts left are that container's then, else its own
+    /// `maxNumAttempts` less its submissions.
+    #[allow(clippy::too_many_arguments)]
+    fn answer_props(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        wiring: &mut ElemWiring,
+        formed: Formed,
+        responses: &[ElemId],
+        one_input: bool,
+    ) -> Result<answer::Props<Source>> {
+        let d = self.rd.dast;
+        let ports = answer::Props::PORTS;
+        let scope = self.rd.own_row(t, e).name_scope;
+        let max = match d.attr(el, "maxNumAttempts") {
+            Some(a) => Some(self.rd.plan_value(
+                &mut self.ar,
+                t,
+                scope,
+                "maxNumAttempts",
+                d.attr_children(a),
+                None,
+            )?),
+            None => None,
+        };
+        // Each live response beside its submitted copy, the missing value
+        // equal to itself.
+        let mut pairs = vec![(Arg::Own(ports.response), Arg::Own(ports.submitted))];
+        for &r in responses {
+            let at = response::Props::PORTS;
+            pairs.push((Arg::Elem(r, at.response), Arg::Elem(r, at.submitted)));
+        }
+        let mut just = wiring.hidden(Source::op(
+            OpSpec::Lt,
+            vec![Arg::Const(0.0), Arg::Own(ports.numSubmissions)],
+        ));
+        for (live, submitted) in pairs {
+            let live = wiring.hidden(Source::op(OpSpec::NanTo, vec![live, Arg::Const(-1.0)]));
+            let submitted =
+                wiring.hidden(Source::op(OpSpec::NanTo, vec![submitted, Arg::Const(-1.0)]));
+            let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![live, submitted]));
+            just = wiring.hidden(Source::computed(OpSpec::Min, vec![just, same]));
+        }
+        // The nearest container whose check work it may be under.
+        let under = self.check_work_ancestor(t, e, "suppressAnswerSubmitButtons");
+        let left = self.check_work_ancestor(t, e, "numAttemptsLeft");
+        let own_left = if max.is_some() {
+            let less = wiring.hidden(Source::computed(
+                OpSpec::Sub,
+                vec![ports.maxNumAttempts, ports.numSubmissions],
+            ));
+            Source::computed_k(OpSpec::Max, less, 0.0)
+        } else {
+            Source::constant(f64::INFINITY)
+        };
+        let (to_ancestor, num_attempts_left) = match (under, left) {
+            (Some(under), Some(left)) => {
+                let own = wiring.hidden(own_left);
+                let left = wiring.hidden(left);
+                let pick = wiring.hidden(Source::computed_k(
+                    OpSpec::Add,
+                    ports.delegateCheckWorkToAncestor,
+                    1.0,
+                ));
+                (
+                    under,
+                    Source::vector(VecOp::Choose { n: 2 }, vec![pick, own, left]),
+                )
+            }
+            _ => (Source::constant(0.0), own_left),
+        };
+        let to_input = if one_input {
+            Source::computed(OpSpec::Not, vec![ports.delegateCheckWorkToAncestor])
+        } else {
+            Source::constant(0.0)
+        };
+        let Formed {
             response,
             correct,
             submitted,
-            credit: Source::own(best),
+            credit,
+            weight,
+        } = formed;
+        Ok(answer::Props {
+            response,
+            correct,
+            submitted,
+            credit,
             weight,
             numSubmissions: Source::given(0.0),
-        });
-        self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
-        Ok(())
+            justSubmitted: Source::own(just),
+            maxNumAttempts: max.unwrap_or(Source::constant(f64::INFINITY)),
+            numAttemptsLeft: num_attempts_left,
+            disabled: Source::computed_k(OpSpec::Lt, ports.numAttemptsLeft, 1.0),
+            delegateCheckWorkToAncestor: to_ancestor,
+            delegateCheckWorkToInput: to_input,
+            delegateCheckWork: Source::computed(
+                OpSpec::Max,
+                vec![
+                    ports.delegateCheckWorkToAncestor,
+                    ports.delegateCheckWorkToInput,
+                ],
+            ),
+        })
     }
 
     /// An answer's `weight` (1 when omitted), its references looked up from
@@ -302,14 +470,22 @@ impl<'a> Planning<'a> {
             }),
             args,
         ));
-        wiring.set_public_sources(answer::Props {
-            response: Source::alias(Arg::Elem(ci, choice_input::Props::PORTS.selectedIndex)),
-            correct: Source::absent(),
-            submitted: Source::given(0.0),
-            credit: Source::computed_k(OpSpec::NanTo, chosen, 0.0),
-            weight,
-            numSubmissions: Source::given(0.0),
-        });
+        let props = self.answer_props(
+            t,
+            e,
+            el,
+            &mut wiring,
+            Formed {
+                response: Source::alias(Arg::Elem(ci, choice_input::Props::PORTS.selectedIndex)),
+                correct: Source::absent(),
+                submitted: Source::given(0.0),
+                credit: Source::computed_k(OpSpec::NanTo, chosen, 0.0),
+                weight,
+            },
+            &[],
+            true,
+        )?;
+        wiring.set_public_sources(props);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -362,14 +538,22 @@ impl<'a> Planning<'a> {
             let scope = self.rd.own_row(t, e).name_scope;
             let correct = self.plan_text_content(t, scope, &mut wiring, content_el)?;
             let ports = answer::Props::PORTS;
-            wiring.set_public_sources(answer::Props {
-                response: Source::alias(Arg::Elem(ti, text_input::Props::PORTS.value)),
-                correct: Source::absent(),
-                submitted: Source::Leaf(Leaf::GivenText(None)),
-                credit: Source::computed(equals, vec![ports.submitted, correct]),
-                weight,
-                numSubmissions: Source::given(0.0),
-            });
+            let props = self.answer_props(
+                t,
+                e,
+                el,
+                &mut wiring,
+                Formed {
+                    response: Source::alias(Arg::Elem(ti, text_input::Props::PORTS.value)),
+                    correct: Source::absent(),
+                    submitted: Source::Leaf(Leaf::GivenText(None)),
+                    credit: Source::computed(equals, vec![ports.submitted, correct]),
+                    weight,
+                },
+                &[],
+                true,
+            )?;
+            wiring.set_public_sources(props);
             self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
             return Ok(());
         }
@@ -409,14 +593,22 @@ impl<'a> Planning<'a> {
             planned.push(a);
         }
         let best = credited_awards(&mut wiring, &planned, credited);
-        wiring.set_public_sources(answer::Props {
-            response: Source::alias(Arg::Elem(ti, text_input::Props::PORTS.value)),
-            correct: Source::absent(),
-            submitted: Source::Leaf(Leaf::GivenText(None)),
-            credit: Source::own(best),
-            weight,
-            numSubmissions: Source::given(0.0),
-        });
+        let props = self.answer_props(
+            t,
+            e,
+            el,
+            &mut wiring,
+            Formed {
+                response: Source::alias(Arg::Elem(ti, text_input::Props::PORTS.value)),
+                correct: Source::absent(),
+                submitted: Source::Leaf(Leaf::GivenText(None)),
+                credit: Source::own(best),
+                weight,
+            },
+            &[],
+            true,
+        )?;
+        wiring.set_public_sources(props);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -459,6 +651,7 @@ impl<'a> Planning<'a> {
                     })?;
                 self.tables[t.index()].plans[bi.index()].props = boolean_input::Props {
                     value: Source::given(0.0),
+                    valueChanged: Source::given(0.0),
                 }
                 .into_vec();
                 bi
@@ -538,14 +731,22 @@ impl<'a> Planning<'a> {
             }
             Source::own(credited_awards(&mut wiring, &planned, credited))
         };
-        wiring.set_public_sources(answer::Props {
-            response: Source::alias(Arg::Elem(bi, value)),
-            correct: Source::absent(),
-            submitted: Source::given(NO_VALUE),
-            credit,
-            weight,
-            numSubmissions: Source::given(0.0),
-        });
+        let props = self.answer_props(
+            t,
+            e,
+            el,
+            &mut wiring,
+            Formed {
+                response: Source::alias(Arg::Elem(bi, value)),
+                correct: Source::absent(),
+                submitted: Source::given(NO_VALUE),
+                credit,
+                weight,
+            },
+            &[],
+            true,
+        )?;
+        wiring.set_public_sources(props);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -586,10 +787,12 @@ impl<'a> Planning<'a> {
                         Some(p) => p,
                         None => self.rd.plan_ref(&mut self.ar, t, w, m)?,
                     };
+                    // With `forAnswer` inputs (ADR 0094), a reference is a
+                    // response only where outlining made one.
                     if let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p)
                         && !responses.iter().any(|(k, _)| *k == key)
+                        && let Some(r) = self.rd.answer_response(t, answer_e, key)
                     {
-                        let r = self.outlined_response(t, answer_e, key)?;
                         self.plan_response(t, r, p, input_type);
                         responses.push((key, r));
                     }
@@ -707,6 +910,37 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Each response outlining made in answer `e` of template `t` that is
+    /// not planned yet (one for an input written in it that its awards
+    /// read none of, D84 item 8): its input's live value, and the copy a
+    /// submit takes.
+    fn plan_written_responses(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        responses: &mut Vec<((u32, ElemId), ElemId)>,
+    ) {
+        for &(key, r) in self.rd.answer_responses_of(t, e) {
+            if responses.iter().any(|&(k, _)| k == key) {
+                continue;
+            }
+            let input_type = self.rd.owned_row(t, e, key.1).component_type;
+            if input_type.response().is_none() {
+                continue;
+            }
+            let p = self.ar.push_ref(RefPlan {
+                hops: key.0,
+                steps: vec![Step::Elem(key.1)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled("(an input written in this answer)".into()),
+                node: NodeId::NONE,
+            });
+            self.plan_response(t, r, p, input_type);
+            responses.push((key, r));
+        }
+    }
+
     /// The `response` outlining made in answer `e` for the input `key`
     /// names.
     fn outlined_response(&self, t: TemplateId, e: ElemId, key: (u32, ElemId)) -> Result<ElemId> {
@@ -764,6 +998,7 @@ impl<'a> Planning<'a> {
                 OpSpec::Sym(SymKind::Count),
                 vec![math_input::Props::PORTS.expr],
             ),
+            valueChanged: Source::given(0.0),
         }
         .into_vec();
         Ok(mi)
@@ -878,6 +1113,7 @@ impl<'a> Planning<'a> {
         let empty = self.ar.intern_literal(self.rd.dast, "");
         self.tables[t.index()].plans[ti.index()].props = text_input::Props {
             value: Source::Leaf(Leaf::GivenText(Some(empty))),
+            valueChanged: Source::given(0.0),
         }
         .into_vec();
         Ok(ti)
@@ -943,4 +1179,14 @@ fn best_award(wiring: &mut ElemWiring, awards: &[ElemId]) -> Port {
         });
     }
     best.expect("an award")
+}
+
+/// What an answer's form planned of it, beside what every form plans alike
+/// ([`Planning::answer_props`]).
+struct Formed {
+    response: Source,
+    correct: Source,
+    submitted: Source,
+    credit: Source,
+    weight: Source,
 }

@@ -57,6 +57,27 @@ impl Compare {
             allowed_error_bits: self.allowed_error.to_bits(),
             error_is_absolute: self.error_is_absolute,
             error_in_exponents: self.error_in_exponents,
+            simplify: crate::program::Simplify::None,
+            expand: false,
+        }
+    }
+
+    /// As the engine's options for a pair of references compared in the
+    /// engine ([`Post::ComparePair`]), each side simplified and expanded
+    /// as `post` says, where nothing before did (ADR 0095).
+    pub(super) fn pair_opts(&self) -> crate::sym::CompareOpts {
+        use crate::program::Simplify;
+        let (simplify, expand) = match self.post {
+            Post::Simplify => (Simplify::Full, false),
+            Post::Expand => (Simplify::None, true),
+            Post::SimplifyExpand => (Simplify::Full, true),
+            Post::Level { level, expand } => (Simplify::Level(level), expand),
+            _ => (Simplify::None, false),
+        };
+        crate::sym::CompareOpts {
+            simplify,
+            expand,
+            ..self.opts()
         }
     }
 
@@ -309,6 +330,23 @@ impl<'a> Planning<'a> {
                 .is_some_and(|&el| self.rd.attr_on(el, name))
         };
         let syntactic = on("symbolicEquality");
+        // How far each side is simplified first: full when bare or `true`,
+        // or a level short of it (ADR 0095).
+        let simplify = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "simplifyOnCompare"))
+        {
+            None => crate::program::Simplify::None,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                crate::program::simplify_level(&text).ok_or_else(|| {
+                    Error::Unsupported(format!(
+                        "simplifyOnCompare=\"{}\": not none, full, numbers, numbersPreserveOrder or normalizeOrder",
+                        text.trim()
+                    ))
+                })?
+            }
+        };
         // The allowed error in numbers, the nearest given (an award's, else
         // its answer's): a literal number, as the attribute is a constant
         // of the comparison (ADR 0077).
@@ -338,11 +376,9 @@ impl<'a> Planning<'a> {
             partial: on("matchPartial"),
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
-            post: match (syntactic, on("simplifyOnCompare"), on("expandOnCompare")) {
-                (false, ..) | (true, false, false) => Post::None,
-                (true, true, false) => Post::Simplify,
-                (true, false, true) => Post::Expand,
-                (true, true, true) => Post::SimplifyExpand,
+            post: match syntactic {
+                false => Post::None,
+                true => Post::of_level(simplify, on("expandOnCompare")),
             },
         })
     }
@@ -434,6 +470,30 @@ impl CondParser<'_> {
     /// What reference `p` reads, where the templates tell, and its node.
     fn kind_of(&self, p: RefId) -> Option<RefKind> {
         self.kinds.iter().find(|k| k.p == p).copied()
+    }
+
+    /// The node of a text reference in operand `a`, and whether it is the
+    /// operand alone, for one the typing tells but the text condition's
+    /// reading by name did not (`$a.response` of a text answer).
+    fn text_in(&self, a: &Operand) -> Option<(NodeId, bool)> {
+        let toks = &self.toks[a.span.clone()];
+        toks.iter().find_map(|tok| match tok {
+            Token::Cell(p) => self
+                .kind_of(*p)
+                .filter(|k| k.kind == ValueKind::Text)
+                .map(|k| (k.node, toks.len() == 1)),
+            _ => None,
+        })
+    }
+
+    /// A refusal of text `m` in a condition other than a text compared
+    /// with `=` or `!=`: a condition compares a text as a text, never as
+    /// the number or the expression it writes.
+    fn text_refused(&self, m: NodeId) -> Error {
+        Error::Unsupported(format!(
+            "a text value (${}) in a condition: a text value compares only as `$t = text`, `$t != text` or `$t = $u`",
+            self.dast.macro_display(m)
+        ))
     }
 
     /// The node of the boolean reference operand `a` is alone, if it is one.
@@ -587,6 +647,9 @@ impl CondParser<'_> {
                 let message = boolean_as_number(&self.dast.macro_display(m));
                 return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
             }
+            if let Some((m, _)) = self.text_in(&a) {
+                return Err(self.text_refused(m));
+            }
             let a = self.number(cp, wiring, &a);
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
@@ -609,6 +672,20 @@ impl CondParser<'_> {
             let display = self.dast.macro_display(m);
             let message = boolean_as_number(&display);
             return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+        }
+        // A text compared alone is compared as a text, never as the number
+        // it writes (D58): ordered, it can never hold, a type mix; `=` and
+        // `!=` compare texts only where the text condition reads them.
+        if let Some((m, alone)) = self.text_in(&a).or_else(|| self.text_in(&b)) {
+            if alone && rel != "=" && rel != "!=" {
+                let message = format!(
+                    "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
+                    self.dast.macro_display(m)
+                );
+                cp.ar.warn(m, "cells-type-mix-order", &message);
+                return Ok(wiring.hidden(Source::constant(crate::program::MISSING)));
+            }
+            return Err(self.text_refused(m));
         }
         // A side that is one reference to a math written `unordered` makes
         // the comparison unordered.
@@ -646,8 +723,10 @@ impl CondParser<'_> {
             && !in_engine
             && let Some(pair) = self.pair_expr(cp, &a_op, &b_op)
         {
-            let by_engine =
-                wiring.hidden(Source::math_handle(pair, Post::ComparePair(compare.opts())));
+            let by_engine = wiring.hidden(Source::math_handle(
+                pair,
+                Post::ComparePair(compare.pair_opts()),
+            ));
             let by_number = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
             let eq = wiring.hidden(Source::value_of(by_engine, by_number));
             return Ok(match rel {

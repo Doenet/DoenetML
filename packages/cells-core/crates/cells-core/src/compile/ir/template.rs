@@ -178,6 +178,10 @@ pub(crate) struct ElemPlan {
     /// child of the type an entry's row is that contributes that one
     /// entry. Every other entry's row is made when built.
     pub(crate) entry_elems: Vec<(u32, ElemId)>,
+    /// Its children are its rows as they stand, none made: a `<sort>` or
+    /// `<shuffle>` of components, which are its children, written or
+    /// copied (D46 part 2).
+    pub(crate) keeps_children: bool,
 }
 
 impl ElemPlan {
@@ -198,6 +202,7 @@ impl ElemPlan {
         extend: None,
         links: Vec::new(),
         entry_elems: Vec::new(),
+        keeps_children: false,
     };
 
     /// How many of the element's ports are public, for an element of
@@ -240,11 +245,14 @@ pub(crate) enum BoxState {
     Live,
     /// Boxed where it failed, or, `dead`, under a box: no build makes a
     /// dead element, and a reference to it reads as undefined. `row` is
-    /// the element as the build sees it.
+    /// the element as the build sees it. A box that `keeps` its children
+    /// (one made for a parser error, ADR 0096) holds them in its row, and
+    /// they are planned and built as any element's.
     Boxed {
         row: Box<Elem>,
         by: Stage,
         dead: bool,
+        keeps: bool,
     },
 }
 
@@ -252,7 +260,7 @@ crate::index::index_type! {
     /// A position in a template's slot space: an element's slot offset
     /// ([`Sealed::slot_off`]) plus the port's position among its slots. With
     /// its scope it names an essential value across builds (see
-    /// `CONTEXT.md`, essential key).
+    /// `GLOSSARY.md`, essential key).
     pub struct TemplateSlot;
 }
 
@@ -343,6 +351,12 @@ impl Tables {
     pub(crate) fn is_box(&self, e: ElemId) -> bool {
         matches!(self.boxes[e.index()], BoxState::Boxed { .. })
     }
+
+    /// Whether element `e` is a box whose contents are not built: any
+    /// box but one that keeps its children (ADR 0096).
+    pub(crate) fn hides_contents(&self, e: ElemId) -> bool {
+        matches!(self.boxes[e.index()], BoxState::Boxed { keeps: false, .. })
+    }
 }
 
 impl<'t> TemplateRef<'t> {
@@ -357,6 +371,11 @@ impl<'t> TemplateRef<'t> {
             self.tables.boxes[e.index()],
             BoxState::Boxed { dead: true, .. }
         )
+    }
+
+    /// Whether element `e` is a box whose contents are not built.
+    pub(crate) fn hides_contents(self, e: ElemId) -> bool {
+        self.tables.hides_contents(e)
     }
 
     /// Element `e` as built: its box's row when it is a box, else its own.

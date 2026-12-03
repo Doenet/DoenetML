@@ -12,6 +12,10 @@ patch in `packages/math/src/engine-rust.ts`. (Until Step 6 this repo held its ow
 that file and the ledger was measured against it; `packages/math/src/types.ts` now re-exports from
 the package, so there is one declaration file and nothing to keep in step.)
 
+The cells core calls the Rust crate directly, not through the compat package; what it needs from
+the engine, and the workarounds it carries until then, are listed in
+`packages/cells-core/docs/math-expressions-requests.md`.
+
 ## Open — five items
 
 1. `substitute_component`/`get_component` validate nothing.

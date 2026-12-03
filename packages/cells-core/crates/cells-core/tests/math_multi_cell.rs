@@ -56,14 +56,14 @@ fn a_vector_and_a_tuple_are_tuples() {
 fn a_list_is_a_list_of_its_entries() {
     let mut doc = loaded(
         r#"<numberInput name="a" value="1"><label>a</label></numberInput>
-        <numberList name="nl">$a 2.5 3</numberList>
+        <list type="number" name="nl">$a 2.5 3</list>
         <math name="m">$nl</math>
         <math name="m2">$nl + 1</math>
-        <mathList name="ml">x y+1 (a,b)</mathList>
+        <list name="ml">x y+1 (a,b)</list>
         <math name="mm">$ml + 1</math>
         <sequence name="s" to="4"/>
         <math name="ms">$s</math>
-        <pointList name="pl">(1,2) (3,4)</pointList>
+        <list type="point" name="pl">(1,2) (3,4)</list>
         <math name="mp">$pl</math>
         <math name="mp2">$pl[2]</math>"#,
     );
@@ -81,10 +81,10 @@ fn a_list_is_a_list_of_its_entries() {
 #[test]
 fn a_list_of_one_is_its_value_and_a_list_of_none_the_blank() {
     let doc = loaded(
-        r#"<numberList name="one">7</numberList><math name="m">2 $one</math>
-        <numberList name="none"/><math name="m0">$none</math>
+        r#"<list type="number" name="one">7</list><math name="m">2 $one</math>
+        <list type="number" name="none"/><math name="m0">$none</math>
         <math name="m1">$none + 1</math>
-        <mathList name="noneM"/><math name="m2">$noneM + 1</math>"#,
+        <list name="noneM"/><math name="m2">$noneM + 1</math>"#,
     );
     assert_eq!(shows(&doc, "m"), "14");
     assert_eq!(shows(&doc, "m0"), "＿");
@@ -95,16 +95,17 @@ fn a_list_of_one_is_its_value_and_a_list_of_none_the_blank() {
 #[test]
 fn a_copy_whose_count_only_a_build_knows_is_settled_by_the_build() {
     let doc = loaded(
-        r#"<numberList name="nl">1 2 3</numberList><numberList name="c" extend="$nl"/>
+        r#"<list type="number" name="nl">1 2 3</list><list type="number" name="c" extend="$nl"/>
         <math name="m">$c</math>
-        <numberList name="one">1</numberList><numberList name="c1" extend="$one"/>
+        <list type="number" name="one">1</list><list type="number" name="c1" extend="$one"/>
         <math name="m1">$c1 + 1</math>
-        <pointList name="pl">(1,2)</pointList><pointList name="cp" extend="$pl"/>
+        <list type="point" name="pl">(1,2)</list><list type="point" name="cp" extend="$pl"/>
         <math name="mp">$cp + 1</math>"#,
     );
     assert_eq!(shows(&doc, "m"), "1, 2, 3");
-    // Symbolic, as a list may be several: a list of one is its value.
-    assert_eq!(shows(&doc, "m1"), "1 + 1");
+    // A `<list>` copy's entries are planned from its referent's, so a
+    // list of one is its value, a number.
+    assert_eq!(shows(&doc, "m1"), "2");
     assert_eq!(shows(&doc, "mp"), "(1, 2) + 1");
 }
 
@@ -132,7 +133,7 @@ fn numeric_math_and_text_still_refuse_it() {
             "cells-arity-mismatch",
         ),
         (
-            r#"<textList name="tl">a b</textList><math name="m">$tl</math>"#,
+            r#"<list type="text" name="tl">a b</list><math name="m">$tl</math>"#,
             "cells-unsupported",
         ),
     ] {

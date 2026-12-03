@@ -37,7 +37,7 @@ export function MathInput({ idx }: { idx: number }) {
         let h = NaN;
         if (text.trim() !== "") {
             try {
-                h = store.parseMath(text);
+                h = store.parseMathFor(idx, text);
             } catch {
                 setInvalid(true);
                 return;

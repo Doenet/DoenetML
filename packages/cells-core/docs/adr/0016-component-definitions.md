@@ -11,7 +11,7 @@ component's definition, not under `tests/` (see Where a spec lives).
 
 Terms: what this ADR first called a *role* is *shared state* now
 (`SharedState`, declared in a component's `shared_state { .. }`); see
-`CONTEXT.md`. The Context below keeps the old word for what it
+`GLOSSARY.md`. The Context below keeps the old word for what it
 describes. The planner kind first called `Geometric` is `Plan` now, and
 `plan_geo`, which runs it and applies the copy rules around it, is
 `plan_with_extend` (`compile/copies.rs`): nothing in either is

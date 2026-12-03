@@ -11,6 +11,7 @@ spec! {
         doenet r#"<argMin name="lo">3 1 4 1 5 9 2 6</argMin>
                   <argMax name="hi">3 1 4 1 5 9 2 9</argMax>
                   <argMin name="none"></argMin>"#;
+        diagnostics["doenet-i0049"]
         expect { "lo.value" = 2, "hi.value" = 6, "none.value" = 0 }
     }
 
@@ -34,6 +35,7 @@ spec! {
                   <searchSorted name="right" target="20" side="right">10 20 20 30</searchSorted>
                   <searchSorted name="past" target="99">10 20 30</searchSorted>
                   <searchSorted name="empty" target="5"></searchSorted>"#;
+        diagnostics["doenet-i0049"]
         expect {
             "mid.value" = 3, "left.value" = 2, "right.value" = 4,
             "past.value" = 4, "empty.value" = 0,
@@ -50,13 +52,21 @@ spec! {
     case "no target is a warning, and no position" {
         doenet r#"<indexOf name="i">10 20 30</indexOf>
                   <searchSorted name="s">10 20 30</searchSorted>"#;
-        diagnostics["cells-index-no-target", "cells-index-no-target"]
+        diagnostics["doenet-w0134", "doenet-w0134"]
         expect { "i.value" = 0, "s.value" = 0 }
+    }
+
+    // An operator with no operands written is reported, as an info.
+    case "no values to look through is an info, and no position" {
+        doenet r#"<argMin name="a"></argMin>
+                  <searchSorted name="s" target="5"></searchSorted>"#;
+        diagnostics["doenet-i0049", "doenet-i0049"]
+        expect { "a.value" = 0, "s.value" = 0 }
     }
 
     // A text is a string id, which no number comparison orders.
     case "a text operand is refused" {
-        doenet r#"<textList name="tl">pear apple</textList>
+        doenet r#"<list type="text" name="tl">pear apple</list>
                   <argMin name="a">$tl</argMin>"#;
         diagnostics["cells-unsupported"]
     }

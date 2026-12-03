@@ -67,12 +67,12 @@ fn a_group_as_list_separates_its_children_by_commas() {
 /// write; by default as a number or a math does (ADR 0071).
 #[test]
 fn a_list_s_entries_show_rounded_by_its_settings_and_their_own() {
-    let src = r#"<numberList name="nl0">1.23456789 2.34567</numberList>
-<mathList name="ml0">1.23456789 x</mathList>
-<mathList name="ml" displayDigits="5">3.14159265 2.718281828 <math>1.41421356</math></mathList>
-<numberList name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></numberList>
+    let src = r#"<list type="number" name="nl0">1.23456789 2.34567</list>
+<list name="ml0">1.23456789 x</list>
+<list name="ml" displayDigits="5">3.14159265 2.718281828 <math>1.41421356</math></list>
+<list type="number" name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></list>
 <p name="index">$ml[1] $nl[3] $ml0[1]</p>
-<numberList name="nl3" displayDigits="2">3.14159265 <number displayDigits="6">2.718281828</number> <number padZeros>1</number></numberList>
+<list type="number" name="nl3" displayDigits="2">3.14159265 <number displayDigits="6">2.718281828</number> <number padZeros>1</number></list>
 <p name="cum"><cumulativeSum displayDigits="3">1.23456 2.34567</cumulativeSum></p>"#;
     assert_eq!(text(src, "nl0"), "1.23, 2.35");
     assert_eq!(text(src, "ml0"), "1.23, x");
@@ -91,7 +91,7 @@ fn a_list_s_entries_show_rounded_by_its_settings_and_their_own() {
 #[test]
 fn a_reference_to_a_list_takes_its_as_list() {
     let src = r#"<cumulativeSum name="c" asList="false">1 2 3</cumulativeSum>
-<numberList name="l" asList="false">4 5</numberList>
+<list type="number" name="l" asList="false">4 5</list>
 <p name="p">$c $l</p>"#;
     assert_eq!(text(src, "p"), "136 45");
 }
@@ -100,9 +100,9 @@ fn a_reference_to_a_list_takes_its_as_list() {
 /// text (ADR 0071).
 #[test]
 fn a_hidden_list_is_not_in_its_parent_s_text() {
-    let src = r#"<p name="p"><numberList hide>1 2 3</numberList>after</p>
+    let src = r#"<p name="p"><list type="number" hide>1 2 3</list>after</p>
 <boolean name="b">true</boolean>
-<p name="q"><textList hide="$b">a b</textList>|<mathList hide="false">x y</mathList></p>"#;
+<p name="q"><list type="text" hide="$b">a b</list>|<list hide="false">x y</list></p>"#;
     assert_eq!(text(src, "p"), "after");
     assert_eq!(text(src, "q"), "|x, y");
 }

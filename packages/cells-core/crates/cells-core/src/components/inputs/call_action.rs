@@ -36,8 +36,9 @@ component! {
     planner: Plan(plan),
 }
 
-/// The diagnostic code of an `actionName` its target's type does not list.
-const NO_SUCH_ACTION: &str = "cells-no-such-action";
+/// The diagnostic code of an `actionName` its target's type does not list:
+/// the registry's component-action-unavailable.
+const NO_SUCH_ACTION: &str = "doenet-w0102";
 /// The diagnostic code of an action that would change which components
 /// exist, or draw a sample again.
 const UNSUPPORTED_ACTION: &str = "cells-action-unsupported";
@@ -70,17 +71,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .any(|a| a.name.eq_ignore_ascii_case(name))
         {
-            let _ = ctx.warn(
+            // Named as the author wrote the target, as the current core's
+            // warning names it.
+            let reference = ctx.ref_shown(target);
+            let _ = ctx.warn_with(
                 NO_SUCH_ACTION,
-                &format!(
-                    "<callAction actionName=\"{name}\">: a <{}> has no such action",
-                    ty.tag()
-                ),
+                &format!("Cannot call {name} on component `{reference}`"),
+                &[("action", name.to_string()), ("reference", reference)],
             );
         }
     }
     let mut wiring = ElemWiring::of(ComponentType::CallAction);
-    let pressed_otherwise = attrs.triggerWhen.is_some()
+    let pressed_otherwise = super::in_trigger_set(ctx)
+        || attrs.triggerWhen.is_some()
         || attrs.triggerWith
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;

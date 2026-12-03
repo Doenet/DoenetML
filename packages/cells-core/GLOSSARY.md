@@ -548,7 +548,7 @@ repeat is a scope. A name inside a repeat template exists once per scope, so
 `p` in iteration 3 is `$r[3].p`. A bare `$p` resolves from the referencing
 component's scope outward. Scope ids are stable for the life of a document.
 
-**Point list** — A `<pointList>`: a static sequence of its own points
+**Point list** — A `<list type="point">` (once `<pointList>`): a static sequence of its own points
 (pieces `(1,2)`, references, authored points, other point lists' points),
 each entry a row; or one that extends a list prop of points (a line's
 `points`, a polygon's `vertices`): one point per item, each aliasing the
@@ -703,7 +703,9 @@ not a structural one.
 **Branch interface** — The names a choice exposes to the rest of the
 document: those that every branch declares, each with the same component
 type in every branch. Everything else in a branch is private to it. The build
-checks the interface; `$cc.x` is legal only if `x` is in it. A choice whose
+checks the interface; `$cc.x` is legal only if `x` is in it. A name inside
+one is a path in it: `$cc.h.P` names `P` inside each branch's `h`, legal
+when every branch has one of one type. A choice whose
 content feeds a typed parent (a `<math>`, a `<function>`) must yield that
 same type from every branch.
 _Avoid_: mirrored branches (the interface is the rule; branches may otherwise

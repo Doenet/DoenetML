@@ -332,12 +332,19 @@ impl Compiler {
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         // What boxing records, handed to each stage that boxes.
-        let (settled, tables, mut ar, mut boxes, mut work) =
+        let (mut settled, tables, mut ar, mut boxes, mut work) =
             stages::outline::outline(dast, Boxes::new(boxed));
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
         let variants = variants::analyze(dast, &settled);
+        // The names are final: a reference's path is walked once from here.
+        ar.freeze_walks();
+        // The places that take another place's type, in dependency order
+        // (ADR 0076 §4).
+        let (same_as, cycles) = read::same_as::resolve(Reader::new(dast, &settled), &mut ar);
+        settled.same_as = same_as;
+        ar.warnings.extend(cycles);
         // From here on, every stage reads what outlining settled and none
         // changes it: the element set is outlining's (ADR 0030, ADR 0031),
         // and planning and linking make none.
