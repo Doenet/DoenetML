@@ -81,7 +81,10 @@ kind of component it is (inputs and answers aside, below): a `<math>{:dn}`, a
 `<point>{:dn}`, a `<group>{:dn}`, a `<select>{:dn}`, a `<repeat>{:dn}`, a
 `<sequence>{:dn}` or another list. A reference written with its own `hide` is
 hidden or shown as it says, so `<group extend="$g" hide="false"/>{:dn}` shows a
-hidden group.
+hidden group. A reference to a named reference is hidden as that reference
+is: `$x2` of `<group name="x2" extend="$s"/>{:dn}` is hidden when the
+`<select>{:dn}` `s` is, and `$e2` of `<text name="e2" extend="$s" hide/>{:dn}`
+is hidden by its own `hide`.
 
 Hiding that comes from where a component sits does not carry to a reference.
 A reference to a component inside a hidden `<section>{:dn}` or `<p>{:dn}`, or
@@ -183,10 +186,33 @@ shows the case its own conditions select, as `cc` does.
 A copy of a property, such as `<math copy="$P.x"/>{:dn}`, has no DoenetML to
 write again, so it holds the value the property had when the copy was made.
 
+#### When a drag reaches one value twice
+
+A point at `($x, $x+1)`, dragged to (3, 10), asks `x` to be 3 for its first
+coordinate and 9 for its second. The first coordinate wins, so `x` becomes 3
+and the point lands at (3, 4). The same holds for every graphical component:
+the first coordinate of the first point written wins, whether that point is a
+vertex of a `<polygon>{:dn}` or `<polyline>{:dn}`, an endpoint of a
+`<lineSegment>{:dn}`, the tail (then the head) of a `<vector>{:dn}`, a point
+a `<curve>{:dn}` or `<circle>{:dn}` passes through, a corner of a
+`<rectangle>{:dn}`, or a point a `<repeat>{:dn}` makes. It holds however the
+coordinates are written: as text, as one `<math>{:dn}` such as
+`<point coords="($x, $x+1)"/>{:dn}`, or as separate `x` and `y`. A
+`<math>{:dn}` that reads `x` twice, as `<math>($x, $x+1)</math>{:dn}` does,
+keeps its first write too, also when it is changed through an input bound to
+it.
+
+A whole object dragged whose points read one value in different ways, as a
+`<lineSegment endpoints="($x, 1) (2$x, 3)"/>{:dn}` does, can't move rigidly. The
+first point's write still wins, but then the rest of the object is moved by
+how far the other point landed from where it was dragged, which changes `x`
+again: dragged by (2, 0) from `x` = 1, this segment ends with `x` = 5. Such an
+object changes its shape as it is dragged.
+
 #### Changing `fixed` through a reference
 
-An input bound to a reference's `fixed`, or an `<updateValue>{:dn}` that
-targets it, changes it this way:
+An input bound to a reference's `fixed` or `fixLocation`, or an
+`<updateValue>{:dn}` that targets it, changes it this way:
 
 - an `extend` shares `x`'s `fixed`, so changing it changes `x`'s, and it can
   be turned on and off again, also when it makes another type
@@ -199,7 +225,8 @@ targets it, changes it this way:
   `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`, or
   `<math extend="$mi"/>{:dn}`, as a reference to an input is its value), or to
   an entry of a list (`<math extend="$ml[1]"/>{:dn}`, `$ml[1].fixed{:dn}`)
-  can't change it: the input snaps back. The
+  can't change it: the input snaps back. A property is a value, not the
+  component, so this holds for `fixLocation` as for `fixed`. The
   entries of a `<sequence>{:dn}` are fixed, and a reference to one can't unfix
   it.
 

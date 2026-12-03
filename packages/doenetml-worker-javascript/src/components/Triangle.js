@@ -1,6 +1,7 @@
 import { returnGraphicalStyleDescriptionDefinitions } from "@doenet/utils";
 import Polygon from "./Polygon";
 import me from "math-expressions";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Triangle extends Polygon {
     constructor(args) {
@@ -116,7 +117,12 @@ export default class Triangle extends Polygon {
 
                 let instructions = [];
                 let essentialVertices = {};
-                for (let arrayKey in desiredStateVariableValues.unconstrainedVertices) {
+                // the first coordinate's write lands last, so wins when two
+                // reach one value (`($x, $x+1)`, D65 decision 2), as in a
+                // polyline
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.unconstrainedVertices,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);

@@ -93,6 +93,12 @@ export type SchemaAttribute = {
      * tag such as `p` → `content`).
      */
     valueSuggestions?: Record<string, string>;
+    /**
+     * `true` when the value names a tag (`<collect componentType>`, a
+     * `<list>`'s `type`), matched exactly: one in another case is the
+     * core's `doenet-w0197`.
+     */
+    namesComponentType?: boolean;
     defaultValue?: unknown;
 };
 

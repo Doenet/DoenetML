@@ -335,9 +335,10 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <number name="n">1</number>
 <repeat for="$ci $n" valueName="v"><p>$v</p></repeat>
 `);
+        // a choice input is named by its value's type (#2731 item 16)
         expect(d.errors).eqls([
-            "doenet-e0076: `<sort>` takes items of one type, but it has a `<choiceInput>` and a `<number>`. Give each type a `<sort>` of its own.",
-            "doenet-e0081: The `for` of a `<repeat>` holds items of one type, but it has a `<choiceInput>` and a `<number>`. Give each type a `<repeat>` of its own.",
+            "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and a `<number>`. Give each type a `<sort>` of its own.",
+            "doenet-e0081: The `for` of a `<repeat>` holds items of one type, but it has a `<text>` and a `<number>`. Give each type a `<repeat>` of its own.",
         ]);
     });
 

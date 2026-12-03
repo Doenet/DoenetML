@@ -161,6 +161,30 @@ describe("list messages and arguments @group3", async () => {
                 ["f, g", 9],
             ]);
         });
+        it("is one, at the list that shows it, for a list that is another's item, and none for a hidden list, once computed (#2731 item 25)", async () => {
+            const { core, textOf } = await load(`
+    <textInput name="ti" prefill="a, b"/>
+    <p name="p1"><list name="l1"><textList>$ti c</textList></list></p>
+    <list name="l2" type="text" hide>$ti d</list>
+    <p name="p2"><list name="l3"><textList><text>e, f</text></textList> g</list></p>
+    `);
+            expect(await textOf("p1")).eq("a, b, c");
+            expect(await textOf("p2")).eq("e, f, g");
+            await textOf("l2");
+            // read after every list's entries are computed: the inner
+            // lists (lines 3 and 5) and the hidden one (line 4) report none
+            const infos = getDiagnosticsByType(core).infos;
+            expect(
+                infos.map((info) => [
+                    info.args?.entry,
+                    info.args?.component,
+                    info.position?.start.line,
+                ]),
+            ).eqls([
+                ["a, b", "list", 3],
+                ["e, f", "list", 5],
+            ]);
+        });
     });
 
     describe("messages name a `<list>` as written (item 8)", () => {
@@ -294,6 +318,48 @@ describe("list messages and arguments @group3", async () => {
             ).eqls(["false", "false", "true", "true", "false", "false"]);
             expect(await textOf("m")).eq("H");
         });
+    });
+
+    it("e0064 suggests no index when an item can't make the tag either (#2731 item 23)", async () => {
+        const { diagnostics } = await load(`
+    <p name="a">A</p><p name="b">B</p>
+    <collect name="c" componentType="p" from="$a $b"/>
+    <select name="s" numToSelect="2"><option><p>x</p></option><option><p>y</p></option></select>
+    <list name="l">1 2</list>
+    <list name="lp"><point>(1,2)</point><point>(3,4)</point></list>
+    <pointList name="pl">(1,2) (3,4)</pointList>
+    <point name="A">(1,2)</point><pointList name="pr">$A (3,4)</pointList>
+    <mathList name="ml">1 2</mathList>
+    <text extend="$c"/>
+    <text extend="$s"/>
+    <atom extend="$l"/>
+    <text extend="$lp"/>
+    <text extend="$pl"/>
+    <text extend="$pr"/>
+    <point extend="$ml"/>
+    `);
+        const messages = diagnostics.errors.map(({ code, message }) => [
+            code,
+            message,
+        ]);
+        const fit = (tag: string, source: string) => [
+            "doenet-e0064",
+            `A \`<${tag}>\` can't be made from \`${source}\`: it can hold several components, and they aren't of a type a \`<${tag}>\` can be made from, so an index into it wouldn't make one either. To show what it holds, write \`${source}\`.`,
+        ];
+        expect(messages).eqls([
+            fit("text", "$c"),
+            fit("text", "$s"),
+            fit("atom", "$l"),
+            fit("text", "$lp"),
+            fit("text", "$pl"),
+            // a point is made from a math, so `$ml[1]` is suggested
+            [
+                "doenet-e0064",
+                "A `<point>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To read them all as one value, write `<point>$ml</point>`.",
+            ],
+            // counted as the document runs (`Copy.js`)
+            fit("text", "$pr"),
+        ]);
     });
 
     describe("a list given to a function (item 11)", () => {
@@ -446,6 +512,172 @@ describe("list messages and arguments @group3", async () => {
         });
     });
 
+    describe("what isn't a value given to a function by itself (#2731 items 19–21)", () => {
+        it("one object is w0203 at the reference, as a list of them is, also in brackets", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f">x^2</function>
+    <circle name="c"/>
+    <list name="cl"><circle/><circle center="(2,2)"/></list>
+    <p name="p1">$$f($c)</p>
+    <p name="p2"><evaluate function="$f" input="$c"/></p>
+    <p name="p3">$$f(($cl))</p>
+    <p name="p4"><evaluate function="$f" input="($cl)"/></p>
+    `);
+            for (const name of ["p1", "p2", "p3", "p4"]) {
+                expect(await textOf(name), name).eq("＿²");
+            }
+            expect(diagnostics.errors).eqls([]);
+            expect(
+                diagnostics.warnings.map(({ code, message, position }) => [
+                    code,
+                    message,
+                    position?.start.line,
+                ]),
+            ).eqls([
+                [
+                    "doenet-w0203",
+                    "`$c` is a `<circle>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `$c.` followed by the property's name.",
+                    5,
+                ],
+                [
+                    "doenet-w0203",
+                    "`$c` is a `<circle>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `$c.` followed by the property's name.",
+                    6,
+                ],
+                [
+                    "doenet-w0203",
+                    "`$cl` holds `<circle>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$cl[1].` followed by the property's name.",
+                    7,
+                ],
+                [
+                    "doenet-w0203",
+                    "`$cl` holds `<circle>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$cl[1].` followed by the property's name.",
+                    8,
+                ],
+            ]);
+        });
+
+        it("a group of several is w0203, directly and as what a conditionalContent shows, pointing to a collect (D81 item 5)", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <function name="f1">x^2</function>
+    <group name="g"><math>1</math><math>2</math></group>
+    <conditionalContent name="cc"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>
+    <conditionalContent name="cc2"><case condition="true"><math>1</math><math>2</math></case></conditionalContent>
+    <collect name="co" componentType="math" from="$g"/>
+    <collect name="cco" componentType="math" from="$cc"/>
+    <collect name="cco2" componentType="math" from="$cc2"/>
+    <p name="p1">$$f($g)</p>
+    <p name="p2">$$f1($g)</p>
+    <p name="p3"><evaluate function="$f" input="$g"/></p>
+    <p name="p4">$$f($cc)</p>
+    <p name="p5"><evaluate function="$f" input="$cc"/></p>
+    <p name="p6">$$f($co)</p>
+    <p name="p7">$$f($cco)</p>
+    <p name="p8">$$f($cc2)</p>
+    <p name="p9"><evaluate function="$f" input="$cc2"/></p>
+    <p name="p10">$$f($cco2)</p>
+    `);
+            const texts: string[] = [];
+            for (const name of [
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "p5",
+                "p6",
+                "p7",
+                "p8",
+                "p9",
+                "p10",
+            ]) {
+                texts.push(await textOf(name));
+            }
+            // a case holding several components without a written
+            // `<group>` is a wrapper of several too (COLL-3), so the same
+            // (D81 item 5)
+            expect(texts).eqls([
+                "＿",
+                "＿²",
+                "＿",
+                "＿",
+                "＿",
+                "3",
+                "3",
+                "＿",
+                "＿",
+                "3",
+            ]);
+            expect(diagnostics.errors).eqls([]);
+            const group =
+                '`$g` holds several components, a container, not a value, so a function can\'t take it as an argument, and it is a blank here. To give a function the maths it holds, make them a list first, such as `<collect name="x" componentType="math" from="$g"/>`, and give the function `$x`.';
+            const shown =
+                '`$cc` can show several components together, a container, not a value, so a function can\'t take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="$cc"/>`, and give the function `$x`.';
+            expect(
+                diagnostics.warnings.map(({ code, message }) => [
+                    code,
+                    message,
+                ]),
+            ).eqls([
+                ["doenet-w0203", group],
+                ["doenet-w0203", group],
+                ["doenet-w0203", group],
+                ["doenet-w0203", shown],
+                ["doenet-w0203", shown],
+                ["doenet-w0203", shown.replaceAll("$cc", "$cc2")],
+                ["doenet-w0203", shown.replaceAll("$cc", "$cc2")],
+            ]);
+        });
+
+        it("content a conditionalContent shows beside another argument is w0203 at the reference (item 21)", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <conditionalContent name="cc"><case condition="true"><p>hi</p></case></conditionalContent>
+    <p name="p1">$$f($cc, 1)</p>
+    <p name="p2"><evaluate function="$f" input="$cc 1"/></p>
+    `);
+            expect(await textOf("p1")).eq("＿ + 1");
+            expect(await textOf("p2")).eq("＿ + 1");
+            expect(diagnostics.errors).eqls([]);
+            expect(
+                diagnostics.warnings.map(({ code, message, position }) => [
+                    code,
+                    message,
+                    position?.start.line,
+                ]),
+            ).eqls(
+                [4, 5].map((line) => [
+                    "doenet-w0203",
+                    "`$cc` can show content, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `$cc.` followed by the property's name.",
+                    line,
+                ]),
+            );
+        });
+
+        it("an input or slider is given its value, also as what a group or conditionalContent shows", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f">x^2</function>
+    <slider name="s" from="2" to="5"/>
+    <choiceInput name="ci" preselectChoice="1"><choice>3</choice><choice>4</choice></choiceInput>
+    <group name="g"><slider from="2" to="5"/></group>
+    <conditionalContent name="cc"><case condition="true"><slider from="2" to="5"/></case></conditionalContent>
+    <p name="p1">$$f($s)</p>
+    <p name="p2"><evaluate function="$f" input="$s"/></p>
+    <p name="p3">$$f($ci)</p>
+    <p name="p4"><evaluate function="$f" input="$ci"/></p>
+    <p name="p5">$$f($g)</p>
+    <p name="p6">$$f($cc)</p>
+    `);
+            const texts: string[] = [];
+            for (const name of ["p1", "p2", "p3", "p4", "p5", "p6"]) {
+                texts.push(await textOf(name));
+            }
+            expect(texts).eqls(["4", "4", "9", "9", "4", "4"]);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        });
+    });
+
     describe("a `<conditionalContent>` given to a function (item 12)", () => {
         it("stands for what it shows, as in an `<evaluate>`'s input, as it changes", async () => {
             const { core, resolvePathToNodeIdx, textOf, diagnostics } =
@@ -510,7 +742,83 @@ describe("list messages and arguments @group3", async () => {
             expect(diagnostics.warnings).eqls([]);
         });
 
-        it("stands for what it shows when nested, or a case holds a math and a list, through a reload", async () => {
+        it("a name every branch declares as a list gives the shown list's items, as in an `<evaluate>`'s input, as it changes", async () => {
+            const { core, resolvePathToNodeIdx, textOf, diagnostics } =
+                await load(`
+    <function name="f" variables="x y">x+y</function>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><numberList name="x">1 2</numberList></case>
+      <else><p><mathList name="x">3 4</mathList></p></else>
+    </conditionalContent>
+    <select name="s"><option><mathList name="y">5 6</mathList></option></select>
+    <conditionalContent name="cc2">
+      <case condition="$b"><list name="z"><circle/><circle/></list></case>
+      <else><list name="z"><circle/></list></else>
+    </conditionalContent>
+    <p name="p1">$$f($cc.x)</p>
+    <p name="p2"><evaluate function="$f" input="$cc.x"/></p>
+    <p name="p3">$$f($s.y)</p>
+    <p name="p4">$$f($cc2.z)</p>
+    <p name="p5"><evaluate function="$f" input="$cc2.z"/></p>
+    `);
+            async function all() {
+                const texts: string[] = [];
+                for (const name of ["p1", "p2", "p3", "p4", "p5"]) {
+                    texts.push(await textOf(name));
+                }
+                return texts;
+            }
+            expect(await all()).eqls(["7", "7", "11", "＿", "＿"]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(await all()).eqls(["3", "3", "11", "＿", "＿"]);
+            expect(diagnostics.errors).eqls([]);
+            // a list of what aren't values is a blank, as one not in
+            // branches is
+            expect(
+                diagnostics.warnings.map(({ code, message, position }) => [
+                    code,
+                    message,
+                    position?.start.line,
+                ]),
+            ).eqls(
+                [16, 17].map((line) => [
+                    "doenet-w0203",
+                    "`$cc2.z` holds `<circle>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `$cc2.z[1].` followed by the property's name.",
+                    line,
+                ]),
+            );
+        });
+
+        it("a name the branches declare as lists of different item types is the every-branch error, not a type mix", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <conditionalContent name="cc">
+      <case condition="true"><mathList name="x">1 2</mathList></case>
+      <else><list name="x"><circle/><circle/></list></else>
+    </conditionalContent>
+    <p name="p1">$$f($cc.x)</p>
+    <p name="p2">$cc.x</p>
+    `);
+            expect(await textOf("p1")).eq("");
+            expect(await textOf("p2")).eq("");
+            // as the reference by itself, `doenet-e0094` naming the item
+            // types, not `doenet-w0203` for the case not shown
+            expect(diagnostics.warnings.map(({ code }) => code)).not.contain(
+                "doenet-w0203",
+            );
+            expect(
+                diagnostics.errors
+                    .filter(({ code }) => code === "doenet-e0094")
+                    .map(({ position }) => position?.start.line),
+            ).eqls([7, 8]);
+        });
+
+        it("stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)", async () => {
             const doenetML = `
     <function name="f2" variables="x y">x+y</function>
     <function name="f3" variables="x y z">x+y+z</function>
@@ -557,23 +865,40 @@ describe("list messages and arguments @group3", async () => {
                     core,
                 });
             }
-            expect(await all()).eqls(["7", "7", "18", "18"]);
+            // A case holding several components (a math and a list, or
+            // three maths) is a wrapper of several, a container (COLL-3),
+            // so `$mix` given to a function is a type mix, a blank with
+            // `doenet-w0203`, whichever case shows (D81 item 5, #2731 item
+            // 20). #2717 had it spread them (18, then 6); that predates D81
+            // item 5, which says a `<group>` of several shown is not
+            // spread, and a case of several is the same.
+            const mixWarnings = [
+                ["doenet-w0203", 20],
+                ["doenet-w0203", 21],
+            ];
+            const warningsOf = (c: typeof core) =>
+                getDiagnosticsByType(c).warnings.map(({ code, position }) => [
+                    code,
+                    position?.start.line,
+                ]);
+            expect(warningsOf(core)).eqls(mixWarnings);
+            expect(await all()).eqls(["7", "7", "＿", "＿"]);
             // the inner one shows one value
             await set("b", true);
-            expect(await all()).eqls(["＿", "＿", "18", "18"]);
-            // the inner one shows a list; a math and a list give three
+            expect(await all()).eqls(["＿", "＿", "＿", "＿"]);
+            // the inner one shows a list
             await set("c", true);
-            expect(await all()).eqls(["3", "3", "6", "6"]);
+            expect(await all()).eqls(["3", "3", "＿", "＿"]);
 
             await core.saveImmediately();
             ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
                 doenetML,
                 initialState: scoreState.state,
             }));
-            expect(await all()).eqls(["3", "3", "6", "6"]);
+            expect(await all()).eqls(["3", "3", "＿", "＿"]);
             await set("b", false);
-            expect(await all()).eqls(["7", "7", "6", "6"]);
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
+            expect(await all()).eqls(["7", "7", "＿", "＿"]);
+            expect(warningsOf(core)).eqls(mixWarnings);
         });
 
         it("with no case shown gives none, and a one-pick select stands for its pick", async () => {
@@ -607,14 +932,28 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p5")).eq("7");
             // a `<group>` is one argument (D81): the math of what it holds
             expect(await textOf("p6")).eq("1 + (1, 2)");
-            // several shown, or a `<group>` of several, spread
-            expect(await textOf("p7")).eq("3");
-            expect(await textOf("p8")).eq("＿");
-            expect(await textOf("p9")).eq("3");
-            expect(await textOf("p10")).eq("＿");
-            // what isn't a value shown blanks the whole call
-            expect(await textOf("p11")).eq("＿");
+            // several components shown, in a case or a `<group>`, are a
+            // container, not spread (D81 item 5, #2731 item 20)
+            expect(await textOf("p7")).eq("＿");
+            expect(await textOf("p8")).eq("＿ + 1");
+            expect(await textOf("p9")).eq("＿");
+            expect(await textOf("p10")).eq("＿ + 1");
+            // what isn't a value shown is a blank in its place (#2731 item
+            // 21)
+            expect(await textOf("p11")).eq("＿ + 1");
             expect(diagnostics.errors).eqls([]);
+            expect(
+                diagnostics.warnings.map(({ code, message }) => [
+                    code,
+                    message.slice(0, 22),
+                ]),
+            ).eqls([
+                ["doenet-w0203", "`$two` can show severa"],
+                ["doenet-w0203", "`$two` can show severa"],
+                ["doenet-w0203", "`$gtwo` can show sever"],
+                ["doenet-w0203", "`$gtwo` can show sever"],
+                ["doenet-w0203", "`$para` can show conte"],
+            ]);
         });
     });
 });

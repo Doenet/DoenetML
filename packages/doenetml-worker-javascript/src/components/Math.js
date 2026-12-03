@@ -1,3 +1,4 @@
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 import {
     contentMissingDefinition,
     contentNamesNothingDefinition,
@@ -1664,7 +1665,12 @@ async function invertMath({
 
     let instructions = [];
 
-    for (let childInd in inverse.childValues) {
+    // Two children reading one value, as `($x, $x+1)` does, each write it:
+    // the first child's write lands last and wins (D65 decision 2).
+    // `childValues` is absent when the math has no math children.
+    for (const childInd of arrayKeysInFirstWriteOrder(
+        inverse.childValues ?? {},
+    )) {
         instructions.push({
             setDependency: "mathChildren",
             desiredValue: inverse.childValues[childInd],

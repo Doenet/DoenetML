@@ -22,6 +22,9 @@ import {
     shadowAttributeReference,
 } from "../../utils/variableRefAttribute";
 import {
+    hiddenMadeForName,
+    isNameAlone,
+    madeForNameDependencies,
     parentDrawsValueReferences,
     variableOfCopiedReferentVariable,
     variableOfReferentVariable,
@@ -365,7 +368,10 @@ export default class ValueRef extends BaseComponent {
         // (`markStale`), which then draws it as a blank or as its type
         // (`RendererInstructionBuilder`).
         stateVariableDefinitions.hidden = {
-            stateVariablesDeterminingDependencies: ["referentInfo"],
+            stateVariablesDeterminingDependencies: [
+                "referentInfo",
+                "originalPath",
+            ],
             returnDependencies({ stateValues = {} }) {
                 const dependencies = {
                     parentHidden: {
@@ -398,6 +404,17 @@ export default class ValueRef extends BaseComponent {
                         variableName: "hide",
                         variablesOptional: true,
                     };
+                    // by the name alone, also by the composites made for
+                    // the name (`hideMadeForName`, #2750 item 5)
+                    if (
+                        component.doenetAttributes.copiesReferent &&
+                        isNameAlone(stateValues.originalPath)
+                    ) {
+                        Object.assign(
+                            dependencies,
+                            madeForNameDependencies(referentInfo.componentIdx),
+                        );
+                    }
                 }
                 // An entry of a list that shows each entry as its source
                 // (`<collect>`, `<sort>`) is hidden as the copy of the entry
@@ -417,6 +434,7 @@ export default class ValueRef extends BaseComponent {
                             dependencyValues.parentHidden ||
                             dependencyValues.sourceCompositeHidden ||
                             dependencyValues.referentHide ||
+                            hiddenMadeForName(dependencyValues) ||
                             entryHide,
                         ),
                     },
@@ -434,7 +452,10 @@ export default class ValueRef extends BaseComponent {
         // label's object is hidden (#571).
         const hiddenDefinition = stateVariableDefinitions.hidden;
         stateVariableDefinitions.hiddenIgnoreParent = {
-            stateVariablesDeterminingDependencies: ["referentInfo"],
+            stateVariablesDeterminingDependencies: [
+                "referentInfo",
+                "originalPath",
+            ],
             returnDependencies(args) {
                 const dependencies = hiddenDefinition.returnDependencies.call(
                     this,

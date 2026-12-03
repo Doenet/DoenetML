@@ -24,6 +24,7 @@ import {
     mergePointCoords,
 } from "../utils/lineSegment";
 import { evaluateToNumber, isNumericConstant } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class LineSegment extends GraphicalComponent {
     static missingWhenEntriesMissing = ["endpoints"];
@@ -938,7 +939,11 @@ export default class LineSegment extends GraphicalComponent {
                 // update each desired endpoint from attr or essential independently.
                 if (!globalDependencyValues?.basedOnSlopeOrMidpoint) {
                     let instructions = [];
-                    for (let arrayKey in desiredStateVariableValues.unconstrainedEndpoints) {
+                    // the first coordinate (of the first point) lands last, and wins
+                    // when two reach one value (D65 decision 2)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredStateVariableValues.unconstrainedEndpoints,
+                    )) {
                         let [pointInd, dim] = arrayKey.split(",");
                         let varEnding =
                             Number(pointInd) + 1 + "_" + (Number(dim) + 1);
@@ -1532,7 +1537,11 @@ export default class LineSegment extends GraphicalComponent {
                     // for non-constrained case, we just move the unconstrained endpoints
                     // according to how the endpoints were moved
 
-                    for (let arrayKey in desiredStateVariableValues.endpoints) {
+                    // the first coordinate (of the first point) lands last, and wins
+                    // when two reach one value (D65 decision 2)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredStateVariableValues.endpoints,
+                    )) {
                         instructions.push({
                             setDependency:
                                 dependencyNamesByKey[arrayKey]

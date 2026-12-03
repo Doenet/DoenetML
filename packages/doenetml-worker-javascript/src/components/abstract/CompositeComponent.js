@@ -20,6 +20,41 @@ export default class CompositeComponent extends BaseComponent {
         stateVariableDefinitions.fixed.public = false;
         stateVariableDefinitions.fixLocation.public = false;
 
+        // Whether a reference to the component a reference made, by its
+        // name, is hidden by that reference (D9 (a), #2750 item 5): the
+        // `hide` of the composites made for the name, up to the `_copy` that
+        // made them, which is hidden with what it references
+        // (`Copy.hideMadeForName`). `<group name="x2" extend="$s"/>` of a
+        // hidden `<select>` is a group made by a `_copy`, as `<text
+        // name="e2" extend="$s" hide/>` is a text made by a group, which
+        // holds the `hide` written, made by a `_copy`. `null` when the
+        // composites end without one: an authored container's `hide` does
+        // not carry to a reference to what it holds.
+        stateVariableDefinitions.hideMadeForName = {
+            returnDependencies: () => ({
+                hide: {
+                    dependencyType: "stateVariable",
+                    variableName: "hide",
+                },
+                madeFor: {
+                    dependencyType: "sourceCompositeStateVariable",
+                    variableName: "hideMadeForName",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    hideMadeForName:
+                        dependencyValues.madeFor === null ||
+                        dependencyValues.madeFor === undefined
+                            ? null
+                            : Boolean(
+                                  dependencyValues.hide ||
+                                  dependencyValues.madeFor,
+                              ),
+                },
+            }),
+        };
+
         stateVariableDefinitions.replacements = {
             returnDependencies: () => ({
                 replacements: {
