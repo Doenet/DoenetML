@@ -396,13 +396,18 @@ describe("list tag tests @group3", async () => {
     });
 
     it("a list made from what a branch shows takes the type of what the branches hold", async () => {
+        // each branch's `x` is a collection of one type of item (the D74
+        // amendment); a one-pick `<select>` or a `<group>` of one in a branch
+        // is not a collection (D72, COLL-3), so it would be `doenet-e0094`,
+        // in this form as in `<list>$cc.x</list>`
+        // (`collectionDescriptionAtLoad.test.ts`)
         const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
             await load(`
     <booleanInput name="b">true</booleanInput>
     <graph>
       <conditionalContent name="cc">
         <case condition="$b"><repeat name="x" for="1 2" valueName="v"><point>($v, 1)</point></repeat></case>
-        <else><select name="x"><option><point>(7, 7)</point></option></select></else>
+        <else><repeat name="x" for="7" valueName="v"><point>($v, 7)</point></repeat></else>
       </conditionalContent>
       <list name="pts" extend="$cc.x"/>
     </graph>
@@ -415,7 +420,7 @@ describe("list tag tests @group3", async () => {
     <p name="p2">$paras[2].text, $paras.numItems</p>
     <conditionalContent name="cc3">
       <case condition="$b"><select name="z" numToSelect="2"><option><atom symbol="H"/></option><option><atom symbol="C"/></option></select></case>
-      <else><group name="z"><atom symbol="O"/></group></else>
+      <else><repeat name="z" for="1"><atom symbol="O"/></repeat></else>
     </conditionalContent>
     <list name="atoms" extend="$cc3.z"/>
     <p name="p3">$atoms.numItems: $atoms[1].symbol</p>

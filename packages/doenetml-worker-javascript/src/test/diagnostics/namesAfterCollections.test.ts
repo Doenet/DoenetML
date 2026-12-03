@@ -488,7 +488,13 @@ describe("A collection followed by the every-branch rule (D59, COMP-11)", () => 
         );
         // The value and index of an item are its own, though the item holds
         // only a list; `$cc.r.P` was a blank with no warning, and `$dd.s.x`
-        // each pick's `x` (`1, 2`) while the first case is active.
+        // each pick's `x` (`1, 2`) while the first case is active. `$dd.s`
+        // is a select of several points (a collection, COLL-1) in one case
+        // and a one-pick select of a point, which stands for the point
+        // (COLL-1, COLL-3), in the other: its type changes with the case
+        // shown, `doenet-e0094` (D74 item 1), as a select of several beside
+        // a `<point>` is. It was `w0200`, as after the collection, from
+        // comparing the two by their tag alone.
         expect(texts).eqls({
             v1: "1",
             v2: "(3, 4)",
@@ -496,11 +502,13 @@ describe("A collection followed by the every-branch rule (D59, COMP-11)", () => 
             p1: "＿",
             i1: "9",
             p2: "＿",
-            p3: "＿",
+            p3: "",
         });
         expect(
-            diagnostics.map((d) => d.replace(/^.*such as `([^`]*)`\.$/, "$1")),
-        ).eqls(["$cc.r[1].P", "$dd.s[1].x", "$o[1][1].x"]);
+            diagnostics.map((d) =>
+                d.replace(/^.*such as `([^`]*)`\.$/, "$1").replace(/:.*/, ""),
+            ),
+        ).eqls(["error doenet-e0094", "$cc.r[1].P", "$o[1][1].x"]);
     });
 });
 

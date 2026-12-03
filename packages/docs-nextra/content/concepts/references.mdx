@@ -655,7 +655,12 @@ cases declare `x` with different types, `$x`, `$cc.x` and the tag are an error
 too. The error is decided when the document loads, whichever case is shown. On a tag, a type that
 already is the tag counts as it: with an `<integer name="x">{:dn}` in one case
 and a `<number name="x">{:dn}` in another, `<number extend="$x"/>{:dn}` and
-`<number extend="$x.value"/>{:dn}` work, while `$x` alone does not. A name after it is held
+`<number extend="$x.value"/>{:dn}` work, while `$x` alone does not. A
+`<group>{:dn}` holding one component counts as that component: a
+`<group name="x">{:dn}` holding one `<math>{:dn}` in one case and a
+`<math name="x">{:dn}` in another are of one type, and `$x` is the math shown,
+while a `<group>{:dn}` of one `<math>{:dn}` and a `<group>{:dn}` of two are
+not. A name after it is held
 to the same rule: if every case has a `<group name="h">{:dn}`, `$h.x` works only
 if each of those groups declares `x`, with the same type.
 
