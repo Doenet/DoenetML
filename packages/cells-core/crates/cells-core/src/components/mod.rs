@@ -1656,7 +1656,6 @@ mod tests {
         use super::ComponentType::*;
         &[
             Document,
-            Graph,
             Point,
             Number,
             NumberInput,

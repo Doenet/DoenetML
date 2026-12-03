@@ -27,12 +27,15 @@ no planner could write an equation over its own props.
 2. **What a graph shows is a 0/1 value of each setting**, given by a
    literal or a reference, as `fixed` is (ADR 0087): `displayXAxis`,
    `displayYAxis`, `displayXAxisTicks`, `displayYAxisTicks`,
-   `showNavigation` and `showBorder` (each 1 unless given), and
-   `displayXAxisTickLabels` and `displayYAxisTickLabels`, which follow
-   their axis's ticks unless given, as the current core's do. `fixAxes`
-   is the larger of its own flag and the graph's `fixed`; what holds the
-   graph's bounds stays the hold of `fixAxes` (`plan/fix.rs`). The bridge
-   sends none of them yet: the prototype's graph renderer reads none.
+   `showNavigation` and `showBorder` (each a constant 1 unless given:
+   nothing writes one), and `displayXAxisTickLabels` and
+   `displayYAxisTickLabels`, which follow their axis's ticks unless
+   given, as the current core's do. `fixAxes` is planned where its hold
+   is (`plan/fix.rs`): a type with a prop named as a hold attribute holds
+   the attribute's flag as that value, the larger of it and the element's
+   `fixed`, so it reads a literal or a reference as the hold does. The
+   bridge sends none of them yet: the prototype's graph renderer reads
+   none.
 3. **A parabola has its `equation`**, `y = a x^2 + b x + c` over its own
    coefficients, numbers folded and their order kept
    (`PlanCtx::own_ports_expr`, `Post::Level`). The builder tree says an
@@ -54,8 +57,8 @@ no planner could write an equation over its own props.
 
 ## Consequences
 
-- A graph carries thirteen more props, a few constants each; one
-  hidden port for `fixAxes`' own flag.
+- A graph carries thirteen more props, mostly constants; its three
+  layout texts are given values, which the writable census counts.
 - A math whose text is an equation over references builds where it was
   refused (`<math>$a = $b</math>` holds the equation).
 - The parity adapter reads a graph's settings, a parabola's equation,

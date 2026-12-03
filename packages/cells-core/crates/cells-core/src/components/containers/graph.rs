@@ -47,7 +47,8 @@ component! {
         displayYAxisTickLabels: by_planner,
         showNavigation: by_planner,
         showBorder: by_planner,
-        // Whether a pan or a zoom is refused: `fixAxes`, or `fixed`.
+        // Whether a pan or a zoom is refused: `fixAxes`, or `fixed`,
+        // planned with what holds it (`plan/fix.rs`).
         fixAxes: by_planner,
     }
     // The current core's names of the ranges (`$g.yMax`).
@@ -69,15 +70,14 @@ component! {
         width: Text,
         horizontalAlign: Text,
         displayMode: Text,
-        displayXAxis: Flag(true),
-        displayYAxis: Flag(true),
-        displayXAxisTicks: Flag(true),
-        displayYAxisTicks: Flag(true),
+        displayXAxis: OptFlag,
+        displayYAxis: OptFlag,
+        displayXAxisTicks: OptFlag,
+        displayYAxisTicks: OptFlag,
         displayXAxisTickLabels: OptFlag,
         displayYAxisTickLabels: OptFlag,
-        showNavigation: Flag(true),
-        showBorder: Flag(true),
-        fixAxes: Flag(false),
+        showNavigation: OptFlag,
+        showBorder: OptFlag,
     }
     planner: Plan(plan),
 }
@@ -114,19 +114,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ],
         "medium",
     );
-    let flag = |source: &Source, id: Attr| Wire::scalar(source.clone(), GivenId::Attr(id, 0));
-    // A tick label given, else as the axis's ticks.
-    let labels = |source: &Option<Source>, id: Attr, ticks: Port| match source {
-        Some(s) => flag(s, id),
-        None => Wire::own(ticks),
+    // A setting given, else shown: nothing writes one not given.
+    let given = |source: &Option<Source>, id: Attr| {
+        source
+            .clone()
+            .map(|s| Wire::scalar(s, GivenId::Attr(id, 0)))
     };
-    // `fixed` is planned after the planner, last in the table (ADR 0087).
-    let fixed = Port::table(
-        ComponentType::Graph
-            .hold_prop(0)
-            .expect("every type holds `fixed`"),
-    );
-    let fix_axes = flag(&a.fixAxes, attr::fixAxes);
+    let flag = |source: &Option<Source>, id: Attr| {
+        given(source, id).unwrap_or_else(|| Wire::constant(1.0))
+    };
+    // A tick label given, else as the axis's ticks.
+    let labels = |source: &Option<Source>, id: Attr, ticks: Port| {
+        given(source, id).unwrap_or_else(|| Wire::own(ticks))
+    };
     let shows = Shows {
         size: l.size,
         width: l.width,
@@ -176,7 +176,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         parent("ymin"),
         parent("ymax"),
     ) {
-        let fix_axes = wiring.hidden_wire(fix_axes);
         wiring.set_planned(Planned {
             xmin: xmin.into(),
             xmax: xmax.into(),
@@ -196,7 +195,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             displayYAxisTickLabels: shows.y_labels,
             showNavigation: shows.navigation,
             showBorder: shows.border,
-            fixAxes: Wire::computed(OpSpec::Max, vec![fix_axes, fixed]),
+            // Planned with what holds it (`plan/fix.rs`).
+            fixAxes: Wire::absent(),
         });
         return Ok(wiring);
     }
@@ -208,7 +208,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
                 .unwrap_or_else(|| Wire::constant(1.0))
         };
-        let fix_axes = wiring.hidden_wire(fix_axes);
         wiring.set_planned(Planned {
             xmin,
             xmax,
@@ -227,7 +226,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             displayYAxisTickLabels: shows.y_labels,
             showNavigation: shows.navigation,
             showBorder: shows.border,
-            fixAxes: Wire::computed(OpSpec::Max, vec![fix_axes, fixed]),
+            // Planned with what holds it (`plan/fix.rs`).
+            fixAxes: Wire::absent(),
         });
         return Ok(wiring);
     };
@@ -299,7 +299,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None if y0 => op(w, OpSpec::Add, p2, twenty_r),
         None => ten_r,
     };
-    let fix_axes = wiring.hidden_wire(fix_axes);
     wiring.set_planned(Planned {
         xmin: Wire::own(xmin),
         xmax: Wire::own(xmax),
@@ -318,7 +317,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         displayYAxisTickLabels: shows.y_labels,
         showNavigation: shows.navigation,
         showBorder: shows.border,
-        fixAxes: Wire::computed(OpSpec::Max, vec![fix_axes, fixed]),
+        // Planned with what holds it (`plan/fix.rs`).
+        fixAxes: Wire::absent(),
     });
     Ok(wiring)
 }
