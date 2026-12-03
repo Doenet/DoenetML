@@ -52,6 +52,10 @@ component! {
         // The variable it gives its children's functions: `x`, unless
         // `variable` names another (ADR 0092).
         variableForChild: by_planner,
+        // A spline's form (`centripetal`, `uniform`) and tension, as
+        // written, a text and a number, whatever the curve (ADR 0100).
+        splineForm: by_planner,
+        splineTension: by_planner,
         // A parametric curve's second coordinate's function, as the props
         // above hold its first's (ADR 0092); no value for a function's
         // graph or a spline.
@@ -466,7 +470,7 @@ pub(crate) fn constrain_target(
 
 /// The wires of a curve's table, in order, and its through points.
 pub(crate) struct CurveWires {
-    props: [Wire; 23],
+    props: [Wire; 25],
     points: Vec<[Wire; 2]>,
 }
 
@@ -478,20 +482,11 @@ fn no_function() -> [Wire; 6] {
 
 /// A curve's table: its first nine props, then its function's (a
 /// parametric curve's first coordinate's), then whether it is flipped,
-/// its children's variable, and a parametric curve's second coordinate's
-/// function.
-fn table(
-    first: [Wire; 9],
-    function: [Wire; 6],
-    [flip, variable]: [Wire; 2],
-    second: [Wire; 6],
-) -> [Wire; 23] {
-    let mut all = first
-        .into_iter()
-        .chain(function)
-        .chain([flip, variable])
-        .chain(second);
-    std::array::from_fn(|_| all.next().expect("twenty-three props"))
+/// its children's variable, its spline form and tension, and a parametric
+/// curve's second coordinate's function.
+fn table(first: [Wire; 9], function: [Wire; 6], extra: [Wire; 4], second: [Wire; 6]) -> [Wire; 25] {
+    let mut all = first.into_iter().chain(function).chain(extra).chain(second);
+    std::array::from_fn(|_| all.next().expect("twenty-five props"))
 }
 
 /// The graph's y-range, as [`function::graph_range`] its x-range: what a
@@ -528,10 +523,18 @@ pub(crate) fn plan_curve(
         }
     };
     let variable = curve_variable(ctx, &attrs)?;
+    // A form that is none of a spline's is refused only on a spline.
+    let form = match attrs.splineForm.as_deref().map(str::trim) {
+        None => Some("centripetal"),
+        Some(f) => ["centripetal", "uniform"].into_iter().find(|&k| k == f),
+    };
+    let form_text = ctx.intern(form.unwrap_or("centripetal"));
     let extra = |wiring: &mut ElemWiring| {
         [
             constant(f64::from(flip)),
             Wire::own(wiring.hidden(variable.clone())),
+            Wire::given_text(GivenId::Attr(attr::splineForm, 0), form_text),
+            constant(attrs.splineTension),
         ]
     };
     if n > 0 {
@@ -545,10 +548,10 @@ pub(crate) fn plan_curve(
             .enumerate()
             .map(|(k, p)| Wire::point(p, attr::through, k))
             .collect();
-        let uniform = match attrs.splineForm.as_deref().map(str::trim) {
-            None | Some("centripetal") => false,
-            Some("uniform") => true,
-            Some(other) => {
+        let uniform = match form {
+            Some(f) => f == "uniform",
+            None => {
+                let other = attrs.splineForm.as_deref().unwrap_or_default();
                 return Err(Error::Unsupported(format!("splineForm=\"{other}\"")));
             }
         };

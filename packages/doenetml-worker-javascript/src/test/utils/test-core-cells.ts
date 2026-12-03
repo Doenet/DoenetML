@@ -131,6 +131,9 @@ type Reader = (get: Get, x: Ctx) => unknown;
 
 const M = (v: number) => me.fromAst(v);
 const pt = (get: Get, x: string, y: string) => [M(get(x)), M(get(y))];
+/** A point whose coordinate that is NaN is the blank (ADR 0100). */
+const blankPt = (get: Get, x: string, y: string) =>
+    [x, y].map((p) => (Number.isNaN(get(p)) ? me.fromAst(BLANK) : M(get(p))));
 const npt = (get: Get, x: string, y: string) => [get(x), get(y)];
 
 /** Items of an array prop: `[[x1, y1], [x2, y2], ...]` as prop names. */
@@ -558,6 +561,8 @@ const vectorReaders: Record<string, Reader> = {
 };
 
 const rayReaders: Record<string, Reader> = {
+    // As the bridge draws it (ADR 0024).
+    label: latexLabel,
     endpoint: (g) => pt(g, "endpointX", "endpointY"),
     through: (g) => pt(g, "throughX", "throughY"),
     direction: (g) => pt(g, "directionX", "directionY"),
@@ -595,6 +600,8 @@ function measure(exprProp: string, prop: string): Reader {
 }
 
 const angleReaders: Record<string, Reader> = {
+    // As the bridge draws it (ADR 0024).
+    label: latexLabel,
     radians: measure("radiansExpr", "radians"),
     value: measure("radiansExpr", "radians"),
     angle: measure("radiansExpr", "radians"),
@@ -1166,6 +1173,9 @@ const curveReaders: Record<string, Reader> = {
     curveType: (g) => CURVE_TYPES[g("curveType")],
     parMin: (g) => g("parMin"),
     parMax: (g) => g("parMax"),
+    // Its spline's form and tension, as written (ADR 0100).
+    splineForm: (_g, x) => x.cells.text(x.cell("splineForm")!),
+    splineTension: (g) => g("splineTension"),
     numThroughPoints: (_g, x) =>
         x.cells.propCells(x.idx, "throughPoints").length / 2,
     numericalThroughPoints: (_g, x) => {
@@ -1236,7 +1246,9 @@ function controlPairs(
  */
 const STATE: Record<string, Record<string, Reader>> = {
     point: {
-        xs: (g) => pt(g, "x", "y"),
+        // A coordinate it has none of (the vertex of a parabola that is a
+        // line) is the blank, as the current core shows it.
+        xs: (g) => blankPt(g, "x", "y"),
         numericalXs: (g) => npt(g, "x", "y"),
         coords: (g) => me.fromAst(["vector", g("x"), g("y")]),
         x: (g) => M(g("x")),
@@ -1314,6 +1326,8 @@ const STATE: Record<string, Record<string, Reader>> = {
                 ),
             ),
         numericalEndpoints: (g) => [npt(g, "x1", "y1"), npt(g, "x2", "y2")],
+        // As the bridge draws it (ADR 0024).
+        label: latexLabel,
         // A number in the current core; the length and midpoint are maths.
         slope: (g) => g("slope"),
         length: (g) => M(g("length")),
@@ -1608,6 +1622,8 @@ const STATE: Record<string, Record<string, Reader>> = {
     },
     // Values with entries inside a math (ADR 0041, decision 8).
     interval: mathReaders,
+    // A point's coordinates, a math whose tuples are vectors.
+    coords: mathReaders,
     // Math notation's LaTeX, and a point's, as the bridge writes them.
     // An `<m>`'s text is its LaTeX read as math, as the current core's
     // `MMeMen.js` makes it.
@@ -1779,7 +1795,11 @@ const STATE: Record<string, Record<string, Reader>> = {
         a: (g) => g("a"),
         b: (g) => g("b"),
         c: (g) => g("c"),
-        vertex: (g) => pt(g, "vertexX", "vertexY"),
+        // A vertex it has none of (a line, no parabola) is the blank, as
+        // the current core shows it.
+        vertex: (g) => blankPt(g, "vertexX", "vertexY"),
+        // Its equation, a math cell of the core (ADR 0100).
+        equation: (_g, x) => exprOf(x.cells, x.cell("equation")!),
     },
     // A choice (ADR 0077): its credit, its children's text, and whether
     // its input has it chosen, cells of the core.
@@ -2205,6 +2225,36 @@ STATE.image = {
     source: (_g, x) => x.cells.text(x.cell("source")!),
 };
 STATE.video = mediaReaders;
+// An equilibrium point and an endpoint are points, an equilibrium line a
+// line, each with its 0/1 setting a boolean in the current core.
+STATE.equilibriumPoint = {
+    ...STATE.point,
+    stable: (g) => g("stable") !== 0,
+};
+STATE.endpoint = { ...STATE.point, open: (g) => g("open") !== 0 };
+STATE.equilibriumLine = {
+    ...STATE.line,
+    stable: (g) => g("stable") !== 0,
+};
+// A graph is laid out as an image is, and what it shows is a 0/1 value of
+// each setting (ADR 0100), booleans in the current core.
+STATE.graph = {
+    ...STATE.graph,
+    ...mediaReaders,
+    ...Object.fromEntries(
+        [
+            "displayXAxis",
+            "displayYAxis",
+            "displayXAxisTicks",
+            "displayYAxisTicks",
+            "displayXAxisTickLabels",
+            "displayYAxisTickLabels",
+            "showNavigation",
+            "showBorder",
+            "fixAxes",
+        ].map((name): [string, Reader] => [name, (g) => g(name) !== 0]),
+    ),
+};
 STATE.sortIndices = numberListReaders("sortedIndices");
 STATE.binCounts = numberListReaders("countingResults");
 // A tally is a capped list (ADR 0086): its counts and categories stop at
@@ -2755,6 +2805,15 @@ const ANY_STATE: Record<string, Reader> = {
     // written) is not set.
     fixed: (g) => g("fixed") === 1,
     fixLocation: (g) => g("fixLocation") === 1,
+    // Whether its label, as its type reads it, holds math, which the
+    // current core's label writes between `\(` and `\)`.
+    labelHasLatex: (g, x) => {
+        const type = x.cells.table.componentType(x.idx);
+        const read = STATE[type]?.label;
+        if (!read) throw new CellsCoreGap(`state variable \`${type}.label\``);
+        const label = read(g, x);
+        return typeof label === "string" && label.includes("\\(");
+    },
 };
 
 /** The component fields the harness answers for every type: what a
@@ -2975,6 +3034,11 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
     label: ["labelClicked", "labelFocused"],
     image: ["imageClicked", "imageFocused"],
 };
+// A click switching an equilibrium point, an endpoint or an equilibrium
+// line, as the bridge carries it out.
+BRIDGE_ACTIONS.equilibriumPoint = ["switchPoint"];
+BRIDGE_ACTIONS.endpoint = ["switchPoint"];
+BRIDGE_ACTIONS.equilibriumLine = ["switchLine"];
 // A container's button submitting the answers it holds (ADR 0097).
 for (const type of CHECK_WORK_TAGS) {
     BRIDGE_ACTIONS[type] = [

@@ -899,6 +899,48 @@ impl<'a> PlanCtx<'_, 'a> {
         Source::sym_expr(id, crate::program::Post::Fraction)
     }
 
+    /// A math cell of the expression `spell` writes over the element's own
+    /// ports `ports`, each a leaf of it written as the engine reads one
+    /// (`cellN<plan>`), then `post`: a parabola's equation over its
+    /// coefficients. Always symbolic: the engine reads the text.
+    pub(crate) fn own_ports_expr(
+        &mut self,
+        ports: &[Port],
+        spell: impl FnOnce(&[String]) -> String,
+        post: crate::program::Post,
+    ) -> Source {
+        let ty = self.elem().component_type;
+        let mut names = Vec::with_capacity(ports.len());
+        let mut leaves = Vec::with_capacity(ports.len());
+        for port in ports {
+            let plan = RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(self.e)],
+                prop: Some(RefProp::of(
+                    ty,
+                    crate::components::PropSel::At(crate::components::PropAt::Position(
+                        port.index(),
+                    )),
+                )),
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
+                node: NodeId::NONE,
+            };
+            let r = self.p.ar.push_ref(plan);
+            names.push(format!(
+                "({})",
+                crate::sym::engine::leaf_name(r.get(), false)
+            ));
+            leaves.push(self.p.ar.arena.push(Expr::Cell(r)));
+        }
+        let id = self.p.ar.arena.push(Expr::Written(leaves));
+        self.p
+            .ar
+            .sym_text
+            .insert(id, SymText::Spelled(spell(&names)));
+        Source::sym_expr(id, post)
+    }
+
     // Machinery several components build on.
 }
 

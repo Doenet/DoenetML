@@ -308,6 +308,19 @@ impl ComponentType {
                 ("xScale", Is(Number)),
                 ("yScale", Is(Number)),
                 ("aspectRatio", Is(Number)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
+                ("horizontalAlign", Is(Text)),
+                ("displayMode", Is(Text)),
+                ("displayXAxis", Is(Boolean)),
+                ("displayYAxis", Is(Boolean)),
+                ("displayXAxisTicks", Is(Boolean)),
+                ("displayYAxisTicks", Is(Boolean)),
+                ("displayXAxisTickLabels", Is(Boolean)),
+                ("displayYAxisTickLabels", Is(Boolean)),
+                ("showNavigation", Is(Boolean)),
+                ("showBorder", Is(Boolean)),
+                ("fixAxes", Is(Boolean)),
             ],
             StickyGroup => &[
                 ("threshold", Is(Number)),
@@ -347,7 +360,7 @@ impl ComponentType {
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
             IntComma => &[("value", Is(Integer))],
             // A math written as a tuple's entries (ADR 0064 §1).
-            Math => &[("value", Is(Math)), ("entries", ListOf(Math))],
+            Math | Coords => &[("value", Is(Math)), ("entries", ListOf(Math))],
             Interval => &[("value", Is(Math))],
             Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],
@@ -563,6 +576,7 @@ impl ComponentType {
                 ("vertexX", Is(Number)),
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
+                ("equation", Is(Math)),
             ],
             Curve | EquilibriumCurve => &[
                 // 0, 1 or 2 for a function's graph, a parametric curve or a
@@ -578,6 +592,9 @@ impl ComponentType {
                 // (ADR 0092).
                 ("flipFunction", Is(Boolean)),
                 ("variableForChild", Is(Math)),
+                // A spline's form and tension, as written (ADR 0100).
+                ("splineForm", Is(Text)),
+                ("splineTension", Is(Number)),
                 ("functionExpr2", Is(Math)),
                 ("variable2", Is(Math)),
                 ("domainMin2", Is(Number)),
