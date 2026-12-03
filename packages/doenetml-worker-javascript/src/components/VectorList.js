@@ -9,6 +9,7 @@ import GraphicalValueList, {
     withNumDimensions,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
+import { isUnspecifiedComponentValue, numCoordinatesOf } from "../utils/math";
 import {
     convertValueToMathExpression,
     returnGraphicalStyleDescriptionDefinitions,
@@ -1080,6 +1081,33 @@ function withCoordinates(value, numbers) {
 }
 
 /**
+ * Whether `value`, written to an entry of a vector list from a `<vector>`
+ * of `ownNumDimensions` dimensions in a list of `numDimensions`, keeps the
+ * vector's dimension (INT-1, D85 item 6): it gives the vector's own
+ * coordinates, or the entry's as the list shows them (`entriesHaveListDimensions`),
+ * those past the vector's own being 0 or left unspecified. Each vector keeps
+ * its own dimension (D53 item 1).
+ */
+export function entryEditKeepsOwnDimension(
+    value,
+    ownNumDimensions,
+    numDimensions,
+) {
+    const numEntries = numCoordinatesOf(value);
+    if (numEntries === ownNumDimensions) {
+        return true;
+    }
+    if (numEntries !== numDimensions || numEntries < ownNumDimensions) {
+        return false;
+    }
+    return coordinatesOf(value)
+        .slice(ownNumDimensions)
+        .every(
+            (x) => isUnspecifiedComponentValue(x) || x.equals(me.fromAst(0)),
+        );
+}
+
+/**
  * `values`, the definition of the values (displacements) of a vector list,
  * with a displacement written to an entry that has a tail and head of its
  * own (`entryChildEndpoints`: a `<vector>` among the children, or one a
@@ -1163,8 +1191,20 @@ export function withDisplacementsWrittenWithTails(
                 const writtenEntries = args.workspace.writtenEntries;
                 const written = {};
                 for (const [arrayKey, value] of Object.entries(toChildren)) {
+                    const given = coordinatesValue(
+                        convertValueToMathExpression(value),
+                    );
+                    if (
+                        !entryEditKeepsOwnDimension(
+                            given,
+                            coordinatesOf(endpointsOf(arrayKey).tail).length,
+                            args.globalDependencyValues.numDimensions,
+                        )
+                    ) {
+                        return { success: false };
+                    }
                     let displacement = withNumDimensions(
-                        coordinatesValue(convertValueToMathExpression(value)),
+                        given,
                         args.globalDependencyValues.numDimensions,
                     );
                     if (hasUnspecifiedCoordinate(displacement)) {

@@ -11,6 +11,7 @@ import {
     isUnspecifiedComponentValue,
     evaluateToNumber,
     editKeepsDimension,
+    numCoordinatesOf,
 } from "../utils/math";
 import {
     convertValueToMathExpression,
@@ -714,7 +715,24 @@ export default class Vector extends GraphicalComponent {
                     displacementShadow: true,
                 },
             }),
-            inverseDefinition: function ({ desiredStateVariableValues }) {
+            inverseDefinition: async function ({
+                desiredStateVariableValues,
+                stateValues,
+            }) {
+                // a value held, not shadowed, keeps its dimension (INT-1,
+                // D85 item 6)
+                const current = await stateValues.displacementShadow;
+                if (
+                    current !== null &&
+                    numCoordinatesOf(current) !==
+                        numCoordinatesOf(
+                            convertValueToMathExpression(
+                                desiredStateVariableValues.displacementShadow,
+                            ),
+                        )
+                ) {
+                    return { success: false };
+                }
                 return {
                     success: true,
                     instructions: [
@@ -2654,6 +2672,12 @@ export default class Vector extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "displacement",
                 },
+                // written an edit of another dimension, for its source to
+                // judge (below)
+                displacementShadow: {
+                    dependencyType: "stateVariable",
+                    variableName: "displacementShadow",
+                },
                 displayWithAngleBrackets: {
                     dependencyType: "stateVariable",
                     variableName: "displayWithAngleBrackets",
@@ -2696,6 +2720,28 @@ export default class Vector extends GraphicalComponent {
                         await stateValues.numDimensions,
                     )
                 ) {
+                    // A vector whose displacement is a value it shadows (an
+                    // entry of a `<vectorList>`, `$vl[1]`) is written the
+                    // value as given, which the value's source judges: an
+                    // entry of a vector list shows the list's dimension, but
+                    // its source keeps its own (D53 item 1), as a 2D
+                    // `<vector>` beside a 3D one does.
+                    if (
+                        (await stateValues.displacementShadow) !== null &&
+                        (await stateValues.basedOnDisplacement) &&
+                        (await stateValues.sourceOfDisplacement) === null
+                    ) {
+                        return {
+                            success: true,
+                            instructions: [
+                                {
+                                    setDependency: "displacementShadow",
+                                    desiredValue:
+                                        desiredStateVariableValues.displacementCoords,
+                                },
+                            ],
+                        };
+                    }
                     return { success: false };
                 }
 

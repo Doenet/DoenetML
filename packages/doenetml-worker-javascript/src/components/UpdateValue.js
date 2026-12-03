@@ -18,6 +18,8 @@ import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { numCoordinatesOf } from "../utils/math";
+import { entryEditKeepsOwnDimension } from "./VectorList";
+import { coordinatesOf, coordinatesValue } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
@@ -969,14 +971,39 @@ export default class UpdateValue extends InlineComponent {
         }
         // an entry of a list of points has its own dimension (D53 item 1)
         const listClass = component.constructor;
-        const ownEntry =
-            listClass.entriesHaveListDimensions === false &&
+        const listEntry =
+            listClass.entriesHaveListDimensions !== undefined &&
             component.state[name].arrayStateVariable ===
                 listClass.listValuesArrayName;
-        const numDimensions = ownEntry
-            ? currentCount
-            : await component.stateValues.numDimensions;
         const numEntries = numCoordinatesOf(value);
+        let numDimensions;
+        if (listEntry && listClass.entriesHaveListDimensions) {
+            // an entry of a vector list shows the list's dimension; the
+            // `<vector>` it comes from keeps its own, and is written
+            // either (`entryEditKeepsOwnDimension`)
+            numDimensions = await component.stateValues.numDimensions;
+            const arrayKey = (await component.state[name].arrayKeys)?.[0];
+            const endpoints = (
+                await component.stateValues.entryChildEndpoints
+            )?.[arrayKey];
+            if (endpoints && currentCount === numDimensions) {
+                const ownNumDimensions = coordinatesOf(endpoints.tail).length;
+                if (
+                    entryEditKeepsOwnDimension(
+                        coordinatesValue(value),
+                        ownNumDimensions,
+                        numDimensions,
+                    )
+                ) {
+                    return false;
+                }
+                numDimensions = currentCount = ownNumDimensions;
+            }
+        } else {
+            numDimensions = listEntry
+                ? currentCount
+                : await component.stateValues.numDimensions;
+        }
         if (currentCount !== numDimensions || numEntries === numDimensions) {
             return false;
         }

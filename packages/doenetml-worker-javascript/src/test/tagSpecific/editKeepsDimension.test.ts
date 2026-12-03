@@ -482,6 +482,67 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect(await loaded.text("Q")).eq("(-7, -8, 5)");
     });
 
+    // An entry of a `<vectorList>` shows the list's dimension (its tail
+    // and head are computed with it), but the `<vector>` it comes from
+    // keeps its own (D53 item 1): an edit through the entry is judged
+    // against the vector's, or against the entry's as shown when the
+    // coordinates past the vector's are 0, and the vector is written only
+    // its own coordinates.
+    it("an entry of a vectorList with vectors of two dimensions keeps its source's", async () => {
+        const loaded = await load(`
+    <graph>
+      <vector name="V">(1,2)</vector>
+      <vector name="W">(3,4,5)</vector>
+    </graph>
+    <graph><vectorList name="vl">$V $W</vectorList></graph>
+    <graph><vector name="A">$vl[1]</vector></graph>
+    <mathInput name="i1">$vl[1]</mathInput>
+    <mathInput name="i2">$vl[2]</mathInput>
+    <updateValue name="u1" target="$vl[1]" newValue="(9,9)"/>
+    <updateValue name="u1Three" target="$vl[1]" newValue="(9,9,9)"/>
+    `);
+        expect((await loaded.sv("i1")).value.toString()).eq("(1, 2, 0)");
+        await loaded.type("i1", "(7,8)");
+        expect(await loaded.text("V")).eq("(7, 8)");
+        await loaded.type("i1", "(6,6,0)");
+        expect(await loaded.text("V")).eq("(6, 6)");
+        // a third coordinate V does not have snaps back, rather than being
+        // dropped
+        await loaded.type("i1", "(5,5,3)");
+        expect(await loaded.text("V")).eq("(6, 6)");
+        expect((await loaded.sv("i1")).value.toString()).eq("(6, 6, 0)");
+        await loaded.type("i2", "(6,6)");
+        expect(await loaded.text("W")).eq("(3, 4, 5)");
+
+        await loaded.click("u1Three");
+        await loaded.click("u1");
+        expect(await loaded.text("V")).eq("(9, 9)");
+        expect(loaded.messages("doenet-w0223")).eqls([
+            "This `<updateValue>` can't set `$vl[1]`: it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
+        ]);
+
+        // a drag keeps the dimension
+        await loaded.core.requestAction({
+            componentIdx: await loaded.resolvePathToNodeIdx("vl"),
+            actionName: "moveVector",
+            args: { headcoords: [-5, -6], listEntryIndex: 0 },
+        });
+        expect(await loaded.text("V")).eq("(-5, -6)");
+        await loaded.core.requestAction({
+            componentIdx: await loaded.resolvePathToNodeIdx("A"),
+            actionName: "moveVector",
+            args: { headcoords: [-2, -3] },
+        });
+        expect(await loaded.text("V")).eq("(-2, -3)");
+        expect((await loaded.sv("V")).numDimensions).eq(2);
+
+        // and so after a reload
+        const reloaded = await loaded.reload();
+        expect(await reloaded.text("V")).eq("(-2, -3)");
+        await reloaded.type("i1", "(1,1)");
+        expect(await reloaded.text("V")).eq("(1, 1)");
+    });
+
     it("an item of a pointList of its own pieces keeps its own dimension", async () => {
         const loaded = await load(`
     <pointList name="pl">(1,2) (3,4,5)</pointList>
