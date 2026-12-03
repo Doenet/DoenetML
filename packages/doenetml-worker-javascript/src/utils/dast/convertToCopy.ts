@@ -23,6 +23,7 @@ import { codedDiagnostic } from "../diagnostics";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
+import { adapterTypesOf, typeChangeRule } from "../typeChange";
 
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
@@ -619,40 +620,15 @@ export function convertRefsToCopies({
         if (wrappingComponent) {
             if (
                 wrappingComponent.doenetAttributes?.copyListViaComposite !==
-                    undefined &&
-                wrappingComponent.children.some((child) => {
-                    if (typeof child === "string") {
-                        return child.trim() !== "";
-                    }
-                    // a reference as what it names (`$lab` of a `<label>`)
-                    const type =
-                        child.componentType === "_copy"
-                            ? referencedTagAtLoad(child, allNodes)
-                            : child.componentType;
-                    return ![
-                        "label",
-                        "shortDescription",
-                        "description",
-                        "_constraint",
-                    ].some(
-                        (base) =>
-                            type !== undefined &&
-                            componentInfoObjects.isInheritedComponentType({
-                                inheritedComponentType: type,
-                                baseComponentType: base,
-                            }),
-                    );
-                })
+                undefined
             ) {
-                // The entries written on a `copy` of a list are its entries
-                // in place of the source's (D78 decision 2): the copy gives
-                // the list only what it takes from its source, not the
-                // source's entries (`Copy.js`). A label, a description or a
-                // constraint (a `<pointList>`'s) is not an entry.
-                newComponent.doenetAttributes = {
-                    ...newComponent.doenetAttributes,
-                    contentReplaced: true,
-                };
+                markListCopyContentReplaced({
+                    list: wrappingComponent,
+                    copy: newComponent,
+                    componentInfoObjects,
+                    allNodes,
+                    diagnostics,
+                });
             }
             wrappingComponent.children.unshift(newComponent);
             newComponents.push(wrappingComponent);
@@ -666,6 +642,146 @@ export function convertRefsToCopies({
     }
 
     return { components: newComponents, nComponents };
+}
+
+/**
+ * The entries written on a `copy` of a list are its entries in place of the
+ * source's (D78 decision 2): the copy (`copy`, the `_copy` the list `list`
+ * is made with) is marked `contentReplaced`, and gives the list only what
+ * it takes from its source, not the source's entries (`Copy.js`), when an
+ * entry is written. A label, a description or a constraint (a
+ * `<pointList>`'s), or a reference to one, is not an entry. Nor is a child
+ * the list doesn't take (`listTakesAsEntry`: a `<circle>` in a `<mathList>`,
+ * a `<point>` in a `<numberList>`), which is left out, with the warning for
+ * an invalid child (`doenet-w0107`), as on a copy of a value (`Copy.js`).
+ */
+function markListCopyContentReplaced({
+    list,
+    copy,
+    componentInfoObjects,
+    allNodes,
+    diagnostics,
+}: {
+    list: UnflattenedComponent;
+    copy: UnflattenedComponent;
+    componentInfoObjects: ComponentInfoObjects;
+    allNodes: NormalizedNode[];
+    diagnostics: DiagnosticRecord[];
+}) {
+    const notTaken: { child: UnflattenedComponent; type: string }[] = [];
+    let entryWritten = false;
+    for (const child of list.children) {
+        if (typeof child === "string") {
+            entryWritten ||= child.trim() !== "";
+            continue;
+        }
+        // a reference as what it names (`$lab` of a `<label>`)
+        const type =
+            child.componentType === "_copy"
+                ? referencedTagAtLoad(child, allNodes)
+                : child.componentType;
+        if (type === undefined) {
+            entryWritten = true;
+            continue;
+        }
+        const inherits = (base: string) =>
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: type,
+                baseComponentType: base,
+            });
+        if (
+            ["label", "shortDescription", "description", "_constraint"].some(
+                inherits,
+            )
+        ) {
+            continue;
+        }
+        if (listTakesAsEntry(list.componentType, type, componentInfoObjects)) {
+            entryWritten = true;
+        } else {
+            notTaken.push({ child, type });
+        }
+    }
+    if (notTaken.length > 0) {
+        list.children = list.children.filter(
+            (child) => !notTaken.some((x) => x.child === child),
+        );
+        diagnostics.push(
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0107",
+                args: {
+                    componentType: list.componentType,
+                    children: [
+                        ...new Set(
+                            notTaken.map(({ type }) => "`<" + type + ">`"),
+                        ),
+                    ].join(", "),
+                },
+                position: notTaken[0].child.position,
+                sourceDoc: notTaken[0].child.sourceDoc,
+            }),
+        );
+    }
+    if (entryWritten) {
+        copy.doenetAttributes = {
+            ...copy.doenetAttributes,
+            contentReplaced: true,
+        };
+    }
+}
+
+/**
+ * Whether a list of `listType` takes a child of `childType` as an entry,
+ * as a copy of a value does (`isNotTakenByCopy` in `Copy.js`): one of its
+ * child groups takes it as itself, or else what it stands in as (its
+ * adapters, as `ChildMatcher` reads it), unless the list's entry can't be
+ * made from it (`typeChangeRule`'s `unrelated`). A `<circle>` in a
+ * `<mathList>` or a `<point>` in a `<numberList>` is not one: it is an
+ * invalid child, so a `copy` of a list given only that keeps its source's
+ * entries (D78 decision 2).
+ */
+function listTakesAsEntry(
+    listType: string,
+    childType: string,
+    componentInfoObjects: ComponentInfoObjects,
+) {
+    const listClass: any = componentInfoObjects.allComponentClasses[listType];
+    if (
+        !listClass ||
+        !componentInfoObjects.allComponentClasses[childType] ||
+        componentInfoObjects.isCompositeComponent({
+            componentType: childType,
+            includeNonStandard: true,
+        })
+    ) {
+        return true;
+    }
+    const groupTakes = (type: string) =>
+        listClass.childGroups.some(
+            ({ componentTypes }: { componentTypes?: string[] }) =>
+                componentTypes?.some((base) =>
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: type,
+                        baseComponentType: base,
+                    }),
+                ),
+        );
+    if (groupTakes(childType)) {
+        return true;
+    }
+    const entryType: string | undefined = listClass.listEntryComponentType;
+    if (entryType !== undefined) {
+        const rule: any = typeChangeRule({
+            writtenType: entryType,
+            sourceType: childType,
+            componentInfoObjects,
+        });
+        if (!rule.allowed && rule.kind === "unrelated") {
+            return false;
+        }
+    }
+    return adapterTypesOf(childType, componentInfoObjects).some(groupTakes);
 }
 
 /**

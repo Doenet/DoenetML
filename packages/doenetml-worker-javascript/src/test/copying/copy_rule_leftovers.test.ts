@@ -182,18 +182,26 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         expect(await d.stateValue("c2", "value")).eq(2);
     });
 
-    it("a reference to a <label> on a copy of a list", async () => {
+    it("a reference to a <label>, or a component no entry is made from, on a copy of a list", async () => {
         const d = await load(`
 <label name="lab">L</label>
 <mathList name="ml">1 2</mathList>
 <mathList name="c" copy="$ml">$lab</mathList>
+<mathList name="c2" copy="$ml"><circle/></mathList>
+<numberList name="nl">1 2</numberList>
+<numberList name="c3" copy="$nl"><point/></numberList>
 `);
         expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<circle>`",
+            "doenet-w0107: Invalid children for `<numberList>`: Found invalid children: `<point>`",
             "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
         ]);
-        expect((await d.stateValue("c", "maths")).map((m: any) => m.tree)).eqls(
-            [1, 2],
-        );
+        for (const name of ["c", "c2"]) {
+            expect(
+                (await d.stateValue(name, "maths")).map((m: any) => m.tree),
+            ).eqls([1, 2]);
+        }
+        expect(await d.stateValue("c3", "numbers")).eqls([1, 2]);
     });
 
     it("a child that makes the value still replaces it, also one read as what it stands in as", async () => {
