@@ -462,6 +462,9 @@ pub enum Role {
     /// A `<list>` of objects or content (D46 part 2): its items are its
     /// element children, which a literal index reaches.
     ItemList,
+    /// A container whose sequence is its children (a `<group>`, ADR 0041,
+    /// decision 1): a `<repeat for>` over it is over its items.
+    Group,
 }
 
 impl Role {
@@ -488,6 +491,7 @@ impl Role {
         Role::ImplicitBooleanInput,
         Role::ImplicitChoiceInput,
         Role::ItemList,
+        Role::Group,
     ];
 }
 

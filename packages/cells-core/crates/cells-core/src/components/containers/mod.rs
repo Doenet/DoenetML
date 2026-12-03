@@ -168,6 +168,7 @@ containers! {
     /// `<group>`: a rendered container with no props of its own. The
     /// prototype renders `<label>` (`label.rs`) the same way.
     group: ["group"] {
+        roles: [Group],
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.
         rewrite { rendered: ConditionalContent }
