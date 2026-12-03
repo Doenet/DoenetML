@@ -1338,11 +1338,12 @@ function valueTypeWritten(component, components, sourceIdx) {
     }
     let itemType;
     if (typeof sourceIdx === "string" && sourceIdx.includes("|")) {
-        const listType =
-            components[sourceComponentIdx(sourceIdx)]?.componentType;
-        itemType = listType?.endsWith("List")
-            ? listType.slice(0, -"List".length)
-            : undefined;
+        // an entry of a list component: of its class's entry type, which
+        // for a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` is the
+        // class made for what it holds (`classForEntryType`)
+        itemType =
+            components[sourceComponentIdx(sourceIdx)]?.constructor
+                ?.listEntryComponentType;
     } else if (typeof sourceIdx === "number") {
         itemType = components[sourceIdx]?.componentType;
     }

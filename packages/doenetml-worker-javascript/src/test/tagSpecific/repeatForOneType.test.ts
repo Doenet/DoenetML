@@ -368,6 +368,43 @@ describe("a repeat's for holds one type @group4", () => {
         }
     });
 
+    it("a written type types the entries of a sequence, collect or sort too", async () => {
+        // their entries are of the type their class is made for
+        // (`classForEntryType`), not named by their tag as a
+        // `<numberList>`'s are
+        const doenetML = `<sequence name="s" from="1" to="2"/>
+<sequence name="sm" type="math" from="1" to="2"/>
+<group name="g"><number>1</number><number>2</number></group>
+<collect name="c" from="$g" componentType="number"/>
+<sort name="so"><number>2</number><number>1</number></sort>
+<repeat name="r1" for="$s" type="math" valueName="v">$v</repeat>
+<repeat name="r2" for="$sm" type="number" valueName="v">$v</repeat>
+<repeat name="r3" for="$c" type="math" valueName="v">$v</repeat>
+<repeat name="r4" for="$so" type="math" valueName="v">$v</repeat>`;
+        for (const asLists of [true, false]) {
+            setRepeatListsEnabled(asLists);
+            let core, resolvePathToNodeIdx;
+            try {
+                ({ core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                }));
+            } finally {
+                setRepeatListsEnabled(true);
+            }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const typeOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].componentType;
+            expect(await typeOf("r1[1].v"), `${asLists}`).eq("math");
+            expect(await typeOf("r2[2].v"), `${asLists}`).eq("number");
+            expect(await typeOf("r3[1].v"), `${asLists}`).eq("math");
+            expect(await typeOf("r4[2].v"), `${asLists}`).eq("math");
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        }
+    });
+
     it("a group holding one collection gives its items, as they change", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<mathInput name="n" prefill="1"/>

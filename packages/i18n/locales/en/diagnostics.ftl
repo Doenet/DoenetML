@@ -1236,8 +1236,10 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   component that isn't a value (`$$f($c)` of a `<circle>`; `several` for
 #   a `<group>` of several, which isn't spread, D81 item 5), and `shown`
 #   for one to a `<conditionalContent>` or a chooser picking one, which can
-#   show such a component, or a `<group>` of several (`$$f($cc)`). For
-#   several, the message says to collect the maths with a `<collect>` first.
+#   show such a component, or several components together: a `<group>` of
+#   several, or a case or option holding several (`$$f($cc)`, D81 item 5,
+#   COLL-3). For several, the message says to collect the maths with a
+#   `<collect>` first.
 # - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
 #   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
 #   $source as written, `$l`) or a tag written there ($form `tag`, $source
@@ -1309,7 +1311,7 @@ boolean-number-mix = { $reason ->
                *[other] `{ $source }` is a `<{ $itemType }>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `{ $source }.` followed by the property's name.
             }
             [shown] { $itemType ->
-                [several] `{ $source }` can show a `<group>` of several components, a container, not a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="{ $source }"/>`, and give the function `$x`.
+                [several] `{ $source }` can show several components together, a container, not a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="{ $source }"/>`, and give the function `$x`.
                 [content] `{ $source }` can show content, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{ $source }.` followed by the property's name.
                *[other] `{ $source }` can show a `<{ $itemType }>`, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{ $source }.` followed by the property's name.
             }

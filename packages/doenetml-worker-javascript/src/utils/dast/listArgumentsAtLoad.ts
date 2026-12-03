@@ -20,8 +20,9 @@
  * COLL-3). A reference that is an argument by itself to what isn't a value
  * a function takes (`$$f($c)` of a `<circle>`, a `<group>` of several,
  * which is a container and not spread, D81 item 5, or a
- * one-shown-thing that can show either) is a type mix too, `doenet-w0203`
- * at the reference, and a blank (#2731 items 19–21).
+ * one-shown-thing that can show either, a case of several components
+ * among them, a wrapper of several, COLL-3) is a type mix too,
+ * `doenet-w0203` at the reference, and a blank (#2731 items 19–21).
  *
  * `convertEvaluate` (`convertToCopy.ts`) wraps each argument in a `<math>`,
  * one input of the `<evaluate>`'s `input`, a `<mathList>`, and marks one
@@ -185,11 +186,12 @@ export function spreadListArgumentsAtLoad({
             }
             const notTaken = items.find((item) =>
                 item.kind === "several"
-                    ? // what a one-shown-thing shows spreads, a case
-                      // holding several components among them (#2717 item
-                      // 12), but a `<group>` of several is a container
-                      // (COLL-3), not spread (D81 item 5)
-                      form !== "shown" || item.how === "group"
+                    ? // several components are a container, not spread
+                      // (D81 item 5): a `<group>` of several, and a case or
+                      // option of several, a wrapper of several (COLL-3)
+                      // as what a one-shown-thing shows. A list it shows is
+                      // one item, a list, and spreads.
+                      form !== "shown" || item.how !== "emptyContent"
                     : allClasses[item.tag] !== undefined &&
                       !takes(item.tag) &&
                       // values that are true or false are values: a list of

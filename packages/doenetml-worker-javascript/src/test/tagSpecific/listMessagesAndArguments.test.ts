@@ -563,8 +563,10 @@ describe("list messages and arguments @group3", async () => {
     <function name="f1">x^2</function>
     <group name="g"><math>1</math><math>2</math></group>
     <conditionalContent name="cc"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>
+    <conditionalContent name="cc2"><case condition="true"><math>1</math><math>2</math></case></conditionalContent>
     <collect name="co" componentType="math" from="$g"/>
     <collect name="cco" componentType="math" from="$cc"/>
+    <collect name="cco2" componentType="math" from="$cc2"/>
     <p name="p1">$$f($g)</p>
     <p name="p2">$$f1($g)</p>
     <p name="p3"><evaluate function="$f" input="$g"/></p>
@@ -572,17 +574,45 @@ describe("list messages and arguments @group3", async () => {
     <p name="p5"><evaluate function="$f" input="$cc"/></p>
     <p name="p6">$$f($co)</p>
     <p name="p7">$$f($cco)</p>
+    <p name="p8">$$f($cc2)</p>
+    <p name="p9"><evaluate function="$f" input="$cc2"/></p>
+    <p name="p10">$$f($cco2)</p>
     `);
             const texts: string[] = [];
-            for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]) {
+            for (const name of [
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "p5",
+                "p6",
+                "p7",
+                "p8",
+                "p9",
+                "p10",
+            ]) {
                 texts.push(await textOf(name));
             }
-            expect(texts).eqls(["＿", "＿²", "＿", "＿", "＿", "3", "3"]);
+            // a case holding several components without a written
+            // `<group>` is a wrapper of several too (COLL-3), so the same
+            // (D81 item 5)
+            expect(texts).eqls([
+                "＿",
+                "＿²",
+                "＿",
+                "＿",
+                "＿",
+                "3",
+                "3",
+                "＿",
+                "＿",
+                "3",
+            ]);
             expect(diagnostics.errors).eqls([]);
             const group =
                 '`$g` holds several components, a container, not a value, so a function can\'t take it as an argument, and it is a blank here. To give a function the maths it holds, make them a list first, such as `<collect name="x" componentType="math" from="$g"/>`, and give the function `$x`.';
             const shown =
-                '`$cc` can show a `<group>` of several components, a container, not a value, so a function can\'t take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="$cc"/>`, and give the function `$x`.';
+                '`$cc` can show several components together, a container, not a value, so a function can\'t take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="$cc"/>`, and give the function `$x`.';
             expect(
                 diagnostics.warnings.map(({ code, message }) => [
                     code,
@@ -594,6 +624,8 @@ describe("list messages and arguments @group3", async () => {
                 ["doenet-w0203", group],
                 ["doenet-w0203", shown],
                 ["doenet-w0203", shown],
+                ["doenet-w0203", shown.replaceAll("$cc", "$cc2")],
+                ["doenet-w0203", shown.replaceAll("$cc", "$cc2")],
             ]);
         });
 
@@ -687,7 +719,7 @@ describe("list messages and arguments @group3", async () => {
             expect(diagnostics.warnings).eqls([]);
         });
 
-        it("stands for what it shows when nested, or a case holds a math and a list, through a reload", async () => {
+        it("stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)", async () => {
             const doenetML = `
     <function name="f2" variables="x y">x+y</function>
     <function name="f3" variables="x y z">x+y+z</function>
@@ -734,23 +766,40 @@ describe("list messages and arguments @group3", async () => {
                     core,
                 });
             }
-            expect(await all()).eqls(["7", "7", "18", "18"]);
+            // A case holding several components (a math and a list, or
+            // three maths) is a wrapper of several, a container (COLL-3),
+            // so `$mix` given to a function is a type mix, a blank with
+            // `doenet-w0203`, whichever case shows (D81 item 5, #2731 item
+            // 20). #2717 had it spread them (18, then 6); that predates D81
+            // item 5, which says a `<group>` of several shown is not
+            // spread, and a case of several is the same.
+            const mixWarnings = [
+                ["doenet-w0203", 20],
+                ["doenet-w0203", 21],
+            ];
+            const warningsOf = (c: typeof core) =>
+                getDiagnosticsByType(c).warnings.map(({ code, position }) => [
+                    code,
+                    position?.start.line,
+                ]);
+            expect(warningsOf(core)).eqls(mixWarnings);
+            expect(await all()).eqls(["7", "7", "＿", "＿"]);
             // the inner one shows one value
             await set("b", true);
-            expect(await all()).eqls(["＿", "＿", "18", "18"]);
-            // the inner one shows a list; a math and a list give three
+            expect(await all()).eqls(["＿", "＿", "＿", "＿"]);
+            // the inner one shows a list
             await set("c", true);
-            expect(await all()).eqls(["3", "3", "6", "6"]);
+            expect(await all()).eqls(["3", "3", "＿", "＿"]);
 
             await core.saveImmediately();
             ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
                 doenetML,
                 initialState: scoreState.state,
             }));
-            expect(await all()).eqls(["3", "3", "6", "6"]);
+            expect(await all()).eqls(["3", "3", "＿", "＿"]);
             await set("b", false);
-            expect(await all()).eqls(["7", "7", "6", "6"]);
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
+            expect(await all()).eqls(["7", "7", "＿", "＿"]);
+            expect(warningsOf(core)).eqls(mixWarnings);
         });
 
         it("with no case shown gives none, and a one-pick select stands for its pick", async () => {
@@ -784,10 +833,10 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p5")).eq("7");
             // a `<group>` is one argument (D81): the math of what it holds
             expect(await textOf("p6")).eq("1 + (1, 2)");
-            // several shown spread; a `<group>` of several is a container,
-            // not spread (D81 item 5, #2731 item 20)
-            expect(await textOf("p7")).eq("3");
-            expect(await textOf("p8")).eq("＿");
+            // several components shown, in a case or a `<group>`, are a
+            // container, not spread (D81 item 5, #2731 item 20)
+            expect(await textOf("p7")).eq("＿");
+            expect(await textOf("p8")).eq("＿ + 1");
             expect(await textOf("p9")).eq("＿");
             expect(await textOf("p10")).eq("＿ + 1");
             // what isn't a value shown is a blank in its place (#2731 item
@@ -800,8 +849,10 @@ describe("list messages and arguments @group3", async () => {
                     message.slice(0, 22),
                 ]),
             ).eqls([
-                ["doenet-w0203", "`$gtwo` can show a `<g"],
-                ["doenet-w0203", "`$gtwo` can show a `<g"],
+                ["doenet-w0203", "`$two` can show severa"],
+                ["doenet-w0203", "`$two` can show severa"],
+                ["doenet-w0203", "`$gtwo` can show sever"],
+                ["doenet-w0203", "`$gtwo` can show sever"],
                 ["doenet-w0203", "`$para` can show conte"],
             ]);
         });
