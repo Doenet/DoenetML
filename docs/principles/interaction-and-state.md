@@ -388,9 +388,21 @@ as an entry (`<list name="l">$a $b <list name="l2"/></list>`) and target `$l2`. 
 `<mathInput list>` writes the same way, snapping back where the action would warn (INT-1).
 **Today** a list target is as many targets as it has entries, the D41 reading D59 reverted
 (COLL-2): `newValue` is written to each entry, so an empty `<numberList>` gives only `w0043` and
-no list can change its count. Actions to use a list as a queue or a stack: #2690, lower priority. They need `<callAction>` to
-pass a value of the type the action declares (proposed there); today it passes only `number` and
-`numbers`, ad hoc, used by `deleteChildren`.
+no list can change its count. **A list's own actions** (decided December 2026, #2690; lower priority): `append` and `prepend`
+(each taking a list of the entry type), `removeFirst`, `removeLast` and `clear` (taking none),
+run with `<callAction>`. Each is defined as the `<updateValue>` write it stands for (`append` of
+`$x` is `newValue="$l $x"`, `prepend` is `"$x $l"`, `clear` is `""`, the removals what a slice
+would give), so all follow D85, `w0223` included: on entries from elsewhere they are refused,
+naming the nested list to add to. They exist for convenience (an author's intent read directly,
+and no `$l$x` spacing pitfall, D40) and to make one set of list actions. An entry read in the same
+`<triggerSet>` before a removal gives the one removed (ACT-3).
+
+**`<callAction>` passes a value with one attribute, `value`** (decided December 2026, #2690),
+read as the type the action declares (as ACT-2a reads `newValue`), decided at load from the
+target's tag and `actionName`: `<callAction target="$g" actionName="deleteChildren" value="2"/>`.
+A value given to an action that takes none, or missing where one is needed, is an error at load;
+an unrelated type is REF-5's error. `number` and `numbers`, the ad hoc attributes used only by
+`deleteChildren`, are retired; the converter (#2457) rewrites them.
 
 ### ACT-3: actions run one after another, and each sees the result of the previous one (Tier 2)
 - A `<triggerSet>` doing `$n+10`, then `$n+100`, from n=3 gives 113.
