@@ -237,6 +237,12 @@ type BranchDeclaration =
           canBeAbsent: boolean;
           absent?: Absent;
           unknownBelow?: boolean;
+          /**
+           * When every branch's is a one-shown-thing and their tags are
+           * alike, that tag: to a branch container around this one, it is
+           * a one-shown-thing of that tag (nested choosers, `standsFor`)
+           */
+          own?: { type?: string; itemType?: string };
       }
     | {
           status: "missing";
@@ -2673,11 +2679,13 @@ export function checkTypeChangesAtLoad({
                 canBeAbsent: declared.canBeAbsent,
                 type: declared.type,
                 itemType: declared.itemType,
+                own: declared.own,
             };
         }
         return {
             type: declared.type,
             itemType: declared.itemType,
+            own: declared.own,
             canBeAbsent: declared.canBeAbsent,
             ...(declared.unknownBelow && { unknownBelow: true }),
         };
@@ -3006,21 +3014,34 @@ export function checkTypeChangesAtLoad({
             };
         };
         const byWhatItStandsFor = compare(declarations);
+        const byTag = declarations.every(({ own }) => own !== undefined)
+            ? compare(
+                  declarations.map(({ own, ...declaration }) => ({
+                      ...declaration,
+                      ...own,
+                  })),
+              )
+            : undefined;
+        // one-shown-things of one tag in every branch: to a branch
+        // container around this one, the name is a one-shown-thing of that
+        // tag too, so a nested container of one-pick selects beside a
+        // one-pick select is compared by tag, as one-pick selects are
+        const own =
+            byTag?.status === "ok" && byTag.type !== undefined
+                ? { own: { type: byTag.type, itemType: byTag.itemType } }
+                : {};
         if (byWhatItStandsFor.status !== "types") {
-            return byWhatItStandsFor;
+            return byWhatItStandsFor.status === "ok"
+                ? { ...byWhatItStandsFor, ...own }
+                : byWhatItStandsFor;
         }
-        if (declarations.some(({ own }) => own === undefined)) {
-            return byWhatItStandsFor;
-        }
-        const byTag = compare(
-            declarations.map(({ own, ...declaration }) => ({
-                ...declaration,
-                ...own,
-            })),
-        );
         // tags alike: alike, as they were; both differ: the message names
         // the tags, as it did
-        return byTag;
+        return byTag === undefined
+            ? byWhatItStandsFor
+            : byTag.status === "ok"
+              ? { ...byTag, ...own }
+              : byTag;
     }
 
     /**

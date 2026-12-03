@@ -712,6 +712,93 @@ describe.skipIf(!wasmAvailable)(
             ).not.toContain("x");
         });
 
+        it("compares a wrapper of one as what it stands for (COLL-3)", async () => {
+            const cc = (a: string, b: string) =>
+                `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
+            const math = `<math name="x">2</math>`;
+            const groupOfOneMath = `<group name="x"><math>1</math></group>`;
+            const selectOf = (x: string) =>
+                `<select name="x"><option>${x}</option></select>`;
+            // what resolves at run time: a group of one component is that
+            // component, a one-shown-thing whose every case or option holds
+            // one of one tag is that tag, and one-shown-things of one tag in
+            // every branch are alike by that tag (nested choosers)
+            for (const [a, b] of [
+                [groupOfOneMath, math],
+                [math, groupOfOneMath],
+                [
+                    `<group name="x">\n  <!-- c --><setup><number name="k">3</number></setup><math>1</math>\n</group>`,
+                    math,
+                ],
+                [`<group name="x"><group><math>1</math></group></group>`, math],
+                [
+                    `<conditionalContent name="x"><case condition="true"><math>1</math></case><else><math>3</math></else></conditionalContent>`,
+                    math,
+                ],
+                [selectOf("<math>1</math>"), math],
+                [selectOf("<math>1</math>"), selectOf("<text>a</text>")],
+                [`<group name="x">hi</group>`, `<group name="x">there</group>`],
+                [
+                    `<selectFromSequence name="x" from="1" to="3"/>`,
+                    `<selectFromSequence name="x" type="letters" from="a" to="c"/>`,
+                ],
+                // through a container nested in a branch: one-pick
+                // selects in its every case are a one-pick select
+                [
+                    `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else>${selectOf("<math>2</math>")}</else></conditionalContent>`,
+                    selectOf("<text>a</text>"),
+                ],
+            ]) {
+                expect(
+                    await refNameLabels(`${cc(a, b)}\n$`),
+                    `${a} / ${b}`,
+                ).toContain("x");
+            }
+            // what is `doenet-e0094` at run time, or not read here
+            const points = `<select name="x" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>`;
+            for (const [a, b] of [
+                [
+                    groupOfOneMath,
+                    `<group name="x"><math>1</math><math>2</math></group>`,
+                ],
+                [
+                    `<group name="x"><math>1</math><math>2</math></group>`,
+                    groupOfOneMath,
+                ],
+                [selectOf("<point>(1,2)</point>"), points],
+                [points, selectOf("<point>(1,2)</point>")],
+                [groupOfOneMath, `<text name="x">a</text>`],
+                [`<group name="x">hi</group>`, `<text name="x">a</text>`],
+                // a reference, as what it names
+                [`<group name="x">$m</group>`, `<group name="x">$t</group>`],
+                // a chooser of numbers, as its entry type
+                [
+                    `<group name="x"><selectFromSequence from="1" to="3"/></group>`,
+                    `<number name="x">2</number>`,
+                ],
+                // a container nested in a branch whose cases are not all
+                // one-shown-things is what they stand for, a math
+                [
+                    `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else><math name="x">2</math></else></conditionalContent>`,
+                    selectOf("<text>a</text>"),
+                ],
+            ]) {
+                expect(
+                    await refNameLabels(
+                        `<math name="m">1</math><text name="t">a</text>${cc(a, b)}\n$`,
+                    ),
+                    `${a} / ${b}`,
+                ).not.toContain("x");
+            }
+            // the detail describes the one that is what it stands for
+            const source = `${cc(groupOfOneMath, math)}\n<p>$`;
+            const { completer } = await createCompleterWithAdapter(source);
+            const x = (await completer.getCompletionItems(source.length)).find(
+                (i) => i.label === "x",
+            );
+            expect(x!.detail).toBe("(<math>, line 1)");
+        });
+
         it("leaves out a name a branch declares twice", async () => {
             const labels = await refNameLabels(
                 `<conditionalContent><case condition="true"><math name="x">1</math><math name="x">3</math></case><else><math name="x">2</math></else></conditionalContent>\n$`,
@@ -897,10 +984,16 @@ describe.skipIf(!wasmAvailable)(
         });
 
         it("$g. for a branch name resolves to its declaration and lists what every branch's shares", async () => {
-            const source = `<conditionalContent><case condition="true"><group name="g"><math name="m">1</math></group></case><else><group name="g"><math name="m">2</math><text name="t">t</text></group></else></conditionalContent>\n$g.`;
+            const source = `<conditionalContent><case condition="true"><group name="g"><math name="m">1</math><text name="u">u</text></group></case><else><group name="g"><math name="m">2</math><text name="t">t</text></group></else></conditionalContent>\n$g.`;
             const result = await memberNames(source, ["g", ""]);
             expect(result!.node?.name).toBe("group");
             expect(result!.visibleDescendantNames).toEqual(["m"]);
+
+            // A `<group>` of one math beside a group of two declares `g`
+            // as a math and a container (`doenet-e0094` for `$g`, COLL-3),
+            // so `$g.` resolves to nothing here, though `$g.m` would work.
+            const ofOne = source.replace(`<text name="u">u</text>`, "");
+            expect((await memberNames(ofOne, ["g", ""]))!.node).toBeNull();
 
             // and through the container's name
             const named = source

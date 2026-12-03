@@ -364,6 +364,36 @@ ${uses}`;
             expect(diagnostics, first).toEqual([]);
             expect(["a", "2"], first).toContain(await textOf("p"));
         }
+        // and through a branch container nested in a branch, whose every
+        // case shows a one-pick select: to the container around it, a
+        // one-pick select too (as on `main`)
+        for (const inner of [
+            [`<math>1</math>`, `<math>2</math>`],
+            [`<math>1</math>`, `<text>b</text>`],
+        ]) {
+            const nested = `<conditionalContent><case condition="true"><select name="x"><option>${inner[0]}</option></select></case><else><select name="x"><option>${inner[1]}</option></select></else></conditionalContent>`;
+            const { diagnostics, textOf } = await load(
+                doenetMLOf(
+                    nested,
+                    `<select name="x"><option><text>a</text></option></select>`,
+                    `<p name="p">$cc.x</p>`,
+                ),
+            );
+            expect(diagnostics, inner.join()).toEqual([]);
+            expect(await textOf("p"), inner.join()).toBe("1");
+        }
+        // but not when a case of the nested one shows a plain math: it is
+        // a math, beside a one-pick select of a text
+        {
+            const { diagnostics } = await load(
+                doenetMLOf(
+                    `<conditionalContent><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><math name="x">2</math></else></conditionalContent>`,
+                    `<select name="x"><option><text>a</text></option></select>`,
+                    `<p name="p">$cc.x</p>`,
+                ),
+            );
+            expect(diagnostics).toEqual(["doenet-e0094"]);
+        }
         // the same in a list made from it as in a list holding it: not
         // `e0094`, only the list's own `e0076` (a `<mathList>` beside a
         // `<textList>`, whichever is picked)
