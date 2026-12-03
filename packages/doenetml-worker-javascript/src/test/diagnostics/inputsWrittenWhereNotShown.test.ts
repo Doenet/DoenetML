@@ -1257,6 +1257,34 @@ describe("inputs written where they are not shown @group4", async () => {
         expect(await textOf("p")).eq("＿");
     });
 
+    it("an input written in an extend is its own error, not also children written in an extend (DIAG-4)", async () => {
+        const { diagnostics } = await load(`
+    <math name="m0">1</math>
+    <mathInput name="mi0"/>
+    <p><math name="a" extend="$m0"><mathInput/></math></p>
+    <p><mathInput name="b" extend="$mi0"><mathInput/></mathInput></p>
+    `);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls([
+            "doenet-e0100",
+            "doenet-e0100",
+        ]);
+        expect(diagnostics.warnings).eqls([]);
+    });
+
+    it("children in an extend beside an input there suggest a form without the input", async () => {
+        const { diagnostics } = await load(`
+    <math name="m0">1</math>
+    <p><math name="a" extend="$m0"><mathInput/> + 1</math></p>
+    `);
+        expect(diagnostics.errors.map(({ code }) => code)).eqls([
+            "doenet-e0100",
+            "doenet-e0057",
+        ]);
+        expect(diagnostics.errors[1].message).contain(
+            "write `<math>$m0 + 1</math>`",
+        );
+    });
+
     it("a reference to, or a repeat over, a tag made an error this way runs", async () => {
         const { textOf, diagnostics } = await load(`
     <tally name="t1"><mathInput/> 3</tally>

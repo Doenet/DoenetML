@@ -11223,7 +11223,24 @@ export function addChildrenFromComposite({
         !writtenChildren.has(child) &&
         child.position === undefined &&
         (child.children ?? []).length === 0;
-    if ([...ignored].some((child) => !addedEmpty(child))) {
+    // An input written there is its own error already (`doenet-e0100`, at
+    // load), also in what the sugar made of it (a `<mathInput>`'s
+    // `<math>`): one cause, one diagnostic (DIAG-4).
+    const inputError = (child) =>
+        typeof child === "object" &&
+        (child.componentType === "_error"
+            ? child.state?.code === "doenet-e0100"
+            : !writtenChildren.has(child) &&
+              (child.children ?? []).length > 0 &&
+              child.children.every(
+                  (grandchild) =>
+                      (typeof grandchild === "string" &&
+                          grandchild.trim() === "") ||
+                      inputError(grandchild),
+              ));
+    if (
+        [...ignored].some((child) => !addedEmpty(child) && !inputError(child))
+    ) {
         const args = { componentType: repl.componentType };
         diagnostics?.push(
             link

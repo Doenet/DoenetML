@@ -427,10 +427,21 @@ export function checkExtendErrorsAtLoad({
         if (writtenType === undefined) {
             return undefined;
         }
+        // An input written in it is its own error already (`doenet-e0100`,
+        // `inputsWrittenWhereNotShownAtLoad`): one cause, one diagnostic
+        // (DIAG-4), and a form suggested without it, where it would be the
+        // same error.
+        const inputErrors = allChildren.filter(
+            (child): child is SerializedComponent =>
+                typeof child !== "string" &&
+                child.componentType === "_error" &&
+                (child.state as any)?.code === "doenet-e0100",
+        );
         const children = allChildren.filter(
             (child) =>
                 typeof child === "string" ||
-                child.componentType !== "_dynamicChildren",
+                (child.componentType !== "_dynamicChildren" &&
+                    !inputErrors.includes(child)),
         );
         const componentType =
             componentInfoObjects.componentTypeAsWritten(writtenType) ??
@@ -559,7 +570,10 @@ export function checkExtendErrorsAtLoad({
                 },
             };
         }
-        const writtenAsIs = writtenChildrenText(copy, leftOut);
+        const writtenAsIs = writtenChildrenText(copy, [
+            ...leftOut,
+            ...inputErrors,
+        ]);
         // Quoted in inline code, which a backtick would end.
         const written = writtenAsIs.includes("`") ? "…" : writtenAsIs;
         // A test of what its children are (`<isNumber>`, `<isBetween>`,
