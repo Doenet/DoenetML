@@ -794,6 +794,30 @@ describe("list messages and arguments @group3", async () => {
             );
         });
 
+        it("a name the branches declare as lists of different item types is the every-branch error, not a type mix", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f" variables="x y">x+y</function>
+    <conditionalContent name="cc">
+      <case condition="true"><mathList name="x">1 2</mathList></case>
+      <else><list name="x"><circle/><circle/></list></else>
+    </conditionalContent>
+    <p name="p1">$$f($cc.x)</p>
+    <p name="p2">$cc.x</p>
+    `);
+            expect(await textOf("p1")).eq("");
+            expect(await textOf("p2")).eq("");
+            // as the reference by itself, `doenet-e0094` naming the item
+            // types, not `doenet-w0203` for the case not shown
+            expect(diagnostics.warnings.map(({ code }) => code)).not.contain(
+                "doenet-w0203",
+            );
+            expect(
+                diagnostics.errors
+                    .filter(({ code }) => code === "doenet-e0094")
+                    .map(({ position }) => position?.start.line),
+            ).eqls([7, 8]);
+        });
+
         it("stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)", async () => {
             const doenetML = `
     <function name="f2" variables="x y">x+y</function>

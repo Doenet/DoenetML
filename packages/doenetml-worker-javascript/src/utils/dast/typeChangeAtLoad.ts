@@ -417,7 +417,7 @@ const INDEX = "[]";
  * rule (COMP-11's "a collection of T"), so that a `<numberList>` in one case
  * and a `<mathList>` in another are alike.
  */
-function valueTypeKey(type: string) {
+export function valueTypeKey(type: string) {
     return type === "integer" || type === "number" ? "math" : type;
 }
 

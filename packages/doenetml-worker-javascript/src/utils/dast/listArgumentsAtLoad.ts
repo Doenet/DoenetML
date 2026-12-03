@@ -56,6 +56,7 @@ import { codedDiagnostic } from "../diagnostics";
 import { kindOfComponentType } from "../componentKinds";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { literalText } from "./choiceErrorsAtLoad";
+import { valueTypeKey } from "./typeChangeAtLoad";
 
 /**
  * Give each argument of a function call in `serializedComponents` that is
@@ -139,7 +140,10 @@ export function spreadListArgumentsAtLoad({
      * of the one-shown-thing it follows declares as a list (`$cc.x`,
      * `$s.x`), so the shown one's items are the arguments, as `<evaluate
      * input="$cc.x">` reads them; `undefined` otherwise, as for a name
-     * declared twice in a branch, or as something else in any.
+     * declared twice in a branch, or as something else in any, or as lists
+     * whose items are of types that differ (a list of maths in one case and
+     * of circles in another), which is the every-branch error
+     * (`doenet-e0094`, `typeChangeAtLoad.ts`), as for the reference alone.
      */
     function namedListsInBranches(
         copy: SerializedComponent,
@@ -175,6 +179,16 @@ export function spreadListArgumentsAtLoad({
                 return undefined;
             }
             lists.push(named[0]);
+        }
+        const itemTypes = lists.map((list) => {
+            const itemType = collections.itemTypeOf(list);
+            return itemType === undefined ? undefined : valueTypeKey(itemType);
+        });
+        if (
+            itemTypes.every((itemType) => itemType !== undefined) &&
+            new Set(itemTypes).size > 1
+        ) {
+            return undefined;
         }
         return lists.length > 0 ? lists : undefined;
     }
