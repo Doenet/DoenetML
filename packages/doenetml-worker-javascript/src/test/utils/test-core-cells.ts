@@ -1446,8 +1446,14 @@ const STATE: Record<string, Record<string, Reader>> = {
             "lcm",
             "argMin",
             "argMax",
+            "extractMath",
         ].map((t) => [t, mathOperatorReaders]),
     ),
+    // Its top operator, a text (ADR 0102).
+    extractMathOperator: {
+        value: (_g, x) => x.cells.text(x.cell("value")!),
+        text: (_g, x) => x.cells.text(x.cell("value")!),
+    },
     ...Object.fromEntries(
         [
             "and",

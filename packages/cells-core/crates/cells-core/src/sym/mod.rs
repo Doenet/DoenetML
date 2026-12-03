@@ -8,6 +8,7 @@ pub(crate) mod brent;
 pub(crate) mod compare;
 pub(crate) mod display;
 pub(crate) mod engine;
+pub(crate) mod extract;
 pub(crate) mod extrema;
 pub(crate) mod interpolate;
 pub(crate) mod linear;
@@ -20,6 +21,7 @@ pub(crate) mod workarounds;
 
 pub use compare::CompareOpts;
 pub use display::Display;
+pub use extract::Extract;
 pub use engine::Engine;
 pub use parse_opts::ParseOpts;
 pub use subset::SubsetPart;

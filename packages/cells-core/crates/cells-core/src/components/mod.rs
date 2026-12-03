@@ -394,6 +394,10 @@ component_types! {
     ConsiderAsResponses => values::consider_as_responses::DEFINITION,
     /// `<coords>`: a math whose tuples are vectors.
     Coords => values::coords::DEFINITION,
+    /// `<extractMath>`: a part of a math (ADR 0102).
+    ExtractMath => operators::extract_math::DEFINITION,
+    /// `<extractMathOperator>`: a math's top operator, a text (ADR 0102).
+    ExtractMathOperator => operators::extract_math_operator::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

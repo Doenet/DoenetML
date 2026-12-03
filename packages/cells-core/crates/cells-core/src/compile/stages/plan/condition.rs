@@ -421,7 +421,8 @@ impl<'a> Planning<'a> {
             if d.attr(node, "unordered").is_some() {
                 return self.rd.attr_on(node, "unordered");
             }
-            if row.component_type != crate::components::ComponentType::Math {
+            // A type with the setting takes a sole child's (a `<math>`).
+            if row.component_type.prop_index("unordered").is_none() {
                 return false;
             }
             let mut sole = None;

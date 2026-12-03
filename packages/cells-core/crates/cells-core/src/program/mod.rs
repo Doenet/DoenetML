@@ -638,6 +638,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..]).to_value();
         }
+        // The blank (a NaN math cell) has nothing to take out.
+        SymKind::ExtractMath { what } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => {
+                    let part = crate::sym::extract::extract(engine.expr(h), what, v(1));
+                    engine.store(part).to_value()
+                }
+                None => engine.blank().to_value(),
+            };
+        }
         SymKind::Extrema { max, of } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
@@ -721,7 +731,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsMath
         | SymKind::Letters
         | SymKind::LetterNumber
-        | SymKind::LettersLowercase => {
+        | SymKind::LettersLowercase
+        | SymKind::MathOperator => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -979,6 +990,18 @@ fn run_text(
         SymKind::LetterNumber => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
             out[0] = texts::letters_number(text).unwrap_or(f64::NAN);
+        }
+        // A lookup: the compile interned every operator it may name (ADR
+        // 0102), so it makes no string.
+        SymKind::MathOperator => {
+            let name = match handle(v(0)) {
+                Some(h) => crate::sym::extract::operator(engine.expr(h)),
+                None => String::new(),
+            };
+            out[0] = texts
+                .as_deref_mut()
+                .and_then(|t| t.find(&name))
+                .unwrap_or(MISSING);
         }
         SymKind::LettersLowercase => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");

@@ -394,6 +394,20 @@ pub enum SymKind {
     /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
     PiecewiseCases,
+    // What `<extractMath>` and `<extractMathOperator>` take out of a math
+    // (ADR 0102, [`crate::sym::extract`]).
+    /// Inputs (math, number): the part of the math `what` names, the
+    /// operand's or the argument's of that number (NaN: none given), as the
+    /// current core's tree has it; the blank when there is none.
+    ExtractMath {
+        /// What it takes out.
+        what: crate::sym::Extract,
+    },
+    /// Input 0 a math: its top operator as the current core's tree names
+    /// it (`+`, `apply`), a string the compile interned
+    /// ([`crate::sym::extract::OPERATORS`]): a lookup that makes none, the
+    /// missing value for an operator not among them.
+    MathOperator,
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -769,7 +783,10 @@ impl SymKind {
     pub fn makes_text(self) -> bool {
         matches!(
             self,
-            SymKind::Join { .. } | SymKind::JoinWith { .. } | SymKind::Letters
+            SymKind::Join { .. }
+                | SymKind::JoinWith { .. }
+                | SymKind::Letters
+                | SymKind::MathOperator
         )
     }
 
@@ -796,6 +813,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
+                | SymKind::MathOperator
         )
     }
 
@@ -862,6 +880,7 @@ impl SymKind {
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
                 | SymKind::PiecewiseCases
+                | SymKind::ExtractMath { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -1020,6 +1039,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
+            OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
+            OpSpec::Sym(SymKind::MathOperator) => 1,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
@@ -1274,6 +1295,10 @@ mod arity {
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::PiecewiseCases),
+            OpSpec::Sym(SymKind::ExtractMath {
+                what: crate::sym::Extract::Operand,
+            }),
+            OpSpec::Sym(SymKind::MathOperator),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1400,12 +1425,14 @@ mod arity {
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
                     SymKind::LettersLowercase => 63,
+                    SymKind::ExtractMath { .. } => 64,
+                    SymKind::MathOperator => 65,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 92;
+    const N_TAGS: usize = 94;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

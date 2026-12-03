@@ -1,0 +1,106 @@
+//! `<extractMath>` (ADR 0102): a part of the math its children are, as the
+//! current core's `ExtractMath` reads the math's tree
+//! ([`crate::sym::extract`]).
+
+use super::over_math;
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::error::{Error, Result};
+use crate::program::{Post, SymKind};
+use crate::sym::Extract;
+
+component! {
+    /// `<extractMath type="operand" operandNumber="2">$e</extractMath>`:
+    /// the part of its children's math `type` names: an `operand` of the
+    /// top operation by its `operandNumber`, the `function` a call applies,
+    /// a call's `functionArgument`s or the one of `argumentNumber`, the
+    /// `numOperands`, or the `recursiveOperands`, a list of every operand
+    /// through nested operations; the blank when there is none. An
+    /// `operand` with no `operandNumber` warns, as the current core's.
+    tags: ["extractMath"],
+    flags: [copyable],
+    value: Math(expr),
+    props {
+        expr: by_planner { rendered, expr_of: expr },
+        value: by_planner { rendered, expr_of: expr },
+        operandNumber: by_planner,
+        argumentNumber: by_planner,
+        ..anchor
+    }
+    attributes {
+        r#type: Text,
+        operandNumber: Scalar,
+        argumentNumber: Scalar,
+    }
+    children: Value,
+    planner: Plan(plan),
+}
+
+/// Its `expr`: an `ExtractMath` of its children held as math and the
+/// number `type` reads; `value` evaluates it.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    let attrs = Attrs::of(ctx.record());
+    let what = Extract::of(attrs.r#type.as_deref());
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let operand_number = Wire::attr(attr::operandNumber, attrs.operandNumber.clone())
+        .unwrap_or_else(Wire::absent);
+    let argument_number = Wire::attr(attr::argumentNumber, attrs.argumentNumber.clone())
+        .unwrap_or_else(Wire::absent);
+    if what == Extract::Operand && attrs.operandNumber.is_none() {
+        ctx.warn(
+            "doenet-w0058",
+            "Must specify a operandNumber when extracting a math operand.",
+        );
+    }
+    let held = held_math(ctx, &mut wiring, &attrs.children)?;
+    let expr = match held {
+        Some(held) => {
+            let number = match what {
+                Extract::FunctionArgument => at.argumentNumber,
+                _ => at.operandNumber,
+            };
+            Wire::computed(
+                OpSpec::Sym(SymKind::ExtractMath { what }),
+                vec![held, number],
+            )
+        }
+        None => Wire::absent(),
+    };
+    let value = over_math::value(&mut wiring, at.expr, Wire::absent());
+    wiring.set_planned(Planned {
+        expr,
+        value,
+        operandNumber: operand_number,
+        argumentNumber: argument_number,
+    });
+    Ok(wiring)
+}
+
+/// Its children's value held as one math cell (a number too), or none
+/// when blank. An element among them is refused.
+pub(super) fn held_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    children: &ValueChildren,
+) -> Result<Option<Port>> {
+    if let Some(tag) = &children.element {
+        return Err(Error::Unsupported(format!(
+            "a <{tag}> inside a <{}>",
+            ctx.component_type().tag()
+        )));
+    }
+    if matches!(children.value, ChildValue::Blank) {
+        return Ok(None);
+    }
+    let source = ctx.value_of(children)?;
+    let Some(id) = ctx.operand_expr(&source) else {
+        return Ok(None);
+    };
+    let id = ctx.operator_expr(&[id], |texts| texts[0].clone());
+    Ok(Some(wiring.hidden(Source::sym_expr(id, Post::None))))
+}
+
+#[cfg(test)]
+#[path = "extract_math.spec.rs"]
+mod spec;

@@ -25,6 +25,8 @@ use super::define::*;
 use crate::limits::byte;
 use crate::program::{Post, Reduction, VecOp};
 
+pub(crate) mod extract_math;
+pub(crate) mod extract_math_operator;
 pub(crate) mod fold;
 pub(crate) mod is_between;
 pub(crate) mod logic;

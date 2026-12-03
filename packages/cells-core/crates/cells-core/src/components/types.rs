@@ -388,14 +388,14 @@ impl ComponentType {
             // Values of those types, as an operator or a format makes them.
             Evaluate | Abs | Sign | Floor | Ceil | Round | SetSmallToZero | Sum | Product
             | Mean | Median | Min | Max | Mod | Gcd | Lcm | Count | Variance
-            | StandardDeviation | Matrix | Interval | SubsetOfReals => value(&[Math]),
+            | StandardDeviation | Matrix | Interval | SubsetOfReals | ExtractMath => value(&[Math]),
             // A point's coordinates, a math whose tuples are vectors.
             Coords => value(&[Math]),
             ClampNumber | WrapNumberPeriodic => value(&[Number]),
             // An index is an integer.
             ArgMin | ArgMax | IndexOf | SearchSorted => value(&[Integer]),
             IntComma => value(&[Integer]),
-            Pluralize => value(&[Text]),
+            Pluralize | ExtractMathOperator => value(&[Text]),
             And | Or | Xor | Iff | Implies | Not | IsInteger | IsNumber | IsBetween | When => {
                 value(&[Boolean])
             }
