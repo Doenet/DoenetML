@@ -4464,7 +4464,9 @@ yet" condition fail this way.
 **Decided:**
 1. **`＿` is one value, "no usable value",** whatever produced it: a math that doesn't parse
    (`<math>@</math>`, a reader typing `@`), an empty input or a response not yet given, a
-   reference naming nothing, and what is computed from any of them (`<number>` of a blank, `x + ＿`).
+   reference naming nothing, and a number, integer or text that is computed wholly from one
+   (`<number>` of a blank). A `<math>` or `<text>` holding a blank part is not `＿`: it holds it
+   (`x + ＿`, `x ＿ y`, VAL-5), is shown as written, and equals nothing.
 2. **It equals nothing** (VAL-5), so a broken award never credits a broken response, and a
    response holding it earns no credit unless `matchBlanks`.
 3. **Logic over it is two-valued** (D40's rule, reversing D70): a comparison with a blank operand
@@ -4489,6 +4491,14 @@ yet" condition fail this way.
    any `NaN`, a blank included (as its documented use with an empty `<mathInput>` does);
    `valueOnBlank` covers only blanks; with both written, a blank takes `valueOnBlank` and a `NaN`
    from a computation (`0/0`) `valueOnNaN`. `<isBlank>` stays for conditions.
+8. **Both act on the whole value** (decided December 2026): `<isBlank>` is true, and
+   `valueOnBlank` applies, only for a value that is wholly `＿`. A `<math>` or `<text>` holding a
+   blank part (`x + ＿` from a student typing `x +`, `<text>x $nothing y</text>`) is not blank: the
+   student gave something, and replacing it would discard what they gave (filling only the blank
+   part would quietly repair a half-typed entry). It is shown as written, equals nothing (VAL-5),
+   and earns credit only with `matchBlanks`. Through a `<number>` such a value is wholly `＿`
+   (`<number>x + ＿</number>`), so there both apply. A test for "holds a blank anywhere"
+   (`<hasBlank>`) waits until authors need it.
 
 **What it gives back:** D70's worry, a `false` from a comparison with something naming nothing
 matching a response, returns only for a reference whose value is blank at run time: D75 makes one
