@@ -1,0 +1,168 @@
+//! A `<piecewiseFunction>`'s formula (ADR 0102): its pieces combined into
+//! cases, as the current core's `latex` of one combines them, held as one
+//! expression, `piecewise((f1, c1), (f2, c2), ..)`, which math may read and
+//! [`super::Display`] writes as a `cases` environment.
+
+use math_expressions as me;
+use me::expr::SeqKind;
+use me::{Expr, LatexOpts};
+
+use super::subset::Subset;
+use super::{Engine, Handle};
+use crate::program::PIECE_CELLS;
+
+/// The head of a piecewise expression.
+pub(crate) const HEAD: &str = "piecewise";
+
+/// One line of the cases: a formula, where it holds, or, for the last,
+/// everywhere else.
+struct Line {
+    formula: Expr,
+    subsets: Vec<Subset>,
+    otherwise: bool,
+}
+
+/// The cases of the pieces `pieces` ([`PIECE_CELLS`] each: expression,
+/// variable, domain), in the variable the math cell `var` holds. A piece
+/// whose domain has an endpoint that is no number is left out, as its
+/// evaluation leaves it out; each other takes what of its domain no
+/// earlier piece took (the current core's
+/// `find_effective_domains_piecewise_children`, the function's own domain
+/// ignored), and one that takes nothing is dropped. A piece on the whole
+/// line is the last line, `otherwise`, taking over an earlier line of its
+/// formula; pieces of one formula share a line. The blank when no piece
+/// has a formula.
+pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
+    let var = handle(var);
+    let var_expr = var.map(|v| engine.expr(v).clone());
+    let mut unused = Subset::whole_line();
+    let mut lines: Vec<Line> = Vec::new();
+    for piece in pieces.chunks_exact(PIECE_CELLS) {
+        let (lo, hi) = (piece[2], piece[3]);
+        let (lo_in, hi_in) = (piece[4] == 1.0, piece[5] == 1.0);
+        if lo.is_nan() || hi.is_nan() || hi < lo || (hi == lo && !(lo_in && hi_in)) {
+            continue;
+        }
+        let domain = Subset::interval(lo, hi, lo_in, hi_in);
+        let taken = domain.clone().and(unused.clone());
+        unused = unused.minus(domain);
+        if taken.intervals().is_empty() {
+            continue;
+        }
+        let Some(formula) = formula(engine, piece[0], piece[1], var) else {
+            continue;
+        };
+        let at = lines.iter().rposition(|l| l.formula == formula);
+        if lo == f64::NEG_INFINITY && hi == f64::INFINITY {
+            if lines.is_empty() {
+                return engine.store(formula);
+            }
+            if let Some(i) = at {
+                lines.remove(i);
+            }
+            lines.push(Line {
+                formula,
+                subsets: Vec::new(),
+                otherwise: true,
+            });
+            break;
+        }
+        match at {
+            Some(i) => lines[i].subsets.push(taken),
+            None => lines.push(Line {
+                formula,
+                subsets: vec![taken],
+                otherwise: false,
+            }),
+        }
+    }
+    if lines.is_empty() {
+        return engine.blank();
+    }
+    let var_expr = var_expr.unwrap_or_else(|| Expr::sym("x"));
+    let rows = lines
+        .into_iter()
+        .map(|line| {
+            let condition = if line.otherwise {
+                Expr::Bool(true)
+            } else {
+                line.subsets
+                    .into_iter()
+                    .reduce(Subset::union)
+                    .expect("a line has a subset")
+                    .expr(&var_expr, true)
+            };
+            Expr::Seq(SeqKind::Tuple, vec![line.formula, condition])
+        })
+        .collect();
+    engine.store(Expr::OtherOp(me::Sym::new(HEAD), rows))
+}
+
+/// The formula a piece's expression cell `expr` holds, its variable (the
+/// math cell `piece_var`) replaced by `var`; none for no expression or an
+/// interpolated function's pieces.
+fn formula(engine: &mut Engine, expr: f64, piece_var: f64, var: Option<Handle>) -> Option<Expr> {
+    let h = handle(expr)?;
+    if matches!(engine.expr(h), Expr::Seq(SeqKind::List, _)) {
+        return None;
+    }
+    let name = handle(piece_var).and_then(|v| engine.symbol(v));
+    let h = match (name, var) {
+        (Some(name), Some(var)) => engine.substitute(h, &name, var),
+        _ => h,
+    };
+    Some(engine.expr(h).clone())
+}
+
+fn handle(v: f64) -> Option<Handle> {
+    (!v.is_nan()).then_some(Handle::from_value(v))
+}
+
+/// The rows of `e` when it is a piecewise expression.
+pub(crate) fn rows(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::OtherOp(head, rows) if head.name() == HEAD => Some(rows),
+        _ => None,
+    }
+}
+
+/// A piecewise expression's rows as LaTeX, each formula and condition
+/// written by `latex`: a `cases` environment, a line per row, as the current
+/// core's `latex` of a `<piecewiseFunction>` (`\text{if } x > 0`, several
+/// pieces of a condition joined by `\text{ or }`, `\text{otherwise}`).
+pub(crate) fn cases_latex(rows: &[Expr], latex: &dyn Fn(&Expr) -> String) -> String {
+    let lines: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            let (formula, condition) = match row {
+                Expr::Seq(SeqKind::Tuple, xs) if xs.len() == 2 => (&xs[0], &xs[1]),
+                _ => return latex(row),
+            };
+            let condition = match condition {
+                Expr::Bool(true) => "\\text{otherwise}".to_string(),
+                Expr::Or(xs) => format!(
+                    "\\text{{if }} {}",
+                    xs.iter()
+                        .map(latex)
+                        .collect::<Vec<_>>()
+                        .join(" \\text{ or }")
+                ),
+                c => format!("\\text{{if }} {}", latex(c)),
+            };
+            format!("{} & {}", latex(formula), condition)
+        })
+        .collect();
+    format!(
+        "\\begin{{cases}}\n    {}\n\\end{{cases}}",
+        lines.join("\\\\\n    ")
+    )
+}
+
+/// `e` as LaTeX with the options `opts`, a piecewise expression as its
+/// cases.
+pub(crate) fn to_latex(e: &Expr, opts: &LatexOpts) -> String {
+    match rows(e) {
+        Some(rows) => cases_latex(rows, &|x| me::to_latex(x, opts)),
+        None => me::to_latex(e, opts),
+    }
+}

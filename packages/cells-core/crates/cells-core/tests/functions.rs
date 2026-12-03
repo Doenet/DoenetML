@@ -59,14 +59,16 @@ fn what_is_no_function_of_one_variable_has_no_value() {
 }
 
 #[test]
-fn math_cannot_read_a_piecewise_function() {
-    // Like the current core's, it has no formula: refused, not read as
-    // blank.
-    let (code, message) = load_error(
+fn math_reads_a_piecewise_functions_cases() {
+    // ADR 0102 (amending ADR 0049): its formula is its pieces as cases,
+    // which math reads.
+    let doc = load(
         r#"<graph><piecewiseFunction name="f"><function>x</function></piecewiseFunction></graph>
            <math name="m">$f + 1</math>"#,
-    );
-    assert_eq!(code, "cells-no-default-prop", "{message}");
+    )
+    .unwrap();
+    let m = doc.cell("m", "expr").unwrap();
+    assert_eq!(doc.math_text(m), "x + 1");
 }
 
 /// A spline's segment is the cubic Bezier from each point to the next

@@ -634,6 +634,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => 1.0,
             }
         }
+        SymKind::PiecewiseCases => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..]).to_value();
+        }
         SymKind::Extrema { max, of } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);

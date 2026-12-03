@@ -1179,6 +1179,12 @@ impl ComponentType {
         }
     }
 
+    /// Whether the type is math notation ([`Encloses::Notation`]): what is
+    /// drawn only in a graph is rendered inside it, as its value.
+    pub fn is_notation(self) -> bool {
+        matches!(self.encloses(), Some(Encloses::Notation))
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))

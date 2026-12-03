@@ -1229,6 +1229,21 @@ describe("step 3 components", () => {
         expect(props("math").latex).toBe("\\left( 1, 2, 3 \\right)");
     });
 
+    it("writes a function in math notation as its formula, a piecewise function as its cases (ADR 0102)", async () => {
+        const { all } = await open(`<function name="f">x^2+1</function>
+<piecewiseFunction name="g">
+  <function domain="(0,Infinity)">1</function>
+  <function>0</function>
+</piecewiseFunction>
+<me>f(x)=$f</me><me>g(x)=$g</me>`);
+        // An `<me>` is drawn as an `<md>`.
+        const me = all("md").map((e) => (e.data as any).props.latex);
+        expect(me[0]).toBe("f(x)= x^{2} + 1");
+        expect(me[1]).toBe(
+            "g(x)= \\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
+        );
+    });
+
     it("draws text markup, characters and plain blocks by their tags", async () => {
         const { root, all, props } =
             await open(`<p><em>a</em><alert>b</alert><term>c</term><q>d</q><sq>e</sq><c>f</c><attr>g</attr><span>h</span><tag>i</tag><tagc>j</tagc><tage>k</tage></p>

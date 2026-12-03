@@ -108,7 +108,7 @@ impl Subset {
         Subset::Pieces(out)
     }
 
-    fn union(self, other: Subset) -> Subset {
+    pub(crate) fn union(self, other: Subset) -> Subset {
         match (self, other) {
             (Subset::Pieces(mut a), Subset::Pieces(b)) => {
                 a.extend(b);

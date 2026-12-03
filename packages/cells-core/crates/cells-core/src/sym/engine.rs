@@ -1176,7 +1176,7 @@ impl Engine {
 
     /// `h` as LaTeX.
     pub fn latex(&self, h: Handle) -> String {
-        me::to_latex(&self.exprs[h.index()], &LatexOpts::default())
+        super::piecewise::to_latex(&self.exprs[h.index()], &LatexOpts::default())
     }
 
     /// `h` as LaTeX, rounded and written as `display` asks.

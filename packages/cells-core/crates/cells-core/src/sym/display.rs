@@ -66,7 +66,7 @@ impl Display {
 
     /// `e` as LaTeX, rounded for display.
     pub fn latex(&self, e: &Expr) -> String {
-        me::to_latex(&self.round(e), &self.latex_opts())
+        super::piecewise::to_latex(&self.round(e), &self.latex_opts())
     }
 
     /// The number `v` as LaTeX, rounded for display: what a math holding

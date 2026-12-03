@@ -23,7 +23,8 @@ component! {
     roles: [Function],
     default_prop: expr,
     props {
-        expr: children { expr_of: expr },
+        // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
+        expr: children { expr_of: expr, rendered },
         // The math cell holding its variable's symbol: `x` unless
         // `variables` names another.
         variable: by_planner,
@@ -207,6 +208,17 @@ pub(crate) fn written_variables(
     } else {
         ("variables", attrs.variables.clone())
     };
+    variables_of(ctx, name, pieces)
+}
+
+/// The variables the attribute `name`'s entries `pieces` write, as a
+/// function's `variables` writes them ([`written_variables`]): a
+/// `<piecewiseFunction>`'s too (ADR 0102).
+pub(crate) fn variables_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    pieces: Vec<ListPiece>,
+) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
         match entry {

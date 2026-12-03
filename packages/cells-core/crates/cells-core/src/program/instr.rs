@@ -375,6 +375,18 @@ pub enum SymKind {
     /// free symbol). A `<line>` whose equation is a math value, a math
     /// input's.
     LineCoeffs,
+    // A piecewise function's formula (ADR 0102).
+    /// The cases a `<piecewiseFunction>` shows (ADR 0102): input 0 its
+    /// variable (a math cell), then [`PIECE_CELLS`] per piece as
+    /// [`SymKind::EvalFunction`] reads them. Each piece with a numeric
+    /// domain takes what of it no earlier piece took, its formula in the
+    /// function's variable; pieces of one formula share a line, and a
+    /// piece on the whole line is the last, `otherwise` (as the current
+    /// core's `latex` of one combines them). The value is the formula
+    /// alone when the first piece is on the whole line, else
+    /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
+    /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
+    PiecewiseCases,
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -841,6 +853,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::PiecewiseCases
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -986,6 +999,7 @@ impl OpSpec {
                 | SymKind::ListItem,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. }) => usize::MAX,
+            OpSpec::Sym(SymKind::PiecewiseCases) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
@@ -1030,6 +1044,8 @@ impl OpSpec {
             }
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
+            // The variable and any number of pieces.
+            OpSpec::Sym(SymKind::PiecewiseCases) => n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS),
             _ => self.arity() == n,
         }
     }
@@ -1247,6 +1263,7 @@ mod arity {
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
+            OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1370,12 +1387,14 @@ mod arity {
                     SymKind::TextAsMath => 57,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,
+                    // 60 and 61 would be vector tags 88 and 89.
+                    SymKind::PiecewiseCases => 62,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 90;
+    const N_TAGS: usize = 91;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
@@ -1397,6 +1416,7 @@ mod arity {
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleBezier { .. }) => 1 + 2 * BEZIER_POINT_CELLS,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };

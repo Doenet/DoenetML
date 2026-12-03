@@ -699,6 +699,14 @@ function valueLatex(r: Reads, c: number): string {
     if (type === "intComma") {
         return groupDigits(r.numText(c, "value", null));
     }
+    // A function shows its formula, a piecewise function its cases (ADR
+    // 0102), rounded and written by its number-display settings.
+    if (type === "function" || type === "piecewiseFunction") {
+        const expr = r.table.cell(c, "expr");
+        if (expr === undefined || Number.isNaN(r.cell(expr))) return BLANK;
+        const display = displaySettings(r.table, c, (cell) => r.cell(cell));
+        return r.table.core.display_latex(expr, display);
+    }
     if (type === "pluralize") return `\\text{${r.text(c, "value")}}`;
     if (type === "text" || type === "textInput") {
         return `\\text{${r.text(c, "value")}}`;

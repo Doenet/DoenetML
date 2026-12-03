@@ -161,7 +161,7 @@ impl ComponentTable {
             if ty.renders() == Renders::InGraphAlone {
                 continue;
             }
-            let in_graph = in_graph || ty.graph_bounds().is_some();
+            let in_graph = in_graph || ty.graph_bounds().is_some() || ty.is_notation();
             let sticky = sticky || ty.is_sticky_group();
             let start = self.child_start[c.index()] as usize;
             for e in &self.child_list[start..start + self.child_count[c.index()] as usize] {
