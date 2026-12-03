@@ -114,6 +114,8 @@
         <list>(1,2) (3,4)</list>
         <integer>3.7</integer> <intComma>25236501.35</intComma>
         <coords>(1,2)</coords>
+        <extractMath type="operand" operandNumber="2">a+b/c</extractMath>
+        <extractMathOperator>x+y</extractMathOperator>
         <pluralize>dog</pluralize>
     </p>
     <p>
@@ -297,6 +299,8 @@
     <text anchor="$P1">origin</text>
     <integer>2</integer> <intComma>2000</intComma> <pluralize>dog</pluralize>
     <coords>(4,5)</coords>
+    <extractMath type="numOperands">a+b</extractMath>
+    <extractMathOperator>x+y</extractMathOperator>
     <list>1 2</list> <list>(1,2) (3,4)</list>
     <list><circle center="(6,1)" radius="1" /><circle center="(2,1)" radius="1" /></list>
     <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>

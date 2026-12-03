@@ -260,6 +260,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     implies: { component: Boolean },
     image: { component: Image },
     intComma: showAttrOnly("text"),
+    // The operator of a math, as text (ADR 0104).
+    extractMathOperator: showAttrOnly("text"),
     introduction: passThroughWithRenamedTag("div"),
     integer: showAttrOnly("text"),
     interval: { component: M },
@@ -424,6 +426,9 @@ const VALUES_AT_AN_ANCHOR = [
 const VALUES_NOT_IN_A_GRAPH = [
     "and",
     "boolean",
+    // A part of a math and its operator (ADR 0104), which have no anchor.
+    "extractMath",
+    "extractMathOperator",
     "iff",
     "implies",
     "isBetween",
