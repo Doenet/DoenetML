@@ -385,7 +385,8 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   **Why missing propagates:** a blank is almost never what the author intended, or, when it is,
   it is a temporary state until a reader enters something. So a result computed from a blank
   shows that a blank was involved, rather than hiding it behind a value. That is why the rule
-  holds whatever the other operands are: `0 × ＿` and `＿ or true` are `＿`, not `0` and `true`.
+  holds whatever the other operands are: `0 × ＿` is `＿`, not `0`. Logic is the exception
+  (D88): a boolean is true or false, never blank.
 
   **The type of the result decides, so a function is not a separate case.** A blank takes part
   in a math, which can hold it, and makes missing a number, which can't:
@@ -395,15 +396,12 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
     whether by `<evaluate>`, `$$f($nothing)` or an input not yet submitted;
   - the same holds for a list operator over a blank entry: a math `<sum>` gives `1 + ＿ + 3`, a
     number `<sum>` or `<mean>` gives `＿`;
-  - **a boolean can't hold a blank either,** so a boolean computed from a missing operand is
-    missing: `not ＿`, `＿ and true`, `＿ or false`, and a boolean function at a blank, all
-    `＿`, whatever the other operand. This replaces the earlier rule that a boolean operator takes
-    a missing operand as not true. A comparison with a missing operand is missing too:
-    `＿ = 1` and `not (＿ = 1)` are `＿` (D70, revising D40's `false`), since a `false` could
-    equal a response. A missing condition doesn't hold and gives no credit.
-    An author who wants a fallback writes `valueOnMissing` on the value tag (`<boolean
-    valueOnMissing="false">`, decided December 2026, D70, #2782); a condition reading a missing
-    value as `false` gives an info suggesting it.
+  - **a boolean is true or false, never blank** (D88, December 2026, reversing D70 back to D40's
+    rule): a comparison with a blank operand is `false`, since a blank equals nothing
+    (`＿ = 1` is `false`, `not (＿ = 1)` is `true`), and a blank operand of a boolean operator is
+    not true (`not ＿` is `true`, `＿ and true` is `false`, `＿ or true` is `true`). A blank
+    response still earns no credit (unless `matchBlanks`). `<isBlank>`/`isblank()` asks whether
+    something is blank (#2782).
 
   **Done by #2543** (closing #2460): a `<number>` is missing while its value is a `NaN` and a child
   is a missing input; numeric operators, `<median>`, `<clampNumber>` and `<wrapNumberPeriodic>`

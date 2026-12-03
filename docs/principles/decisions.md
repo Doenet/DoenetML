@@ -3789,7 +3789,7 @@ Implementation: **done by #2672** (closing #2659 and #478). Leftovers done by #2
 content through a composite, a number from a text in content, an angle writing back. Its own in
 #2707.
 
-## D70. A comparison with a missing operand is missing (decided, November 2026; revises D40)
+## D70. A comparison with a missing operand is missing (decided, November 2026; revises D40; reversed by D88)
 
 **Why.** D40 kept `<boolean>$nothing = 1</boolean>` `false`, "since a blank never equals
 anything". But `false` is a value that can equal something: a `<booleanInput>` answer whose award
@@ -3807,21 +3807,9 @@ award) reads `false`, so `hide="$nothing != 1"` no longer hides. An input left b
 not missing: `$mi != x` is true while `mi` is empty. `<isNumber>`, `<isBetween>`, `<matchesPattern>`
 and the like are missing with a missing operand. `credit="$nothing"` gives no credit.
 
-**`valueOnMissing`** (decided December 2026, after an author was bitten by `hide="not $selected"`
-with `selected` comparing an answer's response before the first submission: `not ＿` is `＿`,
-read as `false`, so nothing hid). The value tags (`<math>`, `<number>`, `<integer>`, `<text>`,
-`<boolean>`) take `valueOnMissing`, beside `<number>`'s `valueOnNaN`: when the tag's value would
-be missing (VAL-5, this decision), it is that value instead, read as the tag's type (as ACT-2a
-reads `newValue`), and an ordinary value from then on: shown, compared, read by conditions.
-`<boolean name="selected" valueOnMissing="false">$selectDoorNum = $d</boolean>` is `false` until
-the answer is submitted. Missing and `NaN` stay distinct (a blank input or `0/0` is `NaN`, a
-value; missing is the absence of one), so a `<number>` may have both. Writes are unchanged
-(INT-1): a bound input writes through to the tag's sources, or snaps back. Not on lists for now.
-**With an info:** a condition (`hide`, a case's `condition`, an award's `<when>`) reading a
-missing value as `false` gives an info at that attribute while it lasts (DIAG-2), naming the
-value that is missing and suggesting `valueOnMissing="false"` on the boolean it comes from.
-Authors seldom notice infos; it is there to point to when an author asks, and for whoever helps
-them. Issue: #2782.
+**Reversed by D88** (December 2026): blank and missing are one value, `＿`, and logic over it is
+two-valued again (D40's rule). `valueOnMissing` and the missing-condition info, decided here
+briefly, are replaced by `<isBlank>` (#2782).
 
 ## D71. A container's extend can present more; a value's or object's can't (decided, November 2026; REF-7)
 
@@ -4459,4 +4447,42 @@ attribute out is its default value, and its property reports it.
    on a container colors its own words; `styleNumber="1"` on text turns it style 1's color.
 
 Issues: #2695, #911, #2694.
+
+## D88. `＿` is one value, "no usable value", and logic over it is two-valued (decided, December 2026; reverses D70)
+
+**Why.** An author's activity passed an answer's response, blank before the first submission,
+into a `<number>` module attribute and compared it: `<boolean name="selected">$doorNum=$doorSelected</boolean>`
+with `hide="not $selected"`. By D40/#2460 the blank-caused `NaN` was missing, by D70 the
+comparison and its `not` were missing, and a missing condition reads as false, so every door
+showed its "selected" mark, with `Selected: ＿` and `Not selected: ＿` on the page. Keeping
+"blank" (a value) and "missing" (unknown) apart would fix this, but both look like `＿` and the
+distinction is too subtle for authors. Making every blank unknown would make every "not answered
+yet" condition fail this way.
+
+**Decided:**
+1. **`＿` is one value, "no usable value",** whatever produced it: a math that doesn't parse
+   (`<math>@</math>`, a reader typing `@`), an empty input or a response not yet given, a
+   reference naming nothing, and what is computed from any of them (`<number>` of a blank, `x + ＿`).
+2. **It equals nothing** (VAL-5), so a broken award never credits a broken response, and a
+   response holding it earns no credit unless `matchBlanks`.
+3. **Logic over it is two-valued** (D40's rule, reversing D70): a comparison with a blank operand
+   is `false`; a blank operand of a boolean operator is not true (`not ＿` is `true`, `＿ and true`
+   `false`, `＿ or true` `true`); a boolean is never blank, and a condition holding a blank doesn't
+   hold. A number or math computed from a blank still shows `＿` (#2460's display stays).
+4. **The cause is reported, not stored:** an author's own math that doesn't parse is a warning at
+   load (DIAG-2, #2581's known violation); a reference proved to name nothing is an error at load
+   (D75); a blank that a value decides (a case not shown, an index past the end) is an info; a
+   reader's entry an input can't read gets the input's own info (`i0066`). An input knowing whether
+   its text was empty or unreadable is the input's business, if authors ever need it.
+5. **`<isBlank>` and `isblank()`** (#2782) are true for any `＿`, false otherwise, and never blank.
+   `valueOnMissing` and the missing-condition info (briefly decided under D70) are dropped.
+6. **An answer's response before the first submission is blank in every form:** `$a`,
+   `$a.submittedResponse` and the fields of `$a.submittedResponses` (today the singular names
+   nothing while `$a` is blank).
+
+**What it gives back:** D70's worry, a `false` from a comparison with something naming nothing
+matching a response, returns only for a reference whose value is blank at run time: D75 makes one
+proved to name nothing an error at load, and a blank response never earns credit.
+
+Issues: #2782 (rewritten), #2581.
 
