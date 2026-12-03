@@ -18,7 +18,7 @@ describe("Error Tests", { tags: ["@group2"] }, function () {
   </text>
 </text>
 
-<graph>
+<graph name="graph1">
   <point name="point1" coords="(4,5)"
 </graph>
 
@@ -41,9 +41,14 @@ describe("Error Tests", { tags: ["@group2"] }, function () {
         );
         cy.get("#a1").should("contain.text", "line 5");
 
-        cy.get("#point1").should("contain.text", "was not closed");
-        cy.get("#point1").should("contain.text", "a `>` appears to be missing");
-        cy.get("#point1").should("contain.text", "lines 10–11");
+        // the point is drawn, and the error in it shown below the graph
+        cy.get("#graph1-errors").should("contain.text", "was not closed");
+        cy.get("#graph1-errors").should(
+            "contain.text",
+            "a `>` appears to be missing",
+        );
+        // at the tag that was not closed, no longer the whole point
+        cy.get("#graph1-errors").should("contain.text", "line 10.");
 
         cy.get("#point2").should("have.text", "(1,2)");
         cy.get("#text2").should("have.text", "afterwards");

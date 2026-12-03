@@ -29,6 +29,10 @@ import {
 // see src/utils/prefigure/README.md
 import { returnGraphPrefigureStateVariableDefinitions } from "../utils/prefigure/stateVariable";
 import { codedDiagnostic } from "../utils/diagnostics";
+import {
+    returnChildErrorsLeftOutDefinition,
+    returnErrorsLeftOutBelowDefinition,
+} from "../utils/childErrorsLeftOut";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { returnShortDescriptionStateVariableDefinition } from "../utils/shortDescription";
 
@@ -550,6 +554,15 @@ export default class Graph extends BlockComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // Its own children in error, which it renders below its board, and
+        // those the points and graphs in it left out, which it shows there
+        // too (DIAG-5). A graph inside a graph shows neither: the outermost
+        // graph does.
+        stateVariableDefinitions.childErrorsLeftOut =
+            returnChildErrorsLeftOutDefinition();
+        stateVariableDefinitions.errorsLeftOutBelow =
+            returnErrorsLeftOutBelowDefinition();
 
         Object.assign(
             stateVariableDefinitions,

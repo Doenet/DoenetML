@@ -40,6 +40,7 @@ import {
     unusedContentAttribute,
 } from "../utils/coordinateContent";
 import { levelFromSource } from "../utils/decidedByDoenetML";
+import { returnChildErrorsLeftOutDefinition } from "../utils/childErrorsLeftOut";
 
 export default class Point extends GraphicalComponent {
     constructor(args) {
@@ -556,6 +557,10 @@ export default class Point extends GraphicalComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // the errors it left out, shown below the graph it is drawn in
+        stateVariableDefinitions.childErrorsLeftOut =
+            returnChildErrorsLeftOutDefinition();
 
         // Whether it holds only references that name nothing, as its
         // children or its `coords` (`center="$nothing"`), which makes a shape

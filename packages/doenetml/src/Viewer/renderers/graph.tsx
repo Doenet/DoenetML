@@ -9,6 +9,7 @@ import GraphControlsRoot from "./graphControls/GraphControlsRoot";
 import GraphFrame, { GraphFrameSVs } from "./GraphFrame";
 import JSXGraphRenderer from "./JSXGraphRenderer";
 import { normalizeGraphControlsMode } from "./graphControls/model";
+import { ErrorMessage, ErrorMessageBox } from "./_error";
 
 export const BoardContext = createContext<JXGBoard | null>(null);
 
@@ -25,6 +26,8 @@ export interface GraphSVs extends GraphFrameSVs {
     descriptionChildInd: number;
     addControls: string;
     graphicalDescendantsForControls: any[];
+    /** The errors the points and graphs in it left out, shown below it. */
+    errorsLeftOutBelow?: ErrorMessage[];
     controlsPosition?: string;
     renderInlineForListItem?: boolean;
     effectiveRenderer?: string;
@@ -259,13 +262,22 @@ export default React.memo(function Graph(props: UseDoenetRendererProps) {
         </GraphFrame>
     );
 
-    if (errorChildren.length === 0) {
+    // and the errors its points and the graphs in it left out
+    const errorsLeftOut: ErrorMessage[] = SVs.errorsLeftOutBelow ?? [];
+    if (errorChildren.length === 0 && errorsLeftOut.length === 0) {
         return graph;
     }
     return (
         <>
             {graph}
             {errorChildren}
+            {errorsLeftOut.length > 0 ? (
+                <div id={`${id}-errors`}>
+                    {errorsLeftOut.map((error, i) => (
+                        <ErrorMessageBox error={error} key={i} />
+                    ))}
+                </div>
+            ) : null}
         </>
     );
 });

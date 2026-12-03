@@ -117,6 +117,33 @@ describe("A child in error in a graph or a point @group4", () => {
         expect(xsOf(await stateOf("Q"))).eqls([1.2, 2]);
         // the constraint in error is left out, the other applies
         expect(xsOf(await stateOf("R"))).eqls([1, 2]);
+        // and the graph shows the errors its points left out, below it
+        expect(
+            (await stateOf("g")).stateValues.errorsLeftOutBelow.map(
+                (e: any) => e.message,
+            ),
+        ).eqls(errors.map((e) => e.message));
+    });
+
+    it("shows below the outermost graph what a point or a graph in it left out", async () => {
+        const doenetML = `<graph name="g">
+  <graph name="h"><foo/><point name="P">(1,2)<bar/></point></graph>
+  <point name="Q" coords="(4,5)"
+</graph>`;
+        const { stateOf, errors } = await load(doenetML);
+        expect(errors.map((e) => e.code)).eqls([
+            "doenet-e0002",
+            "doenet-e0002",
+            "doenet-e0015",
+        ]);
+        // the point whose tag was not closed is drawn
+        expect(xsOf(await stateOf("Q"))).eqls([4, 5]);
+        expect(xsOf(await stateOf("P"))).eqls([1, 2]);
+        const shown = (await stateOf("g")).stateValues.errorsLeftOutBelow;
+        expect(shown.map((e: any) => e.code).sort()).eqls(
+            ["doenet-e0002", "doenet-e0002", "doenet-e0015"].sort(),
+        );
+        expect(shown.every((e: any) => e.rangeMessage)).eq(true);
     });
 });
 
