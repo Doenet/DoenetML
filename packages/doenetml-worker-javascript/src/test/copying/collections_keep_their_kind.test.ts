@@ -1007,6 +1007,15 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
         ]);
     });
 
+    it("one whose count another attribute decides is left to run time", async () => {
+        // a function of one input has one interval of its domain
+        const d = await load(
+            `<function name="f" domain="(3,4) (5,6)">x</function><interval name="i" extend="$f.domain"/>`,
+        );
+        expect(d.errorCodes()).eqls([]);
+        expect(await d.typeOf("i")).eq("interval");
+    });
+
     it("its own property numItems counts its items", async () => {
         const d = await load(
             `${P}<p name="a">$P.xs.numItems</p><p name="b">$poly.vertices.numItems</p><math name="c">$P.xs.numItems + 1</math><integer name="d" extend="$P.xs.numItems"/><p name="e">$Q.xs.numItems</p>`,

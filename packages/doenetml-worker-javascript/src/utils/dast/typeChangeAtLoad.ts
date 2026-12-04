@@ -488,6 +488,20 @@ function widestValueType(types: string[]) {
 const HOLD_CHILDREN = new Set(["group", "sort", "shuffle", "list"]);
 
 /**
+ * The properties that hold the items of the attribute of the same name as
+ * written, one each, by the type of their component: a point's `xs` of
+ * `xs="1 2"`, a polygon's `vertices`. Others may hold another count (a
+ * function's `domain` holds one interval per input; a triangle's `vertices`
+ * three), so a scalar tag of them is left to run time.
+ */
+const ITEMS_AS_WRITTEN: Record<string, string[] | undefined> = {
+    point: ["xs"],
+    vector: ["xs"],
+    polyline: ["vertices"],
+    polygon: ["vertices"],
+};
+
+/**
  * The collections whose index picks one item that is the component written
  * there (or a reference to one), not a wrapper as an iteration or a pick is
  * (D77 item 2): a `<collect>`, `<sort>` or `<shuffle>`, built as a composite
@@ -1176,8 +1190,10 @@ export function checkTypeChangesAtLoad({
     /**
      * The list a property holding several values (`$P.xs`) is written as:
      * the attribute of its component of the same name, when it is a list
-     * the author writes (`xs="1 2"`); `undefined` otherwise (a property
-     * computed from others, or not written).
+     * the author writes (`xs="1 2"`) and the property holds just its items
+     * (`ITEMS_AS_WRITTEN`); `undefined` otherwise (a property computed from
+     * others, not written, or whose count another attribute decides, as a
+     * function's `domain` has one interval per input).
      */
     function writtenListOfProperty(
         copy: SerializedComponent,
@@ -1193,6 +1209,11 @@ export function checkTypeChangesAtLoad({
             return undefined;
         }
         const owner = referents.componentsByIdx.get(ref.nodeIdx);
+        if (
+            !ITEMS_AS_WRITTEN[owner?.componentType ?? ""]?.includes(part.name)
+        ) {
+            return undefined;
+        }
         const attribute: any = owner?.attributes?.[part.name];
         const list =
             attribute?.type === "component" ? attribute.component : undefined;
