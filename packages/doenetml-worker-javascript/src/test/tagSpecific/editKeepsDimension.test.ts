@@ -384,6 +384,9 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     <mathInput name="iVlTail">$vl[1].tail</mathInput>
     <point name="One">3</point>
     <mathInput name="iOne">$One</mathInput>
+    <mathInput list name="iVlList">$vl</mathInput>
+    <vectorList name="vlc"><vector>(1,2)</vector><vector>(3,4,5)</vector></vectorList>
+    <mathInput list name="iVlcList">$vlc</mathInput>
     `);
         for (const name of ["uP", "uV", "uHead", "uPoly", "uPl", "uVl"]) {
             await loaded.click(name);
@@ -449,6 +452,21 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect(await loaded.text("One")).eq("3");
         await loaded.type("iOne", "4");
         expect(await loaded.text("One")).eq("4");
+
+        // a list input bound to a vector list, of its own pieces or from
+        // `<vector>` children, takes each entry as it evaluates, so its
+        // dimension stays two, not one coordinate
+        await loaded.type("iVlList", "2(1,1),(3,4,5)");
+        expect((await loaded.sv("vl")).entryNumDimensions).eqls([2, 3]);
+        expect(await loaded.points("vl", "vectors")).eqls([
+            [2, 2, 0],
+            [3, 4, 5],
+        ]);
+        await loaded.type("iVlcList", "(1,1)+(2,2),(3,4,5)");
+        expect(await loaded.points("vlc", "vectors")).eqls([
+            [3, 3, 0],
+            [3, 4, 5],
+        ]);
     });
 
     it("a matrixInput bound to a vector keeps its size; bound to a math it changes", async () => {
@@ -747,6 +765,10 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         ],
         ["pointList", "pointCoords", "$Pmi $Q", ["info", "warning"]],
         ["vectorList", "vectors", "$V (3,4)", ["warning", "warning"]],
+        // an item of a list or a property is asked of the component it is
+        // of, as `target="$vl0[1]"` and `target="$P.coords"` are
+        ["vectorList", "vectors", "$vl0[1] (3,4)", ["warning", "warning"]],
+        ["pointList", "pointCoords", "$P.coords $Q", ["warning", "warning"]],
         // a `<list>` of points is a `<pointList>`
         ["list", "pointCoords", "$P $Q", ["warning", "warning"]],
     ] as const) {
@@ -757,6 +779,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     <vector name="V">(1,2)</vector>
     <mathInput name="mPmi">(1,2)</mathInput>
     <point name="Pmi" coords="$mPmi"/>
+    <vectorList name="vl0">(1,2) (9,9)</vectorList>
     <${tag} name="l">${list}</${tag}>
     <updateValue name="u12" target="$l" newValue="(1,2,3) (5,6)"/>
     <updateValue name="u2" target="$l" newValue="(5,6) (1,2,3)"/>

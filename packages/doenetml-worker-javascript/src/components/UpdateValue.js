@@ -1418,7 +1418,8 @@ function coordinatesValueOfWrite({ component, stateVariable, value }) {
  * it another one (DIAG-2). Each entry is written through its source (D85
  * item 3), so the refusal is the one a write to that source alone gives
  * (`dimensionRefusal`), and is asked of it as it is written: `$P` in
- * `<pointList>$P $Q</pointList>` is asked what `target="$P"` asks of `P`.
+ * `<pointList>$P $Q</pointList>` is asked what `target="$P"` asks of `P`,
+ * and `$vl[1]` what `target="$vl[1]"` asks of `vl`.
  * An entry written in the list (`(3,4)` of `$P (3,4)`) is the author's, and
  * an entry of a list among the children (`$pl0`) asks that list, as
  * `target="$pl0[1]"` does.
@@ -1428,16 +1429,19 @@ async function entryDimensionCanChange({ list, ind, ctx }) {
     if (!child) {
         return false;
     }
-    const source = ctx.components[child.componentIdx];
+    let source = ctx.components[child.componentIdx];
     if (!source) {
         return canChange(list, ctx);
     }
-    // the component a reference (`$P`) names, as it is written
+    // a point a list made of a math (`$P.coords`) is that math
+    while (ctx.components[source.adaptedFrom?.componentIdx]) {
+        source = ctx.components[source.adaptedFrom.componentIdx];
+    }
+    // the component a reference (`$P`, `$vl[1]`, `$P.coords`) names, as
+    // it is written, as `target` is resolved to it
     const named =
-        source.shadows?.propVariable === undefined &&
         ctx.components[source.replacementOf?.componentIdx]?.componentType ===
-            "_copy" &&
-        ctx.components[source.shadows?.componentIdx];
+            "_copy" && ctx.components[source.shadows?.componentIdx];
     return canChange(named || source, ctx);
 }
 
