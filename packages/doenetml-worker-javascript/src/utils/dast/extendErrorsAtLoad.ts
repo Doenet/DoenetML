@@ -182,7 +182,10 @@ export function checkExtendErrorsAtLoad({
             return undefined;
         }
         if ((ref.unresolvedPath?.length ?? 0) > 0) {
-            return iterationSource(ref, writtenTypeOf(copy));
+            return (
+                iterationSource(ref, writtenTypeOf(copy)) ??
+                pickedSource(ref, writtenTypeOf(copy), visiting)
+            );
         }
         const node =
             byIdx.get(ref.nodeIdx) ?? copiesByCreatedIdx.get(ref.nodeIdx);
@@ -226,6 +229,7 @@ export function checkExtendErrorsAtLoad({
         node: SerializedComponent,
         writtenType: string,
         visiting: Set<SerializedComponent>,
+        onePicked = false,
     ): SerializedComponent | undefined {
         const objects = (pieces: (SerializedComponent | string)[]) => {
             if (
@@ -282,7 +286,8 @@ export function checkExtendErrorsAtLoad({
             }
         } else if (
             node.componentType === "select" &&
-            node.attributes?.numToSelect !== undefined
+            node.attributes?.numToSelect !== undefined &&
+            !onePicked
         ) {
             return undefined;
         }
@@ -295,6 +300,54 @@ export function checkExtendErrorsAtLoad({
             first ??= held;
         }
         return first;
+    }
+
+    /**
+     * What a reference with an index and nothing after it names in a
+     * `<select>` that picks several (`$s[1]`), when the DoenetML gives it:
+     * one pick, so the one component of type `writtenType` every option
+     * holds (the first option's, as `heldOfType` reads an extend of a
+     * select picking one). `undefined` otherwise, which is decided when the
+     * extend is made. An index into a select picking one names nothing
+     * (`doenet-w0100`). An index into a `<list>` is not read: a list is the
+     * items of the composites it holds, and an input, the one other
+     * component an extend of which is checked here, is an error in a list
+     * (`doenet-e0100`).
+     */
+    function pickedSource(
+        ref: { nodeIdx: number; unresolvedPath: any[] | null },
+        writtenType: string | undefined,
+        visiting: Set<SerializedComponent>,
+    ): SerializedComponent | undefined {
+        const path = ref.unresolvedPath ?? [];
+        const node = byIdx.get(ref.nodeIdx);
+        if (
+            writtenType === undefined ||
+            !node ||
+            node.extending !== undefined ||
+            path.length !== 1 ||
+            path[0].name !== "" ||
+            (path[0].index ?? []).length !== 1
+        ) {
+            return undefined;
+        }
+        if (node.componentType === "select") {
+            const numToSelect: any = node.attributes?.numToSelect;
+            const written =
+                numToSelect?.type === "primitive"
+                    ? String(numToSelect.primitive.value)
+                    : Array.isArray(numToSelect?.children) &&
+                        numToSelect.children.every(
+                            (child: unknown) => typeof child === "string",
+                        )
+                      ? numToSelect.children.join("")
+                      : undefined;
+            if (numToSelect === undefined || written?.trim() === "1") {
+                return undefined;
+            }
+            return heldOfType(node, writtenType, visiting, true);
+        }
+        return undefined;
     }
 
     /**
