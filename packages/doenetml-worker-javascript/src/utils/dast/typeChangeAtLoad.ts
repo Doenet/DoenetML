@@ -1516,9 +1516,9 @@ export function checkTypeChangesAtLoad({
 
     /**
      * The type the value `placeholder` of a `<repeat>` is read as when its
-     * `for` doesn't give it (`referentType` is `undefined`), as `reading`
-     * says: the repeat's written `type`, which types every item (D44
-     * decision 4), or a math, assumed (`assumeTyped`) where `type="math"`
+     * `for` doesn't give it (`referentType` is `undefined`, so no `type` is
+     * written, which types every item, D44 decision 4, `repeatValueType`),
+     * as `reading` says: a math, assumed (`assumeTyped`) where `type="math"`
      * would type it. `undefined` when not so read, or for a `for` in error
      * (`doenet-e0081`), reported already.
      */
@@ -1556,13 +1556,9 @@ export function checkTypeChangesAtLoad({
                 ? "math"
                 : undefined;
         }
-        // as the sugar reads it (`typeWrittenOn` in `reorderedItemsAtLoad.ts`)
-        const written = literalText(attributeOf(repeat, "type"));
-        return reading.typedRepeats &&
-            written !== undefined &&
-            ["math", "text", "number", "boolean"].includes(written)
-            ? written
-            : undefined;
+        // A written `type` is the referent's type already
+        // (`repeatValueType` in `reorderedItemsAtLoad.ts`, one source).
+        return undefined;
     }
 
     /** What a bare reference `$y` holds: y's tag, or what y holds. */
