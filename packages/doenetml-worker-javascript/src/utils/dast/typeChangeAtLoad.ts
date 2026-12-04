@@ -2582,6 +2582,16 @@ export function checkTypeChangesAtLoad({
                     : type,
             );
         }
+        // Integer, number and math are one type, the widest present (D44
+        // decision 3): what may be a `<number>` or a `<math>` (a name a
+        // case declares as one and another as the other, #2781 decision 2)
+        // is read as a math.
+        if (
+            result.size > 1 &&
+            new Set([...result].map(valueTypeKey)).size === 1
+        ) {
+            return [widestValueType([...result])];
+        }
         return [...result];
     }
 
@@ -3612,10 +3622,14 @@ export function checkTypeChangesAtLoad({
                 knownDeclarations.length > 1 &&
                 allCollections &&
                 !readableAlike;
+            // Integer, number and math are one type (D44 decision 3), for a
+            // lone value as for a collection's items (#2781 decision 2)
             const differs = collectionsAlike
                 ? undefined
-                : (knownTypes.find((type) => type !== knownTypes[0]) ??
-                  (itemTypesDiffer ? knownTypes[0] : undefined));
+                : (knownTypes.find(
+                      (type) =>
+                          valueTypeKey(type) !== valueTypeKey(knownTypes[0]),
+                  ) ?? (itemTypesDiffer ? knownTypes[0] : undefined));
             const canBeAbsent =
                 (kind === "case" && !parts.some(({ isElse }) => isElse)) ||
                 parts.length === 0 ||
@@ -3673,7 +3687,7 @@ export function checkTypeChangesAtLoad({
                 ([declaration]) => "absent" in declaration,
             )?.[0] as { absent: Absent } | undefined;
             const tagsDiffer = knownTypes.some(
-                (type) => type !== knownTypes[0],
+                (type) => valueTypeKey(type) !== valueTypeKey(knownTypes[0]),
             );
             let ordinalOfCase = 0;
             const branchesOf = parts.map(({ isElse }) => {
@@ -3688,9 +3702,11 @@ export function checkTypeChangesAtLoad({
                 status: "ok",
                 absent: absentIn?.absent,
                 unknownBelow: maxReach === undefined,
+                // (of an integer, a number and a math, the widest present,
+                // D44 decision 3)
                 type:
                     knownTypes.length === declarations.length && !tagsDiffer
-                        ? knownTypes[0]
+                        ? widestValueType(knownTypes)
                         : undefined,
                 ...(collectionsAlike &&
                     knownDeclarations.length === declarations.length && {
@@ -4705,20 +4721,16 @@ export function checkTypeChangesAtLoad({
                 !declared.property &&
                 isScalarTag(copy)
             ) {
-                // A scalar tag of types that differ is the error a tag made
-                // from them has (`doenet-e0066`, COMP-11), naming the
-                // branches as the bare form's error does, with no
-                // suggestion of `<math>$cc.x</math>`, which is that error
-                // (DIAG-3). Through an iteration or a copy
-                // (`$outer[1].cc.r`), which `decide` does not read, also
-                // when a type can't become the tag. Otherwise a type that
-                // can't is that error (`doenet-e0065`, `decide`).
+                // A scalar tag of a name the branches type differently is
+                // the reference's error (`doenet-e0094`), as the bare form
+                // and a list tag are (D74 item 4, REF-1; #2781 decision 1):
+                // one cause, one message. Through an index into what they
+                // declare (`$cc.x[1]`), the tag is made from an item, or an
+                // entry, of each: of the item types of collections whose
+                // item types differ (#2745 item 5). Types the tag makes one
+                // (an `<integer>` and a `<number>` for a `<number>` tag,
+                // `typesAs`) are left to the cases below.
                 const writtenType = tagType(copy);
-                // Through an index into what they declare (`$cc.x[1]`), the
-                // tag is made from an item, or an entry, of each: of the
-                // item types of collections whose item types differ, and
-                // of what `decide` does not read otherwise (#2745 item 5,
-                // REF-1)
                 const types =
                     declared.itemTypes && declared.intoItems
                         ? [
@@ -4727,35 +4739,18 @@ export function checkTypeChangesAtLoad({
                           ]
                         : typesAs(new Set(declared.types), writtenType);
                 const issue = branchNameIssue(declared);
-                if (
-                    types.length > 1 &&
-                    issue &&
-                    (declared.reachedThrough ||
-                        declared.intoItems ||
-                        types.every(
-                            (type) =>
-                                writtenType === undefined ||
-                                becomes(type, writtenType).allowed,
-                        ))
-                ) {
+                // A component in error in a branch is reported at its
+                // cause, once (DIAG-4): it is not a type, so it is left to
+                // `decide`, as a reference to it is a blank (#2449)
+                if (types.includes("_error")) {
+                    return false;
+                }
+                if (types.length > 1 && issue) {
                     copy.doenetAttributes = {
                         ...copy.doenetAttributes,
-                        typeChangeAtLoad: {
-                            code: "doenet-e0066",
-                            args: {
-                                ...issue.args,
-                                isList: "false",
-                                inBranches: "true",
-                                types: types
-                                    .map((type) => `\`<${type}>\``)
-                                    .join(", "),
-                            },
-                        },
+                        typeChangeAtLoad: issue,
                     };
                     return true;
-                }
-                if (types.length > 1) {
-                    return false;
                 }
             }
             // A list tag (`<list extend="$cc.x"/>`, `<mathList

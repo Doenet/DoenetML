@@ -521,7 +521,7 @@ describe("iterations and choosers in branches", () => {
             ["m"],
             {
                 texts: { m: "(error)" },
-                diagnostics: ["error doenet-e0066"],
+                diagnostics: ["error doenet-e0094"],
             },
         );
     });
@@ -578,7 +578,7 @@ describe("the tag form agrees with the bare form", () => {
             ["m"],
             {
                 texts: { m: "(error)" },
-                diagnostics: ["error doenet-e0066"],
+                diagnostics: ["error doenet-e0094"],
             },
         );
     });
@@ -592,7 +592,7 @@ describe("the tag form agrees with the bare form", () => {
             ["t"],
             {
                 texts: { t: "(error)" },
-                diagnostics: ["error doenet-e0066"],
+                diagnostics: ["error doenet-e0094"],
             },
         );
     });
