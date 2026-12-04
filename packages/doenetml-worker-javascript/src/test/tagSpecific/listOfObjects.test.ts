@@ -317,7 +317,8 @@ describe("list of objects or content tests @group3", async () => {
     <p name="p"><list name="l" displayDigits="3"><atom symbol="H"/></list></p>
     <p name="p2"><list name="l2" asList="false"><atom symbol="H"/><atom symbol="C"/></list></p>
     `);
-        expect(await textOf("p")).eq("");
+        // made as if it weren't written (D76 decision 5)
+        expect(await textOf("p")).eq("H");
         expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
         expect(await textOf("p2")).eq("HC");
     });

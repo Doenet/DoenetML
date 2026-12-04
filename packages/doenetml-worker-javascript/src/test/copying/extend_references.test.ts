@@ -6991,10 +6991,13 @@ describe("Extend and references tests @group2", async () => {
             // `<number>` and there is no `<integer>` anywhere in the document
             // (#1919). That branch was unreachable from authored markup until
             // an element could be written in an index at all.
-            const { diagnostics } = await textOf(`
+            const { text, diagnostics } = await textOf(`
     <numberList name="myList">100 300 200 50</numberList>
     <p name="p1">$myList[<number bogusAttr="1">2</number>]</p>
             `);
+            // The number is made as if the attribute weren't written (D76
+            // decision 5), so the index reads it.
+            expect(text).eq("300");
             expect(diagnostics.errors.length).eq(1);
             expect(diagnostics.errors[0].message).contain(
                 'Invalid attribute "bogusAttr" for a component of type `<number>`',
@@ -7095,35 +7098,31 @@ describe("Extend and references tests @group2", async () => {
         }
 
         it("reports the attribute error instead of stopping the document", async () => {
-            // `tolerance` is not an attribute of `<indexOf>`, so the component
-            // becomes an `_error`. That error is correct and is reported; what
+            // `target` is written with no value, so the component becomes an
+            // `_error` (`doenet-e0072`). That error is correct and is reported; what
             // used to happen is that the reference then threw and the reader got
             // a blank page instead of the message.
             const { diagnostics } = await run(`
     <numberList name="myList">100 300 200 50</numberList>
-    <indexOf name="io" tolerance="1e-6" target="100">$myList</indexOf>
+    <indexOf name="io" target>$myList</indexOf>
     <p name="p1">$myList[$io]</p>
             `);
             expect(diagnostics.errors.length).eq(1);
-            expect(diagnostics.errors[0].message).contain(
-                'Invalid attribute "tolerance"',
-            );
+            expect(diagnostics.errors[0].code).eq("doenet-e0072");
             // And the reference says why it came up empty.
             expect(diagnostics.warnings.map((w: any) => w.code)).toContain(
                 "doenet-w0163",
             );
         });
 
-        it("does the same for a bad attribute on a plain <number> index", async () => {
+        it("does the same for an empty attribute on a plain <number> index", async () => {
             const { diagnostics } = await run(`
     <numberList name="myList">100 300 200 50</numberList>
-    <number name="q" bogusAttr="1">1</number>
+    <number name="q" displayDigits>1</number>
     <p name="p1">$myList[$q]</p>
             `);
             expect(diagnostics.errors.length).eq(1);
-            expect(diagnostics.errors[0].message).contain(
-                'Invalid attribute "bogusAttr"',
-            );
+            expect(diagnostics.errors[0].code).eq("doenet-e0072");
             expect(diagnostics.warnings.map((w: any) => w.code)).toContain(
                 "doenet-w0163",
             );
@@ -7141,7 +7140,7 @@ describe("Extend and references tests @group2", async () => {
             // different references deduplicated into one.
             const setup = `
     <numberList name="nums">1 2</numberList>
-    <indexOf name="bad" tolerance="1" target="1">$nums</indexOf>
+    <indexOf name="bad" target>$nums</indexOf>
     <group name="fs">
       <function variables="x">x^2</function>
       <function variables="x">x^3</function>
@@ -7216,7 +7215,7 @@ describe("Extend and references tests @group2", async () => {
             // one-reference case above is not enough of a test on its own.
             const doc = (paragraph: string) => `
     <numberList name="myList">100 300 200 50</numberList>
-    <indexOf name="io" tolerance="1e-6" target="100">$myList</indexOf>
+    <indexOf name="io" target>$myList</indexOf>
     <p name="p1">${paragraph}</p>
     <p name="p2">after</p>
             `;

@@ -184,8 +184,8 @@ describe("List Tag Tests", { tags: ["@group4"] }, function () {
         );
 
         // A `<sideBySide>` leading a list item is the one consumer of the signal
-        // that does more than suppress a top margin: it also switches its panels
-        // to the flex alignment a section's `<sideBySide>` has always used
+        // that does more than suppress a top margin: it also lays its panels
+        // out as top-aligned columns, and reports where the item's number goes
         // (`flex-start` here, because the leading panel's content is a block
         // `<choiceInput>` rather than a `<p>`). Same helper as the section-path
         // guard in `problem.cy.js`, so the two paths are pinned to one contract.
@@ -371,8 +371,8 @@ describe("List Tag Tests", { tags: ["@group4"] }, function () {
     // the text, `flex-start` for anything else. That panel has to be one that is
     // shown: a hidden panel keeps its column but puts no text in it, so a
     // `baseline` read off it lands the row's baseline on whatever the next panel
-    // happens to draw. This is only visible in a browser, since the alignment is
-    // pure CSS on the rendered flex row.
+    // happens to draw. This is only visible in a browser, since where the number
+    // lands is decided by CSS on the rendered item.
     it("takes a leading sideBySide's alignment from its first panel that is shown", () => {
         cy.window().then(async (win) => {
             win.postMessage(
@@ -409,9 +409,119 @@ describe("List Tag Tests", { tags: ["@group4"] }, function () {
         });
 
         // The control: shown, the same paragraph still reports its baseline.
+        // The panels stay top-aligned all the same: the paragraph is not pushed
+        // down to the bottom of the graph beside it.
         verifySideBySideColumnTopAlignment({
             sideBySideId: "sbsShownPanel",
             expectedAlignment: "baseline",
+        });
+        cy.get(`#${cesc("shownPanel")}`).should(($p) => {
+            const graphTop = $p[0]
+                .closest("li")
+                .querySelector(".jxgbox")
+                .getBoundingClientRect().top;
+            expect(
+                Math.abs($p[0].getBoundingClientRect().top - graphTop),
+            ).to.be.lessThan(2.5);
+        });
+    });
+
+    // Default-sized graphs (425px wide) in a `<sideBySide>` leading a list item
+    // have to shrink to their panels, as they do outside a list. When the
+    // panels were row flexboxes, a graph kept its natural width (a flex item's
+    // `min-width: auto`) and ran into the next panel and past the right margin.
+    it("shrinks default-sized graphs to fit sideBySide panels in a list item", () => {
+        cy.viewport(800, 900);
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <ol>
+      <li name="li1">
+        <sideBySide name="sbsGraphs">
+          <graph name="g1" />
+          <graph name="g2" />
+        </sideBySide>
+      </li>
+    </ol>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get(`#${cesc("g2")}`).should("be.visible");
+
+        verifySideBySideColumnTopAlignment({
+            sideBySideId: "sbsGraphs",
+            expectedAlignment: "flex-start",
+        });
+
+        cy.get(`#${cesc("sbsGraphs")}`).should(($sbs) => {
+            const sbsRight = $sbs[0].getBoundingClientRect().right;
+            const graphs = [...$sbs[0].querySelectorAll(".jxgbox")].map((g) =>
+                g.getBoundingClientRect(),
+            );
+            expect(graphs).to.have.length(2);
+            // A bordered graph is 4px wider than its panel wherever it is
+            // (its 2px border is added to a 100% width), in or out of a list;
+            // the overflow this guards against was over 100px.
+            const tolerancePx = 5;
+            expect(graphs[0].right).to.be.at.most(graphs[1].left + tolerancePx);
+            expect(graphs[1].right).to.be.at.most(sbsRight + tolerancePx);
+        });
+    });
+
+    // A panel's content is stretched to the panel's width, as outside a list, so
+    // a graph narrower than its panel is placed by its `horizontalAlign`
+    // (centered by default). When the panels were row flexboxes, such a graph
+    // sat at the panel's left edge whatever its `horizontalAlign`.
+    it("places a narrow graph by its horizontalAlign in a sideBySide panel in a list item", () => {
+        cy.viewport(800, 900);
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <ol>
+      <li>
+        <sideBySide name="sbsAligned">
+          <graph name="gCenter" width="100px" aspectRatio="1" />
+          <graph name="gRight" width="100px" aspectRatio="1" horizontalAlign="right" />
+        </sideBySide>
+      </li>
+    </ol>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get(`#${cesc("gRight")}`).should("be.visible");
+
+        cy.get(`#${cesc("sbsAligned")}`).should(($sbs) => {
+            const [centerPanel, rightPanel] = [...$sbs[0].children].map((el) =>
+                el.getBoundingClientRect(),
+            );
+            const center = $sbs[0]
+                .querySelector(`#${cesc("gCenter")}`)
+                .getBoundingClientRect();
+            const right = $sbs[0]
+                .querySelector(`#${cesc("gRight")}`)
+                .getBoundingClientRect();
+            // Both graphs are well inside their panels, so a graph left at the
+            // panel's left edge is far from either expected position.
+            expect(center.width).to.be.lessThan(centerPanel.width / 2);
+            expect(
+                Math.abs(
+                    (center.left + center.right) / 2 -
+                        (centerPanel.left + centerPanel.right) / 2,
+                ),
+                "default horizontalAlign centers the graph",
+            ).to.be.lessThan(3);
+            expect(
+                Math.abs(right.right - rightPanel.right),
+                "horizontalAlign right puts the graph at the panel's right edge",
+            ).to.be.lessThan(5);
         });
     });
 

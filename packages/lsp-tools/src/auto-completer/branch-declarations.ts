@@ -369,11 +369,9 @@ export function branchDeclarations(
         }
         result.push(...declared);
     }
-    // Compared by what each stands for (`comparedAs`); where that differs,
-    // or is not read here, by the tags written when every one is a
-    // one-shown-thing, as the run time keeps them (nested choosers,
-    // #2745). A branch container nested in a branch counts as its
-    // branches' declarations, which gives the same verdict as the run
+    // Compared by what each stands for (`comparedAs`), nested choosers
+    // too (#2745 item 3). A branch container nested in a branch counts as
+    // its branches' declarations, which gives the same verdict as the run
     // time's reading of it as one declaration.
     const compared = result.map(comparedAs);
     const asKnown = compared.every(({ as }) => as !== "unknown");
@@ -387,12 +385,6 @@ export function branchDeclarations(
         return plain > 0
             ? [result[plain], ...result.filter((_, ind) => ind !== plain)]
             : result;
-    }
-    if (
-        compared.every(({ own }) => own !== undefined) &&
-        alike(compared.map(({ own }) => own!))
-    ) {
-        return result;
     }
     return null;
 }
@@ -451,6 +443,31 @@ function showsOne(element: DastElement): boolean {
     return findAttributeKey(element, attribute) === undefined || count === "1";
 }
 
+/**
+ * The tag of what the chooser of numbers `element` picks, as the worker
+ * reads it from its `type` (`sequenceEntryComponentType`): a number, a math
+ * or, for `letters`, a text; `undefined` when `type` is not written plainly.
+ */
+function chooserEntryTag(element: DastElement): string | undefined {
+    if (element.name !== "selectFromSequence") {
+        return findAttributeKey(element, "type") === undefined
+            ? "number"
+            : undefined;
+    }
+    if (findAttributeKey(element, "type") === undefined) {
+        return "number";
+    }
+    const type = getElementAttributeValue(element, "type")
+        ?.toString()
+        .trim()
+        .toLowerCase();
+    return type === "letters"
+        ? "text"
+        : type === "math" || type === "number"
+          ? type
+          : undefined;
+}
+
 /** `element` compared by its tag, and its items' type for a collection. */
 function ownTag(element: DastElement): Compared {
     return { tag: element.name, itemType: collectionItemType(element) };
@@ -506,8 +523,9 @@ function holdsOne(group: DastElement): boolean {
  * a wrapper, or is a container: a wrapper of several or of one piece of
  * text, a case or option holding several, or one written with `copy` or
  * `extend`. `"unknown"` when what it stands for is not read here: a
- * reference (`$y`) as what it holds, or a chooser of numbers (its entry
- * type).
+ * reference (`$y`) as what it holds, or a chooser of numbers whose
+ * `type` is not written plainly. A chooser of numbers stands for its entry
+ * tag (`chooserEntryTag`).
  */
 function standsFor(element: DastElement): Compared[] | "unknown" | undefined {
     if (isWrittenAsCopy(element)) {
@@ -519,7 +537,9 @@ function standsFor(element: DastElement): Compared[] | "unknown" | undefined {
     } else if (!showsOne(element)) {
         return undefined;
     } else if (NUMBER_CHOOSERS[element.name] !== undefined) {
-        return "unknown";
+        // its entry tag (the worker's `entryTagOf`), when written plainly
+        const entry = chooserEntryTag(element);
+        return entry === undefined ? "unknown" : [{ tag: entry }];
     } else {
         const read = branchesOf(element, branchContainerKind(element)!);
         if (!read || read.length === 0) {
@@ -574,19 +594,16 @@ function standsFor(element: DastElement): Compared[] | "unknown" | undefined {
  * What the every-branch rule compares a declaring `element` as, mirroring
  * `standsFor` in `typeChangeAtLoad.ts`: what it stands for
  * (`standsFor`) when that is components of one tag and item type, else
- * its own tag; `"unknown"` when not read here. A one-shown-thing keeps
- * its own tag too (`own`), whether or not it is read through: names that
- * are one-shown-things of one tag in every branch are alike by that tag.
+ * its own tag; `"unknown"` when not read here. Nested choosers too: a
+ * one-pick `<select>` of texts is a text (#2745 item 3, COLL-1).
  */
 function comparedAs(element: DastElement): {
     as: Compared | "unknown";
-    own?: Compared;
 } {
     const own = ownTag(element);
-    const kept = showsOne(element) ? { own } : {};
     const shown = standsFor(element);
     if (shown === "unknown") {
-        return { as: "unknown", ...kept };
+        return { as: "unknown" };
     }
     if (
         shown === undefined ||
@@ -596,9 +613,9 @@ function comparedAs(element: DastElement): {
                 tag !== shown[0].tag || itemType !== shown[0].itemType,
         )
     ) {
-        return { as: own, ...kept };
+        return { as: own };
     }
-    return { as: shown[0], ...kept };
+    return { as: shown[0] };
 }
 
 /**
@@ -667,7 +684,15 @@ export function collectionItemType(element: DastElement): string | undefined {
         return undefined;
     }
     if (element.name === "repeat" || element.name === "repeatForSequence") {
-        return oneTagOf(element.children as DastNodes[]);
+        const tag = oneTagOf(element.children as DastNodes[]);
+        // an iteration of several components is an iteration, not one of
+        // them (COLL-1, #2745 item 3)
+        return tag !== undefined &&
+            (element.children as DastNodes[]).filter(
+                (child) => child.type === "element",
+            ).length > 1
+            ? "iteration"
+            : tag;
     }
     if (
         element.name === "select" &&

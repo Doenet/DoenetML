@@ -59,11 +59,13 @@
  * A `<list>` it holds or names is decided first, so that it is read as the
  * typed list it is made.
  *
- * Errors, each making the `<list>` an `_error` in its place:
- * - `doenet-e0076`: items of more than one type (COLL-4), or, with `type`
- *   written, an item of another type;
- * - `doenet-e0004`: an attribute that the list of the decided type doesn't
- *   take (D76), such as `displayDigits` on a text list.
+ * An error making the `<list>` an `_error` in its place: `doenet-e0076`,
+ * items of more than one type (COLL-4), or, with `type` written, an item of
+ * another type.
+ *
+ * An attribute that the list of the decided type doesn't take (D76), such
+ * as `displayDigits` on a text list, is `doenet-e0004` at the attribute, and
+ * the list is made as if it weren't written (D76 decision 5).
  *
  * A `type` naming no type of list is an error (`doenet-e0099`, D76), and
  * is ignored: the type is decided from the items. So are `integer`,
@@ -371,6 +373,43 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * An attribute `name` of `list` that the list of its decided type
+     * doesn't take (one of `taken`) is `doenet-e0004` at the attribute, and
+     * the list is made as if it weren't written (D76 decision 5).
+     */
+    function attributeNotTaken(
+        list: SerializedComponent,
+        name: string,
+        taken: string[],
+    ) {
+        // written as a component (`displayDigits="3"`) or as a primitive
+        const attribute: any = list.attributes[name];
+        const written = attribute.position
+            ? attribute
+            : (attribute.component ?? list);
+        const where = written.position ? written : list;
+        diagnostics.push(
+            codedDiagnostic({
+                type: "error",
+                code: "doenet-e0004",
+                args: {
+                    attribute: name,
+                    componentType: "list",
+                    ...suggestionArgs(
+                        nameDifferingOnlyInCase(name, [
+                            ...taken,
+                            ...ATTRIBUTES_OF_EVERY_TAG,
+                        ]),
+                    ),
+                },
+                position: where.position,
+                sourceDoc: where.sourceDoc,
+            }),
+        );
+        delete list.attributes[name];
+    }
+
+    /**
      * The items `child`, written in a list, gives: for a reference to a
      * property (`$P.xs`, `$poly.vertices`, `$s.items`), the type the
      * property is decided to have (`propertyTypesAtLoad.ts`), with the
@@ -491,11 +530,14 @@ export function decideListTypesAtLoad({
      * description's `standsFor`): a `<group>` of one component is that
      * component, and a `<conditionalContent>` or a chooser that picks one,
      * whose every case or option holds one component of one tag, is that
-     * tag; a wrapper of several is a container, its own tag. As there,
-     * one-shown-things of one tag in every branch (nested choosers, left
-     * to #2745), are alike whatever they show. Not
+     * tag; a wrapper of several is a container, its own tag. Nested
+     * choosers are read so too (#2745 item 3). A collection whose items the
+     * load can't read is compared with none (`doenet-w0224`). Not
      * when any is a copy, whose tag isn't compared there.
      */
+    /** The key of a collection whose items the load can't read. */
+    const UNREADABLE_KEY = "collection of (unreadable)";
+
     function declaredWithDifferentTags(
         named: SerializedComponent[],
         seen: Set<number>,
@@ -508,18 +550,34 @@ export function decideListTypesAtLoad({
             const types = new Set(
                 found.items.map((item) => reader.typeOf(item)),
             );
-            return !found.unknown && types.size === 1
-                ? `collection of ${[...types][0]}`
-                : `tag ${component.componentType}`;
+            // one whose items the load can't read is not compared by its
+            // tag in their place: the every-branch rule can't check it,
+            // a warning (`doenet-w0224`, #2745 item 1)
+            return found.unknown
+                ? UNREADABLE_KEY
+                : types.size === 1
+                  ? `collection of ${[...types][0]}`
+                  : `tag ${component.componentType}`;
+        };
+        // Different keys, unless every one is a collection and those read
+        // are alike
+        const differ = (keys: Set<string>) => {
+            if (
+                [...keys].every(
+                    (key) =>
+                        key === UNREADABLE_KEY ||
+                        key.startsWith("collection of "),
+                )
+            ) {
+                keys = new Set([...keys].filter((k) => k !== UNREADABLE_KEY));
+            }
+            return keys.size > 1;
         };
         if (named.some((component) => component.componentType === "_copy")) {
             return false;
         }
         const keys = new Set<string>();
-        const ownKeys = new Set<string>();
-        let eachShowsOne = true;
         for (const component of named) {
-            ownKeys.add(keyOf(component));
             const shown = description.standsFor(component) ?? [component];
             const shownKeys = new Set<string>();
             for (const x of shown) {
@@ -541,10 +599,9 @@ export function decideListTypesAtLoad({
                 description.standsFor(component) !== undefined &&
                 shownKeys.size === 1 &&
                 tags.size === 1;
-            eachShowsOne &&= description.showsOne(component);
             keys.add(readThrough ? [...shownKeys][0] : keyOf(component));
         }
-        return keys.size > 1 && (!eachShowsOne || ownKeys.size > 1);
+        return differ(keys);
     }
 
     /**
@@ -862,23 +919,7 @@ export function decideListTypesAtLoad({
             ) {
                 continue;
             }
-            makeError(
-                list,
-                new DiagnosticError({
-                    code: "doenet-e0004",
-                    args: {
-                        attribute: name,
-                        componentType: "list",
-                        ...suggestionArgs(
-                            nameDifferingOnlyInCase(name, [
-                                ...collectionAttributes,
-                                ...ATTRIBUTES_OF_EVERY_TAG,
-                            ]),
-                        ),
-                    },
-                }),
-            );
-            return;
+            attributeNotTaken(list, name, collectionAttributes);
         }
 
         // an empty list of the type written is of that type where it is an
@@ -1492,23 +1533,7 @@ export function decideListTypesAtLoad({
             ) {
                 continue;
             }
-            makeError(
-                list,
-                new DiagnosticError({
-                    code: "doenet-e0004",
-                    args: {
-                        attribute: name,
-                        componentType: "list",
-                        ...suggestionArgs(
-                            nameDifferingOnlyInCase(name, [
-                                ...Object.keys(classAttributes),
-                                ...ATTRIBUTES_OF_EVERY_TAG,
-                            ]),
-                        ),
-                    },
-                }),
-            );
-            return;
+            attributeNotTaken(list, name, Object.keys(classAttributes));
         }
 
         delete list.attributes.type;

@@ -93,6 +93,7 @@ import {
     type NameAfterCollection,
 } from "./namesAfterCollectionsAtLoad";
 import { collectionDescriber } from "./collectionsAtLoad";
+import { kindOfComponentType } from "../componentKinds";
 import {
     copyPicksOne,
     isOnePickChooserWritten,
@@ -125,6 +126,14 @@ export type BranchNameWarning = {
     code: string;
     args: Record<string, string | number>;
 };
+
+/**
+ * A warning at load at a reference to a name the branches declare as
+ * collections, where the item type of one can't be read, so the every-branch
+ * rule can't check it (`doenet-w0224`, the D74 amendment, #2745 item 1). The
+ * reference is left as it is: it shows the collection shown.
+ */
+export type ItemTypeUnreadableWarning = BranchNameWarning;
 
 /**
  * What a reference to a name the branches of a `<conditionalContent>` or a
@@ -237,11 +246,21 @@ type BranchDeclaration =
           absent?: Absent;
           unknownBelow?: boolean;
           /**
-           * When every branch's is a one-shown-thing and their tags are
-           * alike, that tag: to a branch container around this one, it is
-           * a one-shown-thing of that tag (nested choosers, `standsFor`)
+           * When every branch declares a collection, and the item type of
+           * one of them can't be read at load (the first such, with its tag
+           * and branch), while those read are alike: the rule can't check
+           * them to be alike, a warning at the reference (`doenet-w0224`,
+           * the D74 amendment, #2745 item 1)
            */
-          own?: { type?: string; itemType?: string };
+          itemTypeUnreadable?: {
+              tag?: string;
+              /** the collection, when known (`unreadableRemedy`) */
+              collection?: SerializedComponent;
+              branch: "case" | "else" | "option";
+              ordinal: number;
+              container: SerializedComponent;
+              name: string;
+          };
       }
     | {
           status: "missing";
@@ -285,6 +304,12 @@ type BranchDeclaration =
            * on the way (`branchNameOf`), whose types `decide` does not read
            */
           reachedThrough?: boolean;
+          /**
+           * Whether an index follows the last name (`$cc.x[1]`), so that what
+           * a tag is made from is in what the branches declare, which
+           * `decide` does not read (#2745 item 5)
+           */
+          intoItems?: boolean;
           /** as for `ok` */
           canBeAbsent: boolean;
       }
@@ -305,10 +330,19 @@ type VisibleDeclaration =
           type?: string;
           /** see `collectionItemType` */
           itemType?: string;
-          /** a wrapper's own tag, when `type` is what it stands for */
-          own?: { type?: string; itemType?: string };
           canBeAbsent: boolean;
           unknownBelow?: boolean;
+          /**
+           * Whether, in a branch container this stands for, the item type of
+           * a collection can't be read, `itemType` being that of those read
+           * (`itemTypeUnreadable`)
+           */
+          unreadableBelow?: boolean;
+          /**
+           * The collection whose item type can't be read, this one or one
+           * below (`unreadableBelow`), for the message's suggestion
+           */
+          unreadable?: SerializedComponent;
       }
     | { failure: BranchDeclaration }
     | {
@@ -316,7 +350,12 @@ type VisibleDeclaration =
           canBeAbsent?: boolean;
           type?: string;
           itemType?: string;
-          own?: { type?: string; itemType?: string };
+          /**
+           * Whether what lacks the name is a collection, after which a name
+           * names nothing (D59), so that where another branch's has it, the
+           * types of what the names before it name are compared first
+           */
+          afterCollection?: boolean;
       };
 
 /**
@@ -421,6 +460,20 @@ export function valueTypeKey(type: string) {
     return type === "integer" || type === "number" ? "math" : type;
 }
 
+/**
+ * The item type of a collection whose items the load can't read
+ * (`collectionItemType`): the every-branch rule can't check it to be the same
+ * in every branch, which is a warning at load, not an error (the D74
+ * amendment, #2745 item 1; D75.3).
+ */
+const UNREADABLE_ITEM_TYPE = "(unreadable)";
+
+/**
+ * The item type of a `<repeat>` whose iteration is not one component
+ * (COLL-1): an iteration, which differs from any value type (#2745 item 3).
+ */
+const ITERATION_ITEM_TYPE = "iteration";
+
 /** Of item types alike by `valueTypeKey`, the widest: a math if any is one. */
 function widestValueType(types: string[]) {
     for (const widest of ["math", "number"]) {
@@ -474,6 +527,7 @@ export function typeChangeAtLoadDiagnostic({
         "doenet-e0093",
         "doenet-e0094",
         "doenet-e0095",
+        "doenet-e0103",
         "doenet-w0200",
     ].includes(mark.code)
         ? { reference: source, ...mark.args }
@@ -609,12 +663,14 @@ export function checkTypeChangesAtLoad({
     sources?: readonly string[];
 }): {
     branchNameWarnings: BranchNameWarning[];
+    itemTypeUnreadableWarnings: ItemTypeUnreadableWarning[];
     collectionItemWarnings: CollectionItemWarning[];
     branchReads: Map<SerializedComponent, BranchRead>;
     /** a name or a property after a collection (D59, `doenet-w0200`) */
     nameAfterCollectionDiagnostics: NameAfterCollection[];
 } {
     const branchNameWarnings: BranchNameWarning[] = [];
+    const itemTypeUnreadableWarnings: ItemTypeUnreadableWarning[] = [];
     const collectionItemWarnings: CollectionItemWarning[] = [];
     const branchReads = new Map<SerializedComponent, BranchRead>();
 
@@ -647,18 +703,61 @@ export function checkTypeChangesAtLoad({
      * one of them is being found already (it is reached from inside a
      * cycle through it), it is found again, and that meets the cycle.
      */
-    const heldByIdx = new Map<
-        number,
-        { held: Holding; touched: Set<number> }
-    >();
+    let heldByIdx = new Map<number, { held: Holding; touched: Set<number> }>();
     /**
      * What one instance of each selector or repeat an index selects holds
      * (`instanceHolding`), kept as `heldByIdx` keeps what all of it holds.
      */
-    const instanceByIdx = new Map<
+    let instanceByIdx = new Map<
         number,
         { held: Holding; touched: Set<number> }
     >();
+
+    /**
+     * How `holding` reads what it can't read otherwise, for the item type of
+     * a collection the every-branch rule compares (`collectionItemType`):
+     * - `typedRepeats`: the value of a `<repeat>` with a written `type` is of
+     *   that type, whatever its `for` holds (D44 decision 4);
+     * - `entries`: a property of several values (`$P.xs`) is any number of
+     *   components of its entries' type, as a `<sort>` or `<shuffle>`
+     *   reads it (COLL-4);
+     * - `assumeTyped`: the value of the `<repeat>` of that index is a math,
+     *   to find whether writing `type` on it would make its items readable
+     *   (`unreadableRemedy`).
+     * Each way is read with caches of its own (`readingAs`).
+     */
+    let reading: {
+        typedRepeats?: boolean;
+        entries?: boolean;
+        assumeTyped?: number;
+    } = {};
+    const cachesByReading = new Map<
+        string,
+        { held: typeof heldByIdx; instance: typeof instanceByIdx }
+    >();
+    cachesByReading.set(JSON.stringify(reading), {
+        held: heldByIdx,
+        instance: instanceByIdx,
+    });
+
+    /** `compute`, with `holding` reading as `how` says (`reading`). */
+    function readingAs<T>(how: typeof reading, compute: () => T): T {
+        const key = JSON.stringify(how);
+        let caches = cachesByReading.get(key);
+        if (!caches) {
+            caches = { held: new Map(), instance: new Map() };
+            cachesByReading.set(key, caches);
+        }
+        const before = { reading, heldByIdx, instanceByIdx };
+        reading = how;
+        heldByIdx = caches.held;
+        instanceByIdx = caches.instance;
+        try {
+            return compute();
+        } finally {
+            ({ reading, heldByIdx, instanceByIdx } = before);
+        }
+    }
     /** How many times a search met what it was finding already. */
     let seenHits = 0;
     /**
@@ -1031,12 +1130,21 @@ export function checkTypeChangesAtLoad({
             return { types: new Set(), unknown: "property" };
         }
         if (
-            property.several ||
             isHolder(property.type) ||
             property.type === "group" ||
             allClasses[property.type]?.listEntryComponentType !== undefined
         ) {
             return { types: new Set(), skip: true };
+        }
+        if (property.several) {
+            // any number of values of its type, when the item type of a
+            // `<sort>` or `<shuffle>` holding it is read (`reading`)
+            return reading.entries && allClasses[property.type] !== undefined
+                ? {
+                      notOne: { reason: "anyNumber" },
+                      types: new Set([property.type]),
+                  }
+                : { types: new Set(), skip: true };
         }
         return { types: new Set([property.type]) };
     }
@@ -1120,6 +1228,17 @@ export function checkTypeChangesAtLoad({
             const written = canonicalType(
                 literalText(item.attributes._createComponentOfType),
             );
+            const picks = written ? pickAttribute(written) : undefined;
+            if (
+                written &&
+                picks !== undefined &&
+                attributeOf(item, picks) !== undefined &&
+                (item.children ?? []).every(
+                    (child) => typeof child === "string" && child.trim() === "",
+                )
+            ) {
+                return chooserCopyHolding(item, written, picks, seen);
+            }
             if (written && isSelfMadeList(written)) {
                 return {
                     ...withAdded(
@@ -1155,6 +1274,60 @@ export function checkTypeChangesAtLoad({
             }
             return componentHolding(componentType, item);
         });
+    }
+
+    /**
+     * What the chooser `copy`, a `written` (`<select>`, …) written with
+     * `copy` or `extend` and a count of its own (`picks`, `numToSelect`),
+     * holds: as many picks as that count says, of what its source picks
+     * from (COLL-1, D72 item 5). `<select copy="$s" numToSelect="1"/>`
+     * picks one, whatever `s` picks, so a `<math>` is made from its pick
+     * (#2745); one writing another count picks several.
+     */
+    function chooserCopyHolding(
+        copy: SerializedComponent,
+        written: string,
+        picks: string,
+        seen: Set<number>,
+    ): Holding {
+        const held = referenceHolding(copy, seen);
+        if (held.skip) {
+            return held;
+        }
+        const notOne: NotOne = { reason: "numToSelect", attribute: picks };
+        if (
+            !copyPicksOne(copy, collections.componentAt, componentInfoObjects)
+        ) {
+            return held.notOne ? held : { ...held, notOne, notOneTag: written };
+        }
+        if (held.notOne?.reason !== "numToSelect") {
+            return held;
+        }
+        // what one pick of the source holds
+        let source: SerializedComponent | undefined = copy;
+        const visited = new Set<number>();
+        while (source?.componentType === "_copy") {
+            if (visited.has(source.componentIdx)) {
+                return { types: new Set(), skip: true };
+            }
+            visited.add(source.componentIdx);
+            const ref = refOf(source);
+            source =
+                ref &&
+                ref.nodeIdx >= 0 &&
+                (ref.unresolvedPath ?? []).length === 0
+                    ? (referents.componentsByIdx.get(ref.nodeIdx) ??
+                      referents.copiesByCreatedIdx.get(ref.nodeIdx))
+                    : undefined;
+        }
+        if (source?.componentType !== written) {
+            return { types: new Set(), unknown: "reference" };
+        }
+        if (written === "select") {
+            return selectHolding(source, undefined, seen);
+        }
+        const { notOne: _, notOneTag: __, ...one } = held;
+        return one;
     }
 
     /**
@@ -1197,6 +1370,57 @@ export function checkTypeChangesAtLoad({
         return isSelfMadeList(componentType)
             ? { ...held, self: componentType }
             : held;
+    }
+
+    /**
+     * The type the value `placeholder` of a `<repeat>` is read as when its
+     * `for` doesn't give it (`referentType` is `undefined`), as `reading`
+     * says: the repeat's written `type`, which types every item (D44
+     * decision 4), or a math, assumed (`assumeTyped`) where `type="math"`
+     * would type it. `undefined` when not so read, or for a `for` in error
+     * (`doenet-e0081`), reported already.
+     */
+    function valueTypeAsRead(placeholder: SerializedComponent | undefined) {
+        if (
+            placeholder?.componentType !== "_placeholder" ||
+            !(reading.typedRepeats || reading.assumeTyped !== undefined)
+        ) {
+            return undefined;
+        }
+        const setup = referents.parentByIdx.get(placeholder.componentIdx);
+        const repeat =
+            setup?.componentType === "_repeatSetup"
+                ? referents.parentByIdx.get(setup.componentIdx)
+                : undefined;
+        if (repeat?.componentType !== "repeat") {
+            return undefined;
+        }
+        reader ??= collections.reader;
+        if (reader.repeatForError(repeat) !== undefined) {
+            return undefined;
+        }
+        if (reading.assumeTyped === repeat.componentIdx) {
+            // as `type="math"` would type it, unless that would make an item
+            // of its `for` of another type an error (`repeatForError`)
+            const mathKey = kindOfComponentType(
+                "math",
+                componentInfoObjects,
+            )?.type;
+            const found = reader.forItemsOf(repeat);
+            return (found?.items ?? []).every((item) => {
+                const key = reader!.typeOf(item);
+                return key === undefined || key === mathKey;
+            })
+                ? "math"
+                : undefined;
+        }
+        // as the sugar reads it (`typeWrittenOn` in `reorderedItemsAtLoad.ts`)
+        const written = literalText(attributeOf(repeat, "type"));
+        return reading.typedRepeats &&
+            written !== undefined &&
+            ["math", "text", "number", "boolean"].includes(written)
+            ? written
+            : undefined;
     }
 
     /** What a bare reference `$y` holds: y's tag, or what y holds. */
@@ -1258,7 +1482,8 @@ export function checkTypeChangesAtLoad({
             );
         }
         const referent = referents.componentsByIdx.get(ref.nodeIdx);
-        const referentType = referents.referentType(ref.nodeIdx);
+        const referentType =
+            referents.referentType(ref.nodeIdx) ?? valueTypeAsRead(referent);
         if (referentType === undefined) {
             return { types: new Set(), unknown: "reference" };
         }
@@ -2401,6 +2626,16 @@ export function checkTypeChangesAtLoad({
                 if (type !== "group" && !isHolder(type)) {
                     return undefined;
                 }
+                const picks = pickAttribute(type);
+                if (
+                    picks !== undefined &&
+                    attributeOf(node, picks) !== undefined
+                ) {
+                    // a chooser copy with a count of its own picks that
+                    // many, not as many as what it copies
+                    // (`chooserCopyHolding`)
+                    return undefined;
+                }
                 const ref = refOf(node);
                 if (
                     !ref ||
@@ -2633,8 +2868,84 @@ export function checkTypeChangesAtLoad({
         if (!collections.isCollection(component)) {
             return undefined;
         }
+        // the value of a `<repeat>` with a written `type` is of that type
+        // (D44 decision 4)
+        const itemType = readingAs({ typedRepeats: true }, () =>
+            itemTypeRead(component),
+        );
+        if (
+            itemType === undefined &&
+            (component.componentType === "sort" ||
+                component.componentType === "shuffle")
+        ) {
+            // A `<sort>` or `<shuffle>` holds the entries of a property of
+            // several values (`<sort>$P.xs</sort>`, COLL-4): items of its
+            // type, not one it can't compare (#2745, D75.3)
+            return readingAs({ typedRepeats: true, entries: true }, () =>
+                itemTypeRead(component),
+            );
+        }
+        return itemType;
+    }
+
+    /**
+     * The component a bare reference `x` (`$ml`: no names or index after
+     * it, no tag written, nothing added) shows, so that it is read as that
+     * component (`<group name="x">$ml</group>` holds `ml`'s items), else
+     * `undefined`.
+     */
+    function shownByBareCopy(
+        x: SerializedComponent,
+    ): SerializedComponent | undefined {
+        if (
+            x.componentType !== "_copy" ||
+            literalText(x.attributes?._createComponentOfType) !== undefined ||
+            (x.children ?? []).some(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            )
+        ) {
+            return undefined;
+        }
+        const ref = refOf(x);
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            (ref.unresolvedPath && ref.unresolvedPath.length > 0)
+        ) {
+            return undefined;
+        }
+        return referents.componentsByIdx.get(ref.nodeIdx);
+    }
+
+    /** The wrappers `standsFor` is reading through bare references. */
+    const followedReferents = new Set<SerializedComponent>();
+
+    /** `collectionItemType`'s item type, read as `reading` says. */
+    function itemTypeRead(component: SerializedComponent): string | undefined {
+        if (
+            component.componentType === "repeat" ||
+            component.componentType === "repeatForSequence"
+        ) {
+            // An iteration that isn't one component (a `<repeat>` of
+            // `<repeat>`s, or one whose iteration holds two maths) is an
+            // item of its own type, which differs from any value type
+            // (COLL-1, #2745 item 3): `$r[1]` is an iteration, not a math.
+            const instance = instanceHolding(component, new Set());
+            if (instance && !instance.skip && instance.notOne) {
+                return ITERATION_ITEM_TYPE;
+            }
+        }
         const held = holding(component, new Set());
-        if (held.skip || held.unknown || held.types.size !== 1) {
+        if (held.skip) {
+            return undefined;
+        }
+        if (held.unknown) {
+            // a collection whose items the load can't read (a `<collect>`
+            // with no `componentType`, a `<repeat>` of a `$v` of one):
+            // the rule can't check it (#2745 item 1, `itemTypeUnreadable`)
+            return UNREADABLE_ITEM_TYPE;
+        }
+        if (held.types.size !== 1) {
             return undefined;
         }
         return [...held.types][0];
@@ -2656,32 +2967,53 @@ export function checkTypeChangesAtLoad({
      * of two, in two cases, are a math and a container, which differ
      * (D74 item 1), as a `<math>` and a `<group>` of two do; and a
      * `<select>` of several points beside a one-pick `<select>` of a point
-     * are a collection and a point. For a one-shown-thing the wrapper's own
-     * tag is kept too (`own`), read through or not: one-shown-things of one
-     * tag in every branch (a one-pick `<select>` of texts and one of
-     * numbers, or one of a math or a text and one of maths: nested
-     * choosers) are compared by that tag, as before wrappers were read
-     * through, until nested choosers are decided (#2745).
+     * are a collection and a point. Nested choosers are compared so too
+     * (#2745 item 3, COLL-1): a one-pick `<select>` of texts in one case
+     * and one of numbers in another are a text and a number, which differ
+     * (D74 item 1), as a one-pick `<select>` of a math or a text (a
+     * container) and one of maths do.
      */
     function standsFor(component: SerializedComponent): {
         type?: string;
         itemType?: string;
-        own?: { type?: string; itemType?: string };
+        unreadable?: SerializedComponent;
     } {
         const own = (
             x: SerializedComponent,
-        ): { type?: string; itemType?: string } => ({
-            type: declaredType(x),
-            itemType: collectionItemType(x),
-        });
-        // a one-shown-thing keeps its own tag, whether or not it is read
-        // through (nested choosers keep comparing by tag, #2745)
-        const kept = collections.showsOne(component)
-            ? { own: own(component) }
-            : {};
+        ): {
+            type?: string;
+            itemType?: string;
+            unreadable?: SerializedComponent;
+        } => {
+            const referent = shownByBareCopy(x);
+            if (
+                referent &&
+                !collections.isCollection(referent) &&
+                collections.standsFor(referent)?.length &&
+                !followedReferents.has(referent)
+            ) {
+                // a bare `$g` of a wrapper `g` stands for what `g` stands
+                // for, as `g` written there would (COLL-3)
+                followedReferents.add(referent);
+                try {
+                    return standsFor(referent);
+                } finally {
+                    followedReferents.delete(referent);
+                }
+            }
+            // a bare `$ml` shows the collection `ml`, whose items are read
+            const read =
+                referent && collections.isCollection(referent) ? referent : x;
+            const itemType = collectionItemType(read);
+            return {
+                type: declaredType(x),
+                itemType,
+                ...(itemType === UNREADABLE_ITEM_TYPE && { unreadable: read }),
+            };
+        };
         const shown = collections.standsFor(component);
         if (shown === undefined || shown.length === 0) {
-            return { ...own(component), ...kept };
+            return own(component);
         }
         const each = shown.map((x) =>
             "entryTag" in x ? { type: x.entryTag } : own(x),
@@ -2703,9 +3035,8 @@ export function checkTypeChangesAtLoad({
                           each.map(({ itemType }) => itemType!),
                       ),
                   }),
-                  ...kept,
               }
-            : { ...own(component), ...kept };
+            : own(component);
     }
 
     /**
@@ -2788,15 +3119,17 @@ export function checkTypeChangesAtLoad({
                 canBeAbsent: declared.canBeAbsent,
                 type: declared.type,
                 itemType: declared.itemType,
-                own: declared.own,
             };
         }
         return {
             type: declared.type,
             itemType: declared.itemType,
-            own: declared.own,
             canBeAbsent: declared.canBeAbsent,
             ...(declared.unknownBelow && { unknownBelow: true }),
+            ...(declared.itemTypeUnreadable && {
+                unreadableBelow: true,
+                unreadable: declared.itemTypeUnreadable.collection,
+            }),
         };
     }
 
@@ -2822,17 +3155,72 @@ export function checkTypeChangesAtLoad({
         const indexed = names[0] === INDEX;
         const container = branchContainerAt(component.componentIdx, indexed);
         if (indexed) {
+            if (container) {
+                return (
+                    asVisible(
+                        branchDeclaration(
+                            container,
+                            names.slice(1),
+                            visited,
+                            true,
+                        ),
+                    ) ?? absent
+                );
+            }
+            if (
+                names.length > 1 &&
+                (component.componentType === "repeat" ||
+                    component.componentType === "repeatForSequence")
+            ) {
+                // A name in an iteration (`$cc.x[1].y`): what the template
+                // declares by it, as every iteration holds what the template
+                // holds (#2745 item 2), not its value or index (in the
+                // repeat's setup)
+                const below: VisibleDeclaration[] = [];
+                visibleDeclarations(
+                    (component.children ?? []).filter(
+                        (child) =>
+                            typeof child !== "object" ||
+                            child.componentType !== "_repeatSetup",
+                    ),
+                    names.slice(1),
+                    visited,
+                    below,
+                );
+                if (below.length === 0) {
+                    // Its value or index (`valueName`, `indexName`, a
+                    // `_placeholder` in the repeat's setup), whose type is
+                    // not read here: not compared, never a false `e0093`
+                    // (D75.3)
+                    const inSetup: VisibleDeclaration[] = [];
+                    visibleDeclarations(
+                        (component.children ?? []).filter(
+                            (child) =>
+                                typeof child === "object" &&
+                                child.componentType === "_repeatSetup",
+                        ),
+                        names.slice(1),
+                        visited,
+                        inSetup,
+                    );
+                    if (inSetup.length > 0) {
+                        return {
+                            type: undefined,
+                            canBeAbsent: false,
+                            unknownBelow: true,
+                        };
+                    }
+                    return {
+                        absent: { name: names[1], remaining: names.length - 1 },
+                        ...standsFor(component),
+                    };
+                }
+                return below.length === 1
+                    ? below[0]
+                    : { type: undefined, canBeAbsent: false };
+            }
             // what an index into another composite names is not known here
-            return container
-                ? (asVisible(
-                      branchDeclaration(
-                          container,
-                          names.slice(1),
-                          visited,
-                          true,
-                      ),
-                  ) ?? absent)
-                : { type: undefined, canBeAbsent: false, unknownBelow: true };
+            return { type: undefined, canBeAbsent: false, unknownBelow: true };
         }
         if (container) {
             return (
@@ -2842,6 +3230,11 @@ export function checkTypeChangesAtLoad({
         }
         if (component.componentType === "_copy") {
             return { type: undefined, canBeAbsent: false, unknownBelow: true };
+        }
+        if (collections.isCollection(component)) {
+            // A name after a collection names nothing (D59): `$cc.r.P` of a
+            // `<repeat>` `r` lacks `P`, whatever its template holds
+            return { ...absent, afterCollection: true };
         }
         const below: VisibleDeclaration[] = [];
         visibleDeclarations(component.children ?? [], names, visited, below);
@@ -2954,6 +3347,22 @@ export function checkTypeChangesAtLoad({
                 return declaration.failure;
             }
             if ("absent" in declaration && reach[ind]! < maxReach!) {
+                if (declaration.afterCollection) {
+                    // A collection in this branch, after which another
+                    // branch's has the name (`$cc.r.P` of a `<repeat>` `r`
+                    // and a `<group>` of a point): the names before it name
+                    // components of different types, which is the cause
+                    // (`doenet-e0094`, as for `$cc.r`, #2745 item 2)
+                    const before = branchDeclaration(
+                        container,
+                        names.slice(0, reach[ind]!),
+                        visited,
+                        indexed,
+                    );
+                    if (before.status === "types") {
+                        return before;
+                    }
+                }
                 // The one it declares by the first name has none of a name
                 // after it (`$h.x`) that another branch's has
                 return {
@@ -2973,25 +3382,25 @@ export function checkTypeChangesAtLoad({
                       // what the every-branch rule compares
                       type: declaration.type,
                       itemType: declaration.itemType,
-                      own: declaration.own,
                       canBeAbsent: declaration.canBeAbsent ?? false,
                   }
                 : (declaration as {
                       type?: string;
                       itemType?: string;
-                      own?: { type?: string; itemType?: string };
                       canBeAbsent: boolean;
+                      unreadableBelow?: boolean;
+                      unreadable?: SerializedComponent;
                   }),
         );
-        // Compared by what each stands for (`standsFor`, COLL-3); where
-        // that differs and every branch's is a one-shown-thing, by the tags
-        // written (`own`), as before wrappers were read through (nested
-        // choosers, #2745; see `standsFor`).
+        // Compared by what each stands for (`standsFor`, COLL-3), nested
+        // choosers too (#2745 item 3)
         const compare = (
             declarations: {
                 type?: string;
                 itemType?: string;
                 canBeAbsent: boolean;
+                unreadableBelow?: boolean;
+                unreadable?: SerializedComponent;
             }[],
         ): BranchDeclaration => {
             const knownTypes = declarations
@@ -3012,27 +3421,55 @@ export function checkTypeChangesAtLoad({
             const knownDeclarations = declarations.filter(
                 (declaration) => declaration.type !== undefined,
             );
-            const collectionsAlike =
+            // Whether every one known is a collection, and of those, the
+            // ones whose item type the load reads (`collectionItemType`)
+            const allCollections =
                 knownDeclarations.length > 0 &&
                 knownDeclarations.every(
-                    (declaration) =>
-                        declaration.itemType !== undefined &&
-                        typeKey(declaration) === typeKey(knownDeclarations[0]),
+                    (declaration) => declaration.itemType !== undefined,
                 );
-            // Collections whose item types are each known and differ (a
+            const readableDeclarations = knownDeclarations.filter(
+                (declaration) =>
+                    declaration.itemType !== undefined &&
+                    declaration.itemType !== UNREADABLE_ITEM_TYPE,
+            );
+            const readableAlike = readableDeclarations.every(
+                (declaration) =>
+                    typeKey(declaration) === typeKey(readableDeclarations[0]),
+            );
+            // Collections whose item types are alike, or can't be read
+            // (`itemTypeUnreadable`): their tags are not compared (the D74
+            // amendment), nor, for one whose item type can't be read, is a
+            // tag compared in its place (#2745 item 1, D75.3)
+            const collectionsAlike = allCollections && readableAlike;
+            // (a nested branch container's too, `unreadableBelow`, whose
+            // `itemType` is that of the ones it read)
+            // (one whose `for` is not an error, reported already, if any:
+            // `forInError`)
+            const isUnreadable = ({
+                itemType,
+                unreadableBelow,
+            }: (typeof declarations)[number]) =>
+                itemType === UNREADABLE_ITEM_TYPE || unreadableBelow;
+            const unreadableFirst = declarations.findIndex(
+                (declaration) =>
+                    isUnreadable(declaration) &&
+                    !forInError(declaration.unreadable),
+            );
+            const unreadableAt = !collectionsAlike
+                ? -1
+                : unreadableFirst >= 0
+                  ? unreadableFirst
+                  : declarations.findIndex(isUnreadable);
+            // Collections whose item types are known and differ (a
             // `<repeat>` of maths and one of texts) differ whatever their tags
-            // (the D74 amendment): the message names their item types.
+            // (the D74 amendment): the message names their item types. Those
+            // read differ whatever the others hold.
             const itemTypesDiffer =
                 knownDeclarations.length === declarations.length &&
                 knownDeclarations.length > 1 &&
-                knownDeclarations.every(
-                    (declaration) => declaration.itemType !== undefined,
-                ) &&
-                knownDeclarations.some(
-                    (declaration) =>
-                        valueTypeKey(declaration.itemType!) !==
-                        valueTypeKey(knownDeclarations[0].itemType!),
-                );
+                allCollections &&
+                !readableAlike;
             const differs = collectionsAlike
                 ? undefined
                 : (knownTypes.find((type) => type !== knownTypes[0]) ??
@@ -3051,11 +3488,13 @@ export function checkTypeChangesAtLoad({
                 let ordinal = 0;
                 const itemTypes = itemTypesDiffer
                     ? {
-                          firstItemType: knownDeclarations[0].itemType!,
-                          secondItemType: knownDeclarations.find(
+                          firstItemType: readableDeclarations[0].itemType!,
+                          secondItemType: readableDeclarations.find(
                               (declaration) =>
                                   valueTypeKey(declaration.itemType!) !==
-                                  valueTypeKey(knownDeclarations[0].itemType!),
+                                  valueTypeKey(
+                                      readableDeclarations[0].itemType!,
+                                  ),
                           )!.itemType!,
                           // for a property after them, which is compared by
                           // their tags (`branchNameOf`)
@@ -3114,11 +3553,31 @@ export function checkTypeChangesAtLoad({
                 ...(collectionsAlike &&
                     knownDeclarations.length === declarations.length && {
                         // integer, number and math are one type: the
-                        // widest present (D44 decision 3)
-                        itemType: widestValueType(
-                            knownDeclarations.map(({ itemType }) => itemType!),
-                        ),
+                        // widest present (D44 decision 3). Of those read,
+                        // when some can't be (`itemTypeUnreadable`), so that
+                        // to a container around, they still differ from
+                        // another item type read there; unreadable when
+                        // none is read.
+                        itemType:
+                            readableDeclarations.length === 0
+                                ? UNREADABLE_ITEM_TYPE
+                                : widestValueType(
+                                      readableDeclarations.map(
+                                          ({ itemType }) => itemType!,
+                                      ),
+                                  ),
                     }),
+                ...(unreadableAt >= 0 && {
+                    itemTypeUnreadable: {
+                        tag: declarations[unreadableAt].type,
+                        collection: declarations[unreadableAt].unreadable,
+                        ...branchesOf[unreadableAt],
+                        container,
+                        name: names.filter((name) => name !== INDEX)[
+                            names.filter((name) => name !== INDEX).length - 1
+                        ],
+                    },
+                }),
                 ...(collectionsAlike &&
                     tagsDiffer && {
                         collectionTags: declarations.flatMap(({ type }, ind) =>
@@ -3130,35 +3589,7 @@ export function checkTypeChangesAtLoad({
                 canBeAbsent,
             };
         };
-        const byWhatItStandsFor = compare(declarations);
-        const byTag = declarations.every(({ own }) => own !== undefined)
-            ? compare(
-                  declarations.map(({ own, ...declaration }) => ({
-                      ...declaration,
-                      ...own,
-                  })),
-              )
-            : undefined;
-        // one-shown-things of one tag in every branch: to a branch
-        // container around this one, the name is a one-shown-thing of that
-        // tag too, so a nested container of one-pick selects beside a
-        // one-pick select is compared by tag, as one-pick selects are
-        const own =
-            byTag?.status === "ok" && byTag.type !== undefined
-                ? { own: { type: byTag.type, itemType: byTag.itemType } }
-                : {};
-        if (byWhatItStandsFor.status !== "types") {
-            return byWhatItStandsFor.status === "ok"
-                ? { ...byWhatItStandsFor, ...own }
-                : byWhatItStandsFor;
-        }
-        // tags alike: alike, as they were; both differ: the message names
-        // the tags, as it did
-        return byTag === undefined
-            ? byWhatItStandsFor
-            : byTag.status === "ok"
-              ? { ...byTag, ...own }
-              : byTag;
+        return compare(declarations);
     }
 
     /**
@@ -3505,6 +3936,18 @@ export function checkTypeChangesAtLoad({
                 } as BranchDeclaration;
             }
         }
+        if (
+            declared.status === "ok" &&
+            declared.itemTypeUnreadable &&
+            typeof property === "string" &&
+            property !== "" &&
+            (namePath[followed - 1]?.index ?? []).length === 0
+        ) {
+            // A property of the collections themselves (`$cc.x.numItems`)
+            // needs no item type
+            const { itemTypeUnreadable: _, ...rest } = declared;
+            declared = rest;
+        }
         if (declared.status === "types" && namePath[followed]?.name) {
             // A property after the names (`$x.value`, `value` not a name of
             // the document) is of components of different types
@@ -3530,6 +3973,13 @@ export function checkTypeChangesAtLoad({
                 ordinal: 1,
                 name: first.name,
             } as BranchDeclaration;
+        }
+        if (
+            declared.status === "types" &&
+            !declared.property &&
+            (namePath[followed - 1]?.index ?? []).length > 0
+        ) {
+            declared = { ...declared, intoItems: true };
         }
         return reachedThrough && declared.status === "types"
             ? { ...declared, reachedThrough }
@@ -3599,6 +4049,116 @@ export function checkTypeChangesAtLoad({
             path[0].name === "" &&
             (path[0].index ?? []).length === 1
         );
+    }
+
+    /**
+     * The container `component` as a message names it: its name, or, with
+     * none an author wrote, its tag (`hasName`).
+     */
+    function containerNamed(component: SerializedComponent) {
+        const containerName = literalText(component.attributes?.name);
+        const hasName =
+            containerName !== undefined &&
+            containerName !== "" &&
+            !containerName.startsWith("_");
+        return {
+            container: hasName ? containerName : component.componentType,
+            hasName: hasName ? "true" : "false",
+        };
+    }
+
+    /**
+     * The warning for a reference to a name the branches declare as
+     * collections, where the item type of one can't be read at load
+     * (`doenet-w0224`, #2745 item 1): the branch it is in, its tag, and the
+     * container, named as `branchNameIssue` names them.
+     */
+    function itemTypeUnreadableIssue(
+        unreadable: NonNullable<
+            Extract<BranchDeclaration, { status: "ok" }>["itemTypeUnreadable"]
+        >,
+    ): { code: string; args: Record<string, string | number> } {
+        // the items of a repeat's `for` (`repeatItemsAsBranches`)
+        const repeat: SerializedComponent | undefined = (
+            unreadable.container as any
+        ).itemsOfRepeat;
+        const place = repeat
+            ? (unreadable.container as any).itemPlaces[unreadable.ordinal - 1]
+            : undefined;
+        const collection = unreadable.collection;
+        const tag =
+            (collection ? declaredType(collection) : undefined) ??
+            unreadable.tag;
+        return {
+            code: "doenet-w0224",
+            args: {
+                name: unreadable.name,
+                tag: tag ?? "unknown",
+                remedy: unreadableRemedy(collection, tag),
+                ...(place?.part
+                    ? {
+                          branch: place.part.branch,
+                          ordinal: place.part.ordinal,
+                          ...containerNamed(place.part.container),
+                      }
+                    : {
+                          branch: !repeat
+                              ? unreadable.branch
+                              : place?.position !== undefined
+                                ? "item"
+                                : "someItem",
+                          ordinal: place?.position ?? unreadable.ordinal,
+                          ...containerNamed(repeat ?? unreadable.container),
+                      }),
+            },
+        };
+    }
+
+    /**
+     * Whether `collection` is a `<repeat>` whose `for` is an error
+     * (`doenet-e0081`), shown in place of its iterations: that its items
+     * can't be read is not reported again (DIAG-4).
+     */
+    function forInError(collection: SerializedComponent | undefined) {
+        if (
+            collection?.componentType !== "repeat" ||
+            collection.extending !== undefined
+        ) {
+            return false;
+        }
+        reader ??= collections.reader;
+        return reader.repeatForError(collection) !== undefined;
+    }
+
+    /**
+     * What `doenet-w0224` suggests for the collection `collection`, of the
+     * tag `tag`, whose item type can't be read, so that what it suggests
+     * makes it readable: `componentType` on a `<collect>`; `type` on a
+     * `<repeat>` whose items its value makes unreadable, which then types
+     * them (D44 decision 4, `valueTypeAsRead`); otherwise `items`, items of
+     * a type the load reads (a `<sort>`'s or `<shuffle>`'s `type` types only
+     * the text written in it).
+     */
+    function unreadableRemedy(
+        collection: SerializedComponent | undefined,
+        tag: string | undefined,
+    ): "componentType" | "type" | "items" {
+        if (tag === "collect") {
+            return "componentType";
+        }
+        if (
+            collection?.componentType === "repeat" &&
+            attributeOf(collection, "type") === undefined
+        ) {
+            const typed = readingAs(
+                { typedRepeats: true, assumeTyped: collection.componentIdx },
+                () => itemTypeRead(collection),
+            );
+            if (typed !== undefined && typed !== UNREADABLE_ITEM_TYPE) {
+                return "type";
+            }
+        }
+        return "items";
     }
 
     /**
@@ -3973,6 +4533,19 @@ export function checkTypeChangesAtLoad({
         if (!declared) {
             return false;
         }
+        if (
+            declared.status === "ok" &&
+            declared.itemTypeUnreadable &&
+            !forInError(declared.itemTypeUnreadable.collection)
+        ) {
+            // Collections, the item type of one of which can't be read: not
+            // checked, a warning, and the reference shows the one shown
+            // (#2745 item 1), bare or on a tag
+            itemTypeUnreadableWarnings.push({
+                copy,
+                ...itemTypeUnreadableIssue(declared.itemTypeUnreadable),
+            });
+        }
         if (isTag(copy)) {
             // A literal index past what a selector picks (`$s[2].x` of a
             // one-pick select) names nothing whatever the branches declare
@@ -3999,12 +4572,24 @@ export function checkTypeChangesAtLoad({
                 // when a type can't become the tag. Otherwise a type that
                 // can't is that error (`doenet-e0065`, `decide`).
                 const writtenType = tagType(copy);
-                const types = typesAs(new Set(declared.types), writtenType);
+                // Through an index into what they declare (`$cc.x[1]`), the
+                // tag is made from an item, or an entry, of each: of the
+                // item types of collections whose item types differ, and
+                // of what `decide` does not read otherwise (#2745 item 5,
+                // REF-1)
+                const types =
+                    declared.itemTypes && declared.intoItems
+                        ? [
+                              declared.itemTypes.firstItemType,
+                              declared.itemTypes.secondItemType,
+                          ]
+                        : typesAs(new Set(declared.types), writtenType);
                 const issue = branchNameIssue(declared);
                 if (
                     types.length > 1 &&
                     issue &&
                     (declared.reachedThrough ||
+                        declared.intoItems ||
                         types.every(
                             (type) =>
                                 writtenType === undefined ||
@@ -4717,6 +5302,22 @@ export function checkTypeChangesAtLoad({
                     isAuthoredListType(node.componentType, componentInfoObjects)
                 ) {
                     return authoredListCountError(node, writtenType!);
+                }
+                if (node.componentType === "_copy") {
+                    const written = canonicalType(
+                        literalText(node.attributes?._createComponentOfType),
+                    );
+                    const picks = written ? pickAttribute(written) : undefined;
+                    if (
+                        written &&
+                        picks !== undefined &&
+                        attributeOf(node, picks) !== undefined
+                    ) {
+                        // a chooser copy with a count of its own
+                        // (`chooserCopyHolding`, `namedHolder`), decided as
+                        // the chooser it is
+                        return verdict(itemHolding(node, seen), written, true);
+                    }
                 }
                 return fixedTypeError(itemHolding(node, seen), writtenType!);
             }
@@ -6424,6 +7025,58 @@ export function checkTypeChangesAtLoad({
         return false;
     }
 
+    /**
+     * An index into a `<select>` written with no options (`$s[1]`, bare or
+     * on a tag) names nothing whatever the variant, as nothing can give it
+     * an option: an error at load, at the reference (`doenet-e0103`, D75,
+     * #2745 item 6). It was the info `doenet-i0054` on a tag ("names
+     * nothing now") and a late `doenet-w0181` bare. A select written with
+     * `copy` or `extend`, or with anything in it, is not decided here.
+     * Returns whether it was decided here.
+     */
+    function checkIndexIntoSelectOfNone(copy: SerializedComponent) {
+        const ref = refOf(copy);
+        if (!ref || ref.nodeIdx < 0) {
+            return false;
+        }
+        const [first] = ref.unresolvedPath ?? [];
+        if (first?.name !== "" || (first.index ?? []).length === 0) {
+            return false;
+        }
+        const select = referents.componentsByIdx.get(ref.nodeIdx);
+        if (
+            select?.componentType !== "select" ||
+            select.extending !== undefined ||
+            (select.children ?? []).some(
+                (child) => typeof child === "object" || child.trim() !== "",
+            )
+        ) {
+            return false;
+        }
+        const selectName = literalText(select.attributes?.name);
+        const issue: TypeChangeAtLoadError = {
+            code: "doenet-e0103",
+            args: {
+                hasName:
+                    selectName !== undefined &&
+                    selectName !== "" &&
+                    !selectName.startsWith("_")
+                        ? "true"
+                        : "false",
+                name: selectName ?? "",
+            },
+        };
+        if (isTag(copy)) {
+            copy.doenetAttributes = {
+                ...copy.doenetAttributes,
+                typeChangeAtLoad: issue,
+            };
+        } else {
+            branchNameWarnings.push({ copy, ...issue } as any);
+        }
+        return true;
+    }
+
     function visit(components: (SerializedComponent | string)[]) {
         for (const component of components) {
             if (typeof component !== "object") {
@@ -6453,7 +7106,8 @@ export function checkTypeChangesAtLoad({
                 // (D59, `namesAfterCollectionsAtLoad.ts`)
             } else if (
                 component.componentType === "_copy" &&
-                (checkIndexIntoBranches(component) ||
+                (checkIndexIntoSelectOfNone(component) ||
+                    checkIndexIntoBranches(component) ||
                     checkBranchName(component))
             ) {
                 // decided by the every-branch rule
@@ -6534,6 +7188,19 @@ export function checkTypeChangesAtLoad({
 
     return {
         branchNameWarnings,
+        // not beside an error the reference has for another cause (a tag
+        // that can't be made from it, `doenet-e0071`): nothing more is
+        // reported of it (DIAG-4)
+        itemTypeUnreadableWarnings: itemTypeUnreadableWarnings.filter(
+            ({ copy }) => {
+                const mark = copy.doenetAttributes?.typeChangeAtLoad;
+                return !(
+                    typeof mark === "object" &&
+                    mark !== null &&
+                    String(mark.code).startsWith("doenet-e")
+                );
+            },
+        ),
         collectionItemWarnings,
         branchReads,
         nameAfterCollectionDiagnostics,

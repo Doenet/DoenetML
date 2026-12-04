@@ -194,6 +194,9 @@ describe("Error Tests @group2", async () => {
         ).eqls([
             ["doenet-w0201", 15],
             ["doenet-w0201", 16],
+            // the `<p h="abc"` left open is made without `h` (D76 decision
+            // 5), and holds the section, which it doesn't take
+            ["doenet-w0107", 9],
         ]);
         expect(diagnosticsByType.infos.length).eq(0);
 
@@ -249,10 +252,11 @@ describe("Error Tests @group2", async () => {
         const invalidAttributeH = diagnosticsByType.errors.find((error) =>
             error.message.includes(`Invalid attribute "h"`),
         );
+        // at the attribute (D76 decision 5)
         expect(invalidAttributeH?.position.start.line).eq(9);
-        expect(invalidAttributeH?.position.start.column).eq(1);
-        expect(invalidAttributeH?.position.end.line).eq(19);
-        expect(invalidAttributeH?.position.end.column).eq(3);
+        expect(invalidAttributeH?.position.start.column).eq(4);
+        expect(invalidAttributeH?.position.end.line).eq(9);
+        expect(invalidAttributeH?.position.end.column).eq(11);
     });
 
     it("Parsing errors, correctly find end of self-closing tag", async () => {
@@ -415,13 +419,21 @@ a />
     });
 
     it("Invalid attribute errors", async () => {
-        let { core } = await createTestCore({
+        let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Good</p>
-    <p bad="not good">Unhappy</p>
+    <p name="unhappy" bad="not good">Unhappy</p>
     <p>Good again</p>
     `,
         });
+
+        // The paragraph is made as if the attribute weren't written (D76
+        // decision 5).
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("unhappy")].stateValues
+                .text,
+        ).eq("Unhappy");
 
         let diagnosticsByType = getDiagnosticsByType(core);
 
@@ -432,10 +444,11 @@ a />
         expect(diagnosticsByType.errors[0].message).contain(
             `Invalid attribute "bad" for a component of type \`<p>\``,
         );
+        // at the attribute
         expect(diagnosticsByType.errors[0].position.start.line).eq(3);
-        expect(diagnosticsByType.errors[0].position.start.column).eq(5);
+        expect(diagnosticsByType.errors[0].position.start.column).eq(23);
         expect(diagnosticsByType.errors[0].position.end.line).eq(3);
-        expect(diagnosticsByType.errors[0].position.end.column).eq(34);
+        expect(diagnosticsByType.errors[0].position.end.column).eq(37);
     });
 
     // Each extend on a cycle is an error at the extend, found when the
@@ -702,8 +715,8 @@ describe("A reference to a component in error @group2", async () => {
         );
     }
 
-    it("an invalid attribute: one error, and a blank at each reference", async () => {
-        const doenetML = `<math name="m" blink="true">x</math>
+    it("an empty attribute that needs a value: one error, and a blank at each reference", async () => {
+        const doenetML = `<math name="m" displayDigits>x</math>
 <p name="p1">$m $m</p>
 <p name="p3">[<math name="m2" extend="$m"/>] [<math name="m3" copy="$m" simplify/>]</p>
 <p name="p2">$m2 $m3</p>`;
@@ -722,9 +735,9 @@ describe("A reference to a component in error @group2", async () => {
         expect(warnings).eqls([]);
         expect(infos).eqls([]);
         expect(errors.length).eq(1);
-        expect(errors[0].code).eq("doenet-e0004");
+        expect(errors[0].code).eq("doenet-e0072");
         expect(marked(doenetML, errors[0])).eq(
-            `<math name="m" blink="true">x</math>`,
+            `<math name="m" displayDigits>x</math>`,
         );
     });
 
@@ -772,7 +785,7 @@ describe("A reference to a component in error @group2", async () => {
     it("a reference that comes to name a component in error is a blank, and reports nothing", async () => {
         const doenetML = `<booleanInput name="b"/>
 <conditionalContent name="cc">
-<case condition="$b"><math name="m" blink="true">x</math></case>
+<case condition="$b"><math name="m" displayDigits>x</math></case>
 <else><math name="m">y</math></else>
 </conditionalContent>
 <p name="p">[<math name="m2" extend="$cc.m"/>]</p>`;
@@ -787,13 +800,13 @@ describe("A reference to a component in error @group2", async () => {
             return stateVariables[await resolvePathToNodeIdx("p")].stateValues
                 .text;
         }
-        function e0004s() {
+        function e0072s() {
             return getDiagnosticsByType(core).errors.filter(
-                (error: any) => error.code === "doenet-e0004",
+                (error: any) => error.code === "doenet-e0072",
             ).length;
         }
         expect(await shown()).eq("[y]");
-        expect(e0004s()).eq(1);
+        expect(e0072s()).eq(1);
         for (const boolean of [true, false, true]) {
             await updateBooleanInputValue({
                 boolean,
@@ -801,12 +814,12 @@ describe("A reference to a component in error @group2", async () => {
                 core,
             });
             expect(await shown()).eq(boolean ? "[＿]" : "[y]");
-            expect(e0004s()).eq(1);
+            expect(e0072s()).eq(1);
         }
     });
 
     it("a copy of a component holding an error shows it, and reports nothing more", async () => {
-        const doenetML = `<p name="p1">a <math blink="true">x</math></p>
+        const doenetML = `<p name="p1">a <math displayDigits>x</math></p>
 <p name="p2" extend="$p1"/>
 <p name="p3" copy="$p1"/>
 $p1`;
@@ -818,13 +831,13 @@ $p1`;
         expect(warnings).eqls([]);
         expect(infos).eqls([]);
         expect(errors.length).eq(1);
-        expect(errors[0].code).eq("doenet-e0004");
-        expect(marked(doenetML, errors[0])).eq(`<math blink="true">x</math>`);
+        expect(errors[0].code).eq("doenet-e0072");
+        expect(marked(doenetML, errors[0])).eq(`<math displayDigits>x</math>`);
     });
 
     it("where a component of a type is needed (an attribute, a function to evaluate): a blank of that type, and nothing more", async () => {
-        const doenetML = `<math name="m" blink="true">x</math>
-<function name="f" blink="true">x^2</function>
+        const doenetML = `<math name="m" displayDigits>x</math>
+<function name="f" displayDigits>x^2</function>
 <point name="P" x="$m" y="2"/>
 <p name="p1">$P.x</p>
 <p name="p2">$$f(2)</p>`;
@@ -837,8 +850,8 @@ $p1`;
         expect(warnings).eqls([]);
         expect(infos).eqls([]);
         expect(errors.map((error: any) => marked(doenetML, error))).eqls([
-            `<math name="m" blink="true">x</math>`,
-            `<function name="f" blink="true">x^2</function>`,
+            `<math name="m" displayDigits>x</math>`,
+            `<function name="f" displayDigits>x^2</function>`,
         ]);
     });
 

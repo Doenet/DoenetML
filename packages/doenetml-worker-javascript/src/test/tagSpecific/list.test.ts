@@ -260,15 +260,17 @@ describe("list tag tests @group3", async () => {
     });
 
     it("an attribute the list's type doesn't take is e0004", async () => {
-        const { component, diagnostics } = await load(`
-    <list name="l1" type="text" displayDigits="3">a b</list>
-    <list name="l2" type="number" splitSymbols="false">1 2</list>
+        const doenetML = `
+    <p name="p1"><list name="l1" type="text" displayDigits="3">a b</list></p>
+    <p name="p2"><list name="l2" type="number" splitSymbols="false">1 2</list></p>
     <list name="l3" draggable>1 2</list>
     <list name="l4" displayDigits="3">1 2</list>
-    `);
-        expect((await component("l1")).componentType).eq("_error");
-        expect((await component("l2")).componentType).eq("_error");
-        expect((await component("l3")).componentType).eq("_error");
+    `;
+        const { component, diagnostics, textOf } = await load(doenetML);
+        // each is made as if the attribute weren't written (D76 decision 5)
+        expect((await component("l1")).componentType).eq("textList");
+        expect((await component("l2")).componentType).eq("numberList");
+        expect((await component("l3")).componentType).eq("mathList");
         expect((await component("l4")).componentType).eq("mathList");
         expect(codes(diagnostics.errors)).eqls([
             "doenet-e0004",
@@ -282,6 +284,19 @@ describe("list tag tests @group3", async () => {
             'Invalid attribute "draggable" for a component of type `<list>`.',
             'Invalid attribute "splitSymbols" for a component of type `<list>`.',
         ]);
+        // each at the attribute
+        expect(
+            diagnostics.errors
+                .map((e) =>
+                    doenetML.substring(
+                        e.position!.start.offset!,
+                        e.position!.end.offset!,
+                    ),
+                )
+                .sort(),
+        ).eqls([`displayDigits="3"`, `draggable`, `splitSymbols="false"`]);
+        expect(await textOf("p1")).eq("a, b");
+        expect(await textOf("p2")).eq("1, 2");
     });
 
     // D76: an invalid attribute value is an error. The list still decides

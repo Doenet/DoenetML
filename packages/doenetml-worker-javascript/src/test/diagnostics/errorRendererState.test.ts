@@ -24,24 +24,21 @@ describe("the error component carries its diagnostic to the renderer @group4", (
     it("exposes the code and arguments a coded error arrived with", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<p name="bad" bogusAttribute="x">Unhappy</p>`,
+<number name="bad" displayDigits>1</number>`,
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         const error = stateVariables[await resolvePathToNodeIdx("bad")];
 
         expect(error.componentType).eq("_error");
-        expect(error.stateValues.code).eq("doenet-e0004");
+        expect(error.stateValues.code).eq("doenet-e0072");
         expect(error.stateValues.args).eqls({
-            attribute: "bogusAttribute",
-            componentType: "p",
-            suggestion: "",
-            hasSuggestion: "false",
+            attribute: "displayDigits",
         });
         // The English is still there: it is what the renderer falls back to
         // when the reader's catalogs have no answer for the code.
         expect(error.stateValues.message).eq(
-            'Invalid attribute "bogusAttribute" for a component of type `<p>`.',
+            'The `displayDigits` attribute is empty, and it needs a value. Write one, as `displayDigits="…"`, or remove the attribute.',
         );
     });
 
@@ -77,7 +74,7 @@ describe("the error component carries its diagnostic to the renderer @group4", (
     it("takes the source location apart instead of only spelling it out", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<p name="bad" bogusAttribute="x">Unhappy</p>`,
+<number name="bad" displayDigits>1</number>`,
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -98,9 +95,9 @@ describe("the error component carries its diagnostic to the renderer @group4", (
     it("says when an error spans more than one line", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<p name="bad"
-   bogusAttribute="x"
->Unhappy</p>`,
+<number name="bad"
+   displayDigits
+>1</number>`,
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
