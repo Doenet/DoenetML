@@ -23,7 +23,7 @@ import { codedDiagnostic } from "../diagnostics";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
-import { adapterTypesOf } from "../typeChange";
+import { getSelfReferentialFallbackPropName } from "../copy";
 import {
     findChildGroup,
     findChildGroupForListEntries,
@@ -762,15 +762,18 @@ const INPUTS_NOT_ON_INPUT = [
  *
  * - a list (a `<sequence>`, a `$nl` of a `<numberList>`) stands for its
  *   entries, and is judged by their type;
+ * - an input written in the list is an error there (`doenet-e0100`,
+ *   `inputsWrittenWhereNotShownAtLoad`), which it is left to;
  * - a reference to an input stands for its value (REF-1a,
  *   `substituteValueOfReferencedInput`), a blank where its type is not
  *   known from the document (a `<choiceInput>`'s);
  * - a boolean where the entries are numbers, maths, points or vectors, and
- *   a number, a math or a text where they are booleans, is a blank with
- *   `doenet-w0203` (`booleanNumberMixAtLoad.ts`);
- * - a reference to a component the list takes as one of its adapters is
- *   made as that adapter (`Copy.js`), which the list matches (`$P` of a
- *   `<point>` in a `<textList>`, its coordinates as text).
+ *   a number, a math or a text (or a list of them) where they are booleans,
+ *   is a blank with `doenet-w0203` (`booleanNumberMixAtLoad.ts`);
+ * - a reference to a graphical component with a math or a text value, in
+ *   a list of maths, numbers, texts or booleans, reads that value
+ *   (`valueInPlaceOfCopy` in `Copy.js`, VAL-10), which the list matches
+ *   (`$P` of a `<point>` in a `<textList>`, its coordinates as text).
  *
  * The one exception: a point or a vector in a list of numbers is matched
  * as its coordinates, which make a blank number with no message, though no
@@ -810,11 +813,15 @@ function listTakesAsEntry({
     const isOneOf = (type: string, bases: string[]) =>
         bases.some((base) => inherits(type, base));
     const entryType: string | undefined = listClass.listEntryComponentType;
+    // a math itself, not one built on it (an `<interval>`, a `<matrix>`)
+    const isNumberOrMath = (type: string) =>
+        type === "math" || inherits(type, "number");
     const typeMixBlank = (type: string) =>
         entryType !== undefined &&
         ((isOneOf(type, ["boolean", "booleanInput"]) &&
-            isOneOf(entryType, ["math", "number", "point", "vector"])) ||
-            (isOneOf(type, ["math", "number", "text"]) &&
+            (isNumberOrMath(entryType) ||
+                isOneOf(entryType, ["point", "vector"]))) ||
+            ((isNumberOrMath(type) || inherits(type, "text")) &&
                 inherits(entryType, "boolean")));
 
     const childEntryType: string | undefined =
@@ -835,29 +842,57 @@ function listTakesAsEntry({
         );
     }
 
-    const matches = (type: string) =>
+    if (
+        entryType !== undefined &&
+        inherits(entryType, "number") &&
+        isOneOf(childType, ["point", "vector"])
+    ) {
+        return false;
+    }
+    if (
+        isReference &&
+        inherits(childType, "_graphical") &&
+        getSelfReferentialFallbackPropName({
+            componentAncestors: [{ componentClass: listClass }],
+            componentInfoObjects,
+            replacementSourceComponentType: childType,
+        }) !== undefined
+    ) {
+        const variables =
+            componentInfoObjects.publicStateVariableInfo[childType];
+        const valueType =
+            variables?.stateVariableDescriptions?.value
+                ?.createComponentOfType ??
+            variables?.stateVariableDescriptions?.[
+                variables?.aliases?.value?.target
+            ]?.createComponentOfType;
+        if (typeof valueType === "string") {
+            return findChildGroup({
+                core: matcher,
+                childType: valueType,
+                parentClass: listClass,
+            }).success;
+        }
+    }
+    if (
         findChildGroup({
             core: matcher,
-            childType: type,
+            childType,
             parentClass: listClass,
-        }).success;
-    if (matches(childType)) {
-        return !(
-            entryType !== undefined &&
-            inherits(entryType, "number") &&
-            isOneOf(childType, ["point", "vector"])
-        );
+        }).success
+    ) {
+        return true;
     }
     if (typeMixBlank(childType)) {
         return true;
     }
-    if (!isReference) {
-        return false;
-    }
-    if (
+    const isInput =
         INPUTS_NOT_ON_INPUT.includes(childType) ||
-        inherits(childType, "_input")
-    ) {
+        inherits(childType, "_input");
+    if (!isReference) {
+        return isInput;
+    }
+    if (isInput) {
         const variable = childClass.variableForImplicitProp;
         const description =
             typeof variable === "string"
@@ -875,7 +910,7 @@ function listTakesAsEntry({
             componentInfoObjects,
         });
     }
-    return adapterTypesOf(childType, componentInfoObjects).some(matches);
+    return false;
 }
 
 /**
