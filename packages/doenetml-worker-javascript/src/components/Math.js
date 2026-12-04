@@ -661,6 +661,14 @@ export default class MathComponent extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: "parseScientificNotation",
                 },
+                // a copy, linked or not (`copy="$m"`), shows its source's
+                // content, which the source reports (DIAG-4)
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                },
             }),
             set: (x) => (x === null ? null : convertValueToMathExpression(x)),
             definition: calculateExpressionWithCodes,
@@ -1459,7 +1467,8 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
  * The diagnostics of the content as written: an info at each list with no
  * items that brackets alone hold (`emptyListsInBracketsDiagnostics`), and a
  * warning for an interval written with more than two endpoints, which is a
- * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VAL-5).
+ * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VAL-5), which a copy
+ * leaves to its source.
  */
 function writtenContentDiagnostics(dependencyValues) {
     const content = dependencyValues.stringMathChildren;
@@ -1467,6 +1476,9 @@ function writtenContentDiagnostics(dependencyValues) {
         content,
         dependencyValues.format,
     );
+    if (dependencyValues.shadowSource || dependencyValues.unlinkedCopySource) {
+        return diagnostics;
+    }
     const endpoints = endpointsOfIntervalWritten({
         content,
         codePre: dependencyValues.codePre,

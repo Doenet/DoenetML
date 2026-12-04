@@ -872,6 +872,9 @@ describe("A list in brackets @group3", async () => {
     <math name="ofList">[$l, 7)</math>
     <math name="two">[1, 7)</math>
     <math name="array">[1, 2, 7]</math>
+    <math name="copied" copy="$three" />
+    <math name="extended" extend="$three" />
+    <interval name="interval">[1, 2, 7)</interval>
     `;
         const { core, resolvePathToNodeIdx } = await load(doenetML);
         async function tree(name: string) {
@@ -894,14 +897,23 @@ describe("A list in brackets @group3", async () => {
         }
         const message = (count: number) =>
             `This math is written as an interval with ${count} endpoints, so it is a blank: an interval has two, as \`[1, 7)\` does. To write ${count} values, put them in brackets of one kind, as \`(1, 2, 7)\` or \`[1, 2, 7]\`.`;
+        // once, at the math written, not at a copy of it (DIAG-4)
         const warningOf = (name: string, count: number) => {
             const source = doenetML.match(
-                new RegExp(`<math name="${name}"[^>]*>.*?</math>`),
+                new RegExp(`<(math|interval) name="${name}"[^>]*>.*?</\\1>`),
             )![0];
             return ["doenet-w0225", source, message(count)];
         };
 
-        for (const name of ["three", "four", "latex", "ofList"]) {
+        for (const name of [
+            "three",
+            "four",
+            "latex",
+            "ofList",
+            "copied",
+            "extended",
+            "interval",
+        ]) {
             expect(await tree(name), name).eq("＿");
         }
         expect(await tree("two")).eqls([
@@ -915,6 +927,7 @@ describe("A list in brackets @group3", async () => {
             warningOf("four", 4),
             warningOf("latex", 3),
             warningOf("ofList", 3),
+            warningOf("interval", 3),
         ]);
 
         // with one item, `[$l, 7)` is an interval, and the warning goes
@@ -932,6 +945,7 @@ describe("A list in brackets @group3", async () => {
             warningOf("three", 3),
             warningOf("four", 4),
             warningOf("latex", 3),
+            warningOf("interval", 3),
         ]);
     });
 
