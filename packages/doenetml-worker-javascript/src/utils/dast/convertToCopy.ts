@@ -23,7 +23,12 @@ import { codedDiagnostic } from "../diagnostics";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
-import { adapterTypesOf, typeChangeRule } from "../typeChange";
+import { adapterTypesOf } from "../typeChange";
+import {
+    findChildGroup,
+    findChildGroupForListEntries,
+    findChildGroupNamingListType,
+} from "../../core/ChildMatcher";
 
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
@@ -649,12 +654,11 @@ export function convertRefsToCopies({
  * source's (D78 decision 2): the copy (`copy`, the `_copy` the list `list`
  * is made with) is marked `contentReplaced`, and gives the list only what
  * it takes from its source, not the source's entries (`Copy.js`), when an
- * entry is written. A constraint (a `<pointList>`'s) is not an entry, nor
- * is a label or a description, or a reference to one. A label, a
- * description or a child the list doesn't take (`listTakesAsEntry`: a
+ * entry is written. A constraint (a `<pointList>`'s) is not an entry. A
+ * child the list written alone takes no entry from (`listTakesAsEntry`: a
  * `<circle>` in a `<mathList>`, a `<point>` in a `<numberList>`) is left
  * out, with the warning for an invalid child (`doenet-w0107`), as on a copy
- * of a value (`Copy.js`).
+ * of a value (`Copy.js`), and replaces nothing.
  */
 function markListCopyContentReplaced({
     list,
@@ -676,41 +680,31 @@ function markListCopyContentReplaced({
             entryWritten ||= child.trim() !== "";
             continue;
         }
-        // a reference as what it names (`$lab` of a `<label>`)
-        const type =
-            child.componentType === "_copy"
-                ? referencedTagAtLoad(child, allNodes)
-                : child.componentType;
+        // a reference as what it names (`$P` of a `<point>`)
+        const isReference = child.componentType === "_copy";
+        const type = isReference
+            ? referencedTagAtLoad(child, allNodes)
+            : child.componentType;
         if (type === undefined) {
             entryWritten = true;
             continue;
         }
-        const inherits = (base: string) =>
+        if (
             componentInfoObjects.isInheritedComponentType({
                 inheritedComponentType: type,
-                baseComponentType: base,
-            });
-        if (inherits("_constraint")) {
+                baseComponentType: "_constraint",
+            })
+        ) {
             continue;
         }
-        // A label or a description is no entry, nor taken as one where no
-        // child group of the list names it (none does): it is left out, as
-        // on a copy of a `<text>` (`isNotTakenByCopy` in `Copy.js`), though
-        // a `<textList>` written alone reads it as the text of an entry.
-        const presentation = ["label", "shortDescription", "description"];
-        if (presentation.some(inherits)) {
-            if (
-                !listGroupNames(
-                    list.componentType,
-                    componentInfoObjects,
-                    (base) => presentation.includes(base) && inherits(base),
-                )
-            ) {
-                notTaken.push({ child, type });
-            }
-            continue;
-        }
-        if (listTakesAsEntry(list.componentType, type, componentInfoObjects)) {
+        if (
+            listTakesAsEntry({
+                listType: list.componentType,
+                childType: type,
+                isReference,
+                componentInfoObjects,
+            })
+        ) {
             entryWritten = true;
         } else {
             notTaken.push({ child, type });
@@ -746,50 +740,55 @@ function markListCopyContentReplaced({
 }
 
 /**
- * Whether a child group of a list of `listType` names a type `names` picks
- * (a `<pointList>`'s `_constraint`).
+ * The tags of the inputs that are not built on `_input` (as `ChildMatcher`
+ * lists them).
  */
-function listGroupNames(
-    listType: string,
-    componentInfoObjects: ComponentInfoObjects,
-    names: (base: string) => boolean,
-) {
-    const listClass: any = componentInfoObjects.allComponentClasses[listType];
-    return (listClass?.childGroups ?? []).some(
-        ({ componentTypes }: { componentTypes?: string[] }) =>
-            componentTypes?.some(names),
-    );
-}
+const INPUTS_NOT_ON_INPUT = [
+    "slider",
+    "codeEditor",
+    "subsetOfRealsInput",
+    "orbitalDiagramInput",
+];
 
 /**
- * Whether a list of `listType` takes a child of `childType` as an entry, as
- * the list written alone does, so that a `copy` of a list given only
- * children it doesn't take keeps its source's entries (D78 decision 2):
+ * Whether a list of `listType` written alone takes a child of `childType`,
+ * written in it (or, when `isReference`, a reference to one, `$P`), as an
+ * entry or as a blank entry, so that a `copy` of a list given only children
+ * it doesn't take keeps its source's entries (D78 decision 2). It is decided
+ * by the code that matches the list's children when the document runs
+ * (`ChildMatcher`: `findChildGroup`, `findChildGroupForListEntries`), and
+ * by the steps before and around it that make an entry of a child the
+ * matching alone would not:
  *
  * - a list (a `<sequence>`, a `$nl` of a `<numberList>`) stands for its
- *   entries, and is judged by their type, as `ChildMatcher` matches it;
- * - one of the list's child groups takes it as itself;
- * - a boolean where the list's entries are numbers, maths, points or
- *   vectors is a blank with `doenet-w0203` (`booleanNumberMixAtLoad.ts`);
- * - else the list's entry is made from it (`typeChangeRule`: an input's
- *   value, a `<text>` in a `<numberList>`), or it is a blank with its own
- *   warning (a `<math>` in a `<booleanList>`, a `<line>` in a
- *   `<numberList>`), but not when the rule finds the two `unrelated` (a
- *   `<circle>` in a `<mathList>`, a `<point>` in a `<numberList>`) or the
- *   child a container (a `<p>`); and a point, a vector or coords is taken
- *   by a list of another of them only as what it stands in as (its
- *   adapters: a `<vector>` in a `<pointList>`, not a `<point>` in a
- *   `<vectorList>`);
- * - for a list with no entry type, what it stands in as is taken.
+ *   entries, and is judged by their type;
+ * - a reference to an input stands for its value (REF-1a,
+ *   `substituteValueOfReferencedInput`), a blank where its type is not
+ *   known from the document (a `<choiceInput>`'s);
+ * - a boolean where the entries are numbers, maths, points or vectors, and
+ *   a number, a math or a text where they are booleans, is a blank with
+ *   `doenet-w0203` (`booleanNumberMixAtLoad.ts`);
+ * - a reference to a component the list takes as one of its adapters is
+ *   made as that adapter (`Copy.js`), which the list matches (`$P` of a
+ *   `<point>` in a `<textList>`, its coordinates as text).
  *
- * A composite, whose content is not read here, or a type not known, is
- * taken.
+ * The one exception: a point or a vector in a list of numbers is matched
+ * as its coordinates, which make a blank number with no message, though no
+ * number is made from a point (`typeChangeRule`'s `unrelated`, as on a copy
+ * of a `<number>`); it is not taken. A composite, whose content is not read
+ * here, or a type not known, is taken.
  */
-function listTakesAsEntry(
-    listType: string,
-    childType: string,
-    componentInfoObjects: ComponentInfoObjects,
-): boolean {
+function listTakesAsEntry({
+    listType,
+    childType,
+    isReference,
+    componentInfoObjects,
+}: {
+    listType: string;
+    childType: string;
+    isReference: boolean;
+    componentInfoObjects: ComponentInfoObjects;
+}): boolean {
     const listClass: any = componentInfoObjects.allComponentClasses[listType];
     const childClass: any = componentInfoObjects.allComponentClasses[childType];
     if (
@@ -802,48 +801,81 @@ function listTakesAsEntry(
     ) {
         return true;
     }
-    const childEntryType: string | undefined =
-        childClass.listEntryComponentType;
-    if (childEntryType !== undefined && childEntryType !== childType) {
-        return listTakesAsEntry(listType, childEntryType, componentInfoObjects);
-    }
+    const matcher = { componentInfoObjects };
     const inherits = (type: string, base: string) =>
         componentInfoObjects.isInheritedComponentType({
             inheritedComponentType: type,
             baseComponentType: base,
         });
-    const groupTakes = (type: string) =>
-        listGroupNames(listType, componentInfoObjects, (base) =>
-            inherits(type, base),
-        );
-    if (groupTakes(childType)) {
-        return true;
-    }
-    const entryType: string | undefined = listClass.listEntryComponentType;
-    if (entryType === undefined) {
-        return adapterTypesOf(childType, componentInfoObjects).some(groupTakes);
-    }
     const isOneOf = (type: string, bases: string[]) =>
         bases.some((base) => inherits(type, base));
-    if (
-        isOneOf(childType, ["boolean", "booleanInput"]) &&
-        isOneOf(entryType, ["math", "number", "point", "vector"])
-    ) {
+    const entryType: string | undefined = listClass.listEntryComponentType;
+    const typeMixBlank = (type: string) =>
+        entryType !== undefined &&
+        ((isOneOf(type, ["boolean", "booleanInput"]) &&
+            isOneOf(entryType, ["math", "number", "point", "vector"])) ||
+            (isOneOf(type, ["math", "number", "text"]) &&
+                inherits(entryType, "boolean")));
+
+    const childEntryType: string | undefined =
+        childClass.listEntryComponentType;
+    if (childEntryType !== undefined) {
+        return (
+            findChildGroupNamingListType({
+                core: matcher,
+                componentType: childType,
+                parentClass: listClass,
+            }) !== undefined ||
+            findChildGroupForListEntries({
+                core: matcher,
+                entryType: childEntryType,
+                parentClass: listClass,
+            }).success ||
+            typeMixBlank(childEntryType)
+        );
+    }
+
+    const matches = (type: string) =>
+        findChildGroup({
+            core: matcher,
+            childType: type,
+            parentClass: listClass,
+        }).success;
+    if (matches(childType)) {
+        return !(
+            entryType !== undefined &&
+            inherits(entryType, "number") &&
+            isOneOf(childType, ["point", "vector"])
+        );
+    }
+    if (typeMixBlank(childType)) {
         return true;
     }
-    const rule: any = typeChangeRule({
-        writtenType: entryType,
-        sourceType: childType,
-        componentInfoObjects,
-    });
-    if (!rule.allowed) {
-        return !["unrelated", "container"].includes(rule.kind);
+    if (!isReference) {
+        return false;
     }
-    const geometric = ["point", "vector", "coords"];
-    if (isOneOf(entryType, geometric) && isOneOf(childType, geometric)) {
-        return adapterTypesOf(childType, componentInfoObjects).some(groupTakes);
+    if (
+        INPUTS_NOT_ON_INPUT.includes(childType) ||
+        inherits(childType, "_input")
+    ) {
+        const variable = childClass.variableForImplicitProp;
+        const description =
+            typeof variable === "string"
+                ? componentInfoObjects.publicStateVariableInfo[childType]
+                      ?.stateVariableDescriptions[variable]
+                : undefined;
+        const valueType = description?.createComponentOfType;
+        if (description?.isArray || typeof valueType !== "string") {
+            return true;
+        }
+        return listTakesAsEntry({
+            listType,
+            childType: valueType,
+            isReference: false,
+            componentInfoObjects,
+        });
     }
-    return true;
+    return adapterTypesOf(childType, componentInfoObjects).some(matches);
 }
 
 /**

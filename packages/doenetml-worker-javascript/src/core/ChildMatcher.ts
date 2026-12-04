@@ -1,4 +1,11 @@
 import type Core from "../Core";
+
+/**
+ * What matching a child to a child group reads of the core: only its
+ * component classes, so the matching can be run at load
+ * (`convertToCopy.ts`) as it is run here.
+ */
+type CoreWithComponentInfo = Pick<Core, "componentInfoObjects">;
 import { assignDoenetMLRange } from "@doenet/utils";
 import { createIsolatedComponents } from "./ComponentBuilder";
 import { isWrapperOfSeveral } from "../utils/wrappers";
@@ -801,7 +808,7 @@ export function findChildGroup({
     childType,
     parentClass,
 }: {
-    core: Core;
+    core: CoreWithComponentInfo;
     childType: string;
     parentClass: any;
 }): {
@@ -859,12 +866,12 @@ export function findChildGroup({
  * `componentType` is (`componentTypes: ["numberList"]`), so takes such a
  * list whole rather than its entries; `undefined` when there is none.
  */
-function findChildGroupNamingListType({
+export function findChildGroupNamingListType({
     core,
     componentType,
     parentClass,
 }: {
-    core: Core;
+    core: CoreWithComponentInfo;
     componentType: string;
     parentClass: any;
 }): string | undefined {
@@ -897,7 +904,7 @@ export function findChildGroupForListEntries({
     entryType,
     parentClass,
 }: {
-    core: Core;
+    core: CoreWithComponentInfo;
     entryType: string;
     parentClass: any;
 }): {
@@ -965,7 +972,7 @@ export function findChildGroupNoAdapters({
     parentClass,
     afterAdapters = false,
 }: {
-    core: Core;
+    core: CoreWithComponentInfo;
     componentType: string;
     parentClass: any;
     afterAdapters?: boolean;
