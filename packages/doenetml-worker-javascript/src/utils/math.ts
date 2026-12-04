@@ -1,4 +1,5 @@
 import me from "math-expressions";
+import { withBracketsSpelledOneWay } from "./parseMath";
 import type { Tree } from "math-expressions";
 
 import {
@@ -220,12 +221,14 @@ export function textToMathFactory({
     // itself holds the decimal exactly, and skipping the round-trip is what
     // lets it reach the display path intact.
     return (x: string) =>
-        me.fromText(x, {
-            appliedFunctionSymbols,
-            functionSymbols,
-            splitSymbols,
-            parseScientificNotation,
-        });
+        withEmptySetsWritten(
+            me.fromText(x, {
+                appliedFunctionSymbols,
+                functionSymbols,
+                splitSymbols,
+                parseScientificNotation,
+            }),
+        );
 }
 
 export var latexToAst = new me.converters.latexToAstObj({
@@ -255,7 +258,32 @@ export function latexToMathFactory({
     const wrap = splitSymbols
         ? wrapWordIncludingNumberWithVar
         : wrapWordWithVar;
-    return (x: string) => me.fromLatex(wrap(x, parseScientificNotation), opts);
+    return (x: string) =>
+        withEmptySetsWritten(
+            me.fromLatex(wrap(x, parseScientificNotation), opts),
+        );
+}
+
+/**
+ * `expression` with each set written with nothing in it, `{}` (`\{\}` in
+ * LaTeX), the empty set, as `{$l}` of an empty list is (D82). The parser
+ * reads it as a set holding a blank, `{＿}`. The same `expression` when it
+ * has none.
+ */
+function withEmptySetsWritten(expression: any) {
+    const tree = expression.tree;
+    const fixed = emptySetsWritten(tree);
+    return fixed === tree ? expression : me.fromAst(fixed);
+}
+
+function emptySetsWritten(tree: any): any {
+    if (!Array.isArray(tree)) {
+        return tree;
+    }
+    if (tree[0] === "set" && tree.length === 2 && tree[1] === BLANK) {
+        return ["set"];
+    }
+    return mapOperands(tree, emptySetsWritten);
 }
 
 export function findFiniteNumericalValue(value: any) {
@@ -969,8 +997,9 @@ export function listIsReferenced(list: any): boolean {
  * Whether `child`, a list written directly among the children of `parent`
  * (`<math>{<sequence length="$n"/>}</math>`, not a reference), stands
  * between brackets or commas: the text just before it ends with `(`, `[`,
- * `{` or `,`, and the text just after it starts with `)`, `]`, `}` or `,`
- * (LaTeX's `\left`, `\right`, `\{` and `\}` read as the brackets).
+ * `{`, `⟨` or `,`, and the text just after it starts with `)`, `]`, `}`,
+ * `⟩` or `,` (LaTeX's `\left`, `\right`, `\{`, `\}`, `\langle` and
+ * `\rangle` read as the brackets, `withBracketsSpelledOneWay`).
  * A list in brackets is its items written there (D82), so when it has none
  * it stands in as one empty list there, as a referenced list does. Anywhere
  * else, beside another child with no comma between
@@ -1003,15 +1032,15 @@ export function listIsWrittenInBrackets(parent: any, child: any): boolean {
     const after = textBeside(children.slice(ind + 1), "start");
     return (
         before !== null &&
-        (before === "" ? edgeIsBracket : "([{,".includes(before)) &&
+        (before === "" ? edgeIsBracket : "([{⟨,".includes(before)) &&
         after !== null &&
-        (after === "" ? edgeIsBracket : ")]},".includes(after))
+        (after === "" ? edgeIsBracket : ")]}⟩,".includes(after))
     );
 }
 
 /**
  * The first character of the text in `children` from their `side` toward
- * the list, white space and `\left`/`\right` dropped; `null` if a
+ * the list, white space dropped and brackets spelled one way; `null` if a
  * component comes first, `""` if there is no more text.
  */
 function textBeside(children: any[], side: "start" | "end"): string | null {
@@ -1019,10 +1048,7 @@ function textBeside(children: any[], side: "start" | "end"): string | null {
         if (typeof other !== "string") {
             return null;
         }
-        const text = other
-            .replace(/\\(left|right)/g, "")
-            .replace(/\\([{}])/g, "$1")
-            .trim();
+        const text = withBracketsSpelledOneWay(other).trim();
         if (text !== "") {
             return side === "end" ? text[text.length - 1] : text[0];
         }

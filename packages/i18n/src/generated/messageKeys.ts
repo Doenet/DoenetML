@@ -516,6 +516,7 @@ export type MessageKey =
     | "list-math-tuples-in-graph"
     | "input-written-where-not-shown"
     | "list-in-brackets-empty"
+    | "interval-endpoints-too-many"
     | "list-text-entry-holds-comma"
     | "math-input-entered-list"
     | "list-reference-joins-entry"
@@ -1272,6 +1273,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "list-math-tuples-in-graph",
     "input-written-where-not-shown",
     "list-in-brackets-empty",
+    "interval-endpoints-too-many",
     "list-text-entry-holds-comma",
     "math-input-entered-list",
     "list-reference-joins-entry",
