@@ -268,22 +268,46 @@ export function latexToMathFactory({
  * `expression` with each set written with nothing in it, `{}` (`\{\}` in
  * LaTeX), the empty set, as `{$l}` of an empty list is (D82). The parser
  * reads it as a set holding a blank, `{＿}`. The same `expression` when it
- * has none.
+ * has none. Replaced in place (`substitute_component`), not rebuilt from the
+ * tree, which would lose the decimals of the rest as written
+ * (`{35203423.02352343201, {}}`).
  */
 function withEmptySetsWritten(expression: any) {
     const tree = expression.tree;
-    const fixed = emptySetsWritten(tree);
-    return fixed === tree ? expression : me.fromAst(fixed);
+    if (isEmptySetWritten(tree)) {
+        return me.fromAst(["set"]);
+    }
+    let result = expression;
+    for (const path of emptySetsWrittenPaths(tree)) {
+        result = result.substitute_component(path, ["set"]);
+    }
+    return result;
 }
 
-function emptySetsWritten(tree: any): any {
+function isEmptySetWritten(tree: any) {
+    return (
+        Array.isArray(tree) &&
+        tree[0] === "set" &&
+        tree.length === 2 &&
+        tree[1] === BLANK
+    );
+}
+
+/**
+ * The paths (indices of operands, from 0) to the sets written with nothing
+ * in them among the operands of `tree`, as `substitute_component` takes them.
+ */
+function emptySetsWrittenPaths(tree: any): number[][] {
     if (!Array.isArray(tree)) {
-        return tree;
+        return [];
     }
-    if (tree[0] === "set" && tree.length === 2 && tree[1] === BLANK) {
-        return ["set"];
-    }
-    return mapOperands(tree, emptySetsWritten);
+    return tree
+        .slice(1)
+        .flatMap((operand: any, ind: number) =>
+            isEmptySetWritten(operand)
+                ? [[ind]]
+                : emptySetsWrittenPaths(operand).map((path) => [ind, ...path]),
+        );
 }
 
 export function findFiniteNumericalValue(value: any) {

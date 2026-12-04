@@ -804,6 +804,8 @@ describe("A list in brackets @group3", async () => {
     <math name="latex" format="latex">\\{\\}</math>
     <math name="leftRight" format="latex">\\left\\{ \\right\\}</math>
     <math name="nested">{x, {}}</math>
+    <math name="decimal" displayDigits="20">{35203423.02352343201, {}}</math>
+    <math name="decimalLatex" format="latex" displayDigits="20">\\{35203423.02352343201, \\{\\}\\}</math>
     <boolean name="equal">$s = {}</boolean>
     <answer name="ans">$s</answer>
     `);
@@ -823,6 +825,12 @@ describe("A list in brackets @group3", async () => {
             ["set"],
         ]);
         expect((await stateValues("equal")).value).eq(true);
+        // the rest of the math keeps its decimals as written
+        for (const name of ["decimal", "decimalLatex"]) {
+            expect((await stateValues(name)).text, name).eq(
+                "{35203423.02352343201, {}}",
+            );
+        }
 
         const ansIdx = await resolvePathToNodeIdx("ans");
         const inputIdx = (await stateValues("ans")).inputChildren[0]
