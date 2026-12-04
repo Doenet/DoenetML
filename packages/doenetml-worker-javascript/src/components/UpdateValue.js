@@ -1094,10 +1094,13 @@ export default class UpdateValue extends InlineComponent {
         let list = component;
         let entryVariable = name;
         let listClass = component.constructor;
+        // so does the tail of an entry of a vector list (`$vl[1].tail`)
         let listEntry =
             listClass.entriesHaveListDimensions !== undefined &&
-            component.state[name].arrayStateVariable ===
-                listClass.listValuesArrayName;
+            (component.state[name].arrayStateVariable ===
+                listClass.listValuesArrayName ||
+                (listClass.entriesHaveListDimensions &&
+                    component.state[name].arrayStateVariable === "entryTails"));
         if (!listEntry) {
             // a vector shadowing an entry of a vector list
             // (`<vector extend="$vl[1]"/>`) is written as the entry is
@@ -1123,9 +1126,16 @@ export default class UpdateValue extends InlineComponent {
             const endpoints = (await list.stateValues.entryChildEndpoints)?.[
                 arrayKey
             ];
-            const ownNumDimensions = endpoints
-                ? coordinatesOf(endpoints.tail).length
-                : (await list.stateValues.entryNumDimensions)?.[arrayKey];
+            // its source's: for an entry of a list a `<collect>` collects,
+            // that entry's, not the list's its tail is shown with
+            const entryOwnNumDimensions = (
+                await list.stateValues.entryNumDimensions
+            )?.[arrayKey];
+            const ownNumDimensions = Number.isFinite(entryOwnNumDimensions)
+                ? entryOwnNumDimensions
+                : endpoints
+                  ? coordinatesOf(endpoints.tail).length
+                  : undefined;
             if (
                 Number.isFinite(ownNumDimensions) &&
                 currentCount === numDimensions
@@ -1361,6 +1371,27 @@ async function fixedCanChange({ list, reason, ctx }) {
 }
 
 /**
+ * The vector that the `displacement` attribute of `vector` is, taken whole
+ * (`valueIsOneVector`: `$vl[1]`, `$V`), the one it was adapted from; `null`
+ * when it is not one vector.
+ */
+async function vectorOfDisplacementAttribute(vector, components) {
+    let math =
+        components[vector.attributes?.displacement?.component?.componentIdx];
+    if (!math || (await math.stateValues.valueIsOneVector) !== true) {
+        return null;
+    }
+    while (math && !math.adaptedFrom) {
+        const children = (math.activeChildren ?? []).filter(
+            (child) => typeof child === "object",
+        );
+        math =
+            children.length === 1 ? components[children[0].componentIdx] : null;
+    }
+    return math ? components[math.adaptedFrom.componentIdx] : null;
+}
+
+/**
  * `value`, written to `stateVariable` of `component`, with vector
  * arithmetic (`$P+(1,1)`, `2(3,4)`, written with no `simplify`) replaced by
  * the coordinates it evaluates to where the variable is a location
@@ -1383,20 +1414,28 @@ function coordinatesValueOfWrite({ component, stateVariable, value }) {
 
 /**
  * The entry of a vector list (`entriesHaveListDimensions`) whose value the
- * displacement (`name`) of the vector `component` shadows, through copies
- * (`<vector extend="$vl[1]"/>`, a copy of that): `{ list, entryVariable }`,
- * or `null` when the displacement is not the entry's.
+ * displacement (`name`) of the vector `component` is, through copies
+ * (`<vector extend="$vl[1]"/>`, a copy of that) and a displacement that is
+ * the entry written whole (`<vector displacement="$vl[1]"/>`,
+ * `<vector>$vl[1]</vector>`, #2775): `{ list, entryVariable }`, or `null`
+ * when the displacement is not the entry's.
  */
 async function shadowedVectorListEntry(component, name, components) {
     if (name !== "displacement" && name !== "displacementCoords") {
         return null;
     }
     let vector = component;
-    while (vector?.shadows && vector.state.displacementShadow) {
-        if (
-            (await vector.stateValues.sourceOfDisplacement) !== null ||
-            !(await vector.stateValues.basedOnDisplacement)
-        ) {
+    while (vector?.state?.displacementShadow) {
+        if (!(await vector.stateValues.basedOnDisplacement)) {
+            return null;
+        }
+        const source = await vector.stateValues.sourceOfDisplacement;
+        if (source === "displacementAttr") {
+            // the vector its displacement is, written whole
+            vector = await vectorOfDisplacementAttribute(vector, components);
+            continue;
+        }
+        if (source !== null || !vector.shadows) {
             return null;
         }
         const next = components[vector.shadows.componentIdx];

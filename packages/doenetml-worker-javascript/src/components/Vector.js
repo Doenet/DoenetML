@@ -2919,6 +2919,17 @@ export default class Vector extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "displacementShadow",
                 },
+                displacementAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "displacement",
+                    variableNames: ["value"],
+                },
+                displacementAttrIsOneVector: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "displacement",
+                    variableNames: ["valueIsOneVector"],
+                    variablesOptional: true,
+                },
                 displayWithAngleBrackets: {
                     dependencyType: "stateVariable",
                     variableName: "displayWithAngleBrackets",
@@ -2951,6 +2962,7 @@ export default class Vector extends GraphicalComponent {
             async inverseDefinition({
                 desiredStateVariableValues,
                 stateValues,
+                dependencyValues,
             }) {
                 // Vector arithmetic (`$V+(1,1)`, `2(3,4)`) is written as the
                 // coordinates it evaluates to, as the forward direction
@@ -2988,6 +3000,30 @@ export default class Vector extends GraphicalComponent {
                                     setDependency: "displacementShadow",
                                     desiredValue:
                                         desiredStateVariableValues.displacementCoords,
+                                },
+                            ],
+                        };
+                    }
+                    // So is one whose displacement is one vector, written
+                    // (`<vector displacement="$vl[1]"/>`, or
+                    // `<vector>$vl[1]</vector>`): the vector, an entry of a
+                    // `<vectorList>` here, judges the edit by its own
+                    // dimension, as for a copy of it (#2775).
+                    if (
+                        (await stateValues.basedOnDisplacement) &&
+                        (await stateValues.sourceOfDisplacement) ===
+                            "displacementAttr" &&
+                        dependencyValues.displacementAttrIsOneVector
+                            ?.stateValues.valueIsOneVector === true
+                    ) {
+                        return {
+                            success: true,
+                            instructions: [
+                                {
+                                    setDependency: "displacementAttr",
+                                    desiredValue:
+                                        desiredStateVariableValues.displacementCoords,
+                                    variableIndex: 0,
                                 },
                             ],
                         };

@@ -882,6 +882,149 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         });
     }
 
+    // A vector whose displacement is an item of a `<vectorList>`, written
+    // whole as its content or `displacement`, shows the list's dimension and
+    // judges an edit by the item's own, as `<vector extend="$vl[1]"/>` does
+    // (D53 item 1, #2775): `(7,8)` is the 2D item's, `(7,8,9)` is refused
+    // with a warning.
+    for (const vector of [
+        `<vector name="A">$vl[1]</vector>`,
+        `<vector name="A" displacement="$vl[1]"/>`,
+    ]) {
+        it(`a vector reading an item of a vectorList keeps the item's dimension: ${vector}`, async () => {
+            const loaded = await load(`
+    <vectorList name="vl">(1,2) (3,4,5)</vectorList>
+    ${vector}
+    <vector name="L" displacement="(1,2,0)"/>
+    <mathInput name="iA">$A</mathInput>
+    <updateValue name="u3" target="$A" newValue="(7,8,9)"/>
+    <updateValue name="u2" target="$A" newValue="(7,8)"/>
+    <updateValue name="u20" target="$A" newValue="(6,6,0)"/>
+    <updateValue name="uL" target="$L" newValue="(7,8)"/>
+    `);
+            const vectors = () => loaded.points("vl", "vectors");
+            expect(await loaded.text("A")).eq("(1, 2, 0)");
+            await loaded.click("u3");
+            expect(await vectors()).eqls([
+                [1, 2, 0],
+                [3, 4, 5],
+            ]);
+            await loaded.click("u2");
+            expect(await vectors()).eqls([
+                [7, 8, 0],
+                [3, 4, 5],
+            ]);
+            expect(await loaded.text("A")).eq("(7, 8, 0)");
+            await loaded.click("u20");
+            expect(await vectors()).eqls([
+                [6, 6, 0],
+                [3, 4, 5],
+            ]);
+
+            await loaded.type("iA", "(4,4,4)");
+            expect(await loaded.text("A")).eq("(6, 6, 0)");
+            await loaded.type("iA", "(4,4)");
+            expect(await vectors()).eqls([
+                [4, 4, 0],
+                [3, 4, 5],
+            ]);
+
+            // a vector whose displacement is written as text keeps its own
+            await loaded.click("uL");
+            expect(await loaded.text("L")).eq("(1, 2, 0)");
+
+            expect(loaded.messages("doenet-w0223")).eqls([
+                "This `<updateValue>` can't set `$A`: it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
+                "This `<updateValue>` can't set `$L`: it has 3 coordinates, and the new value has 2. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 3 coordinates.",
+            ]);
+        });
+    }
+
+    // The tail of an item of a `<vectorList>` keeps the item's dimension:
+    // another snaps back whole, rather than being cut to the `<vector>` the
+    // item comes from (D85 item 6, #2775).
+    it("the tail of an item of a vectorList keeps the item's dimension", async () => {
+        const loaded = await load(`
+    <vector name="V">(1,2)</vector>
+    <vectorList name="vl">$V (3,4,5) (6,7)</vectorList>
+    <updateValue name="u1Three" target="$vl[1].tail" newValue="(1,2,3)"/>
+    <updateValue name="u1" target="$vl[1].tail" newValue="(1,2)"/>
+    <updateValue name="u1Zero" target="$vl[1].tail" newValue="(2,2,0)"/>
+    <updateValue name="u3Three" target="$vl[3].tail" newValue="(1,1,1)"/>
+    <updateValue name="u3" target="$vl[3].tail" newValue="(1,1)"/>
+    <updateValue name="u2" target="$vl[2].tail" newValue="(1,1,1)"/>
+    <mathInput name="iTail">$vl[1].tail</mathInput>
+    `);
+        const tails = async () =>
+            (await loaded.sv("vl")).entryTails.map((x: any) => x.toString());
+        const tailV = async () =>
+            (await loaded.sv("V")).tail.map((x: any) => x.tree);
+        await loaded.click("u1Three");
+        expect(await tailV()).eqls([0, 0]);
+        await loaded.click("u1");
+        expect(await tailV()).eqls([1, 2]);
+        expect(await loaded.text("V")).eq("(1, 2)");
+        await loaded.click("u1Zero");
+        expect(await tailV()).eqls([2, 2]);
+        for (const name of ["u3Three", "u3", "u2"]) {
+            await loaded.click(name);
+        }
+        expect(await tails()).eqls(["(2, 2, 0)", "(1, 1, 1)", "(1, 1, 0)"]);
+
+        await loaded.type("iTail", "(5,5,5)");
+        expect(await tailV()).eqls([2, 2]);
+        await loaded.type("iTail", "(5,5)");
+        expect(await tailV()).eqls([5, 5]);
+
+        const message = (reference: string) =>
+            `This \`<updateValue>\` can't set \`${reference}\`: it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.`;
+        expect(loaded.messages("doenet-w0223")).eqls([
+            message("$vl[1].tail"),
+            message("$vl[3].tail"),
+        ]);
+    });
+
+    // An entry of a `<collect>` of a `<vectorList>` keeps its source's
+    // dimension (D53 item 1, #2775): a 2D edit of a 2D item is taken.
+    it("an entry of a collect of a vectorList keeps the item's dimension", async () => {
+        const loaded = await load(`
+    <vectorList name="vl">(1,2) (3,4,5)</vectorList>
+    <collect componentType="vector" name="c" from="$vl"/>
+    <mathInput name="i1">$c[1]</mathInput>
+    <mathInput name="i2">$c[2]</mathInput>
+    <updateValue name="u1" target="$c[1]" newValue="(6,6)"/>
+    <updateValue name="u1Three" target="$c[1]" newValue="(6,6,6)"/>
+    `);
+        const vectors = () => loaded.points("vl", "vectors");
+        await loaded.type("i1", "(1,3)");
+        expect(await vectors()).eqls([
+            [1, 3, 0],
+            [3, 4, 5],
+        ]);
+        await loaded.type("i1", "(1,3,4)");
+        await loaded.type("i2", "(1,1)");
+        expect(await vectors()).eqls([
+            [1, 3, 0],
+            [3, 4, 5],
+        ]);
+        await loaded.type("i1", "(2,3,0)");
+        await loaded.type("i2", "(1,1,1)");
+        expect(await vectors()).eqls([
+            [2, 3, 0],
+            [1, 1, 1],
+        ]);
+
+        await loaded.click("u1");
+        await loaded.click("u1Three");
+        expect(await vectors()).eqls([
+            [6, 6, 0],
+            [1, 1, 1],
+        ]);
+        expect(loaded.messages("doenet-w0223")).eqls([
+            "This `<updateValue>` can't set `$c[1]`: it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
+        ]);
+    });
+
     // A vector holding its own displacement, as a copy of an item of a
     // `<vectorList>` does, keeps its dimension.
     it("a vector holding its displacement keeps its dimension", async () => {

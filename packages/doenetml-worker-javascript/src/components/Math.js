@@ -723,6 +723,66 @@ export default class MathComponent extends InlineComponent {
             },
         };
 
+        // Whether the value is one `<vector>`, taken whole: adapted from
+        // a vector (`$vl[1]`, `$V`), or one child that is, with no text
+        // beside it. A vector whose displacement is such a value (`<vector
+        // displacement="$vl[1]"/>`, `<vector>$vl[1]</vector>`) writes an
+        // edit to it as given, for that vector to judge by its own
+        // dimension (D53 item 1, #2775).
+        // A tag deriving from `<math>` with children of its own kinds (an
+        // operator, `<matrix>`) is not one vector taken whole.
+        const readsChildren =
+            childGroupNames.includes("maths") &&
+            childGroupNames.includes("strings");
+        stateVariableDefinitions.valueIsOneVector = {
+            returnDependencies: () => ({
+                adapterSource: {
+                    dependencyType: "adapterSource",
+                },
+                ...(readsChildren
+                    ? {
+                          mathChildren: {
+                              dependencyType: "child",
+                              childGroups: ["maths"],
+                              variableNames: ["valueIsOneVector"],
+                              variablesOptional: true,
+                          },
+                          stringChildren: {
+                              dependencyType: "child",
+                              childGroups: ["strings"],
+                          },
+                      }
+                    : {}),
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
+                const source = dependencyValues.adapterSource;
+                if (source) {
+                    return {
+                        setValue: {
+                            valueIsOneVector:
+                                componentInfoObjects.isInheritedComponentType({
+                                    inheritedComponentType:
+                                        source.componentType,
+                                    baseComponentType: "vector",
+                                }),
+                        },
+                    };
+                }
+                const valueIsOneVector =
+                    readsChildren &&
+                    dependencyValues.mathChildren.length === 1 &&
+                    dependencyValues.mathChildren[0].stateValues
+                        .valueIsOneVector === true &&
+                    dependencyValues.stringChildren.every(
+                        (child) =>
+                            String(
+                                child?.stateValues?.value ?? child,
+                            ).trim() === "",
+                    );
+                return { setValue: { valueIsOneVector } };
+            },
+        };
+
         stateVariableDefinitions.mathChildrenWithCanBeModified = {
             returnDependencies: () => ({
                 mathChildren: {
