@@ -140,7 +140,7 @@ describe("An index after a one-shown-thing reaches into what it shows (D72) @gro
             `<conditionalContent name="cc"><case condition="true"><mathList>1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[2]"/>`,
         );
         expect(d.diagnostics()).eqls([
-            "doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To read them all as one value, write `<math>$cc</math>`.",
+            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To keep them all, write `<list extend="$cc"/>`.',
         ]);
         expect(await d.text("f")).eq("2");
     });

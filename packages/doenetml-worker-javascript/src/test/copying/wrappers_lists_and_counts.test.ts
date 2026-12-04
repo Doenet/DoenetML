@@ -173,7 +173,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
             `<mathInput name="n" prefill="3"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
         );
         expect(d.diagnostics()).eqls([
-            "doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 3. To use one of them, write `$r[1][1]`. To read them all as one value, write `<math>$r[1]</math>`.",
+            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 3. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
         ]);
         expect(d.errorCodes()).eqls([]);
         expect(await d.text("e")).eq("＿");

@@ -496,10 +496,28 @@ const HOLD_CHILDREN = new Set(["group", "sort", "shuffle", "list"]);
  */
 const ITEMS_AS_WRITTEN: Record<string, string[] | undefined> = {
     point: ["xs"],
-    vector: ["xs"],
     polyline: ["vertices"],
     polygon: ["vertices"],
 };
+
+/**
+ * The fewest items the property of `owner` that `ITEMS_AS_WRITTEN` names
+ * holds, whatever its attribute writes: a point has a `z` coordinate with
+ * `z` and a `y` with `y`, so `xs="5" y="3"` is two coordinates
+ * (`numDimensions` in `Point.js`). `undefined` when something else decides
+ * the count: a point's `coords`, which replace `xs`, or what it extends or
+ * copies, whose coordinates it may take.
+ */
+function fewestItemsWritten(owner: SerializedComponent): number | undefined {
+    if (owner.componentType !== "point") {
+        return 0;
+    }
+    const attributes: any = owner.attributes ?? {};
+    if (owner.extending || attributes.coords) {
+        return undefined;
+    }
+    return attributes.z ? 3 : attributes.y ? 2 : 0;
+}
 
 /**
  * The collections whose index picks one item that is the component written
@@ -1179,7 +1197,7 @@ export function checkTypeChangesAtLoad({
             // `<math extend="$P.xs"/>` of `xs="1 2"` is two maths (COLL-1)
             const written = writtenListOfProperty(copy);
             if (written !== undefined) {
-                const held = listHolding(written);
+                const held = listHolding(written.list, written.fewest);
                 return held.notOne ? { ...held, notOneTag: "list" } : held;
             }
             return { types: new Set(), skip: true };
@@ -1191,13 +1209,15 @@ export function checkTypeChangesAtLoad({
      * The list a property holding several values (`$P.xs`) is written as:
      * the attribute of its component of the same name, when it is a list
      * the author writes (`xs="1 2"`) and the property holds just its items
-     * (`ITEMS_AS_WRITTEN`); `undefined` otherwise (a property computed from
-     * others, not written, or whose count another attribute decides, as a
-     * function's `domain` has one interval per input).
+     * (`ITEMS_AS_WRITTEN`), with the fewest items it holds whatever the
+     * list writes (`fewestItemsWritten`); `undefined` otherwise (a property
+     * computed from others, not written, or whose count another attribute
+     * decides, as a function's `domain` has one interval per input, and a
+     * point's `coords` replace its `xs`).
      */
     function writtenListOfProperty(
         copy: SerializedComponent,
-    ): SerializedComponent | undefined {
+    ): { list: SerializedComponent; fewest: number } | undefined {
         const ref = refOf(copy);
         const part = ref?.unresolvedPath?.[0];
         if (
@@ -1214,13 +1234,15 @@ export function checkTypeChangesAtLoad({
         ) {
             return undefined;
         }
+        const fewest = owner ? fewestItemsWritten(owner) : undefined;
         const attribute: any = owner?.attributes?.[part.name];
         const list =
             attribute?.type === "component" ? attribute.component : undefined;
-        return list &&
+        return fewest !== undefined &&
+            list &&
             !list.extending &&
             isAuthoredListType(list.componentType, componentInfoObjects)
-            ? list
+            ? { list, fewest }
             : undefined;
     }
 
@@ -1414,8 +1436,10 @@ export function checkTypeChangesAtLoad({
      * a `<math>` made from an iteration holding a `<mathList>` of three is
      * `doenet-e0064` too. Any other list's entries can change without the
      * composite holding it making anything new, so it is not decided here.
+     * `fewest` is the fewest entries it stands for whatever it writes (a
+     * point's `xs` with `y` written holds two, `fewestItemsWritten`).
      */
-    function listHolding(list: SerializedComponent): Holding {
+    function listHolding(list: SerializedComponent, fewest = 0): Holding {
         if (!isAuthoredListType(list.componentType, componentInfoObjects)) {
             return { types: new Set(), skip: true };
         }
@@ -1424,11 +1448,12 @@ export function checkTypeChangesAtLoad({
         if (entries?.kind !== "written" || typeof type !== "string") {
             return { types: new Set(), skip: true };
         }
-        if (entries.count === 1) {
+        const count = Math.max(entries.count, fewest);
+        if (count === 1) {
             return { types: new Set([type]) };
         }
         return {
-            notOne: { reason: "count", count: entries.count, part: "entries" },
+            notOne: { reason: "count", count, part: "entries" },
             // as written: `list` for a `<list>`
             notOneTag: writtenComponentType(list),
             types: new Set([type]),

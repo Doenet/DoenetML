@@ -376,7 +376,7 @@ describe("A reference written as a different tag is allowed only between related
                 type: "error",
                 line: lineOf("mathFromList"),
                 message:
-                    "A `<math>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To read them all as one value, write `<math>$ml</math>`.",
+                    'A `<math>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To keep them all, write `<list extend="$ml"/>`.',
             },
         ]);
     });
