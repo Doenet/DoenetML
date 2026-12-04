@@ -2906,6 +2906,30 @@ export default class Vector extends GraphicalComponent {
             },
         };
 
+        // Whether the displacement attribute is one vector, taken whole
+        // (`displacement="$vl[1]"`, `<vector>$vl[1]</vector>`). Read only by
+        // `displacementCoords`' inverse, for an edit of another dimension,
+        // so it is a state variable of its own, resolved only then.
+        stateVariableDefinitions.displacementIsOneVector = {
+            returnDependencies: () => ({
+                displacementAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "displacement",
+                    variableNames: ["valueIsOneVector"],
+                    variablesOptional: true,
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        displacementIsOneVector:
+                            dependencyValues.displacementAttr?.stateValues
+                                .valueIsOneVector === true,
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.displacementCoords = {
             isLocation: true,
             returnDependencies: () => ({
@@ -2923,12 +2947,6 @@ export default class Vector extends GraphicalComponent {
                     dependencyType: "attributeComponent",
                     attributeName: "displacement",
                     variableNames: ["value"],
-                },
-                displacementAttrIsOneVector: {
-                    dependencyType: "attributeComponent",
-                    attributeName: "displacement",
-                    variableNames: ["valueIsOneVector"],
-                    variablesOptional: true,
                 },
                 displayWithAngleBrackets: {
                     dependencyType: "stateVariable",
@@ -2962,7 +2980,6 @@ export default class Vector extends GraphicalComponent {
             async inverseDefinition({
                 desiredStateVariableValues,
                 stateValues,
-                dependencyValues,
             }) {
                 // Vector arithmetic (`$V+(1,1)`, `2(3,4)`) is written as the
                 // coordinates it evaluates to, as the forward direction
@@ -3013,8 +3030,7 @@ export default class Vector extends GraphicalComponent {
                         (await stateValues.basedOnDisplacement) &&
                         (await stateValues.sourceOfDisplacement) ===
                             "displacementAttr" &&
-                        dependencyValues.displacementAttrIsOneVector
-                            ?.stateValues.valueIsOneVector === true
+                        (await stateValues.displacementIsOneVector)
                     ) {
                         return {
                             success: true,
