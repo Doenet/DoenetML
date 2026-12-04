@@ -57,6 +57,7 @@ import {
     writtenComponentType,
 } from "../listTypes";
 import { collectionWritten } from "./collectionsAtLoad";
+import { propertyTypeReader } from "./propertyTypesAtLoad";
 import {
     attributeOf,
     copyPicksOne,
@@ -178,10 +179,48 @@ export function checkNamesAfterCollectionsAtLoad({
     branches?: BranchReader;
 }): NameAfterCollection[] {
     const found: NameAfterCollection[] = [];
-    const { componentsByIdx, copiesByCreatedIdx } = documentReferents({
+    const referents = documentReferents({
         serializedComponents,
         componentInfoObjects,
     });
+    const { componentsByIdx, copiesByCreatedIdx } = referents;
+    let properties: ReturnType<typeof propertyTypeReader> | undefined;
+
+    /**
+     * The tag of the list a property of the component at `idx` named
+     * `part` is, when it holds several values of one type (`$P.xs`, a list
+     * of maths, `$poly.vertices`, of points; D46 part 1 item 3), so that a
+     * name or property after it is the list's own (COLL-2); `undefined`
+     * otherwise, a composite's property included.
+     */
+    function propertyListAt(idx: number, part: any): string | undefined {
+        if (
+            typeof part?.name !== "string" ||
+            part.name === "" ||
+            (part.index ?? []).length > 0
+        ) {
+            return undefined;
+        }
+        const componentType = referents.referentType(idx);
+        if (componentType === undefined || isComposite(componentType)) {
+            return undefined;
+        }
+        const owner = componentsByIdx.get(idx) ?? copiesByCreatedIdx.get(idx);
+        properties ??= propertyTypeReader({ componentInfoObjects, referents });
+        const property = properties.propertyTypeOf({
+            componentType,
+            node: owner?.componentType === "_placeholder" ? undefined : owner,
+            name: part.name,
+            numIndices: 0,
+        });
+        if (!property || "undecided" in property || !property.several) {
+            return undefined;
+        }
+        const listTag = `${property.type}List`;
+        return allClasses[listTag]?.listEntryComponentType === property.type
+            ? listTag
+            : undefined;
+    }
     const allClasses = componentInfoObjects.allComponentClasses as Record<
         string,
         any
@@ -790,13 +829,33 @@ export function checkNamesAfterCollectionsAtLoad({
         idx: number,
         path: any[],
     ):
-        | { nodeIdx: number; at: number; collection: string; index: string }
+        | {
+              nodeIdx: number;
+              at: number;
+              collection: string;
+              index: string;
+              ofProperty?: boolean;
+          }
         | undefined {
-        const [first] = path;
+        const [first, second] = path;
         if (typeof first?.name === "string" && first.name !== "") {
             const collection = collectionAt(idx, first.name);
             if (collection !== undefined) {
                 return { nodeIdx: idx, at: 0, collection, index: "[1]" };
+            }
+        }
+        // a property holding several values, followed by a name or a
+        // property (`$P.xs.text`): a list's own, or nothing (COLL-2)
+        if (typeof second?.name === "string" && second.name !== "") {
+            const listTag = propertyListAt(idx, first);
+            if (listTag !== undefined) {
+                return {
+                    nodeIdx: idx,
+                    at: 1,
+                    collection: listTag,
+                    index: "[1]",
+                    ofProperty: true,
+                };
             }
         }
         if (!branches) {
@@ -1149,18 +1208,24 @@ export function checkNamesAfterCollectionsAtLoad({
         if (!onPath) {
             return;
         }
-        const { nodeIdx, at, collection, index } = onPath;
-        const collectionNode =
-            componentsByIdx.get(nodeIdx) ?? copiesByCreatedIdx.get(nodeIdx);
+        const { nodeIdx, at, collection, index, ofProperty } = onPath;
+        // the component whose property it is, for a property holding several
+        // values, which is no collection itself
+        const collectionNode = ofProperty
+            ? undefined
+            : (componentsByIdx.get(nodeIdx) ?? copiesByCreatedIdx.get(nodeIdx));
         const path = fullPath.slice(at);
         const first = path[0];
         // A `<list>` (made the typed list of its type) counts its items only
         // with `numItems` (D46 part 1 item 10): a count property of the
         // typed tags names nothing after it.
-        const writtenAs =
-            collectionNode?.componentType === collection
-                ? writtenComponentType(collectionNode)
-                : collection;
+        // A property holding several values is a `<list>` (D46 part 1 item
+        // 3), as the messages name it.
+        const writtenAs = ofProperty
+            ? "list"
+            : collectionNode?.componentType === collection
+              ? writtenComponentType(collectionNode)
+              : collection;
         const countNotOnList =
             writtenAs === "list" &&
             COUNT_PROPERTIES_NOT_ON_LIST.includes(first.name);
@@ -1168,6 +1233,7 @@ export function checkNamesAfterCollectionsAtLoad({
             return;
         }
         if (
+            !ofProperty &&
             !NAMES_BELONG_TO_ITEMS.has(collection) &&
             allNames.has(first.name) &&
             writtenInside(nodeIdx, first.name)
@@ -1180,16 +1246,14 @@ export function checkNamesAfterCollectionsAtLoad({
             return;
         }
         const reference = doenetMLReferenceAsWritten(ref.originalPath, sources);
-        const itemItself = isItemItself(
-            writtenCollection(nodeIdx),
-            collection,
-            first.name,
-        );
+        const itemItself =
+            !ofProperty &&
+            isItemItself(writtenCollection(nodeIdx), collection, first.name);
         const kind = countNotOnList
             ? "count"
             : itemItself
               ? "item"
-              : isItemName(nodeIdx, collection, first.name)
+              : !ofProperty && isItemName(nodeIdx, collection, first.name)
                 ? "name"
                 : "property";
         // `$nl.text` asks for the text of the whole collection, which is
@@ -1221,9 +1285,10 @@ export function checkNamesAfterCollectionsAtLoad({
                     ) ?? reference),
         };
         // After a `<list>`, a new tag, it is an error (D75: the DoenetML
-        // proves it gives nothing); after the typed tags, a warning for now.
-        // It names nothing (a blank, or a missing tag) either way.
-        const onList = writtenAs === "list";
+        // proves it gives nothing); after the typed tags, and a property
+        // holding several values, a warning for now. It names nothing (a
+        // blank, or a missing tag) either way.
+        const onList = writtenAs === "list" && !ofProperty;
         const isTag =
             !inReferences &&
             (component.doenetAttributes?.forList !== undefined ||

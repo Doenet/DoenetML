@@ -1,3 +1,7 @@
+import {
+    isPropertyCountVariable,
+    propertyItemType,
+} from "../../core/propertyCountVariables";
 import me from "math-expressions";
 import { listEntryVariablesByEntry } from "../../utils/listEntrySource";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
@@ -4429,6 +4433,67 @@ export default class Copy extends CompositeComponent {
 }
 
 /**
+ * `doenet-w0104` for a reference to a property, after one item, of a
+ * property `source` holds several values in (`$P.xs[2].numItems`,
+ * `$poly.vertices[1].numItems`): the item is one component of its type
+ * (`propertyItemType`), so a property that type lacks names nothing, as
+ * after the component written alone. `undefined` for any other path.
+ */
+function missingPropertyOfPropertyItem({
+    source,
+    unresolvedPath,
+    originalPath,
+    allDoenetMLs,
+    componentInfoObjects,
+    publicAliasSubstitutions,
+}) {
+    const [first, second] = unresolvedPath ?? [];
+    if (
+        !source ||
+        unresolvedPath.length !== 2 ||
+        typeof first.name !== "string" ||
+        first.name === "" ||
+        first.index?.length !== 1 ||
+        typeof second?.name !== "string" ||
+        second.name === "" ||
+        second.index?.length > 0
+    ) {
+        return undefined;
+    }
+    const [arrayName] = publicAliasSubstitutions({
+        stateVariables: [first.name],
+        componentClass: source.constructor,
+    });
+    const itemType = propertyItemType(source, arrayName);
+    if (
+        itemType === undefined ||
+        typeHasProperty({
+            componentType: itemType,
+            propName: second.name,
+            componentInfoObjects,
+        })
+    ) {
+        return undefined;
+    }
+    const reference = doenetMLReferenceAsWritten(originalPath, allDoenetMLs);
+    return codedDiagnostic({
+        type: "warning",
+        code: "doenet-w0104",
+        args: {
+            reference,
+            ...suggestionArgs(
+                referenceWithPropertyCase({
+                    reference,
+                    propName: second.name,
+                    componentTypes: [itemType],
+                    componentInfoObjects,
+                }),
+            ),
+        },
+    });
+}
+
+/**
  * The warning for a reference that reached `replacementSource` with an index
  * left over that names nothing there (D27), or `undefined` when it has already
  * been reported.
@@ -4736,6 +4801,9 @@ export async function replacementFromProp({
         varName =
             isListEntryArrayVariable(target, propName) ||
             isValueEntriesVariable(propName) ||
+            // `numItems` of a property holding several values
+            // (`propertyCountVariables.ts`)
+            isPropertyCountVariable(propName) ||
             // `$g.fixed` of a group of several is the group's own
             // (`ownSettingOfWrapper`, D41 decision 3)
             (ownSettingOfWrapper(propName) === propName &&
@@ -4825,6 +4893,28 @@ export async function replacementFromProp({
                 if (indexDiagnostic) {
                     diagnostics.push(indexDiagnostic);
                 }
+                return {
+                    serializedReplacements: [],
+                    propVariablesCopiedByReplacement: [],
+                    diagnostics,
+                    nComponents,
+                };
+            }
+
+            // A property after one item of a property holding several
+            // values (`$P.xs[2].numItems`) that the item's type does not
+            // have names nothing, as after any one component of that type
+            // (`$m.numItems`, COLL-1).
+            const itemPropertyDiagnostic = missingPropertyOfPropertyItem({
+                source: components[replacementSource.componentIdx],
+                unresolvedPath,
+                originalPath: await component.stateValues.originalPath,
+                allDoenetMLs,
+                componentInfoObjects,
+                publicAliasSubstitutions,
+            });
+            if (itemPropertyDiagnostic) {
+                diagnostics.push(itemPropertyDiagnostic);
                 return {
                     serializedReplacements: [],
                     propVariablesCopiedByReplacement: [],
