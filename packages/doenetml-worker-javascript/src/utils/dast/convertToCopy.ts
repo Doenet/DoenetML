@@ -23,6 +23,12 @@ import { codedDiagnostic } from "../diagnostics";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
+import { getSelfReferentialFallbackPropName } from "../copy";
+import {
+    findChildGroup,
+    findChildGroupForListEntries,
+    findChildGroupNamingListType,
+} from "../../core/ChildMatcher";
 
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
@@ -619,32 +625,15 @@ export function convertRefsToCopies({
         if (wrappingComponent) {
             if (
                 wrappingComponent.doenetAttributes?.copyListViaComposite !==
-                    undefined &&
-                wrappingComponent.children.some((child) =>
-                    typeof child === "string"
-                        ? child.trim() !== ""
-                        : ![
-                              "label",
-                              "shortDescription",
-                              "description",
-                              "_constraint",
-                          ].some((base) =>
-                              componentInfoObjects.isInheritedComponentType({
-                                  inheritedComponentType: child.componentType,
-                                  baseComponentType: base,
-                              }),
-                          ),
-                )
+                undefined
             ) {
-                // The entries written on a `copy` of a list are its entries
-                // in place of the source's (D78 decision 2): the copy gives
-                // the list only what it takes from its source, not the
-                // source's entries (`Copy.js`). A label, a description or a
-                // constraint (a `<pointList>`'s) is not an entry.
-                newComponent.doenetAttributes = {
-                    ...newComponent.doenetAttributes,
-                    contentReplaced: true,
-                };
+                markListCopyContentReplaced({
+                    list: wrappingComponent,
+                    copy: newComponent,
+                    componentInfoObjects,
+                    allNodes,
+                    diagnostics,
+                });
             }
             wrappingComponent.children.unshift(newComponent);
             newComponents.push(wrappingComponent);
@@ -658,6 +647,290 @@ export function convertRefsToCopies({
     }
 
     return { components: newComponents, nComponents };
+}
+
+/**
+ * The entries written on a `copy` of a list are its entries in place of the
+ * source's (D78 decision 2): the copy (`copy`, the `_copy` the list `list`
+ * is made with) is marked `contentReplaced`, and gives the list only what
+ * it takes from its source, not the source's entries (`Copy.js`), when an
+ * entry is written. A constraint (a `<pointList>`'s) is not an entry. A
+ * child the list written alone takes no entry from (`listTakesAsEntry`: a
+ * `<circle>` in a `<mathList>`, a `<point>` in a `<numberList>`) is left
+ * out, with the warning for an invalid child (`doenet-w0107`), as on a copy
+ * of a value (`Copy.js`), and replaces nothing.
+ */
+function markListCopyContentReplaced({
+    list,
+    copy,
+    componentInfoObjects,
+    allNodes,
+    diagnostics,
+}: {
+    list: UnflattenedComponent;
+    copy: UnflattenedComponent;
+    componentInfoObjects: ComponentInfoObjects;
+    allNodes: NormalizedNode[];
+    diagnostics: DiagnosticRecord[];
+}) {
+    const notTaken: { child: UnflattenedComponent; type: string }[] = [];
+    let entryWritten = false;
+    for (const child of list.children) {
+        if (typeof child === "string") {
+            entryWritten ||= child.trim() !== "";
+            continue;
+        }
+        // a reference as what it names (`$P` of a `<point>`)
+        const isReference = child.componentType === "_copy";
+        const type = isReference
+            ? referencedTagAtLoad(child, allNodes)
+            : child.componentType;
+        if (type === undefined) {
+            entryWritten = true;
+            continue;
+        }
+        if (
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: type,
+                baseComponentType: "_constraint",
+            })
+        ) {
+            continue;
+        }
+        if (
+            listTakesAsEntry({
+                listType: list.componentType,
+                childType: type,
+                isReference,
+                componentInfoObjects,
+            })
+        ) {
+            entryWritten = true;
+        } else {
+            notTaken.push({ child, type });
+        }
+    }
+    if (notTaken.length > 0) {
+        list.children = list.children.filter(
+            (child) => !notTaken.some((x) => x.child === child),
+        );
+        diagnostics.push(
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0107",
+                args: {
+                    componentType: list.componentType,
+                    children: [
+                        ...new Set(
+                            notTaken.map(({ type }) => "`<" + type + ">`"),
+                        ),
+                    ].join(", "),
+                },
+                position: notTaken[0].child.position,
+                sourceDoc: notTaken[0].child.sourceDoc,
+            }),
+        );
+    }
+    if (entryWritten) {
+        copy.doenetAttributes = {
+            ...copy.doenetAttributes,
+            contentReplaced: true,
+        };
+    }
+}
+
+/**
+ * The tags of the inputs that are not built on `_input` (as `ChildMatcher`
+ * lists them).
+ */
+const INPUTS_NOT_ON_INPUT = [
+    "slider",
+    "codeEditor",
+    "subsetOfRealsInput",
+    "orbitalDiagramInput",
+];
+
+/**
+ * Whether a list of `listType` written alone takes a child of `childType`,
+ * written in it (or, when `isReference`, a reference to one, `$P`), as an
+ * entry or as a blank entry, so that a `copy` of a list given only children
+ * it doesn't take keeps its source's entries (D78 decision 2). It is decided
+ * by the code that matches the list's children when the document runs
+ * (`ChildMatcher`: `findChildGroup`, `findChildGroupForListEntries`), and
+ * by the steps before and around it that make an entry of a child the
+ * matching alone would not:
+ *
+ * - a list (a `<sequence>`, a `$nl` of a `<numberList>`) stands for its
+ *   entries, and is judged by their type;
+ * - an input written in the list is an error there (`doenet-e0100`,
+ *   `inputsWrittenWhereNotShownAtLoad`), which it is left to;
+ * - a reference to an input stands for its value (REF-1a,
+ *   `substituteValueOfReferencedInput`), a blank where its type is not
+ *   known from the document (a `<choiceInput>`'s);
+ * - a boolean where the entries are numbers, maths, points or vectors, and
+ *   a number, a math or a text (or a list of them) where they are booleans,
+ *   is a blank with `doenet-w0203` (`booleanNumberMixAtLoad.ts`);
+ * - a reference to a graphical component with a math or a text value, in
+ *   a list of maths, numbers, texts or booleans, reads that value
+ *   (`valueInPlaceOfCopy` in `Copy.js`, VAL-10), which the list matches
+ *   (`$P` of a `<point>` in a `<textList>`, its coordinates as text).
+ *
+ * The one exception: a point or a vector in a list of numbers is matched
+ * as its coordinates, which make a blank number with no message, though no
+ * number is made from a point (`typeChangeRule`'s `unrelated`, as on a copy
+ * of a `<number>`); it is not taken. A composite, whose content is not read
+ * here, or a type not known, is taken.
+ */
+function listTakesAsEntry({
+    listType,
+    childType,
+    isReference,
+    componentInfoObjects,
+}: {
+    listType: string;
+    childType: string;
+    isReference: boolean;
+    componentInfoObjects: ComponentInfoObjects;
+}): boolean {
+    const listClass: any = componentInfoObjects.allComponentClasses[listType];
+    const childClass: any = componentInfoObjects.allComponentClasses[childType];
+    if (
+        !listClass ||
+        !childClass ||
+        componentInfoObjects.isCompositeComponent({
+            componentType: childType,
+            includeNonStandard: true,
+        })
+    ) {
+        return true;
+    }
+    const matcher = { componentInfoObjects };
+    const inherits = (type: string, base: string) =>
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: type,
+            baseComponentType: base,
+        });
+    const isOneOf = (type: string, bases: string[]) =>
+        bases.some((base) => inherits(type, base));
+    const entryType: string | undefined = listClass.listEntryComponentType;
+    // a math itself, not one built on it (an `<interval>`, a `<matrix>`)
+    const isNumberOrMath = (type: string) =>
+        type === "math" || inherits(type, "number");
+    const typeMixBlank = (type: string) =>
+        entryType !== undefined &&
+        ((isOneOf(type, ["boolean", "booleanInput"]) &&
+            (isNumberOrMath(entryType) ||
+                isOneOf(entryType, ["point", "vector"]))) ||
+            ((isNumberOrMath(type) || inherits(type, "text")) &&
+                inherits(entryType, "boolean")));
+
+    const childEntryType: string | undefined =
+        childClass.listEntryComponentType;
+    if (childEntryType !== undefined) {
+        return (
+            findChildGroupNamingListType({
+                core: matcher,
+                componentType: childType,
+                parentClass: listClass,
+            }) !== undefined ||
+            findChildGroupForListEntries({
+                core: matcher,
+                entryType: childEntryType,
+                parentClass: listClass,
+            }).success ||
+            typeMixBlank(childEntryType)
+        );
+    }
+
+    if (
+        entryType !== undefined &&
+        inherits(entryType, "number") &&
+        isOneOf(childType, ["point", "vector"])
+    ) {
+        return false;
+    }
+    if (
+        isReference &&
+        inherits(childType, "_graphical") &&
+        getSelfReferentialFallbackPropName({
+            componentAncestors: [{ componentClass: listClass }],
+            componentInfoObjects,
+            replacementSourceComponentType: childType,
+        }) !== undefined
+    ) {
+        const variables =
+            componentInfoObjects.publicStateVariableInfo[childType];
+        const valueType =
+            variables?.stateVariableDescriptions?.value
+                ?.createComponentOfType ??
+            variables?.stateVariableDescriptions?.[
+                variables?.aliases?.value?.target
+            ]?.createComponentOfType;
+        if (typeof valueType === "string") {
+            return findChildGroup({
+                core: matcher,
+                childType: valueType,
+                parentClass: listClass,
+            }).success;
+        }
+    }
+    if (
+        findChildGroup({
+            core: matcher,
+            childType,
+            parentClass: listClass,
+        }).success
+    ) {
+        return true;
+    }
+    if (typeMixBlank(childType)) {
+        return true;
+    }
+    const isInput =
+        INPUTS_NOT_ON_INPUT.includes(childType) ||
+        inherits(childType, "_input");
+    if (!isReference) {
+        return isInput;
+    }
+    if (isInput) {
+        const variable = childClass.variableForImplicitProp;
+        const description =
+            typeof variable === "string"
+                ? componentInfoObjects.publicStateVariableInfo[childType]
+                      ?.stateVariableDescriptions[variable]
+                : undefined;
+        const valueType = description?.createComponentOfType;
+        if (description?.isArray || typeof valueType !== "string") {
+            return true;
+        }
+        return listTakesAsEntry({
+            listType,
+            childType: valueType,
+            isReference: false,
+            componentInfoObjects,
+        });
+    }
+    return false;
+}
+
+/**
+ * The tag a reference `copy` written as a child names, when it names a tag
+ * written in the DoenetML, with nothing after the name (`$lab` of a
+ * `<label name="lab">`), or `undefined`.
+ */
+function referencedTagAtLoad(
+    copy: UnflattenedComponent,
+    allNodes: NormalizedNode[],
+): string | undefined {
+    if (!copy.extending) {
+        return undefined;
+    }
+    const ref = unwrapSource(copy.extending);
+    if ((ref.unresolvedPath ?? []).length > 0 || !(ref.nodeIdx >= 0)) {
+        return undefined;
+    }
+    const node: any = allNodes[ref.nodeIdx];
+    return node?.type === "element" ? node.name : undefined;
 }
 
 /**

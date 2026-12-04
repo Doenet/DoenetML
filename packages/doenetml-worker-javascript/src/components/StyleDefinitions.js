@@ -94,6 +94,10 @@ export class StyleDefinition extends BaseComponent {
 
 export class StyleDefinitions extends BaseComponent {
     static componentType = "styleDefinitions";
+    // Its children are a set of like things it holds (its definitions), so a
+    // `copy` given children adds them after its source's, as a container's
+    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    static holdsItems = true;
 
     static rendererType = undefined;
 
