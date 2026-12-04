@@ -59,11 +59,62 @@ function writtenNumber(value: any): number | null {
     return null;
 }
 
+/** Whether two numbers written to one place are one number up to rounding. */
+function writtenNumbersAgree(a: number, b: number): boolean {
+    return Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b));
+}
+
+/**
+ * The numerals in a written string (not the digits of a name such as `x2`),
+ * and the text around them.
+ */
+const NUMERAL = /(?<![A-Za-z_\d.])(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
+
+/**
+ * Whether two strings written to one place are one value up to rounding:
+ * the same text around numerals that agree. A math's string child holding a
+ * tuple, `<math name="P">(0.1, 1)</math>`, is written "(0.43, 1)" by one
+ * vertex and "(0.43000000000000005, 1)" by another.
+ */
+function writtenStringsAgree(a: string, b: string): boolean {
+    const numeralsA = a.match(NUMERAL) ?? [];
+    const numeralsB = b.match(NUMERAL) ?? [];
+    return (
+        numeralsA.length > 0 &&
+        numeralsA.length === numeralsB.length &&
+        a.split(NUMERAL).join("#") === b.split(NUMERAL).join("#") &&
+        numeralsA.every((numeral, i) =>
+            writtenNumbersAgree(Number(numeral), Number(numeralsB[i])),
+        )
+    );
+}
+
+/**
+ * Whether two math trees are one up to rounding of their numbers, a tuple
+ * being a vector. (`equals` compares the entries of a vector exactly.)
+ */
+function mathTreesAgree(a: any, b: any): boolean {
+    if (typeof a === "number" && typeof b === "number") {
+        return writtenNumbersAgree(a, b);
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+        const vectorLike = (operator: any) =>
+            operator === "tuple" || operator === "vector";
+        return (
+            a.length === b.length &&
+            (a[0] === b[0] || (vectorLike(a[0]) && vectorLike(b[0]))) &&
+            a.every((entry, i) => i === 0 || mathTreesAgree(entry, b[i]))
+        );
+    }
+    return a === b;
+}
+
 /**
  * Whether two values written to one place in one update are the same value:
- * numbers (and strings that are numbers) up to rounding, maths by their
- * trees (or, failing that, as equal expressions), arrays and plain objects
- * entry by entry, and anything else by `===`.
+ * numbers (and strings that are numbers or hold numbers) up to rounding,
+ * maths by their trees up to rounding (or, failing that, as equal
+ * expressions), arrays and plain objects entry by entry, and anything else by
+ * `===`.
  */
 function writtenValuesAgree(a: any, b: any): boolean {
     if (a === b) {
@@ -75,10 +126,10 @@ function writtenValuesAgree(a: any, b: any): boolean {
     const numberA = writtenNumber(a);
     const numberB = writtenNumber(b);
     if (numberA !== null && numberB !== null) {
-        return (
-            Math.abs(numberA - numberB) <=
-            1e-12 * Math.max(1, Math.abs(numberA), Math.abs(numberB))
-        );
+        return writtenNumbersAgree(numberA, numberB);
+    }
+    if (typeof a === "string" && typeof b === "string") {
+        return writtenStringsAgree(a, b);
     }
     if (
         a == null ||
@@ -89,7 +140,7 @@ function writtenValuesAgree(a: any, b: any): boolean {
         return false;
     }
     if (a instanceof me.class && b instanceof me.class) {
-        if (JSON.stringify(a.tree) === JSON.stringify(b.tree)) {
+        if (mathTreesAgree(a.tree, b.tree)) {
             return true;
         }
         try {
@@ -142,14 +193,34 @@ export class EssentialValueWriter {
     core: Core;
 
     /**
-     * The collections of writes (`newStateVariableValues`) of one update in
-     * which one value was written twice with different values: the writes of
-     * one drag disagree, as a whole `<lineSegment endpoints="($x, 1) (2$x,
-     * 3)"/>` dragged by (2, 0) asks `x` to be 3 and 2. The first write wins
-     * (D65 decision 2); the update reads this to learn that the move it made
-     * is not the one asked for (INT-4, #2781 decision 5).
+     * Whether, in the collection of writes (`newStateVariableValues`) of one
+     * update, one value was written with different values by different
+     * paths: the writes of one drag disagree, as a whole `<lineSegment
+     * endpoints="($x, 1) (2$x, 3)"/>` dragged by (2, 0) asks `x` to be 3 and
+     * 2. The first write wins (D65 decision 2); the update reads this to
+     * learn that the move it made is not the one asked for (INT-4, #2781
+     * decision 5). Each path is judged by the last value it wrote: a path
+     * that writes a whole vector `<math name="P">(0.1, 1)</math>` with its
+     * old entries before the one it changes, as `$P.x` does, agrees with
+     * another that writes the same vector at once.
      */
-    writesDisagreedIn = new WeakSet<NewStateVariableValues>();
+    writesDisagreeIn(newStateVariableValues: NewStateVariableValues) {
+        const places = this._writtenThrough.get(newStateVariableValues);
+        if (!places) {
+            return false;
+        }
+        for (const byPath of places.values()) {
+            const values = [...byPath.values()];
+            for (let i = 0; i < values.length; i++) {
+                for (let j = i + 1; j < values.length; j++) {
+                    if (!writtenValuesAgree(values[i], values[j])) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
 
     constructor({ core }: { core: Core }) {
         this.core = core;
@@ -163,49 +234,41 @@ export class EssentialValueWriter {
     _writePath: ComponentIdx[] = [];
 
     /**
-     * For each value written in an update, the path (`_writePath`) by which
-     * it was last written, so that a write through another path can be told
-     * apart from an inverse writing its own targets again as it learns more
-     * of one drag (a polyline's vertices, which accumulate in its workspace).
+     * For each value written in an update, the last value written to it by
+     * each path (`_writePath`), so that a write through another path can be
+     * told apart from an inverse writing its own targets again as it learns
+     * more of one drag (a polyline's vertices, which accumulate in its
+     * workspace).
      */
     _writtenThrough = new WeakMap<
         NewStateVariableValues,
-        Map<string, string>
+        Map<string, Map<string, any>>
     >();
 
     /**
-     * Record a write to `place` in `newStateVariableValues`, where `previous`
-     * is what was written there before in this update (`hadPrevious`). Two
-     * writes that reach one value by different paths and give it different
-     * values disagree.
+     * Record a write of `value` to `place` in `newStateVariableValues`
+     * through the current `_writePath`.
      */
     _noteWrite({
         newStateVariableValues,
         place,
-        hadPrevious,
-        previous,
         value,
     }: {
         newStateVariableValues: NewStateVariableValues;
         place: string;
-        hadPrevious: boolean;
-        previous: any;
         value: any;
     }) {
-        let paths = this._writtenThrough.get(newStateVariableValues);
-        if (!paths) {
-            paths = new Map();
-            this._writtenThrough.set(newStateVariableValues, paths);
+        let places = this._writtenThrough.get(newStateVariableValues);
+        if (!places) {
+            places = new Map();
+            this._writtenThrough.set(newStateVariableValues, places);
         }
-        const path = this._writePath.join(">");
-        if (
-            hadPrevious &&
-            paths.get(place) !== path &&
-            !writtenValuesAgree(previous, value)
-        ) {
-            this.writesDisagreedIn.add(newStateVariableValues);
+        let byPath = places.get(place);
+        if (!byPath) {
+            byPath = new Map();
+            places.set(place, byPath);
         }
-        paths.set(place, path);
+        byPath.set(this._writePath.join(">"), value);
     }
 
     /**
@@ -1958,8 +2021,6 @@ export class EssentialValueWriter {
                     this._noteWrite({
                         newStateVariableValues,
                         place: `${component.componentIdx}|${varName}|${key}`,
-                        hadPrevious: key in written,
-                        previous: written[key],
                         value: value[key],
                     });
                 }
@@ -1970,8 +2031,6 @@ export class EssentialValueWriter {
             this._noteWrite({
                 newStateVariableValues,
                 place: `${component.componentIdx}|${varName}`,
-                hadPrevious: varName in written,
-                previous: written[varName],
                 value,
             });
             written[varName] = value;
@@ -2041,8 +2100,6 @@ export class EssentialValueWriter {
         this._noteWrite({
             newStateVariableValues,
             place: `${parent.componentIdx}|${key}`,
-            hadPrevious: key in newStateVariableValues[parent.componentIdx],
-            previous: newStateVariableValues[parent.componentIdx][key],
             value: newValue,
         });
         newStateVariableValues[parent.componentIdx][key] = newValue;

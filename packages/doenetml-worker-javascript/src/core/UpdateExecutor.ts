@@ -118,7 +118,7 @@ type PerformUpdateArgs = {
     transient?: boolean;
     /**
      * Leave everything as it was when two of this update's writes give one
-     * value different values (`EssentialValueWriter.writesDisagreedIn`).
+     * value different values (`EssentialValueWriter.writesDisagreeIn`).
      * A graphical object's rigid-translation follow-up sets it: when the
      * writes that would move the rest of the object along disagree, the move
      * can't be rigid, and the object keeps what the drag's own writes gave
@@ -607,7 +607,7 @@ export class UpdateExecutor {
             ...newStateVariableValuesProcessed,
             newStateVariableValues,
         ].some((values) =>
-            this.core.essentialValueWriter.writesDisagreedIn.has(values),
+            this.core.essentialValueWriter.writesDisagreeIn(values),
         );
 
         if (
