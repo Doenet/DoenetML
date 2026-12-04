@@ -25,6 +25,7 @@ import {
     withNumDimensions,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
+import { LIST_ENTRY_ARRAY_PREFIX } from "../utils/listEntryReference";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
     canChange,
@@ -1077,10 +1078,8 @@ export default class UpdateValue extends InlineComponent {
         const component = ctx.components[target.componentIdx];
         const name =
             component?.stateVarAliases?.[stateVariable] ?? stateVariable;
-        if (
-            !component?.state?.[name]?.isLocation ||
-            !component.state.numDimensions
-        ) {
+        const location = locationVariableOf(component, name);
+        if (location === null || !component.state.numDimensions) {
             return false;
         }
         const current = target.stateValues[stateVariable];
@@ -1094,13 +1093,16 @@ export default class UpdateValue extends InlineComponent {
         let list = component;
         let entryVariable = name;
         let listClass = component.constructor;
-        // so does the tail of an entry of a vector list (`$vl[1].tail`)
+        // so do the tail and head of an entry of a vector list
+        // (`$vl[1].tail`, `$vl[1].head`)
         let listEntry =
             listClass.entriesHaveListDimensions !== undefined &&
             (component.state[name].arrayStateVariable ===
                 listClass.listValuesArrayName ||
                 (listClass.entriesHaveListDimensions &&
-                    component.state[name].arrayStateVariable === "entryTails"));
+                    (component.state[name].arrayStateVariable ===
+                        "entryTails" ||
+                        location !== name)));
         if (!listEntry) {
             // a vector shadowing an entry of a vector list
             // (`<vector extend="$vl[1]"/>`) is written as the entry is
@@ -1395,21 +1397,44 @@ async function vectorOfDisplacementAttribute(vector, components) {
  * `value`, written to `stateVariable` of `component`, with vector
  * arithmetic (`$P+(1,1)`, `2(3,4)`, written with no `simplify`) replaced by
  * the coordinates it evaluates to where the variable is a location
- * (`isLocation`: a point's or vector's coordinates, one of a polygon's
- * vertices), or for each entry of a list of points or vectors written as a
- * whole, as the object's own coordinates are counted (#2775). Otherwise
- * vector arithmetic would be counted, and written, as one coordinate.
+ * (`locationVariableOf`: a point's or vector's coordinates, one of a
+ * polygon's vertices, the head of an entry of a vector list), as the
+ * object's own coordinates are counted (#2775). Otherwise vector arithmetic
+ * would be counted, and written, as one coordinate. A list written as a
+ * whole needs nothing: `newValue` is built as a list of points or vectors,
+ * whose entries are the coordinates they evaluate to.
  */
 function coordinatesValueOfWrite({ component, stateVariable, value }) {
-    if (Array.isArray(value)) {
-        return component?.constructor?.entriesHaveListDimensions === undefined
-            ? value
-            : value.map((entry) => coordinatesValueOf(entry));
-    }
     const name = component?.stateVarAliases?.[stateVariable] ?? stateVariable;
-    return value instanceof me.class && component?.state?.[name]?.isLocation
+    return value instanceof me.class &&
+        locationVariableOf(component, name) !== null
         ? coordinatesValueOf(value)
         : value;
+}
+
+/**
+ * The location (`isLocation`) that `name` of `component` writes: `name`
+ * itself, or, for an entry of an array made for a property of a list's
+ * entries (`__listEntry_head_1` of `$vl[1].head`,
+ * `listEntryPropertyArrays.ts`), the list's variable for that property
+ * (`entryHeads`) when it is one. `null` when it writes none.
+ */
+function locationVariableOf(component, name) {
+    const stateVarObj = component?.state?.[name];
+    if (stateVarObj?.isLocation) {
+        return name;
+    }
+    const arrayName = stateVarObj?.arrayStateVariable;
+    if (arrayName?.startsWith(LIST_ENTRY_ARRAY_PREFIX)) {
+        const listVariable =
+            component.constructor.listEntryStateVariables?.[
+                arrayName.slice(LIST_ENTRY_ARRAY_PREFIX.length)
+            ];
+        if (component.state[listVariable]?.isLocation) {
+            return listVariable;
+        }
+    }
+    return null;
 }
 
 /**

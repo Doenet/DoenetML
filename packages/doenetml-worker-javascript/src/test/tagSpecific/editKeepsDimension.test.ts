@@ -1035,6 +1035,49 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         ]);
     });
 
+    // So does its head: an `<updateValue>` giving it another dimension is
+    // refused saying why (DIAG-1, D85 item 6), as one of the item or its
+    // tail is, and vector arithmetic is the coordinates it evaluates to.
+    it("the head of an item of a vectorList keeps the item's dimension", async () => {
+        const loaded = await load(`
+    <vector name="V">(1,2)</vector>
+    <vectorList name="vl">$V (3,4,5) (6,7)</vectorList>
+    <vectorList name="two">(1,2) (3,4)</vectorList>
+    <updateValue name="u1Three" target="$vl[1].head" newValue="(1,2,3)"/>
+    <updateValue name="u1" target="$vl[1].head" newValue="(1,1)+(2,2)"/>
+    <updateValue name="u1Zero" target="$vl[1].head" newValue="(4,4,0)"/>
+    <updateValue name="u2" target="$vl[2].head" newValue="(1,1)"/>
+    <updateValue name="u3Three" target="$vl[3].head" newValue="(1,1,1)"/>
+    <updateValue name="uTwoZero" target="$two[1].head" newValue="(5,5,0)"/>
+    `);
+        for (const name of ["u1Three", "u2", "u3Three", "uTwoZero"]) {
+            await loaded.click(name);
+        }
+        expect(await loaded.text("V")).eq("(1, 2)");
+        expect(await loaded.points("vl", "vectors")).eqls([
+            [1, 2, 0],
+            [3, 4, 5],
+            [6, 7, 0],
+        ]);
+        expect(await loaded.points("two", "vectors")).eqls([
+            [1, 2],
+            [3, 4],
+        ]);
+        await loaded.click("u1");
+        expect(await loaded.text("V")).eq("(3, 3)");
+        await loaded.click("u1Zero");
+        expect(await loaded.text("V")).eq("(4, 4)");
+
+        const message = (reference: string, has: number, needs: number) =>
+            `This \`<updateValue>\` can't set \`${reference}\`: it has ${has} coordinates, and the new value has ${needs}. An action doesn't change the dimension of a point, vector or other graphical object: give the new value ${has} coordinates.`;
+        expect(loaded.messages("doenet-w0223")).eqls([
+            message("$vl[1].head", 2, 3),
+            message("$vl[2].head", 3, 2),
+            message("$vl[3].head", 2, 3),
+            message("$two[1].head", 2, 3),
+        ]);
+    });
+
     // An entry of a `<collect>` of a `<vectorList>` keeps its source's
     // dimension (D53 item 1, #2775): a 2D edit of a 2D item is taken.
     it("an entry of a collect of a vectorList keeps the item's dimension", async () => {
