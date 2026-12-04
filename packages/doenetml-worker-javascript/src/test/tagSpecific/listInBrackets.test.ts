@@ -802,6 +802,66 @@ describe("A list in brackets @group3", async () => {
         expect(await tree("wi")).eqls("y");
     });
 
+    it("text typed into the math stays as a list in it changes its count, and after a reload (INT-1)", async () => {
+        // Typing over the text of the math writes the text; the list's items
+        // are read again when its count changes, the text typed is kept.
+        const doenetML = `
+    <mathInput name="n" prefill="2" />
+    <sequence name="l" length="$n" hide />
+    <math name="written">(<sequence length="$n" />, x)</math>
+    <mathInput name="writtenInput" bindValueTo="$written" />
+    <math name="referenced">($l, x)</math>
+    <mathInput name="referencedInput" bindValueTo="$referenced" />
+    `;
+        let { core, resolvePathToNodeIdx, scoreState } = await load(doenetML);
+        async function tree(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                .value.tree;
+        }
+        async function type(name: string, latex: string) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        async function check(items: number[], last: string) {
+            const value = items.length === 0 ? last : ["tuple", ...items, last];
+            expect(await tree("written")).eqls(value);
+            expect(await tree("writtenInput")).eqls(value);
+            expect(await tree("referenced")).eqls(value);
+            expect(await tree("referencedInput")).eqls(value);
+        }
+
+        await check([1, 2], "x");
+        await type("writtenInput", "(1, 2, y)");
+        await type("referencedInput", "(1, 2, y)");
+        await check([1, 2], "y");
+
+        await type("n", "3");
+        await check([1, 2, 3], "y");
+        await type("n", "0");
+        await check([], "y");
+        await type("writtenInput", "z");
+        await type("referencedInput", "z");
+        await check([], "z");
+        await type("n", "1");
+        await check([1], "z");
+
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx, scoreState } = await load(
+            doenetML,
+            scoreState.state,
+        ));
+        await check([1], "z");
+        await type("n", "2");
+        await check([1, 2], "z");
+    });
+
     it("other maths built from children take the value without the empty list", async () => {
         const { core, resolvePathToNodeIdx } = await load(`
     <list name="l" />
