@@ -618,15 +618,14 @@ describe("an index into a select with no options", () => {
     });
 
     it("as a function argument", async () => {
-        // The positionless `w0106` beside it is the known duplicate of an
-        // argument in error given to a function (one cause, two
-        // diagnostics), not fixed here.
+        // one cause, one diagnostic (DIAG-4): no `w0106` for the function
+        // of the `<evaluate>` left unexpanded
         await expectBoth(
             `<function name="f" variables="z">10+z</function><select name="s"/><p name="p">$$f($s[1])</p>`,
             ["p"],
             {
                 texts: { p: "" },
-                diagnostics: ["error doenet-e0103", "warning doenet-w0106"],
+                diagnostics: ["error doenet-e0103"],
             },
         );
     });
@@ -698,17 +697,50 @@ describe("a `<setup>` beside what a pick shows", () => {
 });
 
 describe("a name in error as a function argument", () => {
-    // The positionless `w0106` beside the error is a known duplicate (one
-    // cause, two diagnostics), on main too. It is not fixed here: dropping
-    // every `w0106` of a component made an `_error` also hid real ones.
+    // One cause, one diagnostic (DIAG-4): the `<evaluate>` in error is not
+    // expanded, so the reference in its `function` is left unmatched, which
+    // is no `w0106` of its own (#2781). A reference in an attribute of a
+    // component in error to what wouldn't fit there is still one.
+    const f = `<function name="f" variables="z">10+z</function>`;
+    const pick = `<select name="cc"><option><text name="x">a</text></option><option><math name="x">3</math></option></select>`;
+
     it("gives its own error", async () => {
+        await expectBoth(f + pick + `<p name="p">$$f($cc.x)</p>`, ["p"], {
+            texts: { p: "" },
+            diagnostics: ["error doenet-e0094"],
+        });
+    });
+
+    it("gives its own error in an `<evaluate>`'s input", async () => {
         await expectBoth(
-            `<function name="f" variables="z">10+z</function>` +
-                `<select name="cc"><option><text name="x">a</text></option><option><math name="x">3</math></option></select>` +
-                `<p name="p">$$f($cc.x)</p>`,
+            f + pick + `<evaluate name="e" function="$f" input="$cc.x"/>`,
+            ["e"],
+            {
+                texts: { e: "(error)" },
+                diagnostics: ["error doenet-e0094"],
+            },
+        );
+    });
+
+    it("a missing name gives its own error", async () => {
+        await expectBoth(
+            f +
+                `<conditionalContent name="cc"><case condition="true"><math name="x">3</math></case><else><math name="y">4</math></else></conditionalContent>` +
+                `<p name="p">$$f($cc.x)</p><evaluate name="e" function="$f" input="$cc.x"/>`,
             ["p"],
             {
                 texts: { p: "" },
+                diagnostics: ["error doenet-e0093", "error doenet-e0093"],
+            },
+        );
+    });
+
+    it("an attribute of a component in error that doesn't fit is still reported", async () => {
+        await expectBoth(
+            pick + `<point name="P"/><graph grid="$P" xMin="$cc.x"/>`,
+            [],
+            {
+                texts: {},
                 diagnostics: ["error doenet-e0094", "warning doenet-w0106"],
             },
         );
