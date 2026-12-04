@@ -1107,8 +1107,15 @@ composite-circular-dependency =
 # case-sensitive (D51), so `$P.X` names nothing and suggests `$P.x`. An array
 # entry is suggested by index (NAME-2): `$P.X1` suggests `$P.xs[1]`, and
 # `$poly.Vertex2` suggests `$poly.vertices[2]`.
+# $reason is `contentReplaced` when $name is written among the entries of the
+# list a `copy` copies, which the entries written in the copy replace (D78
+# decision 2): `$L2.h` of `<mathList copy="$L" name="L2"><math>3</math>
+# </mathList>`, where `L` holds `<math name="h">`.
 reference-no-referent = No referent found for reference: `{ $reference }`{ $hasSuggestion ->
         [true] . Did you mean `{ $suggestion }`?
+       *[other] {""}
+    }{ $reason ->
+        [contentReplaced] : `{ $name }` is among the entries of what the list copies, which the entries written in the copy replace.
        *[other] {""}
     }
 
@@ -1252,7 +1259,9 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   doesn't take that (`<number>$line</number>`, D69). $sourceType is its
 #   tag, $componentType the value tag's, $standsInAs the tags it is read as
 #   (with $standsInAsCount their number), and $property a property of it
-#   that gives what is meant (`slope`), or `none`.
+#   that gives what is meant (`slope`), or `none`. $form `shown` is for a
+#   composite written in the value tag ($source, such as
+#   `<conditionalContent>`) that shows such a component, a $sourceType.
 # - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
 #   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
 #   components that are not values a function takes, neither as themselves
@@ -1313,6 +1322,13 @@ boolean-number-mix = { $reason ->
            *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
         }
         [standsInAs] { $form ->
+            [shown] { $standsInAsCount ->
+                [one] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
+               *[other] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
+            } { $property ->
+                [none] To show it, write the `{ $source }` outside the `<{ $componentType }>`.
+               *[other] To use its { $property }, give the `{ $source }` a name and write that name followed by `.{ $property }`.
+            }
             [tag] { $standsInAsCount ->
                 [one] This `{ $source }` is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
                *[other] This `{ $source }` is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
@@ -1550,18 +1566,27 @@ input-written-where-not-shown = { $copied ->
 
 # An info (D82): a list in brackets in a `<math>` is its items written
 # there, and the list ($reference, the reference as written, such as `$l`,
-# given when $hasReference is `yes`) has no items now, so `($l)` or `[$l]`
-# holds nothing. There is no empty tuple or array, so that is the blank `＿`.
-# Braces give the empty set instead. The list's count can change, so it is
-# an info, gone once the list has items. $reference and the braces are
-# DoenetML, which stays in English.
+# given when $hasReference is `yes`) has no items now, so `($l)`, `[$l]` or
+# `⟨$l⟩` holds nothing. There is no empty tuple, array or vector, so that is
+# the blank `＿`. Braces give the empty set instead. The list's count can
+# change, so it is an info, gone once the list has items. $reference and the
+# braces are DoenetML, which stays in English.
 list-in-brackets-empty = { $hasReference ->
         [yes] `{ $reference }`
        *[other] This list
-    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple. Braces around a list give the empty set when it has no items{ $hasReference ->
+    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple, array or vector. Braces around a list give the empty set when it has no items{ $hasReference ->
         [yes] , as `{"{"}{ $reference }{"}"}`
        *[other] {""}
     }.
+
+# A warning (VAL-5, #2722): a `<math>` is written as an interval, with
+# brackets of two kinds around it (`[1, 2, 7)`, `(1, 2, 7]`), but holds
+# $count values, more than an interval's two endpoints, so it can't be read
+# as math and is the blank `＿`. A list in the brackets counts as its items
+# (`[$l, 7)` of a list of two is `[1, 2, 7)`), so $count can change, and the
+# warning goes once there are two. The examples are DoenetML, which stays in
+# English.
+interval-endpoints-too-many = This math is written as an interval with { $count } endpoints, so it is a blank: an interval has two, as `[1, 7)` does. For a tuple or an array of the values, put them in brackets of one kind, as in `(1, 2, 7)` or `[1, 2, 7]`.
 
 # An info (#2713 item 7): a list of texts shows its entries separated by
 # commas, so an entry whose text holds a comma ($entry, the entry's text, such
@@ -1962,7 +1987,10 @@ type-change-property-not-one-value = { $holds ->
 # $value is the value of `$source` now. $valueCheck says what it would have
 # to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
 # (`measure`), not a tuple, vector, list, matrix, interval or set, for an
-# angle made from a math or a text (D78 decision 3); or a number, for a
+# angle made from a math or a text (D78 decision 3), or (`measureFromText`)
+# for an angle made from a text that can't be read as math at all, such as
+# LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
+# `<text>` that stays in English; or a number, for a
 # number made from a text. `numberInContent` is for a `<number>` whose
 # content holds a text that isn't a number (`<number>$t</number>`, REF-5):
 # $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
@@ -1983,6 +2011,7 @@ type-change-value-not-convertible =
         [arrayInContent] This `<{ $componentType }>` reads { $value }, an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
+        [measureFromText] A `<{ $componentType }>` can't be made from `{ $source }` while its text, “{ $value }”, can't be read as math, so it is missing until it can. If the text is LaTeX, write `isLatex` on it.
         [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.
        *[number] A `<{ $componentType }>` can't be made from `{ $source }` while its value, “{ $value }”, isn't a number, so it is missing until it is.
     }
@@ -2040,11 +2069,16 @@ attribute-ignored-in-mode = The `{ $attribute }` attribute is ignored: a `<{ $co
 ## Sizes (`width`, `height`, #1788)
 
 # A size the component can't read, so it is ignored and the component has its
-# default size. $attribute is an attribute name and $value what the author
-# wrote; $reason is `no-number` when it doesn't begin with a number, `unit`
-# when $unit is not a unit a size takes, and `negative` for a size below
-# zero. Attribute names and units stay in English.
-component-size-unreadable = The `{ $attribute }` attribute is ignored, so the default is used: { $reason ->
+# default size, or, on a tag made from another with `copy`, `copyWithState`
+# or `extend` ($fallback is `source`), the size of what it is made from.
+# $attribute is an attribute name and $value what the author wrote; $reason
+# is `no-number` when it doesn't begin with a number, `unit` when $unit is not
+# a unit a size takes, and `negative` for a size below zero. Attribute names
+# and units stay in English.
+component-size-unreadable = The `{ $attribute }` attribute is ignored, so { $fallback ->
+        [source] the size of what it is made from
+       *[default] the default
+    } is used: { $reason ->
         [no-number] a size begins with a number, such as `300px` or `50%`, and it is `{ $value }`.
         [negative] a size can't be negative, and it is `{ $value }`.
        *[unit] `{ $unit }` isn't a unit of size. Write pixels (`px`), a percentage (`%`), or `in`, `cm`, `mm` or `pt`.

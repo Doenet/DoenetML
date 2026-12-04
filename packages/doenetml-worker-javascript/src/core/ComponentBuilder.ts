@@ -797,7 +797,9 @@ export async function createChildrenThenComponent({
         }
     } else if (
         lastErrorMessageFromAttribute ||
-        (lastErrorMessage && !componentClass.canDisplayChildErrors)
+        (lastErrorMessage &&
+            !componentClass.canDisplayChildErrors &&
+            !componentClass.leavesOutChildErrors)
     ) {
         // We have to deal with two special cases where errors wouldn't be displayed:
         // 1. there is an error message from an attribute, or
@@ -1129,7 +1131,17 @@ export async function createChildrenThenComponent({
 
     core.parameterStack.pop();
 
-    const results = { newComponent: newComponent, lastErrorMessage };
+    // A component that leaves out a child in error (a `<graph>`, a
+    // `<point>`, `leavesOutChildErrors`) is made without it, so the error
+    // goes no further up (DIAG-5).
+    const results = {
+        newComponent: newComponent,
+        lastErrorMessage:
+            componentClass.leavesOutChildErrors &&
+            newComponent.componentType !== "_error"
+                ? ""
+                : lastErrorMessage,
+    };
 
     return results;
 }

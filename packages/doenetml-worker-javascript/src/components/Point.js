@@ -40,6 +40,7 @@ import {
     unusedContentAttribute,
 } from "../utils/coordinateContent";
 import { levelFromSource } from "../utils/decidedByDoenetML";
+import { returnChildErrorsLeftOutDefinition } from "../utils/childErrorsLeftOut";
 
 export default class Point extends GraphicalComponent {
     constructor(args) {
@@ -291,6 +292,35 @@ export default class Point extends GraphicalComponent {
                 }
             }
 
+            // A child in error before or after the content (an unknown tag
+            // written beside the coordinates) is left out of the value, and
+            // kept as a child the point leaves out (`leavesOutChildErrors`).
+            // One between pieces of the content is part of the value.
+            const errorChildren = [];
+            const isErrorOrBlank = (child) =>
+                typeof child === "string"
+                    ? child.trim() === ""
+                    : componentIsSpecifiedType(child, "_error");
+            while (
+                componentChildren.length > 0 &&
+                isErrorOrBlank(componentChildren[0])
+            ) {
+                const child = componentChildren.shift();
+                if (typeof child !== "string") {
+                    errorChildren.push(child);
+                }
+            }
+            while (
+                componentChildren.length > 0 &&
+                isErrorOrBlank(componentChildren[componentChildren.length - 1])
+            ) {
+                const child = componentChildren.pop();
+                if (typeof child !== "string") {
+                    errorChildren.unshift(child);
+                }
+            }
+            nonComponentChildrenEnd.push(...errorChildren);
+
             if (componentChildren.length === 0) {
                 return { success: false };
             }
@@ -496,6 +526,11 @@ export default class Point extends GraphicalComponent {
         return sugarInstructions;
     }
 
+    // A child in error (an unknown tag, a constraint in error) is left out,
+    // and reported where it is written: the point keeps its value, with no
+    // such constraint, rather than becoming the error itself (DIAG-5).
+    static leavesOutChildErrors = true;
+
     static returnChildGroups() {
         let childGroups = super.returnChildGroups();
 
@@ -509,6 +544,11 @@ export default class Point extends GraphicalComponent {
                     group: "constraints",
                     componentTypes: ["_constraint"],
                 },
+                // a child in error, left out (`leavesOutChildErrors`)
+                {
+                    group: "childErrors",
+                    componentTypes: ["_error"],
+                },
             ],
         );
 
@@ -517,6 +557,10 @@ export default class Point extends GraphicalComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // the errors it left out, shown below the graph it is drawn in
+        stateVariableDefinitions.childErrorsLeftOut =
+            returnChildErrorsLeftOutDefinition();
 
         // Whether it holds only references that name nothing, as its
         // children or its `coords` (`center="$nothing"`), which makes a shape

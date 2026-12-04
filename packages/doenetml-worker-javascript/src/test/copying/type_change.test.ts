@@ -383,8 +383,8 @@ describe("A reference written as a different tag is allowed only between related
 
     it("an error in place of what is referenced is not reported again as a type change", async () => {
         const { texts, typeChangeDiagnostics } = await setup(`
-<p name="p0"><count name="bad" value="1">1</count></p>
-<group name="g"><count value="1">1</count></group>
+<p name="p0"><count name="bad" displayDigits>1</count></p>
+<group name="g"><count displayDigits>1</count></group>
 <p name="p1"><count copy="$bad"/></p>
 <p name="p2"><text extend="$bad"/></p>
 <p name="p3"><text extend="$g"/></p>

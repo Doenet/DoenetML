@@ -179,13 +179,11 @@ describe("An attribute a copy or extend does not have @group4", async () => {
                     'Invalid attribute "blink" for a component of type `<module>`.',
                 ],
             ]);
-            // marked at the module: an attribute a `<module>` takes
-            // whatever its name keeps no position of its own (known gap)
+            // marked at the attribute (DIAG-4, D76 decision 5)
             const { start, end } = shown.errors[0].position!;
-            expect(
-                doenetML.substring(start.offset!, end.offset!),
-                doenetML,
-            ).toMatch(/^<module [^>]*blink="true"/);
+            expect(doenetML.substring(start.offset!, end.offset!), doenetML).eq(
+                `blink="true"`,
+            );
         }
     });
 

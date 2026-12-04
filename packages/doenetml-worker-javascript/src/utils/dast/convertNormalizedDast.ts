@@ -1893,7 +1893,16 @@ export function expandUnflattenedToSerializedComponents({
             });
             let attributes: Record<string, SerializedAttribute> =
                 expandResult.attributes;
-            diagnostics.push(...expandResult.diagnostics);
+            // Inside a tag that ignores its children's errors (a
+            // `<codeEditor>`'s), an attribute a tag doesn't have is not
+            // reported, as when it made the tag an `_error`.
+            diagnostics.push(
+                ...(ignoreErrors
+                    ? expandResult.diagnostics.filter(
+                          (diagnostic) => diagnostic.code !== "doenet-e0004",
+                      )
+                    : expandResult.diagnostics),
+            );
             nComponents = expandResult.nComponents;
 
             const defaultPrimitiveResult = addDefaultPrimitiveAttributes({
@@ -2135,29 +2144,6 @@ export function expandAllUnflattenedAttributes({
 
     let attributes: Record<string, SerializedAttribute> = {};
 
-    // The `<document>` is the root, which nothing can replace: an attribute
-    // it doesn't have is reported at the attribute, which
-    // is ignored, and the rest of the document renders (DIAG-5, #2614 item 1). Anywhere else, it
-    // is thrown, and the component becomes an `_error`.
-    const keepComponent = componentClass.componentType === "document";
-    function attributeError(
-        error: DiagnosticError,
-        attribute: UnflattenedAttribute,
-    ) {
-        if (!keepComponent) {
-            throw error;
-        }
-        diagnostics.push(
-            codedDiagnostic({
-                type: "error",
-                code: error.code as any,
-                args: error.args as any,
-                position: attribute.position,
-                sourceDoc: attribute.sourceDoc,
-            }),
-        );
-    }
-
     // A size written as a literal that can't be read as written is warned of
     // at the attribute, and left out (the default) or read as 100% (#1788).
     const sizesRead = readComponentSizesAtLoad({
@@ -2259,9 +2245,18 @@ export function expandAllUnflattenedAttributes({
             diagnostics.push(...res.diagnostics);
             nComponents = res.nComponents;
         } else {
-            attributeError(
-                new DiagnosticError({
+            // An attribute the tag doesn't have is the error `doenet-e0004`
+            // at the attribute, and the tag is made as if it weren't
+            // written, in every form (D76 decision 5; DIAG-4, DIAG-5):
+            // `<math foo="1">x</math>` shows `x`, as on a `copy` or `extend`
+            // (`convertToCopy.ts`).
+            const attribute = unflattenedAttributes[attr];
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "error",
                     code: "doenet-e0004",
+                    position: attribute.position,
+                    sourceDoc: attribute.sourceDoc,
                     args: {
                         attribute: attr,
                         // What the author wrote, not what the component was
@@ -2279,7 +2274,6 @@ export function expandAllUnflattenedAttributes({
                         ),
                     },
                 }),
-                unflattenedAttributes[attr],
             );
         }
     }

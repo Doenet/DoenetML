@@ -88,6 +88,53 @@ describe("An attribute the mode written doesn't read @group4", () => {
         ]);
         expect(marked(warnings)).eqls([`yMin="2"`, `bins="3"`, `markers`]);
     });
+
+    it("a text slider's from, to and step (#2738 item 7)", async () => {
+        const doenetML = `<slider type="text" from="1" to="3" step="1"><text>a</text><text>b</text></slider>
+<slider from="1" to="3" step="1"/>`;
+        const { warnings, marked } = await load(doenetML);
+        expect(warnings.map((w) => w.code)).eqls(Array(3).fill("doenet-w0217"));
+        expect(marked(warnings)).eqls([`from="1"`, `to="3"`, `step="1"`]);
+        expect(warnings[0].message).eq(
+            "The `from` attribute is ignored: a `<slider>` reads it only when `type` is `number`, and here `type` is `text`.",
+        );
+    });
+
+    it("on a copy or extend, with the mode the copy will have (#2738 item 6)", async () => {
+        const doenetML = `<chart name="c" type="bar"><series>1 2</series></chart>
+<chart name="d" copy="$c" type="pie" yMin="0"/>
+<chart extend="$c" yMin="0" bins="2"/>
+<chart extend="$d" bins="2"/>
+<sampleRandomNumbers name="s" type="gaussian"/>
+<sampleRandomNumbers copy="$s" from="2"/>
+<sampleRandomNumbers copy="$s" type="uniform" mean="1"/>
+<sampleRandomNumbers name="s2"/>
+<sampleRandomNumbers copy="$s2" mean="1"/>
+<sampleRandomNumbers name="s3" type="$t"/><text name="t">gaussian</text>
+<sampleRandomNumbers copy="$s3" from="1"/>`;
+        const { warnings, errors, marked } = await load(doenetML);
+        expect(errors).eqls([]);
+        expect(warnings.map((w) => w.code)).eqls(Array(6).fill("doenet-w0217"));
+        // written on the copy, else on what it is made from, else its
+        // default; nothing where the DoenetML doesn't say (a mode written
+        // with a reference)
+        expect(marked(warnings)).eqls([
+            `yMin="0"`,
+            `bins="2"`,
+            `bins="2"`,
+            `from="2"`,
+            `mean="1"`,
+            `mean="1"`,
+        ]);
+        expect(warnings.map((w) => w.message)).eqls([
+            "The `yMin` attribute is ignored: a `<chart>` reads it only when `type` is `bar`, `line`, `scatter`, `box`, or `histogram`, and here `type` is `pie`.",
+            "The `bins` attribute is ignored: a `<chart>` reads it only when `type` is `histogram`, and here `type` is `bar`.",
+            "The `bins` attribute is ignored: a `<chart>` reads it only when `type` is `histogram`, and here `type` is `pie`.",
+            "The `from` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
+            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform`.",
+            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform` (the default).",
+        ]);
+    });
 });
 
 /**
@@ -100,15 +147,17 @@ describe("A <proof> has no number to include @group4", () => {
             "includeAutoNumber",
             "includeAutoNumberIfNoTitle",
         ]) {
-            const doenetML = `<proof ${attribute}><p>a</p></proof>`;
-            const { errors, warnings, marked } = await load(doenetML);
+            const doenetML = `<proof name="pr" ${attribute}><p>a</p></proof>`;
+            const { errors, warnings, marked, stateOf } = await load(doenetML);
             expect(warnings).eqls([]);
             expect(errors.map((e) => e.code)).eqls(["doenet-e0004"]);
             expect(errors[0].message).eq(
                 `Invalid attribute "${attribute}" for a component of type \`<proof>\`.`,
             );
-            // written plainly, the tag is in error, and marked whole
-            expect(marked(errors)).eqls([doenetML]);
+            // marked at the attribute, and the proof is made without it
+            // (D76 decision 5)
+            expect(marked(errors)).eqls([attribute]);
+            expect((await stateOf("pr")).componentType).eq("proof");
         }
     });
 
@@ -237,6 +286,134 @@ describe("A tag placed where no parent uses it @group4", () => {
  * no word.
  */
 describe("A size it can't read as written @group4", () => {
+    it("on a copy or extend is warned of, and the size is that of what it is made from (#2738 items 5, 6)", async () => {
+        const doenetML = `<codeEditor name="c" width="300px"/>
+<codeEditor name="c1" copy="$c" width="wide"/>
+<codeEditor name="c2" extend="$c" width="-20px"/>
+<codeEditor name="c3" copyWithState="$c" width="300 furlongs"/>
+<codeEditor name="c4" extend="$c" width="150%"/>
+<codeEditor name="c5" extend="$c" width="2em"/>
+<image name="i" source="a.png" width="300px"/>
+<image name="i1" source="a.png" extend="$i" width="wide"/>
+<image name="i2" source="a.png" extend="$i"/>`;
+        const { stateOf, warnings, errors, marked } = await load(doenetML);
+        expect(errors).eqls([]);
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0218",
+            "doenet-w0218",
+            "doenet-w0218",
+            "doenet-w0220",
+            "doenet-w0220",
+            "doenet-w0218",
+        ]);
+        expect(marked(warnings)).eqls([
+            `width="wide"`,
+            `width="-20px"`,
+            `width="300 furlongs"`,
+            `width="150%"`,
+            `width="2em"`,
+            `width="wide"`,
+        ]);
+        expect(warnings[0].message).eq(
+            "The `width` attribute is ignored, so the size of what it is made from is used: a size begins with a number, such as `300px` or `50%`, and it is `wide`.",
+        );
+        const sourceWidth = (await stateOf("c")).stateValues.width;
+        for (const name of ["c1", "c2", "c3"]) {
+            expect((await stateOf(name)).stateValues.width, name).eqls(
+                sourceWidth,
+            );
+        }
+        for (const name of ["c4", "c5"]) {
+            expect((await stateOf(name)).stateValues.width, name).eqls({
+                size: 100,
+                isAbsolute: false,
+            });
+        }
+        expect((await stateOf("i1")).stateValues.width).eqls(
+            (await stateOf("i2")).stateValues.width,
+        );
+    });
+
+    it("a size in scientific notation is read as a number (#2738 item 5)", async () => {
+        const doenetML = `<codeEditor name="c1" width="1e2px"/>
+<codeEditor name="c2" width="100px"/>
+<codeEditor name="c3" width="2.5E1%"/>
+<codeEditor name="c4" width="2em"/>`;
+        const { stateOf, warnings, errors } = await load(doenetML);
+        expect(errors).eqls([]);
+        // only the em
+        expect(warnings.map((w) => w.code)).eqls(["doenet-w0220"]);
+        expect((await stateOf("c1")).stateValues.width).eqls(
+            (await stateOf("c2")).stateValues.width,
+        );
+        expect((await stateOf("c3")).stateValues.width).eqls({
+            size: 25,
+            isAbsolute: false,
+        });
+    });
+
+    it("a math holding a unit, referenced as a size, is read as its value written there (#2738 item 5)", async () => {
+        const doenetML = `<math name="m">50%</math>
+<math name="n">120</math>
+<codeEditor name="c1" width="$m"/>
+<codeEditor name="c2" width="50%"/>
+<codeEditor name="c3" width="$n"/>
+<codeEditor name="c4" width="120px"/>`;
+        const { stateOf, warnings, errors } = await load(doenetML);
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+        expect((await stateOf("c1")).stateValues.width).eqls({
+            size: 50,
+            isAbsolute: false,
+        });
+        expect((await stateOf("c1")).stateValues.width).eqls(
+            (await stateOf("c2")).stateValues.width,
+        );
+        expect((await stateOf("c3")).stateValues.width).eqls(
+            (await stateOf("c4")).stateValues.width,
+        );
+    });
+
+    it("a size written back through a math referenced as a size is a percentage or a number (#2738 item 5)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<math name="m">50%</math>
+<math name="n">120</math>
+<codeEditor name="c1" width="$m"/>
+<codeEditor name="c2" width="$n"/>`,
+        });
+        const components = (core as any).core._components;
+        for (const [name, componentSize] of [
+            ["c1", { size: 30, isAbsolute: false }],
+            ["c2", { size: 200, isAbsolute: true }],
+        ] as const) {
+            const editor = components[await resolvePathToNodeIdx(name)];
+            await (core as any).core.performUpdate({
+                updateInstructions: [
+                    {
+                        updateType: "updateValue",
+                        componentIdx:
+                            editor.attributes.width.component.componentIdx,
+                        stateVariable: "componentSize",
+                        value: componentSize,
+                    },
+                ],
+            });
+        }
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const valueOf = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        expect((await valueOf("m")).value.tree).eqls(["unit", 30, "%"]);
+        expect((await valueOf("n")).value.tree).eqls(200);
+        expect((await valueOf("c1")).width).eqls({
+            size: 30,
+            isAbsolute: false,
+        });
+        expect((await valueOf("c2")).width).eqls({
+            size: 200,
+            isAbsolute: true,
+        });
+    });
+
     it("an unknown unit, no number and a negative size are ignored, with a warning, and the default used", async () => {
         const doenetML = `<codeEditor name="c1" width="300 furlongs"/>
 <codeEditor name="c2" width="wide"/>

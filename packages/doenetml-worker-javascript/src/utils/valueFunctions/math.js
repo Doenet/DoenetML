@@ -34,7 +34,10 @@ import {
     withoutEmptyLists,
 } from "../math";
 import { buildNumberDisplayParameters } from "../numberDisplay";
-import { createInputStringFromChildren } from "../parseMath";
+import {
+    createInputStringFromChildren,
+    withBracketsSpelledOneWay,
+} from "../parseMath";
 
 const vectorAndListOperators = ["list", ...vectorOperators];
 
@@ -141,6 +144,52 @@ export function mathExpressionWithCodes({
     }
 
     return expressionWithCodes;
+}
+
+/**
+ * How many endpoints the content has when it is written as an interval with
+ * more than two, which the parser can't read (`[1, 2, 7)`, and `[$l, 7)` of
+ * a list of two, whose items are written there, D82): brackets of two
+ * kinds, `(` with `]` or `[` with `)`, around the whole content, holding
+ * three or more values. `null` for anything else. The content is a blank
+ * then, which `doenet-w0225` reports (VAL-5).
+ *
+ * @param {object} args
+ * @param {any[]} args.content
+ * @param {string} args.codePre
+ * @param {"text"|"latex"} args.format
+ * @returns {number|null}
+ */
+export function endpointsOfIntervalWritten({ content, codePre, format }) {
+    if (!content.some((child) => typeof child === "string")) {
+        return null;
+    }
+    const text = withBracketsSpelledOneWay(
+        createInputStringFromChildren({ children: content, codePre, format })
+            .string,
+    ).trim();
+    const chars = [...text];
+    const open = chars[0];
+    const close = chars[chars.length - 1];
+    if (!((open === "(" && close === "]") || (open === "[" && close === ")"))) {
+        return null;
+    }
+    let depth = 0;
+    let commas = 0;
+    for (const [ind, char] of chars.entries()) {
+        if ("([{⟨".includes(char)) {
+            depth++;
+        } else if (")]}⟩".includes(char)) {
+            depth--;
+            if (depth === 0 && ind !== chars.length - 1) {
+                // the first bracket closes before the end
+                return null;
+            }
+        } else if (char === "," && depth === 1) {
+            commas++;
+        }
+    }
+    return depth === 0 && commas >= 2 ? commas + 1 : null;
 }
 
 /**
