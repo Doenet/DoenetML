@@ -726,6 +726,8 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
             "<point>(1,2)</point><point>(3,4)</point>",
         ],
         ["vectorList", "vectors", "$V (3,4)"],
+        // a `<list>` of points is a `<pointList>`
+        ["list", "pointCoords", "$P $Q"],
     ]) {
         it(`a whole-list write to a ${tag} from elsewhere keeps each entry's dimension: ${list}`, async () => {
             const loaded = await load(`
