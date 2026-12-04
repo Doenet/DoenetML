@@ -3,6 +3,7 @@ import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     movePoint,
+    moveVector,
     submitAnswer,
     updateMathInputValue,
 } from "../utils/actions";
@@ -473,6 +474,39 @@ describe("A list in brackets @group3", async () => {
             (await sv("P7")).numDimensions,
         );
         expect((await sv("Pm")).value.tree).eqls((await sv("P7m")).value.tree);
+    });
+
+    it("a vector of one coordinate, an empty list beside it, moves by its head", async () => {
+        // `($e, 7)` of an empty `e` is the 1-D vector `(7)`, which moves
+        // along its one axis (#2772)
+        const { core, resolvePathToNodeIdx } = await load(`
+    <list name="e" />
+    <graph>
+        <vector name="v">($e, 7)</vector>
+        <vector name="v7">(7)</vector>
+    </graph>
+    `);
+        for (const name of ["v", "v7"]) {
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx(name),
+                headcoords: [9],
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv =
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect(
+                sv.displacement.map((x: any) => x.tree),
+                name,
+            ).eqls([9]);
+            expect(
+                sv.head.map((x: any) => x.tree),
+                name,
+            ).eqls([9]);
+        }
     });
 
     for (const [name, list, ref] of [
