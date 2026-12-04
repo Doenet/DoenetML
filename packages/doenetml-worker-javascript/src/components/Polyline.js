@@ -2307,8 +2307,8 @@ export default class Polyline extends GraphicalComponent {
      * moved rigidly: `rigid` means a drag that can't be rigid leaves the
      * polyline as it was (INT-4, #2781 decision 5). Called when the drag's
      * writes disagreed (vertices that read one value in different ways),
-     * and after every whole drag of numeric vertices, as some writes that
-     * disagree aren't seen. Rigid means every distance between two
+     * and after every whole drag of numeric vertices whose follow-up ran,
+     * as some writes that disagree aren't seen. Rigid means every distance between two
      * vertices is kept. The drag's writes are undone
      * (`tentative`, from `beginTentativeWrites`), so what the vertices read
      * is as it was, in the form it was written.
@@ -2480,7 +2480,8 @@ export default class Polyline extends GraphicalComponent {
                 rigid &&
                 (updateResult?.writesDisagreed ||
                     reconciliationResult?.cancelled ||
-                    allFinite(originalVertices))
+                    (reconciliationResult !== null &&
+                        allFinite(originalVertices)))
             ) {
                 await this._restoreUnlessMovedRigidly({
                     originalVertices,
@@ -2623,13 +2624,17 @@ export default class Polyline extends GraphicalComponent {
             // A `rigid` polyline that didn't move rigidly goes back to where
             // it was (#2781 decision 5): checked when its writes disagreed or
             // the follow-up was cancelled, and after any whole drag of one
-            // whose vertices are numbers, as writes can disagree unseen
-            // (`EssentialValueWriter.comparedPartOfWrite`).
+            // whose vertices are numbers in which the follow-up ran, as writes
+            // can disagree unseen (`EssentialValueWriter.comparedPartOfWrite`).
+            // A drag with no follow-up keeps what its constraints give, as
+            // before: vertices on grids no one move suits deform.
             if (
                 rigid &&
                 (updateResult?.writesDisagreed ||
                     reconciliationResult?.cancelled ||
-                    (numVerticesMoved > 1 && allFinite(originalVertices)))
+                    (numVerticesMoved > 1 &&
+                        reconciliationResult !== null &&
+                        allFinite(originalVertices)))
             ) {
                 await this._restoreUnlessMovedRigidly({
                     originalVertices,

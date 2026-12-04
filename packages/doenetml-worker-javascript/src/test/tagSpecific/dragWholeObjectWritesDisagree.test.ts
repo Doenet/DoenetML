@@ -686,4 +686,72 @@ describe("A whole object whose writes disagree, dragged @group3", async () => {
             [2, 3],
         ]);
     });
+
+    /**
+     * A shape whose vertices are another polygon's, one of them a point on a
+     * grid, dragged by (0.6, -0.2): the point snaps, and the follow-up moves
+     * the rest with it, as the vertices' writes agree. Each coordinate of a
+     * vertex written as text is written with the other as it was, which is
+     * not a disagreement. With a fixed point instead, the shape doesn't move
+     * (INT-4).
+     */
+    for (const tag of ["polygon", "polyline", "triangle"]) {
+        for (const rigid of ["", " rigid"]) {
+            it(`a ${tag}${rigid} of another polygon's vertices moves with its point on a grid`, async () => {
+                for (const [point, expected] of [
+                    [
+                        `<point name="A">(1,2)<constrainToGrid/></point>`,
+                        [
+                            [2, 2],
+                            [5, 1],
+                            [4, 5],
+                        ],
+                    ],
+                    [
+                        `<point name="A" fixed>(1,2)</point>`,
+                        [
+                            [1, 2],
+                            [4, 1],
+                            [3, 5],
+                        ],
+                    ],
+                ] as const) {
+                    for (const transient of [true, false]) {
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({
+                                doenetML: `<graph>${point}<polygon name="src" vertices="$A (4,1) (3,5)"/>
+                                <${tag} name="o" vertices="$src.vertices"${rigid}/></graph>`,
+                            });
+                        await core.requestAction({
+                            componentIdx: await resolvePathToNodeIdx("o"),
+                            actionName:
+                                tag === "polyline"
+                                    ? "movePolyline"
+                                    : "movePolygon",
+                            args: {
+                                pointCoords: {
+                                    0: [1.6, 1.8],
+                                    1: [4.6, 0.8],
+                                    2: [3.6, 4.8],
+                                },
+                                transient,
+                            },
+                        });
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        for (const name of ["o", "src"]) {
+                            const vertices: number[][] =
+                                stateVariables[await resolvePathToNodeIdx(name)]
+                                    .stateValues.numericalVertices;
+                            expect(
+                                vertices.map((v) =>
+                                    v.map((c) => Math.round(c * 1e9) / 1e9),
+                                ),
+                            ).eqls(expected);
+                        }
+                    }
+                }
+            });
+        }
+    }
 });
