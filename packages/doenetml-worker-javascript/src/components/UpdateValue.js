@@ -17,11 +17,12 @@ import {
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { numCoordinatesOf } from "../utils/math";
+import { coordinatesValueOf, numCoordinatesOf } from "../utils/math";
 import {
     coordinatesOf,
     coordinatesValue,
     entryEditKeepsOwnDimension,
+    withNumDimensions,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
 import { suggestionArgs } from "../utils/dast/nameCase";
@@ -699,8 +700,10 @@ export default class UpdateValue extends InlineComponent {
                 newValueAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "newValue",
-                    // `values` of a list, built so for a list target (D85)
-                    variableNames: ["value", "values"],
+                    // `values` of a list, built so for a list target (D85),
+                    // and the number of dimensions of each of its entries,
+                    // for a list of vectors, whose `values` show the list's
+                    variableNames: ["value", "values", "entryNumDimensions"],
                     variablesOptional: true,
                 },
                 newValueIsList: {
@@ -739,11 +742,23 @@ export default class UpdateValue extends InlineComponent {
                 // A list target is set as a whole (D85): `newValue` was
                 // built at load as a list of its entry type
                 // (`updateValueTypesAtLoad.ts`), and is its entries.
+                // An entry of a list of vectors is its own coordinates, not
+                // those the list shows it with (`withNumDimensions`): it is
+                // written as text is, its dimension its own (D53 item 1).
+                const { values, entryNumDimensions } =
+                    dependencyValues.newValueAttr.stateValues;
                 const newValue = dependencyValues.newValueIsList
-                    ? [
-                          ...(dependencyValues.newValueAttr.stateValues
-                              .values ?? []),
-                      ].map(normalize)
+                    ? [...(values ?? [])].map((value, ind) =>
+                          normalize(
+                              Number.isFinite(entryNumDimensions?.[ind]) &&
+                                  value instanceof me.class
+                                  ? withNumDimensions(
+                                        value,
+                                        entryNumDimensions[ind],
+                                    )
+                                  : value,
+                          ),
+                      )
                     : normalize(
                           dependencyValues.newValueAttr.stateValues.value,
                       );
@@ -812,6 +827,19 @@ export default class UpdateValue extends InlineComponent {
                     numEntries: value.length,
                 });
                 if (refused) {
+                    continue;
+                }
+                // a point or vector from elsewhere keeps its dimension
+                // (D85 items 3 and 6), as an edit of it alone does; a list
+                // of its own pieces takes entries of any dimension, as it
+                // takes any count (D85 item 2)
+                if (
+                    listRules[target.componentIdx]?.takes === "same" &&
+                    (await this.entryDimensionRefusal({
+                        listIdx: target.componentIdx,
+                        entries: value,
+                    }))
+                ) {
                     continue;
                 }
             }
@@ -921,6 +949,7 @@ export default class UpdateValue extends InlineComponent {
                 code: "doenet-w0223",
                 args: {
                     count: 0,
+                    entry: 0,
                     maxNumber: 0,
                     numDimensions: 0,
                     sources: [],
@@ -933,6 +962,82 @@ export default class UpdateValue extends InlineComponent {
             }),
         );
         return true;
+    }
+
+    /**
+     * Whether writing `entries` as a whole to the list of points or vectors
+     * with index `listIdx`, whose entries come from elsewhere (D85 item 3),
+     * would give one of them another dimension, adding a diagnostic that
+     * says which when it would (`doenet-w0223`; ACT-2a: never silent). Each
+     * entry is written through its own source, which keeps its dimension
+     * (D85 item 6), so the write applies or snaps back whole, never half. A
+     * list of its own pieces isn't judged here: its entries are replaced as
+     * text is, so their dimension can change (D85 item 2). An entry of a
+     * vector list keeps its own dimension (D53 item 1), and takes it shown
+     * with the list's, the coordinates past its own 0
+     * (`entryEditKeepsOwnDimension`).
+     */
+    async entryDimensionRefusal({ listIdx, entries }) {
+        const ctx = this.coreFunctions.changeContext();
+        const list = ctx.components[listIdx];
+        const listClass = list?.constructor;
+        if (
+            listClass?.entriesHaveListDimensions === undefined ||
+            !list.state.entryNumDimensions
+        ) {
+            return false;
+        }
+        const entryNumDimensions = await list.stateValues.entryNumDimensions;
+        const listNumDimensions = await list.stateValues.numDimensions;
+        for (const [ind, entry] of entries.entries()) {
+            const numDimensions = entryNumDimensions[ind];
+            if (
+                !(entry instanceof me.class) ||
+                !Number.isFinite(numDimensions)
+            ) {
+                continue;
+            }
+            const coordinates = coordinatesValue(coordinatesValueOf(entry));
+            const keeps = listClass.entriesHaveListDimensions
+                ? entryEditKeepsOwnDimension(
+                      coordinates,
+                      numDimensions,
+                      listNumDimensions,
+                  )
+                : numCoordinatesOf(coordinates) === numDimensions;
+            if (keeps) {
+                continue;
+            }
+            const decided =
+                partsDecidedByDoenetML({
+                    component: this,
+                    attributeNames: ["newValue"],
+                    ctx,
+                }) && !canChange(list, ctx);
+            const referenceText = this.coreFunctions.doenetMLStringForReference(
+                await this.stateValues.targetOriginalPath,
+            );
+            this.coreFunctions.addDiagnostic(
+                codedDiagnostic({
+                    type: levelFromSource(decided),
+                    code: "doenet-w0223",
+                    args: {
+                        count: 0,
+                        maxNumber: 0,
+                        sources: [],
+                        reason: "entryDimension",
+                        entry: ind + 1,
+                        numDimensions,
+                        numEntries: numCoordinatesOf(coordinates),
+                        reference: referenceText ? `$${referenceText}` : "",
+                    },
+                    position: this.position,
+                    sourceDoc: this.sourceDoc,
+                }),
+            );
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -1046,6 +1151,7 @@ export default class UpdateValue extends InlineComponent {
                 code: "doenet-w0223",
                 args: {
                     count: 0,
+                    entry: 0,
                     maxNumber: 0,
                     sources: [],
                     reason: "dimension",

@@ -3128,8 +3128,12 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # when the target is a point, a vector or another graphical object (or one
 # of its points) of $numDimensions dimensions, and the new value has
 # $numEntries coordinates: an edit doesn't change an object's dimension
-# (INT-1, D85 item 6, #2734). All but the numbers are DoenetML, which stays
-# in English.
+# (INT-1, D85 item 6, #2734). It is `entryDimension` when the target is a
+# list of points or vectors whose entries come from elsewhere, and entry
+# $entry, of $numDimensions dimensions, would be given $numEntries
+# coordinates: each entry is written through its source, which keeps its
+# dimension (D85 items 3 and 6, #2775). All but the numbers are DoenetML,
+# which stays in English.
 update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
         [count] { $sourcesCount ->
             [0] its entries come from elsewhere
@@ -3147,6 +3151,10 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
             [one] coordinate
            *[other] coordinates
         }.
+        [entryDimension] its entries come from elsewhere, and each keeps its own dimension: entry { $entry } has { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }, and the new value's entry { $entry } has { $numEntries }, so no entry is set. An action doesn't change the dimension of a point, vector or other graphical object.
         [contentFixed] its content is another list, which is fixed.
         [entryFixed] some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.
        *[computed] its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.
