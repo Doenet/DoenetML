@@ -736,12 +736,13 @@ function markListCopyContentReplaced({
  * as a copy of a value does (`isNotTakenByCopy` in `Copy.js`): one of its
  * child groups takes it as itself, or else the list's entry can be made
  * from it (anything but `typeChangeRule`'s `unrelated`: an input's value,
- * or a blank with its own warning, as the list written alone has), or, for
- * a list with no entry type, what it stands in as (its adapters, as
- * `ChildMatcher` reads it). A `<circle>` in a
- * `<mathList>` or a `<point>` in a `<numberList>` is not one: it is an
- * invalid child, so a `copy` of a list given only that keeps its source's
- * entries (D78 decision 2).
+ * or a blank with its own warning, as the list written alone has; but a
+ * point, a vector or coords in a list of another of them only as what it
+ * stands in as), or, for a list with no entry type, what it stands in as
+ * (its adapters, as `ChildMatcher` reads it). A `<circle>` in a
+ * `<mathList>`, a `<point>` in a `<numberList>` or a `<vectorList>` is not
+ * one: it is an invalid child, so a `copy` of a list given only that keeps
+ * its source's entries (D78 decision 2).
  */
 function listTakesAsEntry(
     listType: string,
@@ -782,7 +783,26 @@ function listTakesAsEntry(
         // what it is made from (a `<textInput>`'s text in a `<numberList>`)
         // or stands in as, if a blank (a `<boolean>`, with `doenet-w0203`),
         // is taken, as in the list written alone
-        return !(!rule.allowed && rule.kind === "unrelated");
+        if (!rule.allowed) {
+            return rule.kind !== "unrelated";
+        }
+        // A point, a vector or coords made from another of them (a vector
+        // from a point) is taken by a list of them only as what it stands
+        // in as (a `<vector>` in a `<pointList>`), as `ChildMatcher` reads
+        // it: a `<vectorList>` written alone takes no `<point>`.
+        const geometric = (type: string) =>
+            ["point", "vector", "coords"].some((base) =>
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: type,
+                    baseComponentType: base,
+                }),
+            );
+        if (geometric(entryType) && geometric(childType)) {
+            return adapterTypesOf(childType, componentInfoObjects).some(
+                groupTakes,
+            );
+        }
+        return true;
     }
     return adapterTypesOf(childType, componentInfoObjects).some(groupTakes);
 }

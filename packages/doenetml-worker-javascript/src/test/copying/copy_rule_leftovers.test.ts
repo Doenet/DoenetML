@@ -204,6 +204,34 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         expect(await d.stateValue("c3", "numbers")).eqls([1, 2]);
     });
 
+    it("a <point> on a copy of a <vectorList>, which takes no point, though a vector can be made from one", async () => {
+        const d = await load(`
+<vectorList name="vl">(1,2) (5,6)</vectorList>
+<vectorList name="c" copy="$vl"><point>(3,4)</point></vectorList>
+<pointList name="pl">(1,2)</pointList>
+<pointList name="c2" copy="$pl"><vector>(3,4)</vector></pointList>
+`);
+        // as `<vectorList><point/></vectorList>` written alone, the point is
+        // an invalid child, so the copy keeps its source's entries
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<vectorList>`: Found invalid children: `<point>`",
+        ]);
+        expect(
+            (await d.stateValue("c", "vectors")).map((v: any) =>
+                v.map((x: any) => x.tree),
+            ),
+        ).eqls([
+            [1, 2],
+            [5, 6],
+        ]);
+        // a `<pointList>` takes a `<vector>` (as its displacement), as alone
+        expect(
+            (await d.stateValue("c2", "points")).map((v: any) =>
+                v.map((x: any) => x.tree),
+            ),
+        ).eqls([[3, 4]]);
+    });
+
     it("a child that makes the value still replaces it, also one read as what it stands in as", async () => {
         const d = await load(`
 <number name="n">2</number>
