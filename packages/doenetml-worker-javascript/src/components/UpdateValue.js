@@ -1026,7 +1026,7 @@ export default class UpdateValue extends InlineComponent {
                     component: this,
                     attributeNames: ["newValue"],
                     ctx,
-                }) && !canChange(list, ctx);
+                }) && !(await entryDimensionCanChange({ list, ind, ctx }));
             const referenceText = this.coreFunctions.doenetMLStringForReference(
                 await this.stateValues.targetOriginalPath,
             );
@@ -1410,6 +1410,35 @@ function coordinatesValueOfWrite({ component, stateVariable, value }) {
     return value instanceof me.class && component?.state?.[name]?.isLocation
         ? coordinatesValueOf(value)
         : value;
+}
+
+/**
+ * Whether the dimension of entry `ind` of `list`, a list whose entries come
+ * from elsewhere, can change, for the level of a write refused for giving
+ * it another one (DIAG-2). Each entry is written through its source (D85
+ * item 3), so the refusal is the one a write to that source alone gives
+ * (`dimensionRefusal`), and is asked of it as it is written: `$P` in
+ * `<pointList>$P $Q</pointList>` is asked what `target="$P"` asks of `P`.
+ * An entry written in the list (`(3,4)` of `$P (3,4)`) is the author's, and
+ * an entry of a list among the children (`$pl0`) asks that list, as
+ * `target="$pl0[1]"` does.
+ */
+async function entryDimensionCanChange({ list, ind, ctx }) {
+    const child = (await list.stateValues.entryChildren)?.[ind];
+    if (!child) {
+        return false;
+    }
+    const source = ctx.components[child.componentIdx];
+    if (!source) {
+        return canChange(list, ctx);
+    }
+    // the component a reference (`$P`) names, as it is written
+    const named =
+        source.shadows?.propVariable === undefined &&
+        ctx.components[source.replacementOf?.componentIdx]?.componentType ===
+            "_copy" &&
+        ctx.components[source.shadows?.componentIdx];
+    return canChange(named || source, ctx);
 }
 
 /**

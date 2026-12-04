@@ -725,27 +725,32 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     // A list whose entries come from elsewhere writes each through its
     // source (D85 item 3), which keeps its dimension (D85 item 6): a
     // whole-list write giving one of them another dimension snaps back
-    // whole, with `doenet-w0223` naming the entry: a warning when the
-    // entries are written in the list, an info when one is a reference to a
-    // point or vector a reader can write to (DIAG-2, as for one point).
-    for (const [tag, variable, list, level] of [
-        ["pointList", "pointCoords", "$P $Q", "info"],
-        ["pointList", "pointCoords", "$P (3,4)", "info"],
+    // whole, with `doenet-w0223` naming the entry. Its level is the one a
+    // write to that entry's source alone gives (DIAG-2): a warning for a
+    // point written with a literal, reached by a reference or not (`$P` here
+    // as for `target="$P"`), and an info for one whose coordinates come from
+    // an input (`$Pmi`), so whose dimension can change.
+    for (const [tag, variable, list, levels] of [
+        ["pointList", "pointCoords", "$P $Q", ["warning", "warning"]],
+        ["pointList", "pointCoords", "$P (3,4)", ["warning", "warning"]],
         [
             "pointList",
             "pointCoords",
             "<point>(1,2)</point><point>(3,4)</point>",
-            "warning",
+            ["warning", "warning"],
         ],
-        ["vectorList", "vectors", "$V (3,4)", "info"],
+        ["pointList", "pointCoords", "$Pmi $Q", ["info", "warning"]],
+        ["vectorList", "vectors", "$V (3,4)", ["warning", "warning"]],
         // a `<list>` of points is a `<pointList>`
-        ["list", "pointCoords", "$P $Q", "info"],
-    ]) {
+        ["list", "pointCoords", "$P $Q", ["warning", "warning"]],
+    ] as const) {
         it(`a whole-list write to a ${tag} from elsewhere keeps each entry's dimension: ${list}`, async () => {
             const loaded = await load(`
     <point name="P">(1,2)</point>
     <point name="Q">(3,4)</point>
     <vector name="V">(1,2)</vector>
+    <mathInput name="mPmi">(1,2)</mathInput>
+    <point name="Pmi" coords="$mPmi"/>
     <${tag} name="l">${list}</${tag}>
     <updateValue name="u12" target="$l" newValue="(1,2,3) (5,6)"/>
     <updateValue name="u2" target="$l" newValue="(5,6) (1,2,3)"/>
@@ -767,7 +772,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                 message(2),
             ]);
             expect(loaded.diagnostics()).eqls(
-                Array(2).fill({ type: level, code: "doenet-w0223" }),
+                levels.map((type) => ({ type, code: "doenet-w0223" })),
             );
 
             await loaded.click("uSame");
