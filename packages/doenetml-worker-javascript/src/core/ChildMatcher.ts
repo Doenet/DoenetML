@@ -44,6 +44,39 @@ const derivingChildResultsInProgress: WeakMap<
 > = new WeakMap();
 
 /**
+ * The references, as written and quoted (`` `$r1` ``), of the children a
+ * `<matrix>` does not take when each is a `<tabular>`'s `<row>` it names, or
+ * `undefined` otherwise. A `<row>` is a tabular's row by where it is written
+ * (TYPE-1), as in a `<setup>`, so a matrix that references it drops it; its
+ * message says so and how to write a row of a matrix there (#2781
+ * decision 3, DIAG-3).
+ */
+function tabularRowsReferenced(
+    parent: any,
+    unmatchedChildren: any[],
+): string[] | undefined {
+    if (parent.componentType !== "matrix" || unmatchedChildren.length === 0) {
+        return undefined;
+    }
+    const references: string[] = [];
+    for (const child of unmatchedChildren) {
+        if (typeof child !== "object" || child.componentType !== "row") {
+            return undefined;
+        }
+        const path = child.replacementOf?.refResolution?.originalPath;
+        const reference =
+            Array.isArray(path) && path.length > 0 && path[0].name
+                ? "$" + path.map((part: any) => part.name).join(".")
+                : undefined;
+        if (reference === undefined) {
+            return undefined;
+        }
+        references.push("`" + reference + "`");
+    }
+    return [...new Set(references)];
+}
+
+/**
  * Build `parent.activeChildren`, `parent.allChildren`, and
  * `parent.allChildrenOrdered` from `parent.definingChildren`:
  * expand any composites that aren't directly matchable, substitute
@@ -234,6 +267,13 @@ export async function deriveChildResultsFromDefiningChildren({
                         (child: any) => "`<" + child.componentType + ">`",
                     ),
                 );
+                const rows =
+                    childGroupResults.misplacedChildren.length === 0
+                        ? tabularRowsReferenced(
+                              parent,
+                              childGroupResults.unmatchedChildren,
+                          )
+                        : undefined;
                 core.unmatchedChildren[parent.componentIdx] = {
                     code: "doenet-w0107",
                     args: {
@@ -242,6 +282,11 @@ export async function deriveChildResultsFromDefiningChildren({
                             ...unmatchedChildrenTypes,
                             ...misplacedChildrenTypes,
                         ].join(", "),
+                        ...(rows && {
+                            rowOfTabular: "true",
+                            rows: rows.join(", "),
+                            numRows: rows.length,
+                        }),
                     },
                 };
             }

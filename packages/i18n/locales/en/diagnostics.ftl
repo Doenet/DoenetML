@@ -1995,7 +1995,18 @@ attribute-not-a-number = The `{ $attribute }` attribute needs a number, and `{ $
 children-invalid-attribute-format = Invalid format for attribute { $attribute } of `<{ $componentType }>`.
 
 # $children is the list of child types that did not match, already joined.
-children-invalid = Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
+# With $rowOfTabular "true", the parent is a `<matrix>` and each child it
+# didn't take is a `<row>` of a `<tabular>` that the matrix references, as
+# one written in a `<setup>`; $rows are those references as written, already
+# joined and quoted (`$r1`), and $numRows how many. A `<row>` is a tabular's row by where it is
+# written. The tags and the example stay in English.
+children-invalid = { $rowOfTabular ->
+        [true] { $numRows ->
+            [one] { $rows } is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out.
+           *[other] { $rows } are `<row>`s of a `<tabular>`, by where they are written, so this `<matrix>` leaves them out.
+        } To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.
+       *[other] Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
+    }
 
 # An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
 # holds values, objects or content; the items of a bulleted or numbered list
