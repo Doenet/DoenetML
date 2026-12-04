@@ -17,17 +17,19 @@ export function computedAlignItems(style) {
 
 /**
  * Verifies the layout of a `<sideBySide>` that leads a list item: its panels sit
- * at the top of the row, each panel's content fits inside the panel, and, when
- * the `<sideBySide>` is in an `<li>`, the item's marker is anchored the way
- * `expectedAlignment` says.
+ * at the top of the row, each panel's content fits inside the panel, and the
+ * item's number is placed the way `expectedAlignment` says.
  *
  * `expectedAlignment` is where the list item's *number* goes (on the leading
  * panel's first line of text, or beside the top of the content); it is not an
  * alignment of the panels against each other. The panels are top-aligned either
  * way: aligning them by baseline put a `<p>` panel level with the bottom of a
  * `<graph>` panel beside it, since a panel with no text takes its bottom edge as
- * its baseline. For a section's `<sideBySide>`, the number's placement is
- * checked by the section's own helpers, so only the panel layout is checked here.
+ * its baseline. In an `<li>` the number's placement shows as the item's
+ * `list-item-marker-anchored` class; in a list-item section (a `<task>` of a
+ * `<problem>`) it shows as the section grid's `align-items`, which the
+ * `<sideBySide>` decides only when it is the section's first child, as it is
+ * for every caller of this helper.
  *
  * The panels are column flexboxes. A row flexbox kept a panel's content at its
  * natural width (a flex item's `min-width: auto`), so a default-sized `<graph>`
@@ -65,6 +67,15 @@ export function verifySideBySideColumnTopAlignment({
                 li.classList.contains("list-item-marker-anchored"),
                 "marker anchored at the top of the item",
             ).to.equal(expectedAlignment === "flex-start");
+        } else {
+            const section = $el[0].closest(
+                '[id$="-content-wrapper"]',
+            )?.parentElement;
+            expect(section, "enclosing list-item section").to.exist;
+            expect(
+                computedAlignItems(win.getComputedStyle(section)),
+                "section number alignment",
+            ).to.equal(expectedAlignment);
         }
     });
 
