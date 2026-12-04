@@ -371,8 +371,8 @@ describe("List Tag Tests", { tags: ["@group4"] }, function () {
     // the text, `flex-start` for anything else. That panel has to be one that is
     // shown: a hidden panel keeps its column but puts no text in it, so a
     // `baseline` read off it lands the row's baseline on whatever the next panel
-    // happens to draw. This is only visible in a browser, since the alignment is
-    // pure CSS on the rendered flex row.
+    // happens to draw. This is only visible in a browser, since where the number
+    // lands is decided by CSS on the rendered item.
     it("takes a leading sideBySide's alignment from its first panel that is shown", () => {
         cy.window().then(async (win) => {
             win.postMessage(
@@ -469,6 +469,59 @@ describe("List Tag Tests", { tags: ["@group4"] }, function () {
             const tolerancePx = 5;
             expect(graphs[0].right).to.be.at.most(graphs[1].left + tolerancePx);
             expect(graphs[1].right).to.be.at.most(sbsRight + tolerancePx);
+        });
+    });
+
+    // A panel's content is stretched to the panel's width, as outside a list, so
+    // a graph narrower than its panel is placed by its `horizontalAlign`
+    // (centered by default). When the panels were row flexboxes, such a graph
+    // sat at the panel's left edge whatever its `horizontalAlign`.
+    it("places a narrow graph by its horizontalAlign in a sideBySide panel in a list item", () => {
+        cy.viewport(800, 900);
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <ol>
+      <li>
+        <sideBySide name="sbsAligned">
+          <graph name="gCenter" width="100px" aspectRatio="1" />
+          <graph name="gRight" width="100px" aspectRatio="1" horizontalAlign="right" />
+        </sideBySide>
+      </li>
+    </ol>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get(`#${cesc("gRight")}`).should("be.visible");
+
+        cy.get(`#${cesc("sbsAligned")}`).should(($sbs) => {
+            const [centerPanel, rightPanel] = [...$sbs[0].children].map((el) =>
+                el.getBoundingClientRect(),
+            );
+            const center = $sbs[0]
+                .querySelector(`#${cesc("gCenter")}`)
+                .getBoundingClientRect();
+            const right = $sbs[0]
+                .querySelector(`#${cesc("gRight")}`)
+                .getBoundingClientRect();
+            // Both graphs are well inside their panels, so a graph left at the
+            // panel's left edge is far from either expected position.
+            expect(center.width).to.be.lessThan(centerPanel.width / 2);
+            expect(
+                Math.abs(
+                    (center.left + center.right) / 2 -
+                        (centerPanel.left + centerPanel.right) / 2,
+                ),
+                "default horizontalAlign centers the graph",
+            ).to.be.lessThan(3);
+            expect(
+                Math.abs(right.right - rightPanel.right),
+                "horizontalAlign right puts the graph at the panel's right edge",
+            ).to.be.lessThan(5);
         });
     });
 

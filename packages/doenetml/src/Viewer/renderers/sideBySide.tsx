@@ -95,10 +95,10 @@ export default React.memo(function sideBySide(props: UseDoenetRendererProps) {
                     // item whose `min-width: auto` keeps it at its natural
                     // width, so a `<graph>` (425px by default) overflows its
                     // panel instead of shrinking to it. A column stretches the
-                    // child to the panel's width, so its `max-width: 100%`
-                    // applies. The panel's first baseline is still its first
-                    // child's, which is what the list item's marker lines up
-                    // with.
+                    // child to the panel's width, so the graph's own
+                    // `max-width: 100%` holds it to the panel. The panel's first
+                    // baseline is still its first child's, which is what the
+                    // list item's marker lines up with.
                     ...(listItemInlineAlignment && {
                         display: "flex",
                         flexDirection: "column",
