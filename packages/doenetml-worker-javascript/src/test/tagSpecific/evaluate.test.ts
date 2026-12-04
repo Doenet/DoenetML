@@ -3538,6 +3538,14 @@ describe("Evaluate tag tests @group2", async () => {
   <math name="r3">$$g3(2,3)</math>
   <math name="r4">$$g4(3)</math>
   <evaluate name="r5" function="$g1" input="3" forceSymbolic />
+  <function name="h1">x^2</function>
+  <function name="k">(x,x^2,x^3)</function>
+  <function name="g6" numOutputs="2">$$h1(x)</function>
+  <function name="g7" numOutputs="3">$$f1(x)</function>
+  <function name="g8" numOutputs="2">$$k(x)</function>
+  <math name="r6">$$g6(3)</math>
+  <math name="r7">$$g7(3)</math>
+  <math name="r8">$$g8(3)</math>
   `,
         });
 
@@ -3550,6 +3558,11 @@ describe("Evaluate tag tests @group2", async () => {
         expect(await value("r3")).eqls(["vector", 5, 6]);
         expect(await value("r4")).eqls(["vector", 7, 3]);
         expect(await value("r5")).eqls(["vector", 6, 2]);
+        // A `numOutputs` written different from the formula's: the same
+        // outputs as a formula without an `<evaluate>` gives.
+        expect(await value("r6")).eqls(["vector", 9, "\uff3f"]);
+        expect(await value("r7")).eqls(["vector", 6, 2, "\uff3f"]);
+        expect(await value("r8")).eqls(["vector", 3, 9]);
     });
 
     it("change variables of symbolic function", async () => {

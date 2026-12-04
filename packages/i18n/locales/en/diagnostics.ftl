@@ -1803,11 +1803,17 @@ type-change-composite-not-one =
                    *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` holds one only when its `{ $attribute }` is written as 1 or left out. To keep all it holds, write `<list extend="{ $source }"/>`.
                 }
                 [anyNumber] { $indexSelectsOne ->
-                    [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. { $sourceType ->
+                    [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and { $sourceType ->
+                        [intersection] an
+                       *[other] a
+                    } `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. { $sourceType ->
                         [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }
-                   *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` can hold any number. { $sourceType ->
+                   *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and { $sourceType ->
+                        [intersection] an
+                       *[other] a
+                    } `<{ $sourceType }>` can hold any number. { $sourceType ->
                         [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }

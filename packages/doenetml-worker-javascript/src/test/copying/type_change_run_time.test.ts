@@ -383,7 +383,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 code: "doenet-e0064",
                 type: "error",
                 line,
-                message: `A \`<${T}>\` can be made from \`$${x}\` only when it always holds one component, and a \`<${tag}>\` can hold any number. To use the first, write \`$${x}[1]\`. To keep them all, write \`<list${tag === "intersection" ? ` type="${T}"` : ""} extend="$${x}"/>\`.`,
+                message: `A \`<${T}>\` can be made from \`$${x}\` only when it always holds one component, and ${tag === "intersection" ? "an" : "a"} \`<${tag}>\` can hold any number. To use the first, write \`$${x}[1]\`. To keep them all, write \`<list${tag === "intersection" ? ` type="${T}"` : ""} extend="$${x}"/>\`.`,
             })),
         );
         expect(await d.texts(["m5", "m6", "n7", "p8"])).eqls({
