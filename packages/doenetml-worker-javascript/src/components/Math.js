@@ -1588,12 +1588,29 @@ async function invertMath({
     let vectorComponentsNotAffected = result.vectorComponentsNotAffected;
     desiredExpression = result.desiredValue;
 
+    // Entries this write only carries, from the value before the update:
+    // the update's writes are compared without them (`EssentialValueWriter`,
+    // #2781 decision 5). They are found in what the math's whole value is
+    // written as; its children of those entries are not written, when it
+    // can tell which children they are (`mathChildrenByVectorComponent`).
+    let entriesCarried = result.entriesCarried?.length
+        ? {
+              entries: result.entriesCarried,
+              numEntries: desiredExpression.tree.length - 1,
+              ownVariables: ["expressionWithCodes", "valueShadow"],
+              childrenWrittenOnlyWithEntriesSet: mathChildren.length === 0,
+          }
+        : undefined;
+
     let childrenToSkip = [];
     if (
         mathChildren.length > 0 &&
         vectorComponentsNotAffected &&
         (await stateValues.mathChildrenByVectorComponent)
     ) {
+        if (entriesCarried) {
+            entriesCarried.childrenWrittenOnlyWithEntriesSet = true;
+        }
         let mathChildrenByVectorComponent =
             await stateValues.mathChildrenByVectorComponent;
         for (let ind of vectorComponentsNotAffected) {
@@ -1627,6 +1644,11 @@ async function invertMath({
         }
         desiredExpression = me.fromAst(restored);
         childrenToSkip = emptyListInds;
+        if (entriesCarried) {
+            // the entries are of the shape shown, not of what is written
+            entriesCarried.ownVariables = [];
+            entriesCarried.childrenWrittenOnlyWithEntriesSet = false;
+        }
     }
 
     let analysis = {};
@@ -1694,6 +1716,7 @@ async function invertMath({
     return {
         success: true,
         instructions,
+        entriesCarried,
     };
 }
 

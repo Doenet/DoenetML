@@ -177,6 +177,161 @@ function writtenValuesAgree(a: any, b: any): boolean {
     return [...keys].every((k) => writtenValuesAgree(a[k], b[k]));
 }
 
+/** What a place held before tentative writes changed it. */
+type KeptForUndo = {
+    comp: any;
+    childInd?: number;
+    varName?: string;
+    essentialVarName?: string;
+    had?: boolean;
+    value: any;
+    usedDefault?: any;
+    arrayKeys?: Set<string>;
+};
+
+/** Writes that can be undone (`EssentialValueWriter.beginTentativeWrites`). */
+export type TentativeWrites = {
+    /** By component and place, what it held before. */
+    places: Map<string, KeptForUndo>;
+    /** By `stateId`, what the saved state held before. */
+    cumulative: Map<
+        string,
+        { had: boolean; entry: any; componentType: string | undefined }
+    >;
+    readerTouchedStateIds: Set<string>;
+};
+
+/** A copy of nested arrays, their entries shared. */
+function copyNestedArrays(value: any): any {
+    return Array.isArray(value) ? value.map(copyNestedArrays) : value;
+}
+
+/**
+ * A copy of a component's entry in the saved state, deep enough that
+ * `mergeIntoCumulative` changes only the copied objects: it sets the
+ * entry's variables, and merges into a variable's object (`mergeObject`).
+ */
+function copyOfCumulativeEntry(entry: any): any {
+    if (entry === undefined || entry === null || typeof entry !== "object") {
+        return entry;
+    }
+    const copy: Record<string, any> = {};
+    for (const varName in entry) {
+        const value = entry[varName];
+        copy[varName] =
+            typeof value === "object" && value !== null && value.mergeObject
+                ? { ...value }
+                : value;
+    }
+    return copy;
+}
+
+/**
+ * An inverse definition whose writes carry some entries of a vector from the
+ * value before the update (`EssentialValueWriter._carrying`).
+ */
+type CarryingInverse = {
+    /** The component whose inverse definition it is. */
+    componentIdx: ComponentIdx;
+    /** Its place in `_writePath`. */
+    depth: number;
+    /** The entries carried (1 for the first). */
+    entries: number[];
+    /** How many entries the vector has. */
+    numEntries: number;
+    /**
+     * The component's own state variables written with its whole value,
+     * where the carried entries are found.
+     */
+    ownVariables: string[];
+    /** Whether its children are written only with entries it sets. */
+    childrenWrittenOnlyWithEntriesSet: boolean;
+};
+
+/** The last value one path wrote to one place, and how it was written. */
+type WriteNote = {
+    value: any;
+    path: ComponentIdx[];
+    carrying: CarryingInverse[];
+};
+
+/**
+ * What of a write (`WriteNote`) to `place` is compared with the other
+ * paths' writes there: the whole value; for a vector whose entries a path
+ * carries, the vector and the entries it sets; or nothing (`null`), when
+ * which entries the write sets is not known, so it is taken to agree.
+ */
+function comparedPartOfWrite(
+    place: string,
+    note: WriteNote,
+): { value: any; entriesCarried?: Set<number> } | null {
+    const [placeComponent, variable] = place.split("|");
+    let entriesCarried: Set<number> | undefined;
+    for (const carrying of note.carrying) {
+        const next = note.path[carrying.depth + 1];
+        if (
+            next !== undefined &&
+            next !== carrying.componentIdx &&
+            carrying.childrenWrittenOnlyWithEntriesSet
+        ) {
+            // written through a child, with an entry the inverse sets
+            continue;
+        }
+        const tree = note.value instanceof me.class ? note.value.tree : null;
+        if (
+            String(carrying.componentIdx) === placeComponent &&
+            carrying.ownVariables.includes(variable) &&
+            Array.isArray(tree) &&
+            (tree[0] === "tuple" || tree[0] === "vector") &&
+            tree.length === carrying.numEntries + 1
+        ) {
+            entriesCarried ??= new Set();
+            for (const entry of carrying.entries) {
+                entriesCarried.add(entry);
+            }
+            continue;
+        }
+        // Another form of the value (the text a math's string child holds,
+        // written beside the whole value compared here), or a write whose
+        // entries can't be told apart.
+        return null;
+    }
+    return { value: note.value, entriesCarried };
+}
+
+/**
+ * Whether two writes to one place (`comparedPartOfWrite`) agree: in the
+ * entries both set, when either carries some.
+ */
+function comparedPartsAgree(
+    a: { value: any; entriesCarried?: Set<number> },
+    b: { value: any; entriesCarried?: Set<number> },
+): boolean {
+    if (!a.entriesCarried && !b.entriesCarried) {
+        return writtenValuesAgree(a.value, b.value);
+    }
+    const treeA = a.value instanceof me.class ? a.value.tree : null;
+    const treeB = b.value instanceof me.class ? b.value.tree : null;
+    if (
+        !Array.isArray(treeA) ||
+        !Array.isArray(treeB) ||
+        treeA.length !== treeB.length
+    ) {
+        return false;
+    }
+    for (let ind = 1; ind < treeA.length; ind++) {
+        if (a.entriesCarried?.has(ind) || b.entriesCarried?.has(ind)) {
+            continue;
+        }
+        if (
+            !writtenValuesAgree(me.fromAst(treeA[ind]), me.fromAst(treeB[ind]))
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /**
  * Applies authored / interactive state-variable changes to the live
  * component tree:
@@ -218,18 +373,25 @@ export class EssentialValueWriter {
      * decision 5). Each path is judged by the last value it wrote: a path
      * that writes a whole vector `<math name="P">(0.1, 1)</math>` with its
      * old entries before the one it changes, as `$P.x` does, agrees with
-     * another that writes the same vector at once.
+     * another that writes the same vector at once. Entries a path only
+     * carries from the value before the update (`_carrying`) are not
+     * compared: `$P ($P.x+0.1, 3)` dragged so that `P`'s `y` changes writes
+     * `P`'s old `y` through `$P.x`, which is not a disagreement, while
+     * `$P (3, $P.x)` dragged by (2, 0) writes `P`'s old `x` through `$P.x`
+     * as the value it asks for, which is.
      */
     writesDisagreeIn(newStateVariableValues: NewStateVariableValues) {
         const places = this._writtenThrough.get(newStateVariableValues);
         if (!places) {
             return false;
         }
-        for (const byPath of places.values()) {
-            const values = [...byPath.values()];
+        for (const [place, byPath] of places) {
+            const values = [...byPath.values()]
+                .map((note) => comparedPartOfWrite(place, note))
+                .filter((value) => value !== null);
             for (let i = 0; i < values.length; i++) {
                 for (let j = i + 1; j < values.length; j++) {
-                    if (!writtenValuesAgree(values[i], values[j])) {
+                    if (!comparedPartsAgree(values[i], values[j])) {
                         return true;
                     }
                 }
@@ -240,6 +402,190 @@ export class EssentialValueWriter {
 
     constructor({ core }: { core: Core }) {
         this.core = core;
+    }
+
+    /**
+     * While writes are tentative (`beginTentativeWrites`), what each place
+     * written held before, so that `endTentativeWrites` can put it back.
+     */
+    _tentative: TentativeWrites | null = null;
+
+    /**
+     * Make the writes from now on tentative: `endTentativeWrites` keeps them
+     * or puts back everything they changed. A `rigid` polyline's drag is
+     * tried, then undone when it couldn't be rigid, leaving the values it
+     * reads as they were, in the form they were written (#2781 decision 5).
+     * Returns `null` while writes are already tentative.
+     */
+    beginTentativeWrites(): TentativeWrites | null {
+        if (this._tentative) {
+            return null;
+        }
+        this._tentative = {
+            places: new Map(),
+            cumulative: new Map(),
+            readerTouchedStateIds: new Set(this.core.readerTouchedStateIds),
+        };
+        return this._tentative;
+    }
+
+    /**
+     * End the tentative writes `tentative` began, keeping them, or, with
+     * `undo`, putting back what every place they wrote held before, and
+     * what the saved state holds. The components whose values change back
+     * are marked changed, and composites updated, as after a write; the
+     * caller updates the renderers.
+     */
+    async endTentativeWrites({
+        tentative,
+        undo,
+    }: {
+        tentative: TentativeWrites;
+        undo: boolean;
+    }) {
+        if (this._tentative !== tentative) {
+            return;
+        }
+        this._tentative = null;
+        if (!undo) {
+            return;
+        }
+
+        for (const kept of tentative.places.values()) {
+            const comp = kept.comp;
+            if (this.core._components[comp.componentIdx] !== comp) {
+                // deleted by the update
+                continue;
+            }
+            if (kept.childInd !== undefined) {
+                comp.definingChildren[kept.childInd] = kept.value;
+                await processNewDefiningChildren({
+                    core: this.core,
+                    parent: comp,
+                    expandComposites: false,
+                });
+                continue;
+            }
+            const varName = kept.varName!;
+            const compStateObj = comp.state[varName];
+            if (kept.had) {
+                comp.essentialState[kept.essentialVarName!] = kept.value;
+            } else {
+                delete comp.essentialState[kept.essentialVarName!];
+            }
+            if (compStateObj.isArray) {
+                const usedDefault = compStateObj.usedDefaultByArrayKey;
+                for (const arrayKey of Object.keys(usedDefault)) {
+                    delete usedDefault[arrayKey];
+                }
+                Object.assign(usedDefault, kept.usedDefault);
+                for (const arrayKey of kept.arrayKeys!) {
+                    for (const arrayEntryName of compStateObj
+                        .varNamesIncludingArrayKeys[arrayKey] ?? []) {
+                        await this.core.recordActualChangeInStateVariable({
+                            componentIdx: comp.componentIdx,
+                            varName: arrayEntryName,
+                        });
+                    }
+                }
+            } else if (kept.usedDefault === undefined) {
+                delete compStateObj.usedDefault;
+            } else {
+                compStateObj.usedDefault = kept.usedDefault;
+            }
+            if (
+                varName in
+                this.core.rendererVariablesByComponentType[comp.componentType]
+            ) {
+                this.core.updateInfo.componentsToUpdateRenderers.add(
+                    comp.componentIdx,
+                );
+            }
+            await this.core.recordActualChangeInStateVariable({
+                componentIdx: comp.componentIdx,
+                varName,
+            });
+        }
+
+        const cumulative = this.core.cumulativeStateVariableChanges;
+        for (const [stateId, kept] of tentative.cumulative) {
+            if (kept.had) {
+                cumulative[stateId] = kept.entry;
+            } else {
+                delete cumulative[stateId];
+            }
+            if (cumulative.__componentTypes) {
+                if (kept.componentType === undefined) {
+                    delete cumulative.__componentTypes[stateId];
+                } else {
+                    cumulative.__componentTypes[stateId] = kept.componentType;
+                }
+            }
+        }
+        this.core.readerTouchedStateIds = tentative.readerTouchedStateIds;
+
+        await this.updateCompositesAfterWrites();
+        await this.core.processStateVariableTriggers();
+    }
+
+    /**
+     * While writes are tentative, keep what a place about to be written
+     * holds, the first time it is written: a primitive child of `comp`
+     * (`childInd`), or an essential value (`varName`, and the array keys
+     * written of an array). A new component's values are not kept: it is
+     * the update's own.
+     */
+    _keepForUndo(
+        comp: any,
+        place: {
+            childInd?: number;
+            varName?: string;
+            essentialVarName?: string;
+            arrayKeys?: string[];
+        },
+        newComponent: boolean,
+    ) {
+        if (!this._tentative || newComponent) {
+            return;
+        }
+        const key =
+            place.childInd !== undefined
+                ? `${comp.componentIdx}|child|${place.childInd}`
+                : `${comp.componentIdx}|${place.varName}`;
+        const already = this._tentative.places.get(key);
+        if (already) {
+            for (const arrayKey of place.arrayKeys ?? []) {
+                if (arrayKey !== "mergeObject") {
+                    already.arrayKeys!.add(arrayKey);
+                }
+            }
+            return;
+        }
+        if (place.childInd !== undefined) {
+            this._tentative.places.set(key, {
+                comp,
+                childInd: place.childInd,
+                value: comp.definingChildren[place.childInd],
+            });
+            return;
+        }
+        const compStateObj = comp.state[place.varName!];
+        const had = place.essentialVarName! in comp.essentialState;
+        const value = comp.essentialState[place.essentialVarName!];
+        this._tentative.places.set(key, {
+            comp,
+            varName: place.varName,
+            essentialVarName: place.essentialVarName,
+            had,
+            // an array's entries are set in place
+            value: compStateObj.isArray ? copyNestedArrays(value) : value,
+            usedDefault: compStateObj.isArray
+                ? { ...compStateObj.usedDefaultByArrayKey }
+                : compStateObj.usedDefault,
+            arrayKeys: new Set(
+                (place.arrayKeys ?? []).filter((k) => k !== "mergeObject"),
+            ),
+        });
     }
 
     /**
@@ -258,8 +604,17 @@ export class EssentialValueWriter {
      */
     _writtenThrough = new WeakMap<
         NewStateVariableValues,
-        Map<string, Map<string, any>>
+        Map<string, Map<string, WriteNote>>
     >();
+
+    /**
+     * The inverse definitions on the current `_writePath` whose writes carry
+     * some entries of a vector from the value before the update, rather than
+     * set them (`entriesCarried` of `preprocessMathInverseDefinition`): the
+     * `y` of `<math name="P">(0, 1)</math>` written by `$P.x`. Each is
+     * dropped when `requestComponentChanges` leaves the component.
+     */
+    _carrying: CarryingInverse[] = [];
 
     /**
      * Record a write of `value` to `place` in `newStateVariableValues`
@@ -284,7 +639,11 @@ export class EssentialValueWriter {
             byPath = new Map();
             places.set(place, byPath);
         }
-        byPath.set(this._writePath.join(">"), value);
+        byPath.set(this._writePath.join(">"), {
+            value,
+            path: [...this._writePath],
+            carrying: [...this._carrying],
+        });
     }
 
     /**
@@ -334,7 +693,14 @@ export class EssentialValueWriter {
         newStateVariableValues: NewStateVariableValues,
     ) {
         await this.processNewStateVariableValues(newStateVariableValues);
+        await this.updateCompositesAfterWrites();
+    }
 
+    /**
+     * After values are written, give the composites that depend on them
+     * their new replacements.
+     */
+    async updateCompositesAfterWrites() {
         // calculate any replacement changes on composites touched
         let replacementResult =
             await this.replacementChangesFromCompositesToUpdate();
@@ -781,6 +1147,7 @@ export class EssentialValueWriter {
                     if (match) {
                         let childInd = Number(match[1]);
 
+                        this._keepForUndo(comp, { childInd }, newComponent);
                         recordAuthoredPrimitiveChild(comp, childInd);
                         comp.definingChildren[childInd] =
                             newComponentStateVariables[vName];
@@ -798,6 +1165,7 @@ export class EssentialValueWriter {
                         if (match) {
                             let childInd = Number(match[1]);
 
+                            this._keepForUndo(comp, { childInd }, newComponent);
                             recordAuthoredPrimitiveChild(comp, childInd);
                             comp.definingChildren[childInd] =
                                 newComponentStateVariables[vName];
@@ -838,6 +1206,18 @@ export class EssentialValueWriter {
                         comp.componentIdx,
                     );
                 }
+
+                this._keepForUndo(
+                    comp,
+                    {
+                        varName: vName,
+                        essentialVarName,
+                        arrayKeys: compStateObj.isArray
+                            ? Object.keys(newComponentStateVariables[vName])
+                            : undefined,
+                    },
+                    newComponent,
+                );
 
                 if (compStateObj.isArray) {
                     let essentialArray = comp.essentialState[essentialVarName];
@@ -999,10 +1379,12 @@ export class EssentialValueWriter {
         newStateVariableValues: NewStateVariableValues;
     }) {
         this._writePath.push(args.instruction.componentIdx);
+        const numCarrying = this._carrying.length;
         try {
             return await this._requestComponentChanges(args);
         } finally {
             this._writePath.pop();
+            this._carrying.length = numCarrying;
         }
     }
 
@@ -1313,6 +1695,15 @@ export class EssentialValueWriter {
         if (!inverseResult.success) {
             // console.log(`Changing ${stateVariable} of ${component.componentIdx} did not succeed.`);
             return;
+        }
+
+        if (inverseResult.entriesCarried) {
+            // the writes below carry these entries (`_carrying`)
+            this._carrying.push({
+                ...inverseResult.entriesCarried,
+                componentIdx: component.componentIdx,
+                depth: this._writePath.length - 1,
+            });
         }
 
         // console.log("inverseResult");
@@ -2152,6 +2543,13 @@ export class EssentialValueWriter {
      */
     mergeIntoCumulative(stateId: string, varName: string, value: any): void {
         const cumulative = this.core.cumulativeStateVariableChanges;
+        if (this._tentative && !this._tentative.cumulative.has(stateId)) {
+            this._tentative.cumulative.set(stateId, {
+                had: stateId in cumulative,
+                entry: copyOfCumulativeEntry(cumulative[stateId]),
+                componentType: cumulative.__componentTypes?.[stateId],
+            });
+        }
         const component =
             this.core._components?.[this.core.componentIdxByStateId?.[stateId]];
         if (component?.stateId === stateId) {

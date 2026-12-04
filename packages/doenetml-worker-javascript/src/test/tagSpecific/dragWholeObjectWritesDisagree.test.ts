@@ -299,6 +299,206 @@ describe("A whole object whose writes disagree, dragged @group3", async () => {
         }
     }
 
+    /**
+     * Load `doenetML`, drag `o` (a polyline or polygon) so that each vertex
+     * moves by `by`, and return the state variables and `o`'s index.
+     */
+    async function shapeDragged({
+        doenetML,
+        tag,
+        by,
+        transient,
+    }: {
+        doenetML: string;
+        tag: string;
+        by: number[];
+        transient: boolean;
+    }) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const o = await resolvePathToNodeIdx("o");
+        const before = await core.returnAllStateVariables(false, true);
+        const pointCoords: Record<number, number[]> = {};
+        before[o].stateValues.numericalVertices.forEach(
+            (vertex: number[], i: number) => {
+                pointCoords[i] = vertex.map((v, j) => v + by[j]);
+            },
+        );
+        await core.requestAction({
+            componentIdx: o,
+            actionName: tag === "polyline" ? "movePolyline" : "movePolygon",
+            args: { pointCoords, transient },
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        return { core, stateVariables, resolvePathToNodeIdx, o };
+    }
+
+    for (const tag of ["polyline", "polygon"]) {
+        for (const rigid of ["", " rigid"]) {
+            it(`a${rigid} ${tag} reading a tuple as $P and $P.x moves rigidly when the drag moves y`, async () => {
+                // `$P.x` writes all of P, its y as it was, while `$P` writes
+                // the new y: the old y is only carried, not a write that
+                // disagrees. A is attracted to (5.4, 5.3), so the follow-up
+                // moves the rest by (0.07, 0.3); on a grid, dragged by
+                // (0.6, 0.33), by (0.4, -0.33).
+                for (const [setup, authored, by, P, A] of [
+                    [
+                        `<math name="P">(0, 1)</math><point name="A">(5, 5)<attractTo><point>(5.4, 5.3)</point></attractTo></point>`,
+                        `$P ($P.x+0.1, 3) $A`,
+                        [0.33, 0],
+                        [0.4, 1.3],
+                        [5.4, 5.3],
+                    ],
+                    [
+                        `<math name="P" format="latex">\\left(0, 1\\right)</math><point name="A">(5, 5)<attractTo><point>(5.4, 5.3)</point></attractTo></point>`,
+                        `$P ($P.x+0.1, 3) $A`,
+                        [0.33, 0],
+                        [0.4, 1.3],
+                        [5.4, 5.3],
+                    ],
+                    [
+                        `<math name="b">1</math><math name="P">(0, $b)</math><point name="A">(5, 5)<attractTo><point>(5.4, 5.3)</point></attractTo></point>`,
+                        `$P ($P.x+0.1, 3) $A`,
+                        [0.33, 0],
+                        [0.4, 1.3],
+                        [5.4, 5.3],
+                    ],
+                    [
+                        `<math name="P">(0, 1)</math><point name="A">(5, 5)<constrainToGrid/></point>`,
+                        `$P ($P.x+0.1, 3) $A`,
+                        [0.6, 0.33],
+                        [1, 1],
+                        [6, 5],
+                    ],
+                ] as [string, string, number[], number[], number[]][]) {
+                    for (const transient of [true, false]) {
+                        const { stateVariables, resolvePathToNodeIdx, o } =
+                            await shapeDragged({
+                                doenetML: `${setup}<graph><${tag} name="o" vertices="${authored}"${rigid}/></graph>`,
+                                tag,
+                                by,
+                                transient,
+                            });
+                        const vertices: number[][] =
+                            stateVariables[o].stateValues.numericalVertices;
+                        [P, [P[0] + 0.1, P[1] + 2], A].forEach((vertex, i) =>
+                            vertex.forEach((v, j) =>
+                                expect(vertices[i][j]).toBeCloseTo(v, 10),
+                            ),
+                        );
+                        const value =
+                            stateVariables[await resolvePathToNodeIdx("P")]
+                                .stateValues.value;
+                        P.forEach((v, j) =>
+                            expect(
+                                value.get_component(j).evaluate_to_constant(),
+                            ).toBeCloseTo(v, 10),
+                        );
+                    }
+                }
+            });
+
+            it(`a${rigid} ${tag} reading a tuple's old x as its new y is a disagreement`, async () => {
+                // `$P (3, $P.x)` dragged by (2, 0): `$P` asks P.x to be 3,
+                // `$P.x` asks it to stay 1. That old x is written on purpose,
+                // so the drag's writes disagree (the first wins, P = (3, 2)).
+                // Then the follow-up moves the rest by how far the second
+                // vertex missed, (-2, 2): `$P` writes P = (3, 4) and `$P.x`
+                // P.x = 3, its y only carried, so those writes agree, and the
+                // polyline moves rigidly by (2, 2), as before decision 5.
+                for (const transient of [true, false]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `<math name="P">(1, 2)</math><graph><${tag} name="o" vertices="$P (3, $P.x) (5, 5)"${rigid}/></graph>`,
+                        },
+                    );
+                    const updateExecutor = (core as any).core.updateExecutor;
+                    const performUpdate =
+                        updateExecutor.performUpdate.bind(updateExecutor);
+                    const writesDisagreed: boolean[] = [];
+                    updateExecutor.performUpdate = async (args: any) => {
+                        const result = await performUpdate(args);
+                        writesDisagreed.push(result.writesDisagreed);
+                        return result;
+                    };
+                    const o = await resolvePathToNodeIdx("o");
+                    await core.requestAction({
+                        componentIdx: o,
+                        actionName:
+                            tag === "polyline" ? "movePolyline" : "movePolygon",
+                        args: {
+                            pointCoords: { 0: [3, 2], 1: [5, 1], 2: [7, 5] },
+                            transient,
+                        },
+                    });
+                    expect(writesDisagreed).eqls([true, false]);
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("P")]
+                            .stateValues.value.tree,
+                    ).eqls(["vector", 3, 4]);
+                    expect(
+                        stateVariables[o].stateValues.numericalVertices,
+                    ).eqls([
+                        [3, 4],
+                        [5, 3],
+                        [7, 7],
+                    ]);
+                }
+            });
+        }
+
+        it(`a rigid ${tag} that doesn't move leaves what its vertices read as it was written`, async () => {
+            // The drag is undone, not written back: x keeps its form.
+            for (const [setup, text, latex] of [
+                [`<math name="x">1/3</math>`, "1/3", "\\frac{1}{3}"],
+                [
+                    `<math name="x" format="latex">\\frac{1}{3}</math>`,
+                    "1/3",
+                    "\\frac{1}{3}",
+                ],
+                [`<math name="x">1/3 + 0 y</math>`, "1/3 + 0 y", null],
+            ] as [string, string, string | null][]) {
+                for (const transient of [true, false]) {
+                    const { stateVariables, resolvePathToNodeIdx, o } =
+                        await shapeDragged({
+                            doenetML: `${setup}<graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>`,
+                            tag,
+                            by: [2, 0],
+                            transient,
+                        });
+                    const x =
+                        stateVariables[await resolvePathToNodeIdx("x")]
+                            .stateValues;
+                    expect(x.text).eq(text);
+                    if (latex !== null) {
+                        expect(x.latex).eq(latex);
+                    }
+                    expect(x.value.tree).eqls(
+                        text === "1/3"
+                            ? ["/", 1, 3]
+                            : ["+", ["/", 1, 3], ["*", 0, "y"]],
+                    );
+                    const vertices: number[][] =
+                        stateVariables[o].stateValues.numericalVertices;
+                    [
+                        [1 / 3, 1],
+                        [2 / 3, 3],
+                        [5, 5],
+                    ].forEach((vertex, i) =>
+                        vertex.forEach((v, j) =>
+                            expect(vertices[i][j]).toBeCloseTo(v, 12),
+                        ),
+                    );
+                }
+            }
+        });
+    }
+
     it("a line segment whose points agree moves rigidly", async () => {
         for (const transient of [true, false]) {
             const { x, points } = await dragged(
