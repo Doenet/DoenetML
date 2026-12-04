@@ -676,7 +676,13 @@ export class UpdateExecutor {
             );
         }
 
-        await this.core.processStateVariableTriggers();
+        // While writes are tentative, triggers wait for them to be kept or
+        // undone (`EssentialValueWriter.endTentativeWrites`): a drag that is
+        // undone sets nothing off, records no triggered event and saves no
+        // triggered submission.
+        if (!this.core.essentialValueWriter.writesAreTentative) {
+            await this.core.processStateVariableTriggers();
+        }
 
         if (!skipRendererUpdate) {
             if (transient) {

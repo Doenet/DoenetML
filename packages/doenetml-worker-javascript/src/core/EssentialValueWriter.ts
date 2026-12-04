@@ -258,7 +258,8 @@ type WriteNote = {
 /**
  * What of a write (`WriteNote`) to `place` is compared with the other
  * paths' writes there: the whole value; for a vector whose entries a path
- * carries, the vector and the entries it sets; or nothing (`null`), when
+ * carries (its own value, or that value written whole to what it reads),
+ * the vector and the entries it sets; or nothing (`null`), when
  * which entries the write sets is not known, so it is taken to agree.
  */
 function comparedPartOfWrite(
@@ -278,12 +279,21 @@ function comparedPartOfWrite(
             continue;
         }
         const tree = note.value instanceof me.class ? note.value.tree : null;
-        if (
-            String(carrying.componentIdx) === placeComponent &&
-            carrying.ownVariables.includes(variable) &&
+        const isVectorOfItsLength =
             Array.isArray(tree) &&
             (tree[0] === "tuple" || tree[0] === "vector") &&
-            tree.length === carrying.numEntries + 1
+            tree.length === carrying.numEntries + 1;
+        if (
+            isVectorOfItsLength &&
+            // its own whole value
+            ((String(carrying.componentIdx) === placeComponent &&
+                carrying.ownVariables.includes(variable)) ||
+                // or that value written whole to what it reads, as
+                // `<math name="R">$P</math>` writes `P`; not when the
+                // entries are those of the shape shown (`ownVariables`
+                // empty)
+                (String(carrying.componentIdx) !== placeComponent &&
+                    carrying.ownVariables.length > 0))
         ) {
             entriesCarried ??= new Set();
             for (const entry of carrying.entries) {
@@ -429,12 +439,20 @@ export class EssentialValueWriter {
         return this._tentative;
     }
 
+    /** Whether writes are tentative now (`beginTentativeWrites`). */
+    get writesAreTentative() {
+        return this._tentative !== null;
+    }
+
     /**
      * End the tentative writes `tentative` began, keeping them, or, with
      * `undo`, putting back what every place they wrote held before, and
      * what the saved state holds. The components whose values change back
      * are marked changed, and composites updated, as after a write; the
-     * caller updates the renderers.
+     * caller updates the renderers. The triggers held while the writes were
+     * tentative (`UpdateExecutor.performUpdate`) are processed then: on
+     * the values kept, or, after an undo, on the values as they were, so
+     * that a drag undone sets nothing off.
      */
     async endTentativeWrites({
         tentative,
@@ -448,6 +466,7 @@ export class EssentialValueWriter {
         }
         this._tentative = null;
         if (!undo) {
+            await this.core.processStateVariableTriggers();
             return;
         }
 
