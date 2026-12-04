@@ -192,6 +192,58 @@ describe("A whole object whose writes disagree, dragged @group3", async () => {
         }
     }
 
+    for (const tag of ["polyline", "polygon"]) {
+        for (const rigid of ["", " rigid"]) {
+            it(`a${rigid} ${tag} whose writes agree up to rounding moves rigidly with a constrained vertex`, async () => {
+                // The vertices write x as (0.1 + d) and as (0.2 + d) - 0.1,
+                // which differ in the last bits: one value, not a
+                // disagreement. A snaps to the grid, so the follow-up moves
+                // the rest by as much as A moved: 1 for d = 0.6, 0 for
+                // d = 0.33.
+                for (const [d, moved] of [
+                    [0.6, 1],
+                    [0.33, 0],
+                ]) {
+                    for (const transient of [true, false]) {
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({
+                                doenetML: `<math name="x">0.1</math><point name="A">(5, 5)<constrainToGrid/></point><graph><${tag} name="o" vertices="($x, 1) ($x+0.1, 3) $A"${rigid}/></graph>`,
+                            });
+                        await core.requestAction({
+                            componentIdx: await resolvePathToNodeIdx("o"),
+                            actionName:
+                                tag === "polyline"
+                                    ? "movePolyline"
+                                    : "movePolygon",
+                            args: {
+                                pointCoords: {
+                                    0: [0.1 + d, 1],
+                                    1: [0.2 + d, 3],
+                                    2: [5 + d, 5],
+                                },
+                                transient,
+                            },
+                        });
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        const vertices: number[][] =
+                            stateVariables[await resolvePathToNodeIdx("o")]
+                                .stateValues.numericalVertices;
+                        [
+                            [0.1 + moved, 1],
+                            [0.2 + moved, 3],
+                            [5 + moved, 5],
+                        ].forEach((vertex, i) =>
+                            vertex.forEach((v, j) =>
+                                expect(vertices[i][j]).toBeCloseTo(v, 10),
+                            ),
+                        );
+                    }
+                }
+            });
+        }
+    }
+
     it("a line segment whose points agree moves rigidly", async () => {
         for (const transient of [true, false]) {
             const { x, points } = await dragged(

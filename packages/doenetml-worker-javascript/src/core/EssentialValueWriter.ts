@@ -45,13 +45,40 @@ const MAX_LOOP_REPORTS = 10;
 type NewStateVariableValues = Record<string, Record<string, any>>;
 
 /**
+ * A written number, or a string that is one (a math's primitive child, as
+ * `<math name="x">0.1</math>`'s inverse writes it); otherwise `null`.
+ */
+function writtenNumber(value: any): number | null {
+    if (typeof value === "number") {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value === "string" && value.trim() !== "") {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : null;
+    }
+    return null;
+}
+
+/**
  * Whether two values written to one place in one update are the same value:
- * maths by their trees (or, failing that, as equal expressions), arrays and
- * plain objects entry by entry, and anything else by `===`.
+ * numbers (and strings that are numbers) up to rounding, maths by their
+ * trees (or, failing that, as equal expressions), arrays and plain objects
+ * entry by entry, and anything else by `===`.
  */
 function writtenValuesAgree(a: any, b: any): boolean {
     if (a === b) {
         return true;
+    }
+    // Two routes to one number can differ in the last bits (`<math>0.1</math>`
+    // is written "0.43" by one vertex and "0.43000000000000005" by
+    // another). That is one value, not a disagreement.
+    const numberA = writtenNumber(a);
+    const numberB = writtenNumber(b);
+    if (numberA !== null && numberB !== null) {
+        return (
+            Math.abs(numberA - numberB) <=
+            1e-12 * Math.max(1, Math.abs(numberA), Math.abs(numberB))
+        );
     }
     if (
         a == null ||
