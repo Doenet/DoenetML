@@ -467,12 +467,15 @@ describe("A collection followed by the every-branch rule (D59, COMP-11)", () => 
                 .map((d) => d.replace(/^.*such as `([^`]*)`\.$/, "$1")),
         ).eqls(["$cc[1].x"]);
         // A name a `<repeat>` in one case and a `<math>` in the other: the
-        // every-branch rule decides it, whichever case comes first.
+        // every-branch rule decides it, whichever case comes first. A name
+        // after the repeat names nothing (D59), so neither branch has `P`:
+        // `r`'s type changes with the case, as for `$d1.r` (`e0094`, #2745
+        // item 2). It was `e0093`, reading `P` in the repeat's template.
         expect(
             diagnostics
                 .filter((d) => !d.includes("w0200"))
                 .map((d) => d.split(":")[0]),
-        ).eqls(["error doenet-e0093", "error doenet-e0093"]);
+        ).eqls(["error doenet-e0094", "error doenet-e0094"]);
     });
 
     it("a repeat's value and index after an index, an item holding a list, and a collection in some cases only (review cycle 6)", async () => {
@@ -494,21 +497,23 @@ describe("A collection followed by the every-branch rule (D59, COMP-11)", () => 
         // (COLL-1, COLL-3), in the other: its type changes with the case
         // shown, `doenet-e0094` (D74 item 1), as a select of several beside
         // a `<point>` is. It was `w0200`, as after the collection, from
-        // comparing the two by their tag alone.
+        // comparing the two by their tag alone. `$cc.r.P` is `e0094` too:
+        // `r` is a `<repeat>` in one case and a point in the other, as for
+        // `$cc.r` (#2745 item 2; it was `w0200`, after the repeat).
         expect(texts).eqls({
             v1: "1",
             v2: "(3, 4)",
             v3: "2",
             p1: "＿",
             i1: "9",
-            p2: "＿",
+            p2: "",
             p3: "",
         });
         expect(
             diagnostics.map((d) =>
                 d.replace(/^.*such as `([^`]*)`\.$/, "$1").replace(/:.*/, ""),
             ),
-        ).eqls(["error doenet-e0094", "$cc.r[1].P", "$o[1][1].x"]);
+        ).eqls(["error doenet-e0094", "error doenet-e0094", "$o[1][1].x"]);
     });
 });
 

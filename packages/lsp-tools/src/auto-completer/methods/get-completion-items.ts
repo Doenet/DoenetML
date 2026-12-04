@@ -1227,11 +1227,28 @@ export async function getCompletionItems(
         ) {
             hiddenMemberNames.add("numItems");
         }
+        // A name the branches declare as collections of different tags:
+        // only the properties every one's tag has (#2745 item 7)
+        const otherPropertySets = resolvedPartHasIndex
+            ? []
+            : (resolved.otherDeclarations ?? []).map(
+                  (other) =>
+                      new Set(
+                          (
+                              this.schemaElementsByName[
+                                  this.normalizeElementName(other.name)
+                              ]?.properties ?? []
+                          ).map((prop) => prop.name.toLowerCase()),
+                      ),
+              );
         const filteredPropertyNames = propertyNames.filter(
             (name) =>
                 (!prefix || name.toLowerCase().startsWith(prefix)) &&
                 !descendantNames.has(name) &&
-                !hiddenMemberNames.has(name),
+                !hiddenMemberNames.has(name) &&
+                otherPropertySets.every((props) =>
+                    props.has(name.toLowerCase()),
+                ),
         );
 
         const propertyDescriptions = new Map<string, string>();

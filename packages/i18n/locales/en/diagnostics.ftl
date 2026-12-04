@@ -1918,14 +1918,20 @@ type-change-composite-types-differ =
         [true] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is all of one type, and it holds { $types }. To read them all as one list, write `<{ $componentType }>{ $source }</{ $componentType }>`.
        *[other] { $inBranches ->
             [true] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, but `{ $name }` { $kind ->
-                [items] holds `<{ $firstItemType }>` items in one { $branch ->
+                [items] holds { $firstItemType ->
+            [iteration] iterations that aren't one component
+           *[other] `<{ $firstItemType }>` items
+        } in one { $branch ->
                     [option] option
                     [item] item of the `for`
                    *[other] case
                 } of { $hasName ->
                     [true] `{ $container }`
                    *[other] the `<{ $container }>`
-                } and `<{ $secondItemType }>` items in another, so the type of its items would change with what is shown. Use the same type, or different names.
+                } and { $secondItemType ->
+            [iteration] iterations that aren't one component
+           *[other] `<{ $secondItemType }>` items
+        } in another, so the type of its items would change with what is shown. Use the same type, or different names.
                *[tags] is a `<{ $firstType }>` in one { $branch ->
                     [option] option
                     [item] item of the `for`
@@ -3298,6 +3304,41 @@ reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branc
         } has.
     }
 
+# A reference to a name the branches of a `<conditionalContent>`, a one-pick
+# `<select>` or the items of a `<repeat>`'s `for` each declare as a
+# collection, where the type of the items of one of them, a `<$tag>` (the
+# value `unknown` when not known), can't be read when the document loads: whether its items
+# are of one type in every branch can't be checked (the D74 amendment). The
+# reference shows the collection shown. The branch and container arguments
+# are those of `reference-name-missing-in-some-branch`. $remedy is what makes
+# the items readable: `componentType` on the `<collect>` (`componentType`),
+# `type` on the `<repeat>`, which types its value (`type`), or else items of
+# a type the load reads (`items`): a `<sort>`'s or `<shuffle>`'s `type` types
+# only the text written in it.
+
+reference-name-item-type-unreadable = `{ $reference }`: the type of the items of `{ $name }` in { $branch ->
+        [else] the `<else>`
+        [option] option { $ordinal }
+        [item] item { $ordinal } of the `for`
+        [someItem] an item of the `for`
+       *[case] case { $ordinal }
+    } of { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } can't be read when the document loads, so it can't be checked to be the same in every { $branch ->
+        [option] option
+        [item] item
+        [someItem] item
+       *[other] case
+    }. { $remedy ->
+        [componentType] Write `componentType` on the `<collect>` to say which, such as `componentType="math"`.
+        [type] Write `type` on the `<repeat>` to say which, such as `type="math"`.
+       *[items] Give { $tag ->
+            [unknown] it
+           *[other] the `<{ $tag }>`
+        } items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.
+    }
+
 # As `reference-name-missing-in-some-branch`, where two branches declare $name
 # with different tags, $firstType and $secondType, which stay in English. The
 # arguments are those of `reference-name-types-differ-in-branches`, which this
@@ -3305,17 +3346,24 @@ reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branc
 # branch declares $name as a collection whose items are of one type, and two
 # of those item types, $firstItemType and $secondItemType, differ (a
 # collection is compared by its item type, not its tag, D74's amendment);
-# they stay in English.
+# they stay in English. An item type is `iteration` for a `<repeat>` whose
+# iteration isn't one component (COLL-1).
 
 reference-name-type-changes-with-branch = `{ $reference }` can't be used: `{ $name }` { $kind ->
-        [items] holds `<{ $firstItemType }>` items in one { $branch ->
+        [items] holds { $firstItemType ->
+            [iteration] iterations that aren't one component
+           *[other] `<{ $firstItemType }>` items
+        } in one { $branch ->
             [option] option
             [item] item of the `for`
            *[other] case
         } of { $hasName ->
             [true] `{ $container }`
            *[other] the `<{ $container }>`
-        } and `<{ $secondItemType }>` items in another, so the type of its items would change with what is shown. Use the same type, or different names.
+        } and { $secondItemType ->
+            [iteration] iterations that aren't one component
+           *[other] `<{ $secondItemType }>` items
+        } in another, so the type of its items would change with what is shown. Use the same type, or different names.
        *[tags] is a `<{ $firstType }>` in one { $branch ->
             [option] option
             [item] item of the `for`
@@ -3325,6 +3373,17 @@ reference-name-type-changes-with-branch = `{ $reference }` can't be used: `{ $na
            *[other] the `<{ $container }>`
         } and a `<{ $secondType }>` in another, so its type would change with what is shown. Use the same type, or different names.
     }
+
+# An index into a `<select>` written with no options (`$s[1]`, bare or on a
+# tag): it never picks anything, whatever the variant, so the reference can
+# never give anything (D75), an error at load in its place. $name is the
+# select's name when $hasName is `true`. $reference is the reference as
+# written, with its `$`.
+
+reference-index-into-select-of-no-options = `{ $reference }` can't be used: { $hasName ->
+        [true] `{ $name }` is a `<select>`
+       *[other] the `<select>` it names is one
+    } with no options, so it never picks anything and an index into it names nothing. Give it options, or remove the reference.
 
 # An index after a `<conditionalContent>` or a `<select>` that picks one,
 # which reaches into what the case or pick shown holds (D72), where that
