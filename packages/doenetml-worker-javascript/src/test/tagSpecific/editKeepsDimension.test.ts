@@ -356,6 +356,86 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect(loaded.diagnostics().length).eq(10);
     });
 
+    // `newValue` is not simplified by default, and a typed value isn't
+    // either: vector arithmetic (`$P+(1,1)`, `2(3,4)`) is a tuple once
+    // evaluated, so it is counted, and written, as the coordinates it
+    // evaluates to, as `simplify` gives, not as one coordinate (#2775).
+    it("vector arithmetic is written as the coordinates it evaluates to", async () => {
+        const loaded = await load(`
+    <point name="P">(1,2)</point>
+    <vector name="V">(1,2)</vector>
+    <graph>
+      <polygon name="poly" vertices="(1,2) (3,4) (5,7)"/>
+      <pointList name="pl">(1,2) (3,4)</pointList>
+      <vectorList name="vl">(1,2) (3,4,5)</vectorList>
+    </graph>
+    <updateValue name="uP" target="$P" newValue="$P+(1,1)"/>
+    <updateValue name="uV" target="$V" newValue="2$V"/>
+    <updateValue name="uHead" target="$V.head" newValue="$V.head+(1,1)"/>
+    <updateValue name="uPoly" target="$poly.vertices[2]" newValue="$poly.vertices[2]+(1,1)"/>
+    <updateValue name="uPl" target="$pl[1]" newValue="$pl[1]+(1,1)"/>
+    <updateValue name="uVl" target="$vl[1]" newValue="(1,1)+(2,2)"/>
+    <updateValue name="uPlWhole" target="$pl" newValue="(1,1)+(2,2) (1,2,3)"/>
+    <updateValue name="uThree" target="$P" newValue="$P+(1,1,1)"/>
+    <mathInput name="iP">$P</mathInput>
+    <mathInput name="iV">$V</mathInput>
+    <mathInput name="iPl">$pl[2]</mathInput>
+    <mathInput name="iTail">$V.tail</mathInput>
+    `);
+        for (const name of ["uP", "uV", "uHead", "uPoly", "uPl", "uVl"]) {
+            await loaded.click(name);
+        }
+        expect(await loaded.text("P")).eq("(2, 3)");
+        expect(await loaded.text("V")).eq("(3, 5)");
+        expect(await loaded.points("poly", "vertices")).eqls([
+            [1, 2],
+            [4, 5],
+            [5, 7],
+        ]);
+        expect(await loaded.points("pl", "points")).eqls([
+            [2, 3],
+            [3, 4],
+        ]);
+        expect(await loaded.points("vl", "vectors")).eqls([
+            [3, 3, 0],
+            [3, 4, 5],
+        ]);
+        expect(loaded.diagnostics()).eqls([]);
+
+        await loaded.type("iP", "2(3,4)");
+        expect(await loaded.text("P")).eq("(6, 8)");
+        await loaded.type("iP", "x(1,2)");
+        expect(await loaded.text("P")).eq("(x, 2 x)");
+        await loaded.type("iV", "(1,1)+(2,2)");
+        expect(await loaded.text("V")).eq("(3, 3)");
+        await loaded.type("iPl", "2(1,1)");
+        expect(await loaded.points("pl", "points")).eqls([
+            [2, 3],
+            [2, 2],
+        ]);
+        await loaded.type("iTail", "(1,1)-(1,0)");
+        expect((await loaded.sv("V")).tail.map((x: any) => x.tree)).eqls([
+            0, 1,
+        ]);
+
+        // a whole-list write takes each entry as it evaluates
+        await loaded.click("uPlWhole");
+        expect(
+            (await loaded.sv("pl")).pointCoords.map((x: any) => x.toString()),
+        ).eqls(["(3, 3)", "(1, 2, 3)"]);
+
+        // a sum of another dimension still snaps back, as do three
+        // coordinates typed for a point of two
+        await loaded.type("iP", "(1,2)+(1,2,3)");
+        await loaded.type("iP", "3(1,1,1)");
+        expect(await loaded.text("P")).eq("(x, 2 x)");
+        await loaded.click("uThree");
+        expect(await loaded.text("P")).eq("(x, 2 x)");
+        expect(loaded.diagnostics().map((d: any) => d.code)).eqls([
+            "doenet-w0223",
+        ]);
+    });
+
     it("a matrixInput bound to a vector keeps its size; bound to a math it changes", async () => {
         const loaded = await load(`
     <vector name="V">(1,2)</vector>

@@ -858,6 +858,19 @@ export default class UpdateValue extends InlineComponent {
                 continue;
             }
 
+            // vector arithmetic (`$P+(1,1)`, written with no `simplify`)
+            // written to a point's or vector's coordinates is the
+            // coordinates it evaluates to, as the object's own are counted
+            // (#2775)
+            value = coordinatesValueOfWrite({
+                component:
+                    this.coreFunctions.changeContext().components[
+                        target.componentIdx
+                    ],
+                stateVariable,
+                value,
+            });
+
             // a point, vector or other graphical object keeps its dimension
             // (INT-1, D85 item 6): another one is refused, saying why
             if (await this.dimensionRefusal({ target, stateVariable, value })) {
@@ -1345,6 +1358,27 @@ async function fixedCanChange({ list, reason, ctx }) {
         }
     }
     return false;
+}
+
+/**
+ * `value`, written to `stateVariable` of `component`, with vector
+ * arithmetic (`$P+(1,1)`, `2(3,4)`, written with no `simplify`) replaced by
+ * the coordinates it evaluates to where the variable is a location
+ * (`isLocation`: a point's or vector's coordinates, one of a polygon's
+ * vertices), or for each entry of a list of points or vectors written as a
+ * whole, as the object's own coordinates are counted (#2775). Otherwise
+ * vector arithmetic would be counted, and written, as one coordinate.
+ */
+function coordinatesValueOfWrite({ component, stateVariable, value }) {
+    if (Array.isArray(value)) {
+        return component?.constructor?.entriesHaveListDimensions === undefined
+            ? value
+            : value.map((entry) => coordinatesValueOf(entry));
+    }
+    const name = component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+    return value instanceof me.class && component?.state?.[name]?.isLocation
+        ? coordinatesValueOf(value)
+        : value;
 }
 
 /**

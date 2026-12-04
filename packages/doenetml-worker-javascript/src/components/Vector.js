@@ -10,6 +10,7 @@ import {
     markUnspecifiedComponents,
     isUnspecifiedComponentValue,
     evaluateToNumber,
+    coordinatesValueOf,
     editKeepsDimension,
     numCoordinatesOf,
 } from "../utils/math";
@@ -754,14 +755,14 @@ export default class Vector extends GraphicalComponent {
                 // a value held, not shadowed, keeps its dimension (INT-1,
                 // D85 item 6)
                 const current = await stateValues.displacementShadow;
+                const desired = coordinatesValueOf(
+                    convertValueToMathExpression(
+                        desiredStateVariableValues.displacementShadow,
+                    ),
+                );
                 if (
                     current !== null &&
-                    numCoordinatesOf(current) !==
-                        numCoordinatesOf(
-                            convertValueToMathExpression(
-                                desiredStateVariableValues.displacementShadow,
-                            ),
-                        )
+                    numCoordinatesOf(current) !== numCoordinatesOf(desired)
                 ) {
                     return { success: false };
                 }
@@ -770,9 +771,7 @@ export default class Vector extends GraphicalComponent {
                     instructions: [
                         {
                             setEssentialValue: "displacementShadow",
-                            value: convertValueToMathExpression(
-                                desiredStateVariableValues.displacementShadow,
-                            ),
+                            value: desired,
                         },
                     ],
                 };
@@ -2953,6 +2952,15 @@ export default class Vector extends GraphicalComponent {
                 desiredStateVariableValues,
                 stateValues,
             }) {
+                // Vector arithmetic (`$V+(1,1)`, `2(3,4)`) is written as the
+                // coordinates it evaluates to, as the forward direction
+                // counts them (#2775)
+                desiredStateVariableValues = {
+                    ...desiredStateVariableValues,
+                    displacementCoords: coordinatesValueOf(
+                        desiredStateVariableValues.displacementCoords,
+                    ),
+                };
                 // An edit can't change the vector's dimension (INT-1, D85
                 // item 6): more or fewer coordinates snap back, rather than
                 // keeping the first ones.
