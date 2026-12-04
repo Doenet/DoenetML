@@ -57,7 +57,7 @@ import {
 } from "./listEntryCountAtLoad";
 
 /** The collections built as composites, besides a `<select>`. */
-const COMPOSITE_COLLECTIONS = new Set([
+export const COMPOSITE_COLLECTIONS = new Set([
     "repeat",
     "repeatForSequence",
     "collect",

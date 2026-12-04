@@ -629,6 +629,8 @@ export class ChildDependency extends Dependency {
             }
         }
 
+        this.markEmptyCollections(resultValueWithPrimitives);
+
         resultValueWithPrimitives.compositeReplacementRange =
             compositeReplacementRange;
 
@@ -1038,23 +1040,12 @@ export class ChildDependency extends Dependency {
         const reference = listIsReferenced(comp)
             ? comp.replacementOf
             : undefined;
-        const position = reference?.position ?? comp.position;
-        const sourceDoc = reference ? reference.sourceDoc : comp.sourceDoc;
-        const source =
-            this.dependencyHandler.core.allDoenetMLs?.[sourceDoc ?? 0];
-        const written =
-            position?.start?.offset !== undefined &&
-            position?.end?.offset !== undefined
-                ? source?.slice(position.start.offset, position.end.offset)
-                : undefined;
         const entry: any = {
             componentType,
-            emptyList: {
-                position,
-                sourceDoc,
-                // the reference as written, when it is one (`$l`)
-                reference: written?.startsWith("$") ? written : undefined,
-            },
+            emptyList: this.emptyListMark({
+                position: reference?.position ?? comp.position,
+                sourceDoc: reference ? reference.sourceDoc : comp.sourceDoc,
+            }),
         };
         if (item.componentIdx !== undefined) {
             entry.componentIdx = item.componentIdx;
@@ -1070,6 +1061,49 @@ export class ChildDependency extends Dependency {
             }
         }
         return entry;
+    }
+
+    /**
+     * The `emptyList` mark of a child standing for a list with no entries,
+     * written or referenced at `position`: where it is, and the reference
+     * as written, when it is one (`$l`), for what the parent says about it.
+     */
+    emptyListMark({ position, sourceDoc }: { position: any; sourceDoc: any }) {
+        const source =
+            this.dependencyHandler.core.allDoenetMLs?.[sourceDoc ?? 0];
+        const written =
+            position?.start?.offset !== undefined &&
+            position?.end?.offset !== undefined
+                ? source?.slice(position.start.offset, position.end.offset)
+                : undefined;
+        return {
+            position,
+            sourceDoc,
+            reference: written?.startsWith("$") ? written : undefined,
+        };
+    }
+
+    /**
+     * Mark each child that is the blank made in place of a collection built
+     * as a composite that made nothing (`emptyCollection`, set by
+     * `verifyReplacementsMatchSpecifiedType`), as a list with no entries is
+     * marked (`blankListEntry`): it gives the parent no items (D82).
+     */
+    markEmptyCollections(values: any[]) {
+        for (const [ind, item] of values.entries()) {
+            if (typeof item !== "object" || item?.componentIdx === undefined) {
+                continue;
+            }
+            const emptyCollection =
+                this.dependencyHandler._components[item.componentIdx]
+                    ?.doenetAttributes?.emptyCollection;
+            if (emptyCollection) {
+                values[ind] = {
+                    ...item,
+                    emptyList: this.emptyListMark(emptyCollection),
+                };
+            }
+        }
     }
 
     /**
