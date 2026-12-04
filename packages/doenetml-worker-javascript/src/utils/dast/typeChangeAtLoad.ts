@@ -488,6 +488,21 @@ function widestValueType(types: string[]) {
 const HOLD_CHILDREN = new Set(["group", "sort", "shuffle", "list"]);
 
 /**
+ * The collections whose index picks one item that is the component written
+ * there (or a reference to one), not a wrapper as an iteration or a pick is
+ * (D77 item 2): a `<collect>`, `<sort>` or `<shuffle>`, built as a composite
+ * or as a list (`listForms.ts`).
+ */
+const INDEX_PICKS_ONE_COMPONENT = new Set([
+    "collect",
+    "sort",
+    "shuffle",
+    "_collectList",
+    "_sortList",
+    "_shuffleList",
+]);
+
+/**
  * The codes of what `checkTypeChangesAtLoad` finds that make a reference
  * written as a tag name nothing (D37): a literal index past the picks
  * (`doenet-w0181`). The tag is then missing, with the warning. A name the
@@ -1139,14 +1154,53 @@ export function checkTypeChangesAtLoad({
         if (property.several) {
             // any number of values of its type, when the item type of a
             // `<sort>` or `<shuffle>` holding it is read (`reading`)
-            return reading.entries && allClasses[property.type] !== undefined
-                ? {
-                      notOne: { reason: "anyNumber" },
-                      types: new Set([property.type]),
-                  }
-                : { types: new Set(), skip: true };
+            if (reading.entries && allClasses[property.type] !== undefined) {
+                return {
+                    notOne: { reason: "anyNumber" },
+                    types: new Set([property.type]),
+                };
+            }
+            // a list (D46 part 1 item 3), of as many items as the list its
+            // attribute is written as holds, when the DoenetML decides it:
+            // `<math extend="$P.xs"/>` of `xs="1 2"` is two maths (COLL-1)
+            const written = writtenListOfProperty(copy);
+            if (written !== undefined) {
+                const held = listHolding(written);
+                return held.notOne ? { ...held, notOneTag: "list" } : held;
+            }
+            return { types: new Set(), skip: true };
         }
         return { types: new Set([property.type]) };
+    }
+
+    /**
+     * The list a property holding several values (`$P.xs`) is written as:
+     * the attribute of its component of the same name, when it is a list
+     * the author writes (`xs="1 2"`); `undefined` otherwise (a property
+     * computed from others, or not written).
+     */
+    function writtenListOfProperty(
+        copy: SerializedComponent,
+    ): SerializedComponent | undefined {
+        const ref = refOf(copy);
+        const part = ref?.unresolvedPath?.[0];
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            ref.unresolvedPath?.length !== 1 ||
+            (part.index ?? []).length > 0
+        ) {
+            return undefined;
+        }
+        const owner = referents.componentsByIdx.get(ref.nodeIdx);
+        const attribute: any = owner?.attributes?.[part.name];
+        const list =
+            attribute?.type === "component" ? attribute.component : undefined;
+        return list &&
+            !list.extending &&
+            isAuthoredListType(list.componentType, componentInfoObjects)
+            ? list
+            : undefined;
     }
 
     function eitherOf(holdings: Holding[]): Holding {
@@ -5184,8 +5238,10 @@ export function checkTypeChangesAtLoad({
      * The error for the scalar tag `writtenType` made from the property the
      * reference `copy` names (`<point extend="$n.value"/>`), as from a
      * component of the property's type (`propertyHolding`). A property of
-     * several values, of a composite, or whose type isn't decided, is left
-     * to run time, as is a composite tag (`doenet-e0071`).
+     * several values written as a list of a count other than one is
+     * `doenet-e0064` (COLL-1); one of a count not decided, of a composite,
+     * or whose type isn't decided, is left to run time, as is a composite
+     * tag (`doenet-e0071`).
      */
     function propertyTagError(
         copy: SerializedComponent,
@@ -5195,6 +5251,12 @@ export function checkTypeChangesAtLoad({
             return undefined;
         }
         const held = propertyHolding(copy);
+        if (held.notOne) {
+            // a property of several values whose count the DoenetML
+            // decides (`writtenListOfProperty`): a list of them (COLL-1),
+            // whose index reaches one (`$P.xs[1]`)
+            return scalarError(held, writtenType, "list", false);
+        }
         return held.unknown ? undefined : fixedTypeError(held, writtenType);
     }
 
@@ -5672,8 +5734,9 @@ export function checkTypeChangesAtLoad({
      *   `for` decides it, `$v`; `oneComponentTagAsWritten`): it is one
      *   component, not a group, and keeps its kind too;
      * - from a property or an entry of a list (`$m.value`, `$P.xs`,
-     *   `$ml[1]`), as the component or collection it gives, when the
-     *   DoenetML decides its type (`valueSourceOf`).
+     *   `$ml[1]`), or an item of a `<collect>`, `<sort>` or `<shuffle>`
+     *   (`$s[2]`, D77 item 2), as the component or collection it gives,
+     *   when the DoenetML decides its type (`valueSourceOf`).
      *
      * The message names the forms that work: `<group>$m</group>`, a group
      * holding it, and `<math extend="$m"/>`, the same component again. A
@@ -5682,9 +5745,8 @@ export function checkTypeChangesAtLoad({
      * `<conditionalContent>`, a one-pick `<select>`), or another composite
      * (an `<intersection>`, a `<substitute>`) is left as it is, as are a
      * property of a composite or one whose type the DoenetML does not
-     * decide, an entry of a selector or sampler or an item of a
-     * `<collect>`, a part of a choosing tag (`doenet-e0061`) and a
-     * component holding an error. The reference is followed through names
+     * decide, an entry of a selector or sampler, a part of a choosing tag
+     * (`doenet-e0061`) and a component holding an error. The reference is followed through names
      * in what it names (`$cc.r`, `$sec.m`), also after one index into
      * picks, a shown case or iterations (`$s[1].r`, `$outer[1].m`), to a
      * property or an entry at the end (`$sec.m.value`, `$r[1].ml[1]`).
@@ -5861,15 +5923,17 @@ export function checkTypeChangesAtLoad({
      * path name (`groupSourceError`):
      *
      * - an entry of a list (`$ml[1]`, `$sec.ml[1]`): one component of the
-     *   list's entry type (`groupFrom` `one`);
+     *   list's entry type (`groupFrom` `one`), and so is an item of a
+     *   `<collect>`, `<sort>` or `<shuffle>` whose items are each one
+     *   component of one type (`$s[2]`);
      * - a property of a component that isn't a composite (`$m.value`,
      *   `$P.x`, `$P.xs[1]`, `$sec.m.value`, `propertyTypesAtLoad.ts`): one
      *   component of its type, or, for a property of several values
      *   (`$P.xs`) or a list, a collection, named as the list tag that
      *   holds them (`<mathList>`).
      *
-     * `undefined` otherwise: an index into anything but a list (an
-     * iteration, a pick, a shown case, a `<collect>`, which hold what they
+     * `undefined` otherwise: an index into anything but a list or one of
+     * those (an iteration, a pick, a shown case, which hold what they
      * hold), an entry of a selector or sampler (a pick), a property of a
      * composite, one whose type the DoenetML does not decide, or a path
      * that names several things of different kinds.
@@ -5955,14 +6019,38 @@ export function checkTypeChangesAtLoad({
 
     /**
      * What an entry of the list `node` is, as a source of a `<group>`
-     * (`valueSourceOf`): one component of its entry type. `undefined` for
-     * what isn't a list, a selector or sampler (whose entries are picks),
-     * or a list whose entry type is not known.
+     * (`valueSourceOf`): one component of its entry type, or of the items'
+     * tag for a `<collect>`, `<sort>` or `<shuffle>`. `undefined` for what
+     * isn't a list, a selector or sampler (whose entries are picks), a list
+     * whose entry type is not known, or one of those three holding a
+     * `<group>` of several as an item or items not all known.
      */
     function entrySource(
         node: SerializedComponent,
     ): { sourceType: string; groupFrom: "one" } | undefined {
         const type = referents.referentType(node.componentIdx);
+        if (type !== undefined && INDEX_PICKS_ONE_COMPONENT.has(type)) {
+            // an item of a `<collect>`, `<sort>` or `<shuffle>`: one
+            // component when every item is (not a `<group>` of several,
+            // which is one item of content, COLL-3), of the one tag they
+            // all have, or of their one type (a number and a math)
+            const found = collections.itemsOf(node);
+            if (
+                found.unknown ||
+                found.items.length === 0 ||
+                found.items.some((item) => item.kind !== "one")
+            ) {
+                return undefined;
+            }
+            const tags = new Set(found.items.map((item) => item.tag));
+            const itemType =
+                tags.size === 1 ? [...tags][0] : collections.itemTypeOf(node);
+            const source =
+                itemType === undefined ? undefined : valueTypeSource(itemType);
+            return source?.groupFrom === "one"
+                ? { ...source, groupFrom: "one" }
+                : undefined;
+        }
         const listClass = type === undefined ? undefined : allClasses[type];
         if (
             !listClass ||
