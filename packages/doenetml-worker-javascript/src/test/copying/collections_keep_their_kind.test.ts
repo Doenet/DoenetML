@@ -1032,16 +1032,32 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
 
     it("a point's `y` and `z` add to the coordinates `xs` writes, and its `coords` replace them", async () => {
         const d = await load(
-            `<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5" coords="(1,2)"/><point name="P4" xs="5 6" x="7"/><math name="a" extend="$P1.xs"/><math name="b" extend="$P2.xs"/><math name="c" extend="$P3.xs"/><math name="e" extend="$P4.xs"/><p name="n3">$P3.xs.numItems</p>`,
+            `<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5" coords="(1,2)"/><point name="P4" xs="5 6" x="7"/><point name="P5" xs="1 2" coords="(1,2,3)"/><point name="P6" xs="1 2 3" coords="(1,2)" z="4"/><math name="a" extend="$P1.xs"/><math name="b" extend="$P2.xs"/><math name="c" extend="$P3.xs"/><math name="e" extend="$P4.xs"/><math name="f" extend="$P5.xs"/><math name="g" extend="$P6.xs"/><p name="n3">$P3.xs.numItems</p><p name="n5">$P5.xs.numItems</p><p name="n6">$P6.xs.numItems</p>`,
         );
         expect(d.diagnostics()).eqls([
             'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P1.xs` holds 2. To use one of them, write `$P1.xs[1]`. To keep them all, write `<list extend="$P1.xs"/>`.',
             'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P2.xs` holds 3. To use one of them, write `$P2.xs[1]`. To keep them all, write `<list extend="$P2.xs"/>`.',
+            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P3.xs` holds 2. To use one of them, write `$P3.xs[1]`. To keep them all, write `<list extend="$P3.xs"/>`.',
             'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P4.xs` holds 2. To use one of them, write `$P4.xs[1]`. To keep them all, write `<list extend="$P4.xs"/>`.',
+            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P5.xs` holds 3. To use one of them, write `$P5.xs[1]`. To keep them all, write `<list extend="$P5.xs"/>`.',
+            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P6.xs` holds 3. To use one of them, write `$P6.xs[1]`. To keep them all, write `<list extend="$P6.xs"/>`.',
         ]);
-        // `coords` decide the count, so it is left to run time
-        expect(await d.typeOf("c")).eq("math");
+        // the counts the messages give are those the document runs with
         expect(await d.text("n3")).eq("2");
+        expect(await d.text("n5")).eq("3");
+        expect(await d.text("n6")).eq("3");
+    });
+
+    it("a point's `coords` that aren't a tuple written out leave the count to run time", async () => {
+        const d = await load(
+            `<math name="m">3</math><point name="Q" coords="(1,2,3)"/><point name="P1" xs="1 2" coords="(1,$m)"/><point name="P2" xs="1 2" coords="$Q"/><point name="P3" xs="1 2" coords="(7)"/><math name="a" extend="$P1.xs"/><math name="b" extend="$P2.xs"/><math name="c" extend="$P3.xs"/><p name="n3">$P3.xs.numItems</p>`,
+        );
+        expect(d.errorCodes()).eqls([]);
+        expect(await d.typeOf("a")).eq("math");
+        expect(await d.typeOf("b")).eq("math");
+        // a one-dimensional point: its one coordinate
+        expect(await d.text("n3")).eq("1");
+        expect(await d.text("c")).eq("7");
     });
 
     it("its own property numItems counts its items", async () => {

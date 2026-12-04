@@ -99,7 +99,9 @@ import {
     isOnePickChooserWritten,
     pickAttributeOf,
 } from "./oneShownAtLoad";
-import type { DiagnosticRecord } from "@doenet/utils";
+import { vectorOperators, type DiagnosticRecord } from "@doenet/utils";
+import { literalText } from "./choiceErrorsAtLoad";
+import { textToAst } from "../math";
 
 /** What `doenetAttributes.typeChangeAtLoad` holds for an error. */
 export type TypeChangeAtLoadError = {
@@ -501,22 +503,53 @@ const ITEMS_AS_WRITTEN: Record<string, string[] | undefined> = {
 };
 
 /**
- * The fewest items the property of `owner` that `ITEMS_AS_WRITTEN` names
- * holds, whatever its attribute writes: a point has a `z` coordinate with
- * `z` and a `y` with `y`, so `xs="5" y="3"` is two coordinates
- * (`numDimensions` in `Point.js`). `undefined` when something else decides
- * the count: a point's `coords`, which replace `xs`, or what it extends or
+ * The number of items the property of `owner` that `ITEMS_AS_WRITTEN` names
+ * holds when its attribute writes `written`: a point has a `z` coordinate
+ * with `z` and a `y` with `y`, so `xs="5" y="3"` is two coordinates, and
+ * its `coords` replace `xs`, so `xs="1 2" coords="(1,2,3)"` is three
+ * (`numDimensions` in `Point.js`). `undefined` when something the load
+ * doesn't read decides the count: `coords` that aren't a tuple written
+ * out (`coords="$Q"`, `coords="(1,$a)"`), or what the point extends or
  * copies, whose coordinates it may take.
  */
-function fewestItemsWritten(owner: SerializedComponent): number | undefined {
+function itemsHeld(
+    owner: SerializedComponent,
+    written: number,
+): number | undefined {
     if (owner.componentType !== "point") {
-        return 0;
+        return written;
     }
     const attributes: any = owner.attributes ?? {};
-    if (owner.extending || attributes.coords) {
+    if (owner.extending) {
         return undefined;
     }
-    return attributes.z ? 3 : attributes.y ? 2 : 0;
+    const fewest = attributes.z ? 3 : attributes.y ? 2 : 0;
+    if (attributes.coords) {
+        const size = tupleSizeWritten(attributes.coords);
+        return size === undefined ? undefined : Math.max(size, fewest);
+    }
+    return Math.max(written, fewest);
+}
+
+/**
+ * The number of entries of the tuple `attribute` is written as, only text
+ * (`"(1,2,3)"` is 3); `undefined` for anything else: a reference in it, or
+ * a math whose size its value decides.
+ */
+function tupleSizeWritten(attribute: SerializedAttribute): number | undefined {
+    const text = literalText(attribute);
+    if (text === undefined) {
+        return undefined;
+    }
+    let tree: unknown;
+    try {
+        tree = textToAst.convert(text);
+    } catch {
+        return undefined;
+    }
+    return Array.isArray(tree) && vectorOperators.includes(tree[0])
+        ? tree.length - 1
+        : undefined;
 }
 
 /**
@@ -1197,7 +1230,7 @@ export function checkTypeChangesAtLoad({
             // `<math extend="$P.xs"/>` of `xs="1 2"` is two maths (COLL-1)
             const written = writtenListOfProperty(copy);
             if (written !== undefined) {
-                const held = listHolding(written.list, written.fewest);
+                const held = listHolding(written.list, written.held);
                 return held.notOne ? { ...held, notOneTag: "list" } : held;
             }
             return { types: new Set(), skip: true };
@@ -1209,15 +1242,18 @@ export function checkTypeChangesAtLoad({
      * The list a property holding several values (`$P.xs`) is written as:
      * the attribute of its component of the same name, when it is a list
      * the author writes (`xs="1 2"`) and the property holds just its items
-     * (`ITEMS_AS_WRITTEN`), with the fewest items it holds whatever the
-     * list writes (`fewestItemsWritten`); `undefined` otherwise (a property
-     * computed from others, not written, or whose count another attribute
-     * decides, as a function's `domain` has one interval per input, and a
-     * point's `coords` replace its `xs`).
+     * (`ITEMS_AS_WRITTEN`), with the number of items it holds for the
+     * number the list writes (`itemsHeld`); `undefined` otherwise (a
+     * property computed from others, not written, or whose count another
+     * attribute decides, as a function's `domain` has one interval per
+     * input).
      */
-    function writtenListOfProperty(
-        copy: SerializedComponent,
-    ): { list: SerializedComponent; fewest: number } | undefined {
+    function writtenListOfProperty(copy: SerializedComponent):
+        | {
+              list: SerializedComponent;
+              held: (written: number) => number | undefined;
+          }
+        | undefined {
         const ref = refOf(copy);
         const part = ref?.unresolvedPath?.[0];
         if (
@@ -1234,15 +1270,14 @@ export function checkTypeChangesAtLoad({
         ) {
             return undefined;
         }
-        const fewest = owner ? fewestItemsWritten(owner) : undefined;
         const attribute: any = owner?.attributes?.[part.name];
         const list =
             attribute?.type === "component" ? attribute.component : undefined;
-        return fewest !== undefined &&
+        return owner &&
             list &&
             !list.extending &&
             isAuthoredListType(list.componentType, componentInfoObjects)
-            ? { list, fewest }
+            ? { list, held: (written) => itemsHeld(owner, written) }
             : undefined;
     }
 
@@ -1436,10 +1471,14 @@ export function checkTypeChangesAtLoad({
      * a `<math>` made from an iteration holding a `<mathList>` of three is
      * `doenet-e0064` too. Any other list's entries can change without the
      * composite holding it making anything new, so it is not decided here.
-     * `fewest` is the fewest entries it stands for whatever it writes (a
-     * point's `xs` with `y` written holds two, `fewestItemsWritten`).
+     * `held` gives the number of entries it stands for from the number it
+     * writes, `undefined` when that isn't decided here (a point's `xs`
+     * with `y` written holds two, `itemsHeld`).
      */
-    function listHolding(list: SerializedComponent, fewest = 0): Holding {
+    function listHolding(
+        list: SerializedComponent,
+        held: (written: number) => number | undefined = (written) => written,
+    ): Holding {
         if (!isAuthoredListType(list.componentType, componentInfoObjects)) {
             return { types: new Set(), skip: true };
         }
@@ -1448,7 +1487,10 @@ export function checkTypeChangesAtLoad({
         if (entries?.kind !== "written" || typeof type !== "string") {
             return { types: new Set(), skip: true };
         }
-        const count = Math.max(entries.count, fewest);
+        const count = held(entries.count);
+        if (count === undefined) {
+            return { types: new Set(), skip: true };
+        }
         if (count === 1) {
             return { types: new Set([type]) };
         }
