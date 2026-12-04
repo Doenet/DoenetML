@@ -70,6 +70,10 @@ export class FeedbackDefinition extends BaseComponent {
 
 export class FeedbackDefinitions extends BaseComponent {
     static componentType = "feedbackDefinitions";
+    // Its children are a set of like things it holds (its definitions), so a
+    // `copy` given children adds them after its source's, as a container's
+    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    static holdsItems = true;
 
     static rendererType = undefined;
 

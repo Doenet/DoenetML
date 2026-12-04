@@ -14,6 +14,7 @@ import {
     convertValueToMathExpression,
     returnGraphicalStyleDescriptionDefinitions,
 } from "@doenet/utils";
+import { coordinatesValueOf } from "../utils/math";
 
 /**
  * A list of vectors, held as the math of each vector's displacement
@@ -512,6 +513,11 @@ export default class VectorList extends GraphicalValueList {
                         dependencyType: "stateVariable",
                         variableName: "numDimensions",
                     },
+                    // each entry's own, which a tail written keeps
+                    entryNumDimensions: {
+                        dependencyType: "stateVariable",
+                        variableName: "entryNumDimensions",
+                    },
                 },
             }),
             arrayDefinitionByKey({
@@ -565,9 +571,36 @@ export default class VectorList extends GraphicalValueList {
                         dependencyValuesByKey,
                         key,
                     );
+                    // A tail keeps the entry's own dimension (D53 item 1,
+                    // D85 item 6), shown with the list's, those past its own
+                    // 0: another snaps back whole, rather than being cut
+                    // to the `<vector>` it comes from (#2775).
+                    // vector arithmetic (`$T+(1,1)`) is the coordinates
+                    // it evaluates to, as for a `<vector>`'s tail (#2775)
+                    const given = coordinatesValue(
+                        coordinatesValueOf(convertValueToMathExpression(value)),
+                    );
+                    const childEndpoints =
+                        globalDependencyValues.entryChildEndpoints[ind];
+                    const ownNumDimensions = childEndpoints
+                        ? coordinatesOf(childEndpoints.tail).length
+                        : globals.entryNumDimensions[ind];
+                    if (
+                        Number.isFinite(ownNumDimensions) &&
+                        !entryEditKeepsOwnDimension(
+                            given,
+                            ownNumDimensions,
+                            numDimensions,
+                        )
+                    ) {
+                        return { success: false };
+                    }
+                    // a `<vector>` the entry comes from is written its own
                     let tail = withNumDimensions(
-                        coordinatesValue(convertValueToMathExpression(value)),
-                        numDimensions,
+                        given,
+                        childEndpoints && Number.isFinite(ownNumDimensions)
+                            ? ownNumDimensions
+                            : numDimensions,
                     );
                     if (hasUnspecifiedCoordinate(tail)) {
                         tail = withSpecifiedCoordinates(
@@ -1179,11 +1212,20 @@ export function withDisplacementsWrittenWithTails(
                     const given = coordinatesValue(
                         convertValueToMathExpression(value),
                     );
+                    // the entry's own dimension, its source's (D53 item 1):
+                    // for an entry of a list a `<collect>` collects, that
+                    // entry's, not the list's its tail is shown with (#2775)
+                    const ownNumDimensions = (
+                        await args.stateValues.entryNumDimensions
+                    )?.[arrayKey];
                     let displacement;
                     if (
                         !entryEditKeepsOwnDimension(
                             given,
-                            coordinatesOf(endpointsOf(arrayKey).tail).length,
+                            Number.isFinite(ownNumDimensions)
+                                ? ownNumDimensions
+                                : coordinatesOf(endpointsOf(arrayKey).tail)
+                                      .length,
                             args.globalDependencyValues.numDimensions,
                         )
                     ) {

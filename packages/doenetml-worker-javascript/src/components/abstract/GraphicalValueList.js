@@ -8,6 +8,7 @@ import {
 import {
     evaluateToNumber,
     isUnspecifiedComponentValue,
+    coordinatesValueOf,
     editKeepsDimension,
     numCoordinatesOf,
 } from "../../utils/math";
@@ -979,7 +980,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 // An entry showing the list's dimension is written its own
                 // coordinates.
                 let entry = coordinatesValue(
-                    convertValueToMathExpression(value),
+                    coordinatesValueOf(convertValueToMathExpression(value)),
                 );
                 let ownNumDimensions = coordinatesOf(current).length;
                 let keepsDimension;

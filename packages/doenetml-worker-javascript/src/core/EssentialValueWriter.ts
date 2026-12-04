@@ -11,6 +11,7 @@ import {
     preprocessMathInverseDefinition,
     removeFunctionsMathExpressionClass,
     isUnspecifiedComponentValue,
+    coordinatesValueOf,
     numCoordinatesOf,
 } from "../utils/math";
 import { giveListEntriesToIndexParent } from "./listEntryResolverNodes";
@@ -591,6 +592,13 @@ export class EssentialValueWriter {
                             let childInd = Number(match[1]);
 
                             recordAuthoredPrimitiveChild(comp, childInd);
+                            replacePrimitiveActiveChild(
+                                comp,
+                                childInd,
+                                newComponentStateVariables[vName],
+                                this.core.dependencies.updateTriggers
+                                    .childDependenciesByParent[cIdx] ?? [],
+                            );
                             comp.definingChildren[childInd] =
                                 newComponentStateVariables[vName];
 
@@ -890,18 +898,22 @@ export class EssentialValueWriter {
                     desiredValuesForArray[arrayKey] = instruction.value[ind];
                 }
             } else if (instruction.value instanceof me.class) {
+                const value = locationValue(
+                    component.state[arrayStateVariable],
+                    instruction.value,
+                );
                 if (
                     stateVarObj.numDimensions === 1 &&
                     changesDimension(
                         component.state[arrayStateVariable],
-                        instruction.value,
+                        value,
                         arrayKeys.length,
                     )
                 ) {
                     return;
                 }
                 desiredValuesForArray = spreadMathOverArrayKeys(
-                    instruction.value,
+                    value,
                     arrayKeys,
                 );
             }
@@ -935,6 +947,7 @@ export class EssentialValueWriter {
                 const arrayKeys = stateVarObj.getAllArrayKeys(
                     inverseDefinitionArgs.arraySize,
                 );
+                desiredValue = locationValue(stateVarObj, desiredValue);
                 if (
                     changesDimension(
                         stateVarObj,
@@ -1540,16 +1553,10 @@ export class EssentialValueWriter {
                                 }
                             }
 
-                            let definingInd = activeChildInd;
-                            if (parent.compositeReplacementActiveRange) {
-                                for (let compositeObj of parent.compositeReplacementActiveRange) {
-                                    if (compositeObj.lastInd < definingInd) {
-                                        definingInd -=
-                                            compositeObj.lastInd -
-                                            compositeObj.firstInd;
-                                    }
-                                }
-                            }
+                            const definingInd = definingIndexOfActiveChild(
+                                parent,
+                                activeChildInd,
+                            );
 
                             // For primitive children, we keep the values for all
                             // shadowed parents in sync.
@@ -2009,6 +2016,16 @@ function changesDimension(arrayStateVarObj: any, value: any, numKeys: number) {
 }
 
 /**
+ * The math expression `value` written to the location array
+ * `arrayStateVarObj` as the coordinates it evaluates to (`$V+(1,1)`,
+ * `2(3,4)`, #2775), as the object's own coordinates are counted; `value`
+ * itself for another array.
+ */
+function locationValue(arrayStateVarObj: any, value: any) {
+    return arrayStateVarObj?.isLocation ? coordinatesValueOf(value) : value;
+}
+
+/**
  * Distribute the math expression `value` over `arrayKeys`, producing the
  * array-key-keyed object an array state variable's inverse definition expects.
  *
@@ -2133,5 +2150,66 @@ function recordAuthoredPrimitiveChild(comp: any, childInd: number) {
     if (!(childInd in comp.authoredPrimitiveChildren)) {
         comp.authoredPrimitiveChildren[childInd] =
             comp.definingChildren[childInd];
+    }
+}
+
+/**
+ * The index among `parent`'s defining children of its active child
+ * `activeChildInd`, a primitive that is not a composite's replacement: the
+ * replacements of the composites before it are counted as their composite.
+ */
+function definingIndexOfActiveChild(parent: any, activeChildInd: number) {
+    let definingInd = activeChildInd;
+    for (const compositeObj of parent.compositeReplacementActiveRange ?? []) {
+        if (compositeObj.lastInd < definingInd) {
+            definingInd -= compositeObj.lastInd - compositeObj.firstInd;
+        }
+    }
+    return definingInd;
+}
+
+/**
+ * A write to the primitive defining child `definingInd` of `comp` that its
+ * parent is told to ignore (`ignoreChildChangeForComponent`: the parent has
+ * already taken the value, as a `<math>` typed into has) leaves its children
+ * unprocessed, so neither its active child nor what its child dependencies
+ * (`childDependencies`) hold of it is rebuilt from it. Replace both, or the
+ * parent reads the old text again once it reads its children again for
+ * another reason: `<math>(<sequence length="$n"/>, x)</math>` typed to end
+ * in `y` went back to `x` when `n` changed (INT-1).
+ */
+function replacePrimitiveActiveChild(
+    comp: any,
+    definingInd: number,
+    newValue: any,
+    childDependencies: any[],
+) {
+    const oldValue = comp.definingChildren[definingInd];
+    const activeChildren: any[] | undefined = comp.activeChildren;
+    if (!activeChildren) {
+        return;
+    }
+    const activeInd = [...activeChildren.keys()].find(
+        (ind) =>
+            typeof activeChildren[ind] !== "object" &&
+            activeChildren[ind] === oldValue &&
+            !(comp.compositeReplacementActiveRange ?? []).some(
+                (compositeObj: any) =>
+                    compositeObj.firstInd <= ind && compositeObj.lastInd >= ind,
+            ) &&
+            definingIndexOfActiveChild(comp, ind) === definingInd,
+    );
+    if (activeInd === undefined) {
+        return;
+    }
+    activeChildren[activeInd] = newValue;
+    for (const dep of childDependencies) {
+        const pos = dep.activeChildrenIndices?.indexOf(activeInd) ?? -1;
+        if (pos !== -1 && dep.downstreamPrimitives?.[pos] === oldValue) {
+            dep.downstreamPrimitives[pos] = newValue;
+            if (dep.previousDownstreamPrimitives?.[pos] === oldValue) {
+                dep.previousDownstreamPrimitives[pos] = newValue;
+            }
+        }
     }
 }

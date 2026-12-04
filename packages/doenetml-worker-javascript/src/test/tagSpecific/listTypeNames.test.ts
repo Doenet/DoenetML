@@ -424,7 +424,8 @@ describe("the type a <list> names (D83) @group3", async () => {
     <list name="l2" type="atom" displayDigits="3"><atom symbol="H" /></list>
     `);
         expect((await component("l1")).componentType).eq("list");
-        expect((await component("l2")).componentType).eq("_error");
+        // made as if it weren't written (D76 decision 5)
+        expect((await component("l2")).componentType).eq("list");
         expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
     });
 });

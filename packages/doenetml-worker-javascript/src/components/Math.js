@@ -33,6 +33,7 @@ import {
     preprocessMathInverseDefinition,
     withEmptyListsRestored,
 } from "../utils/math";
+import { withBracketsSpelledOneWay } from "../utils/parseMath";
 import {
     invertMathValue,
     mathCodePre,
@@ -43,6 +44,7 @@ import {
     mathStringsFromExpressionWithCodes,
     mathValueForDisplay,
     mathValueFromCodes,
+    endpointsOfIntervalWritten,
 } from "../utils/valueFunctions/math";
 import {
     returnMathVectorMatrixStateVariableDefinitions,
@@ -659,6 +661,14 @@ export default class MathComponent extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: "parseScientificNotation",
                 },
+                // a copy, linked or not (`copy="$m"`), shows its source's
+                // content, which the source reports (DIAG-4)
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                },
             }),
             set: (x) => (x === null ? null : convertValueToMathExpression(x)),
             definition: calculateExpressionWithCodes,
@@ -710,6 +720,66 @@ export default class MathComponent extends InlineComponent {
                     success: true,
                     instructions,
                 };
+            },
+        };
+
+        // Whether the value is one `<vector>`, taken whole: adapted from
+        // a vector (`$vl[1]`, `$V`), or one child that is, with no text
+        // beside it. A vector whose displacement is such a value (`<vector
+        // displacement="$vl[1]"/>`, `<vector>$vl[1]</vector>`) writes an
+        // edit to it as given, for that vector to judge by its own
+        // dimension (D53 item 1, #2775).
+        // A tag deriving from `<math>` with children of its own kinds (an
+        // operator, `<matrix>`) is not one vector taken whole.
+        const readsChildren =
+            childGroupNames.includes("maths") &&
+            childGroupNames.includes("strings");
+        stateVariableDefinitions.valueIsOneVector = {
+            returnDependencies: () => ({
+                adapterSource: {
+                    dependencyType: "adapterSource",
+                },
+                ...(readsChildren
+                    ? {
+                          mathChildren: {
+                              dependencyType: "child",
+                              childGroups: ["maths"],
+                              variableNames: ["valueIsOneVector"],
+                              variablesOptional: true,
+                          },
+                          stringChildren: {
+                              dependencyType: "child",
+                              childGroups: ["strings"],
+                          },
+                      }
+                    : {}),
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
+                const source = dependencyValues.adapterSource;
+                if (source) {
+                    return {
+                        setValue: {
+                            valueIsOneVector:
+                                componentInfoObjects.isInheritedComponentType({
+                                    inheritedComponentType:
+                                        source.componentType,
+                                    baseComponentType: "vector",
+                                }),
+                        },
+                    };
+                }
+                const valueIsOneVector =
+                    readsChildren &&
+                    dependencyValues.mathChildren.length === 1 &&
+                    dependencyValues.mathChildren[0].stateValues
+                        .valueIsOneVector === true &&
+                    dependencyValues.stringChildren.every(
+                        (child) =>
+                            String(
+                                child?.stateValues?.value ?? child,
+                            ).trim() === "",
+                    );
+                return { setValue: { valueIsOneVector } };
             },
         };
 
@@ -1429,9 +1499,7 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
         // (We assume that the value of string children cannot change on their own.)
         return {
             useEssentialOrDefaultValue: { expressionWithCodes: true },
-            conditionDiagnostics: emptyListsInBracketsDiagnostics(
-                dependencyValues.stringMathChildren,
-            ),
+            conditionDiagnostics: writtenContentDiagnostics(dependencyValues),
         };
     }
 
@@ -1451,74 +1519,162 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
     return {
         setValue: { expressionWithCodes },
         setEssentialValue: { expressionWithCodes },
-        conditionDiagnostics: emptyListsInBracketsDiagnostics(
-            dependencyValues.stringMathChildren,
-        ),
+        conditionDiagnostics: writtenContentDiagnostics(dependencyValues),
     };
 }
 
 /**
- * An info at each list with no items that is all a pair of round or square
- * brackets holds, alone or with other empty lists: `($l)`, `[$l]`, `($l, $m)`.
- * A list in brackets is its items written there, and there is no empty tuple
- * or array, so they are a blank (D82, #2711). Decided again whenever the
- * children change (a child for a list that has items now is no longer
- * marked `emptyList`), so it goes away once the list has items.
+ * The diagnostics of the content as written: an info at each list with no
+ * items that brackets alone hold (`emptyListsInBracketsDiagnostics`), and a
+ * warning for an interval written with more than two endpoints, which is a
+ * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VAL-5), which a copy
+ * leaves to its source.
+ */
+function writtenContentDiagnostics(dependencyValues) {
+    const content = dependencyValues.stringMathChildren;
+    const diagnostics = emptyListsInBracketsDiagnostics(
+        content,
+        dependencyValues.format,
+    );
+    if (dependencyValues.shadowSource || dependencyValues.unlinkedCopySource) {
+        return diagnostics;
+    }
+    const endpoints = endpointsOfIntervalWritten({
+        content,
+        codePre: dependencyValues.codePre,
+        format: dependencyValues.format,
+    });
+    if (endpoints !== null) {
+        diagnostics.push(
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0225",
+                args: { count: endpoints },
+            }),
+        );
+    }
+    return diagnostics;
+}
+
+/**
+ * An info at each list with no items that is all a pair of round, square or
+ * angle brackets holds, alone or with other empty lists: `($l)`, `[$l]`,
+ * `⟨$l⟩`, `($l, $m)`. A list in brackets is its items written there, and
+ * there is no empty tuple, array or vector, so they are a blank (D82,
+ * #2711). Brackets around one value only group it, as the parser reads
+ * them, so `(($l), 7)` is `($l, 7)`, which is `7`, and has no info, while
+ * `(($l))` is `($l)`. Braces make a set, which is empty (`{$l}`); in LaTeX
+ * only `\{` and `\}` do, and `{` and `}` group, as they do in `\frac{($l)}{2}`.
+ * Decided again whenever the children change (a child for a list that has
+ * items now is no longer marked `emptyList`), so it goes away once the list
+ * has items.
  *
  * Read from the children as written, since the parser takes away brackets
  * around one value: `($l)` and `$l` parse alike.
  */
-function emptyListsInBracketsDiagnostics(content) {
+function emptyListsInBracketsDiagnostics(content, format) {
     if (!content.some((child) => child?.emptyList)) {
         return [];
     }
-    // One entry per character of the strings, with the `\left` and
-    // `\right` of LaTeX taken off and the white space dropped, and one per
-    // child: the child itself if it is an empty list, `null` otherwise.
+    // One piece per bracket, comma and empty list, and `"x"` for anything
+    // else (white space left out).
     const pieces = [];
     for (const child of content) {
         if (typeof child === "string") {
-            for (const char of child.replace(/\\(left|right)/g, "")) {
-                if (char.trim() !== "") {
+            // in LaTeX, `{` and `}` group: only `\{` and `\}` are braces
+            const text = withBracketsSpelledOneWay(
+                format === "latex" ? child.replace(/(?<!\\)[{}]/g, "x") : child,
+            );
+            for (const char of text) {
+                if (char.trim() === "") {
+                    continue;
+                }
+                if ("([{⟨)]}⟩,".includes(char)) {
                     pieces.push(char);
+                } else {
+                    pieces.push("x");
                 }
             }
         } else {
-            pieces.push(child?.emptyList ? child : null);
+            pieces.push(child?.emptyList ? child : "x");
         }
     }
+
     const diagnostics = [];
-    let open = null;
-    let emptyLists = [];
-    for (const [ind, piece] of pieces.entries()) {
-        if (piece === "(" || piece === "[") {
-            open = ind;
-            emptyLists = [];
-        } else if (open !== null && typeof piece === "object" && piece) {
-            emptyLists.push(piece);
-        } else if (open !== null && piece === ",") {
-            continue;
-        } else if (
-            open !== null &&
-            (piece === ")" || piece === "]") &&
-            emptyLists.length > 0
-        ) {
-            for (const child of emptyLists) {
-                const { position, sourceDoc, reference } = child.emptyList;
-                diagnostics.push(
-                    codedDiagnostic({
-                        type: "info",
-                        code: "doenet-i0064",
-                        args: reference
-                            ? { hasReference: "yes", reference }
-                            : { hasReference: "no" },
-                        ...(position ? { position, sourceDoc } : {}),
-                    }),
-                );
+    function report(emptyLists) {
+        for (const child of emptyLists) {
+            const { position, sourceDoc, reference } = child.emptyList;
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "info",
+                    code: "doenet-i0064",
+                    args: reference
+                        ? { hasReference: "yes", reference }
+                        : { hasReference: "no" },
+                    ...(position ? { position, sourceDoc } : {}),
+                }),
+            );
+        }
+    }
+    // An item, between brackets and commas, is its pieces; a piece is a
+    // string, an empty list, or `{ group }`, the empty lists of brackets
+    // that held only one and so only group it. An item that is one empty
+    // list or one group gives no items. A group among other pieces is a
+    // blank there (`(($l) + 1, 7)`).
+    function closeItem(item) {
+        if (item.length > 1) {
+            for (const piece of item) {
+                if (piece.group) {
+                    report(piece.group);
+                }
             }
-            open = null;
+        }
+    }
+    const emptyListsOf = (piece) =>
+        piece.group ?? (piece.emptyList ? [piece] : null);
+    const frames = [{ open: null, items: [[]] }];
+    for (const piece of pieces) {
+        const frame = frames[frames.length - 1];
+        const item = frame.items[frame.items.length - 1];
+        if (typeof piece !== "string") {
+            item.push(piece);
+        } else if ("([{⟨".includes(piece)) {
+            frames.push({ open: piece, items: [[]] });
+        } else if (piece === ",") {
+            closeItem(item);
+            frame.items.push([]);
+        } else if (")]}⟩".includes(piece) && frames.length > 1) {
+            closeItem(item);
+            frames.pop();
+            const parentItems = frames[frames.length - 1].items;
+            const parentItem = parentItems[parentItems.length - 1];
+            const emptyLists = frame.items.every(
+                (item) => item.length === 1 && emptyListsOf(item[0]),
+            )
+                ? frame.items.flatMap((item) => emptyListsOf(item[0]))
+                : null;
+            if (emptyLists === null || frame.open === "{") {
+                // a value, or the empty set
+                parentItem.push("x");
+            } else if (frame.items.length === 1 && frames.length > 1) {
+                // only groups: what it is depends on the brackets around
+                parentItem.push({ group: emptyLists });
+            } else {
+                report(emptyLists);
+                parentItem.push("x");
+            }
         } else {
-            open = null;
+            item.push(piece);
+        }
+    }
+    // brackets left open, and the math's own content
+    for (const frame of frames) {
+        for (const item of frame.items) {
+            for (const piece of item) {
+                if (piece.group) {
+                    report(piece.group);
+                }
+            }
         }
     }
     return diagnostics;

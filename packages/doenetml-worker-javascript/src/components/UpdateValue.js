@@ -17,13 +17,15 @@ import {
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { numCoordinatesOf } from "../utils/math";
+import { coordinatesValueOf, numCoordinatesOf } from "../utils/math";
 import {
     coordinatesOf,
     coordinatesValue,
     entryEditKeepsOwnDimension,
+    withNumDimensions,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
+import { LIST_ENTRY_ARRAY_PREFIX } from "../utils/listEntryReference";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
     canChange,
@@ -699,8 +701,10 @@ export default class UpdateValue extends InlineComponent {
                 newValueAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "newValue",
-                    // `values` of a list, built so for a list target (D85)
-                    variableNames: ["value", "values"],
+                    // `values` of a list, built so for a list target (D85),
+                    // and the number of dimensions of each of its entries,
+                    // for a list of vectors, whose `values` show the list's
+                    variableNames: ["value", "values", "entryNumDimensions"],
                     variablesOptional: true,
                 },
                 newValueIsList: {
@@ -739,11 +743,23 @@ export default class UpdateValue extends InlineComponent {
                 // A list target is set as a whole (D85): `newValue` was
                 // built at load as a list of its entry type
                 // (`updateValueTypesAtLoad.ts`), and is its entries.
+                // An entry of a list of vectors is its own coordinates, not
+                // those the list shows it with (`withNumDimensions`): it is
+                // written as text is, its dimension its own (D53 item 1).
+                const { values, entryNumDimensions } =
+                    dependencyValues.newValueAttr.stateValues;
                 const newValue = dependencyValues.newValueIsList
-                    ? [
-                          ...(dependencyValues.newValueAttr.stateValues
-                              .values ?? []),
-                      ].map(normalize)
+                    ? [...(values ?? [])].map((value, ind) =>
+                          normalize(
+                              Number.isFinite(entryNumDimensions?.[ind]) &&
+                                  value instanceof me.class
+                                  ? withNumDimensions(
+                                        value,
+                                        entryNumDimensions[ind],
+                                    )
+                                  : value,
+                          ),
+                      )
                     : normalize(
                           dependencyValues.newValueAttr.stateValues.value,
                       );
@@ -814,6 +830,19 @@ export default class UpdateValue extends InlineComponent {
                 if (refused) {
                     continue;
                 }
+                // a point or vector from elsewhere keeps its dimension
+                // (D85 items 3 and 6), as an edit of it alone does; a list
+                // of its own pieces takes entries of any dimension, as it
+                // takes any count (D85 item 2)
+                if (
+                    listRules[target.componentIdx]?.takes === "same" &&
+                    (await this.entryDimensionRefusal({
+                        listIdx: target.componentIdx,
+                        entries: value,
+                    }))
+                ) {
+                    continue;
+                }
             }
             if (stateVariable === undefined) {
                 continue;
@@ -829,6 +858,19 @@ export default class UpdateValue extends InlineComponent {
                 await this.reportIndexPastEnd(target);
                 continue;
             }
+
+            // vector arithmetic (`$P+(1,1)`, written with no `simplify`)
+            // written to a point's or vector's coordinates is the
+            // coordinates it evaluates to, as the object's own are counted
+            // (#2775)
+            value = coordinatesValueOfWrite({
+                component:
+                    this.coreFunctions.changeContext().components[
+                        target.componentIdx
+                    ],
+                stateVariable,
+                value,
+            });
 
             // a point, vector or other graphical object keeps its dimension
             // (INT-1, D85 item 6): another one is refused, saying why
@@ -921,6 +963,7 @@ export default class UpdateValue extends InlineComponent {
                 code: "doenet-w0223",
                 args: {
                     count: 0,
+                    entry: 0,
                     maxNumber: 0,
                     numDimensions: 0,
                     sources: [],
@@ -933,6 +976,82 @@ export default class UpdateValue extends InlineComponent {
             }),
         );
         return true;
+    }
+
+    /**
+     * Whether writing `entries` as a whole to the list of points or vectors
+     * with index `listIdx`, whose entries come from elsewhere (D85 item 3),
+     * would give one of them another dimension, adding a diagnostic that
+     * says which when it would (`doenet-w0223`; ACT-2a: never silent). Each
+     * entry is written through its own source, which keeps its dimension
+     * (D85 item 6), so the write applies or snaps back whole, never half. A
+     * list of its own pieces isn't judged here: its entries are replaced as
+     * text is, so their dimension can change (D85 item 2). An entry of a
+     * vector list keeps its own dimension (D53 item 1), and takes it shown
+     * with the list's, the coordinates past its own 0
+     * (`entryEditKeepsOwnDimension`).
+     */
+    async entryDimensionRefusal({ listIdx, entries }) {
+        const ctx = this.coreFunctions.changeContext();
+        const list = ctx.components[listIdx];
+        const listClass = list?.constructor;
+        if (
+            listClass?.entriesHaveListDimensions === undefined ||
+            !list.state.entryNumDimensions
+        ) {
+            return false;
+        }
+        const entryNumDimensions = await list.stateValues.entryNumDimensions;
+        const listNumDimensions = await list.stateValues.numDimensions;
+        for (const [ind, entry] of entries.entries()) {
+            const numDimensions = entryNumDimensions[ind];
+            if (
+                !(entry instanceof me.class) ||
+                !Number.isFinite(numDimensions)
+            ) {
+                continue;
+            }
+            const coordinates = coordinatesValue(coordinatesValueOf(entry));
+            const keeps = listClass.entriesHaveListDimensions
+                ? entryEditKeepsOwnDimension(
+                      coordinates,
+                      numDimensions,
+                      listNumDimensions,
+                  )
+                : numCoordinatesOf(coordinates) === numDimensions;
+            if (keeps) {
+                continue;
+            }
+            const decided =
+                partsDecidedByDoenetML({
+                    component: this,
+                    attributeNames: ["newValue"],
+                    ctx,
+                }) && !(await entryDimensionCanChange({ list, ind, ctx }));
+            const referenceText = this.coreFunctions.doenetMLStringForReference(
+                await this.stateValues.targetOriginalPath,
+            );
+            this.coreFunctions.addDiagnostic(
+                codedDiagnostic({
+                    type: levelFromSource(decided),
+                    code: "doenet-w0223",
+                    args: {
+                        count: 0,
+                        maxNumber: 0,
+                        sources: [],
+                        reason: "entryDimension",
+                        entry: ind + 1,
+                        numDimensions,
+                        numEntries: numCoordinatesOf(coordinates),
+                        reference: referenceText ? `$${referenceText}` : "",
+                    },
+                    position: this.position,
+                    sourceDoc: this.sourceDoc,
+                }),
+            );
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -959,10 +1078,8 @@ export default class UpdateValue extends InlineComponent {
         const component = ctx.components[target.componentIdx];
         const name =
             component?.stateVarAliases?.[stateVariable] ?? stateVariable;
-        if (
-            !component?.state?.[name]?.isLocation ||
-            !component.state.numDimensions
-        ) {
+        const location = locationVariableOf(component, name);
+        if (location === null || !component.state.numDimensions) {
             return false;
         }
         const current = target.stateValues[stateVariable];
@@ -976,10 +1093,16 @@ export default class UpdateValue extends InlineComponent {
         let list = component;
         let entryVariable = name;
         let listClass = component.constructor;
+        // so do the tail and head of an entry of a vector list
+        // (`$vl[1].tail`, `$vl[1].head`)
         let listEntry =
             listClass.entriesHaveListDimensions !== undefined &&
-            component.state[name].arrayStateVariable ===
-                listClass.listValuesArrayName;
+            (component.state[name].arrayStateVariable ===
+                listClass.listValuesArrayName ||
+                (listClass.entriesHaveListDimensions &&
+                    (component.state[name].arrayStateVariable ===
+                        "entryTails" ||
+                        location !== name)));
         if (!listEntry) {
             // a vector shadowing an entry of a vector list
             // (`<vector extend="$vl[1]"/>`) is written as the entry is
@@ -1005,9 +1128,16 @@ export default class UpdateValue extends InlineComponent {
             const endpoints = (await list.stateValues.entryChildEndpoints)?.[
                 arrayKey
             ];
-            const ownNumDimensions = endpoints
-                ? coordinatesOf(endpoints.tail).length
-                : (await list.stateValues.entryNumDimensions)?.[arrayKey];
+            // its source's: for an entry of a list a `<collect>` collects,
+            // that entry's, not the list's its tail is shown with
+            const entryOwnNumDimensions = (
+                await list.stateValues.entryNumDimensions
+            )?.[arrayKey];
+            const ownNumDimensions = Number.isFinite(entryOwnNumDimensions)
+                ? entryOwnNumDimensions
+                : endpoints
+                  ? coordinatesOf(endpoints.tail).length
+                  : undefined;
             if (
                 Number.isFinite(ownNumDimensions) &&
                 currentCount === numDimensions
@@ -1046,6 +1176,7 @@ export default class UpdateValue extends InlineComponent {
                 code: "doenet-w0223",
                 args: {
                     count: 0,
+                    entry: 0,
                     maxNumber: 0,
                     sources: [],
                     reason: "dimension",
@@ -1242,21 +1373,127 @@ async function fixedCanChange({ list, reason, ctx }) {
 }
 
 /**
+ * The vector that the `displacement` attribute of `vector` is, taken whole
+ * (`valueIsOneVector`: `$vl[1]`, `$V`), the one it was adapted from; `null`
+ * when it is not one vector.
+ */
+async function vectorOfDisplacementAttribute(vector, components) {
+    let math =
+        components[vector.attributes?.displacement?.component?.componentIdx];
+    if (!math || (await math.stateValues.valueIsOneVector) !== true) {
+        return null;
+    }
+    while (math && !math.adaptedFrom) {
+        const children = (math.activeChildren ?? []).filter(
+            (child) => typeof child === "object",
+        );
+        math =
+            children.length === 1 ? components[children[0].componentIdx] : null;
+    }
+    return math ? components[math.adaptedFrom.componentIdx] : null;
+}
+
+/**
+ * `value`, written to `stateVariable` of `component`, with vector
+ * arithmetic (`$P+(1,1)`, `2(3,4)`, written with no `simplify`) replaced by
+ * the coordinates it evaluates to where the variable is a location
+ * (`locationVariableOf`: a point's or vector's coordinates, one of a
+ * polygon's vertices, the head of an entry of a vector list), as the
+ * object's own coordinates are counted (#2775). Otherwise vector arithmetic
+ * would be counted, and written, as one coordinate. A list written as a
+ * whole needs nothing: `newValue` is built as a list of points or vectors,
+ * whose entries are the coordinates they evaluate to.
+ */
+function coordinatesValueOfWrite({ component, stateVariable, value }) {
+    const name = component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+    return value instanceof me.class &&
+        locationVariableOf(component, name) !== null
+        ? coordinatesValueOf(value)
+        : value;
+}
+
+/**
+ * The location (`isLocation`) that `name` of `component` writes: `name`
+ * itself, or, for an entry of an array made for a property of a list's
+ * entries (`__listEntry_head_1` of `$vl[1].head`,
+ * `listEntryPropertyArrays.ts`), the list's variable for that property
+ * (`entryHeads`) when it is one. `null` when it writes none.
+ */
+function locationVariableOf(component, name) {
+    const stateVarObj = component?.state?.[name];
+    if (stateVarObj?.isLocation) {
+        return name;
+    }
+    const arrayName = stateVarObj?.arrayStateVariable;
+    if (arrayName?.startsWith(LIST_ENTRY_ARRAY_PREFIX)) {
+        const listVariable =
+            component.constructor.listEntryStateVariables?.[
+                arrayName.slice(LIST_ENTRY_ARRAY_PREFIX.length)
+            ];
+        if (component.state[listVariable]?.isLocation) {
+            return listVariable;
+        }
+    }
+    return null;
+}
+
+/**
+ * Whether the dimension of entry `ind` of `list`, a list whose entries come
+ * from elsewhere, can change, for the level of a write refused for giving
+ * it another one (DIAG-2). Each entry is written through its source (D85
+ * item 3), so the refusal is the one a write to that source alone gives
+ * (`dimensionRefusal`), and is asked of it as it is written: `$P` in
+ * `<pointList>$P $Q</pointList>` is asked what `target="$P"` asks of `P`,
+ * and `$vl[1]` what `target="$vl[1]"` asks of `vl`.
+ * An entry written in the list (`(3,4)` of `$P (3,4)`) is the author's, and
+ * an entry of a list among the children (`$pl0`) asks that list, as
+ * `target="$pl0[1]"` does.
+ */
+async function entryDimensionCanChange({ list, ind, ctx }) {
+    const child = (await list.stateValues.entryChildren)?.[ind];
+    if (!child) {
+        return false;
+    }
+    let source = ctx.components[child.componentIdx];
+    if (!source) {
+        return canChange(list, ctx);
+    }
+    // a point a list made of a math (`$P.coords`) is that math
+    while (ctx.components[source.adaptedFrom?.componentIdx]) {
+        source = ctx.components[source.adaptedFrom.componentIdx];
+    }
+    // the component a reference (`$P`, `$vl[1]`, `$P.coords`) names, as
+    // it is written, as `target` is resolved to it
+    const named =
+        ctx.components[source.replacementOf?.componentIdx]?.componentType ===
+            "_copy" && ctx.components[source.shadows?.componentIdx];
+    return canChange(named || source, ctx);
+}
+
+/**
  * The entry of a vector list (`entriesHaveListDimensions`) whose value the
- * displacement (`name`) of the vector `component` shadows, through copies
- * (`<vector extend="$vl[1]"/>`, a copy of that): `{ list, entryVariable }`,
- * or `null` when the displacement is not the entry's.
+ * displacement (`name`) of the vector `component` is, through copies
+ * (`<vector extend="$vl[1]"/>`, a copy of that) and a displacement that is
+ * the entry written whole (`<vector displacement="$vl[1]"/>`,
+ * `<vector>$vl[1]</vector>`, #2775): `{ list, entryVariable }`, or `null`
+ * when the displacement is not the entry's.
  */
 async function shadowedVectorListEntry(component, name, components) {
     if (name !== "displacement" && name !== "displacementCoords") {
         return null;
     }
     let vector = component;
-    while (vector?.shadows && vector.state.displacementShadow) {
-        if (
-            (await vector.stateValues.sourceOfDisplacement) !== null ||
-            !(await vector.stateValues.basedOnDisplacement)
-        ) {
+    while (vector?.state?.displacementShadow) {
+        if (!(await vector.stateValues.basedOnDisplacement)) {
+            return null;
+        }
+        const source = await vector.stateValues.sourceOfDisplacement;
+        if (source === "displacementAttr") {
+            // the vector its displacement is, written whole
+            vector = await vectorOfDisplacementAttribute(vector, components);
+            continue;
+        }
+        if (source !== null || !vector.shadows) {
             return null;
         }
         const next = components[vector.shadows.componentIdx];

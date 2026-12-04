@@ -1,3 +1,4 @@
+import me from "math-expressions";
 import BaseComponent from "./BaseComponent";
 import InlineComponent from "./InlineComponent";
 import {
@@ -7,6 +8,7 @@ import {
 import { mathStateVariableFromNumberStateVariable } from "../../utils/math";
 import { returnGroupIntoListEntriesOfComponentType } from "../commonsugar/lists";
 import {
+    COMPONENT_SIZE_TEXT,
     componentSizeUnitFactor,
     readComponentSize,
     readComponentSizeText,
@@ -31,6 +33,28 @@ function readAsListEntry(number, unit) {
     return {
         size: (componentSizeUnitFactor(unit) ?? 1) * number,
         isAbsolute: !unitIsRelative(unit),
+    };
+}
+
+/**
+ * The number and unit a math read as a size gives: a percentage
+ * (`["unit", 50, "%"]`) is in `%`, and any other math is its number, in
+ * pixels (`NaN` when it isn't one, which is no size).
+ */
+function sizeOfMath(value) {
+    const tree = value?.tree;
+    if (
+        Array.isArray(tree) &&
+        tree[0] === "unit" &&
+        tree[2] === "%" &&
+        typeof tree[1] === "number"
+    ) {
+        return { number: tree[1], unit: "%" };
+    }
+    const number = value?.evaluate_to_constant?.();
+    return {
+        number: typeof number === "number" ? number : NaN,
+        unit: "",
     };
 }
 
@@ -149,6 +173,13 @@ export class ComponentSize extends InlineComponent {
                 componentTypes: ["number"],
             },
             {
+                // `width="$m"`, with `m` a `<math>`: its value is read as the
+                // size, as when written out, so `50%` is half the space
+                // (VAL-3)
+                group: "maths",
+                componentTypes: ["math"],
+            },
+            {
                 group: "componentSizes",
                 componentTypes: ["componentSize"],
             },
@@ -195,6 +226,11 @@ export class ComponentSize extends InlineComponent {
                     childGroups: ["texts"],
                     variableNames: ["value"],
                 },
+                mathChild: {
+                    dependencyType: "child",
+                    childGroups: ["maths"],
+                    variableNames: ["value"],
+                },
                 parentDefaultAbsoluteSize: {
                     dependencyType: "parentStateVariable",
                     variableName: "defaultAbsoluteSize",
@@ -222,6 +258,17 @@ export class ComponentSize extends InlineComponent {
                         : dependencyValues.textChild.length > 0
                           ? dependencyValues.textChild[0].stateValues.value
                           : null;
+
+                if (dependencyValues.mathChild.length > 0) {
+                    // a percentage (`50%`) is a percentage, a number is
+                    // pixels, as each is written out
+                    const { number, unit } = sizeOfMath(
+                        dependencyValues.mathChild[0].stateValues.value,
+                    );
+                    return {
+                        setValue: { componentSize: read(number, unit) },
+                    };
+                }
 
                 if (text === null) {
                     if (dependencyValues.numberChild.length === 0) {
@@ -287,7 +334,7 @@ export class ComponentSize extends InlineComponent {
                             },
                         };
                     }
-                    let result = text.trim().match(/^(-?[\d.]+)\s*(.*)$/);
+                    let result = text.trim().match(COMPONENT_SIZE_TEXT);
                     return {
                         setValue: {
                             componentSize:
@@ -302,6 +349,24 @@ export class ComponentSize extends InlineComponent {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
+                if (dependencyValues.mathChild.length > 0) {
+                    // only a `<math>` child: write a percentage or a number
+                    const { size, isAbsolute } =
+                        desiredStateVariableValues.componentSize;
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "mathChild",
+                                desiredValue: me.fromAst(
+                                    isAbsolute ? size : ["unit", size, "%"],
+                                ),
+                                childIndex: 0,
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
                 if (
                     dependencyValues.stringChild.length === 0 &&
                     dependencyValues.textChild.length > 0 &&
