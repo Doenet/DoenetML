@@ -187,6 +187,34 @@ describe("list messages and arguments @group3", async () => {
         });
     });
 
+    describe("an entry holding a comma, shown later (#2781)", () => {
+        it("is reported when a hidden list is shown, and not for one in a `<setup>`", async () => {
+            const { core, resolvePathToNodeIdx } = await load(`
+    <booleanInput name="b"/>
+    <textList name="l1" hide="!$b"><text>a, b</text></textList>
+    <conditionalContent><case condition="$b"><textList name="l2"><text>c, d</text></textList></case></conditionalContent>
+    <setup><group><textList name="l3"><text>e, f</text></textList></group></setup>
+    `);
+            const infos = () =>
+                getDiagnosticsByType(core).infos.map((info) => [
+                    info.args?.entry,
+                    info.position?.start.line,
+                ]);
+            await core.returnAllStateVariables(false, true);
+            expect(infos()).eqls([]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            await core.returnAllStateVariables(false, true);
+            expect(infos()).eqls([
+                ["a, b", 3],
+                ["c, d", 4],
+            ]);
+        });
+    });
+
     describe("messages name a `<list>` as written (item 8)", () => {
         it("e0005 names `<list>`, and `<mathList>` when written so", async () => {
             const { diagnostics } = await load(`
