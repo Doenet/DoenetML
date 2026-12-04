@@ -3351,6 +3351,14 @@ sugar worked out a type but never gave it to the awards, which read plain text a
    warning at load.
 7. An answer with a `forAnswer` input whose award has content and no `<when>` adds an input of its
    own: a warning at load.
+8. **Whether the answer adds an input is decided at load too** (decided December 2026), from the
+   type of what is written, never from the award's current value (TYPE-1, DIAG-7). An award
+   holding a value of a type that needs an input gives the answer that input from the start,
+   whatever the value is now: `<answer name="b">$a</answer>` of an answer `a` has a `<mathInput>`
+   before `a` is submitted, compares with a blank then (D88: no credit), and the input never
+   comes or goes as values change (INT-1, SAVE-1). The same for an award past the end of a list
+   (`<answer>$pl[3]</answer>`) or of a point in error. The run-time "does an award require an
+   input?" check goes for the input the sugar adds. Issue: #2764 item 3.
 
 Not part of the type: `<considerAsResponses>` (what is recorded), `referencesAreResponses` (what a
 `<when>` reads), and a `forAnswer` input (reached only through a `<when>`).
