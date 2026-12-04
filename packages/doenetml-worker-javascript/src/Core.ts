@@ -35,7 +35,10 @@ import { DependencyHandler } from "./core/dependencies";
 import { ActionTriggerScheduler } from "./core/ActionTriggerScheduler";
 import { AutoSubmitManager } from "./core/AutoSubmitManager";
 import { addComponents } from "./core/ComponentBuilder";
-import { componentsReferencedWhole, findChildGroup } from "./core/ChildMatcher";
+import {
+    componentsReferencedWhole,
+    unexpandedReferenceWouldFit,
+} from "./core/ChildMatcher";
 import { ENTERED_BY_CORE, hasUnenteredEdit } from "./utils/input";
 import { CircularDependencyError } from "./core/dependencies/CircularDependencyError";
 import { CompositeReplacementUpdater } from "./core/CompositeReplacementUpdater";
@@ -850,7 +853,11 @@ export default class Core {
                 if (
                     this.isInsideError(parent) &&
                     (parent.activeChildren ?? []).every((child: any) =>
-                        this.unexpandedReferenceWouldFit(parent, child),
+                        unexpandedReferenceWouldFit({
+                            core: this,
+                            parent,
+                            child,
+                        }),
                     )
                 ) {
                     // A component in error, such as an `<evaluate>` whose
@@ -905,40 +912,6 @@ export default class Core {
                     : this._components[parentIdx];
         }
         return false;
-    }
-
-    /**
-     * Whether `child` of `parent` is a reference left unexpanded (a
-     * `_copy`) to a component `parent` would take, as itself or through an
-     * adapter, so that it is unmatched only because it was not expanded.
-     */
-    unexpandedReferenceWouldFit(parent: any, child: any): boolean {
-        if (typeof child !== "object" || child.componentType !== "_copy") {
-            return false;
-        }
-        const ref = child.refResolution;
-        if (
-            !ref ||
-            !(ref.nodeIdx >= 0) ||
-            (ref.unresolvedPath?.length ?? 0) > 0
-        ) {
-            return false;
-        }
-        const targetType = this._components[ref.nodeIdx]?.componentType;
-        if (
-            typeof targetType !== "string" ||
-            this.componentInfoObjects.isInheritedComponentType({
-                inheritedComponentType: targetType,
-                baseComponentType: "_composite",
-            })
-        ) {
-            return false;
-        }
-        return findChildGroup({
-            core: this,
-            childType: targetType,
-            parentClass: parent.constructor,
-        }).success;
     }
 
     async onDocumentFirstVisible(): Promise<void> {

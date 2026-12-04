@@ -1336,3 +1336,42 @@ function valueAdapterOf(
         },
     } as any;
 }
+
+/**
+ * Whether `child` of `parent` is a reference left unexpanded (a `_copy`) to
+ * a component `parent` would take, as itself or through an adapter, so that
+ * it is unmatched only because it was not expanded: in a component in
+ * error, which is not expanded (`Core`, at the end of the load).
+ */
+export function unexpandedReferenceWouldFit({
+    core,
+    parent,
+    child,
+}: {
+    core: Core;
+    parent: any;
+    child: any;
+}): boolean {
+    if (typeof child !== "object" || child.componentType !== "_copy") {
+        return false;
+    }
+    const ref = child.refResolution;
+    if (!ref || !(ref.nodeIdx >= 0) || (ref.unresolvedPath?.length ?? 0) > 0) {
+        return false;
+    }
+    const targetType: unknown = core._components[ref.nodeIdx]?.componentType;
+    if (
+        typeof targetType !== "string" ||
+        core.componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: targetType,
+            baseComponentType: "_composite",
+        })
+    ) {
+        return false;
+    }
+    return findChildGroup({
+        core,
+        childType: targetType,
+        parentClass: parent.constructor,
+    }).success;
+}
