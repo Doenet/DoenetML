@@ -630,7 +630,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
         expect(await d.typeOf("g3")).eq("group");
     });
 
-    it("an index into a sort holding a group of several is unchanged", async () => {
+    it("an index into a shuffle holding a group of several is unchanged", async () => {
         // the item it picks is the group, which can be several components
         const d = await load(
             `<shuffle name="s"><group><p>a</p><p>b</p></group><p>c</p></shuffle>

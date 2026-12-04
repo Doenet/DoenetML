@@ -3519,6 +3519,39 @@ describe("Evaluate tag tests @group2", async () => {
         ).eqls(["vector", 17, 1, 210, 5]);
     });
 
+    // A function whose formula evaluates a vector-valued function at its own
+    // variable has the outputs of that vector, one each, also when a tuple is
+    // the one argument that makes it a vector (`$$f1((x,1))` of `f1 = 2x`).
+    // Each output used to be the whole vector or a blank: `((6, 2), ＿)`.
+    it("function defined by evaluating a vector-valued function", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <function name="f1">(2x,2)</function>
+  <function name="f2">2x</function>
+  <function name="h" variables="s t">(s+t, s t)</function>
+  <function name="g1">$$f1(x)</function>
+  <function name="g2">$$f2((x,1))</function>
+  <function name="g3" variables="x y">$$h(x,y)</function>
+  <function name="g4">$$f1(x)+(1,1)</function>
+  <math name="r1">$$g1(3)</math>
+  <math name="r2">$$g2(3)</math>
+  <math name="r3">$$g3(2,3)</math>
+  <math name="r4">$$g4(3)</math>
+  <evaluate name="r5" function="$g1" input="3" forceSymbolic />
+  `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const value = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value
+                .tree;
+        expect(await value("r1")).eqls(["vector", 6, 2]);
+        expect(await value("r2")).eqls(["vector", 6, 2]);
+        expect(await value("r3")).eqls(["vector", 5, 6]);
+        expect(await value("r4")).eqls(["vector", 7, 3]);
+        expect(await value("r5")).eqls(["vector", 6, 2]);
+    });
+
     it("change variables of symbolic function", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

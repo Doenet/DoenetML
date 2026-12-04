@@ -622,6 +622,7 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
     variables,
     domain = null,
     component = 0,
+    numOutputs = 1,
 }: {
     formulaExpressionWithCodes: any;
     evaluateChildrenToReevaluate: any;
@@ -631,6 +632,7 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
     variables: any[];
     domain?: any[] | null;
     component?: number;
+    numOutputs?: number;
 }): SymbolicFunction {
     component = Number(component);
 
@@ -645,6 +647,30 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
         } catch (e) {
             return () => me.fromAst("\uff3f");
         }
+    } else if (numOutputs > 1) {
+        // Several outputs from a formula that isn't a tuple: an `<evaluate>`
+        // in it gives a tuple (`<function>$$f(x)</function>` of a vector-valued
+        // `f`), and `numOutputs` counts the entries of its value. The output
+        // `component` is that entry of the formula's value, so the formula is
+        // evaluated whole and the entry taken from what it gives; a value
+        // that isn't a tuple of that many has no such entry.
+        const whole = returnSymbolicFunctionFromReevaluatedFormula({
+            formulaExpressionWithCodes,
+            evaluateChildrenToReevaluate,
+            simplify,
+            expand,
+            numInputs,
+            variables,
+            domain,
+        });
+        return function (...args: any[]): any {
+            const tree = whole(...args).tree;
+            return Array.isArray(tree) &&
+                vectorOperators.includes(tree[0]) &&
+                tree.length - 1 === numOutputs
+                ? me.fromAst(tree[component + 1])
+                : me.fromAst("\uff3f");
+        };
     } else if (component !== 0) {
         return () => me.fromAst("\uff3f");
     }
