@@ -289,9 +289,9 @@ function withEmptySetsWritten(expression: any, text: string) {
     for (const path of emptySetsWrittenPaths(tree)) {
         result = result.substitute_component(path, ["set"]);
         if (result === undefined) {
-            // the set is an endpoint of an interval (`[{}, 2)`) or a term of
-            // a chain of relations (`{} < x < 2`), which have no component
-            // paths: rebuilt from the tree
+            // the set is in an interval (`[{}, 2)`, `[(1, {}), 2)`) or is a
+            // term of a chain of relations (`{} < x < 2`), which have no
+            // component paths: rebuilt from the tree
             return me.fromAst(treeWithEmptySetsWritten(tree));
         }
     }
