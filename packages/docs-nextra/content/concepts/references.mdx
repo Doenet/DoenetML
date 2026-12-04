@@ -138,8 +138,10 @@ from another and then changes on its own, use `copy` or `copyWithState`.
   `through` points, leaves `x`'s content. So does a child the tag doesn't take,
   which is an invalid child, with a warning: a `<point>{:dn}` in a copy of a
   `<number>{:dn}` (a number can't be made from a point), or a `<label>{:dn}`
-  in a copy of a tag that takes no label, such as a `<text>{:dn}` or a list.
-  The entries written in a copy of a list are all of its entries, so an entry
+  in a copy of a tag that takes no label, such as a `<text>{:dn}` or a
+  `<mathList>{:dn}`. A copy of a list takes as entries what the list written on
+  its own takes. The entries written in a copy of a list are all of its
+  entries, so an entry
   may read an earlier one, as in a list written on its own:
   `<numberList name="L2" copy="$L">5 <number>$L2[1]+1</number></numberList>{:dn}`
   is `5, 6`. A name among `x`'s entries then names nothing in the copy, and
