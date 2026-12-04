@@ -910,7 +910,7 @@ describe("A list in brackets @group3", async () => {
             ]);
         }
         const message = (count: number) =>
-            `This math is written as an interval with ${count} endpoints, so it is a blank: an interval has two, as \`[1, 7)\` does. To write ${count} values, put them in brackets of one kind, as \`(1, 2, 7)\` or \`[1, 2, 7]\`.`;
+            `This math is written as an interval with ${count} endpoints, so it is a blank: an interval has two, as \`[1, 7)\` does. For a tuple or an array of the values, put them in brackets of one kind, as in \`(1, 2, 7)\` or \`[1, 2, 7]\`.`;
         // once, at the math written, not at a copy of it (DIAG-4)
         const warningOf = (name: string, count: number) => {
             const source = doenetML.match(

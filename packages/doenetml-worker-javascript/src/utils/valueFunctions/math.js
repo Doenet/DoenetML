@@ -168,19 +168,20 @@ export function endpointsOfIntervalWritten({ content, codePre, format }) {
         createInputStringFromChildren({ children: content, codePre, format })
             .string,
     ).trim();
-    const open = text[0];
-    const close = text[text.length - 1];
+    const chars = [...text];
+    const open = chars[0];
+    const close = chars[chars.length - 1];
     if (!((open === "(" && close === "]") || (open === "[" && close === ")"))) {
         return null;
     }
     let depth = 0;
     let commas = 0;
-    for (const [ind, char] of [...text].entries()) {
+    for (const [ind, char] of chars.entries()) {
         if ("([{⟨".includes(char)) {
             depth++;
         } else if (")]}⟩".includes(char)) {
             depth--;
-            if (depth === 0 && ind !== [...text].length - 1) {
+            if (depth === 0 && ind !== chars.length - 1) {
                 // the first bracket closes before the end
                 return null;
             }

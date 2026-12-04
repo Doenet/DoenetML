@@ -1586,7 +1586,7 @@ list-in-brackets-empty = { $hasReference ->
 # (`[$l, 7)` of a list of two is `[1, 2, 7)`), so $count can change, and the
 # warning goes once there are two. The examples are DoenetML, which stays in
 # English.
-interval-endpoints-too-many = This math is written as an interval with { $count } endpoints, so it is a blank: an interval has two, as `[1, 7)` does. To write { $count } values, put them in brackets of one kind, as `(1, 2, 7)` or `[1, 2, 7]`.
+interval-endpoints-too-many = This math is written as an interval with { $count } endpoints, so it is a blank: an interval has two, as `[1, 7)` does. For a tuple or an array of the values, put them in brackets of one kind, as in `(1, 2, 7)` or `[1, 2, 7]`.
 
 # An info (#2713 item 7): a list of texts shows its entries separated by
 # commas, so an entry whose text holds a comma ($entry, the entry's text, such
