@@ -72,6 +72,7 @@ async function load(doenetML: string) {
     return {
         diagnostics,
         errors,
+        component,
         stateValue,
         childTypes,
         setMath,
@@ -294,7 +295,7 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         ]);
     });
 
-    it("a boolean on a copy of a <pointList> is a blank entry, as in the list written alone; a <p> or a <label> is no entry", async () => {
+    it("a boolean on a copy of a <pointList> is a blank entry, and a <label> on a copy of a <textList> its text, as in the list written alone; a <p> is no entry", async () => {
         const d = await load(`
 <pointList name="pl">(1,2)</pointList>
 <boolean name="b">true</boolean>
@@ -311,13 +312,138 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         expect(
             (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
         ).eqls([1, 2]);
-        // a label is no entry, as on a copy of a `<text>`
-        expect(await d.stateValue("c3", "texts")).eqls(["a", "b"]);
+        // as `<textList><label>L</label></textList>` is: its text
+        expect(await d.stateValue("c3", "texts")).eqls(["L"]);
         expect(d.diagnostics()).eqls([
             "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<p>`",
-            "doenet-w0107: Invalid children for `<textList>`: Found invalid children: `<label>`",
             "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
         ]);
+    });
+});
+
+/**
+ * A copy of a list given only one child, against the list written alone
+ * with that child: where the list alone has an entry (a value, or a blank),
+ * the copy has the same entries; where it has none, the copy keeps its
+ * source's (D78 decision 2). Each child is written in the list and named
+ * by a reference (`$r_point`).
+ */
+describe("A copy of a list takes as entries what the list written alone takes (D78 decision 2, #2707 item 2) @group4", () => {
+    const sources: Record<string, string> = {
+        mathList: "1 2",
+        numberList: "1 2",
+        textList: "a b",
+        booleanList: "true true",
+        pointList: "(1,2) (5,6)",
+        vectorList: "(1,2) (5,6)",
+        intervalList: "(1,2) (5,6)",
+        tupleList: "(1,2) (5,6)",
+    };
+    const children: Record<string, string> = {
+        math: "<math>3</math>",
+        number: "<number>3</number>",
+        integer: "<integer>3</integer>",
+        text: "<text>3</text>",
+        boolean: "<boolean>true</boolean>",
+        point: "<point>(3,4)</point>",
+        vector: "<vector>(3,4)</vector>",
+        interval: "<interval>(3,4)</interval>",
+        angle: "<angle>3</angle>",
+        line: "<line/>",
+        circle: "<circle/>",
+        m: "<m>3</m>",
+        function: "<function>x</function>",
+        matrix: "<matrix><row>1 2</row></matrix>",
+        ion: "<ion>H</ion>",
+        label: "<label>L</label>",
+        p: "<p>3</p>",
+        span: "<span>3</span>",
+        sequence: "<sequence length='1' from='3'/>",
+        group: "<group><math>3</math></group>",
+        // only as references: one written in a list is an error there
+        mathInput: "<mathInput prefill='3'/>",
+        textInput: "<textInput prefill='3'/>",
+        booleanInput: "<booleanInput/>",
+        choiceInput: "<choiceInput><choice>3</choice></choiceInput>",
+    };
+    const onlyAsReference = new Set([
+        "mathInput",
+        "textInput",
+        "booleanInput",
+        "choiceInput",
+    ]);
+    // The list written alone reads a point or a vector in a list of numbers
+    // as a blank with no message, though no number is made from one (as a
+    // `<number>` holding a `<point>` is); the copy leaves it out, as on a
+    // copy of a `<number>`. What a composite holds is not read when the
+    // copy is decided: it is taken.
+    const exceptions: Record<string, string> = {
+        "numberList point": "source",
+        "numberList vector": "source",
+        "intervalList group": "taken",
+    };
+    const entriesOf = (value: any): any =>
+        Array.isArray(value) ? value.map(entriesOf) : (value?.tree ?? value);
+
+    for (const [listType, source] of Object.entries(sources)) {
+        it(`a <${listType}>`, async () => {
+            const cases: string[] = [];
+            let doenetML = `<${listType} name="src">${source}</${listType}>\n`;
+            for (const [kind, written] of Object.entries(children)) {
+                doenetML += written.replace(/^<(\w+)/, `<$1 name="r_${kind}"`);
+                for (const how of ["inline", "ref"]) {
+                    if (how === "inline" && onlyAsReference.has(kind)) {
+                        continue;
+                    }
+                    const child = how === "inline" ? written : `$r_${kind}`;
+                    const name = `${kind}_${how}`;
+                    doenetML += `<${listType} name="alone_${name}">${child}</${listType}>`;
+                    doenetML += `<${listType} name="copy_${name}" copy="$src">${child}</${listType}>\n`;
+                    cases.push(name);
+                }
+            }
+            const d = await load(doenetML);
+            const variable = Object.keys(
+                (await d.component("src")).stateValues,
+            ).find((name) =>
+                [
+                    "maths",
+                    "numbers",
+                    "texts",
+                    "booleans",
+                    "pointCoords",
+                    "vectorDisplacements",
+                    "intervals",
+                ].includes(name),
+            )!;
+            const entries = async (name: string) =>
+                entriesOf(await d.stateValue(name, variable));
+            const sourceEntries = await entries("src");
+            for (const name of cases) {
+                const alone = await entries(`alone_${name}`);
+                const copy = await entries(`copy_${name}`);
+                const exception =
+                    exceptions[`${listType} ${name.replace(/_.*/, "")}`];
+                const expected =
+                    exception === "source"
+                        ? sourceEntries
+                        : exception === "taken" || alone.length > 0
+                          ? alone
+                          : sourceEntries;
+                expect(copy, `${listType}: ${name}`).eqls(expected);
+            }
+        });
+    }
+
+    it("an input written in a copy of a list is the error it is in the list written alone", async () => {
+        const d = await load(`
+<mathList name="ml">1 2</mathList>
+<mathList name="alone"><textInput/></mathList>
+<mathList name="c" copy="$ml"><textInput/></mathList>
+`);
+        expect(
+            d.errors().filter((e) => e.startsWith("doenet-e0100")),
+        ).toHaveLength(2);
     });
 });
 
