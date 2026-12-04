@@ -3859,6 +3859,30 @@ fine and the other isn't.
 7. **`<m>`, `<me>` and `<men>` count as values here** (decided): they are content in D46, but
    their children make one expression, and `<m>$e+1</m>` works the same way.
    `<m extend="$e">+1</m>` is an error suggesting it.
+8. **An extend may add children when the original stays recognizably present as parts that keep
+   their identity** (decided December 2026; the reason behind item 3, made the rule). That is a
+   container, a list, and a `<spreadsheet>`:
+   - **Lists** (`<list>` and the typed lists) join containers: `<list extend="$l">3 4</list>` is
+     `l`'s entries, shared and linked both ways, then `3 4`, its own, as `<list>$l 3 4</list>` is.
+     Its properties are its own (`$e.numItems` is 4 where `$l.numItems` is 2, as item 4 says of a
+     container). Added entries must be of the list's type (`e0076`). Setting it as a whole is D85
+     item 3 (entries from elsewhere and its own: the count fixed); an extend with no children is
+     still `l`, so a whole write passes through (D85 item 7). A name among `l`'s entries
+     (`$e.h`) reaches `l`'s.
+   - **`<spreadsheet>` is content** (revising December 3's "object", #2701 item 1): to an author
+     it is a table, and its first rows are recognizably the original's. An extend with rows is the
+     source's rows, shared, then its own. **Shared cells are the source's and compute in the
+     source** (a formula in them sees the source, so `=SUM(A1:A5)` in a shared cell is the
+     source's sum); formulas in the extend's own rows see the shared rows and its own. As content:
+     `<list type="content">` holds spreadsheets, a shuffle mixes them with `<p>`s, and
+     `addChildren` aimed at an extend adds to the extend.
+   - **Still `e0057`:** values and objects (one thing; `<matrix>` is one mathematical value, so
+     another row makes a different matrix), and `<sequence>`, `<sort>`, `<shuffle>` and `<collect>`,
+     whose content is made from attributes or computed from their sources (a sort's extend with
+     more items would be a different sort). For these the message suggests a `<list>` holding the
+     reference (`<list>$s 7</list>`).
+   - **A copy adds too** (D78.2): lists are `holdsItems`, so `<list copy="$l">3 4</list>` is `l`'s
+     entries as written, unlinked, then `3 4`; a spreadsheet's copy, as content, adds its rows.
 
 Implementation: **done by #2672** (closing #2668). Leftovers done by #2705 (closing #2677);
 what children on a `copy` do is D78.2.
@@ -4117,15 +4141,8 @@ item 1):** a tag whose children are a set of like things it holds (definitions, 
 responses, constraints, awards, choices, actions) adds children on a copy, as a container does,
 marked by a class flag (`holdsItems`) that replaces the hand-written exceptions for `<answer>`,
 `<choiceInput>` and `<triggerSet>`; it doesn't change the tag's D46 kind, and an `extend` follows
-D71; **`<spreadsheet>` is an object, and `holdsItems`** (decided December 2026,
-#2701 item 1): it is one thing with data the reader edits (`$s.cells`, points from cells), so an
-`extend` is the same spreadsheet and takes no rows (`e0057`); its cells are a set of like things,
-so a `copy` adds its written cells, rows and columns after the source's. To build on a
-spreadsheet, start a new one from it: `<spreadsheet>$s.cells <row rowNum="3">…</row></spreadsheet>`
-keeps the first rows linked, `<spreadsheet copy="$s"><row rowNum="3">…</row></spreadsheet>` starts
-them unlinked; `e0057`'s message and the reference page show both. The conservative choice: making
-it content later would only add options, except that `<list type="spreadsheet">` would become
-`type="content"` and `addChildren` aimed at an extend would go to the extend instead of its source; item 1 **done by #2683** (closing #2676), leftovers
+D71; ~~`<spreadsheet>` is an object, and `holdsItems`~~ (decided December 3, revised December 4: a
+`<spreadsheet>` is **content**, D71 item 8); item 1 **done by #2683** (closing #2676), leftovers
 in #2686 (through a copy of a section, `$cc[1].r`); D74 through an iteration or a copy done by #2698.
 
 ## D79. An index into a list reads one entry, not the whole list (decided, November 2026; revises #2513's edge)

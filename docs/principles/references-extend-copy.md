@@ -1226,7 +1226,7 @@ the document renders.
   take effect there.
 - **Done by #2672** (closing #2668; D71): children inside an extend of a value or an object are
   `e0057`, suggesting `<math>$m+1</math>` for a value, a `<boolean>` joining them with `and`/`or`,
-  and `copy` for an object or an input (`<point copy="$P">(3,4)</point>`); a container's extend
+  and `copy` for an object or an input (`<point copy="$P">(3,4)</point>`); a container's, a list's or a `<spreadsheet>`'s extend (D71 item 8: the original stays recognizably present as parts; a list's shared entries then its own)
   takes children. #2705 fixed the double report, the forms for `<slider>`
   and `<isNumber>`, and the quoting. On a `copy`, a value's or object's children replace its
   content (D78.2, CPY-1).
@@ -1337,7 +1337,9 @@ spot:
   **a tag whose children are a set of like things it holds adds children on a copy**, as a
   container does (decided December 2026, #2707 item 1): `<styleDefinitions>`,
   `<feedbackDefinitions>`, `<annotations>`, `<considerAsResponses>`, `<constraintUnion>`, and
-  `<answer>`, `<choiceInput>`, `<triggerSet>`, marked by a class flag (`holdsItems`) in place of
+  `<answer>`, `<choiceInput>`, `<triggerSet>`, and **the lists** (`<list>`, the typed lists;
+  decided December 4: `<list copy="$l">3 4</list>` is `l`'s entries as written, then `3 4`),
+  marked by a class flag (`holdsItems`) in place of
   today's hand-written exceptions. A set of definitions or actions is many things, as a
   container's children are, so adding the written ones is the same rule. The flag doesn't change
   the tag's D46 kind; what an `extend` takes stays as D71 says;
