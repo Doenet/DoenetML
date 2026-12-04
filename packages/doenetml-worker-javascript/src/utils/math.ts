@@ -228,6 +228,7 @@ export function textToMathFactory({
                 splitSymbols,
                 parseScientificNotation,
             }),
+            x,
         );
 }
 
@@ -261,6 +262,7 @@ export function latexToMathFactory({
     return (x: string) =>
         withEmptySetsWritten(
             me.fromLatex(wrap(x, parseScientificNotation), opts),
+            x,
         );
 }
 
@@ -271,8 +273,14 @@ export function latexToMathFactory({
  * has none. Replaced in place (`substitute_component`), not rebuilt from the
  * tree, which would lose the decimals of the rest as written
  * (`{35203423.02352343201, {}}`).
+ *
+ * `text` is what was parsed: with no `{` it writes no set, and the tree,
+ * which costs a good part of a parse to read, is not read.
  */
-function withEmptySetsWritten(expression: any) {
+function withEmptySetsWritten(expression: any, text: string) {
+    if (!text.includes("{")) {
+        return expression;
+    }
     const tree = expression.tree;
     if (isEmptySetWritten(tree)) {
         return me.fromAst(["set"]);
