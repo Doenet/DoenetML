@@ -725,18 +725,21 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     // A list whose entries come from elsewhere writes each through its
     // source (D85 item 3), which keeps its dimension (D85 item 6): a
     // whole-list write giving one of them another dimension snaps back
-    // whole, with a warning naming the entry.
-    for (const [tag, variable, list] of [
-        ["pointList", "pointCoords", "$P $Q"],
-        ["pointList", "pointCoords", "$P (3,4)"],
+    // whole, with `doenet-w0223` naming the entry: a warning when the
+    // entries are written in the list, an info when one is a reference to a
+    // point or vector a reader can write to (DIAG-2, as for one point).
+    for (const [tag, variable, list, level] of [
+        ["pointList", "pointCoords", "$P $Q", "info"],
+        ["pointList", "pointCoords", "$P (3,4)", "info"],
         [
             "pointList",
             "pointCoords",
             "<point>(1,2)</point><point>(3,4)</point>",
+            "warning",
         ],
-        ["vectorList", "vectors", "$V (3,4)"],
+        ["vectorList", "vectors", "$V (3,4)", "info"],
         // a `<list>` of points is a `<pointList>`
-        ["list", "pointCoords", "$P $Q"],
+        ["list", "pointCoords", "$P $Q", "info"],
     ]) {
         it(`a whole-list write to a ${tag} from elsewhere keeps each entry's dimension: ${list}`, async () => {
             const loaded = await load(`
@@ -763,6 +766,9 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                 message(1),
                 message(2),
             ]);
+            expect(loaded.diagnostics()).eqls(
+                Array(2).fill({ type: level, code: "doenet-w0223" }),
+            );
 
             await loaded.click("uSame");
             expect(await entries()).eqls([
@@ -897,7 +903,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     // whole as its content or `displacement`, shows the list's dimension and
     // judges an edit by the item's own, as `<vector extend="$vl[1]"/>` does
     // (D53 item 1, #2775): `(7,8)` is the 2D item's, `(7,8,9)` is refused
-    // with a warning.
+    // with `doenet-w0223`.
     for (const vector of [
         `<vector name="A">$vl[1]</vector>`,
         `<vector name="A" displacement="$vl[1]"/>`,
