@@ -3881,6 +3881,14 @@ fine and the other isn't.
      whose content is made from attributes or computed from their sources (a sort's extend with
      more items would be a different sort). For these the message suggests a `<list>` holding the
      reference (`<list>$s 7</list>`).
+   - **A list made from any collection may add entries too** (decided December 2026): the tag
+     written decides what it is (TYPE-1, REF-5), so `<list extend="$s">3, 4</list>` of a
+     `<sequence>` (or a `<sort>`, `<shuffle>`, `<collect>`, `<repeat>`, `$P.xs`; also a typed list,
+     `<numberList extend="$s">3</numberList>`) is a list whose first entries are the collection's
+     items, linked, then its own, as `<list>$s 3, 4</list>` is. The abstraction: `<list>` is the
+     one tag for several things that can grow; a sequence, sort, shuffle or collect is defined by
+     how it makes its items, so adding to one means making a list from it. Editing a sequence's
+     entry there snaps back (D85). `e0057`'s suggestion stays the one form, `<list>$s 7</list>`.
    - **A copy adds too** (D78.2): lists are `holdsItems`, so `<list copy="$l">3 4</list>` is `l`'s
      entries as written, unlinked, then `3 4`; a spreadsheet's copy, as content, adds its rows.
 
