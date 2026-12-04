@@ -246,6 +246,56 @@ describe("A whole object whose writes disagree, dragged @group3", async () => {
                         }
                     }
             });
+
+            it(`a${rigid} ${tag} whose writes agree close to zero moves rigidly with a constrained vertex`, async () => {
+                // Dragged by -0.21, A snaps from 4.79 to 4.8, and the
+                // follow-up moves the rest by 0.01, so x comes to 0, written
+                // by the vertices as "7.2 * 10^(-16)" and "6.9 * 10^(-16)"
+                // (LaTeX "… \cdot 10^{-16}" for a math written in LaTeX):
+                // one value, not a disagreement.
+                for (const [setup, authored] of [
+                    [`<math name="x">0.2</math>`, `($x, 1) ($x+0.1, 3) $A`],
+                    [
+                        `<math name="x" format="latex">\\frac{1}{5}</math>`,
+                        `($x, 1) ($x+0.1, 3) $A`,
+                    ],
+                    [`<math name="P">(0.2, 1)</math>`, `$P ($P.x+0.1, 3) $A`],
+                ]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `${setup}<point name="A">(5, 5)<constrainToGrid dx="0.1" dy="0.1"/></point><graph><${tag} name="o" vertices="${authored}"${rigid}/></graph>`,
+                        },
+                    );
+                    await core.requestAction({
+                        componentIdx: await resolvePathToNodeIdx("o"),
+                        actionName:
+                            tag === "polyline" ? "movePolyline" : "movePolygon",
+                        args: {
+                            pointCoords: {
+                                0: [0.2 - 0.21, 1],
+                                1: [0.30000000000000004 - 0.21, 3],
+                                2: [5 - 0.21, 5],
+                            },
+                        },
+                    });
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const vertices: number[][] =
+                        stateVariables[await resolvePathToNodeIdx("o")]
+                            .stateValues.numericalVertices;
+                    [
+                        [0, 1],
+                        [0.1, 3],
+                        [4.8, 5],
+                    ].forEach((vertex, i) =>
+                        vertex.forEach((v, j) =>
+                            expect(vertices[i][j]).toBeCloseTo(v, 10),
+                        ),
+                    );
+                }
+            });
         }
     }
 

@@ -66,15 +66,28 @@ function writtenNumbersAgree(a: number, b: number): boolean {
 
 /**
  * The numerals in a written string (not the digits of a name such as `x2`),
- * and the text around them.
+ * and the text around them. A numeral takes a sign written right before it
+ * (`-0.01`, not the `- 1` of `x - 1`) and a power of ten written after it, as
+ * a math writes a number close to zero: `7.2 * 10^(-16)`, or
+ * `7.2 \cdot 10^{-16}` in LaTeX.
  */
-const NUMERAL = /(?<![A-Za-z_\d.])(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
+const NUMERAL =
+    /(?<![A-Za-z_\d.])-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?(?:\s*(?:\*|\\cdot)\s*10\s*\^\s*(?:\(\s*-?\d+\s*\)|\{\s*-?\d+\s*\}|-?\d+))?/g;
+
+/** The number a numeral (`NUMERAL`) is. */
+function numeralValue(numeral: string): number {
+    const [mantissa, power] = numeral.split(/\s*(?:\*|\\cdot)\s*10\s*\^\s*/);
+    return power === undefined
+        ? Number(mantissa)
+        : Number(`${mantissa}e${power.replace(/[\s(){}]/g, "")}`);
+}
 
 /**
  * Whether two strings written to one place are one value up to rounding:
  * the same text around numerals that agree. A math's string child holding a
  * tuple, `<math name="P">(0.1, 1)</math>`, is written "(0.43, 1)" by one
- * vertex and "(0.43000000000000005, 1)" by another.
+ * vertex and "(0.43000000000000005, 1)" by another, and one close to zero
+ * "7.2 * 10^(-16)" by one and "-6.9 * 10^(-16)" by another.
  */
 function writtenStringsAgree(a: string, b: string): boolean {
     const numeralsA = a.match(NUMERAL) ?? [];
@@ -84,7 +97,10 @@ function writtenStringsAgree(a: string, b: string): boolean {
         numeralsA.length === numeralsB.length &&
         a.split(NUMERAL).join("#") === b.split(NUMERAL).join("#") &&
         numeralsA.every((numeral, i) =>
-            writtenNumbersAgree(Number(numeral), Number(numeralsB[i])),
+            writtenNumbersAgree(
+                numeralValue(numeral),
+                numeralValue(numeralsB[i]),
+            ),
         )
     );
 }
