@@ -110,6 +110,7 @@
     "doenet-e0100": "input-written-where-not-shown",
     "doenet-e0101": "answer-response-field-names-nothing",
     "doenet-e0102": "answer-response-singular-of-several",
+    "doenet-e0103": "reference-index-into-select-of-no-options",
     "doenet-i0001": "line-segment-attributes-ignored-with-endpoints",
     "doenet-i0002": "line-segment-midpoint-offset-without-midpoint",
     "doenet-i0003": "line-segment-attributes-ignored-with-endpoint-and-midpoint",
@@ -381,5 +382,6 @@
     "doenet-w0221": "award-list-compared-with-one-value",
     "doenet-w0222": "angle-not-a-number",
     "doenet-w0223": "update-value-list-not-set",
+    "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "interval-endpoints-too-many"
 }

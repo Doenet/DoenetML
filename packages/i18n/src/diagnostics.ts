@@ -323,6 +323,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0221": "award-list-compared-with-one-value",
     "doenet-w0222": "angle-not-a-number",
     "doenet-w0223": "update-value-list-not-set",
+    "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "interval-endpoints-too-many",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
@@ -427,6 +428,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0100": "input-written-where-not-shown",
     "doenet-e0101": "answer-response-field-names-nothing",
     "doenet-e0102": "answer-response-singular-of-several",
+    "doenet-e0103": "reference-index-into-select-of-no-options",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

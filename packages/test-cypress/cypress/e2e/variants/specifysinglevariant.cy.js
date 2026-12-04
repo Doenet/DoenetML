@@ -42,11 +42,15 @@ describe(
       </p></option>
       <option><p name="par">Selected number: 
         <select name="item">
-          <option><selectFromSequence from="1000" to="2000" /></option>
-          <option><selectFromSequence from="-1000" to="-900" /></option>
+          <option><text><selectFromSequence from="1000" to="2000" /></text></option>
+          <option><text><selectFromSequence from="-1000" to="-900" /></text></option>
         </select>
       </p></option>
-      <!-- item and par are in every option, so $p.item and $p.par name them -->
+      <!-- item and par are in every option, so $p.item and $p.par name them.
+      item is a select of texts in every option, so it names a text (#2450).
+      A one-pick select stands for what it picks, so a select of numbers here
+      would be a number in one option and a text in the others, an error
+      (#2745 item 3, COLL-1, D74) -->
       <option><p name="par">Chosen letter: <select name="item"><option><selectFromSequence type="letters" to="g" /></option></select></p></option>
       <option><p name="par">Variable: <select type="text" name="item">u v w x z y</select></p></option>
     </select>
@@ -104,7 +108,7 @@ describe(
                         ].indexOf(secondValue);
                         expect(i).not.eq(-1);
                     } else if (variantInd === 1) {
-                        let num = secondValue;
+                        let num = Number(secondValue);
                         expect(Number.isInteger(num)).eq(true);
                         if (num > 0) {
                             expect(num).gte(1000);
