@@ -1,0 +1,15 @@
+---
+"@doenet/doenetml": patch
+"@doenet/standalone": patch
+"@doenet/doenetml-iframe": patch
+"@doenet/doenetml-headless": patch
+"@doenet/vscode-extension": patch
+"doenet-vscode-extension": patch
+---
+
+A property that holds several values, an empty collection in brackets, a group made from one item of a collection, and a tuple given to a function now behave as the collection rules say.
+
+- A property that holds several values, such as `$P.xs` or `$poly.vertices`, is a list. `$P.xs.numItems` counts its items. A property after it that a list doesn't have, such as `$P.xs.text`, is the warning `doenet-w0200`, which suggests an index. `$P.xs[2].numItems`, a property that one math doesn't have, is the warning `doenet-w0104`. `<math extend="$P.xs"/>` of two or more items is the error `doenet-e0064`, as for any list.
+- An empty `<sort>`, `<shuffle>` or `<repeat>` in brackets in a math contributes no items, as an empty `<collect>` does. `{$s, 7}` is `{7}`, and `($s)` is the info `doenet-i0064`. It used to be a blank.
+- `<group extend="$s[2]"/>` of a `<collect>`, `<sort>` or `<shuffle>` is the error `doenet-e0065`, since an index picks one component. An index into a `<repeat>` or a `<select>` can still pick several and makes a group.
+- **Breaking:** a tuple given to a function is one argument. `$$f((1,2))`, `$$f($P)` and `<evaluate function="$f" input="(1,2)"/>` give `f` the point. They used to spread its coordinates across the variables of `f`. A function of two variables given one tuple is missing its second argument and is a blank. To give each coordinate, write them as separate arguments (`$$f(1, 2)`), or give a list (`$$f($P.xs)`, or a `<mathInput list>`).
