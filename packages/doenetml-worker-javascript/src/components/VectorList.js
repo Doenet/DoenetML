@@ -14,6 +14,7 @@ import {
     convertValueToMathExpression,
     returnGraphicalStyleDescriptionDefinitions,
 } from "@doenet/utils";
+import { coordinatesValueOf } from "../utils/math";
 
 /**
  * A list of vectors, held as the math of each vector's displacement
@@ -574,8 +575,10 @@ export default class VectorList extends GraphicalValueList {
                     // D85 item 6), shown with the list's, those past its own
                     // 0: another snaps back whole, rather than being cut
                     // to the `<vector>` it comes from (#2775).
+                    // vector arithmetic (`$T+(1,1)`) is the coordinates
+                    // it evaluates to, as for a `<vector>`'s tail (#2775)
                     const given = coordinatesValue(
-                        convertValueToMathExpression(value),
+                        coordinatesValueOf(convertValueToMathExpression(value)),
                     );
                     const childEndpoints =
                         globalDependencyValues.entryChildEndpoints[ind];

@@ -381,6 +381,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     <mathInput name="iV">$V</mathInput>
     <mathInput name="iPl">$pl[2]</mathInput>
     <mathInput name="iTail">$V.tail</mathInput>
+    <mathInput name="iVlTail">$vl[1].tail</mathInput>
     <point name="One">3</point>
     <mathInput name="iOne">$One</mathInput>
     `);
@@ -419,6 +420,11 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect((await loaded.sv("V")).tail.map((x: any) => x.tree)).eqls([
             0, 1,
         ]);
+        // the tail of a two-dimensional item of a vector list
+        await loaded.type("iVlTail", "(1,1)+(2,2)");
+        expect(
+            (await loaded.sv("vl")).entryTails.map((x: any) => x.toString()),
+        ).eqls(["(3, 3, 0)", "(0, 0, 0)"]);
 
         // a whole-list write takes each entry as it evaluates
         await loaded.click("uPlWhole");
