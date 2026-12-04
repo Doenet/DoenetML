@@ -1,0 +1,222 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * A whole object whose points read one value in different ways, dragged:
+ * the writes of one drag disagree about the value. The first write wins
+ * (D65 decision 2). The object moves rigidly when it can; otherwise it takes
+ * what the writes give and deforms, with no follow-up moving the rest by how
+ * far one point missed. `rigid` on a polyline or polygon enforces rigidity:
+ * a drag that can't be rigid leaves it as it was (INT-4, #2781 decision 5).
+ */
+describe("A whole object whose writes disagree, dragged @group3", async () => {
+    type Drag = {
+        actionName: string;
+        args: Record<string, any>;
+        /** The state variable holding the object's points. */
+        points: string;
+    };
+
+    const segment: Drag = {
+        actionName: "moveLineSegment",
+        args: { point1coords: [3, 1], point2coords: [4, 3] },
+        points: "numericalEndpoints",
+    };
+    const vector: Drag = {
+        actionName: "moveVector",
+        args: { tailcoords: [3, 1], headcoords: [4, 3] },
+        points: "numericalEndpointsAsArrays",
+    };
+    const shape = (actionName: string): Drag => ({
+        actionName,
+        args: { pointCoords: { 0: [3, 1], 1: [4, 3], 2: [7, 5] } },
+        points: "numericalVertices",
+    });
+
+    /**
+     * Load `doenetML`, drag `o` by (2, 0) from points (1, 1), (2, 3) and,
+     * for a shape, (5, 5), and return `x` and the points.
+     */
+    async function dragged(doenetML: string, drag: Drag, transient: boolean) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const o = await resolvePathToNodeIdx("o");
+        await core.requestAction({
+            componentIdx: o,
+            actionName: drag.actionName,
+            args: { ...drag.args, transient },
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const x =
+            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
+                .tree;
+        let points: number[][];
+        if (drag.points === "numericalEndpointsAsArrays") {
+            const { tail, head } = stateVariables[o].stateValues;
+            points = [tail, head].map((p: any[]) =>
+                p.map((v) => v.evaluate_to_constant()),
+            );
+        } else {
+            points = stateVariables[o].stateValues[drag.points];
+        }
+        return { x, points };
+    }
+
+    const disagree: [string, string, Drag][] = [
+        [
+            "a line segment",
+            `<lineSegment name="o" endpoints="($x, 1) (2$x, 3)"/>`,
+            segment,
+        ],
+        [
+            "a vector",
+            `<vector name="o" tail="($x, 1)" head="(2$x, 3)"/>`,
+            vector,
+        ],
+        [
+            "a polyline",
+            `<polyline name="o" vertices="($x, 1) (2$x, 3) (5, 5)"/>`,
+            shape("movePolyline"),
+        ],
+        [
+            "a polygon",
+            `<polygon name="o" vertices="($x, 1) (2$x, 3) (5, 5)"/>`,
+            shape("movePolygon"),
+        ],
+        [
+            "a triangle",
+            `<triangle name="o" vertices="($x, 1) (2$x, 3) (5, 5)"/>`,
+            shape("movePolygon"),
+        ],
+    ];
+
+    for (const [name, object, drag] of disagree) {
+        it(`${name} deforms as the writes land, with no follow-up shift`, async () => {
+            for (const transient of [true, false]) {
+                const { x, points } = await dragged(
+                    `<math name="x">1</math><graph>${object}</graph>`,
+                    drag,
+                    transient,
+                );
+                // the first point's write wins: x = 3, so the second point
+                // is at (6, 3), not where it was dragged
+                expect(x).eq(3);
+                expect(points.slice(0, 2)).eqls([
+                    [3, 1],
+                    [6, 3],
+                ]);
+                if (points.length > 2) {
+                    expect(points[2]).eqls([7, 5]);
+                }
+            }
+        });
+    }
+
+    for (const tag of ["polyline", "polygon", "triangle"]) {
+        const actionName = tag === "polyline" ? "movePolyline" : "movePolygon";
+
+        it(`a rigid ${tag} whose writes disagree doesn't move`, async () => {
+            for (const transient of [true, false]) {
+                const { x, points } = await dragged(
+                    `<math name="x">1</math><graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>`,
+                    shape(actionName),
+                    transient,
+                );
+                expect(x).eq(1);
+                expect(points).eqls([
+                    [1, 1],
+                    [2, 3],
+                    [5, 5],
+                ]);
+            }
+        });
+
+        for (const rigid of ["", " rigid"]) {
+            it(`a${rigid} ${tag} whose points agree moves rigidly`, async () => {
+                for (const transient of [true, false]) {
+                    const { x, points } = await dragged(
+                        `<math name="x">1</math><graph><${tag} name="o" vertices="($x, 1) ($x+1, 3) (5, 5)"${rigid}/></graph>`,
+                        shape(actionName),
+                        transient,
+                    );
+                    expect(x).eq(3);
+                    expect(points).eqls([
+                        [3, 1],
+                        [4, 3],
+                        [7, 5],
+                    ]);
+                }
+            });
+
+            it(`a${rigid} ${tag} whose writes disagree moves rigidly when it can`, async () => {
+                // The first vertex asks a to be 3 and 2, and gets 3: it
+                // lands at (3, 3), one above where it was dragged. The others
+                // move along with it, so the whole moves by (2, 2).
+                for (const transient of [true, false]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `<math name="a">1</math><graph><${tag} name="o" vertices="($a, $a) (4, 1) (5, 5)"${rigid}/></graph>`,
+                        },
+                    );
+                    await core.requestAction({
+                        componentIdx: await resolvePathToNodeIdx("o"),
+                        actionName,
+                        args: {
+                            pointCoords: { 0: [3, 2], 1: [6, 2], 2: [7, 6] },
+                            transient,
+                        },
+                    });
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("a")]
+                            .stateValues.value.tree,
+                    ).eq(3);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("o")]
+                            .stateValues.numericalVertices,
+                    ).eqls([
+                        [3, 3],
+                        [6, 3],
+                        [7, 7],
+                    ]);
+                }
+            });
+        }
+    }
+
+    it("a line segment whose points agree moves rigidly", async () => {
+        for (const transient of [true, false]) {
+            const { x, points } = await dragged(
+                `<math name="x">1</math><graph><lineSegment name="o" endpoints="($x, 1) ($x+1, 3)"/></graph>`,
+                segment,
+                transient,
+            );
+            expect(x).eq(3);
+            expect(points).eqls([
+                [3, 1],
+                [4, 3],
+            ]);
+        }
+    });
+
+    it("a line segment through a fixed point doesn't move (INT-4)", async () => {
+        const { x, points } = await dragged(
+            `<math name="x">1</math><point name="B" fixed>(2, 3)</point><graph><lineSegment name="o" endpoints="($x, 1) $B"/></graph>`,
+            segment,
+            false,
+        );
+        expect(x).eq(1);
+        expect(points).eqls([
+            [1, 1],
+            [2, 3],
+        ]);
+    });
+});

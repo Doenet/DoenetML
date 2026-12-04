@@ -45,6 +45,45 @@ const MAX_LOOP_REPORTS = 10;
 type NewStateVariableValues = Record<string, Record<string, any>>;
 
 /**
+ * Whether two values written to one place in one update are the same value:
+ * maths by their trees (or, failing that, as equal expressions), arrays and
+ * plain objects entry by entry, and anything else by `===`.
+ */
+function writtenValuesAgree(a: any, b: any): boolean {
+    if (a === b) {
+        return true;
+    }
+    if (
+        a == null ||
+        b == null ||
+        typeof a !== "object" ||
+        typeof b !== "object"
+    ) {
+        return false;
+    }
+    if (a instanceof me.class && b instanceof me.class) {
+        if (JSON.stringify(a.tree) === JSON.stringify(b.tree)) {
+            return true;
+        }
+        try {
+            return a.equals(b);
+        } catch {
+            return false;
+        }
+    }
+    if (Array.isArray(a) || Array.isArray(b)) {
+        return (
+            Array.isArray(a) &&
+            Array.isArray(b) &&
+            a.length === b.length &&
+            a.every((v, i) => writtenValuesAgree(v, b[i]))
+        );
+    }
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    return [...keys].every((k) => writtenValuesAgree(a[k], b[k]));
+}
+
+/**
  * Applies authored / interactive state-variable changes to the live
  * component tree:
  *
@@ -75,8 +114,71 @@ type NewStateVariableValues = Record<string, Record<string, any>>;
 export class EssentialValueWriter {
     core: Core;
 
+    /**
+     * The collections of writes (`newStateVariableValues`) of one update in
+     * which one value was written twice with different values: the writes of
+     * one drag disagree, as a whole `<lineSegment endpoints="($x, 1) (2$x,
+     * 3)"/>` dragged by (2, 0) asks `x` to be 3 and 2. The first write wins
+     * (D65 decision 2); the update reads this to learn that the move it made
+     * is not the one asked for (INT-4, #2781 decision 5).
+     */
+    writesDisagreedIn = new WeakSet<NewStateVariableValues>();
+
     constructor({ core }: { core: Core }) {
         this.core = core;
+    }
+
+    /**
+     * The components an update's inverse definitions pass through, from the
+     * component the update targets to the one being written, while
+     * `requestComponentChanges` walks them.
+     */
+    _writePath: ComponentIdx[] = [];
+
+    /**
+     * For each value written in an update, the path (`_writePath`) by which
+     * it was last written, so that a write through another path can be told
+     * apart from an inverse writing its own targets again as it learns more
+     * of one drag (a polyline's vertices, which accumulate in its workspace).
+     */
+    _writtenThrough = new WeakMap<
+        NewStateVariableValues,
+        Map<string, string>
+    >();
+
+    /**
+     * Record a write to `place` in `newStateVariableValues`, where `previous`
+     * is what was written there before in this update (`hadPrevious`). Two
+     * writes that reach one value by different paths and give it different
+     * values disagree.
+     */
+    _noteWrite({
+        newStateVariableValues,
+        place,
+        hadPrevious,
+        previous,
+        value,
+    }: {
+        newStateVariableValues: NewStateVariableValues;
+        place: string;
+        hadPrevious: boolean;
+        previous: any;
+        value: any;
+    }) {
+        let paths = this._writtenThrough.get(newStateVariableValues);
+        if (!paths) {
+            paths = new Map();
+            this._writtenThrough.set(newStateVariableValues, paths);
+        }
+        const path = this._writePath.join(">");
+        if (
+            hadPrevious &&
+            paths.get(place) !== path &&
+            !writtenValuesAgree(previous, value)
+        ) {
+            this.writesDisagreedIn.add(newStateVariableValues);
+        }
+        paths.set(place, path);
     }
 
     /**
@@ -784,7 +886,21 @@ export class EssentialValueWriter {
      * only for the top-level call so child recursions can suppress some
      * provenance bookkeeping.
      */
-    async requestComponentChanges({
+    async requestComponentChanges(args: {
+        instruction: Record<string, any>;
+        initialChange?: boolean;
+        workspace: Record<string, any>;
+        newStateVariableValues: NewStateVariableValues;
+    }) {
+        this._writePath.push(args.instruction.componentIdx);
+        try {
+            return await this._requestComponentChanges(args);
+        } finally {
+            this._writePath.pop();
+        }
+    }
+
+    async _requestComponentChanges({
         instruction,
         initialChange = true,
         workspace,
@@ -1808,12 +1924,30 @@ export class EssentialValueWriter {
                 };
             }
 
-            Object.assign(
-                newStateVariableValues[component.componentIdx][varName],
-                value,
-            );
+            const written =
+                newStateVariableValues[component.componentIdx][varName];
+            for (const key in value) {
+                if (key !== "mergeObject") {
+                    this._noteWrite({
+                        newStateVariableValues,
+                        place: `${component.componentIdx}|${varName}|${key}`,
+                        hadPrevious: key in written,
+                        previous: written[key],
+                        value: value[key],
+                    });
+                }
+            }
+            Object.assign(written, value);
         } else {
-            newStateVariableValues[component.componentIdx][varName] = value;
+            const written = newStateVariableValues[component.componentIdx];
+            this._noteWrite({
+                newStateVariableValues,
+                place: `${component.componentIdx}|${varName}`,
+                hadPrevious: varName in written,
+                previous: written[varName],
+                value,
+            });
+            written[varName] = value;
         }
 
         if (recurseToShadows && component.shadowedBy) {
@@ -1873,15 +2007,18 @@ export class EssentialValueWriter {
         if (!newStateVariableValues[parent.componentIdx]) {
             newStateVariableValues[parent.componentIdx] = {};
         }
-        if (parent.componentIdx === markToIgnoreForParent) {
-            newStateVariableValues[parent.componentIdx][
-                `__def_primitive_ignore_${definingInd}`
-            ] = newValue;
-        } else {
-            newStateVariableValues[parent.componentIdx][
-                `__def_primitive_${definingInd}`
-            ] = newValue;
-        }
+        const key =
+            parent.componentIdx === markToIgnoreForParent
+                ? `__def_primitive_ignore_${definingInd}`
+                : `__def_primitive_${definingInd}`;
+        this._noteWrite({
+            newStateVariableValues,
+            place: `${parent.componentIdx}|${key}`,
+            hadPrevious: key in newStateVariableValues[parent.componentIdx],
+            previous: newStateVariableValues[parent.componentIdx][key],
+            value: newValue,
+        });
+        newStateVariableValues[parent.componentIdx][key] = newValue;
 
         if (parent.shadowedBy) {
             for (let shadow of parent.shadowedBy) {

@@ -116,7 +116,27 @@ type PerformUpdateArgs = {
      * at `inputUpdateImmediateValue` in `utils/input.js`.
      */
     transient?: boolean;
+    /**
+     * Leave everything as it was when two of this update's writes give one
+     * value different values (`EssentialValueWriter.writesDisagreedIn`).
+     * A graphical object's rigid-translation follow-up sets it: when the
+     * writes that would move the rest of the object along disagree, the move
+     * can't be rigid, and the object keeps what the drag's own writes gave
+     * (INT-4, #2781 decision 5). The renderers of the update's targets are
+     * sent core's values.
+     */
+    cancelIfWritesDisagree?: boolean;
     sourceInformation?: SourceInformation;
+};
+
+/**
+ * What `performUpdate` tells its caller: whether two of its writes gave one
+ * value different values (the first won, D65 decision 2), and whether it
+ * then left everything as it was (`cancelIfWritesDisagree`).
+ */
+export type PerformUpdateResult = {
+    writesDisagreed: boolean;
+    cancelled: boolean;
 };
 
 /**
@@ -431,8 +451,9 @@ export class UpdateExecutor {
         canSkipUpdatingRenderer = false,
         skipRendererUpdate = false,
         transient = false,
+        cancelIfWritesDisagree = false,
         sourceInformation = {},
-    }: PerformUpdateArgs) {
+    }: PerformUpdateArgs): Promise<PerformUpdateResult | undefined> {
         if (diagnostics) {
             for (let diagnostic of diagnostics) {
                 this.core.addDiagnostic(diagnostic);
@@ -580,6 +601,40 @@ export class UpdateExecutor {
                     this.core.componentBeingEdited = null;
                 }
             }
+        }
+
+        const writesDisagreed = [
+            ...newStateVariableValuesProcessed,
+            newStateVariableValues,
+        ].some((values) =>
+            this.core.essentialValueWriter.writesDisagreedIn.has(values),
+        );
+
+        if (
+            writesDisagreed &&
+            cancelIfWritesDisagree &&
+            newStateVariableValuesProcessed.length === 0
+        ) {
+            // Nothing is written. The targets' renderers get core's values
+            // again, so what the reader dragged goes back.
+            const componentNamesToUpdate = updateInstructions
+                .map((instruction) => instruction.componentIdx)
+                .filter(
+                    (componentIdx): componentIdx is ComponentIdx =>
+                        componentIdx != undefined,
+                );
+            for (const componentIdx of componentNamesToUpdate) {
+                this.core.updateInfo.componentsToUpdateRenderers.add(
+                    componentIdx,
+                );
+            }
+            if (!skipRendererUpdate) {
+                await this.core.updateAllChangedRenderers(
+                    sourceInformation,
+                    actionId,
+                );
+            }
+            return { writesDisagreed, cancelled: true };
         }
 
         recordUnsavedWrites();
@@ -747,6 +802,8 @@ export class UpdateExecutor {
         if (event) {
             this.core.requestRecordEvent(event);
         }
+
+        return { writesDisagreed, cancelled: false };
     }
 
     /**
