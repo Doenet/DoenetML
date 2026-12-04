@@ -280,8 +280,24 @@ function withEmptySetsWritten(expression: any) {
     let result = expression;
     for (const path of emptySetsWrittenPaths(tree)) {
         result = result.substitute_component(path, ["set"]);
+        if (result === undefined) {
+            // the set is an endpoint of an interval (`[{}, 2)`) or a term of
+            // a chain of relations (`{} < x < 2`), which have no component
+            // paths: rebuilt from the tree
+            return me.fromAst(treeWithEmptySetsWritten(tree));
+        }
     }
     return result;
+}
+
+/** `tree` with each set written with nothing in it the empty set. */
+function treeWithEmptySetsWritten(tree: any): any {
+    if (isEmptySetWritten(tree)) {
+        return ["set"];
+    }
+    return Array.isArray(tree)
+        ? [tree[0], ...tree.slice(1).map(treeWithEmptySetsWritten)]
+        : tree;
 }
 
 function isEmptySetWritten(tree: any) {

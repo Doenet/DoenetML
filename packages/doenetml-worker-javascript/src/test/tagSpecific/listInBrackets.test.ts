@@ -806,6 +806,8 @@ describe("A list in brackets @group3", async () => {
     <math name="nested">{x, {}}</math>
     <math name="decimal" displayDigits="20">{35203423.02352343201, {}}</math>
     <math name="decimalLatex" format="latex" displayDigits="20">\\{35203423.02352343201, \\{\\}\\}</math>
+    <math name="endpoint">[{}, 2)</math>
+    <math name="chain">{} < x <= 2</math>
     <boolean name="equal">$s = {}</boolean>
     <answer name="ans">$s</answer>
     `);
@@ -825,6 +827,10 @@ describe("A list in brackets @group3", async () => {
             ["set"],
         ]);
         expect((await stateValues("equal")).value).eq(true);
+        // also an endpoint of an interval and a term of a chain of
+        // relations, which have no component paths
+        expect((await stateValues("endpoint")).text).eq("[{}, 2)");
+        expect((await stateValues("chain")).text).eq("{} < x ≤ 2");
         // the rest of the math keeps its decimals as written
         for (const name of ["decimal", "decimalLatex"]) {
             expect((await stateValues(name)).text, name).eq(
