@@ -7309,6 +7309,8 @@ async function componentStoodFor({
     // a chooser in `source` (a pick or a case holding one), which stands for
     // what it shows (D72, COLL-1).
     let throughOneShown = false;
+    // Whether a `<setup>` was passed over beside what is shown
+    let besideSetup = false;
     async function gather(composite) {
         if (
             !composite.isExpanded ||
@@ -7336,10 +7338,11 @@ async function componentStoodFor({
                 decided = false;
                 continue;
             }
-            if (
-                comp.componentType === "setup" ||
-                (await comp.stateValues.isInactiveCompositeReplacement)
-            ) {
+            if (comp.componentType === "setup") {
+                besideSetup = true;
+                continue;
+            }
+            if (await comp.stateValues.isInactiveCompositeReplacement) {
                 continue;
             }
             if (
@@ -7387,9 +7390,13 @@ async function componentStoodFor({
     // what a one-shown-thing in `source` shows: the `<group>` `source` is
     // made into the type written only from what it holds directly, so a
     // case or pick holding a `<conditionalContent>` or a one-pick `<select>`
-    // stands for what that shows (#2682 item 4).
+    // stands for what that shows (#2682 item 4). So does one beside a
+    // `<setup>`, which the group, made into the type written, would hold
+    // as well, leaving it blank: `<math extend="$s"/>` of a pick holding a
+    // `<setup>` and a math is made from the math, as the load-time pass
+    // reads it (`childrenHolding` in `typeChangeAtLoad.ts`).
     if (
-        throughOneShown &&
+        (throughOneShown || besideSetup) &&
         replacementIsOfType(typeStoodFor(shown[0]), writtenType)
     ) {
         return shown[0];

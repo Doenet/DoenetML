@@ -1213,6 +1213,7 @@ export async function normalizedDastToSerializedComponents(
     // every-branch rule for a collection reached through branches.
     const {
         branchNameWarnings,
+        itemTypeUnreadableWarnings,
         collectionItemWarnings,
         branchReads,
         nameAfterCollectionDiagnostics,
@@ -1256,6 +1257,31 @@ export async function normalizedDastToSerializedComponents(
         errorComponent.children = [];
         errorComponent.doenetAttributes = {};
         delete errorComponent.extending;
+    }
+
+    // A reference to a name the branches declare as collections, the item
+    // type of one of which can't be read at load: the every-branch rule
+    // can't check it, a warning at the reference, which shows the collection
+    // shown (the D74 amendment, #2745 item 1), bare or on a tag.
+    for (const { copy, code, args } of itemTypeUnreadableWarnings) {
+        const ref: any = copy.extending
+            ? unwrapSource(copy.extending as any)
+            : undefined;
+        diagnostics.push(
+            codedDiagnostic({
+                type: "warning",
+                code: code as any,
+                args: {
+                    ...args,
+                    reference: doenetMLReferenceAsWritten(
+                        ref?.originalPath,
+                        normalized_root.sources,
+                    ),
+                },
+                position: copy.position,
+                sourceDoc: copy.sourceDoc,
+            }),
+        );
     }
 
     // A reference to a `<variantControl>` names nothing, with a warning that

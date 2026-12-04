@@ -712,6 +712,36 @@ describe.skipIf(!wasmAvailable)(
             ).not.toContain("x");
         });
 
+        it("after a name the branches declare as collections of different tags, offers only the properties every one has (#2745 item 7)", async () => {
+            const cc = (a: string, b: string) =>
+                `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
+            const repeat = `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`;
+            const select = `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`;
+            for (const [a, b] of [
+                [select, repeat],
+                [repeat, select],
+            ]) {
+                const source = `${cc(a, b)}\n$cc.x.`;
+                const { completer } = await createCompleterWithAdapter(source);
+                const labels = (
+                    await completer.getCompletionItems(source.length)
+                ).map((i) => i.label);
+                // `isResponse` is a `<select>`'s, not a `<repeat>`'s: it
+                // would be `doenet-e0093`, as only some branches have it
+                expect(labels, a).toContain("numItems");
+                expect(labels, a).toContain("fixed");
+                expect(labels, a).not.toContain("isResponse");
+            }
+            // one tag in every branch: its own properties, as before
+            const source = `${cc(select, select)}\n$cc.x.`;
+            const { completer } = await createCompleterWithAdapter(source);
+            expect(
+                (await completer.getCompletionItems(source.length)).map(
+                    (i) => i.label,
+                ),
+            ).toContain("isResponse");
+        });
+
         it("compares a wrapper of one as what it stands for (COLL-3)", async () => {
             const cc = (a: string, b: string) =>
                 `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
@@ -720,9 +750,9 @@ describe.skipIf(!wasmAvailable)(
             const selectOf = (x: string) =>
                 `<select name="x"><option>${x}</option></select>`;
             // what resolves at run time: a group of one component is that
-            // component, a one-shown-thing whose every case or option holds
-            // one of one tag is that tag, and one-shown-things of one tag in
-            // every branch are alike by that tag (nested choosers)
+            // component, and a one-shown-thing whose every case or option
+            // holds one of one tag is that tag, nested choosers too (#2745
+            // item 3)
             for (const [a, b] of [
                 [groupOfOneMath, math],
                 [math, groupOfOneMath],
@@ -736,11 +766,16 @@ describe.skipIf(!wasmAvailable)(
                     math,
                 ],
                 [selectOf("<math>1</math>"), math],
-                [selectOf("<math>1</math>"), selectOf("<text>a</text>")],
+                [selectOf("<math>1</math>"), selectOf("<math>2</math>")],
                 [`<group name="x">hi</group>`, `<group name="x">there</group>`],
+                // a chooser of numbers, as its entry tag
                 [
                     `<selectFromSequence name="x" from="1" to="3"/>`,
-                    `<selectFromSequence name="x" type="letters" from="a" to="c"/>`,
+                    `<selectFromSequence name="x" from="4" to="6"/>`,
+                ],
+                [
+                    `<group name="x"><selectFromSequence from="1" to="3"/></group>`,
+                    `<number name="x">2</number>`,
                 ],
                 // a case holding a group of two stands for that group,
                 // a container, as a group of two beside it is
@@ -749,10 +784,10 @@ describe.skipIf(!wasmAvailable)(
                     `<group name="x"><math>1</math><math>2</math></group>`,
                 ],
                 // through a container nested in a branch: one-pick
-                // selects in its every case are a one-pick select
+                // selects of maths in its every case are a math
                 [
                     `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else>${selectOf("<math>2</math>")}</else></conditionalContent>`,
-                    selectOf("<text>a</text>"),
+                    selectOf("<math>3</math>"),
                 ],
             ]) {
                 expect(
@@ -781,9 +816,9 @@ describe.skipIf(!wasmAvailable)(
                 ],
                 // a reference, as what it names
                 [`<group name="x">$m</group>`, `<group name="x">$t</group>`],
-                // a chooser of numbers, as its entry type
+                // a chooser of numbers whose `type` is not written plainly
                 [
-                    `<group name="x"><selectFromSequence from="1" to="3"/></group>`,
+                    `<group name="x"><selectFromSequence type="$ty" from="1" to="3"/></group>`,
                     `<number name="x">2</number>`,
                 ],
                 // a container nested in a branch whose cases are not all
@@ -791,6 +826,23 @@ describe.skipIf(!wasmAvailable)(
                 [
                     `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else><math name="x">2</math></else></conditionalContent>`,
                     selectOf("<text>a</text>"),
+                ],
+                // nested choosers, as what they stand for (#2745 item 3;
+                // they were alike by their tag)
+                [selectOf("<math>1</math>"), selectOf("<text>a</text>")],
+                [
+                    `<selectFromSequence name="x" from="1" to="3"/>`,
+                    `<selectFromSequence name="x" type="letters" from="a" to="c"/>`,
+                ],
+                [
+                    `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else>${selectOf("<math>2</math>")}</else></conditionalContent>`,
+                    selectOf("<text>a</text>"),
+                ],
+                // a repeat whose iteration is two maths holds iterations,
+                // beside a select of several maths (#2745 item 3)
+                [
+                    `<repeat name="x" for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat>`,
+                    `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`,
                 ],
             ]) {
                 expect(

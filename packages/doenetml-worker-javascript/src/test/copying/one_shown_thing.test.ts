@@ -374,7 +374,9 @@ describe("A group holding a one-shown-thing that shows nothing holds nothing (D7
             `<select name="s"/><group name="g">$s</group><group name="h">$g</group><p name="p1">$s[1]</p><p name="p2">$g[1]</p><p name="p3">$h[1]</p><math name="m" extend="$g[1]"/>`,
         );
         expect(d.diagnostics()).eqls([
-            "doenet-w0181: `$s[1]`: the `<select>` made no picks.",
+            // an index right into a select with no options is an error at
+            // load (D75); through a group holding it, it is still a warning
+            "doenet-e0103: `$s[1]` can't be used: `s` is a `<select>` with no options, so it never picks anything and an index into it names nothing. Give it options, or remove the reference.",
             "doenet-w0181: `$g[1]`: the `<select>` made no picks.",
             "doenet-w0181: `$h[1]`: the `<select>` made no picks.",
             // the tag's, as for `<math extend="$s[1]"/>`
