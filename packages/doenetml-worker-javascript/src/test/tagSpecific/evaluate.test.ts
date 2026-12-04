@@ -3521,7 +3521,7 @@ describe("Evaluate tag tests @group2", async () => {
 
     // A function whose formula evaluates a vector-valued function at its own
     // variable has the outputs of that vector, one each, also when a tuple is
-    // the one argument that makes it a vector (`$$f1((x,1))` of `f1 = 2x`).
+    // the one argument that makes it a vector (`$$f2((x,1))` of `f2 = 2x`).
     // Each output used to be the whole vector or a blank: `((6, 2), ＿)`.
     it("function defined by evaluating a vector-valued function", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5867,8 +5867,11 @@ describe("Evaluate tag tests @group2", async () => {
             return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
         }
 
-        // A tuple is one argument (D81 item 5), so `g` of it is the tuple; a
-        // function whose value is a tuple has no number at any point
+        // A tuple is one argument (D81 item 5), so `g` of it is the tuple.
+        // `f2`'s value, a tuple plus one, has no number at any point. `f` has
+        // two outputs, `x` and `1` (`$$f(2)` is `(2, 1)`), but the numeric
+        // route of a function made from an `<evaluate>` of a vector-valued
+        // function gives no number for its entries yet (`(NaN, NaN)`)
         expect((await sv("p")).text).eq("(2, 1)");
         expect((await sv("f")).numericalfs[0](2)).toBeNaN();
         expect((await sv("f2")).numericalfs[0](2)).toBeNaN();
