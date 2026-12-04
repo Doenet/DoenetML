@@ -530,11 +530,14 @@ export function decideListTypesAtLoad({
      * description's `standsFor`): a `<group>` of one component is that
      * component, and a `<conditionalContent>` or a chooser that picks one,
      * whose every case or option holds one component of one tag, is that
-     * tag; a wrapper of several is a container, its own tag. As there,
-     * one-shown-things of one tag in every branch (nested choosers, left
-     * to #2745), are alike whatever they show. Not
+     * tag; a wrapper of several is a container, its own tag. Nested
+     * choosers are read so too (#2745 item 3). A collection whose items the
+     * load can't read is compared with none (`doenet-w0224`). Not
      * when any is a copy, whose tag isn't compared there.
      */
+    /** The key of a collection whose items the load can't read. */
+    const UNREADABLE_KEY = "collection of (unreadable)";
+
     function declaredWithDifferentTags(
         named: SerializedComponent[],
         seen: Set<number>,
@@ -547,18 +550,34 @@ export function decideListTypesAtLoad({
             const types = new Set(
                 found.items.map((item) => reader.typeOf(item)),
             );
-            return !found.unknown && types.size === 1
-                ? `collection of ${[...types][0]}`
-                : `tag ${component.componentType}`;
+            // one whose items the load can't read is not compared by its
+            // tag in their place: the every-branch rule can't check it,
+            // a warning (`doenet-w0224`, #2745 item 1)
+            return found.unknown
+                ? UNREADABLE_KEY
+                : types.size === 1
+                  ? `collection of ${[...types][0]}`
+                  : `tag ${component.componentType}`;
+        };
+        // Different keys, unless every one is a collection and those read
+        // are alike
+        const differ = (keys: Set<string>) => {
+            if (
+                [...keys].every(
+                    (key) =>
+                        key === UNREADABLE_KEY ||
+                        key.startsWith("collection of "),
+                )
+            ) {
+                keys = new Set([...keys].filter((k) => k !== UNREADABLE_KEY));
+            }
+            return keys.size > 1;
         };
         if (named.some((component) => component.componentType === "_copy")) {
             return false;
         }
         const keys = new Set<string>();
-        const ownKeys = new Set<string>();
-        let eachShowsOne = true;
         for (const component of named) {
-            ownKeys.add(keyOf(component));
             const shown = description.standsFor(component) ?? [component];
             const shownKeys = new Set<string>();
             for (const x of shown) {
@@ -580,10 +599,9 @@ export function decideListTypesAtLoad({
                 description.standsFor(component) !== undefined &&
                 shownKeys.size === 1 &&
                 tags.size === 1;
-            eachShowsOne &&= description.showsOne(component);
             keys.add(readThrough ? [...shownKeys][0] : keyOf(component));
         }
-        return keys.size > 1 && (!eachShowsOne || ownKeys.size > 1);
+        return differ(keys);
     }
 
     /**

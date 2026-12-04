@@ -687,7 +687,10 @@ and a `<number name="x">{:dn}` in another, `<number extend="$x"/>{:dn}` and
 `<group name="x">{:dn}` holding one `<math>{:dn}` in one case and a
 `<math name="x">{:dn}` in another are of one type, and `$x` is the math shown,
 while a `<group>{:dn}` of one `<math>{:dn}` and a `<group>{:dn}` of two are
-not. A name after it is held
+not. A `<select>{:dn}` that picks one, or a `<conditionalContent>{:dn}`, counts
+as what it shows in the same way: a `<select name="x">{:dn}` of maths in one
+case and a `<math name="x">{:dn}` in another are of one type, while a
+`<select name="x">{:dn}` of texts and one of numbers are not. A name after it is held
 to the same rule: if every case has a `<group name="h">{:dn}`, `$h.x` works only
 if each of those groups declares `x`, with the same type.
 

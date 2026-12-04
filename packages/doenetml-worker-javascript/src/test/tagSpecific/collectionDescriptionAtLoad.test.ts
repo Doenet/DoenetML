@@ -344,43 +344,64 @@ ${uses}`;
                 }
             }
         }
-        // one-shown-things of one tag in every branch (nested choosers)
-        // are compared by their tag, as before they were read through: a
-        // one-pick select of texts and one of numbers are alike (#2450),
-        // and so are one whose options hold a math and a text (not read
-        // through) and one of maths, until nested choosers are decided
-        // (#2745)
+        // Nested choosers (#2745 item 3, decided by COLL-1 and D74 item 1):
+        // a one-shown-thing stands for what it shows, so a one-pick select
+        // of texts and one of numbers are a text and a number, which differ,
+        // and one whose options hold a math and a text is a container,
+        // beside a number. Before, one-shown-things of one tag in every
+        // branch were compared by that tag and were alike (#2450).
         for (const first of [
             `<select name="x"><option><text>a</text></option></select>`,
             `<select name="x"><option><text>a</text></option><option><math>2</math></option></select>`,
         ]) {
-            const { diagnostics, textOf } = await load(
+            const { diagnostics } = await load(
                 doenetMLOf(
                     first,
                     `<select name="x"><option><number>1</number></option></select>`,
                     `<p name="p">$cc.x</p>`,
                 ),
             );
-            expect(diagnostics, first).toEqual([]);
-            expect(["a", "2"], first).toContain(await textOf("p"));
+            expect(diagnostics, first).toEqual(["doenet-e0094"]);
         }
         // and through a branch container nested in a branch, whose every
-        // case shows a one-pick select: to the container around it, a
-        // one-pick select too (as on `main`)
-        for (const inner of [
-            [`<math>1</math>`, `<math>2</math>`],
-            [`<math>1</math>`, `<text>b</text>`],
-        ]) {
-            const nested = `<conditionalContent><case condition="true"><select name="x"><option>${inner[0]}</option></select></case><else><select name="x"><option>${inner[1]}</option></select></else></conditionalContent>`;
+        // case shows a one-pick select: it stands for what they show, alike
+        // with a one-pick select of a math or a math, not with one of a text
+        const nestedOf = (inner: string[]) =>
+            `<conditionalContent><case condition="true"><select name="x"><option>${inner[0]}</option></select></case><else><select name="x"><option>${inner[1]}</option></select></else></conditionalContent>`;
+        for (const [inner, other, codes] of [
+            [
+                [`<math>1</math>`, `<math>2</math>`],
+                `<select name="x"><option><math>5</math></option></select>`,
+                [],
+            ],
+            [
+                [`<math>1</math>`, `<math>2</math>`],
+                `<math name="x">5</math>`,
+                [],
+            ],
+            [
+                [`<math>1</math>`, `<math>2</math>`],
+                `<select name="x"><option><text>a</text></option></select>`,
+                ["doenet-e0094"],
+            ],
+            // the nested one's own cases differ: its error
+            [
+                [`<math>1</math>`, `<text>b</text>`],
+                `<math name="x">5</math>`,
+                ["doenet-e0094"],
+            ],
+        ] as const) {
             const { diagnostics, textOf } = await load(
                 doenetMLOf(
-                    nested,
-                    `<select name="x"><option><text>a</text></option></select>`,
+                    nestedOf([...inner]),
+                    other,
                     `<p name="p">$cc.x</p>`,
                 ),
             );
-            expect(diagnostics, inner.join()).toEqual([]);
-            expect(await textOf("p"), inner.join()).toBe("1");
+            expect(diagnostics, `${inner.join()} ${other}`).toEqual(codes);
+            if (codes.length === 0) {
+                expect(await textOf("p"), inner.join()).toBe("1");
+            }
         }
         // but not when a case of the nested one shows a plain math: it is
         // a math, beside a one-pick select of a text
@@ -411,21 +432,34 @@ ${uses}`;
             );
             expect(diagnostics, second).toEqual(codes);
         }
-        // the same in a list made from it as in a list holding it: not
-        // `e0094`, only the list's own `e0076` (a `<mathList>` beside a
-        // `<textList>`, whichever is picked)
+        // the same in a list made from it as in a list holding it: a select
+        // of a `<mathList>` or a `<textList>` is a container, beside a
+        // select of a `<mathList>`, `e0094` (it was the list's own `e0076`
+        // alone, the two selects being alike by tag); two selects of
+        // `<mathList>`s are alike, a list of maths
         for (const uses of [
             `<list name="l">$cc.x</list>`,
             `<list name="l" extend="$cc.x"/>`,
         ]) {
-            const { diagnostics } = await load(
-                doenetMLOf(
+            for (const [first, codes] of [
+                [
                     `<select name="x"><option><mathList>1</mathList></option><option><textList>a</textList></option></select>`,
-                    `<select name="x"><option><mathList>2</mathList></option></select>`,
-                    uses,
-                ),
-            );
-            expect(diagnostics, uses).toEqual(["doenet-e0076"]);
+                    ["doenet-e0094"],
+                ],
+                [
+                    `<select name="x"><option><mathList>1</mathList></option><option><mathList>3 4</mathList></option></select>`,
+                    [],
+                ],
+            ] as const) {
+                const { diagnostics } = await load(
+                    doenetMLOf(
+                        first,
+                        `<select name="x"><option><mathList>2</mathList></option></select>`,
+                        uses,
+                    ),
+                );
+                expect(diagnostics, `${uses} ${first}`).toEqual(codes);
+            }
         }
         // a tag made from a group of one math in one case and a text in
         // another is as one made from a math and a text (`doenet-e0066`, a
