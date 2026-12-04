@@ -8,7 +8,10 @@
  * attribute that picks it, written as a literal, or its default when not
  * written. A mode written with a reference (`type="$t"`), or as a value the
  * attribute doesn't take (reported for itself), decides nothing, and is not
- * warned of.
+ * warned of. On a tag written with `copy`, `copyWithState` or `extend`, the
+ * mode is the one the copy will have: written on it, else written on what
+ * it is made from, else its default, when the DoenetML says what that is
+ * (#2738 item 6).
  */
 import { codedDiagnostic } from "../diagnostics";
 import type { DiagnosticRecord } from "@doenet/utils";
@@ -19,11 +22,23 @@ export function attributesIgnoredInModeDiagnostics({
     unflattenedAttributes,
     classAttributes,
     componentType,
+    source,
 }: {
     unflattenedAttributes: Record<string, UnflattenedAttribute>;
     classAttributes: Record<string, AttributeDefinition<any>>;
     /** The tag as the author wrote it, for the message. */
     componentType: string;
+    /**
+     * On a tag written with `copy`, `copyWithState` or `extend`, the
+     * attributes written on what it is made from, which give the mode when
+     * the tag doesn't write it (#2738 item 6), or `null` when the DoenetML
+     * doesn't say what that is (a property, an index, a source made from
+     * another), so a mode not written decides nothing.
+     */
+    source?: {
+        attributes: Record<string, Pick<UnflattenedAttribute, "children">>;
+        madeFromAnother: boolean;
+    } | null;
 }): DiagnosticRecord[] {
     const diagnostics: DiagnosticRecord[] = [];
     for (const [attrName, attribute] of Object.entries(unflattenedAttributes)) {
@@ -37,6 +52,7 @@ export function attributesIgnoredInModeDiagnostics({
             attrName: appliesOnlyWhen.attribute,
             unflattenedAttributes,
             classAttributes,
+            source,
         });
         if (mode === undefined || appliesOnlyWhen.values.includes(mode.value)) {
             continue;
@@ -78,23 +94,34 @@ function modeAsWritten({
     attrName,
     unflattenedAttributes,
     classAttributes,
+    source,
 }: {
     attrName: string;
     unflattenedAttributes: Record<string, UnflattenedAttribute>;
     classAttributes: Record<string, AttributeDefinition<any>>;
+    source?: Parameters<typeof attributesIgnoredInModeDiagnostics>[0]["source"];
 }): { value: string; spelled: string; written: boolean } | undefined {
     const definition = classAttributes[attrName];
     if (!definition) {
         return undefined;
     }
     let text: unknown;
-    const written = Object.hasOwn(unflattenedAttributes, attrName);
-    if (written) {
-        const children = unflattenedAttributes[attrName].children;
+    // written on the tag, or, on a copy, on what it is made from
+    const writtenOn = Object.hasOwn(unflattenedAttributes, attrName)
+        ? unflattenedAttributes
+        : source && Object.hasOwn(source.attributes, attrName)
+          ? source.attributes
+          : undefined;
+    const written = writtenOn !== undefined;
+    if (writtenOn) {
+        const children = writtenOn[attrName].children;
         if (!children.every((child) => typeof child === "string")) {
             return undefined;
         }
         text = children.join("").trim();
+    } else if (source === null || source?.madeFromAnother) {
+        // what it is made from isn't known as written
+        return undefined;
     } else {
         text = definition.defaultValue ?? definition.defaultPrimitiveValue;
     }

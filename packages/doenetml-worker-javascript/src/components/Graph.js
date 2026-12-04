@@ -29,6 +29,10 @@ import {
 // see src/utils/prefigure/README.md
 import { returnGraphPrefigureStateVariableDefinitions } from "../utils/prefigure/stateVariable";
 import { codedDiagnostic } from "../utils/diagnostics";
+import {
+    returnChildErrorsLeftOutDefinition,
+    returnErrorsLeftOutBelowDefinition,
+} from "../utils/childErrorsLeftOut";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { returnShortDescriptionStateVariableDefinition } from "../utils/shortDescription";
 
@@ -495,6 +499,11 @@ export default class Graph extends BlockComponent {
         return attributes;
     }
 
+    // A child in error (an unknown tag, a component in error) is left out
+    // of what the graph draws and shown below it, and the rest of the graph
+    // is drawn, rather than the graph becoming the error itself (DIAG-5).
+    static leavesOutChildErrors = true;
+
     static returnChildGroups() {
         return [
             returnAxisLabelChildGroup({ axis: "x" }),
@@ -534,11 +543,26 @@ export default class Graph extends BlockComponent {
                 group: "annotations",
                 componentTypes: ["annotations"],
             },
+            // a child in error, left out of what it draws, and shown below
+            // it (`leavesOutChildErrors`)
+            {
+                group: "childErrors",
+                componentTypes: ["_error"],
+            },
         ];
     }
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // Its own children in error, which it renders below its board, and
+        // those the points and graphs in it left out, which it shows there
+        // too (DIAG-5). A graph inside a graph shows neither: the outermost
+        // graph does.
+        stateVariableDefinitions.childErrorsLeftOut =
+            returnChildErrorsLeftOutDefinition();
+        stateVariableDefinitions.errorsLeftOutBelow =
+            returnErrorsLeftOutBelowDefinition();
 
         Object.assign(
             stateVariableDefinitions,
@@ -726,7 +750,7 @@ export default class Graph extends BlockComponent {
             returnDependencies: () => ({
                 graphicalOrGraphChildren: {
                     dependencyType: "child",
-                    childGroups: ["graphical", "graphs"],
+                    childGroups: ["graphical", "graphs", "childErrors"],
                 },
                 allChildren: {
                     dependencyType: "child",

@@ -1144,7 +1144,7 @@ export async function replaceCompositeChildren({
                 replacements.some(
                     (repl: any) => repl.componentType === "_error",
                 ) &&
-                !parent.constructor.canDisplayChildErrors
+                !showsChildErrors(core, parent)
             ) {
                 // The composite returned an error but this parent cannot display child errors,
                 // so remove it from the replacements
@@ -1249,6 +1249,24 @@ export async function replaceCompositeChildren({
     }
 }
 
+/**
+ * Whether `component` shows an `_error` child: a container that displays
+ * its children's errors (`canDisplayChildErrors`), or a `<graph>`, which
+ * leaves a child in error out of what it draws and shows it below its
+ * board (`leavesOutChildErrors`, DIAG-5), so that an error a composite in
+ * a graph produces is shown below the graph, as one written there is.
+ */
+function showsChildErrors(core: Core, component: any) {
+    return Boolean(
+        component.constructor.canDisplayChildErrors ||
+        (component.constructor.leavesOutChildErrors &&
+            core.componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: component.componentType,
+                baseComponentType: "graph",
+            })),
+    );
+}
+
 async function addUndisplayableErrorChildrenToAncestor({
     core,
     parent,
@@ -1264,7 +1282,7 @@ async function addUndisplayableErrorChildrenToAncestor({
     // Add the errors to the defining children of that ancestor.
     let ancestorToDisplayErrors = parent;
     let definingChildIndToAddError;
-    while (!ancestorToDisplayErrors.constructor.canDisplayChildErrors) {
+    while (!showsChildErrors(core, ancestorToDisplayErrors)) {
         let nextAncestor = core._components[ancestorToDisplayErrors.parentIdx];
 
         definingChildIndToAddError = nextAncestor.definingChildren.indexOf(
