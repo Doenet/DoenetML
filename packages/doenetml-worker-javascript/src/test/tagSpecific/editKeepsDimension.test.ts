@@ -381,6 +381,8 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     <mathInput name="iV">$V</mathInput>
     <mathInput name="iPl">$pl[2]</mathInput>
     <mathInput name="iTail">$V.tail</mathInput>
+    <point name="One">3</point>
+    <mathInput name="iOne">$One</mathInput>
     `);
         for (const name of ["uP", "uV", "uHead", "uPoly", "uPl", "uVl"]) {
             await loaded.click(name);
@@ -434,6 +436,13 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect(loaded.diagnostics().map((d: any) => d.code)).eqls([
             "doenet-w0223",
         ]);
+
+        // a point of one coordinate, which took a sum of tuples as that
+        // coordinate, counts the two it evaluates to and snaps back
+        await loaded.type("iOne", "(1,2)+(3,4)");
+        expect(await loaded.text("One")).eq("3");
+        await loaded.type("iOne", "4");
+        expect(await loaded.text("One")).eq("4");
     });
 
     it("a matrixInput bound to a vector keeps its size; bound to a math it changes", async () => {
