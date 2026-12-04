@@ -192,9 +192,9 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
 <numberList name="c3" copy="$nl"><point/></numberList>
 `);
         expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
             "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<circle>`",
             "doenet-w0107: Invalid children for `<numberList>`: Found invalid children: `<point>`",
-            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
         ]);
         for (const name of ["c", "c2"]) {
             expect(
@@ -261,6 +261,61 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         expect(await d.stateValue("c2", "texts")).eqls(["7"]);
         // as `<numberList>$b</numberList>` is: a blank, with its warning
         expect(d.diagnostics()).eqls([
+            "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
+        ]);
+    });
+
+    it("a list on a copy of a list gives its entries, as in the list written alone", async () => {
+        const d = await load(`
+<numberList name="nl">1 2</numberList>
+<mathList name="ml">1 2</mathList>
+<numberList name="other">8 9</numberList>
+<numberList name="c" copy="$nl"><sequence from="3" length="2"/> 7</numberList>
+<mathList name="c2" copy="$ml"><sequence from="3" length="1"/></mathList>
+<mathList name="c3" copy="$ml">$other</mathList>
+<pointList name="pl">(1,2)</pointList>
+<pointList name="c4" copy="$pl"><sequence from="3" length="1"/></pointList>
+`);
+        expect(await d.stateValue("c", "numbers")).eqls([3, 4, 7]);
+        expect(
+            (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
+        ).eqls([3]);
+        expect(
+            (await d.stateValue("c3", "maths")).map((m: any) => m.tree),
+        ).eqls([8, 9]);
+        // a `<pointList>` takes no number, so it keeps its source's entries
+        expect(
+            (await d.stateValue("c4", "points")).map((v: any) =>
+                v.map((x: any) => x.tree),
+            ),
+        ).eqls([[1, 2]]);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<pointList>`: Found invalid children: `<sequence>`",
+        ]);
+    });
+
+    it("a boolean on a copy of a <pointList> is a blank entry, as in the list written alone; a <p> or a <label> is no entry", async () => {
+        const d = await load(`
+<pointList name="pl">(1,2)</pointList>
+<boolean name="b">true</boolean>
+<pointList name="c" copy="$pl">$b</pointList>
+<mathList name="ml">1 2</mathList>
+<mathList name="c2" copy="$ml"><p>3</p></mathList>
+<textList name="tl">a b</textList>
+<textList name="c3" copy="$tl"><label>L</label></textList>
+`);
+        // as `<pointList>$b</pointList>` is: a blank, with its warning
+        expect(
+            (await d.stateValue("c", "pointCoords")).map((v: any) => v.tree),
+        ).eqls(["＿"]);
+        expect(
+            (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
+        ).eqls([1, 2]);
+        // a label is no entry, as on a copy of a `<text>`
+        expect(await d.stateValue("c3", "texts")).eqls(["a", "b"]);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<p>`",
+            "doenet-w0107: Invalid children for `<textList>`: Found invalid children: `<label>`",
             "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
         ]);
     });
