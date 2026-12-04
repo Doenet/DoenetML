@@ -821,9 +821,9 @@ function asExpression(value: any): any {
  * Bind one `<evaluate>` child to a number, for callers that are themselves
  * numeric.
  *
- * The expression route is the general one: it can spread a vector input across
- * a multi-input function, and it keeps a symbolic function symbolic. The
- * numeric route can do neither, so where it cannot answer it declines rather
+ * The expression route is the general one: it can take an input that is a
+ * vector, and it keeps a symbolic function symbolic. The numeric route can do
+ * neither, so where it cannot answer it declines rather
  * than guess, and we fall through — a wrong number is worse than a slow one.
  *
  * Taking the numeric route where it applies is the point of the split. A
@@ -886,17 +886,9 @@ export function returnSymbolicFunctionForEvaluate({
     numInputs: number;
 }): VariableFunction {
     const f = function (input: any[]): any {
-        // if have a single input, check if it is a vector
-        if (input.length === 1) {
-            let inputTree = input[0].tree;
-            if (
-                Array.isArray(inputTree) &&
-                vectorOperators.includes(inputTree[0])
-            ) {
-                input = inputTree.slice(1).map((x: any) => me.fromAst(x));
-            }
-        }
-
+        // Each input is one argument, a tuple included: a tuple given alone
+        // is not spread across the variables (D81 item 5), so a function of
+        // two variables given one tuple is missing its second argument.
         if (input.length !== numInputs) {
             return me.fromAst("\uFF3F");
         }
@@ -945,17 +937,9 @@ export function returnNumericFunctionForEvaluate({
     numInputs: number;
 }): VariableFunction {
     const f = function (input: any[]): any {
-        // if have a single input, check if it is a vector
-        if (input.length === 1) {
-            let inputTree = input[0].tree;
-            if (
-                Array.isArray(inputTree) &&
-                vectorOperators.includes(inputTree[0])
-            ) {
-                input = inputTree.slice(1).map((x: any) => me.fromAst(x));
-            }
-        }
-
+        // Each input is one argument, a tuple included: a tuple given alone
+        // is not spread across the variables (D81 item 5), so a function of
+        // two variables given one tuple is missing its second argument.
         if (input.length !== numInputs) {
             return me.fromAst("\uFF3F");
         }
@@ -993,8 +977,8 @@ export function returnNumericFunctionForEvaluate({
     // either end, for numeric callers (see `evaluateChildToNumber`).
     //
     // `undefined` means "I can't answer this one, use the general route": a
-    // vector-valued function has no single number to return, and an arity
-    // mismatch is the vector-spread case, which needs the input's tree.
+    // vector-valued function has no single number to return, and for an arity
+    // mismatch the general route gives the blank.
     (f as any).numeric = function (input: number[]): number | undefined {
         if (input.length !== numInputs || numericalfs.length !== 1) {
             return undefined;

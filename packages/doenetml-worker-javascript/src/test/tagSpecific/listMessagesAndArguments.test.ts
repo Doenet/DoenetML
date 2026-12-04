@@ -500,7 +500,9 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p1")).eq("C + H");
             expect(await textOf("p2")).eq("10 H");
             expect(await textOf("p3")).eq("(4, 6)");
-            expect(await textOf("p4")).eq("3");
+            // a point is one argument (D81 item 5), so `f` of two variables
+            // is missing its second
+            expect(await textOf("p4")).eq("＿");
             expect(await textOf("p6")).eq("7");
             expect(await textOf("p7")).eq("(4, 6)");
             expect(await textOf("p8")).eq("x + y");
