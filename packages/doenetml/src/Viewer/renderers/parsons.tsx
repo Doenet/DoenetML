@@ -13,7 +13,9 @@ import {
     faChevronDown,
     faChevronRight,
     faGripVertical,
+    faIndent,
     faMinus,
+    faOutdent,
     faPlus,
 } from "@fortawesome/free-solid-svg-icons";
 import useDoenetRenderer, {
@@ -59,6 +61,16 @@ interface ParsonsSVs {
     unusedLabel: string;
     justSubmitted: boolean;
     colorCorrectness: boolean;
+    /** Whether the reader also indents the blocks in the solution. */
+    indentation: boolean;
+    /** The deepest level a block can be indented to. */
+    maxIndent: number;
+    /**
+     * The level of each block in the solution, top to bottom (aligned with
+     * `solutionSlots`). Every block arrives at level 0, so a level says only
+     * what the reader did.
+     */
+    solutionLevels: number[];
 }
 
 type Area = "solution" | "unused";
@@ -67,6 +79,11 @@ type DropTarget = {
     area: Area;
     /** Insertion position in the solution, counting from 1. */
     position: number | null;
+    /**
+     * With indentation, the level the pointer's horizontal position asks
+     * for in the solution; `null` otherwise.
+     */
+    level: number | null;
 };
 
 type DragState = {
@@ -84,6 +101,8 @@ type PointerTracking = {
     startY: number;
     /** Where the block's box sat in the layout when the pointer went down. */
     originLeft: number;
+    /** The block's level when the pointer went down (0 in the pile). */
+    originLevel: number;
     originTop: number;
     /** The translation currently rendered, to undo when measuring. */
     appliedDx: number;
@@ -128,7 +147,10 @@ function onApplePlatform(): boolean {
  * Every change goes through the worker's `moveBlock` action, whether it came
  * from a button, a key, or a pointer drop, so the three paths cannot drift
  * apart. The buttons are the complete keyboard path on their own; the
- * shortcuts on a focused block and dragging are conveniences.
+ * shortcuts on a focused block and dragging are conveniences. With
+ * `indentation`, levels change the same way through `setIndent`, which takes
+ * an absolute level: Indent and Outdent buttons, Alt with the left or right
+ * arrow, and the horizontal position of a drag.
  */
 export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     const {
@@ -185,6 +207,12 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
 
     // The block to focus once the arrangement it was moved in has rendered.
     const focusBlockRef = useRef<number | null>(null);
+    // The block to focus if a level change took focus away from the reader
+    // (the Indent or Outdent button pressed became disabled at a bound).
+    const focusAfterIndentRef = useRef<number | null>(null);
+    // The width of one indentation step (2.5ch) in pixels, measured, for a
+    // drag's horizontal position.
+    const levelStepRef = useRef<HTMLSpanElement | null>(null);
 
     const pointerRef = useRef<PointerTracking | null>(null);
     const [drag, setDrag] = useState<DragState | null>(null);
@@ -194,6 +222,18 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     const unusedSlots = SVs.unusedSlots;
     const solutionKey = solutionSlots.join(",");
     const unusedKey = unusedSlots.join(",");
+    const indentation = Boolean(SVs.indentation);
+    const maxIndent = Math.max(0, SVs.maxIndent ?? 0);
+    const solutionLevels: number[] = indentation
+        ? (SVs.solutionLevels ?? [])
+        : [];
+    const levelsKey = solutionLevels.join(",");
+
+    /** The current level of the block in `slot` (0 when not in the solution). */
+    function levelOf(slot: number) {
+        const position = solutionSlots.indexOf(slot);
+        return position === -1 ? 0 : (solutionLevels[position] ?? 0);
+    }
 
     useEffect(() => {
         const slot = focusBlockRef.current;
@@ -215,6 +255,25 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             ?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)
             ?.focus();
     }, [solutionKey]);
+
+    useEffect(() => {
+        const slot = focusAfterIndentRef.current;
+        focusAfterIndentRef.current = null;
+        if (slot === null) {
+            return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        if (
+            active &&
+            active !== document.body &&
+            !(active as HTMLButtonElement).disabled
+        ) {
+            return;
+        }
+        ref.current
+            ?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)
+            ?.focus();
+    }, [levelsKey]);
 
     // A drag cannot outlive what it started in: end it when the blocks stop
     // being interactive or the dragged block is no longer shown.
@@ -271,9 +330,9 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         slot: number;
         toArea: Area;
         toPosition?: number;
-    }) {
+    }): string | null {
         if (!interactive) {
-            return;
+            return null;
         }
 
         const others = solutionSlots.filter((ind) => ind !== slot);
@@ -281,21 +340,20 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
 
         if (toArea === "unused") {
             if (!wasInSolution) {
-                return;
+                return null;
             }
             focusBlockRef.current = slot;
             callAction({
                 action: actions.moveBlock,
                 args: { slot, toArea },
             });
-            announce(
-                t(
-                    "parsons-moved-to-unused",
-                    undefined,
-                    "Moved to the unused blocks.",
-                ),
+            const text = t(
+                "parsons-moved-to-unused",
+                undefined,
+                "Moved to the unused blocks.",
             );
-            return;
+            announce(text);
+            return text;
         }
 
         const count = others.length + 1;
@@ -304,7 +362,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 ? count
                 : Math.max(1, Math.min(toPosition, count));
         if (wasInSolution && solutionSlots[position - 1] === slot) {
-            return;
+            return null;
         }
 
         focusBlockRef.current = slot;
@@ -312,18 +370,48 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             action: actions.moveBlock,
             args: { slot, toArea, toPosition: position },
         });
-        announce(
-            wasInSolution
-                ? t(
-                      "parsons-moved-within-solution",
-                      { position, count },
-                      `Moved to position ${position} of ${count}.`,
-                  )
-                : t(
-                      "parsons-moved-to-solution",
-                      { position, count },
-                      `Moved to the solution, position ${position} of ${count}.`,
-                  ),
+        const text = wasInSolution
+            ? t(
+                  "parsons-moved-within-solution",
+                  { position, count },
+                  `Moved to position ${position} of ${count}.`,
+              )
+            : t(
+                  "parsons-moved-to-solution",
+                  { position, count },
+                  `Moved to the solution, position ${position} of ${count}.`,
+              );
+        announce(text);
+        return text;
+    }
+
+    /**
+     * Ask the worker to set the level of the solution block in `slot` to
+     * `level`, clamped to 0 through `maxIndent`, unless it is there already.
+     * The level is absolute, so a repeated key press cannot overshoot.
+     */
+    function setLevel(slot: number, level: number) {
+        if (!interactive || !indentation || !solutionSlots.includes(slot)) {
+            return false;
+        }
+        const target = Math.max(0, Math.min(level, maxIndent));
+        if (target === levelOf(slot)) {
+            return false;
+        }
+        focusAfterIndentRef.current = slot;
+        callAction({
+            action: actions.setIndent,
+            args: { slot, indent: target },
+        });
+        announce(indentedTo(target));
+        return true;
+    }
+
+    function indentedTo(level: number) {
+        return t(
+            "parsons-indented-to",
+            { level },
+            `Indented to level ${level}.`,
         );
     }
 
@@ -352,7 +440,16 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             return;
         }
 
-        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            // Alt with the left or right arrow indents; the root has already
+            // kept the browser from going back or forward.
+            if (e.altKey && indentation && area === "solution" && !e.repeat) {
+                setLevel(
+                    slot,
+                    levelOf(slot) + (e.key === "ArrowRight" ? 1 : -1),
+                );
+            }
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             const direction = e.key === "ArrowUp" ? -1 : 1;
             if (e.altKey) {
                 if (area === "solution") {
@@ -386,8 +483,9 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     function dropTargetAt(
         x: number,
         y: number,
-        slot: number,
+        tracking: PointerTracking,
     ): DropTarget | null {
+        const slot = tracking.slot;
         function inside(el: HTMLElement | null) {
             if (!el) {
                 return false;
@@ -397,6 +495,19 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         }
 
         if (inside(solutionAreaRef.current)) {
+            let level: number | null = null;
+            const list = solutionListRef.current;
+            const step = levelStepRef.current?.getBoundingClientRect().width;
+            if (indentation && list && step) {
+                // Where the block's left edge would be, as a number of steps
+                // from the list's left edge.
+                const blockLeft = x - (tracking.startX - tracking.originLeft);
+                const fromLeft = blockLeft - list.getBoundingClientRect().left;
+                level = Math.max(
+                    0,
+                    Math.min(Math.round(fromLeft / step), maxIndent),
+                );
+            }
             const items = Array.from(
                 solutionListRef.current?.querySelectorAll<HTMLElement>(
                     "li[data-slot]",
@@ -409,10 +520,10 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                     position++;
                 }
             }
-            return { area: "solution", position };
+            return { area: "solution", position, level };
         }
         if (inside(unusedAreaRef.current)) {
-            return { area: "unused", position: null };
+            return { area: "unused", position: null, level: null };
         }
         return null;
     }
@@ -434,6 +545,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             startX: e.clientX,
             startY: e.clientY,
             originLeft: left,
+            originLevel: levelOf(slot),
             originTop: top,
             appliedDx: 0,
             appliedDy: 0,
@@ -486,7 +598,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             slot,
             dx,
             dy,
-            target: dropTargetAt(e.clientX, e.clientY, slot),
+            target: dropTargetAt(e.clientX, e.clientY, tracking),
         });
     }
 
@@ -504,15 +616,51 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         } catch {
             // Already released.
         }
+        const target = dropTargetAt(e.clientX, e.clientY, tracking);
         setDrag(null);
-        const target = dropTargetAt(e.clientX, e.clientY, tracking.slot);
         if (target) {
-            move({
+            const moved = move({
                 slot: tracking.slot,
                 toArea: target.area,
                 toPosition: target.position ?? undefined,
             });
+            // The level a drag asks for, a convenience on top of the move.
+            // A block from the pile arrives at level 0.
+            if (target.area === "solution" && target.level !== null) {
+                const from = solutionSlots.includes(tracking.slot)
+                    ? tracking.originLevel
+                    : 0;
+                if (target.level !== from) {
+                    requestLevelAfterMove(tracking.slot, target.level, moved);
+                }
+            }
         }
+    }
+
+    /**
+     * Set a level right after a move, before the move's arrangement has
+     * rendered: `setLevel` checks against what is shown, so the request is
+     * sent directly. The worker handles actions in order, so the block is in
+     * the solution by then.
+     */
+    function requestLevelAfterMove(
+        slot: number,
+        level: number,
+        movedText: string | null,
+    ) {
+        if (!interactive || !indentation) {
+            return;
+        }
+        const target = Math.max(0, Math.min(level, maxIndent));
+        callAction({
+            action: actions.setIndent,
+            args: { slot, indent: target },
+        });
+        announce(
+            movedText
+                ? `${movedText} ${indentedTo(target)}`
+                : indentedTo(target),
+        );
     }
 
     function onPointerCancel(e: React.PointerEvent<HTMLLIElement>) {
@@ -562,6 +710,17 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         order?: number,
     ) {
         const dragging = drag?.slot === slot;
+        const inSolution = area === "solution";
+        const level = inSolution ? levelOf(slot) : 0;
+        // While dragged within the solution, the block shows the level the
+        // drag asks for.
+        const shownLevel =
+            dragging &&
+            drag?.target?.area === "solution" &&
+            drag.target.level !== null
+                ? drag.target.level
+                : level;
+        const indented = indentation && inSolution;
         const classNames = ["parsons-block"];
         if (interactive) {
             classNames.push("parsons-block-interactive");
@@ -612,6 +771,34 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                                   toPosition: position + 1,
                               }),
                       }),
+                      ...(indentation
+                          ? [
+                                controlButton({
+                                    key: "outdent",
+                                    label: t(
+                                        "parsons-outdent",
+                                        undefined,
+                                        "Outdent",
+                                    ),
+                                    icon: faOutdent as IconProp,
+                                    testId: "parsons-outdent",
+                                    disabled: level === 0,
+                                    onClick: () => setLevel(slot, level - 1),
+                                }),
+                                controlButton({
+                                    key: "indent",
+                                    label: t(
+                                        "parsons-indent",
+                                        undefined,
+                                        "Indent",
+                                    ),
+                                    icon: faIndent as IconProp,
+                                    testId: "parsons-indent",
+                                    disabled: level >= maxIndent,
+                                    onClick: () => setLevel(slot, level + 1),
+                                }),
+                            ]
+                          : []),
                       controlButton({
                           key: "to-unused",
                           label: t(
@@ -629,6 +816,17 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         if (dragging && drag) {
             style.transform = `translate(${drag.dx}px, ${drag.dy}px)`;
         }
+        if (indented) {
+            (style as Record<string, unknown>)["--parsons-level"] = shownLevel;
+            classNames.push("parsons-block-indented");
+        }
+
+        // With indentation, a solution block is described by its place and
+        // its level, since a screen reader does not speak indentation.
+        const positionId = `${id}-slot-${slot}-position`;
+        const describedBy = indented
+            ? `${positionId} ${id}-instructions`
+            : `${id}-instructions`;
 
         return (
             <li
@@ -637,7 +835,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 data-test="parsons-block"
                 data-slot={slot}
                 tabIndex={0}
-                aria-describedby={`${id}-instructions`}
+                aria-describedby={describedBy}
+                data-level={indented ? level : undefined}
                 style={style}
                 onKeyDown={(e) => onBlockKeyDown(e, slot, area, position)}
                 onPointerDown={(e) => onPointerDown(e, slot)}
@@ -647,6 +846,35 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 onLostPointerCapture={onPointerCancel}
                 onDragStart={(e) => e.preventDefault()}
             >
+                {indented && shownLevel > 0 && (
+                    <span className="parsons-guides" aria-hidden={true}>
+                        {Array.from({ length: shownLevel }, (_, i) => (
+                            <span key={i} className="parsons-guide" />
+                        ))}
+                    </span>
+                )}
+                {indented && (
+                    <span id={positionId} className="visually-hidden">
+                        {t(
+                            "parsons-block-position-indent",
+                            {
+                                position,
+                                count: solutionSlots.length,
+                                level,
+                            },
+                            `Step ${position} of ${solutionSlots.length}, indent level ${level}.`,
+                        )}
+                    </span>
+                )}
+                {indented && shownLevel > 0 && (
+                    <span
+                        className="parsons-level-badge"
+                        aria-hidden={true}
+                        data-test="parsons-level-badge"
+                    >
+                        {`L${shownLevel}`}
+                    </span>
+                )}
                 {interactive && (
                     <span className="parsons-block-handle" aria-hidden={true}>
                         <FontAwesomeIcon icon={faGripVertical as IconProp} />
@@ -697,7 +925,12 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             <li
                 key="drop-indicator"
                 className="parsons-drop-indicator"
-                style={{ order: 2 * followingIndex + 1 }}
+                style={
+                    {
+                        order: 2 * followingIndex + 1,
+                        "--parsons-level": drag.target.level ?? 0,
+                    } as React.CSSProperties
+                }
                 aria-hidden={true}
                 data-test="parsons-drop-indicator"
             />,
@@ -769,7 +1002,36 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         tContent,
     );
 
+    /**
+     * Alt with the left or right arrow is the browser's Back or Forward on
+     * Windows and Linux. With indentation it is this problem's indent key,
+     * so wherever focus is inside the problem (either area, a button, a
+     * block at its bound, a disabled problem) it must not leave the page.
+     * A text field inside a block keeps it, where it moves by word.
+     */
+    function onRootKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+        if (
+            !indentation ||
+            !e.altKey ||
+            (e.key !== "ArrowLeft" && e.key !== "ArrowRight")
+        ) {
+            return;
+        }
+        const target = e.target as HTMLElement;
+        if (
+            target.closest(
+                "input, textarea, select, [contenteditable='true'], .mq-editable-field",
+            )
+        ) {
+            return;
+        }
+        e.preventDefault();
+    }
+
     const areaClassNames = ["parsons-areas"];
+    if (indentation) {
+        areaClassNames.push("parsons-indentation");
+    }
     if (SVs.colorCorrectness && validationState !== "unvalidated") {
         areaClassNames.push(`parsons-${validationState}`);
     }
@@ -788,6 +1050,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             aria-label={hasLabel ? undefined : describedName}
             aria-description={hasLabel ? describedName : undefined}
             aria-details={descriptionId}
+            onKeyDown={onRootKeyDown}
         >
             {hasLabel && (
                 <div id={labelId} className="parsons-label">
@@ -795,11 +1058,17 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 </div>
             )}
             <div id={`${id}-instructions`} className="visually-hidden">
-                {t(
-                    "parsons-block-instructions",
-                    { modifier },
-                    `Press Enter or Space to move this block between the solution and the unused blocks. Hold ${modifier} and press the up or down arrow to move it within the solution.`,
-                )}
+                {indentation
+                    ? t(
+                          "parsons-block-instructions-indent",
+                          undefined,
+                          "Press Enter or Space to move this block between the solution and the unused blocks. Hold Alt and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.",
+                      )
+                    : t(
+                          "parsons-block-instructions",
+                          { modifier },
+                          `Press Enter or Space to move this block between the solution and the unused blocks. Hold ${modifier} and press the up or down arrow to move it within the solution.`,
+                      )}
             </div>
             <div className={areaClassNames.join(" ")}>
                 <div
@@ -815,6 +1084,13 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                     <div id={solutionLabelId} className="parsons-area-label">
                         {SVs.solutionLabel}
                     </div>
+                    {indentation && (
+                        <span
+                            ref={levelStepRef}
+                            className="parsons-level-step"
+                            aria-hidden={true}
+                        />
+                    )}
                     {statement && (
                         <div
                             className="parsons-block parsons-statement"

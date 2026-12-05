@@ -111,6 +111,9 @@
     .parsons-control {
         width: 1.8em;
         height: 1.8em;
+        /* At least 24 by 24 px at any text size (WCAG 2.5.8). */
+        min-width: 24px;
+        min-height: 24px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -182,6 +185,68 @@
         height: 6px;
         border-radius: 3px;
         background-color: var(--mainBlue);
+    }
+
+    /* Indentation. A solution block is offset by its level, 2.5ch a level,
+       a level capped at 4vw so a narrow screen keeps room for the content
+       (a unit, not a percentage, so the guides can take the same width);
+       where the cap can bite, a badge shows the level. */
+    .parsons-indentation {
+        --parsons-level-step: 2.5ch;
+    }
+
+    .parsons-indentation .parsons-solution .parsons-block-indented,
+    .parsons-indentation .parsons-drop-indicator {
+        --parsons-offset: calc(
+            var(--parsons-level, 0) * min(var(--parsons-level-step), 4vw)
+        );
+        margin-inline-start: var(--parsons-offset);
+    }
+
+    /* One measured step, for a drag's horizontal position. */
+    .parsons-level-step {
+        position: absolute;
+        visibility: hidden;
+        width: min(2.5ch, 4vw);
+        height: 0;
+    }
+
+    .parsons-solution {
+        position: relative;
+    }
+
+    /* Decorative guides, one per level, in the offset to the left of the
+       block. Borders, so forced colors keep them. */
+    .parsons-guides {
+        position: absolute;
+        inset-block: -4px;
+        inset-inline-end: calc(100% + 1px);
+        width: var(--parsons-offset);
+        display: flex;
+        pointer-events: none;
+    }
+
+    .parsons-guide {
+        flex: 1 1 0;
+        border-inline-start: 1px dashed var(--canvasText);
+    }
+
+    .parsons-level-badge {
+        display: none;
+        flex: 0 0 auto;
+        padding: 0 4px;
+        border: 1px solid var(--canvasText);
+        border-radius: var(--mainBorderRadius);
+        color: var(--canvasText);
+        background-color: var(--canvas);
+        font-size: 0.85em;
+        line-height: 1.4;
+    }
+
+    @media (max-width: 30em) {
+        .parsons-level-badge {
+            display: inline-flex;
+        }
     }
 
     /* The verdict recolors the solution area's border and thickens it with

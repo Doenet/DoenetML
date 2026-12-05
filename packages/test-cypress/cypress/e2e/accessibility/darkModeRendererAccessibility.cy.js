@@ -262,6 +262,25 @@ and <tagc>section</tagc> to close one.</p>`,
             });
         }
 
+        /** The relative luminance of a computed `rgb(...)` color. */
+        function luminance(color) {
+            const [r, g, b] = color
+                .match(/[\d.]+/g)
+                .slice(0, 3)
+                .map((v) => {
+                    const c = Number(v) / 255;
+                    return c <= 0.03928
+                        ? c / 12.92
+                        : Math.pow((c + 0.055) / 1.055, 2.4);
+                });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+
+        function contrast(a, b) {
+            const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+            return (l1 + 0.05) / (l2 + 0.05);
+        }
+
         it("dark mode: parsons with the keyboard shortcuts open", () => {
             loadInDarkMode(
                 `
@@ -275,6 +294,41 @@ and <tagc>section</tagc> to close one.</p>`,
             cy.get('#p [data-test="parsons-shortcuts-toggle"]').click();
             cy.get('#p [data-test="parsons-shortcuts"]').should("be.visible");
             expectNoColorContrastViolations(".doenet-viewer");
+        });
+
+        it("dark mode: parsons with indentation, guides and badge", () => {
+            cy.viewport(320, 640);
+            loadInDarkMode(
+                `
+<parsons name="p" indentation shuffleOrder="false">
+  <label>Return 1 for a true x</label>
+  <block>def f(x):</block>
+  <block indent="1">if x:</block>
+  <block isDistractor>return x</block>
+</parsons>`,
+                "#p",
+            );
+            cy.get(
+                '#p [data-test="parsons-unused"] [data-test="parsons-move-to-solution"]',
+            )
+                .first()
+                .click();
+            cy.get(
+                '#p [data-test="parsons-solution"] [data-test="parsons-indent"]',
+            ).click();
+            cy.get('#p [data-test="parsons-level-badge"]').should("be.visible");
+            expectNoColorContrastViolations(".doenet-viewer");
+
+            // The guides (non-text) keep 3:1 against the area behind them.
+            cy.get("#p .parsons-guide").then(($guide) => {
+                const win = $guide[0].ownerDocument.defaultView;
+                const guideColor = win.getComputedStyle(
+                    $guide[0],
+                ).borderInlineStartColor;
+                const area = $guide[0].closest(".parsons-area");
+                const areaColor = win.getComputedStyle(area).backgroundColor;
+                expect(contrast(guideColor, areaColor)).gte(3);
+            });
         });
     },
 );

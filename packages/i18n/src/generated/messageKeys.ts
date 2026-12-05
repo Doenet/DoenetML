@@ -57,6 +57,8 @@ export type MessageKey =
     | "parsons-move-to-unused"
     | "parsons-move-up"
     | "parsons-move-down"
+    | "parsons-indent"
+    | "parsons-outdent"
     | "parsons-solution-block-controls"
     | "parsons-unused-block-controls"
     | "parsons-modifier-option"
@@ -65,9 +67,12 @@ export type MessageKey =
     | "parsons-shortcuts-toggle"
     | "parsons-shortcut-move"
     | "parsons-shortcut-reorder"
+    | "parsons-block-instructions-indent"
+    | "parsons-block-position-indent"
     | "parsons-moved-to-solution"
     | "parsons-moved-within-solution"
     | "parsons-moved-to-unused"
+    | "parsons-indented-to"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -845,6 +850,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-move-to-unused",
     "parsons-move-up",
     "parsons-move-down",
+    "parsons-indent",
+    "parsons-outdent",
     "parsons-solution-block-controls",
     "parsons-unused-block-controls",
     "parsons-modifier-option",
@@ -853,9 +860,12 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-shortcuts-toggle",
     "parsons-shortcut-move",
     "parsons-shortcut-reorder",
+    "parsons-block-instructions-indent",
+    "parsons-block-position-indent",
     "parsons-moved-to-solution",
     "parsons-moved-within-solution",
     "parsons-moved-to-unused",
+    "parsons-indented-to",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",

@@ -148,6 +148,11 @@ parsons-move-to-unused = Remove from solution
 parsons-move-up = Move up
 parsons-move-down = Move down
 
+# Accessible names of the buttons that change a solution block's indentation,
+# shown when the problem grades indentation.
+parsons-indent = Indent
+parsons-outdent = Outdent
+
 # Accessible names of the group of buttons on one block. $position counts
 # the block's place in its area from 1.
 parsons-solution-block-controls = Controls for solution step { $position }
@@ -171,6 +176,16 @@ parsons-shortcuts-toggle = Keyboard shortcuts
 parsons-shortcut-move = Enter or Space: move a block between the solution and the unused blocks
 parsons-shortcut-reorder = { $modifier }+Up or { $modifier }+Down: move a block within the solution
 
+# The same, for a problem that grades indentation: Alt with the left or
+# right arrow changes the level of a block in the solution.
+parsons-block-instructions-indent = Press Enter or Space to move this block between the solution and the unused blocks. Hold Alt and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.
+
+# Read as part of the description of a solution block when the problem grades
+# indentation, since a screen reader does not speak indentation. $position is
+# the block's place in the solution, counting from 1, $count the number of
+# blocks there, and $level its indentation level, counting from 0.
+parsons-block-position-indent = Step { $position } of { $count }, indent level { $level }.
+
 # Announced to a screen reader after a move into or within the solution.
 # $position is the block's new place in the solution, counting from 1, and
 # $count the number of blocks in the solution after the move.
@@ -179,6 +194,10 @@ parsons-moved-within-solution = Moved to position { $position } of { $count }.
 
 # Announced after a block is removed from the solution; takes no arguments.
 parsons-moved-to-unused = Moved to the unused blocks.
+
+# Announced after a solution block's indentation changes. $level is its new
+# level, counting from 0.
+parsons-indented-to = Indented to level { $level }.
 
 # Caption above the table a `<summaryStatistics>` renders. It used to name the
 # data column being summarized; the statistics now come from values written in

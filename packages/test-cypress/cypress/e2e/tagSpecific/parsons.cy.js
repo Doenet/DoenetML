@@ -576,6 +576,330 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
             });
         });
     });
+
+    /**
+     * A problem that grades indentation, written in order, with a
+     * distractor: `maxIndent` defaults to 3.
+     */
+    const indentDoenetML = `
+<parsons name="p" indentation shuffleOrder="false">
+    <label>Return 1 for a true x</label>
+    <block>def f(x):</block>
+    <block indent="1">if x:</block>
+    <block indent="2">return 1</block>
+    <block indent="1">return 0</block>
+    <block isDistractor>return x</block>
+</parsons>
+
+<p>Credit achieved: <number extend="$_document1.creditAchieved" name="ca" /></p>
+`;
+
+    const indentLevels = { 1: 0, 2: 1, 3: 2, 4: 1 };
+
+    /** Assert the level the block written `blockIndex`-th is shown at. */
+    function assertLevel(blockIndex, level) {
+        blockItem(solutionSelector, blockIndex).should(
+            "have.attr",
+            "data-level",
+            `${level}`,
+        );
+    }
+
+    /**
+     * Record, on the window, whether the last Alt with the left or right
+     * arrow had its default prevented by the time it reached the window.
+     */
+    function watchAltArrows() {
+        cy.window().then((win) => {
+            win.__altArrowPrevented = [];
+            win.addEventListener("keydown", (e) => {
+                if (
+                    e.altKey &&
+                    (e.key === "ArrowLeft" || e.key === "ArrowRight")
+                ) {
+                    win.__altArrowPrevented.push(e.defaultPrevented);
+                }
+            });
+        });
+    }
+
+    function assertAltArrowsPrevented(count) {
+        cy.window().should((win) => {
+            expect(win.__altArrowPrevented).eqls(Array(count).fill(true));
+        });
+    }
+
+    it("indentation: a keyboard-only solve", () => {
+        postDoenetML(indentDoenetML, 1);
+        waitForParsonsLoaded();
+        cy.get(`${solutionSelector} [data-test="parsons-indent"]`).should(
+            "not.exist",
+        );
+
+        // Enter moves each block into the solution, where it arrives at
+        // level 0, whatever level it belongs at.
+        for (const blockIndex of [1, 2, 3, 4]) {
+            blockItem(unusedSelector, blockIndex).focus().type("{enter}");
+            assertFocusedBlock(blockIndex);
+            assertLevel(blockIndex, 0);
+        }
+        assertSolutionOrder([1, 2, 3, 4]);
+        cy.get(creditSelector).should("have.text", "0");
+
+        // Alt with the right arrow indents the focused block, one level a
+        // press, and focus stays on it.
+        for (const blockIndex of [2, 3, 4]) {
+            for (let i = 0; i < indentLevels[blockIndex]; i++) {
+                blockItem(solutionSelector, blockIndex)
+                    .focus()
+                    .type("{alt}{rightArrow}");
+                assertLevel(blockIndex, i + 1);
+                cy.get(liveSelector).should(
+                    "have.text",
+                    `Indented to level ${i + 1}.`,
+                );
+                assertFocusedBlock(blockIndex);
+            }
+        }
+
+        // A level is part of the block's description.
+        blockItem(solutionSelector, 3).then(($li) => {
+            const ids = $li[0].getAttribute("aria-describedby").split(" ");
+            const description = ids
+                .map((idRef) => $li[0].ownerDocument.getElementById(idRef))
+                .map((el) => el.textContent)
+                .join(" ");
+            expect(description).contains("Step 3 of 4, indent level 2.");
+            expect(description).contains("left or right arrow");
+        });
+
+        // Alt with the left arrow outdents, and stops at level 0.
+        blockItem(solutionSelector, 1).focus().type("{alt}{leftArrow}");
+        assertLevel(1, 0);
+        blockItem(solutionSelector, 4).focus().type("{alt}{rightArrow}");
+        assertLevel(4, 2);
+        blockItem(solutionSelector, 4).focus().type("{alt}{leftArrow}");
+        assertLevel(4, 1);
+
+        // Cypress does not turn a typed Enter on a button into a click, so
+        // the check-work button, an ordinary button, is clicked.
+        submitAndAssert({ credit: 1, buttonText: "Correct" });
+    });
+
+    it("indentation: Alt with the left or right arrow never leaves the page", () => {
+        postDoenetML(indentDoenetML, 1);
+        waitForParsonsLoaded();
+        watchAltArrows();
+        cy.url().then((url) => {
+            blockButton(unusedSelector, 1, "parsons-move-to-solution").click();
+            assertSolutionOrder([1]);
+
+            // on a pile block, on a button, on a solution block at level 0,
+            // and on one at the deepest level
+            blockItem(unusedSelector, 2).focus().type("{alt}{leftArrow}");
+            blockButton(unusedSelector, 2, "parsons-move-to-solution")
+                .focus()
+                .type("{alt}{leftArrow}");
+            blockButton(solutionSelector, 1, "parsons-indent")
+                .focus()
+                .type("{alt}{rightArrow}");
+            blockItem(solutionSelector, 1).focus().type("{alt}{leftArrow}");
+            assertLevel(1, 0);
+            for (const level of [1, 2, 3, 3]) {
+                blockItem(solutionSelector, 1)
+                    .focus()
+                    .type("{alt}{rightArrow}");
+                assertLevel(1, level);
+            }
+            assertAltArrowsPrevented(8);
+            cy.url().should("eq", url);
+        });
+    });
+
+    it("indentation: Alt arrows are kept from the browser when disabled", () => {
+        postDoenetML(
+            indentDoenetML.replace(
+                "indentation shuffleOrder",
+                "indentation disabled shuffleOrder",
+            ),
+            1,
+        );
+        waitForParsonsLoaded();
+        watchAltArrows();
+        cy.url().then((url) => {
+            blockItem(unusedSelector, 1).focus().type("{alt}{leftArrow}");
+            blockItem(unusedSelector, 1).focus().type("{alt}{rightArrow}");
+            assertAltArrowsPrevented(2);
+            cy.url().should("eq", url);
+        });
+    });
+
+    it("indentation: the Indent and Outdent buttons", () => {
+        postDoenetML(indentDoenetML, 1);
+        waitForParsonsLoaded();
+        blockButton(unusedSelector, 2, "parsons-move-to-solution").click();
+        assertLevel(2, 0);
+
+        blockButton(solutionSelector, 2, "parsons-outdent").should(
+            "be.disabled",
+        );
+        for (const level of [1, 2, 3]) {
+            blockButton(solutionSelector, 2, "parsons-indent").click();
+            assertLevel(2, level);
+            cy.get(liveSelector).should(
+                "have.text",
+                `Indented to level ${level}.`,
+            );
+        }
+        // At the deepest level the button is disabled, and focus, which it
+        // held, goes to its block.
+        blockButton(solutionSelector, 2, "parsons-indent").should(
+            "be.disabled",
+        );
+        assertFocusedBlock(2);
+        blockButton(solutionSelector, 2, "parsons-outdent").click();
+        assertLevel(2, 2);
+
+        // Each button is at least 24 by 24 px.
+        for (const testId of ["parsons-indent", "parsons-outdent"]) {
+            blockButton(solutionSelector, 2, testId).should(($b) => {
+                const r = $b[0].getBoundingClientRect();
+                expect(r.width).gte(24);
+                expect(r.height).gte(24);
+            });
+        }
+
+        // Back in the pile, the block loses its level.
+        blockButton(solutionSelector, 2, "parsons-move-to-unused").click();
+        blockButton(unusedSelector, 2, "parsons-move-to-solution").click();
+        assertLevel(2, 0);
+    });
+
+    it("indentation: levels are kept while reloading with local state", () => {
+        enableLocalState();
+        postDoenetML(indentDoenetML, 1);
+        waitForParsonsLoaded();
+
+        for (const blockIndex of [1, 2, 3]) {
+            blockButton(
+                unusedSelector,
+                blockIndex,
+                "parsons-move-to-solution",
+            ).click();
+        }
+        blockButton(solutionSelector, 2, "parsons-indent").click();
+        assertLevel(2, 1);
+        blockButton(solutionSelector, 3, "parsons-indent").click();
+        assertLevel(3, 1);
+        blockButton(solutionSelector, 3, "parsons-indent").click();
+        assertLevel(3, 2);
+
+        cy.wait(2000); // wait for debounce before reloading
+        cy.reload();
+        postDoenetML(indentDoenetML);
+        waitForParsonsLoaded();
+
+        assertSolutionOrder([1, 2, 3]);
+        assertLevel(1, 0);
+        assertLevel(2, 1);
+        assertLevel(3, 2);
+
+        blockButton(unusedSelector, 4, "parsons-move-to-solution").click();
+        blockButton(solutionSelector, 4, "parsons-indent").click();
+        submitAndAssert({ credit: 1, buttonText: "Correct" });
+    });
+
+    it("indentation: reflows at 320 px, with the level on a badge", () => {
+        cy.viewport(320, 640);
+        postDoenetML(indentDoenetML, 1);
+        waitForParsonsLoaded();
+        for (const blockIndex of [1, 2, 3]) {
+            blockButton(
+                unusedSelector,
+                blockIndex,
+                "parsons-move-to-solution",
+            ).click();
+        }
+        for (const level of [1, 2, 3]) {
+            blockButton(solutionSelector, 3, "parsons-indent").click();
+            assertLevel(3, level);
+        }
+
+        blockItem(solutionSelector, 3)
+            .find('[data-test="parsons-level-badge"]')
+            .should("be.visible")
+            .and("have.text", "L3");
+        blockItem(solutionSelector, 1)
+            .find('[data-test="parsons-level-badge"]')
+            .should("not.exist");
+
+        // Nothing scrolls sideways, and the deepest block keeps its buttons
+        // inside the solution area.
+        cy.document().should((doc) => {
+            expect(doc.documentElement.scrollWidth).lte(
+                doc.documentElement.clientWidth,
+            );
+        });
+        cy.get(solutionSelector).then(($area) => {
+            const area = $area[0].getBoundingClientRect();
+            blockButton(solutionSelector, 3, "parsons-move-to-unused").should(
+                ($b) => {
+                    const r = $b[0].getBoundingClientRect();
+                    expect(r.right).lte(area.right);
+                    expect(r.width).gte(24);
+                },
+            );
+        });
+    });
+
+    it("indentation: a drag sets the level by its horizontal position", () => {
+        postDoenetML(indentDoenetML, 1);
+        waitForParsonsLoaded();
+        blockButton(unusedSelector, 1, "parsons-move-to-solution").click();
+        blockButton(unusedSelector, 2, "parsons-move-to-solution").click();
+        assertSolutionOrder([1, 2]);
+
+        // Drag block 2 a little down and two steps to the right.
+        blockItem(solutionSelector, 2).then(($li) => {
+            const from = $li[0].getBoundingClientRect();
+            const step = $li[0].ownerDocument
+                .querySelector(".parsons-level-step")
+                .getBoundingClientRect().width;
+            const startX = from.left + from.width / 2;
+            const startY = from.top + from.height / 2;
+            const pointer = {
+                pointerId: 1,
+                pointerType: "mouse",
+                isPrimary: true,
+                button: 0,
+            };
+            cy.wrap($li)
+                .trigger("pointerdown", {
+                    ...pointer,
+                    clientX: startX,
+                    clientY: startY,
+                })
+                .trigger("pointermove", {
+                    ...pointer,
+                    clientX: startX + 6,
+                    clientY: startY + 2,
+                })
+                .trigger("pointermove", {
+                    ...pointer,
+                    clientX: startX + 2 * step,
+                    clientY: startY + 2,
+                })
+                .trigger("pointerup", {
+                    ...pointer,
+                    clientX: startX + 2 * step,
+                    clientY: startY + 2,
+                });
+        });
+        assertSolutionOrder([1, 2]);
+        assertLevel(2, 2);
+        cy.get(liveSelector).should("have.text", "Indented to level 2.");
+    });
+
     /**
      * Visit the test page with the browser reporting `platform`, as
      * `navigator.userAgentData.platform` (or not at all, when `null`),

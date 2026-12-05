@@ -1204,6 +1204,58 @@ describe("Basic accessibility tests", { tags: ["@group5"] }, function () {
         });
     });
 
+    it("parsons with indentation", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <parsons name="p" indentation shuffleOrder="false">
+        <label>Return 1 for a true x</label>
+        <block>def f(x):</block>
+        <block indent="1">if x:</block>
+        <block indent="2">return 1</block>
+        <block isDistractor>return x</block>
+    </parsons>
+
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#p").should("be.visible");
+        // Blocks in the solution, one indented, so the level controls, the
+        // guides and the descriptions are on the page.
+        for (let i = 0; i < 2; i++) {
+            cy.get(
+                '#p [data-test="parsons-unused"] [data-test="parsons-move-to-solution"]',
+            )
+                .first()
+                .click();
+        }
+        cy.get('#p [data-test="parsons-solution"] li[data-slot]').should(
+            "have.length",
+            2,
+        );
+        cy.get('#p [data-test="parsons-solution"] [data-test="parsons-indent"]')
+            .last()
+            .click();
+        cy.get('#p [data-test="parsons-solution"] li[data-level="1"]').should(
+            "exist",
+        );
+
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+
+        // At 320 px, with the level badge showing
+        cy.viewport(320, 640);
+        cy.get('#p [data-test="parsons-level-badge"]').should("be.visible");
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
     it("feedback, solution, hint", () => {
         cy.window().then(async (win) => {
             win.postMessage(
