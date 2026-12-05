@@ -162,6 +162,16 @@ export default class Matching extends BlockScoredComponent {
                 "Whether the premises and the responses are each displayed in an order randomized per variant. When false they appear in the order written.",
         };
 
+        attributes.showItemFeedback = {
+            createPrimitiveOfType: "boolean",
+            createStateVariable: "showItemFeedback",
+            defaultValue: false,
+            public: true,
+            highlighted: true,
+            description:
+                "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
+        };
+
         attributes.allowMultipleMatches = {
             createPrimitiveOfType: "boolean",
             createStateVariable: "allowMultipleMatches",
@@ -1256,6 +1266,119 @@ export default class Matching extends BlockScoredComponent {
                     matchPartial: dependencyValues.matchPartial,
                 });
                 return { setValue: { creditAchievedIfSubmit } };
+            },
+        };
+
+        // The premises to mark "Check this item" after Check Work, by
+        // authored index, from the submitted responses only: each matched
+        // premise whose score is below 1, i.e. whose submitted response
+        // indices are not exactly its correct ones. Indices, not texts, so
+        // two responses with the same text, or with no text, are told
+        // apart. An unmatched premise is never marked: that would tell
+        // which premises are distractors. `<cardSort>` overrides this.
+        stateVariableDefinitions.submittedItemsToCheck = {
+            returnDependencies: () => ({
+                submittedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "submittedResponses",
+                },
+                correctMatches: {
+                    dependencyType: "stateVariable",
+                    variableName: "correctMatches",
+                },
+                activePremiseIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "activePremiseIndices",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { submittedResponses, correctMatches } = dependencyValues;
+                const sorted = (list) => [...list].sort((a, b) => a - b);
+                const submittedItemsToCheck = [];
+                if (submittedResponses.length === correctMatches.length) {
+                    for (const p of dependencyValues.activePremiseIndices) {
+                        const submitted = submittedResponses[p - 1];
+                        if (
+                            !Array.isArray(submitted) ||
+                            submitted.length === 0
+                        ) {
+                            continue;
+                        }
+                        const given = sorted(submitted);
+                        const correct = sorted(correctMatches[p - 1] ?? []);
+                        if (
+                            given.length !== correct.length ||
+                            given.some((r, ind) => r !== correct[ind])
+                        ) {
+                            submittedItemsToCheck.push(p);
+                        }
+                    }
+                }
+                return { setValue: { submittedItemsToCheck } };
+            },
+        };
+
+        // The renderer's item feedback: the display slots of the premises
+        // to mark, and how many. Empty unless `showItemFeedback`,
+        // `showCorrectness`, not `handGraded`, a submission exists and
+        // nothing has changed since (`justSubmitted`), so any move clears
+        // every mark.
+        stateVariableDefinitions.itemFeedback = {
+            forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "numItemFeedback", forRenderer: true },
+            ],
+            returnDependencies: () => ({
+                showItemFeedback: {
+                    dependencyType: "stateVariable",
+                    variableName: "showItemFeedback",
+                },
+                showCorrectness: {
+                    dependencyType: "stateVariable",
+                    variableName: "showCorrectness",
+                },
+                handGraded: {
+                    dependencyType: "stateVariable",
+                    variableName: "handGraded",
+                },
+                numSubmissions: {
+                    dependencyType: "stateVariable",
+                    variableName: "numSubmissions",
+                },
+                justSubmitted: {
+                    dependencyType: "stateVariable",
+                    variableName: "justSubmitted",
+                },
+                premiseOrder: {
+                    dependencyType: "stateVariable",
+                    variableName: "premiseOrder",
+                },
+                submittedItemsToCheck: {
+                    dependencyType: "stateVariable",
+                    variableName: "submittedItemsToCheck",
+                },
+            }),
+            definition({ dependencyValues }) {
+                let itemFeedback = [];
+                if (
+                    dependencyValues.showItemFeedback &&
+                    dependencyValues.showCorrectness &&
+                    !dependencyValues.handGraded &&
+                    dependencyValues.numSubmissions > 0 &&
+                    dependencyValues.justSubmitted
+                ) {
+                    const { premiseOrder } = dependencyValues;
+                    itemFeedback = dependencyValues.submittedItemsToCheck
+                        .map((p) => premiseOrder.indexOf(p) + 1)
+                        .filter((slot) => slot > 0)
+                        .sort((a, b) => a - b);
+                }
+                return {
+                    setValue: {
+                        itemFeedback,
+                        numItemFeedback: itemFeedback.length,
+                    },
+                };
             },
         };
 

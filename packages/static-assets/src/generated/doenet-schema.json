@@ -140563,6 +140563,17 @@
                     "type": "boolean"
                 },
                 {
+                    "name": "showItemFeedback",
+                    "description": "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
+                    "highlighted": true,
+                    "defaultValue": false,
+                    "values": [
+                        "true",
+                        "false"
+                    ],
+                    "type": "boolean"
+                },
+                {
                     "name": "allowMultipleMatches",
                     "description": "Whether a premise may be matched to more than one response.",
                     "highlighted": true,
@@ -140671,6 +140682,14 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the premises and the responses are each displayed in an order randomized per variant. When false they appear in the order written.",
+                    "fromAttribute": true,
+                    "highlighted": true
+                },
+                {
+                    "name": "showItemFeedback",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
                     "fromAttribute": true,
                     "highlighted": true
                 },
@@ -142042,6 +142061,17 @@
                     "type": "boolean"
                 },
                 {
+                    "name": "showItemFeedback",
+                    "description": "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
+                    "highlighted": true,
+                    "defaultValue": false,
+                    "values": [
+                        "true",
+                        "false"
+                    ],
+                    "type": "boolean"
+                },
+                {
                     "name": "showNumPiles",
                     "description": "Whether to tell the reader how many piles the correct sorting has.",
                     "highlighted": true,
@@ -142150,6 +142180,14 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the cards are displayed in an order randomized per variant. When false they appear in the order written, which shows which cards belong together.",
+                    "fromAttribute": true,
+                    "highlighted": true
+                },
+                {
+                    "name": "showItemFeedback",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
                     "fromAttribute": true,
                     "highlighted": true
                 },

@@ -52,6 +52,27 @@ function smallestFreePile(pileOfCard, ignore = []) {
 }
 
 /**
+ * Piles as lists of positions (counting from 0) among the active cards, in
+ * the order written, from each active card's pile (`undefined` for none):
+ * the piles in ascending pile number.
+ */
+function groupIntoPiles(pileOfActiveCard) {
+    const byPile = new Map();
+    pileOfActiveCard.forEach((pile, ind) => {
+        if (pile === undefined) {
+            return;
+        }
+        if (!byPile.has(pile)) {
+            byPile.set(pile, []);
+        }
+        byPile.get(pile).push(ind);
+    });
+    return [...byPile.keys()]
+        .sort((a, b) => a - b)
+        .map((pile) => byPile.get(pile));
+}
+
+/**
  * An open card sort: the reader sorts a shuffled pool of `<card>`s into
  * unlabeled piles of their own making, so that the cards in each pile belong
  * together. The author writes the correct sorting with `<pile>`s; a card
@@ -642,38 +663,69 @@ export default class CardSort extends Matching {
                 const { matchedResponses, correctMatches } = dependencyValues;
                 const active = dependencyValues.activePremiseIndices;
 
-                // Piles as lists of positions among the active cards, in
-                // the order written; the reader's in pile-number order, the
-                // key's in key-pile order.
-                function pilesOf(pileOfActiveCard) {
-                    const byPile = new Map();
-                    pileOfActiveCard.forEach((pile, ind) => {
-                        if (pile === undefined) {
-                            return;
-                        }
-                        if (!byPile.has(pile)) {
-                            byPile.set(pile, []);
-                        }
-                        byPile.get(pile).push(ind);
-                    });
-                    return [...byPile.keys()]
-                        .sort((a, b) => a - b)
-                        .map((pile) => byPile.get(pile));
-                }
-
                 // The warnings it may return ("noCards", "tooManyKeyPiles")
                 // are raised at load by `numPremises` and `correctMatches`.
                 const { credit } = calculateCardSortCredit({
-                    studentPiles: pilesOf(
+                    studentPiles: groupIntoPiles(
                         active.map((p) => matchedResponses[p - 1]?.[0]),
                     ),
-                    keyPiles: pilesOf(
+                    keyPiles: groupIntoPiles(
                         active.map((p) => correctMatches[p - 1]?.[0]),
                     ),
                     numCards: active.length,
                     matchPartial: dependencyValues.matchPartial,
                 });
                 return { setValue: { creditAchievedIfSubmit: credit } };
+            },
+        };
+
+        // The cards to mark "Check this card" after Check Work, by authored
+        // index, from the submitted piles only: the cards that were in a
+        // pile and would have to move (`itemsToMove`, with its tie rule, so
+        // the same piles always get the same marks). A card left in the
+        // pool is never marked, nor a hidden one. Shown through `<matching>`'s
+        // `itemFeedback`, which gates it.
+        stateVariableDefinitions.submittedItemsToCheck = {
+            returnDependencies: () => ({
+                submittedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "submittedResponses",
+                },
+                correctMatches: {
+                    dependencyType: "stateVariable",
+                    variableName: "correctMatches",
+                },
+                activePremiseIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "activePremiseIndices",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { submittedResponses, correctMatches } = dependencyValues;
+                const active = dependencyValues.activePremiseIndices;
+                if (submittedResponses.length !== correctMatches.length) {
+                    return { setValue: { submittedItemsToCheck: [] } };
+                }
+                const submittedPile = (p) => {
+                    const pile = submittedResponses[p - 1];
+                    return Number.isInteger(pile) && pile > 0 ? pile : 0;
+                };
+                const { itemsToMove } = calculateCardSortCredit({
+                    studentPiles: groupIntoPiles(
+                        active.map((p) => submittedPile(p) || undefined),
+                    ),
+                    keyPiles: groupIntoPiles(
+                        active.map((p) => correctMatches[p - 1]?.[0]),
+                    ),
+                    numCards: active.length,
+                });
+                return {
+                    setValue: {
+                        submittedItemsToCheck: itemsToMove
+                            .map((ind) => active[ind])
+                            .filter((p) => submittedPile(p) > 0),
+                    },
+                };
             },
         };
 

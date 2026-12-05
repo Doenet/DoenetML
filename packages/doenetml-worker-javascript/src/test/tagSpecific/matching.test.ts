@@ -1066,3 +1066,157 @@ describe("Matching tag tests @group1", async () => {
         expect(sawShuffle).eq(true);
     });
 });
+
+describe("Matching item feedback @group1", async () => {
+    // By display slot, as the renderer names items; the premise and
+    // response are given in the order written and translated here.
+    async function match(
+        core: any,
+        mIdx: number,
+        premise: number,
+        response: number,
+        matched = true,
+    ) {
+        const { premiseOrder, responseOrder } = await stateValuesOf(core, mIdx);
+        await core.requestAction({
+            componentIdx: mIdx,
+            actionName: "setMatch",
+            args: {
+                premiseSlot: premiseOrder.indexOf(premise) + 1,
+                responseSlot: responseOrder.indexOf(response) + 1,
+                matched,
+            },
+        });
+    }
+
+    async function feedback(core: any, componentIdx: number) {
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        const rendered = rendererState[componentIdx].stateValues;
+        const sv = await stateValuesOf(core, componentIdx);
+        expect(rendered.itemFeedback).eqls(sv.itemFeedback);
+        expect(rendered.numItemFeedback).eq(sv.itemFeedback.length);
+        return sv.itemFeedback;
+    }
+
+    it("marks matched premises that are not right; never an unmatched one", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: dates(`showItemFeedback shuffleOrder="false"`),
+        });
+        const mIdx = await resolvePathToNodeIdx("m");
+        let sv = await stateValuesOf(core, mIdx);
+        expect(sv.showItemFeedback).eq(true);
+        expect(await feedback(core, mIdx)).eqls([]);
+
+        // Louisiana Purchase wrong, Gettysburg right, the distractor matched
+        await match(core, mIdx, 1, 2);
+        await match(core, mIdx, 2, 2);
+        await match(core, mIdx, 3, 3);
+        expect(await feedback(core, mIdx)).eqls([]);
+        await submitAnswer({ componentIdx: mIdx, core });
+        expect(await feedback(core, mIdx)).eqls([1, 3]);
+
+        // any change clears the marks
+        await match(core, mIdx, 3, 3, false);
+        expect(await feedback(core, mIdx)).eqls([]);
+
+        // unmatched premises are not marked, even the one that is wrong
+        await match(core, mIdx, 1, 2, false);
+        await submitAnswer({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchieved).closeTo(2 / 3, 1e-12);
+        expect(await feedback(core, mIdx)).eqls([]);
+    });
+
+    it("many-to-many: a premise with only some of its matches is marked", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+            <matching name="m" allowMultipleMatches shuffleOrder="false" showItemFeedback>
+                <label>Cards</label>
+                <premise matches="$jack $heart">Jack of Hearts</premise>
+                <premise matches="$queen">Queen</premise>
+                <response name="jack">Jack</response>
+                <response name="queen">Queen</response>
+                <response name="heart">Heart</response>
+            </matching>`,
+        });
+        const mIdx = await resolvePathToNodeIdx("m");
+        await match(core, mIdx, 1, 3);
+        await match(core, mIdx, 2, 2);
+        await submitAnswer({ componentIdx: mIdx, core });
+        expect(await feedback(core, mIdx)).eqls([1]);
+        await match(core, mIdx, 1, 1);
+        await submitAnswer({ componentIdx: mIdx, core });
+        expect(await feedback(core, mIdx)).eqls([]);
+    });
+
+    it("marks by response index: responses with the same text, or with no text, are told apart", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+            <matching name="m" shuffleOrder="false" showItemFeedback>
+                <label>Match</label>
+                <premise matches="$five">two plus three</premise>
+                <premise matches="$mfive">four plus one</premise>
+                <premise matches="$cat">meows</premise>
+                <premise matches="$dog">barks</premise>
+                <response name="five">5</response>
+                <response name="mfive"><m>5</m></response>
+                <response name="cat"><image source="cat.png" description="a cat" /></response>
+                <response name="dog"><image source="dog.png" description="a dog" /></response>
+            </matching>`,
+        });
+        const mIdx = await resolvePathToNodeIdx("m");
+        let sv = await stateValuesOf(core, mIdx);
+        expect(sv.responseTexts).eqls(["5", "5", "", ""]);
+
+        // the two "5"s swapped and the two pictures swapped: all wrong
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 2, core });
+        await setMatch({ componentIdx: mIdx, premise: 2, response: 1, core });
+        await setMatch({ componentIdx: mIdx, premise: 3, response: 4, core });
+        await setMatch({ componentIdx: mIdx, premise: 4, response: 3, core });
+        await submitAnswer({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchieved).eq(0);
+        expect(await feedback(core, mIdx)).eqls([1, 2, 3, 4]);
+
+        // all right: no marks
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 1, core });
+        await setMatch({ componentIdx: mIdx, premise: 2, response: 2, core });
+        await setMatch({ componentIdx: mIdx, premise: 3, response: 3, core });
+        await setMatch({ componentIdx: mIdx, premise: 4, response: 4, core });
+        await submitAnswer({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchieved).eq(1);
+        expect(await feedback(core, mIdx)).eqls([]);
+    });
+
+    it("marks are display slots; none without showItemFeedback, showCorrectness, or with handGraded", async () => {
+        for (const requestedVariantIndex of [2, 3]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: dates(`showItemFeedback`),
+                requestedVariantIndex,
+            });
+            const mIdx = await resolvePathToNodeIdx("m");
+            await match(core, mIdx, 1, 2);
+            await submitAnswer({ componentIdx: mIdx, core });
+            const { premiseOrder } = await stateValuesOf(core, mIdx);
+            expect(await feedback(core, mIdx)).eqls([
+                premiseOrder.indexOf(1) + 1,
+            ]);
+        }
+
+        for (const attributes of [
+            ``,
+            `showItemFeedback showCorrectness="false"`,
+            `showItemFeedback handGraded`,
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: dates(attributes),
+            });
+            const mIdx = await resolvePathToNodeIdx("m");
+            await match(core, mIdx, 1, 2);
+            await submitAnswer({ componentIdx: mIdx, core });
+            expect(await feedback(core, mIdx), attributes).eqls([]);
+        }
+    });
+});

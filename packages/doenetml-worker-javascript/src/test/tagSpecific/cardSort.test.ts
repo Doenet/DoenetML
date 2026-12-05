@@ -905,3 +905,140 @@ describe("CardSort tag tests @group1", async () => {
         }
     });
 });
+
+describe("CardSort item feedback @group1", async () => {
+    /**
+     * a2 alone, the b cards together with c, a1 left in the pool. Cards
+     * that would have to move: a1 (pool), a2 (alone, though its key pile
+     * has two) and c (it belongs alone). Only the placed ones are marked.
+     */
+    async function partialSort(core: any, componentIdx: number) {
+        for (const [card, pile] of [
+            [2, "new"],
+            [3, "new"],
+            [4, 2],
+            [5, 2],
+            [6, 2],
+        ] as [number, number | string][]) {
+            await setPile({ core, componentIdx, card, pile });
+        }
+    }
+
+    async function feedback(core: any, componentIdx: number) {
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        const rendered = rendererState[componentIdx].stateValues;
+        const sv = await stateValuesOf(core, componentIdx);
+        expect(rendered.itemFeedback).eqls(sv.itemFeedback);
+        expect(rendered.numItemFeedback).eq(sv.itemFeedback.length);
+        // nothing authored-order reaches the renderer
+        expect(rendered.submittedItemsToCheck).eq(undefined);
+        return sv.itemFeedback;
+    }
+
+    it("marks the placed cards that would have to move, by display slot; any move clears them", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: equal(`showItemFeedback shuffleOrder="false"`),
+        });
+        const componentIdx = await resolvePathToNodeIdx("s");
+        expect(await feedback(core, componentIdx)).eqls([]);
+
+        await partialSort(core, componentIdx);
+        // nothing before a submission
+        expect(await feedback(core, componentIdx)).eqls([]);
+
+        await submitAnswer({ componentIdx, core });
+        // a2 and c; not a1, which is in the pool
+        expect(await feedback(core, componentIdx)).eqls([2, 6]);
+        expect((await stateValuesOf(core, componentIdx)).creditAchieved).eq(0);
+
+        // a submission again gives the same marks
+        await submitAnswer({ componentIdx, core });
+        expect(await feedback(core, componentIdx)).eqls([2, 6]);
+
+        // any move clears every mark, even of a card that was not marked
+        await setPile({ core, componentIdx, card: 1, pile: 1 });
+        expect(await feedback(core, componentIdx)).eqls([]);
+
+        // correct now except c; the next check marks only c
+        await submitAnswer({ componentIdx, core });
+        expect(await feedback(core, componentIdx)).eqls([6]);
+        await setPile({ core, componentIdx, card: 6, pile: "new" });
+        await submitAnswer({ componentIdx, core });
+        expect(await feedback(core, componentIdx)).eqls([]);
+        expect((await stateValuesOf(core, componentIdx)).creditAchieved).eq(1);
+    });
+
+    it("marks are in display slots under a shuffle", async () => {
+        for (const requestedVariantIndex of [2, 3]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: equal(`showItemFeedback`),
+                requestedVariantIndex,
+            });
+            const componentIdx = await resolvePathToNodeIdx("s");
+            await partialSort(core, componentIdx);
+            await submitAnswer({ componentIdx, core });
+            const { premiseOrder } = await stateValuesOf(core, componentIdx);
+            expect(await feedback(core, componentIdx)).eqls(
+                [2, 6]
+                    .map((card) => premiseOrder.indexOf(card) + 1)
+                    .sort((a, b) => a - b),
+            );
+        }
+    });
+
+    it("no marks unless showItemFeedback, showCorrectness and not handGraded", async () => {
+        for (const attributes of [
+            ``,
+            `showItemFeedback="false"`,
+            `showItemFeedback showCorrectness="false"`,
+            `showItemFeedback handGraded`,
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: equal(`${attributes} shuffleOrder="false"`),
+            });
+            const componentIdx = await resolvePathToNodeIdx("s");
+            await partialSort(core, componentIdx);
+            await submitAnswer({ componentIdx, core });
+            const sv = await stateValuesOf(core, componentIdx);
+            expect(sv.numSubmissions, attributes).eq(1);
+            expect(await feedback(core, componentIdx), attributes).eqls([]);
+        }
+    });
+
+    it("comes from the submitted piles, and a card hidden at submission is not marked", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <booleanInput name="h" />
+    ${equal(`showItemFeedback shuffleOrder="false"`).replace(
+        "<card>c</card>",
+        `<card hide="$h">c</card>`,
+    )}`,
+        });
+        const componentIdx = await resolvePathToNodeIdx("s");
+        await partialSort(core, componentIdx);
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("h"),
+            core,
+        });
+        await submitAnswer({ componentIdx, core });
+        let sv = await stateValuesOf(core, componentIdx);
+        // c took no part: its submitted pile is 0, and only a2 is marked
+        expect(sv.submittedResponses).eqls([0, 1, 2, 2, 2, 0]);
+        expect(await feedback(core, componentIdx)).eqls([2]);
+        expect(sv.submittedItemsToCheck).eqls([2]);
+
+        // shown again, c is back in pile 2, which clears the marks; the
+        // cards to check still come from what was submitted
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("h"),
+            core,
+        });
+        sv = await stateValuesOf(core, componentIdx);
+        expect(sv.currentResponses).eqls([0, 1, 2, 2, 2, 2]);
+        expect(sv.submittedItemsToCheck).eqls([2]);
+        expect(await feedback(core, componentIdx)).eqls([]);
+    });
+});

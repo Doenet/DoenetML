@@ -182667,6 +182667,13 @@
                         "false"
                     ]
                 },
+                "showItemFeedback": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
                 "allowMultipleMatches": {
                     "optional": true,
                     "type": [
@@ -182823,6 +182830,13 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the premises and the responses are each displayed in an order randomized per variant. When false they appear in the order written.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "showItemFeedback",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
                     "fromAttribute": true
                 },
                 {
@@ -185081,6 +185095,13 @@
                         "false"
                     ]
                 },
+                "showItemFeedback": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
                 "showNumPiles": {
                     "optional": true,
                     "type": [
@@ -185234,6 +185255,13 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the cards are displayed in an order randomized per variant. When false they appear in the order written, which shows which cards belong together.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "showItemFeedback",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
                     "fromAttribute": true
                 },
                 {
