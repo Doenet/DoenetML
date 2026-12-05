@@ -1,6 +1,8 @@
 .doenet-viewer {
     .parsons-root {
         margin-bottom: 4px;
+        /* Lets the @container rule below see this element's width. */
+        container-type: inline-size;
     }
 
     .parsons-label,

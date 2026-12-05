@@ -552,4 +552,28 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         assertSolutionOrder([1, 2, 3]);
         cy.get(buttonSelector).should("contain.text", "Correct");
     });
+
+    it("areas sit side by side when wide and stack when narrow", () => {
+        postDoenetML(createParsonsDoenetML(), 1);
+        waitForParsonsLoaded();
+
+        cy.viewport(900, 800);
+        cy.get(solutionSelector).then(($solution) => {
+            cy.get(unusedSelector).then(($unused) => {
+                const a = $solution[0].getBoundingClientRect();
+                const b = $unused[0].getBoundingClientRect();
+                expect(a.top).eq(b.top);
+                expect(a.left).not.eq(b.left);
+            });
+        });
+
+        cy.viewport(375, 800);
+        cy.get(solutionSelector).then(($solution) => {
+            cy.get(unusedSelector).then(($unused) => {
+                const a = $solution[0].getBoundingClientRect();
+                const b = $unused[0].getBoundingClientRect();
+                expect(b.top).greaterThan(a.bottom - 1);
+            });
+        });
+    });
 });
