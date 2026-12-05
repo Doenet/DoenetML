@@ -72,6 +72,10 @@ export default class Parsons extends BlockScoredComponent {
 
     static componentType = "parsons";
 
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+
+    static isContent = true;
+
     static componentDocs = {
         summary:
             "A Parsons problem: the reader arranges the correct blocks in order into a solution area and leaves the distractors unused",
