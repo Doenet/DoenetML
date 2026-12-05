@@ -2991,6 +2991,9 @@ export default class Circle extends Curve {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             } else if (centerUnchanged && !throughPointUnchanged) {
                 let theta = throughAngles[0];
@@ -3016,6 +3019,9 @@ export default class Circle extends Curve {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             }
         } else if (numThroughPoints >= 2) {
@@ -3110,6 +3116,9 @@ export default class Circle extends Curve {
                         actionId,
                         sourceInformation,
                         skipRendererUpdate,
+                        // a follow-up whose writes disagree can't make the move rigid,
+                        // so the object keeps what the drag's writes gave (#2781 decision 5)
+                        cancelIfWritesDisagree: true,
                     });
                 }
             }

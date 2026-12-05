@@ -2295,6 +2295,85 @@ export default class Polyline extends GraphicalComponent {
             actionId,
             sourceInformation,
             skipRendererUpdate,
+            // A follow-up whose writes disagree (vertices that read one value
+            // in different ways) can't make the move rigid, so the polyline
+            // keeps what the drag's writes gave (#2781 decision 5).
+            cancelIfWritesDisagree: true,
+        });
+    }
+
+    /**
+     * After a drag of a `rigid` polyline, put it back where it was unless it
+     * moved rigidly: `rigid` means a drag that can't be rigid leaves the
+     * polyline as it was (INT-4, #2781 decision 5). Called when the drag's
+     * writes disagreed (vertices that read one value in different ways),
+     * and after every whole drag of numeric vertices whose follow-up ran,
+     * as some writes that disagree aren't seen. Rigid means every distance between two
+     * vertices is kept. The drag's writes are undone
+     * (`tentative`, from `beginTentativeWrites`), so what the vertices read
+     * is as it was, in the form it was written.
+     */
+    async _restoreUnlessMovedRigidly({
+        originalVertices,
+        tentative,
+        transient,
+        actionId,
+        sourceInformation,
+    }) {
+        const vertices = await this.stateValues.numericalVertices;
+        const distance = (p, q) =>
+            Math.sqrt(p.reduce((sum, v, i) => sum + (v - q[i]) ** 2, 0));
+        let movedRigidly = vertices.length === originalVertices.length;
+        for (let i = 0; movedRigidly && i < vertices.length; i++) {
+            for (let j = i + 1; j < vertices.length; j++) {
+                const before = distance(
+                    originalVertices[i],
+                    originalVertices[j],
+                );
+                const after = distance(vertices[i], vertices[j]);
+                if (!(Math.abs(before - after) <= 1e-6 * Math.max(1, before))) {
+                    movedRigidly = false;
+                    break;
+                }
+            }
+        }
+        if (movedRigidly) {
+            return;
+        }
+
+        if (tentative) {
+            // Undo the drag's writes: the values the vertices read keep the
+            // form they were written in (`1/3` stays `1/3`).
+            await this.coreFunctions.endTentativeWrites({
+                tentative,
+                undo: true,
+            });
+            return;
+        }
+
+        // Writes were already tentative (`beginTentativeWrites`), so write
+        // the vertices back.
+        const vertexComponents = {};
+        for (const [ind, vertex] of originalVertices.entries()) {
+            for (const [dim, v] of vertex.entries()) {
+                vertexComponents[`${ind},${dim}`] = me.fromAst(v);
+            }
+        }
+        await this.coreFunctions.performUpdate({
+            updateInstructions: [
+                {
+                    updateType: "updateValue",
+                    componentIdx: this.componentIdx,
+                    // past the rigid inverse of `vertices`, which would move the
+                    // deformed shape rather than restore it
+                    stateVariable: "unconstrainedVertices",
+                    value: vertexComponents,
+                },
+            ],
+            transient,
+            actionId,
+            sourceInformation,
+            skipRendererUpdate: true,
         });
     }
 
@@ -2371,22 +2450,56 @@ export default class Polyline extends GraphicalComponent {
             };
         }
 
-        await this.coreFunctions.performUpdate(performUpdateArgs);
+        const rigid = await this.stateValues.rigid;
+        // copied: the array the state variable gives is updated in place
+        const originalVertices = rigid
+            ? (await this.stateValues.numericalVertices).map((v) => [...v])
+            : null;
 
-        // Attempt to preserve rigid translation when constraints alter
-        // a subset of vertices during a center move.
-        // E.g., if moving center causes some vertices to snap to a grid,
-        // we adjust other vertices to maintain the translation offset.
-        let reconciliationResult =
-            await this._attemptConstrainedRigidTranslationReconciliation({
-                transient,
-                actionId,
-                sourceInformation,
-                skipRendererUpdate,
-            });
+        // A `rigid` polyline's drag is undone if it can't be rigid.
+        const tentative = rigid
+            ? this.coreFunctions.beginTentativeWrites()
+            : null;
+        try {
+            const updateResult =
+                await this.coreFunctions.performUpdate(performUpdateArgs);
 
-        if (reconciliationResult !== null) {
-            return reconciliationResult;
+            // Attempt to preserve rigid translation when constraints alter
+            // a subset of vertices during a center move.
+            // E.g., if moving center causes some vertices to snap to a grid,
+            // we adjust other vertices to maintain the translation offset.
+            let reconciliationResult =
+                await this._attemptConstrainedRigidTranslationReconciliation({
+                    transient,
+                    actionId,
+                    sourceInformation,
+                    skipRendererUpdate: rigid || skipRendererUpdate,
+                });
+
+            if (
+                rigid &&
+                (updateResult?.writesDisagreed ||
+                    reconciliationResult?.cancelled ||
+                    (reconciliationResult !== null &&
+                        allFinite(originalVertices)))
+            ) {
+                await this._restoreUnlessMovedRigidly({
+                    originalVertices,
+                    tentative,
+                    transient,
+                    actionId,
+                    sourceInformation,
+                });
+            } else if (reconciliationResult !== null && !rigid) {
+                return reconciliationResult;
+            }
+        } finally {
+            if (tentative) {
+                await this.coreFunctions.endTentativeWrites({
+                    tentative,
+                    undo: false,
+                });
+            }
         }
 
         return await this.coreFunctions.updateRenderers({
@@ -2424,72 +2537,119 @@ export default class Polyline extends GraphicalComponent {
             vertexComponents[ind + ",1"] = me.fromAst(pointCoords[ind][1]);
         }
 
-        // Note: we set skipRendererUpdate to true
-        // so that we can make further adjustments before the renderers are updated
-        if (transient) {
-            await this.coreFunctions.performUpdate({
-                updateInstructions: [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "vertices",
-                        value: vertexComponents,
-                        sourceDetails,
-                    },
-                ],
-                transient,
-                actionId,
-                sourceInformation,
-                skipRendererUpdate: true,
-            });
-        } else {
-            await this.coreFunctions.performUpdate({
-                updateInstructions: [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "vertices",
-                        value: vertexComponents,
-                        sourceDetails,
-                    },
-                ],
-                actionId,
-                sourceInformation,
-                skipRendererUpdate: true,
-                event: {
-                    verb: "interacted",
-                    object: {
-                        componentIdx: this.componentIdx,
-                        componentType: this.componentType,
-                    },
-                    result: {
-                        pointCoordinates: pointCoords,
-                    },
-                },
-            });
-        }
+        const rigid = await this.stateValues.rigid;
+        // copied: the array the state variable gives is updated in place
+        const originalVertices = rigid
+            ? (await this.stateValues.numericalVertices).map((v) => [...v])
+            : null;
 
-        // we will attempt to preserve the relationship among all the vertices
-        // so that we have a rigid translation
-        // when the whole polyline is moved or preserveSimilarity is true.
-        // This procedure may preserve the rigid/similarity transformation
-        // even if a subset of the vertices are constrained.
-        // Note: If desiredUnconstrainedVertices has null components,
-        // then the original update was not successful.
-        if (
-            numVerticesMoved > 1 ||
-            (await this.stateValues.preserveSimilarity)
-        ) {
-            let reconciliationResult =
-                await this._attemptConstrainedRigidTranslationReconciliation({
+        // A `rigid` polyline's drag is undone if it can't be rigid.
+        const tentative = rigid
+            ? this.coreFunctions.beginTentativeWrites()
+            : null;
+        try {
+            // Note: we set skipRendererUpdate to true
+            // so that we can make further adjustments before the renderers are updated
+            let updateResult;
+            if (transient) {
+                updateResult = await this.coreFunctions.performUpdate({
+                    updateInstructions: [
+                        {
+                            updateType: "updateValue",
+                            componentIdx: this.componentIdx,
+                            stateVariable: "vertices",
+                            value: vertexComponents,
+                            sourceDetails,
+                        },
+                    ],
                     transient,
                     actionId,
                     sourceInformation,
-                    skipRendererUpdate,
+                    skipRendererUpdate: true,
                 });
+            } else {
+                updateResult = await this.coreFunctions.performUpdate({
+                    updateInstructions: [
+                        {
+                            updateType: "updateValue",
+                            componentIdx: this.componentIdx,
+                            stateVariable: "vertices",
+                            value: vertexComponents,
+                            sourceDetails,
+                        },
+                    ],
+                    actionId,
+                    sourceInformation,
+                    skipRendererUpdate: true,
+                    event: {
+                        verb: "interacted",
+                        object: {
+                            componentIdx: this.componentIdx,
+                            componentType: this.componentType,
+                        },
+                        result: {
+                            pointCoordinates: pointCoords,
+                        },
+                    },
+                });
+            }
 
-            if (reconciliationResult !== null) {
-                return reconciliationResult;
+            // we will attempt to preserve the relationship among all the vertices
+            // so that we have a rigid translation
+            // when the whole polyline is moved or preserveSimilarity is true.
+            // This procedure may preserve the rigid/similarity transformation
+            // even if a subset of the vertices are constrained.
+            // Note: If desiredUnconstrainedVertices has null components,
+            // then the original update was not successful.
+            let reconciliationResult = null;
+            if (
+                numVerticesMoved > 1 ||
+                (await this.stateValues.preserveSimilarity)
+            ) {
+                reconciliationResult =
+                    await this._attemptConstrainedRigidTranslationReconciliation(
+                        {
+                            transient,
+                            actionId,
+                            sourceInformation,
+                            skipRendererUpdate: rigid || skipRendererUpdate,
+                        },
+                    );
+
+                if (reconciliationResult !== null && !rigid) {
+                    return reconciliationResult;
+                }
+            }
+
+            // A `rigid` polyline that didn't move rigidly goes back to where
+            // it was (#2781 decision 5): checked when its writes disagreed or
+            // the follow-up was cancelled, and after any whole drag of one
+            // whose vertices are numbers in which the follow-up ran, as writes
+            // can disagree unseen (`EssentialValueWriter.comparedPartOfWrite`).
+            // A drag with no follow-up keeps what its constraints give, as
+            // before: vertices on grids no one move suits deform.
+            if (
+                rigid &&
+                (updateResult?.writesDisagreed ||
+                    reconciliationResult?.cancelled ||
+                    (numVerticesMoved > 1 &&
+                        reconciliationResult !== null &&
+                        allFinite(originalVertices)))
+            ) {
+                await this._restoreUnlessMovedRigidly({
+                    originalVertices,
+                    tentative,
+                    transient,
+                    actionId,
+                    sourceInformation,
+                });
+            }
+        } finally {
+            if (tentative) {
+                await this.coreFunctions.endTentativeWrites({
+                    tentative,
+                    undo: false,
+                });
             }
         }
 
@@ -2642,4 +2802,9 @@ function calculateNumericalCentroid(vertices) {
     y /= numVertices;
 
     return [x, y];
+}
+
+/** Whether every coordinate of `vertices` (numbers) is finite. */
+function allFinite(vertices) {
+    return vertices.every((vertex) => vertex.every(Number.isFinite));
 }
