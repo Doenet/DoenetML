@@ -460,9 +460,8 @@ export default class Evaluate extends MathComponent {
  *   free symbol that shares a name with the outer function's variable would be
  *   captured by it once substituted.
  *
- * When one of those inputs is a vector, `g` gives no value (it spreads a lone
- * vector across its variables, and a vector cannot stand for one variable), so
- * the formula returned is blank.
+ * When one of those inputs is a vector, the result holds a vector, which has
+ * no number, so the formula returned is blank.
  */
 function substituteInputsIntoFormula({
     fDefinition,

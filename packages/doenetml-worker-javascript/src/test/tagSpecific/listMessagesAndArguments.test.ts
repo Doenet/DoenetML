@@ -227,9 +227,9 @@ describe("list messages and arguments @group3", async () => {
                 "doenet-e0064",
             ]);
             expect(diagnostics.errors.map((error) => error.message)).eqls([
-                "A `<atom>` can be made from a `<list>` only when it holds one component, and `$l` holds 2. To use one of them, write `$l[1]` or name it. To read them all as one value, write `<atom>$l</atom>`.",
-                "A `<p>` can be made from a `<list>` only when it holds one component, and `$ps` holds 2. To use one of them, write `$ps[1]` or name it. To read them all as one value, write `<p>$ps</p>`.",
-                "A `<math>` can be made from a `<list>` only when it holds one component, and `$m` holds 2. To use one of them, write `$m[1]` or name it. To read them all as one value, write `<math>$m</math>`.",
+                'A `<atom>` can be made from a `<list>` only when it holds one component, and `$l` holds 2. To use one of them, write `$l[1]` or name it. To keep them all, write `<list extend="$l"/>`.',
+                'A `<p>` can be made from a `<list>` only when it holds one component, and `$ps` holds 2. To use one of them, write `$ps[1]` or name it. To keep them all, write `<list extend="$ps"/>`.',
+                'A `<math>` can be made from a `<list>` only when it holds one component, and `$m` holds 2. To use one of them, write `$m[1]` or name it. To keep them all, write `<list extend="$m"/>`.',
             ]);
         });
 
@@ -247,8 +247,8 @@ describe("list messages and arguments @group3", async () => {
                 "doenet-e0064",
             ]);
             expect(diagnostics.errors.map((error) => error.message)).eqls([
-                "A `<math>` can be made from a `<sort>` only when it holds one component, and `$s` holds 2. To use one of them, write `$s[1]` or name it. To read them all as one value, write `<math>$s</math>`.",
-                "A `<p>` can be made from a `<shuffle>` only when it holds one component, and `$sh` holds 2. To use one of them, write `$sh[1]` or name it. To read them all as one value, write `<p>$sh</p>`.",
+                'A `<math>` can be made from a `<sort>` only when it holds one component, and `$s` holds 2. To use one of them, write `$s[1]` or name it. To keep them all, write `<list extend="$s"/>`.',
+                'A `<p>` can be made from a `<shuffle>` only when it holds one component, and `$sh` holds 2. To use one of them, write `$sh[1]` or name it. To keep them all, write `<list extend="$sh"/>`.',
             ]);
         });
 
@@ -355,7 +355,7 @@ describe("list messages and arguments @group3", async () => {
             // a point is made from a math, so `$ml[1]` is suggested
             [
                 "doenet-e0064",
-                "A `<point>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To read them all as one value, write `<point>$ml</point>`.",
+                'A `<point>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To keep them all, write `<list extend="$ml"/>`.',
             ],
             // counted as the document runs (`Copy.js`)
             fit("text", "$pr"),
@@ -500,7 +500,9 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p1")).eq("C + H");
             expect(await textOf("p2")).eq("10 H");
             expect(await textOf("p3")).eq("(4, 6)");
-            expect(await textOf("p4")).eq("3");
+            // a point is one argument (D81 item 5), so `f` of two variables
+            // is missing its second
+            expect(await textOf("p4")).eq("＿");
             expect(await textOf("p6")).eq("7");
             expect(await textOf("p7")).eq("(4, 6)");
             expect(await textOf("p8")).eq("x + y");

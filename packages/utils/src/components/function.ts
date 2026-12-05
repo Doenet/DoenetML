@@ -622,6 +622,7 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
     variables,
     domain = null,
     component = 0,
+    numOutputs = 1,
 }: {
     formulaExpressionWithCodes: any;
     evaluateChildrenToReevaluate: any;
@@ -631,6 +632,7 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
     variables: any[];
     domain?: any[] | null;
     component?: number;
+    numOutputs?: number;
 }): SymbolicFunction {
     component = Number(component);
 
@@ -645,6 +647,35 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
         } catch (e) {
             return () => me.fromAst("\uff3f");
         }
+    } else if (numOutputs > 1) {
+        // Several outputs from a formula that isn't a tuple: an `<evaluate>`
+        // in it gives a tuple (`<function>$$f(x)</function>` of a vector-valued
+        // `f`), and `numOutputs` counts the entries of its value. The output
+        // `component` is that entry of the formula's value, so the formula is
+        // evaluated whole and the entry taken from what it gives. As for a
+        // formula without an `<evaluate>` (`returnSymbolicFunctionFromFormula`),
+        // a tuple without that entry gives a blank there, and a value that
+        // isn't a tuple is the first output (a `numOutputs` written larger
+        // than the formula gives).
+        const whole = returnSymbolicFunctionFromReevaluatedFormula({
+            formulaExpressionWithCodes,
+            evaluateChildrenToReevaluate,
+            simplify,
+            expand,
+            numInputs,
+            variables,
+            domain,
+        });
+        return function (...args: any[]): any {
+            const value = whole(...args);
+            const tree = value.tree;
+            if (Array.isArray(tree) && vectorOperators.includes(tree[0])) {
+                return component + 1 < tree.length
+                    ? me.fromAst(tree[component + 1])
+                    : me.fromAst("\uff3f");
+            }
+            return component === 0 ? value : me.fromAst("\uff3f");
+        };
     } else if (component !== 0) {
         return () => me.fromAst("\uff3f");
     }
@@ -821,9 +852,9 @@ function asExpression(value: any): any {
  * Bind one `<evaluate>` child to a number, for callers that are themselves
  * numeric.
  *
- * The expression route is the general one: it can spread a vector input across
- * a multi-input function, and it keeps a symbolic function symbolic. The
- * numeric route can do neither, so where it cannot answer it declines rather
+ * The expression route is the general one: it can take an input that is a
+ * vector, and it keeps a symbolic function symbolic. The numeric route can do
+ * neither, so where it cannot answer it declines rather
  * than guess, and we fall through — a wrong number is worse than a slow one.
  *
  * Taking the numeric route where it applies is the point of the split. A
@@ -886,17 +917,9 @@ export function returnSymbolicFunctionForEvaluate({
     numInputs: number;
 }): VariableFunction {
     const f = function (input: any[]): any {
-        // if have a single input, check if it is a vector
-        if (input.length === 1) {
-            let inputTree = input[0].tree;
-            if (
-                Array.isArray(inputTree) &&
-                vectorOperators.includes(inputTree[0])
-            ) {
-                input = inputTree.slice(1).map((x: any) => me.fromAst(x));
-            }
-        }
-
+        // Each input is one argument, a tuple included: a tuple given alone
+        // is not spread across the variables (D81 item 5), so a function of
+        // two variables given one tuple is missing its second argument.
         if (input.length !== numInputs) {
             return me.fromAst("\uFF3F");
         }
@@ -945,17 +968,9 @@ export function returnNumericFunctionForEvaluate({
     numInputs: number;
 }): VariableFunction {
     const f = function (input: any[]): any {
-        // if have a single input, check if it is a vector
-        if (input.length === 1) {
-            let inputTree = input[0].tree;
-            if (
-                Array.isArray(inputTree) &&
-                vectorOperators.includes(inputTree[0])
-            ) {
-                input = inputTree.slice(1).map((x: any) => me.fromAst(x));
-            }
-        }
-
+        // Each input is one argument, a tuple included: a tuple given alone
+        // is not spread across the variables (D81 item 5), so a function of
+        // two variables given one tuple is missing its second argument.
         if (input.length !== numInputs) {
             return me.fromAst("\uFF3F");
         }
@@ -993,8 +1008,8 @@ export function returnNumericFunctionForEvaluate({
     // either end, for numeric callers (see `evaluateChildToNumber`).
     //
     // `undefined` means "I can't answer this one, use the general route": a
-    // vector-valued function has no single number to return, and an arity
-    // mismatch is the vector-spread case, which needs the input's tree.
+    // vector-valued function has no single number to return, and for an arity
+    // mismatch the general route gives the blank.
     (f as any).numeric = function (input: number[]): number | undefined {
         if (input.length !== numInputs || numericalfs.length !== 1) {
             return undefined;

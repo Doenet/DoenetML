@@ -372,7 +372,7 @@ describe("list tag tests @group3", async () => {
         );
         expect(messages[1]).contain('write `<list extend="$l"/>`');
         expect(messages[2]).eq(
-            "A `<math>` can be made from a `<list>` only when it holds one component, and `$l` holds 2. To use one of them, write `$l[1]` or name it. To read them all as one value, write `<math>$l</math>`.",
+            'A `<math>` can be made from a `<list>` only when it holds one component, and `$l` holds 2. To use one of them, write `$l[1]` or name it. To keep them all, write `<list extend="$l"/>`.',
         );
     });
 

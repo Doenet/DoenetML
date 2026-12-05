@@ -1667,6 +1667,10 @@ export default class Function extends InlineComponent {
                             dependencyType: "stateVariable",
                             variableName: "numInputs",
                         },
+                        numOutputs: {
+                            dependencyType: "stateVariable",
+                            variableName: "numOutputs",
+                        },
                         functionChild: {
                             dependencyType: "child",
                             childGroups: ["functions"],
@@ -1924,6 +1928,8 @@ export default class Function extends InlineComponent {
                                                 globalDependencyValues.variables,
                                             domain: globalDependencyValues.domain,
                                             component: arrayKey,
+                                            numOutputs:
+                                                globalDependencyValues.numOutputs,
                                         },
                                     );
                             }
@@ -2002,6 +2008,8 @@ export default class Function extends InlineComponent {
                                                 globalDependencyValues.variables,
                                             domain: globalDependencyValues.domain,
                                             component: arrayKey,
+                                            numOutputs:
+                                                globalDependencyValues.numOutputs,
                                         },
                                     );
                             }
