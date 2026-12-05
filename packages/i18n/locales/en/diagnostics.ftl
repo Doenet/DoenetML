@@ -939,7 +939,7 @@ cardsort-non-card-in-pile = A `<pile>` contains content that is not in a `<card>
 
 cardsort-nested-pile = A `<pile>` is inside another `<pile>`. Its cards make a pile of their own in the answer key, not part of the outer pile.
 
-cardsort-indistinguishable-cards = Two `<card>`s of the `<cardSort>` that belong in different piles have the same text, so the reader cannot tell which goes where. Change the content of one of them.
+cardsort-indistinguishable-cards = Two `<card>`s of the `<cardSort>` have the same text but belong in different piles. Students cannot tell these cards apart, so they may lose credit for a sorting they cannot see is wrong. Make each card distinct.
 
 cardsort-response-in-pile = A `<pile>` contains a `<response>`, which a `<cardSort>` does not use. A card sort has only `<card>`s; to match items to responses, use `<matching>`.
 
