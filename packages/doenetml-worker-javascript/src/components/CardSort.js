@@ -1,4 +1,4 @@
-import Matching, { slotToIndex } from "./Matching";
+import Matching, { innermostRange, slotToIndex } from "./Matching";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { returnLocalizedDefaultStateVariableDefinition } from "../utils/contentLocale";
 import {
@@ -336,34 +336,109 @@ export default class CardSort extends Matching {
             definition: () => ({ setValue: { numResponses: 0 } }),
         };
 
-        // The key. For each card in the order written, `[k]`, where `k` is
-        // the number of its pile in the correct sorting (counting from 1, the
-        // piles in the order of their first card), or `[]` for a hidden
-        // card. The cards of one `<pile>` share a pile; a card outside any
-        // pile is a pile of its own. Never sent to the renderer.
-        stateVariableDefinitions.correctMatches = {
-            description:
-                "For each card, in the order written, the number of its pile in the correct sorting.",
-            additionalStateVariablesDefined: ["numKeyPiles"],
+        // The composites that made cards of the card sort: for each, the
+        // range of cards (positions among the cards, in the order written)
+        // it made. Read by `correctMatches` to find each card's `<pile>`.
+        stateVariableDefinitions.cardCompositeRanges = {
             returnDependencies: () => ({
                 cardChildren: {
                     dependencyType: "child",
                     childGroups: ["premises"],
-                    variableNames: ["matchGroup", "hidden", "text"],
                 },
             }),
             definition({ dependencyValues }) {
+                const ranges =
+                    dependencyValues.cardChildren.compositeReplacementRange ??
+                    [];
+                return {
+                    setValue: {
+                        cardCompositeRanges: ranges
+                            .filter((range) => range.lastInd >= range.firstInd)
+                            .map((range) => ({
+                                compositeIdx: range.compositeIdx,
+                                firstInd: range.firstInd,
+                                lastInd: range.lastInd,
+                            })),
+                    },
+                };
+            },
+        };
+
+        // The key. For each card in the order written, `[k]`, where `k` is
+        // the number of its pile in the correct sorting (counting from 1, the
+        // piles in the order of their first card), or `[]` for a hidden
+        // card. A card belongs to the innermost `<pile>` that made it, also
+        // when it reached the pile through another composite (a `<repeat>`,
+        // `<group>`, `<conditionalContent>` or a reference): the pile's
+        // replacement range contains it. A card with no such range falls
+        // back to the `matchGroup` its `<pile>` gave it, unless that `<pile>`
+        // is one of this card sort's own (see `fallbackGroup`). A card
+        // outside any pile is a pile of its own. Never sent to the
+        // renderer.
+        stateVariableDefinitions.correctMatches = {
+            description:
+                "For each card, in the order written, the number of its pile in the correct sorting.",
+            additionalStateVariablesDefined: ["numKeyPiles"],
+            stateVariablesDeterminingDependencies: ["cardCompositeRanges"],
+            returnDependencies({ stateValues }) {
+                const dependencies = {
+                    cardChildren: {
+                        dependencyType: "child",
+                        childGroups: ["premises"],
+                        variableNames: ["matchGroup", "hidden", "text"],
+                    },
+                };
+                stateValues.cardCompositeRanges.forEach((range, ind) => {
+                    dependencies[`composite${ind}`] = {
+                        dependencyType: "componentIdentity",
+                        componentIdx: range.compositeIdx,
+                    };
+                });
+                return dependencies;
+            },
+            definition({ dependencyValues, componentInfoObjects }) {
                 const diagnostics = [];
                 const keyPileOfGroup = new Map();
                 const keyPileSizes = [];
                 const textKeyPiles = new Map();
 
+                const pileIndices = new Set();
+                for (const [name, value] of Object.entries(dependencyValues)) {
+                    if (
+                        name.startsWith("composite") &&
+                        value &&
+                        componentInfoObjects.isInheritedComponentType({
+                            inheritedComponentType: value.componentType,
+                            baseComponentType: "pile",
+                        })
+                    ) {
+                        pileIndices.add(value.componentIdx);
+                    }
+                }
+                // The innermost pile whose range contains card `ind`, as
+                // `<matching>` finds a premise's `<match>`. The `matchGroup`
+                // a card was given is used only when it is in none of this
+                // card sort's piles and that group is not one of them either
+                // (a copy of the card sort): a card copied out of one of its
+                // piles (`<card extend="$c" />` written outside it) is a
+                // pile of its own, as where it is written says.
+                const pileOf = (ind) =>
+                    innermostRange(
+                        dependencyValues.cardChildren.compositeReplacementRange,
+                        ind,
+                        pileIndices,
+                    );
+                const fallbackGroup = (card) => {
+                    const group = card.stateValues.matchGroup;
+                    return pileIndices.has(group) ? null : group;
+                };
+
                 const correctMatches = dependencyValues.cardChildren.map(
-                    (card) => {
+                    (card, ind) => {
                         if (card.stateValues.hidden) {
                             return [];
                         }
-                        const group = card.stateValues.matchGroup;
+                        const group = pileOf(ind) ?? fallbackGroup(card);
                         let keyPile;
                         if (group === null || group === undefined) {
                             keyPileSizes.push(0);
@@ -414,6 +489,7 @@ export default class CardSort extends Matching {
                         }),
                     );
                 }
+
                 if (numKeyPiles > MAX_KEY_PILES_FOR_EXACT_SOLVER) {
                     // Grading pairs piles greedily then
                     // (`calculateCardSortCredit`'s `tooManyKeyPiles`).

@@ -198,6 +198,90 @@ describe("CardSort tag tests @group1", async () => {
         }
     });
 
+    it("cards a composite makes inside a <pile> belong to that pile", async () => {
+        const b = `<pile><card>b1</card><card>b2</card></pile>`;
+        for (const [label, pileA] of [
+            [
+                "repeat",
+                `<pile><repeat for="1 2" valueName="v"><card>a$v</card></repeat></pile>`,
+            ],
+            [
+                "group",
+                `<pile><group><card>a1</card><card>a2</card></group></pile>`,
+            ],
+            [
+                "conditionalContent",
+                `<pile><conditionalContent condition="true"><card>a1</card></conditionalContent><card>a2</card></pile>`,
+            ],
+            ["reference", `<pile>$c0<card>a2</card></pile>`],
+            [
+                "repeat beside a card",
+                `<pile><card>a1</card><repeat for="2" valueName="v"><card>a$v</card></repeat></pile>`,
+            ],
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <setup><card name="c0">a1</card></setup>
+    <cardSort name="s" shuffleOrder="false" matchPartial>
+        <label>Sort</label>
+        ${pileA}
+        ${b}
+        <card>c</card>
+    </cardSort>`,
+            });
+            const componentIdx = await resolvePathToNodeIdx("s");
+            const sv = await stateValuesOf(core, componentIdx);
+            expect(sv.premiseTexts, label).eqls(["a1", "a2", "b1", "b2", "c"]);
+            expect(sv.correctMatches, label).eqls([[1], [1], [2], [2], [3]]);
+            // no warning that the pile is empty or holds something else
+            expect(warningCodes(core), label).eqls([]);
+
+            for (const [card, pile] of [
+                [1, "new"],
+                [2, 1],
+                [3, "new"],
+                [4, 2],
+                [5, "new"],
+            ] as [number, number | string][]) {
+                await setPile({ core, componentIdx, card, pile });
+            }
+            expect(
+                (await stateValuesOf(core, componentIdx))
+                    .creditAchievedIfSubmit,
+                label,
+            ).eq(1);
+        }
+
+        // a pile inside a pile still keeps its own cards together
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <cardSort name="s" shuffleOrder="false">
+        <label>Sort</label>
+        <pile><card>a</card><pile><card>b1</card><card>b2</card></pile></pile>
+    </cardSort>`,
+        });
+        const sv = await stateValuesOf(core, await resolvePathToNodeIdx("s"));
+        expect(sv.correctMatches).eqls([[1], [2], [2]]);
+        expect(warningCodes(core)).toContain("doenet-w0247");
+    });
+
+    it("a card copied out of a <pile> is a pile of its own", async () => {
+        // written outside the pile, extending a card inside it: where it is
+        // written decides, as for a premise copied out of a <match>
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <cardSort name="s" shuffleOrder="false">
+        <label>Sort</label>
+        <pile><card name="c">a</card><card>b</card></pile>
+        <card extend="$c" />
+    </cardSort>`,
+        });
+        const sv = await stateValuesOf(core, await resolvePathToNodeIdx("s"));
+        expect(sv.premiseTexts).eqls(["a", "b", "a"]);
+        expect(sv.correctMatches).eqls([[1], [1], [2]]);
+        expect(sv.numKeyPiles).eq(2);
+    });
+
     it("setMatch in open mode: new piles take the smallest free number, nothing renumbers", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: equal(`shuffleOrder="false"`),
@@ -795,7 +879,8 @@ describe("CardSort tag tests @group1", async () => {
                 (child: any) => child?.componentType === "card",
             ),
         );
-        expect(ids.length).toBeGreaterThan(slotTexts.length);
+        // the cards, and whatever is inside them
+        expect(ids.length).toBeGreaterThanOrEqual(slotTexts.length);
         for (const id of ids) {
             expect(id).toMatch(/^_oid_[0-9a-f]{12}$/);
         }

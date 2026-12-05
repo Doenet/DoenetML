@@ -933,9 +933,9 @@ cardsort-no-cards = A `<cardSort>` has no `<card>` children, so there is nothing
 
 cardsort-no-piles = No `<pile>` in the `<cardSort>` has more than one `<card>`, so the only correct sorting puts every card in a pile of its own. Put the cards that belong together in a `<pile>`.
 
-cardsort-empty-pile = A `<pile>` has no `<card>` children, so it adds nothing to the answer key.
+cardsort-empty-pile = A `<pile>` has no `<card>`s in it, so it adds nothing to the answer key.
 
-cardsort-non-card-in-pile = A `<pile>` contains something other than `<card>`s. Only cards are sorted; put that content inside a `<card>`.
+cardsort-non-card-in-pile = A `<pile>` contains content that is not in a `<card>`. Only cards are sorted, so that content is not shown as part of the problem; put it inside a `<card>`. Cards that a `<repeat>`, `<group>` or reference inside the pile makes do belong to the pile.
 
 cardsort-nested-pile = A `<pile>` is inside another `<pile>`. Its cards make a pile of their own in the answer key, not part of the outer pile.
 

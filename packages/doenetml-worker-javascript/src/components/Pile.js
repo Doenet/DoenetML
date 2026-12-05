@@ -8,8 +8,10 @@ import { codedDiagnostic } from "../utils/diagnostics";
  *
  * Like the `<match>` it extends, a `<pile>` is a composite replaced by its
  * own cards, so the `<cardSort>` sees (and renders) them as its children.
- * Each card is tagged with a `matchGroup` (the pile's component index), from
- * which the card sort builds its key. A pile is never shown to the reader:
+ * The card sort builds its key from each pile's replacement range, which
+ * also holds cards made inside the pile by another composite. Each card
+ * written directly in the pile is also tagged with a `matchGroup` (the
+ * pile's component index), which a copy of the card sort keeps. A pile is never shown to the reader:
  * the reader makes their own, unlabeled piles.
  */
 export default class Pile extends Match {
@@ -45,6 +47,11 @@ export default class Pile extends Match {
         };
 
         let numCards = 0;
+        // A composite (a `<repeat>`, `<group>`, `<conditionalContent>`, a
+        // reference) may make cards; the `<cardSort>` finds them by this
+        // pile's replacement range, so it is neither "not a card" nor a
+        // reason to call the pile empty.
+        let sawComposite = false;
         let sawNonCard = false;
         let sawPile = false;
         let sawResponse = false;
@@ -69,6 +76,8 @@ export default class Pile extends Match {
                 sawPile = true;
             } else if (isType(repl, "response")) {
                 sawResponse = true;
+            } else if (isType(repl, "_composite")) {
+                sawComposite = true;
             } else {
                 sawNonCard = true;
             }
@@ -102,7 +111,12 @@ export default class Pile extends Match {
             );
         }
         // A pile that is not rendered has no replacements; it is not empty.
-        if (numCards === 0 && (await component.stateValues.rendered)) {
+        if (
+            numCards === 0 &&
+            !sawComposite &&
+            !sawPile &&
+            (await component.stateValues.rendered)
+        ) {
             diagnostics.push(
                 codedDiagnostic({
                     type: "warning",
