@@ -1,4 +1,5 @@
-import BaseComponent from "./abstract/BaseComponent";
+import Group from "./Group";
+import { codedDiagnostic } from "../utils/diagnostics";
 
 /**
  * A grouping inside a `<matching>`: the `<premise>`s in it are correctly
@@ -6,12 +7,13 @@ import BaseComponent from "./abstract/BaseComponent";
  * premise makes that response a distractor; one with premises and no
  * response makes them distractors.
  *
- * A `<match>` never reaches the renderer: the `<matching>` unwraps it when
- * the document loads, tagging its premises and response with a shared
- * `matchGroup`. This class exists so the type parses and appears in the
- * schema.
+ * A `<match>` is a composite, like `<group>`: it is replaced by its own
+ * premises and response, so the `<matching>` sees (and renders) them as its
+ * children. Each replacement is tagged with a `matchGroup` (the match's
+ * component index) so the matching knows which premises go with which
+ * response. Only the first response is tagged; any others are distractors.
  */
-export default class Match extends BaseComponent {
+export default class Match extends Group {
     static componentType = "match";
 
     static componentDocs = {
@@ -19,20 +21,51 @@ export default class Match extends BaseComponent {
             "Groups `<premise>`s with the `<response>` they correctly match, inside a `<matching>`",
         docsSlug: "matching",
     };
-    static rendererType = undefined;
 
+    static allowInSchemaAnywhere = false;
     static inSchemaOnlyInheritAs = [];
+    static additionalSchemaChildren = ["premise", "response"];
 
-    static returnChildGroups() {
-        return [
-            {
-                group: "premises",
-                componentTypes: ["premise"],
-            },
-            {
-                group: "responses",
-                componentTypes: ["response"],
-            },
-        ];
+    static async createSerializedReplacements(args) {
+        const result = await super.createSerializedReplacements(args);
+        const matchGroup = args.component.componentIdx;
+        const diagnostics = [...(result.diagnostics ?? [])];
+
+        let numResponses = 0;
+        for (const repl of result.replacements ?? []) {
+            if (
+                typeof repl !== "object" ||
+                (repl.componentType !== "premise" &&
+                    repl.componentType !== "response")
+            ) {
+                continue;
+            }
+            if (repl.componentType === "response") {
+                numResponses++;
+                if (numResponses > 1) {
+                    continue;
+                }
+            }
+            repl.attributes = {
+                ...(repl.attributes ?? {}),
+                matchGroup: {
+                    type: "primitive",
+                    name: "matchGroup",
+                    primitive: { type: "number", value: matchGroup },
+                },
+            };
+        }
+        if (numResponses > 1) {
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0170",
+                    position: args.component.position,
+                    sourceDoc: args.component.sourceDoc,
+                }),
+            );
+        }
+
+        return { ...result, diagnostics };
     }
 }

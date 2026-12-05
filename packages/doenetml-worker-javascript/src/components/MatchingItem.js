@@ -10,7 +10,7 @@ import { textFromChildren } from "../utils/text";
  * `<div>`. The enclosing `<matching>` decides where it is shown and what it
  * is matched to; the item only carries its content, its text (for option
  * labels and screen-reader announcements) and the `matchGroup` that a
- * `<match>` wrapper leaves behind when the `<matching>` flattens it.
+ * enclosing `<match>` (a composite) gives it when it is expanded.
  */
 export default class MatchingItem extends BlockComponent {
     constructor(args) {
