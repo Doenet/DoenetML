@@ -929,6 +929,23 @@ matching-all-premises-hidden = Every `<premise>` in the `<matching>` is hidden, 
 parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution; change the distractor's content to make it a distractor.
 
 parsons-all-correct-blocks-hidden = Every correct `<block>` in the `<parsons>` is hidden, and a hidden block is not expected in the solution, so an empty solution earns full credit. Show at least one correct block.
+cardsort-no-cards = A `<cardSort>` has no `<card>` children, so there is nothing for the reader to sort.
+
+cardsort-no-piles = No `<pile>` in the `<cardSort>` has more than one `<card>`, so the only correct sorting puts every card in a pile of its own. Put the cards that belong together in a `<pile>`.
+
+cardsort-empty-pile = A `<pile>` has no `<card>` children, so it adds nothing to the answer key.
+
+cardsort-non-card-in-pile = A `<pile>` contains something other than `<card>`s. Only cards are sorted; put that content inside a `<card>`.
+
+cardsort-nested-pile = A `<pile>` is inside another `<pile>`. Its cards make a pile of their own in the answer key, not part of the outer pile.
+
+cardsort-indistinguishable-cards = Two `<card>`s of the `<cardSort>` that belong in different piles have the same text, so the reader cannot tell which goes where. Change the content of one of them.
+
+# $numPiles is the number of piles in the answer key; $maxNumPiles is the
+# largest number for which the best pairing is always found.
+cardsort-too-many-piles = The answer key of the `<cardSort>` has { $numPiles } piles. With more than { $maxNumPiles }, partial credit pairs the reader's piles with the key's by a quicker method, which can give less credit than the best pairing would.
+
+cardsort-response-in-pile = A `<pile>` contains a `<response>`, which a `<cardSort>` does not use. A card sort has only `<card>`s; to match items to responses, use `<matching>`.
 
 ## Attribute values
 

@@ -285,6 +285,11 @@ parsons-unused-label = Unused blocks
 matching-premises-label = Items
 matching-responses-label = Matches
 
+## The headings of the two columns of a `<cardSort>` problem: the cards not
+## yet in a pile, and the piles the reader has made.
+cardsort-pool-label = Cards
+cardsort-piles-label = Piles
+
 
 ## Sectional blocks
 ##

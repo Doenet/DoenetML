@@ -194,6 +194,9 @@ import MatchingItem from "./components/MatchingItem";
 import Premise from "./components/Premise";
 import Response from "./components/Response";
 import Match from "./components/Match";
+import CardSort from "./components/CardSort";
+import Card from "./components/Card";
+import Pile from "./components/Pile";
 import Cascade from "./components/Cascade";
 import Page from "./components/Page";
 import DynamicChildren from "./components/DynamicChildren";
@@ -423,6 +426,9 @@ const componentTypeArray = [
     Premise,
     Response,
     Match,
+    CardSort,
+    Card,
+    Pile,
     Cascade,
     Page,
     DynamicChildren,

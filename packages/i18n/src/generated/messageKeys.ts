@@ -184,6 +184,8 @@ export type MessageKey =
     | "parsons-unused-label"
     | "matching-premises-label"
     | "matching-responses-label"
+    | "cardsort-pool-label"
+    | "cardsort-piles-label"
     | "section-name.activity"
     | "section-name.aside"
     | "section-name.cascade"
@@ -506,6 +508,14 @@ export type MessageKey =
     | "matching-all-premises-hidden"
     | "parsons-distractor-reads-like-correct-block"
     | "parsons-all-correct-blocks-hidden"
+    | "cardsort-no-cards"
+    | "cardsort-no-piles"
+    | "cardsort-empty-pile"
+    | "cardsort-non-card-in-pile"
+    | "cardsort-nested-pile"
+    | "cardsort-indistinguishable-cards"
+    | "cardsort-too-many-piles"
+    | "cardsort-response-in-pile"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -1004,6 +1014,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-unused-label",
     "matching-premises-label",
     "matching-responses-label",
+    "cardsort-pool-label",
+    "cardsort-piles-label",
     "section-name.activity",
     "section-name.aside",
     "section-name.cascade",
@@ -1326,6 +1338,14 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-all-premises-hidden",
     "parsons-distractor-reads-like-correct-block",
     "parsons-all-correct-blocks-hidden",
+    "cardsort-no-cards",
+    "cardsort-no-piles",
+    "cardsort-empty-pile",
+    "cardsort-non-card-in-pile",
+    "cardsort-nested-pile",
+    "cardsort-indistinguishable-cards",
+    "cardsort-too-many-piles",
+    "cardsort-response-in-pile",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",

@@ -101,7 +101,7 @@ export function innermostRange(ranges, ind, wanted) {
  * The authored index of the item at display slot `slot` of `order`, or
  * `undefined` for a slot that is not a whole number in range.
  */
-function slotToIndex(slot, order) {
+export function slotToIndex(slot, order) {
     if (!Number.isInteger(slot) || slot < 1 || slot > order.length) {
         return undefined;
     }
@@ -222,6 +222,9 @@ export default class Matching extends BlockScoredComponent {
     static returnStateVariableDefinitions() {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // The tag the diagnostics name: `matching`, or a subclass's.
+        const componentType = this.componentType;
+
         Object.assign(
             stateVariableDefinitions,
             returnLabelStateVariableDefinitions(),
@@ -294,7 +297,7 @@ export default class Matching extends BlockScoredComponent {
                             type: "accessibility",
                             level: 1,
                             code: "doenet-a0003",
-                            args: { component: "matching" },
+                            args: { component: componentType },
                         }),
                     );
                 }
@@ -318,7 +321,7 @@ export default class Matching extends BlockScoredComponent {
                     includeAllChildren: true,
                 },
             }),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 // Every child is sent to the renderer, which places only the
                 // premises and responses (by their slot child indices) and
                 // the description. The positions found here are positions in
@@ -333,12 +336,19 @@ export default class Matching extends BlockScoredComponent {
                         ? child.componentType
                         : undefined,
                 );
+                // By inheritance, so a `<card>` counts as a premise.
+                const isType = (type, baseComponentType) =>
+                    typeof type === "string" &&
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: type,
+                        baseComponentType,
+                    });
                 const descriptionChildInd = types.lastIndexOf("description");
                 const premiseChildIndices = types.flatMap((type, ind) =>
-                    type === "premise" ? [ind] : [],
+                    isType(type, "premise") ? [ind] : [],
                 );
                 const responseChildIndices = types.flatMap((type, ind) =>
-                    type === "response" ? [ind] : [],
+                    isType(type, "response") ? [ind] : [],
                 );
 
                 return {
@@ -866,7 +876,7 @@ export default class Matching extends BlockScoredComponent {
                         codedDiagnostic({
                             type: "info",
                             code: "doenet-i0007",
-                            args: { component: "matching" },
+                            args: { component: componentType },
                         }),
                     );
                 }
@@ -1489,16 +1499,24 @@ export default class Matching extends BlockScoredComponent {
         let numPremises = 0;
         let numResponses = 0;
 
+        // By inheritance, so a `<card>` counts as a premise and a `<pile>`
+        // as a `<match>`.
+        const isType = (child, baseComponentType) =>
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: child.componentType,
+                baseComponentType,
+            });
+
         function visit(children, insideMatch) {
             for (const child of children ?? []) {
                 if (typeof child === "string") {
                     continue;
                 }
-                if (child.componentType === "premise") {
+                if (isType(child, "premise")) {
                     numPremises++;
-                } else if (child.componentType === "response") {
+                } else if (isType(child, "response")) {
                     numResponses++;
-                } else if (child.componentType === "match" && !insideMatch) {
+                } else if (isType(child, "match") && !insideMatch) {
                     if (!visit(child.children, true)) {
                         return false;
                     }

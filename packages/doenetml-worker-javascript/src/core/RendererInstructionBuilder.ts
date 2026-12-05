@@ -784,6 +784,16 @@ export class RendererInstructionBuilder {
         component: any,
         indicesToRender: number[],
     ): Promise<{ items: any[] }> {
+        const listedOrder = await this.listedChildOrder(component);
+        if (listedOrder) {
+            return {
+                items: listedOrder.map((ind) => ({
+                    child: indicesToRender.includes(ind)
+                        ? component.activeChildren[ind]
+                        : null,
+                })),
+            };
+        }
         const items: any[] = [];
         for (const [
             ind,
@@ -825,6 +835,34 @@ export class RendererInstructionBuilder {
             }
         }
         return { items };
+    }
+
+    /**
+     * For a component whose class sets `rendersChildrenInListedOrder`, the
+     * positions among its active children of the children to draw, in the
+     * order to draw them: its `childIndicesToRender`. The renderer then gets
+     * exactly those children, in that order (a hidden one as `null`), and
+     * the component's renderer-facing child indices are positions in that
+     * list. A `<cardSort>` draws its cards in display order this way, so
+     * nothing sent to the page follows the order they were written in,
+     * which is the key. `null` otherwise, and when a child is a list
+     * component (whose entries `childIndicesToRender` would count).
+     */
+    async listedChildOrder(component: any): Promise<number[] | null> {
+        if (
+            !component.constructor.rendersChildrenInListedOrder ||
+            !("childIndicesToRender" in component.state) ||
+            component.activeChildren.some((child: any) =>
+                this.isListComponent(child),
+            )
+        ) {
+            return null;
+        }
+        const childIndicesToRender =
+            await component.stateValues.childIndicesToRender;
+        return Array.isArray(childIndicesToRender)
+            ? childIndicesToRender
+            : null;
     }
 
     /**
@@ -915,6 +953,12 @@ export class RendererInstructionBuilder {
      * `undefined` when there are none.
      */
     async compositeRangesToRender(component: any): Promise<any[] | undefined> {
+        // Ranges count children in the order written, so they mean nothing
+        // in a listed order, and they would tell which children one
+        // composite (a `<pile>`) made.
+        if (await this.listedChildOrder(component)) {
+            return undefined;
+        }
         const ranges = component.compositeReplacementActiveRange;
         if (!component.listChildPresentedTypes) {
             return ranges;
