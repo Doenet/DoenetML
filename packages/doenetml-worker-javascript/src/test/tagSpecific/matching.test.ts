@@ -227,35 +227,35 @@ describe("Matching tag tests @group1", async () => {
         });
         expect(
             getDiagnosticsByType(core).warnings.map((w: any) => w.code),
-        ).toContain("doenet-w0166");
+        ).toContain("doenet-w0227");
 
         ({ core } = await createTestCore({
             doenetML: `<matching><label>x</label><premise>a</premise></matching>`,
         }));
         expect(
             getDiagnosticsByType(core).warnings.map((w: any) => w.code),
-        ).toContain("doenet-w0167");
+        ).toContain("doenet-w0228");
 
         ({ core } = await createTestCore({
             doenetML: `<matching><label>x</label><premise matches="$p2">a</premise><premise name="p2">b</premise><response>c</response></matching>`,
         }));
         expect(
             getDiagnosticsByType(core).warnings.map((w: any) => w.code),
-        ).toContain("doenet-w0168");
+        ).toContain("doenet-w0229");
 
         ({ core } = await createTestCore({
             doenetML: `<matching><label>x</label><premise matches="$r1 $r2">a</premise><response name="r1">1</response><response name="r2">2</response></matching>`,
         }));
         expect(
             getDiagnosticsByType(core).warnings.map((w: any) => w.code),
-        ).toContain("doenet-w0169");
+        ).toContain("doenet-w0230");
 
         ({ core } = await createTestCore({
             doenetML: `<matching><match><premise>a</premise><response>1</response><response>2</response></match></matching>`,
         }));
         const diagnostics = getDiagnosticsByType(core);
         expect(diagnostics.warnings.map((w: any) => w.code)).toContain(
-            "doenet-w0170",
+            "doenet-w0231",
         );
         expect(diagnostics.accessibility.length).eq(1);
     });

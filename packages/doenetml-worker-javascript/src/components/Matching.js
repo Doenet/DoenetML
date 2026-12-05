@@ -75,6 +75,10 @@ export default class Matching extends BlockScoredComponent {
 
     static componentType = "matching";
 
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+
+    static isContent = true;
+
     static componentDocs = {
         summary:
             "A matching problem: the reader matches each `<premise>` to one or more `<response>`s, some of which may be distractors",
@@ -1036,6 +1040,9 @@ export default class Matching extends BlockScoredComponent {
         actionId,
         sourceInformation = {},
         skipRendererUpdate = false,
+        // Set by `submitAllAnswers` when the container submitting this
+        // `<matching>` counts the submission against the section-wide attempts.
+        usesContainerAttempt = false,
     }) {
         return await submitScoredComponentResponses({
             component: this,
@@ -1044,6 +1051,7 @@ export default class Matching extends BlockScoredComponent {
             actionId,
             sourceInformation,
             skipRendererUpdate,
+            usesContainerAttempt,
         });
     }
 

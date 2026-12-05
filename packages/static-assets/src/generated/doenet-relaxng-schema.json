@@ -107155,6 +107155,9 @@
                     "ref": "parsons"
                 },
                 {
+                    "ref": "matching"
+                },
+                {
                     "ref": "cascade"
                 },
                 {
@@ -107234,6 +107237,15 @@
                 },
                 {
                     "ref": "block"
+                },
+                {
+                    "ref": "premise"
+                },
+                {
+                    "ref": "response"
+                },
+                {
+                    "ref": "match"
                 },
                 {
                     "ref": "shortDescription"
@@ -182337,6 +182349,12 @@
                         "string"
                     ]
                 },
+                "copyWithState": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
                 "weight": {
                     "optional": true,
                     "type": [
@@ -182385,12 +182403,6 @@
                     ]
                 },
                 "submitLabel": {
-                    "optional": true,
-                    "type": [
-                        "string"
-                    ]
-                },
-                "submitLabelNoCorrectness": {
                     "optional": true,
                     "type": [
                         "string"
@@ -182448,6 +182460,9 @@
                 },
                 {
                     "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
                 },
                 {
                     "ref": "collect"
@@ -182543,13 +182558,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "maxNumAttempts",
-                    "type": "integer",
-                    "isArray": false,
-                    "description": "Maximum number of times the response can be submitted.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "disableAfterCorrect",
                     "type": "boolean",
                     "isArray": false,
@@ -182619,13 +182627,7 @@
                     "name": "submitLabel",
                     "type": "text",
                     "isArray": false,
-                    "description": "Label for the submit button when correctness is shown."
-                },
-                {
-                    "name": "submitLabelNoCorrectness",
-                    "type": "text",
-                    "isArray": false,
-                    "description": "Label for the submit button when correctness is not shown."
+                    "description": "Label for the submit button: “Check Work” by default when correctness is shown, “Submit Response” when it is not."
                 },
                 {
                     "name": "showCorrectness",
@@ -182662,6 +182664,12 @@
                     "type": "integer",
                     "isArray": false,
                     "description": "Total number of times a response has been submitted."
+                },
+                {
+                    "name": "maxNumAttempts",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "Maximum number of times the response can be submitted: the smaller of the `maxNumAttempts` attribute and any limit the hosting page sets."
                 },
                 {
                     "name": "numAttemptsLeft",
@@ -182817,6 +182825,12 @@
                     ]
                 },
                 "copy": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copyWithState": {
                     "optional": true,
                     "type": [
                         "string"
@@ -183023,6 +183037,12 @@
                     "ref": "alert"
                 },
                 {
+                    "ref": "delete"
+                },
+                {
+                    "ref": "insert"
+                },
+                {
                     "ref": "q"
                 },
                 {
@@ -183230,6 +183250,9 @@
                     "ref": "mathList"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "tupleList"
                 },
                 {
@@ -183351,6 +183374,9 @@
                 },
                 {
                     "ref": "column"
+                },
+                {
+                    "ref": "col"
                 },
                 {
                     "ref": "cellBlock"
@@ -183557,6 +183583,9 @@
                     "ref": "cascade"
                 },
                 {
+                    "ref": "page"
+                },
+                {
                     "ref": "pointList"
                 },
                 {
@@ -183685,6 +183714,12 @@
                     ]
                 },
                 "copy": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copyWithState": {
                     "optional": true,
                     "type": [
                         "string"
@@ -183885,6 +183920,12 @@
                     "ref": "alert"
                 },
                 {
+                    "ref": "delete"
+                },
+                {
+                    "ref": "insert"
+                },
+                {
                     "ref": "q"
                 },
                 {
@@ -184092,6 +184133,9 @@
                     "ref": "mathList"
                 },
                 {
+                    "ref": "list"
+                },
+                {
                     "ref": "tupleList"
                 },
                 {
@@ -184213,6 +184257,9 @@
                 },
                 {
                     "ref": "column"
+                },
+                {
+                    "ref": "col"
                 },
                 {
                     "ref": "cellBlock"
@@ -184419,6 +184466,9 @@
                     "ref": "cascade"
                 },
                 {
+                    "ref": "page"
+                },
+                {
                     "ref": "pointList"
                 },
                 {
@@ -184551,23 +184601,17 @@
                         "string"
                     ]
                 },
+                "copyWithState": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
                 "rendered": {
                     "optional": true,
                     "type": [
                         "true",
                         "false"
-                    ]
-                },
-                "createComponentOfType": {
-                    "optional": true,
-                    "type": [
-                        "string"
-                    ]
-                },
-                "numComponents": {
-                    "optional": true,
-                    "type": [
-                        "string"
                     ]
                 },
                 "asList": {
@@ -184579,6 +184623,9 @@
                 }
             },
             "children": [
+                {
+                    "ref": "list"
+                },
                 {
                     "ref": "collect"
                 },
@@ -186418,6 +186465,9 @@
                 },
                 {
                     "ref": "parsons"
+                },
+                {
+                    "ref": "matching"
                 },
                 {
                     "ref": "cascade"

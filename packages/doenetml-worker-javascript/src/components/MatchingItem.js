@@ -13,6 +13,9 @@ import { textFromChildren } from "../utils/text";
  * enclosing `<match>` (a composite) gives it when it is expanded.
  */
 export default class MatchingItem extends BlockComponent {
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
+
     constructor(args) {
         super(args);
 

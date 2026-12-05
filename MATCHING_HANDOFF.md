@@ -40,7 +40,7 @@ the credit is the average over premises.
   `<group>` that expands into its premises and response, tagged with a shared `matchGroup`), `utils/permutations.js`
   (shuffle helpers, now shared with Parsons), registered in `ComponentTypes.js`.
 - Renderer: `packages/doenetml/src/Viewer/renderers/matching.tsx` + `matching.css`.
-- i18n: `packages/i18n/locales/en/{chrome,content,diagnostics}.ftl`, codes `doenet-w0166`–`w0170`.
+- i18n: `packages/i18n/locales/en/{chrome,content,diagnostics}.ftl`, codes `doenet-w0227`–`w0231`.
 - Docs: `packages/docs-nextra/pages/reference/matching.mdx` (+ `_meta.ts`, `componentTypes.mdx`,
   `guides/check-accessibility.mdx`). Changeset: `.changeset/matching-component.md`.
 - Tests: `.../src/test/tagSpecific/matching.test.ts`, `packages/test-cypress/cypress/e2e/tagSpecific/matching.cy.js`,

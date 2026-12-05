@@ -59,7 +59,7 @@ export default class Match extends Group {
             diagnostics.push(
                 codedDiagnostic({
                     type: "warning",
-                    code: "doenet-w0170",
+                    code: "doenet-w0231",
                     position: args.component.position,
                     sourceDoc: args.component.sourceDoc,
                 }),
