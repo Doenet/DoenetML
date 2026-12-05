@@ -253,6 +253,17 @@ and <tagc>section</tagc> to close one.</p>`,
 </parsons>`,
                 settle: "#p",
             },
+            {
+                name: "matching",
+                doenetML: `
+<matching name="m">
+  <label>Match each event with its year</label>
+  <match><premise>Louisiana Purchase</premise><response>1803</response></match>
+  <match><premise>Battle of Gettysburg</premise><response>1863</response></match>
+  <match><response>1776</response></match>
+</matching>`,
+                settle: "#m",
+            },
         ];
 
         for (const testCase of cases) {
