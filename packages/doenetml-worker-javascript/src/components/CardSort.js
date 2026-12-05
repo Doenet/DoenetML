@@ -100,6 +100,10 @@ export default class CardSort extends Matching {
 
     static componentType = "cardSort";
 
+    // Drawn by `<matching>`'s renderer, in its open mode. Without this the
+    // renderer type would be the component type, which has no renderer.
+    static rendererType = "matching";
+
     static openSort = true;
 
     static componentDocs = {

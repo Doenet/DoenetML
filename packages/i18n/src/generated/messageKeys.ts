@@ -95,6 +95,29 @@ export type MessageKey =
     | "matching-pending-move"
     | "matching-pending-check-blocked"
     | "matching-placed-list-label"
+    | "matching-feedback-check-item"
+    | "matching-feedback-item-name"
+    | "matching-feedback-summary"
+    | "cardsort-default-name"
+    | "cardsort-card-fallback"
+    | "cardsort-instructions"
+    | "cardsort-num-piles-hint"
+    | "cardsort-pile-name"
+    | "cardsort-option-pool"
+    | "cardsort-option-new-pile"
+    | "cardsort-new-pile-zone"
+    | "cardsort-drop-hint"
+    | "cardsort-remove"
+    | "cardsort-pool-empty"
+    | "cardsort-not-placed"
+    | "cardsort-announce-moved"
+    | "cardsort-announce-new-pile"
+    | "cardsort-announce-new-pile-with"
+    | "cardsort-announce-returned"
+    | "cardsort-announce-pile-removed"
+    | "cardsort-announce-reset"
+    | "cardsort-feedback-check-card"
+    | "cardsort-feedback-summary"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -924,6 +947,29 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-pending-move",
     "matching-pending-check-blocked",
     "matching-placed-list-label",
+    "matching-feedback-check-item",
+    "matching-feedback-item-name",
+    "matching-feedback-summary",
+    "cardsort-default-name",
+    "cardsort-card-fallback",
+    "cardsort-instructions",
+    "cardsort-num-piles-hint",
+    "cardsort-pile-name",
+    "cardsort-option-pool",
+    "cardsort-option-new-pile",
+    "cardsort-new-pile-zone",
+    "cardsort-drop-hint",
+    "cardsort-remove",
+    "cardsort-pool-empty",
+    "cardsort-not-placed",
+    "cardsort-announce-moved",
+    "cardsort-announce-new-pile",
+    "cardsort-announce-new-pile-with",
+    "cardsort-announce-returned",
+    "cardsort-announce-pile-removed",
+    "cardsort-announce-reset",
+    "cardsort-feedback-check-card",
+    "cardsort-feedback-summary",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",

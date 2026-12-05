@@ -6,7 +6,7 @@ import {
     updateBooleanInputValue,
 } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
-import { restorePileOfCard } from "../../components/CardSort";
+import CardSort, { restorePileOfCard } from "../../components/CardSort";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -115,6 +115,14 @@ async function sortCorrectly(core: any, componentIdx: number) {
 function warningCodes(core: any) {
     return getDiagnosticsByType(core).warnings.map((w: any) => w.code);
 }
+
+describe("CardSort renderer", () => {
+    it("is drawn by <matching>'s renderer", () => {
+        // There is no cardSort renderer; the matching renderer has the open
+        // mode.
+        expect(CardSort.rendererType).toBe("matching");
+    });
+});
 
 describe("restorePileOfCard", () => {
     it("keeps one positive whole pile number per card, else the pool", () => {
