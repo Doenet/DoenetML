@@ -62,6 +62,24 @@ export default class Block extends BlockComponent {
                 "Whether this block is a distractor: a step that does not belong in the solution and must be left unused.",
         };
 
+        // The blocks that must come somewhere before this one. Read only by
+        // the enclosing `<parsons>`, which turns them into its answer key;
+        // nothing about them reaches the page.
+        attributes.dependsOn = {
+            createReferences: true,
+            description:
+                'References to the blocks that must come somewhere before this one in the solution. When any block has `dependsOn`, every order that keeps these requirements is correct; `dependsOn=""` says the block may go anywhere.',
+        };
+
+        // The level this block belongs at, when the `<parsons>` grades
+        // indentation. Like `dependsOn`, part of the key and never sent to
+        // the page: every block is placed at level 0.
+        attributes.indent = {
+            createComponentOfType: "integer",
+            description:
+                "The indentation level this block belongs at, counting from 0, when the enclosing `<parsons>` has `indentation`. Ignored on a distractor.",
+        };
+
         return attributes;
     }
 
@@ -140,6 +158,64 @@ export default class Block extends BlockComponent {
                             normalizeWhitespace(text) +
                             "\u0000" +
                             doenetML.trim(),
+                    },
+                };
+            },
+        };
+
+        stateVariableDefinitions.indent = {
+            description:
+                "The indentation level this block belongs at, counting from 0 (0 when not given). Used only when the enclosing `<parsons>` has `indentation`.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "integer",
+            },
+            additionalStateVariablesDefined: ["indentSpecified"],
+            returnDependencies: () => ({
+                indentAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "indent",
+                    variableNames: ["value"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const value = dependencyValues.indentAttr?.stateValues.value;
+                if (value == null) {
+                    return { setValue: { indent: 0, indentSpecified: false } };
+                }
+                // A level that is not a whole number at least 0 is kept as
+                // written, so the `<parsons>` can report it.
+                return { setValue: { indent: value, indentSpecified: true } };
+            },
+        };
+
+        // Where `dependsOn` points, as the `<parsons>` needs it: for each
+        // reference, the component it names (`null` when it names none, or
+        // names only part of one) and where it was written, for a warning.
+        // `dependsOnSpecified` tells an absent attribute from an empty one,
+        // which says the block may go anywhere.
+        stateVariableDefinitions.dependsOnTargets = {
+            additionalStateVariablesDefined: ["dependsOnSpecified"],
+            returnDependencies: () => ({
+                refResolutions: {
+                    dependencyType: "attributeRefResolutions",
+                    attributeName: "dependsOn",
+                },
+            }),
+            definition({ dependencyValues, usedDefault }) {
+                const refResolutions = dependencyValues.refResolutions ?? [];
+                return {
+                    setValue: {
+                        dependsOnSpecified: !usedDefault.refResolutions,
+                        dependsOnTargets: refResolutions.map((resolution) => ({
+                            componentIdx:
+                                resolution.unresolvedPath === null &&
+                                resolution.componentIdx !== -1
+                                    ? resolution.componentIdx
+                                    : null,
+                            position: resolution.position,
+                            sourceDoc: resolution.sourceDoc,
+                        })),
                     },
                 };
             },

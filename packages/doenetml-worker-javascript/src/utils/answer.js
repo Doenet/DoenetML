@@ -1446,8 +1446,15 @@ export function returnSubmittedResponsesStateVariableDefinitions({
  * credit, the responses and the submission counters, log the submission,
  * and trigger any chained actions. The component supplies
  * `currentResponses`, `creditAchievedIfSubmit` and the standard answer
- * state variables; `describeResponse` turns one response into the text a
- * grader sees.
+ * state variables; `describeResponse` turns one response (and its position
+ * among the responses) into the text a grader sees.
+ *
+ * A component that records more about a submission than its responses
+ * passes `extraUpdateInstructions`, made in the same update as the
+ * submission (a `<parsons>` sets its `submittedIndents`), and
+ * `extraResponseFields`, recorded beside `response` in the submission record
+ * and the event (its `indents`), so the submission can be graded again from
+ * the record.
  */
 export async function submitScoredComponentResponses({
     component,
@@ -1459,6 +1466,8 @@ export async function submitScoredComponentResponses({
     // Set by `submitAllAnswers` when the container submitting this component
     // counts the submission against the section-wide attempts.
     usesContainerAttempt = false,
+    extraUpdateInstructions = [],
+    extraResponseFields = {},
 }) {
     const numAttemptsLeft = await component.stateValues.numAttemptsLeft;
     if (numAttemptsLeft < 1) {
@@ -1502,6 +1511,8 @@ export async function submitScoredComponentResponses({
         value: currentResponses,
     });
 
+    instructions.push(...extraUpdateInstructions);
+
     instructions.push({
         updateType: "updateValue",
         componentIdx,
@@ -1540,6 +1551,7 @@ export async function submitScoredComponentResponses({
         componentNumber: await component.stateValues.inComponentNumber,
         submittedComponent: componentIdx,
         response: currentResponses,
+        ...extraResponseFields,
         responseText,
         creditAchieved,
     });
@@ -1559,6 +1571,7 @@ export async function submitScoredComponentResponses({
             },
             result: {
                 response: currentResponses,
+                ...extraResponseFields,
                 responseText,
                 componentTypes: Array(currentResponses.length).fill(
                     responseComponentType,

@@ -13,35 +13,312 @@ import {
 } from "../utils/answer";
 
 /**
- * Compute the credit for an arrangement of blocks.
+ * Compute the credit for an arrangement of blocks: 1 or 0, as grading is
+ * all-or-nothing.
  *
  * `solutionIndices` are the 1-based authored indices of the blocks the reader
- * placed in the solution area, top to bottom; `correctOrder` are the authored
- * indices of the non-distractor blocks in document order. `blockClasses`, when
- * given, maps each authored index (at `index - 1`) to its content class: blocks
- * that read the same (`<block>`'s `contentKey`) share a class and are
- * interchangeable, so two `}` blocks swapped still make the right program.
- * Without it every block is its own class.
+ * placed in the solution area, top to bottom, and `indents` their levels by
+ * authored index (a missing entry is level 0). `key` is the answer key that
+ * {@link buildParsonsKey} makes:
+ * - `correctOrder`: the authored indices of the correct blocks, in an order
+ *   that earns credit;
+ * - `textClasses`, when given, maps each authored index (at `index - 1`) to
+ *   its content class: blocks that read the same share a class and are
+ *   interchangeable, so two `}` blocks swapped still make the right program.
+ *   Without it every block is its own class;
+ * - `predecessors`: `null` when `correctOrder` is the only order that earns
+ *   credit; otherwise, for each correct block, every block that must come
+ *   somewhere before it (the closure of the `dependsOn` relation);
+ * - `correctIndents`: `null` when indentation is not graded; otherwise the
+ *   level of each correct block, by authored index.
  *
- * Full credit requires the classes of the two sequences to agree position by
- * position, which also means every distractor was left unused (a distractor
- * is in a class of its own unless it reads exactly like a correct block).
- * Anything else earns no credit: grading is all-or-nothing.
+ * Full credit requires a way to match the placed blocks one to one with the
+ * correct blocks so that each placed block reads like its match and sits at
+ * its match's level, and the matched blocks come in a valid order: in
+ * `correctOrder` when there are no `predecessors`, otherwise with no block
+ * before one of its predecessors. Every distractor must therefore be left
+ * unused (a distractor is in a class of its own unless it reads exactly like
+ * a correct block).
  */
-export function calculateParsonsCredit({
-    solutionIndices,
-    correctOrder,
-    blockClasses,
-}) {
-    if (solutionIndices.length !== correctOrder.length) {
+export function calculateParsonsCredit({ solutionIndices, indents, key }) {
+    const { correctOrder, textClasses, predecessors, correctIndents } = key;
+    const numCorrect = correctOrder.length;
+    if (solutionIndices.length !== numCorrect) {
         return 0;
     }
-    const classOf = (ind) => blockClasses?.[ind - 1] ?? ind;
-    return solutionIndices.every(
-        (v, i) => classOf(v) === classOf(correctOrder[i]),
-    )
-        ? 1
-        : 0;
+
+    // What the reader sees of a block: what it reads and the level it sits at.
+    const classOf = (ind) => textClasses?.[ind - 1] ?? ind;
+    const placedToken = (ind) =>
+        `${classOf(ind)}|${correctIndents ? (indents?.[ind] ?? 0) : 0}`;
+    const correctToken = (ind) =>
+        `${classOf(ind)}|${correctIndents ? (correctIndents[ind] ?? 0) : 0}`;
+
+    if (!predecessors) {
+        return solutionIndices.every(
+            (ind, i) => placedToken(ind) === correctToken(correctOrder[i]),
+        )
+            ? 1
+            : 0;
+    }
+
+    // Dependency mode: try every way of matching the placed blocks to the
+    // correct blocks that read the same, top to bottom, keeping only the
+    // matches whose predecessors are already placed. A key with more ways
+    // than this search should try is graded by identity instead
+    // (`buildParsonsKey`), so the search is small.
+    const correctByToken = new Map();
+    for (const ind of correctOrder) {
+        const token = correctToken(ind);
+        if (!correctByToken.has(token)) {
+            correctByToken.set(token, []);
+        }
+        correctByToken.get(token).push(ind);
+    }
+    const placedTokens = solutionIndices.map(placedToken);
+    const matched = new Set();
+
+    function matchFrom(position) {
+        if (position === numCorrect) {
+            return true;
+        }
+        for (const candidate of correctByToken.get(placedTokens[position]) ??
+            []) {
+            if (
+                matched.has(candidate) ||
+                !(predecessors[candidate] ?? []).every((ind) =>
+                    matched.has(ind),
+                )
+            ) {
+                continue;
+            }
+            matched.add(candidate);
+            if (matchFrom(position + 1)) {
+                return true;
+            }
+            matched.delete(candidate);
+        }
+        return false;
+    }
+
+    return matchFrom(0) ? 1 : 0;
+}
+
+/** The most ways of matching identical lines the grader will search. */
+const MAX_IDENTICAL_LINE_MATCHINGS = 5040;
+
+/**
+ * A level written as `indent`, read as the grader uses it: a whole number at
+ * least 0, or `null` when it is not one.
+ */
+function validLevel(indent) {
+    return Number.isInteger(indent) && indent >= 0 ? indent : null;
+}
+
+/**
+ * The answer key of a `<parsons>`, for {@link calculateParsonsCredit}, from
+ * its blocks (in authored order, each with the `<block>` state variables
+ * `componentIdx`, `isDistractor`, `hidden`, `contentKey`, `dependsOnSpecified`,
+ * `dependsOnTargets` and `indent`) and whether it grades `indentation`.
+ *
+ * Returns the `key`, whether its `correctOrder` is the only order of the
+ * correct blocks that earns credit (`correctOrderIsUnique`), and the
+ * `diagnostics` the key gives the author, each `{ code, args, position,
+ * sourceDoc }`.
+ *
+ * With no `dependsOn` on a correct block, the order the correct blocks are
+ * written in is the only correct order. With one, only what `dependsOn` says
+ * constrains the order. A key that is broken (a reference to anything but a
+ * correct block of this `<parsons>`, or a cycle) fails strict, never loose:
+ * it is graded by the order the blocks are written in.
+ */
+export function buildParsonsKey({ blocks, indentation }) {
+    const diagnostics = [];
+    const authoredIndexOf = new Map(
+        blocks.map((block, ind) => [block.componentIdx, ind + 1]),
+    );
+    const correct = blocks.flatMap((block, ind) =>
+        block.isDistractor || block.hidden ? [] : [ind + 1],
+    );
+
+    const { blockClasses, distractorsLikeCorrect } =
+        computeBlockClasses(blocks);
+    // One warning per such distractor, placed on it.
+    for (const ind of distractorsLikeCorrect) {
+        diagnostics.push({
+            code: "doenet-w0232",
+            position: blocks[ind - 1].position,
+            sourceDoc: blocks[ind - 1].sourceDoc,
+        });
+    }
+
+    // A level that is not a whole number at least 0 matches no level a
+    // reader can set: a broken key fails strict (the author is warned,
+    // `maxIndent`).
+    const correctIndents = indentation
+        ? Object.fromEntries(
+              correct.map((ind) => [
+                  ind,
+                  validLevel(blocks[ind - 1].indent) ?? -1,
+              ]),
+          )
+        : null;
+
+    // `dependsOn` on a distractor says nothing about the solution, which a
+    // distractor is not in, so it is ignored, but reported; a hidden block's
+    // is ignored with the block.
+    blocks.forEach((block, ind) => {
+        if (block.isDistractor && !block.hidden && block.dependsOnSpecified) {
+            diagnostics.push({
+                code: "doenet-w0235",
+                args: { reason: "onDistractor", index: ind + 1 },
+                position: block.dependsOnTargets[0]?.position,
+                sourceDoc: block.dependsOnTargets[0]?.sourceDoc,
+            });
+        }
+    });
+
+    const dependencyMode = correct.some(
+        (ind) => blocks[ind - 1].dependsOnSpecified,
+    );
+
+    const documentOrderKey = {
+        key: {
+            correctOrder: correct,
+            textClasses: blockClasses,
+            predecessors: null,
+            correctIndents,
+        },
+        correctOrderIsUnique: true,
+        diagnostics,
+    };
+
+    if (!dependencyMode) {
+        return documentOrderKey;
+    }
+
+    let broken = false;
+    const directPredecessors = new Map(correct.map((ind) => [ind, new Set()]));
+    for (const ind of correct) {
+        for (const target of blocks[ind - 1].dependsOnTargets) {
+            const targetIndex =
+                target.componentIdx == null
+                    ? undefined
+                    : authoredIndexOf.get(target.componentIdx);
+            const reason =
+                targetIndex === undefined
+                    ? "other"
+                    : blocks[targetIndex - 1].isDistractor
+                      ? "distractor"
+                      : blocks[targetIndex - 1].hidden
+                        ? "hidden"
+                        : null;
+            if (reason) {
+                broken = true;
+                diagnostics.push({
+                    code: "doenet-w0235",
+                    args: { reason, index: ind },
+                    position: target.position,
+                    sourceDoc: target.sourceDoc,
+                });
+            } else {
+                directPredecessors.get(ind).add(targetIndex);
+            }
+        }
+    }
+
+    // A stable topological order: of the blocks whose predecessors are all
+    // placed, the one written first goes next. It is the order written when
+    // every `dependsOn` points back, and a valid order when one points
+    // forward. A block that never becomes ready is on a cycle.
+    const correctOrder = [];
+    const placed = new Set();
+    let correctOrderIsUnique = true;
+    while (correctOrder.length < correct.length) {
+        const ready = correct.filter(
+            (ind) =>
+                !placed.has(ind) &&
+                [...directPredecessors.get(ind)].every((p) => placed.has(p)),
+        );
+        if (ready.length === 0) {
+            break;
+        }
+        if (ready.length > 1) {
+            correctOrderIsUnique = false;
+        }
+        correctOrder.push(ready[0]);
+        placed.add(ready[0]);
+    }
+    if (correctOrder.length < correct.length) {
+        broken = true;
+        diagnostics.push({ code: "doenet-w0236" });
+    }
+
+    if (broken) {
+        return documentOrderKey;
+    }
+
+    // Every block that must come before each one, in the topological order
+    // so a block's predecessors are complete before it is reached.
+    const predecessors = {};
+    for (const ind of correctOrder) {
+        const all = new Set();
+        for (const p of directPredecessors.get(ind)) {
+            all.add(p);
+            for (const q of predecessors[p]) {
+                all.add(q);
+            }
+        }
+        predecessors[ind] = [...all].sort((a, b) => a - b);
+    }
+
+    // A correct block that nothing constrains may go anywhere, which an
+    // author who added one `dependsOn` to a problem may not have meant.
+    // `dependsOn=""` says it is meant.
+    if (correct.length > 1) {
+        const haveDependents = new Set(
+            correct.flatMap((ind) => [...directPredecessors.get(ind)]),
+        );
+        for (const ind of correct) {
+            if (
+                !blocks[ind - 1].dependsOnSpecified &&
+                !haveDependents.has(ind)
+            ) {
+                diagnostics.push({
+                    code: "doenet-w0234",
+                    args: { index: ind },
+                });
+            }
+        }
+    }
+
+    // Identical lines are matched by trying every assignment, which is
+    // bounded here. Past the bound, each block is graded as itself.
+    let textClasses = blockClasses;
+    const classSizes = new Map();
+    for (const ind of correct) {
+        const token = `${blockClasses[ind - 1]}|${correctIndents?.[ind] ?? 0}`;
+        classSizes.set(token, (classSizes.get(token) ?? 0) + 1);
+    }
+    let numMatchings = 1;
+    for (const size of classSizes.values()) {
+        for (let i = 2; i <= size; i++) {
+            numMatchings *= i;
+        }
+    }
+    if (numMatchings > MAX_IDENTICAL_LINE_MATCHINGS) {
+        textClasses = blocks.map((_, ind) => ind + 1);
+        diagnostics.push({
+            code: "doenet-w0237",
+            args: { max: MAX_IDENTICAL_LINE_MATCHINGS },
+        });
+    }
+
+    return {
+        key: { correctOrder, textClasses, predecessors, correctIndents },
+        correctOrderIsUnique,
+        diagnostics,
+    };
 }
 
 /**
@@ -142,6 +419,7 @@ export default class Parsons extends BlockScoredComponent {
             recordVisibilityChange: this.recordVisibilityChange.bind(this),
             submitAnswer: this.submitAnswer.bind(this),
             moveBlock: this.moveBlock.bind(this),
+            setIndent: this.setIndent.bind(this),
         });
     }
 
@@ -172,6 +450,25 @@ export default class Parsons extends BlockScoredComponent {
             highlighted: true,
             description:
                 "Whether the unused blocks are displayed in an order randomized per variant.",
+        };
+
+        attributes.indentation = {
+            createComponentOfType: "boolean",
+            createStateVariable: "indentation",
+            defaultValue: false,
+            public: true,
+            forRenderer: true,
+            highlighted: true,
+            description:
+                "Whether the reader also indents the blocks in the solution, and each correct block must sit at the level its `indent` gives.",
+        };
+
+        attributes.maxIndent = {
+            createComponentOfType: "integer",
+            createStateVariable: "specifiedMaxIndent",
+            defaultValue: null,
+            description:
+                "The deepest indentation level a block can be moved to, counting from 0. Defaults to one more than the deepest level a correct block is written at.",
         };
 
         // The two area headings land on `…PreLocalize` state variables and are
@@ -259,6 +556,79 @@ export default class Parsons extends BlockScoredComponent {
                 },
             }),
         );
+
+        // The levels of the submitted blocks, aligned with
+        // `submittedResponses`, set with them on each submission. A saved
+        // state from before indentation has none, which reads as level 0,
+        // what was shown.
+        stateVariableDefinitions.submittedIndents = {
+            description:
+                "The indentation levels of the blocks in the most recently submitted solution, from top to bottom, aligned with `submittedResponses`.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "integer",
+            },
+            isArray: true,
+            allowExtraArrayKeysInInverse: true,
+            entryPrefixes: ["submittedIndent"],
+            defaultValueByArrayKey: () => 0,
+            hasEssential: true,
+            inverseShadowToSetEntireArray: true,
+            doNotCombineInverseArrayInstructions: true,
+            returnArraySizeDependencies: () => ({
+                numSubmittedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "numSubmittedResponses",
+                },
+            }),
+            returnArraySize({ dependencyValues }) {
+                return [dependencyValues.numSubmittedResponses];
+            },
+            returnArrayDependenciesByKey() {
+                return {
+                    globalDependencies: {
+                        numSubmittedResponses: {
+                            dependencyType: "stateVariable",
+                            variableName: "numSubmittedResponses",
+                        },
+                    },
+                };
+            },
+            arrayDefinitionByKey({ globalDependencyValues }) {
+                const essentialSubmittedIndents = {};
+                for (
+                    let ind = 0;
+                    ind < globalDependencyValues.numSubmittedResponses;
+                    ind++
+                ) {
+                    essentialSubmittedIndents[ind] = true;
+                }
+                return {
+                    useEssentialOrDefaultValue: {
+                        submittedIndents: essentialSubmittedIndents,
+                    },
+                };
+            },
+            inverseArrayDefinitionByKey({
+                desiredStateVariableValues,
+                initialChange,
+            }) {
+                if (!initialChange) {
+                    return { success: false };
+                }
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setEssentialValue: "submittedIndents",
+                            value: [
+                                ...desiredStateVariableValues.submittedIndents,
+                            ],
+                        },
+                    ],
+                };
+            },
+        };
 
         stateVariableDefinitions.shortDescription = {
             description:
@@ -427,56 +797,94 @@ export default class Parsons extends BlockScoredComponent {
             },
         };
 
-        stateVariableDefinitions.blockClasses = {
+        // The answer key, which the renderer must never see: which blocks
+        // are correct, which read alike, the orders and levels that earn
+        // credit (`buildParsonsKey`).
+        stateVariableDefinitions.gradingKey = {
+            additionalStateVariablesDefined: [
+                {
+                    variableName: "correctOrder",
+                    description:
+                        "The indices of the non-distractor blocks, counting from 1, in an order that earns credit: the order they were written in, unless `dependsOn` allows others, in which case the order that, at each step, takes the block written first among those that may come next.",
+                    public: true,
+                    shadowingInstructions: {
+                        createComponentOfType: "numberList",
+                    },
+                },
+                {
+                    variableName: "correctOrderIsUnique",
+                    description:
+                        "Whether `correctOrder` is the only order of the non-distractor blocks that earns credit.",
+                    public: true,
+                    shadowingInstructions: {
+                        createComponentOfType: "boolean",
+                    },
+                },
+            ],
             returnDependencies: () => ({
                 blockChildren: {
                     dependencyType: "child",
                     childGroups: ["blocks"],
-                    variableNames: ["isDistractor", "hidden", "contentKey"],
+                    variableNames: [
+                        "isDistractor",
+                        "hidden",
+                        "contentKey",
+                        "dependsOnSpecified",
+                        "dependsOnTargets",
+                        "indent",
+                    ],
+                },
+                indentation: {
+                    dependencyType: "stateVariable",
+                    variableName: "indentation",
                 },
             }),
             definition({ dependencyValues }) {
-                const blocks = dependencyValues.blockChildren;
-                const { blockClasses, distractorsLikeCorrect } =
-                    computeBlockClasses(
-                        blocks.map((block) => ({
+                const { key, correctOrderIsUnique, diagnostics } =
+                    buildParsonsKey({
+                        blocks: dependencyValues.blockChildren.map((block) => ({
+                            componentIdx: block.componentIdx,
                             ...block.stateValues,
+                            // Where the block was written: blocks stamped
+                            // from one template share it and never share a
+                            // class (`computeBlockClasses`).
                             sourceRange: block.position
                                 ? `${block.sourceDoc ?? 0}:${block.position.start.offset}-${block.position.end.offset}`
                                 : null,
+                            position: block.position,
+                            sourceDoc: block.sourceDoc,
                         })),
-                    );
-
-                // One warning per such distractor, placed on it.
-                const diagnostics = distractorsLikeCorrect.map((ind) => {
-                    const block = blocks[ind - 1];
-                    return codedDiagnostic({
-                        type: "warning",
-                        code: "doenet-w0232",
-                        ...(block.position
-                            ? {
-                                  position: block.position,
-                                  sourceDoc: block.sourceDoc,
-                              }
-                            : {}),
+                        indentation: dependencyValues.indentation,
                     });
-                });
 
                 return {
-                    setValue: { blockClasses },
-                    sendDiagnostics: diagnostics,
+                    setValue: {
+                        gradingKey: key,
+                        correctOrder: key.correctOrder,
+                        correctOrderIsUnique,
+                    },
+                    sendDiagnostics: diagnostics.map(
+                        ({ code, args, position, sourceDoc }) =>
+                            codedDiagnostic({
+                                type: "warning",
+                                code,
+                                ...(args ? { args } : {}),
+                                ...(position ? { position, sourceDoc } : {}),
+                            }),
+                    ),
                 };
             },
         };
 
         // The answer-key warnings (no blocks, all distractors, a distractor
-        // that reads like a correct block) come from variables the renderer
-        // has no use for and must not see: how many blocks are distractors,
-        // and which read alike, is part of the key. A renderer-facing
-        // variable is evaluated as soon as the document loads, so this one
-        // flag, which depends on them, makes their warnings reach the author
-        // at once rather than on the first submission, and tells the
-        // renderer nothing.
+        // that reads like a correct block, a broken `dependsOn`, an
+        // indentation out of range, a `matchPartial` that does nothing)
+        // come from variables the renderer has no use for and must not see:
+        // how many blocks are distractors, and which read alike, is part of
+        // the key. A renderer-facing variable is evaluated as soon as the
+        // document loads, so this one flag, which depends on them, makes
+        // their warnings reach the author at once rather than on the first
+        // submission, and tells the renderer nothing.
         stateVariableDefinitions.answerKeyChecked = {
             forRenderer: true,
             returnDependencies: () => ({
@@ -488,12 +896,124 @@ export default class Parsons extends BlockScoredComponent {
                     dependencyType: "stateVariable",
                     variableName: "numDistractors",
                 },
-                blockClasses: {
+                gradingKey: {
                     dependencyType: "stateVariable",
-                    variableName: "blockClasses",
+                    variableName: "gradingKey",
+                },
+                indentChecked: {
+                    dependencyType: "stateVariable",
+                    variableName: "indentChecked",
+                },
+                matchPartial: {
+                    dependencyType: "stateVariable",
+                    variableName: "matchPartial",
                 },
             }),
-            definition: () => ({ setValue: { answerKeyChecked: true } }),
+            definition({ dependencyValues }) {
+                const diagnostics = [];
+                // Grading is all-or-nothing: a partly right arrangement
+                // earns nothing whatever `matchPartial` says.
+                if (dependencyValues.matchPartial) {
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0233",
+                        }),
+                    );
+                }
+                return {
+                    setValue: { answerKeyChecked: true },
+                    sendDiagnostics: diagnostics,
+                };
+            },
+        };
+
+        // The deepest level a block can be indented to, and the warnings
+        // about the levels the author wrote.
+        stateVariableDefinitions.maxIndent = {
+            description:
+                "The deepest indentation level a block can be moved to, counting from 0: as given, or one more than the deepest level a correct block is written at.",
+            public: true,
+            forRenderer: true,
+            shadowingInstructions: {
+                createComponentOfType: "integer",
+            },
+            additionalStateVariablesDefined: ["indentChecked"],
+            returnDependencies: () => ({
+                specifiedMaxIndent: {
+                    dependencyType: "stateVariable",
+                    variableName: "specifiedMaxIndent",
+                },
+                indentation: {
+                    dependencyType: "stateVariable",
+                    variableName: "indentation",
+                },
+                blockChildren: {
+                    dependencyType: "child",
+                    childGroups: ["blocks"],
+                    variableNames: [
+                        "isDistractor",
+                        "hidden",
+                        "indent",
+                        "indentSpecified",
+                    ],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const diagnostics = [];
+                const blocks = dependencyValues.blockChildren.map(
+                    (block) => block.stateValues,
+                );
+
+                if (!dependencyValues.indentation) {
+                    if (blocks.some((block) => block.indentSpecified)) {
+                        diagnostics.push(
+                            codedDiagnostic({
+                                type: "warning",
+                                code: "doenet-w0238",
+                            }),
+                        );
+                    }
+                }
+
+                const correctLevels = blocks.flatMap((block) =>
+                    block.isDistractor || block.hidden
+                        ? []
+                        : [validLevel(block.indent) ?? 0],
+                );
+                const specified = validLevel(
+                    dependencyValues.specifiedMaxIndent,
+                );
+                const maxIndent =
+                    specified ?? Math.max(0, ...correctLevels) + 1;
+
+                if (dependencyValues.indentation) {
+                    blocks.forEach((block, ind) => {
+                        if (block.isDistractor || !block.indentSpecified) {
+                            return;
+                        }
+                        const level = validLevel(block.indent);
+                        if (level === null || level > maxIndent) {
+                            diagnostics.push(
+                                codedDiagnostic({
+                                    type: "warning",
+                                    code: "doenet-w0239",
+                                    args: {
+                                        index: ind + 1,
+                                        indent: String(block.indent),
+                                        maxIndent,
+                                    },
+                                }),
+                            );
+                        }
+                    });
+                }
+
+                return {
+                    setValue: { maxIndent, indentChecked: true },
+                    sendDiagnostics: diagnostics,
+                };
+            },
         };
 
         // A hidden block takes no part: it is not shown, cannot be moved, and
@@ -516,35 +1036,6 @@ export default class Parsons extends BlockScoredComponent {
                         ),
                         blockTexts: blocks.map(
                             (block) => block.stateValues.text,
-                        ),
-                    },
-                };
-            },
-        };
-
-        stateVariableDefinitions.correctOrder = {
-            description:
-                "The indices of the non-distractor blocks in the order they were written, counting from 1, which is the arrangement that earns credit.",
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "numberList",
-            },
-            returnDependencies: () => ({
-                blockChildren: {
-                    dependencyType: "child",
-                    childGroups: ["blocks"],
-                    variableNames: ["isDistractor", "hidden"],
-                },
-            }),
-            definition({ dependencyValues }) {
-                return {
-                    setValue: {
-                        correctOrder: dependencyValues.blockChildren.flatMap(
-                            (block, ind) =>
-                                block.stateValues.isDistractor ||
-                                block.stateValues.hidden
-                                    ? []
-                                    : [ind + 1],
                         ),
                     },
                 };
@@ -781,6 +1272,78 @@ export default class Parsons extends BlockScoredComponent {
             },
         };
 
+        // The level of each block in the solution, by authored index, when
+        // the reader indents. A block not listed is at level 0, so every
+        // block is placed at level 0 and the level a block arrives at says
+        // nothing about it, and a saved state from before indentation
+        // restores as it was shown. A block returned to the pile loses its
+        // entry (`moveBlock`).
+        stateVariableDefinitions.indents = {
+            hasEssential: true,
+            returnDependencies: () => ({}),
+            definition: () => ({
+                useEssentialOrDefaultValue: {
+                    indents: {
+                        get defaultValue() {
+                            return {};
+                        },
+                    },
+                },
+            }),
+            inverseDefinition({ desiredStateVariableValues }) {
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setEssentialValue: "indents",
+                            value: { ...desiredStateVariableValues.indents },
+                        },
+                    ],
+                };
+            },
+        };
+
+        // The level of each block in the solution, top to bottom: what the
+        // reader sees, so the renderer may know it. All 0 without
+        // `indentation`.
+        stateVariableDefinitions.solutionLevels = {
+            forRenderer: true,
+            returnDependencies: () => ({
+                solutionIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "solutionIndices",
+                },
+                indents: {
+                    dependencyType: "stateVariable",
+                    variableName: "indents",
+                },
+                indentation: {
+                    dependencyType: "stateVariable",
+                    variableName: "indentation",
+                },
+                maxIndent: {
+                    dependencyType: "stateVariable",
+                    variableName: "maxIndent",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { solutionIndices, indents, indentation, maxIndent } =
+                    dependencyValues;
+                return {
+                    setValue: {
+                        solutionLevels: solutionIndices.map((ind) =>
+                            indentation
+                                ? Math.min(
+                                      validLevel(indents[ind]) ?? 0,
+                                      maxIndent,
+                                  )
+                                : 0,
+                        ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.unusedIndices = {
             returnDependencies: () => ({
                 blockOrder: {
@@ -907,13 +1470,13 @@ export default class Parsons extends BlockScoredComponent {
                     dependencyType: "stateVariable",
                     variableName: "solutionIndices",
                 },
-                correctOrder: {
+                solutionLevels: {
                     dependencyType: "stateVariable",
-                    variableName: "correctOrder",
+                    variableName: "solutionLevels",
                 },
-                blockClasses: {
+                gradingKey: {
                     dependencyType: "stateVariable",
-                    variableName: "blockClasses",
+                    variableName: "gradingKey",
                 },
                 numBlocks: {
                     dependencyType: "stateVariable",
@@ -921,14 +1484,20 @@ export default class Parsons extends BlockScoredComponent {
                 },
             }),
             definition({ dependencyValues }) {
+                const { solutionIndices, solutionLevels } = dependencyValues;
                 // With no blocks there is no problem to get right.
                 const creditAchievedIfSubmit =
                     dependencyValues.numBlocks === 0
                         ? 0
                         : calculateParsonsCredit({
-                              solutionIndices: dependencyValues.solutionIndices,
-                              correctOrder: dependencyValues.correctOrder,
-                              blockClasses: dependencyValues.blockClasses,
+                              solutionIndices,
+                              indents: Object.fromEntries(
+                                  solutionIndices.map((ind, i) => [
+                                      ind,
+                                      solutionLevels[i],
+                                  ]),
+                              ),
+                              key: dependencyValues.gradingKey,
                           });
                 return { setValue: { creditAchievedIfSubmit } };
             },
@@ -1006,11 +1575,10 @@ export default class Parsons extends BlockScoredComponent {
         if (toPosition != null && !Number.isInteger(toPosition)) {
             return;
         }
-        const blockOrder = await this.stateValues.blockOrder;
-        if (!Number.isInteger(slot) || slot < 1 || slot > blockOrder.length) {
+        const blockIndex = await this.blockIndexOfSlot(slot);
+        if (blockIndex === null) {
             return;
         }
-        const blockIndex = blockOrder[slot - 1];
 
         const activeBlockIndices = await this.stateValues.activeBlockIndices;
         if (!activeBlockIndices.includes(blockIndex)) {
@@ -1043,15 +1611,31 @@ export default class Parsons extends BlockScoredComponent {
             return;
         }
 
+        const updateInstructions = [
+            {
+                updateType: "updateValue",
+                componentIdx: this.componentIdx,
+                stateVariable: "arrangement",
+                value: nextSolutionIndices,
+            },
+        ];
+
+        // A block returned to the pile loses its level, so it is placed at
+        // level 0 again, like every block.
+        const indents = await this.stateValues.indents;
+        if (toArea === "unused" && blockIndex in indents) {
+            const nextIndents = { ...indents };
+            delete nextIndents[blockIndex];
+            updateInstructions.push({
+                updateType: "updateValue",
+                componentIdx: this.componentIdx,
+                stateVariable: "indents",
+                value: nextIndents,
+            });
+        }
+
         await this.coreFunctions.performUpdate({
-            updateInstructions: [
-                {
-                    updateType: "updateValue",
-                    componentIdx: this.componentIdx,
-                    stateVariable: "arrangement",
-                    value: nextSolutionIndices,
-                },
-            ],
+            updateInstructions,
             actionId,
             sourceInformation,
             skipRendererUpdate: true,
@@ -1078,6 +1662,106 @@ export default class Parsons extends BlockScoredComponent {
         });
     }
 
+    /**
+     * The authored index of the block in pile slot `slot` (its position in
+     * `blockOrder`, counting from 1), which is how the renderer names a
+     * block, or `null` when there is no such slot.
+     */
+    async blockIndexOfSlot(slot) {
+        const blockOrder = await this.stateValues.blockOrder;
+        if (!Number.isInteger(slot) || slot < 1 || slot > blockOrder.length) {
+            return null;
+        }
+        return blockOrder[slot - 1];
+    }
+
+    /**
+     * Set the indentation level of one block in the solution area to
+     * `indent`, an absolute level clamped to 0 through `maxIndent`, so a
+     * repeated or stale request repeats rather than overshoots. The block is
+     * named by `slot`, its position in the pile, as the renderer knows it.
+     * Ignored without `indentation`, for a block not in the solution, and
+     * when it would change nothing.
+     */
+    async setIndent({
+        slot,
+        indent,
+        actionId,
+        sourceInformation = {},
+        skipRendererUpdate = false,
+    }) {
+        if (
+            (await this.stateValues.disabled) ||
+            (await this.stateValues.fixed) ||
+            !(await this.stateValues.indentation)
+        ) {
+            return;
+        }
+        if (!Number.isInteger(indent)) {
+            return;
+        }
+        const blockIndex = await this.blockIndexOfSlot(slot);
+        if (blockIndex === null) {
+            return;
+        }
+
+        const solutionIndices = await this.stateValues.solutionIndices;
+        const position = solutionIndices.indexOf(blockIndex);
+        if (position === -1) {
+            return;
+        }
+
+        const maxIndent = await this.stateValues.maxIndent;
+        const level = Math.max(0, Math.min(indent, maxIndent));
+        const solutionLevels = await this.stateValues.solutionLevels;
+        if (solutionLevels[position] === level) {
+            return;
+        }
+
+        const nextIndents = { ...(await this.stateValues.indents) };
+        if (level === 0) {
+            delete nextIndents[blockIndex];
+        } else {
+            nextIndents[blockIndex] = level;
+        }
+
+        await this.coreFunctions.performUpdate({
+            updateInstructions: [
+                {
+                    updateType: "updateValue",
+                    componentIdx: this.componentIdx,
+                    stateVariable: "indents",
+                    value: nextIndents,
+                },
+            ],
+            actionId,
+            sourceInformation,
+            skipRendererUpdate: true,
+            event: {
+                verb: "interacted",
+                object: {
+                    componentIdx: this.componentIdx,
+                    componentType: this.componentType,
+                },
+                result: {
+                    blockIndex,
+                    indent: level,
+                    response: solutionIndices,
+                    indents: solutionLevels.map((l, i) =>
+                        i === position ? level : l,
+                    ),
+                },
+            },
+        });
+
+        return await this.coreFunctions.triggerChainedActions({
+            componentIdx: this.componentIdx,
+            actionId,
+            sourceInformation,
+            skipRendererUpdate,
+        });
+    }
+
     async submitAnswer({
         actionId,
         sourceInformation = {},
@@ -1088,13 +1772,28 @@ export default class Parsons extends BlockScoredComponent {
     }) {
         // A grader reading the submission sees the blocks' text, not the
         // indices the shuffled pile happened to give them.
+        // With indentation, each line is indented 4 spaces per level, so it
+        // reads as the code the reader built.
         const blockTexts = await this.stateValues.blockTexts;
+        const solutionLevels = await this.stateValues.solutionLevels;
 
         return await submitScoredComponentResponses({
             component: this,
             responseComponentType: "integer",
-            describeResponse: (blockIndex) =>
-                blockTexts[blockIndex - 1] || String(blockIndex),
+            describeResponse: (blockIndex, i) =>
+                "    ".repeat(solutionLevels[i] ?? 0) +
+                (blockTexts[blockIndex - 1] || String(blockIndex)),
+            // The levels are recorded beside the blocks, so a submission can
+            // be graded again from its record.
+            extraUpdateInstructions: [
+                {
+                    updateType: "updateValue",
+                    componentIdx: this.componentIdx,
+                    stateVariable: "submittedIndents",
+                    value: solutionLevels,
+                },
+            ],
+            extraResponseFields: { indents: solutionLevels },
             actionId,
             sourceInformation,
             skipRendererUpdate,

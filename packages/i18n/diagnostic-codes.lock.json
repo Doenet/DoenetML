@@ -387,5 +387,12 @@
     "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "parsons-no-blocks",
     "doenet-w0226": "parsons-all-distractors",
-    "doenet-w0232": "parsons-distractor-reads-like-correct-block"
+    "doenet-w0232": "parsons-distractor-reads-like-correct-block",
+    "doenet-w0233": "parsons-match-partial-no-effect",
+    "doenet-w0234": "parsons-dependency-unconstrained",
+    "doenet-w0235": "parsons-dependency-bad-reference",
+    "doenet-w0236": "parsons-dependency-cycle",
+    "doenet-w0237": "parsons-identical-lines-cap",
+    "doenet-w0238": "parsons-indent-ignored",
+    "doenet-w0239": "parsons-indent-out-of-range"
 }

@@ -469,6 +469,13 @@ export type MessageKey =
     | "parsons-no-blocks"
     | "parsons-all-distractors"
     | "parsons-distractor-reads-like-correct-block"
+    | "parsons-match-partial-no-effect"
+    | "parsons-dependency-unconstrained"
+    | "parsons-dependency-bad-reference"
+    | "parsons-dependency-cycle"
+    | "parsons-identical-lines-cap"
+    | "parsons-indent-ignored"
+    | "parsons-indent-out-of-range"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -1250,6 +1257,13 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-no-blocks",
     "parsons-all-distractors",
     "parsons-distractor-reads-like-correct-block",
+    "parsons-match-partial-no-effect",
+    "parsons-dependency-unconstrained",
+    "parsons-dependency-bad-reference",
+    "parsons-dependency-cycle",
+    "parsons-identical-lines-cap",
+    "parsons-indent-ignored",
+    "parsons-indent-out-of-range",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",

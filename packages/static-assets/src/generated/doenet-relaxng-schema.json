@@ -180787,6 +180787,19 @@
                         "false"
                     ]
                 },
+                "indentation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "maxIndent": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
                 "solutionLabel": {
                     "optional": true,
                     "type": [
@@ -180936,6 +180949,13 @@
                     "fromAttribute": true
                 },
                 {
+                    "name": "indentation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the reader also indents the blocks in the solution, and each correct block must sit at the level its `indent` gives.",
+                    "fromAttribute": true
+                },
+                {
                     "name": "hidden",
                     "type": "boolean",
                     "isArray": false,
@@ -181058,6 +181078,20 @@
                     ]
                 },
                 {
+                    "name": "submittedIndents",
+                    "type": "integer",
+                    "isArray": true,
+                    "description": "The indentation levels of the blocks in the most recently submitted solution, from top to bottom, aligned with `submittedResponses`.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "integer",
+                            "numDimensions": 1
+                        }
+                    ]
+                },
+                {
                     "name": "shortDescription",
                     "type": "text",
                     "isArray": false,
@@ -181079,7 +181113,19 @@
                     "name": "correctOrder",
                     "type": "numberList",
                     "isArray": false,
-                    "description": "The indices of the non-distractor blocks in the order they were written, counting from 1, which is the arrangement that earns credit."
+                    "description": "The indices of the non-distractor blocks, counting from 1, in an order that earns credit: the order they were written in, unless `dependsOn` allows others, in which case the order that, at each step, takes the block written first among those that may come next."
+                },
+                {
+                    "name": "correctOrderIsUnique",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether `correctOrder` is the only order of the non-distractor blocks that earns credit."
+                },
+                {
+                    "name": "maxIndent",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The deepest indentation level a block can be moved to, counting from 0: as given, or one more than the deepest level a correct block is written at."
                 },
                 {
                     "name": "blockOrder",
@@ -181177,6 +181223,18 @@
                     "type": [
                         "true",
                         "false"
+                    ]
+                },
+                "dependsOn": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "indent": {
+                    "optional": true,
+                    "type": [
+                        "string"
                     ]
                 }
             },
@@ -181994,6 +182052,12 @@
                     "type": "text",
                     "isArray": false,
                     "description": "The block's content as a text string."
+                },
+                {
+                    "name": "indent",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The indentation level this block belongs at, counting from 0 (0 when not given). Used only when the enclosing `<parsons>` has `indentation`."
                 }
             ]
         },

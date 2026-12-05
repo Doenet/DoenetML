@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { moveParsonsBlock, submitAnswer } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    buildParsonsKey,
+    calculateParsonsCredit,
+} from "../../components/Parsons";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -384,6 +388,19 @@ describe("Parsons tag tests @group1", async () => {
 
         const sv = await stateValuesOf(core, parsonsIdx);
         expect(sv.creditAchieved).eq(0);
+
+        // The author is told it does nothing; leaving it off, or writing
+        // it false, says nothing.
+        const warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0233"]);
+        expect(warnings[0].message).toContain("showLineFeedback");
+
+        for (const attributes of [`matchPartial="false"`, ""]) {
+            const { core } = await createTestCore({
+                doenetML: basicParsons({ attributes }),
+            });
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        }
     });
 
     it("submit flow: counters, justSubmitted, document credit and weight", async () => {
@@ -1098,5 +1115,1102 @@ describe("Parsons tag tests @group1", async () => {
             .filter((child: any) => child && typeof child === "object")
             .map((child: any) => child.id);
         expect(allIds.some((id: string) => /^s:\d/.test(id))).eq(true);
+    });
+});
+
+/**
+ * A block as `buildParsonsKey` reads it. `componentIdx` is the block's
+ * authored index plus 100, so a target is easy to name.
+ */
+function keyBlock(
+    index: number,
+    {
+        isDistractor = false,
+        hidden = false,
+        text = `line ${index}`,
+        dependsOn,
+        indent = 0,
+    }: {
+        isDistractor?: boolean;
+        hidden?: boolean;
+        text?: string;
+        dependsOn?: (number | null)[];
+        indent?: number;
+    } = {},
+) {
+    return {
+        componentIdx: 100 + index,
+        isDistractor,
+        hidden,
+        contentKey: text,
+        dependsOnSpecified: dependsOn !== undefined,
+        dependsOnTargets: (dependsOn ?? []).map((target) => ({
+            componentIdx: target === null ? null : 100 + target,
+        })),
+        indent,
+    };
+}
+
+describe("Parsons grader @group1", () => {
+    type CreditCase = {
+        solution: number[];
+        indents?: Record<number, number>;
+        credit: number;
+    };
+    type GraderTable = {
+        name: string;
+        key: {
+            correctOrder: number[];
+            textClasses?: number[];
+            predecessors: Record<number, number[]> | null;
+            correctIndents: Record<number, number> | null;
+        };
+        cases: CreditCase[];
+    };
+
+    // The swap of `a` and `b` through `t`: `a = 3` and `b = 5` in either
+    // order, then `t = a`, `a = b`, `b = t`; block 6 is a distractor.
+    const swapPredecessors = {
+        1: [],
+        2: [],
+        3: [1, 2],
+        4: [1, 2, 3],
+        5: [1, 2, 3, 4],
+    };
+
+    // `a()` and `b()` in either order, each followed somewhere by its own
+    // `i += 1` (blocks 3 and 4 read the same), then `done()`.
+    const twinPredecessors = {
+        1: [],
+        2: [],
+        3: [1],
+        4: [2],
+        5: [1, 2, 3, 4],
+    };
+
+    const tables: GraderTable[] = [
+        {
+            name: "single order",
+            key: {
+                correctOrder: [1, 2, 3],
+                predecessors: null,
+                correctIndents: null,
+            },
+            cases: [
+                { solution: [1, 2, 3], credit: 1 },
+                { solution: [1, 3, 2], credit: 0 },
+                { solution: [1, 2], credit: 0 },
+                { solution: [1, 2, 3, 4], credit: 0 },
+                { solution: [4, 1, 2], credit: 0 },
+                { solution: [], credit: 0 },
+                // levels are not graded without indentation
+                { solution: [1, 2, 3], indents: { 2: 3 }, credit: 1 },
+            ],
+        },
+        {
+            name: "single order, identical lines",
+            key: {
+                correctOrder: [1, 2, 3, 4, 5, 6],
+                textClasses: [1, 2, 3, 4, 5, 3],
+                predecessors: null,
+                correctIndents: null,
+            },
+            cases: [
+                { solution: [1, 2, 3, 4, 5, 6], credit: 1 },
+                { solution: [1, 2, 6, 4, 5, 3], credit: 1 },
+                { solution: [1, 2, 3, 6, 5, 4], credit: 0 },
+            ],
+        },
+        {
+            name: "single order, indentation",
+            key: {
+                correctOrder: [1, 2, 3],
+                predecessors: null,
+                correctIndents: { 1: 0, 2: 1, 3: 1 },
+            },
+            cases: [
+                { solution: [1, 2, 3], indents: { 2: 1, 3: 1 }, credit: 1 },
+                { solution: [1, 2, 3], indents: { 2: 1 }, credit: 0 },
+                { solution: [1, 2, 3], credit: 0 },
+                // shifted right is wrong: levels are absolute
+                {
+                    solution: [1, 2, 3],
+                    indents: { 1: 1, 2: 2, 3: 2 },
+                    credit: 0,
+                },
+                { solution: [1, 3, 2], indents: { 2: 1, 3: 1 }, credit: 0 },
+            ],
+        },
+        {
+            name: "single order, identical lines at different levels",
+            key: {
+                correctOrder: [1, 2, 3, 4, 5],
+                textClasses: [1, 2, 3, 4, 3],
+                predecessors: null,
+                correctIndents: { 1: 0, 2: 1, 3: 2, 4: 0, 5: 1 },
+            },
+            cases: [
+                {
+                    solution: [1, 2, 3, 4, 5],
+                    indents: { 2: 1, 3: 2, 5: 1 },
+                    credit: 1,
+                },
+                // the twins swapped, each at the level of the place it took:
+                // the reader sees the right program
+                {
+                    solution: [1, 2, 5, 4, 3],
+                    indents: { 2: 1, 5: 2, 3: 1 },
+                    credit: 1,
+                },
+                // swapped, but each kept the level of the place it left
+                {
+                    solution: [1, 2, 5, 4, 3],
+                    indents: { 2: 1, 5: 1, 3: 2 },
+                    credit: 0,
+                },
+            ],
+        },
+        {
+            name: "dependencies",
+            key: {
+                correctOrder: [1, 2, 3, 4, 5],
+                predecessors: swapPredecessors,
+                correctIndents: null,
+            },
+            cases: [
+                { solution: [1, 2, 3, 4, 5], credit: 1 },
+                { solution: [2, 1, 3, 4, 5], credit: 1 },
+                { solution: [1, 3, 2, 4, 5], credit: 0 },
+                { solution: [1, 2, 3, 5, 4], credit: 0 },
+                { solution: [5, 4, 3, 2, 1], credit: 0 },
+                { solution: [2, 1, 3, 4], credit: 0 },
+                { solution: [2, 1, 3, 4, 5, 6], credit: 0 },
+                { solution: [2, 1, 3, 4, 6], credit: 0 },
+            ],
+        },
+        {
+            name: "dependencies, identical lines",
+            key: {
+                correctOrder: [1, 2, 3, 4, 5],
+                textClasses: [1, 2, 3, 3, 5],
+                predecessors: twinPredecessors,
+                correctIndents: null,
+            },
+            cases: [
+                { solution: [1, 2, 3, 4, 5], credit: 1 },
+                { solution: [2, 1, 4, 3, 5], credit: 1 },
+                { solution: [1, 3, 2, 4, 5], credit: 1 },
+                // block 4 stands where block 3 may: they read the same
+                { solution: [1, 4, 2, 3, 5], credit: 1 },
+                // no `i += 1` may come before both `a()` and `b()`
+                { solution: [4, 1, 2, 3, 5], credit: 0 },
+                { solution: [1, 2, 3, 5, 4], credit: 0 },
+            ],
+        },
+        {
+            name: "dependencies, identical lines at different levels",
+            key: {
+                correctOrder: [1, 2, 3, 4, 5],
+                textClasses: [1, 2, 3, 3, 5],
+                predecessors: twinPredecessors,
+                correctIndents: { 1: 0, 2: 0, 3: 1, 4: 2, 5: 0 },
+            },
+            cases: [
+                {
+                    solution: [1, 2, 3, 4, 5],
+                    indents: { 3: 1, 4: 2 },
+                    credit: 1,
+                },
+                // block 4 at level 1 is block 3's line, which may follow a()
+                {
+                    solution: [1, 4, 2, 3, 5],
+                    indents: { 4: 1, 3: 2 },
+                    credit: 1,
+                },
+                // at level 2 it is block 4's line, which must follow b()
+                {
+                    solution: [1, 4, 2, 3, 5],
+                    indents: { 4: 2, 3: 1 },
+                    credit: 0,
+                },
+                {
+                    solution: [1, 2, 3, 4, 5],
+                    indents: { 3: 1, 4: 1 },
+                    credit: 0,
+                },
+            ],
+        },
+        {
+            name: "dependencies, a distractor that reads like a correct block",
+            key: {
+                correctOrder: [1, 2, 3],
+                textClasses: [1, 2, 3, 2],
+                predecessors: { 1: [], 2: [1], 3: [1, 2] },
+                correctIndents: null,
+            },
+            cases: [
+                { solution: [1, 2, 3], credit: 1 },
+                { solution: [1, 4, 3], credit: 1 },
+                { solution: [1, 2, 4], credit: 0 },
+                { solution: [1, 2, 3, 4], credit: 0 },
+            ],
+        },
+        {
+            name: "nothing correct",
+            key: {
+                correctOrder: [],
+                predecessors: null,
+                correctIndents: null,
+            },
+            cases: [
+                { solution: [], credit: 1 },
+                { solution: [1], credit: 0 },
+            ],
+        },
+    ];
+
+    for (const { name, key, cases } of tables) {
+        it(`calculateParsonsCredit: ${name}`, () => {
+            for (const { solution, indents = {}, credit } of cases) {
+                expect(
+                    calculateParsonsCredit({
+                        solutionIndices: solution,
+                        indents,
+                        key,
+                    }),
+                    `${solution.join(",")} ${JSON.stringify(indents)}`,
+                ).eq(credit);
+            }
+        });
+    }
+
+    it("buildParsonsKey: no dependsOn is one order, the order written", () => {
+        const { key, correctOrderIsUnique, diagnostics } = buildParsonsKey({
+            blocks: [
+                keyBlock(1),
+                keyBlock(2, { isDistractor: true }),
+                keyBlock(3),
+                keyBlock(4, { hidden: true }),
+            ],
+            indentation: false,
+        });
+        expect(key.correctOrder).eqls([1, 3]);
+        expect(key.predecessors).eq(null);
+        expect(key.correctIndents).eq(null);
+        expect(correctOrderIsUnique).eq(true);
+        expect(diagnostics).eqls([]);
+    });
+
+    it("buildParsonsKey: dependsOn gives the closure, and a stable topological order", () => {
+        const { key, correctOrderIsUnique, diagnostics } = buildParsonsKey({
+            blocks: [
+                keyBlock(1, { dependsOn: [] }),
+                keyBlock(2, { dependsOn: [] }),
+                keyBlock(3, { dependsOn: [1, 2] }),
+                keyBlock(4, { dependsOn: [3] }),
+                keyBlock(5, { dependsOn: [4] }),
+                keyBlock(6, { isDistractor: true }),
+            ],
+            indentation: false,
+        });
+        expect(key.correctOrder).eqls([1, 2, 3, 4, 5]);
+        expect(key.predecessors).eqls(swapPredecessors);
+        expect(correctOrderIsUnique).eq(false);
+        expect(diagnostics).eqls([]);
+    });
+
+    it("buildParsonsKey: a forward reference puts the block after its target", () => {
+        const { key, correctOrderIsUnique, diagnostics } = buildParsonsKey({
+            blocks: [
+                keyBlock(1, { dependsOn: [3] }),
+                keyBlock(2, { dependsOn: [] }),
+                keyBlock(3, { dependsOn: [2] }),
+            ],
+            indentation: false,
+        });
+        // The order written, 1 2 3, would put block 1 before block 3.
+        expect(key.correctOrder).eqls([2, 3, 1]);
+        expect(correctOrderIsUnique).eq(true);
+        expect(diagnostics).eqls([]);
+        expect(
+            calculateParsonsCredit({
+                solutionIndices: key.correctOrder,
+                indents: {},
+                key,
+            }),
+        ).eq(1);
+        expect(
+            calculateParsonsCredit({
+                solutionIndices: [1, 2, 3],
+                indents: {},
+                key,
+            }),
+        ).eq(0);
+    });
+
+    it("buildParsonsKey: a broken key fails strict, to the order written", () => {
+        const cases: {
+            blocks: ReturnType<typeof keyBlock>[];
+            codes: string[];
+            reasons?: string[];
+        }[] = [
+            // a cycle, and a block that depends on itself
+            {
+                blocks: [
+                    keyBlock(1, { dependsOn: [2] }),
+                    keyBlock(2, { dependsOn: [1] }),
+                    keyBlock(3, { dependsOn: [] }),
+                ],
+                codes: ["doenet-w0236"],
+            },
+            {
+                blocks: [
+                    keyBlock(1, { dependsOn: [1] }),
+                    keyBlock(2, { dependsOn: [] }),
+                ],
+                codes: ["doenet-w0236"],
+            },
+            // a reference to a distractor, a hidden block, something else,
+            // and nothing
+            {
+                blocks: [
+                    keyBlock(1, { dependsOn: [] }),
+                    keyBlock(2, { dependsOn: [3] }),
+                    keyBlock(3, { isDistractor: true }),
+                ],
+                codes: ["doenet-w0235"],
+                reasons: ["distractor"],
+            },
+            {
+                blocks: [
+                    keyBlock(1, { dependsOn: [] }),
+                    keyBlock(2, { dependsOn: [3] }),
+                    keyBlock(3, { hidden: true }),
+                ],
+                codes: ["doenet-w0235"],
+                reasons: ["hidden"],
+            },
+            {
+                blocks: [
+                    keyBlock(1, { dependsOn: [] }),
+                    keyBlock(2, { dependsOn: [1, 50] }),
+                ],
+                codes: ["doenet-w0235"],
+                reasons: ["other"],
+            },
+            {
+                blocks: [
+                    keyBlock(1, { dependsOn: [] }),
+                    keyBlock(2, { dependsOn: [null] }),
+                ],
+                codes: ["doenet-w0235"],
+                reasons: ["other"],
+            },
+        ];
+        for (const { blocks, codes, reasons } of cases) {
+            const { key, correctOrderIsUnique, diagnostics } = buildParsonsKey({
+                blocks,
+                indentation: false,
+            });
+            const correct = blocks.flatMap((block, ind) =>
+                block.isDistractor || block.hidden ? [] : [ind + 1],
+            );
+            expect(key.predecessors).eq(null);
+            expect(key.correctOrder).eqls(correct);
+            expect(correctOrderIsUnique).eq(true);
+            expect(diagnostics.map((d: any) => d.code)).eqls(codes);
+            if (reasons) {
+                expect(diagnostics.map((d: any) => d.args.reason)).eqls(
+                    reasons,
+                );
+            }
+            // only the order written earns credit
+            expect(
+                calculateParsonsCredit({
+                    solutionIndices: correct,
+                    indents: {},
+                    key,
+                }),
+            ).eq(1);
+            expect(
+                calculateParsonsCredit({
+                    solutionIndices: [...correct].reverse(),
+                    indents: {},
+                    key,
+                }),
+            ).eq(0);
+        }
+    });
+
+    it("buildParsonsKey: dependsOn on a distractor is ignored, with a warning", () => {
+        const { key, diagnostics } = buildParsonsKey({
+            blocks: [
+                keyBlock(1),
+                keyBlock(2),
+                keyBlock(3, { isDistractor: true, dependsOn: [1] }),
+            ],
+            indentation: false,
+        });
+        expect(key.predecessors).eq(null);
+        expect(key.correctOrder).eqls([1, 2]);
+        expect(diagnostics).eqls([
+            {
+                code: "doenet-w0235",
+                args: { reason: "onDistractor", index: 3 },
+                position: undefined,
+                sourceDoc: undefined,
+            },
+        ]);
+    });
+
+    it("buildParsonsKey: a correct block nothing constrains is reported, unless dependsOn is empty", () => {
+        let { key, diagnostics } = buildParsonsKey({
+            blocks: [keyBlock(1), keyBlock(2), keyBlock(3, { dependsOn: [2] })],
+            indentation: false,
+        });
+        expect(key.predecessors).eqls({ 1: [], 2: [], 3: [2] });
+        expect(diagnostics).eqls([
+            { code: "doenet-w0234", args: { index: 1 } },
+        ]);
+        // block 1 may now go anywhere, as the author says
+        expect(
+            calculateParsonsCredit({
+                solutionIndices: [2, 3, 1],
+                indents: {},
+                key,
+            }),
+        ).eq(1);
+
+        ({ diagnostics } = buildParsonsKey({
+            blocks: [
+                keyBlock(1, { dependsOn: [] }),
+                keyBlock(2),
+                keyBlock(3, { dependsOn: [2] }),
+            ],
+            indentation: false,
+        }));
+        expect(diagnostics).eqls([]);
+
+        // one correct block is never unconstrained
+        ({ diagnostics } = buildParsonsKey({
+            blocks: [
+                keyBlock(1, { dependsOn: [] }),
+                keyBlock(2, { isDistractor: true }),
+            ],
+            indentation: false,
+        }));
+        expect(diagnostics).eqls([]);
+    });
+
+    it("buildParsonsKey: classes of identical lines include the level, with indentation", () => {
+        const blocks = [
+            keyBlock(1, { text: "if a:" }),
+            keyBlock(2, { text: "x", indent: 1 }),
+            keyBlock(3, { text: "x", indent: 2 }),
+            keyBlock(4, { text: "x", indent: 1, isDistractor: true }),
+            keyBlock(5, { text: "y", indent: -1 }),
+        ];
+        const { key } = buildParsonsKey({ blocks, indentation: true });
+        expect(key.textClasses).eqls([1, 2, 2, 2, 5]);
+        // a level that cannot be reached matches nothing
+        expect(key.correctIndents).eqls({ 1: 0, 2: 1, 3: 2, 5: -1 });
+
+        expect(
+            buildParsonsKey({ blocks, indentation: false }).key.correctIndents,
+        ).eq(null);
+    });
+
+    it("buildParsonsKey: too many identical lines are graded as themselves", () => {
+        for (const [numTwins, capped] of [
+            [7, false],
+            [8, true],
+        ] as const) {
+            const blocks = [
+                keyBlock(1, { dependsOn: [] }),
+                ...[...Array(numTwins).keys()].map((i) =>
+                    keyBlock(i + 2, { text: "}", dependsOn: [1] }),
+                ),
+            ];
+            const { key, diagnostics } = buildParsonsKey({
+                blocks,
+                indentation: false,
+            });
+            expect(diagnostics.map((d: any) => d.code)).eqls(
+                capped ? ["doenet-w0237"] : [],
+            );
+            expect(key.textClasses).eqls(
+                capped
+                    ? blocks.map((_, ind) => ind + 1)
+                    : [1, ...Array(numTwins).fill(2)],
+            );
+        }
+
+        // The same lines in one order are compared as text, with no search
+        // and so no bound.
+        const blocks = [...Array(9).keys()].map((i) =>
+            keyBlock(i + 1, { text: "}" }),
+        );
+        const { key, diagnostics } = buildParsonsKey({
+            blocks,
+            indentation: false,
+        });
+        expect(diagnostics).eqls([]);
+        expect(
+            calculateParsonsCredit({
+                solutionIndices: [9, 8, 7, 6, 5, 4, 3, 2, 1],
+                indents: {},
+                key,
+            }),
+        ).eq(1);
+    });
+});
+
+/**
+ * Put the blocks with the given authored indices into the solution area, in
+ * order, naming each by its pile slot, as the renderer does.
+ */
+async function arrangeBySlot({
+    core,
+    parsonsIdx,
+    solution,
+}: {
+    core: any;
+    parsonsIdx: number;
+    solution: number[];
+}) {
+    const { blockOrder } = await stateValuesOf(core, parsonsIdx);
+    for (const blockIndex of solution) {
+        await core.requestAction({
+            componentIdx: parsonsIdx,
+            actionName: "moveBlock",
+            args: {
+                slot: blockOrder.indexOf(blockIndex) + 1,
+                toArea: "solution",
+            },
+        });
+    }
+}
+
+describe("Parsons dependencies and indentation @group1", async () => {
+    const swapDoenetML = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Swap the values of a and b</label>
+        <block name="ga">a = 3</block>
+        <block name="gb">b = 5</block>
+        <block name="gt" dependsOn="$ga $gb">t = a</block>
+        <block name="gs" dependsOn="$gt">a = b</block>
+        <block dependsOn="$gs">b = t</block>
+        <block isDistractor>a = t</block>
+    </parsons>
+    `;
+
+    it("dependsOn: every order that keeps the dependencies earns credit", async () => {
+        const cases: { solution: number[]; credit: number }[] = [
+            { solution: [1, 2, 3, 4, 5], credit: 1 },
+            { solution: [2, 1, 3, 4, 5], credit: 1 },
+            { solution: [1, 3, 2, 4, 5], credit: 0 },
+            { solution: [2, 1, 3, 5, 4], credit: 0 },
+            { solution: [2, 1, 3, 4, 5, 6], credit: 0 },
+        ];
+        for (const { solution, credit } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: swapDoenetML,
+            });
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            await arrangeBySlot({ core, parsonsIdx, solution });
+            await submitAnswer({ componentIdx: parsonsIdx, core });
+            const sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchieved, solution.join(",")).eq(credit);
+            expect(sv.correctOrder).eqls([1, 2, 3, 4, 5]);
+            expect(sv.correctOrderIsUnique).eq(false);
+        }
+    });
+
+    it("dependsOn: a forward reference gives a correctOrder that earns credit", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Forward</label>
+        <block name="x1" dependsOn="$x2">second</block>
+        <block name="x2" dependsOn="">first</block>
+    </parsons>
+    <p name="shown">$p.correctOrder $p.correctOrderIsUnique</p>
+    `,
+        });
+        expect(getDiagnosticsByType(core).warnings).eqls([]);
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        let sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.correctOrder).eqls([2, 1]);
+        expect(sv.correctOrderIsUnique).eq(true);
+        expect(
+            (await stateValuesOf(core, await resolvePathToNodeIdx("shown")))
+                .text,
+        ).eq("2, 1 true");
+
+        await arrangeBySlot({ core, parsonsIdx, solution: sv.correctOrder });
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.creditAchievedIfSubmit).eq(1);
+    });
+
+    it("dependsOn: bad references and cycles grade by the order written, with warnings", async () => {
+        const cases: { blocks: string; code: string; after?: string }[] = [
+            {
+                blocks: `<block name="z1">one</block>
+        <block name="z2" dependsOn="$z1 $zd">two</block>
+        <block name="zd" isDistractor>no</block>`,
+                code: "doenet-w0235",
+            },
+            {
+                blocks: `<block name="z1">one</block>
+        <block name="z2" dependsOn="$z1 $zh">two</block>
+        <block name="zh" hide>hidden</block>`,
+                code: "doenet-w0235",
+            },
+            {
+                blocks: `<block name="z1">one</block>
+        <block name="z2" dependsOn="$z1 $outside">two</block>`,
+                code: "doenet-w0235",
+                after: `<p name="outside">not a block</p>`,
+            },
+            {
+                blocks: `<block name="z1">one</block>
+        <block name="z2" dependsOn="$z1 $q.y1">two</block>`,
+                code: "doenet-w0235",
+                after: `<parsons name="q"><label>Other</label><block name="y1">elsewhere</block></parsons>`,
+            },
+            {
+                blocks: `<block name="z1" dependsOn="$z2">one</block>
+        <block name="z2" dependsOn="$z1">two</block>`,
+                code: "doenet-w0236",
+            },
+        ];
+        for (const { blocks, code, after = "" } of cases) {
+            const doenetML = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Broken key</label>
+        ${blocks}
+    </parsons>
+    ${after}
+    `;
+            for (const { solution, credit } of [
+                { solution: [1, 2], credit: 1 },
+                { solution: [2, 1], credit: 0 },
+            ]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const codes = getDiagnosticsByType(core).warnings.map(
+                    (w: any) => w.code,
+                );
+                expect(codes, blocks).toContain(code);
+                const parsonsIdx = await resolvePathToNodeIdx("p");
+                const sv = await stateValuesOf(core, parsonsIdx);
+                expect(sv.correctOrder).eqls([1, 2]);
+                expect(sv.correctOrderIsUnique).eq(true);
+                await arrangeBySlot({ core, parsonsIdx, solution });
+                expect(
+                    (await stateValuesOf(core, parsonsIdx))
+                        .creditAchievedIfSubmit,
+                    blocks + solution.join(","),
+                ).eq(credit);
+            }
+        }
+    });
+
+    it("dependsOn: an unconstrained block warns unless dependsOn is empty; on a distractor it is ignored", async () => {
+        let { core } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>One dependsOn</label>
+        <block name="u1">one</block>
+        <block name="u2">two</block>
+        <block dependsOn="$u2">three</block>
+    </parsons>
+    `,
+        });
+        let warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0234"]);
+        expect(warnings[0].message).toContain("Block 1 ");
+
+        ({ core } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>One dependsOn</label>
+        <block name="u1" dependsOn="">one</block>
+        <block name="u2">two</block>
+        <block dependsOn="$u2">three</block>
+        <block isDistractor dependsOn="$u2">four</block>
+    </parsons>
+    `,
+        }));
+        warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0235"]);
+        expect(warnings[0].message).toContain("is a distractor");
+    });
+
+    /** The plan's example: the largest value in a list, in Python. */
+    const largestDoenetML = ({
+        attributes = `indentation`,
+        extra = "",
+    }: { attributes?: string; extra?: string } = {}) => `
+    <parsons name="p" shuffleOrder="false" ${attributes}>
+        <label>Return the largest value in xs</label>
+        <block>def largest(xs):</block>
+        <block indent="1">best = xs[0]</block>
+        <block indent="1">for x in xs:</block>
+        <block indent="2">if x > best:</block>
+        <block indent="3">best = x</block>
+        <block indent="1">return best</block>
+        <block isDistractor indent="2">return x</block>
+        ${extra}
+    </parsons>
+    <p name="levels">$p.submittedIndents</p>
+    `;
+
+    const largestLevels = [0, 1, 1, 2, 3, 1];
+
+    async function setIndent(
+        core: any,
+        componentIdx: number,
+        args: Record<string, unknown>,
+    ) {
+        await core.requestAction({
+            componentIdx,
+            actionName: "setIndent",
+            args,
+        });
+    }
+
+    it("indentation: every block starts at level 0, and credit needs every level", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: largestDoenetML(),
+        });
+        expect(getDiagnosticsByType(core).warnings).eqls([]);
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        await arrangeBySlot({ core, parsonsIdx, solution: [1, 2, 3, 4, 5, 6] });
+
+        let sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.indentation).eq(true);
+        expect(sv.maxIndent).eq(4);
+        expect(sv.solutionLevels).eqls([0, 0, 0, 0, 0, 0]);
+        expect(sv.creditAchievedIfSubmit).eq(0);
+
+        // slots are authored indices here, as the pile is not shuffled
+        for (const [i, level] of largestLevels.entries()) {
+            await setIndent(core, parsonsIdx, { slot: i + 1, indent: level });
+        }
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionLevels).eqls(largestLevels);
+        expect(sv.indents).eqls({ 2: 1, 3: 1, 4: 2, 5: 3, 6: 1 });
+        expect(sv.creditAchievedIfSubmit).eq(1);
+
+        // one level off is wrong
+        await setIndent(core, parsonsIdx, { slot: 6, indent: 2 });
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.creditAchievedIfSubmit).eq(0);
+
+        // and the whole program shifted right is wrong
+        for (const [i, level] of largestLevels.entries()) {
+            await setIndent(core, parsonsIdx, {
+                slot: i + 1,
+                indent: level + 1,
+            });
+        }
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionLevels).eqls(largestLevels.map((l) => l + 1));
+        expect(sv.creditAchievedIfSubmit).eq(0);
+    });
+
+    it("setIndent: absolute, clamped, by slot, and ignored when it cannot apply", async () => {
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: largestDoenetML({ attributes: "indentation" }),
+                requestedVariantIndex,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            const { blockOrder } = await stateValuesOf(core, parsonsIdx);
+
+            // Slot 3 is the block shown third in the pile.
+            await core.requestAction({
+                componentIdx: parsonsIdx,
+                actionName: "moveBlock",
+                args: { slot: 3, toArea: "solution" },
+            });
+            const block = blockOrder[2];
+
+            const levelAfter = async (args: Record<string, unknown>) => {
+                await setIndent(core, parsonsIdx, args);
+                const sv = await stateValuesOf(core, parsonsIdx);
+                return [sv.solutionLevels[0], sv.indents[block] ?? 0];
+            };
+
+            expect(await levelAfter({ slot: 3, indent: 2 })).eqls([2, 2]);
+            // repeating the same request changes nothing
+            expect(await levelAfter({ slot: 3, indent: 2 })).eqls([2, 2]);
+            // clamped to 0 through maxIndent
+            expect(await levelAfter({ slot: 3, indent: 99 })).eqls([4, 4]);
+            expect(await levelAfter({ slot: 3, indent: -5 })).eqls([0, 0]);
+            expect((await stateValuesOf(core, parsonsIdx)).indents).eqls({});
+            expect(await levelAfter({ slot: 3, indent: 1 })).eqls([1, 1]);
+            // not a whole number, a slot out of range, or a block in the
+            // pile: ignored
+            for (const args of [
+                { slot: 3, indent: 1.5 },
+                { slot: 3, indent: "2" },
+                { slot: 3 },
+                { slot: 0, indent: 2 },
+                { slot: 8, indent: 2 },
+                { slot: 1.5, indent: 2 },
+                { slot: 1, indent: 2 },
+            ]) {
+                expect(await levelAfter(args), JSON.stringify(args)).eqls([
+                    1, 1,
+                ]);
+            }
+
+            // Returned to the pile, the block loses its level, and comes
+            // back at level 0.
+            await core.requestAction({
+                componentIdx: parsonsIdx,
+                actionName: "moveBlock",
+                args: { slot: 3, toArea: "unused" },
+            });
+            expect((await stateValuesOf(core, parsonsIdx)).indents).eqls({});
+            await core.requestAction({
+                componentIdx: parsonsIdx,
+                actionName: "moveBlock",
+                args: { slot: 3, toArea: "solution" },
+            });
+            expect((await stateValuesOf(core, parsonsIdx)).solutionLevels).eqls(
+                [0],
+            );
+        }
+
+        // Without indentation, or disabled, setIndent does nothing.
+        for (const attributes of [``, `indentation disabled`]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: largestDoenetML({ attributes }),
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            await arrangeBySlot({ core, parsonsIdx, solution: [1] });
+            await setIndent(core, parsonsIdx, { slot: 1, indent: 1 });
+            const sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.indents, attributes).eqls({});
+            expect(sv.solutionLevels).eqls(attributes ? [] : [0]);
+        }
+    });
+
+    it("indentation warnings: indent without indentation, and out of range", async () => {
+        let { core } = await createTestCore({
+            doenetML: largestDoenetML({ attributes: "" }),
+        });
+        let warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0238"]);
+
+        ({ core } = await createTestCore({
+            doenetML: largestDoenetML({
+                attributes: `indentation maxIndent="2"`,
+            }),
+        }));
+        warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0239"]);
+        expect(warnings[0].message).toContain("block 5");
+
+        ({ core } = await createTestCore({
+            doenetML: largestDoenetML({
+                attributes: `indentation`,
+                extra: `<block indent="-1">negative</block>`,
+            }),
+        }));
+        warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0239"]);
+        expect(warnings[0].message).toContain("-1");
+    });
+
+    it("submittedIndents and the recorded indents", async () => {
+        const events: Record<string, any>[] = [];
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: largestDoenetML(),
+            sendEvent: (payload: any) => events.push(payload),
+        });
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        await arrangeBySlot({ core, parsonsIdx, solution: [1, 2, 3, 4, 5, 6] });
+        for (const [i, level] of largestLevels.entries()) {
+            await setIndent(core, parsonsIdx, { slot: i + 1, indent: level });
+        }
+        await submitAnswer({ componentIdx: parsonsIdx, core });
+
+        let sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.creditAchieved).eq(1);
+        expect(sv.submittedResponses).eqls([1, 2, 3, 4, 5, 6]);
+        expect(sv.submittedIndents).eqls(largestLevels);
+        expect(
+            (await stateValuesOf(core, await resolvePathToNodeIdx("levels")))
+                .text,
+        ).eq("0, 1, 1, 2, 3, 1");
+
+        await core.core!.processQueue.runExclusive(async () => {});
+        const submitted = events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => JSON.parse(e.result));
+        expect(submitted.length).eq(1);
+        expect(submitted[0].response).eqls([1, 2, 3, 4, 5, 6]);
+        expect(submitted[0].indents).eqls(largestLevels);
+        expect(submitted[0].responseText).eqls([
+            "def largest(xs):",
+            "    best = xs[0]",
+            "    for x in xs:",
+            "        if x > best:",
+            "            best = x",
+            "    return best",
+        ]);
+
+        // A change after submitting does not change what was submitted.
+        await setIndent(core, parsonsIdx, { slot: 6, indent: 0 });
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.submittedIndents).eqls(largestLevels);
+        expect(sv.solutionLevels[5]).eq(0);
+
+        // Without indentation, every submitted level is 0.
+        const { core: core2, resolvePathToNodeIdx: resolve2 } =
+            await createTestCore({ doenetML: basicParsons() });
+        const p2 = await resolve2("p");
+        await arrangeBySlot({ core: core2, parsonsIdx: p2, solution: [1, 2] });
+        await submitAnswer({ componentIdx: p2, core: core2 });
+        expect((await stateValuesOf(core2, p2)).submittedIndents).eqls([0, 0]);
+    });
+
+    /** Remove every `indents` and `submittedIndents` entry from a state. */
+    function withoutIndents(value: any): any {
+        if (Array.isArray(value)) {
+            return value.map(withoutIndents);
+        }
+        if (value && typeof value === "object") {
+            return Object.fromEntries(
+                Object.entries(value)
+                    .filter(
+                        ([k]) => k !== "indents" && k !== "submittedIndents",
+                    )
+                    .map(([k, v]) => [k, withoutIndents(v)]),
+            );
+        }
+        return value;
+    }
+
+    it("a saved state from before indentation restores unchanged", async () => {
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML: basicParsons(),
+        });
+        let parsonsIdx = await resolvePathToNodeIdx("p");
+        await arrangeBySlot({ core, parsonsIdx, solution: [1, 2, 3] });
+        await submitAnswer({ componentIdx: parsonsIdx, core });
+        await core.requestAction({
+            componentIdx: parsonsIdx,
+            actionName: "moveBlock",
+            args: {
+                slot:
+                    (await stateValuesOf(core, parsonsIdx)).blockOrder.indexOf(
+                        3,
+                    ) + 1,
+                toArea: "unused",
+            },
+        });
+        await core.saveImmediately();
+
+        const oldState = JSON.stringify(
+            withoutIndents(JSON.parse(scoreState.state)),
+        );
+        expect(oldState).not.toContain("ndents");
+
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: basicParsons(),
+            initialState: oldState,
+        }));
+        parsonsIdx = await resolvePathToNodeIdx("p");
+        const sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionIndices).eqls([1, 2]);
+        expect(sv.solutionLevels).eqls([0, 0]);
+        expect(sv.indents).eqls({});
+        expect(sv.submittedResponses).eqls([1, 2, 3]);
+        expect(sv.submittedIndents).eqls([0, 0, 0]);
+        expect(sv.creditAchieved).eq(1);
+        expect(sv.numSubmissions).eq(1);
+        expect(sv.creditAchievedIfSubmit).eq(0);
+    });
+
+    it("levels are saved and restored", async () => {
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML: largestDoenetML(),
+        });
+        let parsonsIdx = await resolvePathToNodeIdx("p");
+        await arrangeBySlot({ core, parsonsIdx, solution: [1, 2, 3] });
+        await setIndent(core, parsonsIdx, { slot: 2, indent: 1 });
+        await setIndent(core, parsonsIdx, { slot: 3, indent: 2 });
+        await submitAnswer({ componentIdx: parsonsIdx, core });
+        await core.saveImmediately();
+
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: largestDoenetML(),
+            initialState: scoreState.state,
+        }));
+        parsonsIdx = await resolvePathToNodeIdx("p");
+        const sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionLevels).eqls([0, 1, 2]);
+        expect(sv.submittedIndents).eqls([0, 1, 2]);
+    });
+
+    it("the renderer gets levels by solution slot, and nothing of the key", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p" indentation>
+        <label>Swap</label>
+        <block name="ga">a = 3</block>
+        <block name="gb">b = 5</block>
+        <block name="gt" dependsOn="$ga $gb" indent="1">t = a</block>
+        <block dependsOn="$gt" indent="2">a = b</block>
+        <block isDistractor indent="1">a = t</block>
+    </parsons>
+    `,
+        });
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        await core.requestAction({
+            componentIdx: parsonsIdx,
+            actionName: "moveBlock",
+            args: { slot: 4, toArea: "solution" },
+        });
+        await setIndent(core, parsonsIdx, { slot: 4, indent: 2 });
+
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        const { stateValues, childrenInstructions } = rendererState[parsonsIdx];
+        expect(stateValues.indentation).eq(true);
+        expect(stateValues.maxIndent).eq(3);
+        expect(stateValues.solutionSlots).eqls([4]);
+        expect(stateValues.solutionLevels).eqls([2]);
+        for (const leaky of [
+            "gradingKey",
+            "correctOrder",
+            "correctOrderIsUnique",
+            "indents",
+            "submittedIndents",
+            "blockOrder",
+        ]) {
+            expect(stateValues[leaky], leaky).eq(undefined);
+        }
+        expect(JSON.stringify(stateValues)).not.toMatch(
+            /depends|distractor|predecessor|textClass/i,
+        );
+
+        // Nor does any block say what it depends on, its level, or whether
+        // it is a distractor.
+        for (const child of childrenInstructions.filter(
+            (c: any) => c?.componentType === "block",
+        )) {
+            const blockState = rendererState[child.componentIdx].stateValues;
+            for (const name of Object.keys(blockState)) {
+                expect(name).not.toMatch(/depends|distractor|indent/i);
+            }
+        }
     });
 });

@@ -11,13 +11,17 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 Each candidate step is a `<block>{:dn}`. The order in which the non-distractor blocks are written is the correct order; a `<block isDistractor>{:dn}` is a wrong step that must be left unused. An optional `<statement>{:dn}` is shown as the fixed first row of the solution, for the expression or situation the steps start from.
 
-The blocks start in the *unused* area, shuffled for each variant of the document, and the reader moves them into the *solution* area and orders them there: by dragging, with the buttons on each block, or from the keyboard. With a block focused, Enter or Space moves it between the areas, Alt with the up or down arrow moves it within the solution, the up and down arrows alone move focus to the neighbouring block, and Escape abandons a drag. Every move is announced to a screen reader.
+The blocks start in the *unused* area, shuffled for each variant of the document, and the reader moves them into the *solution* area and orders them there: by dragging, with the buttons on each block, or from the keyboard. With a block focused, Enter or Space moves it between the areas, Alt with the up or down arrow moves it within the solution, the up and down arrows alone move focus to the neighboring block, and Escape abandons a drag. Every move is announced to a screen reader.
 
-Full credit is earned only when the solution area contains exactly the non-distractor blocks, in the order they were written; any other arrangement earns none. The `matchPartial` attribute is accepted but has no effect yet.
+Full credit is earned only when the solution area contains exactly the non-distractor blocks, in a correct order (and, with `indentation`, each at its level); any other arrangement earns none. There is no partial credit: `matchPartial` has no effect on a `<parsons>{:dn}`, and setting it to `true` gives a warning.
 
-Blocks that read the same are interchangeable: when two blocks have the same content (the same text, and the same DoenetML apart from spaces and line breaks at its start and end), either may stand where the other was written, so swapping the two closing `}` lines of a program still earns full credit. Spacing inside the content counts, so `<pre>{:dn}` lines that differ only in indentation are different lines. Two blocks whose content is written differently are never interchangeable, even when they look alike (`<m>y</m>{:dn}` and `<math>y</math>{:dn}`, or two graphs), and neither are blocks made from one template, such as the blocks of a `<repeat>{:dn}`, even when they read the same. A distractor with the same content as a correct block cannot be told apart from it, so either one is accepted in that place, and a warning is reported on the distractor.
+By default the order the non-distractor blocks are written in is the only correct order. When steps may come in more than one order, give blocks a `dependsOn` attribute listing the blocks that must come somewhere before them (see the `<block dependsOn>{:dn}` example below). As soon as any block has `dependsOn`, the order the blocks are written in no longer matters: only the `dependsOn` lists constrain the order, and every order that keeps them earns full credit. A non-distractor block with no `dependsOn` that no other block depends on may then go anywhere, so it gets a warning; write `dependsOn=""` on it if that is what you mean.
 
-The page's markup (its HTML) does not reveal the order the blocks were written in: the blocks are known to it only by their position in the shuffled pile, and an unnamed block, and anything unnamed inside it, gets a random id, as do blocks made by a named `<repeat>{:dn}`. A block's `name` becomes its id in the markup, so give blocks neutral names (`b1`, `b2`, … in a shuffled order, not `step1` or `wrong`) when you name them. This covers what Inspect Element shows; someone who runs scripts in the page can still read the document's state.
+A mistake in the `dependsOn` lists never makes grading more lenient. A `dependsOn` that names a distractor, a hidden block, a block of another `<parsons>{:dn}` or anything that is not a `<block>{:dn}`, or `dependsOn` lists that form a cycle, give a warning, and the blocks are then graded in the order they are written until the mistake is fixed. A `dependsOn` on a distractor is ignored, with a warning.
+
+Blocks that read the same are interchangeable: when two blocks have the same content (the same text, and the same DoenetML apart from spaces and line breaks at its start and end), either may stand where the other was written, so swapping the two closing `}` lines of a program still earns full credit. Spacing inside the content counts, so `<pre>{:dn}` lines that differ only in indentation are different lines. With `indentation`, two such blocks are interchangeable only when they also belong at the same level. With `dependsOn`, either one may take the other's place as long as some way of matching them keeps every dependency. Two blocks whose content is written differently are never interchangeable, even when they look alike (`<m>y</m>{:dn}` and `<math>y</math>{:dn}`, or two graphs), and neither are blocks made from one template, such as the blocks of a `<repeat>{:dn}`, even when they read the same. A distractor with the same content as a correct block cannot be told apart from it, so either one is accepted in that place, and a warning is reported on the distractor. In the rare problem with `dependsOn` and so many identical blocks that matching them would take more than 5040 tries, each block is graded as itself, with a warning.
+
+The page's markup (its HTML) does not reveal the answer: the blocks are known to it only by their position in the shuffled pile, an unnamed block, and anything unnamed inside it, gets a random id, as do blocks made by a named `<repeat>{:dn}`, and nothing about `dependsOn`, `indent` or `isDistractor` appears in it. A block's `name` becomes its id in the markup, so give blocks neutral names (`b1`, `b2`, … in a shuffled order, or short arbitrary names such as `ga`, `gb`, not `step1` or `wrong`) when you name them, which `dependsOn` needs you to do. This covers what Inspect Element shows; someone who runs scripts in the page can still read the document's state.
 
 A `<parsons>{:dn}` must be named for a screen reader with a `<label>{:dn}` (shown above the two areas) or a `<shortDescription>{:dn}` (read but not shown); a hidden or empty label does not count. One with neither is reported as an accessibility violation.
 
@@ -79,6 +83,59 @@ The four correct steps are written in order; the three distractors follow the sa
 ```
 
 A distractor is a plausible wrong step. It is shuffled in with the others, and full credit requires it to stay in the unused area. `correctOrder` lists the indices of the non-distractor blocks in the order they were written.
+
+
+---
+
+### Attribute Example: `<block dependsOn>{:dn}`
+
+
+```doenet-editor-horiz
+<parsons name="swap">
+  <label>Swap the values of a and b</label>
+  <block name="ga">a = 3</block>
+  <block name="gb">b = 5</block>
+  <block name="gt" dependsOn="$ga $gb">t = a</block>
+  <block name="gs" dependsOn="$gt">a = b</block>
+  <block dependsOn="$gs">b = t</block>
+  <block isDistractor>a = t</block>
+</parsons>
+<p>One correct order: $swap.correctOrder</p>
+<p>The only correct order: $swap.correctOrderIsUnique</p>
+```
+
+The first two lines may come in either order, so both `a = 3, b = 5, …` and `b = 5, a = 3, …` earn full credit. `dependsOn` lists references to the blocks that must come somewhere before this one, not necessarily just before it. `ga` and `gb` need no `dependsOn` of their own, because another block depends on them.
+
+`correctOrder` is one order that earns credit: at each step, it takes the block written first among those that may come next, so it is the order written whenever every `dependsOn` points back to an earlier block, and a valid order even when one points forward. `correctOrderIsUnique` says whether it is the only one.
+
+Indentation belongs to a block, not to a position: if two valid orders need different levels for the same line, write that line as two blocks.
+
+
+---
+
+### Attribute Example: `indentation` and `<block indent>{:dn}`
+
+
+```doenet-editor-horiz
+<parsons name="p" indentation>
+  <label>Return the largest value in xs</label>
+  <block>def largest(xs):</block>
+  <block indent="1">best = xs[0]</block>
+  <block indent="1">for x in xs:</block>
+  <block indent="2">if x > best:</block>
+  <block indent="3">best = x</block>
+  <block indent="1">return best</block>
+  <block isDistractor>return x</block>
+</parsons>
+<p>Deepest level: $p.maxIndent</p>
+<p>Levels submitted: $p.submittedIndents</p>
+```
+
+With `indentation`, the reader also indents each block in the solution, and full credit needs every block at its level as well as a correct order. `indent` is the level a block belongs at, counting from 0 (the default); levels are absolute, so a correct program shifted one level to the right is wrong. Every block arrives in the solution at level 0, whatever its `indent`, so the level a block arrives at gives nothing away; `indent` on a distractor is ignored.
+
+`maxIndent` is the deepest level a reader can move a block to. It defaults to one more than the deepest `indent` of a correct block, so readers always have one level more than the solution needs. An `indent` above `maxIndent`, or one that is not a whole number at least 0, gets a warning, as the problem cannot then be solved. An `indent` on a block of a `<parsons>{:dn}` without `indentation` is ignored, with a warning.
+
+`submittedIndents` lists the levels of the submitted blocks, top to bottom, beside `submittedResponses`. The text of a submission that a grader sees indents each line by four spaces per level.
 
 
 ---
@@ -154,6 +211,8 @@ When the prompt is already ordinary text beside the component, a `<shortDescript
 ```
 
 `currentResponses` lists the blocks in the solution area from top to bottom, by the index at which each was written; `submittedResponses` is the same list as of the last check.
+
+`correctOrder` is not the only arrangement that earns credit when blocks read the same or have `dependsOn`, so compare a response with it only to show one solution, not to grade.
 
 
 ## The `<block>{:dn}` component
