@@ -11,6 +11,7 @@ import {
     returnSubmittedResponsesStateVariableDefinitions,
     submitScoredComponentResponses,
 } from "../utils/answer";
+import { shufflesOrder } from "../utils/permutations";
 
 /**
  * Compute the credit for an arrangement of blocks.
@@ -101,15 +102,6 @@ export function computeBlockClasses(blocks) {
         }
     });
     return { blockClasses, distractorsLikeCorrect };
-}
-
-/**
- * Whether a parsons shuffles its blocks: the `shuffleOrder` primitive, which
- * unlike `<choiceInput>`'s defaults to true when absent.
- */
-function shufflesOrder(serializedComponent) {
-    const primitive = serializedComponent.attributes?.shuffleOrder?.primitive;
-    return primitive === undefined ? true : Boolean(primitive.value);
 }
 
 export default class Parsons extends BlockScoredComponent {

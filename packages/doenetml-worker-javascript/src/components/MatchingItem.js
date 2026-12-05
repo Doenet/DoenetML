@@ -1,0 +1,104 @@
+import BlockComponent from "./abstract/BlockComponent";
+import { returnPassThroughListItemChildStateVariableDefinitions } from "../utils/listItemChild";
+import { textFromChildren } from "../utils/text";
+
+/**
+ * The shared base of `<premise>` and `<response>`, the two kinds of item in a
+ * `<matching>` problem.
+ *
+ * An item is a plain block-level container, drawn by the same renderer as
+ * `<div>`. The enclosing `<matching>` decides where it is shown and what it
+ * is matched to; the item only carries its content, its text (for option
+ * labels and screen-reader announcements) and the `matchGroup` that a
+ * `<match>` wrapper leaves behind when the `<matching>` flattens it.
+ */
+export default class MatchingItem extends BlockComponent {
+    constructor(args) {
+        super(args);
+
+        Object.assign(this.actions, {
+            recordVisibilityChange: this.recordVisibilityChange.bind(this),
+        });
+    }
+    static componentType = "_matchingItem";
+
+    static rendererType = "containerBlock";
+    static renderChildren = true;
+
+    // An item is meaningful only inside a `<matching>`, which lists it as a
+    // child by name.
+    static inSchemaOnlyInheritAs = [];
+
+    static canDisplayChildErrors = true;
+
+    static includeBlankStringChildren = true;
+
+    static createAttributesObject() {
+        const attributes = super.createAttributesObject();
+
+        // Set by `<matching>` when it unwraps a `<match>`: every item that was
+        // inside the same `<match>` gets the same number. Never authored.
+        attributes.matchGroup = {
+            createPrimitiveOfType: "integer",
+            createStateVariable: "matchGroup",
+            defaultValue: null,
+            excludeFromSchema: true,
+        };
+
+        return attributes;
+    }
+
+    static returnChildGroups() {
+        return [
+            {
+                group: "anything",
+                componentTypes: ["_base"],
+            },
+        ];
+    }
+
+    static returnStateVariableDefinitions() {
+        const stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        Object.assign(
+            stateVariableDefinitions,
+            returnPassThroughListItemChildStateVariableDefinitions(),
+        );
+
+        stateVariableDefinitions.text = {
+            description: "The item's content as a text string.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "text",
+            },
+            returnDependencies: () => ({
+                children: {
+                    dependencyType: "child",
+                    childGroups: ["anything"],
+                    variableNames: ["text"],
+                    variablesOptional: true,
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        text: textFromChildren(dependencyValues.children),
+                    },
+                };
+            },
+        };
+
+        return stateVariableDefinitions;
+    }
+
+    recordVisibilityChange({ isVisible }) {
+        this.coreFunctions.requestRecordEvent({
+            verb: "visibilityChanged",
+            object: {
+                componentIdx: this.componentIdx,
+                componentType: this.componentType,
+            },
+            result: { isVisible },
+        });
+    }
+}

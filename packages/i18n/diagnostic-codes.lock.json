@@ -388,6 +388,11 @@
     "doenet-w0225": "interval-endpoints-too-many",
     "doenet-w0226": "parsons-all-distractors",
     "doenet-w0227": "parsons-no-blocks",
+    "doenet-w0228": "matching-no-responses",
+    "doenet-w0229": "matching-reference-not-response",
+    "doenet-w0230": "matching-premise-multiple-matches",
+    "doenet-w0231": "matching-group-multiple-responses",
     "doenet-w0232": "parsons-distractor-reads-like-correct-block",
+    "doenet-w0242": "matching-no-premises",
     "doenet-w0253": "parsons-all-correct-blocks-hidden"
 }

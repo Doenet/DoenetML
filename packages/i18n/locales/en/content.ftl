@@ -280,6 +280,11 @@ answer-submit-label-no-correctness = Submit Response
 parsons-solution-label = Solution
 parsons-unused-label = Unused blocks
 
+## The headings of the two columns of a `<matching>` problem: the items the
+## reader matches, and what they are matched to.
+matching-premises-label = Items
+matching-responses-label = Matches
+
 
 ## Sectional blocks
 ##

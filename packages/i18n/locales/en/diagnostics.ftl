@@ -912,6 +912,16 @@ parsons-no-blocks = A `<parsons>` has no `<block>` children, so there is nothing
 
 parsons-all-distractors = Every `<block>` in the `<parsons>` is a distractor, so the only correct solution is to leave them all unused.
 
+matching-no-premises = A `<matching>` has no `<premise>` children, so there is nothing for the reader to match.
+
+matching-no-responses = A `<matching>` has no `<response>` children, so there is nothing to match the premises to.
+
+matching-reference-not-response = The `matches` attribute of a `<premise>` refers to something that is not a `<response>` of the same `<matching>`; that reference is ignored.
+
+matching-premise-multiple-matches = A `<premise>` has more than one correct `<response>`, but the `<matching>` does not have `allowMultipleMatches`, so the reader can match it to only one; only its first correct response is kept.
+
+matching-group-multiple-responses = A `<match>` has more than one `<response>`; only the first is the match for its premises, and the rest are distractors.
+
 parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution; change the distractor's content to make it a distractor.
 
 parsons-all-correct-blocks-hidden = Every correct `<block>` in the `<parsons>` is hidden, and a hidden block is not expected in the solution, so an empty solution earns full credit. Show at least one correct block.

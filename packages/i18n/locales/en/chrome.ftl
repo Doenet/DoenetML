@@ -186,6 +186,26 @@ parsons-moved-within-solution = Moved to position { $position } of { $count }.
 # Announced after a block is removed from the solution; takes no arguments.
 parsons-moved-to-unused = Moved to the unused blocks.
 
+## The controls of a `<matching>` problem, where the reader matches each item
+## (premise) in one column to one or more matches (responses) in the other.
+## $premise and $response are the plain text of an item; $letter is the
+## letter badge (A, B, C…) shown on each match.
+matching-default-name = Match the items
+matching-match-select-label = Match { $premise } to
+matching-match-group-label = Matches for { $premise }
+matching-not-matched = Not matched
+matching-option = { $letter }: { $response }
+matching-matched-to = Matched to: { $letters }
+matching-choose-matches = Choose matches for { $premise }
+matching-remove = Remove { $premise } from { $letter }
+matching-reset = Reset
+matching-instructions = Drag an item onto a match, or use the control on each item to choose its match.
+matching-instructions-multiple = Drag an item onto a match, or use the control on each item to choose its matches. An item can have more than one match.
+matching-announce-matched = { $premise } matched to { $letter }, { $response }.
+matching-announce-unmatched = { $premise } removed from { $letter }.
+matching-announce-reset = All matches cleared.
+matching-drop-here = Drop on { $letter }, { $response }
+
 # Caption above the table a `<summaryStatistics>` renders. It used to name the
 # data column being summarized; the statistics now come from values written in
 # the document, so there is no column to name and the message takes no
