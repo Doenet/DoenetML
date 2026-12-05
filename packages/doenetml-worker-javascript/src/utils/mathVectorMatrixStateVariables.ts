@@ -10,11 +10,6 @@ const vectorAndListOperators = ["list", ...vectorOperators];
 
 interface VectorWorkspace {
     desiredVector?: Expression[];
-    /**
-     * The indices of `desiredVector` that hold the value from before the
-     * update, not one written in it.
-     */
-    entriesCarried?: Set<number>;
 }
 
 interface MatrixWorkspace {
@@ -181,29 +176,19 @@ export function returnMathVectorMatrixStateVariableDefinitions() {
             if (!workspace.desiredVector) {
                 workspace.desiredVector = [];
             }
-            if (!workspace.entriesCarried) {
-                workspace.entriesCarried = new Set();
-            }
             for (let ind = 0; ind < arraySize[0]; ind++) {
                 if (desiredStateVariableValues.vector[ind] !== undefined) {
                     workspace.desiredVector[ind] = convertValueToMathExpression(
                         desiredStateVariableValues.vector[ind],
                     );
-                    workspace.entriesCarried.delete(ind);
                 } else if (workspace.desiredVector[ind] === undefined) {
                     workspace.desiredVector[ind] = (await stateValues.vector)[
                         ind
                     ];
-                    workspace.entriesCarried.add(ind);
                 }
             }
 
             let desiredValue: Expression | undefined;
-            // Entries written only as they were: `$P.x` of
-            // `<math name="P">(0, 1)</math>` writes all of `P`, its `y` as it
-            // was. Told to the update, which compares writes without them
-            // (`EssentialValueWriter`, #2781 decision 5).
-            let entriesCarried: Record<string, any> | undefined;
             let tree = globalDependencyValues.value.tree;
             if (Array.isArray(tree)) {
                 if (vectorAndListOperators.includes(tree[0])) {
@@ -211,22 +196,6 @@ export function returnMathVectorMatrixStateVariableDefinitions() {
                         tree[0],
                         ...workspace.desiredVector.map((x) => x.tree),
                     ]);
-                    if (workspace.entriesCarried.size > 0) {
-                        entriesCarried = {
-                            entries: [...workspace.entriesCarried].map(
-                                (ind) => ind + 1,
-                            ),
-                            numEntries: workspace.desiredVector.length,
-                            ownVariables: [
-                                "expressionWithCodes",
-                                "valueShadow",
-                                "unnormalizedValue",
-                                "value",
-                            ],
-                            // what it writes to children is not followed
-                            childrenWrittenOnlyWithEntriesSet: false,
-                        };
-                    }
                 } else if (tree[0] === "matrix") {
                     let size = tree[1].slice(1);
                     if (size[0] === 1) {
@@ -291,7 +260,6 @@ export function returnMathVectorMatrixStateVariableDefinitions() {
             return {
                 success: true,
                 instructions,
-                entriesCarried,
             };
         },
     };

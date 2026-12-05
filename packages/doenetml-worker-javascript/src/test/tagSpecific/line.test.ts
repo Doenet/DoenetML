@@ -2004,18 +2004,23 @@ describe("Line tag tests @group3", async () => {
             core,
         });
 
-        // The two points' writes disagree: point1 asks for point2 at
-        // (point1y - 1, point1x). The first write wins (D65 decision 2), so
-        // point1 lands where it was dragged and point2 follows it. The line
-        // can't move rigidly, so it takes what the writes give, with no
-        // follow-up moving point1 by how far point2 missed (#2781 decision 5).
-        // Before, that follow-up's own writes let point2 win.
+        // Note: one of two possible scenarios should be true
+        // and it's not clear if either are preferred, given the strange constraints
+        // Whether point1 or point2 wins depends on details of update algorithm
+        // If point1 takes precedence, comment the first group of lines
+        // and uncomment out the second group of lines
 
-        point1x += moveX;
-        point1y += moveY;
-        a = point1y;
-        point2y = point1x;
-        point2x = a - 1;
+        point2x += moveX;
+        point2y += moveY;
+        a = point2x + 1;
+        point1x = point2y;
+        point1y = a;
+
+        // point1x += moveX;
+        // point1y += moveY;
+        // a = point1y;
+        // point2y = point1x;
+        // point2x = a - 1;
 
         slope = (point1y - point2y) / (point1x - point2x);
         yIntercept = point2y - slope * point2x;

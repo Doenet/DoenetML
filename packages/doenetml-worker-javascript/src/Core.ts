@@ -493,12 +493,6 @@ export default class Core {
             performAction: this.performAction.bind(this),
             triggerChainedActions: this.triggerChainedActions.bind(this),
             updateRenderers: this.updateRenderers.bind(this),
-            // Writes a component can undo: a `rigid` polyline's drag that
-            // couldn't be rigid (`EssentialValueWriter.beginTentativeWrites`).
-            beginTentativeWrites: () =>
-                this.essentialValueWriter.beginTentativeWrites(),
-            endTentativeWrites: (args: any) =>
-                this.essentialValueWriter.endTentativeWrites(args),
             requestRecordEvent: this.requestRecordEvent.bind(this),
             requestAnimationFrame: this.requestAnimationFrame.bind(this),
             cancelAnimationFrame: this.cancelAnimationFrame.bind(this),

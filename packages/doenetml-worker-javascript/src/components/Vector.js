@@ -3568,9 +3568,6 @@ export default class Vector extends GraphicalComponent {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
-                    // a follow-up whose writes disagree can't make the move rigid,
-                    // so the object keeps what the drag's writes gave (#2781 decision 5)
-                    cancelIfWritesDisagree: true,
                 });
             }
         }
