@@ -208,8 +208,9 @@ can. When it can't, it takes what the writes give and changes its shape: the
 first point's write wins, and the rest of the object is not moved along to make
 up for where the other point landed. Dragged by (2, 0) from `x` = 1, this
 segment ends with `x` = 3, from (3, 1) to (6, 3). A `<polyline>{:dn}`,
-`<polygon>{:dn}` or `<triangle>{:dn}` with `rigid` keeps its shape instead: a
-drag that can't move it rigidly leaves it where it was.
+`<polygon>{:dn}` or `<triangle>{:dn}` with `rigid` or `preserveSimilarity` keeps
+its shape instead: a drag ends only in a move its attributes allow, and one that
+can't leaves it where it was.
 
 #### Changing `fixed` through a reference
 

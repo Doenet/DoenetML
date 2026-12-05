@@ -499,6 +499,8 @@ export default class Core {
                 this.essentialValueWriter.beginTentativeWrites(),
             endTentativeWrites: (args: any) =>
                 this.essentialValueWriter.endTentativeWrites(args),
+            undoTentativeWrites: (args: any) =>
+                this.essentialValueWriter.undoTentativeWrites(args),
             requestRecordEvent: this.requestRecordEvent.bind(this),
             requestAnimationFrame: this.requestAnimationFrame.bind(this),
             cancelAnimationFrame: this.cancelAnimationFrame.bind(this),

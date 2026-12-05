@@ -755,3 +755,351 @@ describe("A whole object whose writes disagree, dragged @group3", async () => {
         }
     }
 });
+
+/**
+ * A drag of a polyline or polygon with `preserveSimilarity` (which `rigid`
+ * turns on, with `allowDilation` off) always ends in a move its attributes
+ * allow: a translation only with `allowTranslation`, a turn only with
+ * `allowRotation` and about the chosen center, a uniform scale only with
+ * `allowDilation` and not past `minShrink`, and never a flip. With
+ * constrained vertices it snaps to the nearest allowed move every vertex's
+ * constraint accepts; with none, the drag leaves it where it was (#2781
+ * decision 5).
+ */
+describe("A shape that keeps its shape, dragged @group3", async () => {
+    const distances = (vertices: number[][]) =>
+        vertices.flatMap((p, i) =>
+            vertices
+                .slice(i + 1)
+                .map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])),
+        );
+    /** The orientation of each three vertices (sign of the turn). */
+    const orientations = (vertices: number[][]) =>
+        vertices.flatMap((p, i) =>
+            vertices.slice(i + 1).flatMap((q, j) =>
+                vertices.slice(i + j + 2).map((r) => {
+                    const cross =
+                        (q[0] - p[0]) * (r[1] - p[1]) -
+                        (q[1] - p[1]) * (r[0] - p[0]);
+                    return Math.abs(cross) < 1e-9 ? 0 : Math.sign(cross);
+                }),
+            ),
+        );
+    const centroid = (vertices: number[][]) =>
+        [0, 1].map(
+            (dim) =>
+                vertices.reduce((sum, v) => sum + v[dim], 0) / vertices.length,
+        );
+
+    /**
+     * Check `after` is `before` moved by a similarity keeping orientation
+     * (ratios of distances and every turn's direction kept) and return the
+     * scale; `rigid` checks every distance is kept.
+     */
+    function expectSimilar(
+        before: number[][],
+        after: number[][],
+        rigid = false,
+    ) {
+        const d0 = distances(before);
+        const d1 = distances(after);
+        const scale = d1[0] / d0[0];
+        d0.forEach((d, i) => expect(d1[i]).toBeCloseTo(scale * d, 9));
+        if (rigid) {
+            expect(scale).toBeCloseTo(1, 9);
+        }
+        expect(orientations(after)).eqls(orientations(before));
+        return scale;
+    }
+
+    function expectVertices(actual: number[][], expected: number[][]) {
+        expect(actual.length).eq(expected.length);
+        expected.forEach((vertex, i) =>
+            vertex.forEach((v, j) => expect(actual[i][j]).toBeCloseTo(v, 9)),
+        );
+    }
+
+    async function load(doenetML: string) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const o = await resolvePathToNodeIdx("o");
+        const vertices = async (): Promise<number[][]> =>
+            (await core.returnAllStateVariables(false, true))[
+                o
+            ].stateValues.numericalVertices.map((v: number[]) => [...v]);
+        const drag = async (
+            pointCoords: Record<number, number[]>,
+            transient = false,
+        ) =>
+            core.requestAction({
+                componentIdx: o,
+                actionName: "movePolygon",
+                args: { pointCoords, transient },
+            });
+        /** Drag every vertex by `by`. */
+        const dragBy = async (by: number[], transient = false) => {
+            const pointCoords: Record<number, number[]> = {};
+            (await vertices()).forEach(
+                (v, i) => (pointCoords[i] = [v[0] + by[0], v[1] + by[1]]),
+            );
+            await drag(pointCoords, transient);
+        };
+        return { core, resolvePathToNodeIdx, vertices, drag, dragBy };
+    }
+
+    const onGrid = (v: number, offset: number, step: number) =>
+        expect(
+            Math.abs((v - offset) / step - Math.round((v - offset) / step)),
+        ).lessThan(1e-9);
+
+    // the maintainer's example: P on the unit grid, Q on a grid offset by
+    // (0.5, 0.5) with x step 1/3. Any whole translation keeps both on.
+    const PQ = (attribute: string) => `<graph>
+        <point name="P"><constrainToGrid /></point>
+        <point name="Q"><constrainToGrid xOffset="0.5" yOffset="0.5" dx="1/3" /></point>
+        <polygon name="o" vertices="$P $Q (-3,2) (-2, -1)" ${attribute} />
+    </graph>`;
+    const PQStart = [
+        [0, 0],
+        [1 / 6, 0.5],
+        [-3, 2],
+        [-2, -1],
+    ];
+
+    for (const attribute of ["rigid", "preserveSimilarity"]) {
+        it(`a ${attribute} polygon with vertices on two grids moves by a translation both accept`, async () => {
+            // the translation each drag ends in: the snapped displacement of
+            // a constrained vertex that every vertex's constraint accepts,
+            // nearest to the one asked for (none moved: (0.4, 0.4) has none
+            // but staying)
+            for (const [by, moved] of [
+                [
+                    [0.6, -0.2],
+                    [1, 0],
+                ],
+                [
+                    [1, 1],
+                    [1, 1],
+                ],
+                [
+                    [0.4, 0.4],
+                    [0, 0],
+                ],
+                [
+                    [2.3, -1.7],
+                    [2, -2],
+                ],
+            ]) {
+                for (const steps of [[1], [0.5, 1]]) {
+                    for (const transient of [false, true]) {
+                        const { vertices, dragBy } = await load(PQ(attribute));
+                        const before = await vertices();
+                        expectVertices(before, PQStart);
+                        let done = [0, 0];
+                        for (const step of steps) {
+                            await dragBy(
+                                [0, 1].map((dim) => by[dim] * step - done[dim]),
+                                transient,
+                            );
+                            const after = await vertices();
+                            expectSimilar(before, after, true);
+                            done = [0, 1].map(
+                                (dim) => after[0][dim] - before[0][dim],
+                            );
+                        }
+                        const after = await vertices();
+                        expectVertices(
+                            after,
+                            PQStart.map((v) => [
+                                v[0] + moved[0],
+                                v[1] + moved[1],
+                            ]),
+                        );
+                        onGrid(after[0][0], 0, 1);
+                        onGrid(after[0][1], 0, 1);
+                        onGrid(after[1][0], 0.5, 1 / 3);
+                        onGrid(after[1][1], 0.5, 1);
+                    }
+                }
+            }
+        });
+
+        it(`a ${attribute} polygon with vertices on two grids doesn't turn off them`, async () => {
+            // a turn (or turn and scale) about the centroid leaves P or Q off
+            // its grid, and none takes both to one: the drag is refused
+            for (const [vertex, to] of [
+                [0, [1.2, 0.4]],
+                [0, [0.3, -2.6]],
+                [1, [1.7, 2.1]],
+                [1, [-0.4, 1.9]],
+            ] as [number, number[]][]) {
+                for (const transient of [false, true]) {
+                    const { vertices, drag } = await load(PQ(attribute));
+                    await drag({ [vertex]: to }, transient);
+                    expectVertices(await vertices(), PQStart);
+                }
+            }
+        });
+    }
+
+    it("a rigid polygon with vertices on grids of different spacing moves by a whole step of both", async () => {
+        // A on a grid of step 2, B on the unit grid. By (1.3, 0.2): A snaps
+        // by (2, 0), B by (1, 0); (1, 0) leaves A between grid points, so
+        // the polygon moves by (2, 0). By (0.6, -0.2): A snaps back, so it
+        // stays.
+        const doenetML = `<graph>
+            <point name="A">(2,2)<constrainToGrid dx="2" dy="2"/></point>
+            <point name="B">(4,1)<constrainToGrid/></point>
+            <point name="C">(3,5)</point>
+            <polygon name="o" vertices="$A $B $C" rigid/>
+        </graph>`;
+        for (const [by, moved] of [
+            [
+                [1.3, 0.2],
+                [2, 0],
+            ],
+            [
+                [0.6, -0.2],
+                [0, 0],
+            ],
+        ]) {
+            for (const transient of [false, true]) {
+                const { vertices, dragBy } = await load(doenetML);
+                const before = await vertices();
+                await dragBy(by, transient);
+                const after = await vertices();
+                expectSimilar(before, after, true);
+                expectVertices(
+                    after,
+                    before.map((v) => [v[0] + moved[0], v[1] + moved[1]]),
+                );
+            }
+        }
+    });
+
+    it("a rigid polygon with no move its constraints accept stays", async () => {
+        // A snaps to x = 1, B to x = 5: by (1, 0) B is between its points,
+        // by (2, 0) A is
+        const doenetML = `<graph>
+            <point name="A">(0,0)<constrainTo><point>(0,0)</point><point>(1,0)</point></constrainTo></point>
+            <point name="B">(3,0)<constrainTo><point>(3,0)</point><point>(5,0)</point></constrainTo></point>
+            <polygon name="o" vertices="$A $B (2,2)" rigid/>
+        </graph>`;
+        for (const transient of [false, true]) {
+            const { vertices, dragBy } = await load(doenetML);
+            const before = await vertices();
+            await dragBy([1.6, 0], transient);
+            expectVertices(await vertices(), before);
+        }
+    });
+
+    it("a drag that would flip a shape is refused", async () => {
+        // A and B on the same two points, C on one: turning about the
+        // centroid by a half turn snaps A and B to each other's place and C
+        // back, which is C's mirror image
+        for (const attribute of ["rigid", "preserveSimilarity", ""]) {
+            for (const transient of [false, true]) {
+                const { vertices, drag } = await load(`<graph>
+                    <point name="A">(0,0)<constrainTo><point>(0,0)</point><point>(2,0)</point></constrainTo></point>
+                    <point name="B">(2,0)<constrainTo><point>(0,0)</point><point>(2,0)</point></constrainTo></point>
+                    <point name="C">(1,1)<constrainTo><point>(1,1)</point></constrainTo></point>
+                    <polygon name="o" vertices="$A $B $C" ${attribute}/>
+                </graph>`);
+                const before = await vertices();
+                await drag({ 2: [1, -1 / 3] }, transient);
+                // without either attribute, a vertex drag moves C alone,
+                // which C's constraint keeps
+                expectVertices(await vertices(), before);
+            }
+        }
+    });
+
+    it("a preserveSimilarity polygon's vertex drag turns and scales it about its centroid", async () => {
+        for (const transient of [false, true]) {
+            const { vertices, drag } = await load(
+                `<graph><polygon name="o" vertices="(0,0) (4,0) (0,2)" preserveSimilarity/></graph>`,
+            );
+            const before = await vertices();
+            await drag({ 1: [6, 0] }, transient);
+            const after = await vertices();
+            const scale = expectSimilar(before, after);
+            expectVertices([after[1]], [[6, 0]]);
+            const c = centroid(before);
+            expectVertices([centroid(after)], [c]);
+            expect(scale).toBeCloseTo(
+                Math.hypot(6 - c[0], 0 - c[1]) / Math.hypot(4 - c[0], 0 - c[1]),
+                9,
+            );
+        }
+    });
+
+    it("a preserveSimilarity polygon that may not translate turns about its centroid onto a grid", async () => {
+        // P snaps to (1, 0); the shape turns and scales about its centroid
+        // to take P there, rather than shifting with it
+        const doenetML = `<graph>
+            <point name="P">(0,0)<constrainToGrid/></point>
+            <polygon name="o" vertices="$P (4,0) (0,3)" preserveSimilarity allowTranslation="false"/>
+        </graph>`;
+        for (const transient of [false, true]) {
+            const { vertices, drag, dragBy } = await load(doenetML);
+            const before = await vertices();
+            await drag({ 1: [3.7, 1.3] }, transient);
+            const after = await vertices();
+            expectSimilar(before, after);
+            expectVertices([centroid(after)], [centroid(before)]);
+            expectVertices([after[0]], [[1, 0]]);
+
+            // a whole drag doesn't move it
+            await dragBy([1.4, 0.3], transient);
+            expectVertices(await vertices(), after);
+        }
+    });
+
+    it("a preserveSimilarity polygon that may not turn scales without turning", async () => {
+        // P snaps; the follow-up shifts the scaled shape with it
+        const doenetML = `<graph>
+            <point name="P">(0,0)<constrainToGrid/></point>
+            <polygon name="o" vertices="$P (4,0) (0,3)" preserveSimilarity allowRotation="false"/>
+        </graph>`;
+        for (const transient of [false, true]) {
+            const { vertices, drag } = await load(doenetML);
+            const before = await vertices();
+            await drag({ 1: [5.3, 0.4] }, transient);
+            const after = await vertices();
+            const scale = expectSimilar(before, after);
+            expect(scale).greaterThan(1);
+            // edges keep their directions
+            expect(after[1][1] - after[0][1]).toBeCloseTo(0, 9);
+            expect(after[2][0] - after[0][0]).toBeCloseTo(0, 9);
+            onGrid(after[0][0], 0, 1);
+            onGrid(after[0][1], 0, 1);
+        }
+    });
+
+    it("a preserveSimilarity polygon shrinks no closer to its center than minShrink", async () => {
+        // dragging a vertex next to the centroid (4/3, 1): it stops
+        // minShrink from it, turning or not
+        for (const [allowRotation, to] of [
+            ["", [1.36, 1.02]],
+            [` allowRotation="false"`, [1.36, 1]],
+        ]) {
+            for (const minShrink of [0.1, 1]) {
+                for (const transient of [false, true]) {
+                    const { vertices, drag } = await load(
+                        `<graph><polygon name="o" vertices="(0,0) (4,0) (0,3)" preserveSimilarity minShrink="${minShrink}"${allowRotation}/></graph>`,
+                    );
+                    const before = await vertices();
+                    await drag({ 1: to as number[] }, transient);
+                    const after = await vertices();
+                    expectSimilar(before, after);
+                    const c = centroid(before);
+                    expectVertices([centroid(after)], [c]);
+                    expect(
+                        Math.hypot(after[1][0] - c[0], after[1][1] - c[1]),
+                    ).toBeCloseTo(minShrink, 9);
+                }
+            }
+        }
+    });
+});

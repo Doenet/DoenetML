@@ -85428,7 +85428,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`). A drag never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -113069,7 +113069,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`). A drag never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -113651,7 +113651,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`). A drag never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -114278,7 +114278,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`). A drag never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -114925,7 +114925,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`). A drag never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -115619,7 +115619,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`). A drag never reflects it.",
                     "fromAttribute": true
                 },
                 {

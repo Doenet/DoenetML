@@ -465,11 +465,40 @@ export class EssentialValueWriter {
             return;
         }
         this._tentative = null;
-        if (!undo) {
-            await this.core.processStateVariableTriggers();
+        if (undo) {
+            await this._putBack(tentative);
+            this.core.readerTouchedStateIds = tentative.readerTouchedStateIds;
+            await this.updateCompositesAfterWrites();
+        }
+        await this.core.processStateVariableTriggers();
+    }
+
+    /**
+     * Put back what the tentative writes `tentative` began changed, as
+     * `endTentativeWrites` with `undo` does, and keep the writes from now on
+     * tentative, from the values as they were. A `rigid` polyline's drag
+     * that couldn't be rigid tries other moves this way (#2781 decision 5).
+     * The triggers are still held.
+     */
+    async undoTentativeWrites({ tentative }: { tentative: TentativeWrites }) {
+        if (this._tentative !== tentative) {
             return;
         }
+        await this._putBack(tentative);
+        tentative.places.clear();
+        tentative.cumulative.clear();
+        this.core.readerTouchedStateIds = new Set(
+            tentative.readerTouchedStateIds,
+        );
+        await this.updateCompositesAfterWrites();
+    }
 
+    /**
+     * Put back what every place the tentative writes `tentative` wrote held
+     * before, and what the saved state held, marking the components whose
+     * values change back changed.
+     */
+    async _putBack(tentative: TentativeWrites) {
         for (const kept of tentative.places.values()) {
             const comp = kept.comp;
             if (this.core._components[comp.componentIdx] !== comp) {
@@ -541,10 +570,6 @@ export class EssentialValueWriter {
                 }
             }
         }
-        this.core.readerTouchedStateIds = tentative.readerTouchedStateIds;
-
-        await this.updateCompositesAfterWrites();
-        await this.core.processStateVariableTriggers();
     }
 
     /**

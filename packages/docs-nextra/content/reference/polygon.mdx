@@ -230,6 +230,8 @@ The `rigid` attribute locks the shape and size of the `<polygon>{:dn}`, treating
 
 The `preserveSimilarity` attribute preserves the shape of the `<polygon>{:dn}` up to similarity: dragging the highlighted vertex rotates and uniformly scales (dilates) the polygon, while dragging an edge translates it. Unlike `rigid`, the overall size may change. The default value is `false`.
 
+A drag of a `<polygon>{:dn}` that is `rigid` or preserves similarity always ends in a move its attributes allow: a translation only with `allowTranslation`, a rotation only with `allowRotation` and about the center `rotateAround` sets, a uniform scale only with `allowDilation` and not so small that the dragged vertex comes nearer than `minShrink` to that center, and never a reflection. When some vertices are constrained (to a grid, say), the polygon snaps to the nearest such move that every vertex's constraint accepts; a `rigid` polygon with one vertex on a grid and another on a grid offset by a third, for instance, moves by whole grid steps. If no such move exists, the drag leaves it where it was.
+
 
 
 ---
