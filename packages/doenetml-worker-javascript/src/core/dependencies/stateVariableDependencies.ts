@@ -12,6 +12,7 @@ import {
     listEntryPropertyPath,
 } from "../../utils/listEntryReference";
 import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
+import { ensurePropertyCountVariable } from "../propertyCountVariables";
 import {
     isIndexIntoValue,
     isValueEntriesVariable,
@@ -278,6 +279,46 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
         }
 
         nextPart = unresolvedPath.shift();
+
+        // `numItems` after a property holding several values (`$P.xs`,
+        // `$poly.vertices`), which is a list (D46 part 1 item 3, COLL-2):
+        // the count of its items, read from a variable made for it.
+        if (
+            nextPart?.name === "numItems" &&
+            nextPart.index.length === 0 &&
+            unresolvedPath.length === 0 &&
+            propIndex.length === 0 &&
+            !indexAsProp &&
+            !listEntryPath
+        ) {
+            const description =
+                this.dependencyHandler.componentInfoObjects
+                    .publicStateVariableInfo[component.componentType]
+                    ?.stateVariableDescriptions[variableName];
+            const [arrayName] = description
+                ? this.dependencyHandler.core.substituteAliases({
+                      stateVariables: [variableName],
+                      componentClass: component.constructor,
+                  })
+                : [];
+            const countVariable =
+                arrayName === undefined
+                    ? undefined
+                    : ensurePropertyCountVariable({
+                          core: this.dependencyHandler.core,
+                          component,
+                          arrayName,
+                      });
+            if (countVariable !== undefined) {
+                this.originalDownstreamVariableNames = [countVariable];
+                this.publicStateVariablesOnly = false;
+                return {
+                    success: true,
+                    downstreamComponentIndices: [component.componentIdx],
+                    downstreamComponentTypes: [component.componentType],
+                };
+            }
+        }
 
         if (
             foundBadIndex ||

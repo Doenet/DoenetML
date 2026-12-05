@@ -179,6 +179,57 @@ describe("A list in brackets @group3", async () => {
         });
     }
 
+    // An empty `<sort>`, `<shuffle>` or `<repeat>` stays a composite, not a
+    // list (a repeat whose template math has a name stays one at any
+    // count), and gives the brackets no items just as a list does
+    const EMPTY_COMPOSITES: [string, string][] = [
+        ["<sort>", `<sort name="l"></sort>`],
+        ["<shuffle>", `<shuffle name="l"></shuffle>`],
+        [
+            "<repeat>",
+            `<mathList name="z" /><repeat name="l" for="$z" valueName="v"><math name="m">$v</math></repeat>`,
+        ],
+    ];
+    for (const [name, source] of EMPTY_COMPOSITES) {
+        it(`an empty ${name} gives the brackets none`, async () => {
+            const doenetML = `${source}
+    ${bracketMaths("$l")}
+    `;
+            const { trees, texts, diagnostics } = await load(doenetML);
+            expect(await trees()).eqls(EMPTY);
+            expect((await texts()).setWith7).eq("{7}");
+            expect(emptyListInfos(diagnostics, doenetML)).eqls(["$l", "$l"]);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        });
+    }
+
+    it("a repeat over an input's list gives the brackets its items, none when the input is empty", async () => {
+        const doenetML = `
+    <mathInput list name="mi" />
+    <repeat name="l" for="$mi" valueName="v"><math name="m">$v</math></repeat>
+    ${bracketMaths("$l")}
+    `;
+        const { core, resolvePathToNodeIdx, trees } = await load(doenetML);
+        expect(await trees()).eqls(EMPTY);
+        expect(emptyListInfos(getDiagnosticsByType(core), doenetML)).eqls([
+            "$l",
+            "$l",
+        ]);
+        await updateMathInputValue({
+            latex: "1, 2",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await trees()).eqls({
+            tuple: ["tuple", 1, 2],
+            array: ["array", 1, 2],
+            set: ["set", 1, 2],
+            tupleWith7: ["tuple", 1, 2, 7],
+            setWith7: ["set", 1, 2, 7],
+        });
+    });
+
     it("a list of one is the one item, not a tuple of one", async () => {
         const { trees } = await load(`
     <list name="l">5</list>

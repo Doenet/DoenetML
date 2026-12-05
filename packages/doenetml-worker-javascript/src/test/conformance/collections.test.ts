@@ -698,15 +698,29 @@ function itemCells({
     // argument"), so `f1` of one variable gives a value
     if (isMathLike(type)) {
         if (isTuple) {
-            // `<evaluate input>` of one tuple is left out: it has long read a
-            // tuple as the variables of a function of several, and D81 doesn't
-            // say whether that stays
+            // a tuple is one math, so one argument, also as `<evaluate input>`
+            // (D81 item 5): `f2` of it is missing its second argument
             cells.push({
                 row: "spread into $$f(...)",
-                doenetML: `<p name="ispread_${id}">$$f1(${ref})</p>`,
+                doenetML: `<p name="ispread_${id}">$$f1(${ref})</p><p name="ispreadW_${id}"><evaluate function="$f1" input="${ref}"/></p>`,
                 name: `ispread_${id}`,
+                sameAs: `ispreadW_${id}`,
                 text: () => null,
                 notBlank: true,
+                codes: [],
+            });
+            cells.push({
+                row: "one argument of two",
+                doenetML: `<p name="iarg2_${id}">$$f2(${ref})</p>`,
+                name: `iarg2_${id}`,
+                text: () => "＿",
+                codes: [],
+            });
+            cells.push({
+                row: "one argument of two, <evaluate input>",
+                doenetML: `<p name="iarg2W_${id}"><evaluate function="$f2" input="${ref}"/></p>`,
+                name: `iarg2W_${id}`,
+                text: () => "＿",
                 codes: [],
             });
         } else {
@@ -779,76 +793,26 @@ type Column = {
  */
 function gapOf(source: Source, column: Column, cell: Cell): string | null {
     const row = cell.row;
-    const isPropertySource = !!source.isProperty;
-    if (column.kind !== "index") {
-        // D75 item 1: a literal index past an end fixed by the DoenetML is an
-        // error at load. Today it is missing with no error, for every source
-        // (#2674, PR 66 of #2509).
-        if (row === "index past the end is an error at load") {
-            return "D75: past the end is not an error";
-        }
-        // D82: an empty list in brackets contributes no items. An empty
-        // `<sort>`, `<shuffle>` or `<repeat>` (composites that stay
-        // composites) is a blank there instead, with no `i0064`:
-        // `{$s, 7}` is `{＿, 7}`. (An empty `<collect>` follows D82.)
-        if (
-            column.n === 0 &&
-            (row === "brackets ($s)" || row === "brackets {$s, 7}") &&
-            ["<sort>", "<shuffle>", "<repeat>"].includes(source.label)
-        ) {
-            return "D82: an empty composite in brackets is a blank";
-        }
-        // COLL-2, D46.3: a list-valued property is a list: `numItems` is its
-        // own, and a property after it names nothing with `w0200`. Today both
-        // are `i0018` ("could not find prop"), and so is `$P.xs[1].text`, a
-        // property of one of its maths.
-        if (
-            isPropertySource &&
-            column.kind === "source" &&
-            (row === "numItems" ||
-                row === "an item's property after it" ||
-                (row === "an item's property after an index" &&
-                    source.type === "math"))
-        ) {
-            return "COLL-2: a list-valued property has no list properties";
-        }
-        // COLL-1, REF-5: a scalar tag of a list-valued property of several is
-        // `e0064`, as of any collection. Today it is made, holding the first
-        // item.
-        if (
-            isPropertySource &&
-            column.kind === "source" &&
-            row === "a scalar tag of it (e0064)"
-        ) {
-            return "COLL-1: a scalar tag of a list-valued property";
-        }
-    } else {
-        // D81 item 5: an entry, and a math, is one argument. A tuple given
-        // as a function's only argument is split into its coordinates
-        // instead, so `$$f1($pl[2])` is a blank and `$$f2($pl[2])` is
-        // `f2(1, 2)`; so are `$$f1($P)` and `$$f1((1,2))`, while
-        // `$$f2($pl[1], $pl[2])` takes each point whole. This is about one
-        // tuple given to a function, not about collections.
-        if (
-            row === "spread into $$f(...)" &&
-            (source.type === "point" || source.type === "vector")
-        ) {
-            return "D81: one tuple given to a function is its coordinates";
-        }
-        // An index into a list-valued property is one math or point: a
-        // property it lacks names nothing with `w0104`. Today `i0018`.
-        if (isPropertySource && row === "numItems") {
-            return "COLL-2: a list-valued property has no list properties";
-        }
-        // D77 item 2: a group made from an entry is `e0065`. An index into a
-        // `<collect>`, `<sort>` or `<shuffle>` is one component, but the
-        // group is made, with no message.
-        if (
-            row === "<group extend>" &&
-            ["<collect>", "<sort>", "<shuffle>"].includes(source.label)
-        ) {
-            return "D77: a group from an entry of a composite";
-        }
+    // D75 item 1: a literal index past an end fixed by the DoenetML is an
+    // error at load. Today it is missing with no error, for every source
+    // (#2674, PR 66 of #2509).
+    if (
+        column.kind !== "index" &&
+        row === "index past the end is an error at load"
+    ) {
+        return "D75: past the end is not an error";
+    }
+    // COLL-2, D46.3: a property of one item of a list-valued property is
+    // that item's. `$P.xs[1].text` is `i0018` ("could not find prop") and a
+    // blank: the property of one entry of a component's array is read only
+    // by a name an array entry has (`$poly.vertices[1].x`).
+    if (
+        source.isProperty &&
+        column.kind === "source" &&
+        row === "an item's property after an index" &&
+        source.type === "math"
+    ) {
+        return "COLL-2: a property of one entry of a list-valued property";
     }
     return null;
 }

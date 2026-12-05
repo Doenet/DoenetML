@@ -583,7 +583,7 @@ describe("list type diagnostics @group3", async () => {
         }
     });
 
-    it("a collection of numbers in one case and of texts in another stays two types, and a scalar math and number too", async () => {
+    it("a collection of numbers in one case and of texts in another stays two types, and a scalar math and number are one", async () => {
         const { diagnostics } = await load(`
     <booleanInput name="b"/>
     <conditionalContent name="cl"><case condition="$b"><numberList name="x">1 2</numberList></case><else><textList name="x">x y</textList></else></conditionalContent>
@@ -591,12 +591,9 @@ describe("list type diagnostics @group3", async () => {
     <p><list extend="$cl.x"/></p>
     <p>$cs.y</p>
     `);
-        // a `<number>` and a `<math>` of one name are left two types (out of
-        // #2731 item 14, which is about collections)
-        expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0094",
-            "doenet-e0094",
-        ]);
+        // a `<number>` and a `<math>` of one name are one type, the widest
+        // present, as collections of them are (D44, #2781 decision 2)
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
         expect(
             diagnostics.errors.map(({ message }) => message).join("\n"),
         ).contain(
@@ -604,7 +601,7 @@ describe("list type diagnostics @group3", async () => {
         );
     });
 
-    it("a scalar tag of a name the branches declare with different tags suggests no form that is an error", async () => {
+    it("a scalar tag of a name the branches declare with different tags is the bare form's error, and suggests no form that is an error", async () => {
         const branches = `
     <booleanInput name="b"/>
     <conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent>
@@ -619,11 +616,12 @@ describe("list type diagnostics @group3", async () => {
             const { diagnostics } = await load(
                 `${branches}<p name="p">${written}</p>`,
             );
-            // e0066 on a scalar tag (COMP-11), naming the branches as e0094
-            // does, with no suggestion of `<math>$cc.x</math>`, itself e0094
-            expect(codes(diagnostics.errors), written).eqls(["doenet-e0066"]);
+            // the bare form's error on a scalar tag too (D74 item 4, REF-1,
+            // #2781 decision 1), with no suggestion of `<math>$cc.x</math>`,
+            // itself e0094
+            expect(codes(diagnostics.errors), written).eqls(["doenet-e0094"]);
             expect(diagnostics.errors[0].message, written).eq(
-                `A \`<${tag}>\` can be made from \`${reference}\` only when what it holds is always of one type, but \`x\` is a \`<math>\` in one case of \`cc\` and a \`<text>\` in another, so its type would change with what is shown. Use the same type, or different names.`,
+                `\`${reference}\` can't be used: \`x\` is a \`<math>\` in one case of \`cc\` and a \`<text>\` in another, so its type would change with what is shown. Use the same type, or different names.`,
             );
             expect(diagnostics.warnings, written).eqls([]);
         }

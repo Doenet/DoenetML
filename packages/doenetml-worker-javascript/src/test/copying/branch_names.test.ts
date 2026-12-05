@@ -15,8 +15,9 @@ vi.mock("hyperformula");
  * branch declares it, with the same tag, so that what a reference names
  * never changes type with the active branch; otherwise it is an error at
  * load, shown in the reference's place, bare or as a tag (`doenet-e0093`,
- * D74). A mix of types is an error, bare or as a tag (`doenet-e0094`,
- * `doenet-e0066`, REF-0, D36, D74).
+ * D74). A mix of types is an error, bare or as a tag, with one code
+ * (`doenet-e0094`, REF-0, D36, D74; #2781 decision 1). Integer, number and
+ * math are one type (D44; #2781 decision 2).
  */
 async function setUp(doenetML: string) {
     const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -116,7 +117,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
 
     it("is an error for a name of different types, as on a tag", async () => {
         // A mix of types is an error whether the reference is bare or a tag
-        // (`<math extend="$x"/>` is `doenet-e0066`): the error is shown in
+        // (`<math extend="$x"/>` is `doenet-e0094` too): the error is shown in
         // place of the reference.
         const { text, toggle, diagnostics } = await setUp(`
 <conditionalContent name="cc">
@@ -173,7 +174,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         ]);
     });
 
-    it("on a tag, a mix of types is an error, unchanged", async () => {
+    it("on a tag, a mix of types is the bare form's error (#2781 decision 1)", async () => {
         const { text, diagnostics } = await setUp(`
 <conditionalContent name="cc">
     <case condition="$b"><math name="x">1</math></case>
@@ -182,8 +183,8 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
 <p name="p"><math extend="$cc.x"/><math extend="$x"/></p>`);
         expect(await text()).eq("");
         expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0066",
-            "doenet-e0066",
+            "doenet-e0094",
+            "doenet-e0094",
         ]);
         expect(diagnostics.warnings).eqls([]);
     });
@@ -602,7 +603,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
 </select>
 <p name="p"><math extend="$s[1].x"/></p>`);
         expect(await mixed.text()).eq("");
-        expect(codes(mixed.diagnostics.errors)).eqls(["doenet-e0066"]);
+        expect(codes(mixed.diagnostics.errors)).eqls(["doenet-e0094"]);
         expect(mixed.diagnostics.warnings).eqls([]);
     });
 
@@ -620,7 +621,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         const onTag = await setUp(
             `${mixed}<p name="p"><math extend="$cc.x"/></p>`,
         );
-        expect(codes(onTag.diagnostics.errors)).eqls(["doenet-e0066"]);
+        expect(codes(onTag.diagnostics.errors)).eqls(["doenet-e0094"]);
 
         // `$cc[1]` no longer names the case: the index reaches into what it
         // shows (D72), here a `<math>` in one case and a `<text>` in the
@@ -904,7 +905,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
 </conditionalContent>
 <p name="p"><math extend="$t.x"/></p>`);
         expect(await text()).eq("");
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0066"]);
+        expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
     });
 
     it("a name after a select in each case is held to the rule", async () => {
@@ -927,7 +928,7 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         ]);
         const onTag = await setUp(doenetML(`<math extend="$h.x"/>`));
         expect(await onTag.text()).eq("");
-        expect(codes(onTag.diagnostics.errors)).eqls(["doenet-e0066"]);
+        expect(codes(onTag.diagnostics.errors)).eqls(["doenet-e0094"]);
     });
 
     // A select that picks several: an index after a one-pick select
@@ -1036,41 +1037,67 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         );
     });
 
-    it("a property after a name that is an integer in one case and a number in another is a number, on a number tag", async () => {
-        // On a `<number>` tag, an `<integer>` counts as a `<number>`
-        // (#2447), as for `<number extend="$x"/>`, and the `value` of
-        // either is a number. A bare reference, or another tag, is held to
-        // the same tag.
+    it("a name that is a number in one case and a math in another is one type, the widest (#2781 decision 2)", async () => {
+        // Integer, number and math are one type, read as the widest present
+        // (D44 decision 3), for a lone value as for a collection of them:
+        // bare, on a tag, and its property, following the case shown
+        for (const [caseX, elseX] of [
+            [`<number name="x">2.5</number>`, `<math name="x">y</math>`],
+            [`<math name="x">y</math>`, `<number name="x">2.5</number>`],
+        ]) {
+            const { text, toggle, diagnostics } = await setUp(`
+<conditionalContent name="cc">
+    <case condition="$b">${caseX}</case>
+    <else>${elseX}</else>
+</conditionalContent>
+<p name="p">[$cc.x]|[$x]|<math extend="$cc.x"/>|<number extend="$x"/>|[$x.value]|<math>2$cc.x</math></p>`);
+            const shows = async (b: boolean) => {
+                await toggle(b);
+                const shown = (b ? caseX : elseX).includes("2.5")
+                    ? "[2.5]|[2.5]|2.5|2.5|[2.5]|2 * 2.5"
+                    : "[y]|[y]|y|NaN|[y]|2 y";
+                expect(await text()).eq(shown);
+            };
+            await shows(false);
+            await shows(true);
+            await shows(false);
+            expect([...diagnostics.warnings, ...diagnostics.errors]).eqls([]);
+        }
+
+        // a number beside a text stays two types, bare and on a tag
+        const { diagnostics } = await setUp(`
+<conditionalContent name="cc">
+    <case condition="$b"><number name="x">1</number></case>
+    <else><text name="x">a</text></else>
+</conditionalContent>
+<p name="p">[$cc.x]<number extend="$cc.x"/></p>`);
+        expect(codes(diagnostics.errors)).eqls([
+            "doenet-e0094",
+            "doenet-e0094",
+        ]);
+    });
+
+    it("a name that is an integer in one case and a number in another is one type, its property too (D44)", async () => {
+        // Integer, number and math are one type (D44 decision 3, #2781
+        // decision 2): `x` and its `value` work bare and on any of those
+        // tags, and follow the case shown.
         const doenetML = (reference: string, named = "") => `${named}
 <conditionalContent name="cc">
     <case condition="$b"><integer name="x">1</integer></case>
     <else><number name="x">2.5</number></else>
 </conditionalContent>
 <p name="p">${reference}</p>`;
-        const tags = `<number extend="$x"/>|<number extend="$x.value"/>|<number extend="$cc.x.value"/>`;
+        const tags = `<number extend="$x"/>|<number extend="$x.value"/>|<number extend="$cc.x.value"/>|[$x.value]|<math extend="$x.value"/>|<math extend="$x"/>`;
         for (const named of ["", `<text name="value">v</text>`]) {
             const { text, toggle, diagnostics } = await setUp(
                 doenetML(tags, named),
             );
-            expect(await text()).eq("2.5|2.5|2.5");
+            expect(await text()).eq("2.5|2.5|2.5|[2.5]|2.5|2.5");
             await toggle(true);
-            expect(await text()).eq("1|1|1");
+            expect(await text()).eq("1|1|1|[1]|1|1");
             await toggle(false);
-            expect(await text()).eq("2.5|2.5|2.5");
+            expect(await text()).eq("2.5|2.5|2.5|[2.5]|2.5|2.5");
             expect([...diagnostics.warnings, ...diagnostics.errors]).eqls([]);
-        }
-
-        const message =
-            "`$x.value` can't be used: `x` is a `<integer>` in one case of `cc` and a `<number>` in another, so its type would change with what is shown. Use the same type, or different names.";
-        const bare = await setUp(doenetML("[$x.value]"));
-        expect(await bare.text()).eq("[]");
-        expect(bare.diagnostics.errors.map((w) => w.message)).eqls([message]);
-        for (const tag of ["math", "integer"]) {
-            const onTag = await setUp(doenetML(`<${tag} extend="$x.value"/>`));
-            expect(await onTag.text()).eq("");
-            expect(onTag.diagnostics.errors.map((e) => e.message)).eqls([
-                message,
-            ]);
         }
 
         // with no else, it can be absent, so is missing while no case is

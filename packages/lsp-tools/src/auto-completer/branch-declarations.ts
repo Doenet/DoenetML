@@ -400,20 +400,36 @@ type Compared = { tag: string; itemType?: string };
  * whose items are known to be of different types (`doenet-e0094`).
  */
 function alike(compared: Compared[]): boolean {
-    const itemTypes = compared.map(({ itemType }) => itemType);
+    const itemTypes = compared.map(({ itemType }) =>
+        itemType === undefined ? undefined : valueTypeKey(itemType),
+    );
     if (
         itemTypes.every((type) => type !== undefined) &&
         itemTypes.some((type) => type !== itemTypes[0])
     ) {
         return false;
     }
-    if (compared.some(({ tag }) => tag !== compared[0].tag)) {
+    if (
+        compared.some(
+            ({ tag }) => valueTypeKey(tag) !== valueTypeKey(compared[0].tag),
+        )
+    ) {
         return (
             itemTypes[0] !== undefined &&
             itemTypes.every((type) => type === itemTypes[0])
         );
     }
     return true;
+}
+
+/**
+ * Integer, number and math are one type (D44 decision 3), for a name a
+ * branch declares as one and another as another (#2781 decision 2) as for
+ * the items of collections: the key they are compared under, mirroring
+ * `valueTypeKey` in `typeChangeAtLoad.ts`.
+ */
+function valueTypeKey(type: string) {
+    return type === "integer" || type === "number" ? "math" : type;
 }
 
 /** Choosers of numbers, by the attribute that says how many they pick. */

@@ -310,16 +310,15 @@ ${uses}`;
         // as a `<math>` is, and a one-pick select of a point is a point
         // beside a select of several points (a collection, COLL-1), as a
         // `<point>` is (D74 item 1, COLL-3), in both orders, bare and in
-        // the tag form (REF-1; a `<math>` made from it is `doenet-e0064`,
-        // as one made from a `<math>` in one case and a group of two in
-        // another, and was). Bare, both pairs loaded with no `e0094`,
-        // compared by their tags alone
+        // the tag form (REF-1; a `<math>` made from it is `doenet-e0094`
+        // too, #2781 decision 1: it was `doenet-e0064`). Bare, both pairs
+        // loaded with no `e0094`, compared by their tags alone
         for (const [first, second, tag, tagCode] of [
             [
                 `<group name="x"><math>1</math></group>`,
                 `<group name="x"><math>1</math><math>2</math></group>`,
                 `<math name="t" extend="$cc.x"/>`,
-                "doenet-e0064",
+                "doenet-e0094",
             ],
             [
                 `<select name="x"><option><point>(1,2)</point></option></select>`,
@@ -462,8 +461,8 @@ ${uses}`;
             }
         }
         // a tag made from a group of one math in one case and a text in
-        // another is as one made from a math and a text (`doenet-e0066`, a
-        // scalar tag made from types that differ)
+        // another is as one made from a math and a text (`doenet-e0094`,
+        // the bare form's error, #2781 decision 1)
         const tag = `<text name="t" extend="$cc.x"/>`;
         for (const first of [
             `<math name="x">1</math>`,
@@ -472,7 +471,7 @@ ${uses}`;
             const { diagnostics } = await load(
                 doenetMLOf(first, `<text name="x">a</text>`, tag),
             );
-            expect(diagnostics, first).toEqual(["doenet-e0066"]);
+            expect(diagnostics, first).toEqual(["doenet-e0094"]);
         }
     });
 

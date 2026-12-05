@@ -483,9 +483,17 @@ export function convertToListForms({
         return Object.hasOwn(COLLECT_LIST_BASES, written) ? written : null;
     }
 
-    /** The type of the values a `<sort>` or `<shuffle>` reorders, if one. */
+    /**
+     * The type of the values a `<sort>` or `<shuffle>` reorders, if one.
+     * One with none (`<sort/>`) is a list of maths, as an empty `<list>`
+     * with no `type` is (D83), so it gives a `<math>` no items between
+     * brackets: `{<sort/>, 7}` is `{7}`, as `{$s, 7}` is.
+     */
     function reorderedType(component: SerializedComponent): string | null {
         const type = childrenValueType(component.children);
+        if (type === null) {
+            return "math";
+        }
         return type && type in REORDERED_LIST_BASES ? type : null;
     }
 
