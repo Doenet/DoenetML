@@ -704,20 +704,21 @@ describe("CardSort tag tests @group1", async () => {
             ),
         ).not.toContain("doenet-w0248");
 
-        const manyLoose = [...Array(16).keys()]
-            .map((i) => `<card>${i}</card>`)
-            .join("");
-        const tooMany = await codesFor(
-            `<cardSort><label>x</label>${pile2}${manyLoose}</cardSort>`,
-        );
-        expect(tooMany).toContain("doenet-w0249");
-        const fewEnough = await codesFor(
-            `<cardSort><label>x</label>${pile2}${manyLoose.slice(
-                0,
-                manyLoose.lastIndexOf("<card>"),
-            )}</cardSort>`,
-        );
-        expect(fewEnough).not.toContain("doenet-w0249");
+        // many key piles: no warning, and graded exactly
+        {
+            const manyLoose = [...Array(20).keys()]
+                .map((i) => `<card>${i}</card>`)
+                .join("");
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<cardSort name="s" matchPartial><label>x</label>${pile2}${manyLoose}</cardSort>`,
+            });
+            expect(warningCodes(core)).eqls([]);
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx("s"),
+            );
+            expect(sv.numKeyPiles).eq(21);
+        }
 
         expect(
             await codesFor(

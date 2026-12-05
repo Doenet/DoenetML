@@ -514,7 +514,6 @@ export type MessageKey =
     | "cardsort-non-card-in-pile"
     | "cardsort-nested-pile"
     | "cardsort-indistinguishable-cards"
-    | "cardsort-too-many-piles"
     | "cardsort-response-in-pile"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
@@ -1344,7 +1343,6 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "cardsort-non-card-in-pile",
     "cardsort-nested-pile",
     "cardsort-indistinguishable-cards",
-    "cardsort-too-many-piles",
     "cardsort-response-in-pile",
     "attribute-invalid-values",
     "attribute-must-be-references",

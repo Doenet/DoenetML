@@ -343,7 +343,6 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0246": "cardsort-non-card-in-pile",
     "doenet-w0247": "cardsort-nested-pile",
     "doenet-w0248": "cardsort-indistinguishable-cards",
-    "doenet-w0249": "cardsort-too-many-piles",
     "doenet-w0250": "cardsort-response-in-pile",
     "doenet-w0253": "parsons-all-correct-blocks-hidden",
     "doenet-w0254": "weight-ignored-without-aggregate-scores",

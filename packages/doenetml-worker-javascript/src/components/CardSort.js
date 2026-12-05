@@ -5,10 +5,7 @@ import {
     returnSubmittedResponsesStateVariableDefinitions,
     submitScoredComponentResponses,
 } from "../utils/answer";
-import {
-    calculateCardSortCredit,
-    MAX_KEY_PILES_FOR_EXACT_SOLVER,
-} from "../utils/cardSort";
+import { calculateCardSortCredit } from "../utils/cardSort";
 
 /**
  * The pile of each card, in the order written, from the saved `matchState`
@@ -490,21 +487,6 @@ export default class CardSort extends Matching {
                     );
                 }
 
-                if (numKeyPiles > MAX_KEY_PILES_FOR_EXACT_SOLVER) {
-                    // Grading pairs piles greedily then
-                    // (`calculateCardSortCredit`'s `tooManyKeyPiles`).
-                    diagnostics.push(
-                        codedDiagnostic({
-                            type: "warning",
-                            code: "doenet-w0249",
-                            args: {
-                                numPiles: numKeyPiles,
-                                maxNumPiles: MAX_KEY_PILES_FOR_EXACT_SOLVER,
-                            },
-                        }),
-                    );
-                }
-
                 return {
                     setValue: { correctMatches, numKeyPiles },
                     sendDiagnostics: diagnostics,
@@ -720,8 +702,8 @@ export default class CardSort extends Matching {
                 const { matchedResponses, correctMatches } = dependencyValues;
                 const active = dependencyValues.activePremiseIndices;
 
-                // The warnings it may return ("noCards", "tooManyKeyPiles")
-                // are raised at load by `numPremises` and `correctMatches`.
+                // The warning it may return ("noCards") is raised at load
+                // by `numPremises`.
                 const { credit } = calculateCardSortCredit({
                     studentPiles: groupIntoPiles(
                         active.map((p) => matchedResponses[p - 1]?.[0]),

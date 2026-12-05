@@ -7,9 +7,6 @@
  * order, so a smaller index means the card comes earlier in the source.
  */
 
-/** Above this many key piles the exact solver is replaced by a greedy one. */
-export const MAX_KEY_PILES_FOR_EXACT_SOLVER = 16;
-
 /**
  * Score a student's piles against the key's piles.
  *
@@ -33,11 +30,10 @@ export const MAX_KEY_PILES_FOR_EXACT_SOLVER = 16;
  * earliest. A pile is left unpaired only when no key pile it shares a card
  * with still reaches the optimum.
  *
- * Solver: dynamic programming over the student piles with a bitmask of the
- * key piles used so far, exact for up to `MAX_KEY_PILES_FOR_EXACT_SOLVER` key
- * piles. With more key piles a greedy pairing is used instead (heaviest pairs
- * first) and the `tooManyKeyPiles` warning is set; the greedy total can be
- * below the optimum.
+ * Solver: exact for any number of piles (`exactPairing`): the piles are split
+ * into groups that share cards, and each group is solved as an assignment
+ * problem (Kuhn-Munkres), with the tie rule read off by fixing the student
+ * piles in order and solving again.
  *
  * Bad input is ignored rather than thrown on: an index that is not an integer
  * in `[0, numCards)` is dropped, a card listed in more than one student pile
@@ -62,8 +58,8 @@ export const MAX_KEY_PILES_FOR_EXACT_SOLVER = 16;
  *   - `itemsToMove`: the cards not counted, sorted ascending. It includes the
  *     pool cards; a caller marking cards for feedback should keep only the
  *     cards that are in a pile.
- *   - `warnings`: zero or more of `"noCards"` and `"tooManyKeyPiles"`, for the
- *     caller to turn into diagnostics.
+ *   - `warnings`: `["noCards"]` when there are no cards, else empty, for the
+ *     caller to turn into a diagnostic.
  */
 export function calculateCardSortCredit({
     studentPiles,
@@ -129,13 +125,7 @@ export function calculateCardSortCredit({
         return list;
     });
 
-    let pairedKey;
-    if (key.length > MAX_KEY_PILES_FOR_EXACT_SOLVER) {
-        warnings.push("tooManyKeyPiles");
-        pairedKey = greedyPairing(weights, key.length);
-    } else {
-        pairedKey = exactPairing(weights);
-    }
+    const pairedKey = exactPairing(weights);
 
     // A pairing is only made with positive weight, which is then the number
     // of the pile's cards in the paired key pile.
@@ -197,78 +187,169 @@ function cleanPiles(piles, n) {
 }
 
 /**
- * The best pairing by dynamic programming over student piles with a bitmask
- * of used key piles, then read off with the tie rule. `weights[s]` lists
- * `[keyPile, weight]` in tie order. Returns the key pile for each student
- * pile, or null.
+ * The best pairing, read off with the tie rule. `weights[s]` lists
+ * `[keyPile, weight]` (positive weights only) in tie order. Returns the key
+ * pile for each student pile, or null.
+ *
+ * Why this solver: the best one-to-one pairing is an assignment problem, which
+ * Kuhn-Munkres solves exactly in O(n³) for any number of piles, so there is no
+ * cap and no fallback that grades differently above it (a greedy fallback
+ * under-credited, and adding one loose card could change how an unrelated
+ * mistake was graded). Two things keep it fast and the marks stable:
+ * - The piles are split into connected groups (a student pile and a key pile
+ *   are joined when they share a card with positive weight). Groups do not
+ *   affect each other's best total, so each is solved alone, and n is the
+ *   size of a group, which is small in any real answer.
+ * - The tie rule (student piles in ascending order, each taking the first key
+ *   pile, in tie order, that still reaches the optimum, else none) is read
+ *   off by fixing each choice and solving the rest again. With integer
+ *   weights the comparisons are exact. This gives the same choices as the
+ *   earlier bitmask dynamic programming, which the tests check.
  */
 function exactPairing(weights) {
     const m = weights.length;
-    // best(s, mask): the largest total from student piles s, s+1, ... when the
-    // key piles in mask are taken. Only reachable states are stored.
-    const memo = new Map();
-    function best(s, mask) {
-        if (s === m) {
-            return 0;
+    const paired = new Array(m).fill(null);
+
+    // Connected groups, by union-find over student piles and key piles.
+    const parent = new Map();
+    function find(x) {
+        while (parent.get(x) !== x) {
+            parent.set(x, parent.get(parent.get(x)));
+            x = parent.get(x);
         }
-        const memoKey = s * 2 ** 16 + mask;
-        const cached = memo.get(memoKey);
-        if (cached !== undefined) {
-            return cached;
+        return x;
+    }
+    function add(x) {
+        if (!parent.has(x)) {
+            parent.set(x, x);
         }
-        let result = best(s + 1, mask);
-        for (const [k, w] of weights[s]) {
-            if (!(mask & (1 << k))) {
-                result = Math.max(result, w + best(s + 1, mask | (1 << k)));
-            }
+    }
+    weights.forEach((list, s) => {
+        add(`s${s}`);
+        for (const [k] of list) {
+            add(`k${k}`);
+            parent.set(find(`s${s}`), find(`k${k}`));
         }
-        memo.set(memoKey, result);
-        return result;
+    });
+    const groups = new Map();
+    for (let s = 0; s < m; s++) {
+        if (weights[s].length === 0) {
+            continue;
+        }
+        const root = find(`s${s}`);
+        if (!groups.has(root)) {
+            groups.set(root, []);
+        }
+        groups.get(root).push(s);
     }
 
-    const paired = [];
-    let mask = 0;
-    for (let s = 0; s < m; s++) {
-        const target = best(s, mask);
-        let choice = null;
-        for (const [k, w] of weights[s]) {
-            if (
-                !(mask & (1 << k)) &&
-                w + best(s + 1, mask | (1 << k)) === target
-            ) {
-                choice = k;
-                break;
+    for (const students of groups.values()) {
+        // students are in ascending order
+        const used = new Set();
+        for (let i = 0; i < students.length; i++) {
+            const s = students[i];
+            const rest = students.slice(i + 1);
+            const target = bestTotal(weights, students.slice(i), used);
+            for (const [k, w] of weights[s]) {
+                if (used.has(k)) {
+                    continue;
+                }
+                used.add(k);
+                if (w + bestTotal(weights, rest, used) === target) {
+                    paired[s] = k;
+                    break;
+                }
+                used.delete(k);
             }
-        }
-        paired.push(choice);
-        if (choice !== null) {
-            mask |= 1 << choice;
         }
     }
     return paired;
 }
 
 /**
- * A greedy pairing for many key piles: the heaviest pairs first, ties broken
- * by student pile order and then key pile (tie) order. Deterministic, but not
- * always optimal.
+ * The largest total weight of a one-to-one pairing of the student piles
+ * `students` with key piles not in `used` (a pile may stay unpaired), by
+ * Kuhn-Munkres on the square matrix of costs `-weight`, padded with zeros.
  */
-function greedyPairing(weights, numKeyPiles) {
-    const pairs = [];
-    weights.forEach((list, s) => {
-        for (const [k, w] of list) {
-            pairs.push({ s, k, w });
-        }
-    });
-    pairs.sort((a, b) => b.w - a.w || a.s - b.s || a.k - b.k);
-
-    const paired = weights.map(() => null);
-    const keyUsed = new Array(numKeyPiles).fill(false);
-    for (const { s, k } of pairs) {
-        if (paired[s] === null && !keyUsed[k]) {
-            paired[s] = k;
-            keyUsed[k] = true;
+function bestTotal(weights, students, used) {
+    const keyIndex = new Map();
+    for (const s of students) {
+        for (const [k] of weights[s]) {
+            if (!used.has(k) && !keyIndex.has(k)) {
+                keyIndex.set(k, keyIndex.size);
+            }
         }
     }
-    return paired;
+    const rows = students.length;
+    const cols = keyIndex.size;
+    if (rows === 0 || cols === 0) {
+        return 0;
+    }
+    const size = Math.max(rows, cols);
+    const cost = Array.from({ length: size }, () => new Array(size).fill(0));
+    students.forEach((s, r) => {
+        for (const [k, w] of weights[s]) {
+            const c = keyIndex.get(k);
+            if (c !== undefined) {
+                cost[r][c] = -w;
+            }
+        }
+    });
+    return -hungarianMinCost(cost);
+}
+
+/**
+ * The smallest total cost of a perfect assignment in a square cost matrix
+ * (the Hungarian algorithm with potentials, O(n³)).
+ */
+function hungarianMinCost(cost) {
+    const n = cost.length;
+    const u = new Array(n + 1).fill(0);
+    const v = new Array(n + 1).fill(0);
+    const p = new Array(n + 1).fill(0);
+    const way = new Array(n + 1).fill(0);
+    for (let i = 1; i <= n; i++) {
+        p[0] = i;
+        let j0 = 0;
+        const minv = new Array(n + 1).fill(Infinity);
+        const usedCol = new Array(n + 1).fill(false);
+        do {
+            usedCol[j0] = true;
+            const i0 = p[j0];
+            let delta = Infinity;
+            let j1 = 0;
+            for (let j = 1; j <= n; j++) {
+                if (!usedCol[j]) {
+                    const cur = cost[i0 - 1][j - 1] - u[i0] - v[j];
+                    if (cur < minv[j]) {
+                        minv[j] = cur;
+                        way[j] = j0;
+                    }
+                    if (minv[j] < delta) {
+                        delta = minv[j];
+                        j1 = j;
+                    }
+                }
+            }
+            for (let j = 0; j <= n; j++) {
+                if (usedCol[j]) {
+                    u[p[j]] += delta;
+                    v[j] -= delta;
+                } else {
+                    minv[j] -= delta;
+                }
+            }
+            j0 = j1;
+        } while (p[j0] !== 0);
+        do {
+            const j1 = way[j0];
+            p[j0] = p[j1];
+            j0 = j1;
+        } while (j0 !== 0);
+    }
+    let total = 0;
+    for (let j = 1; j <= n; j++) {
+        total += cost[p[j] - 1][j - 1];
+    }
+    return total;
 }

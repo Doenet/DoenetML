@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-    calculateCardSortCredit,
-    MAX_KEY_PILES_FOR_EXACT_SOLVER,
-} from "../../utils/cardSort";
+import { calculateCardSortCredit } from "../../utils/cardSort";
 
 /**
  * Grade piles written with card names. Cards are numbered in the order they
@@ -427,46 +424,45 @@ describe("calculateCardSortCredit @group4", () => {
         expect(grouped.itemsToMove).toEqual([2]);
     });
 
-    it("more than 16 key piles: greedy fallback and a warning", () => {
-        const numPiles = MAX_KEY_PILES_FOR_EXACT_SOLVER + 1;
-        const keyPiles = Array.from({ length: numPiles }, (_, p) => [
+    it("many key piles are still graded exactly, with no warning", () => {
+        // Key {0,1,2,3}, {4,5} and loose cards; the student has {0,1,4,5},
+        // {2,3} and each loose card alone. The best pairing moves only 0
+        // and 1. (A greedy pairing kept 17 of 21 here, with 15 loose cards.)
+        for (const numLoose of [14, 15, 30]) {
+            const loose = Array.from({ length: numLoose }, (_, i) => [6 + i]);
+            const numCards = 6 + numLoose;
+            const result = calculateCardSortCredit({
+                studentPiles: [[0, 1, 4, 5], [2, 3], ...loose],
+                keyPiles: [[0, 1, 2, 3], [4, 5], ...loose],
+                numCards,
+                matchPartial: true,
+            });
+            expect(result.numInPlace, `${numLoose}`).toBe(numCards - 2);
+            expect(result.itemsToMove).toEqual([0, 1]);
+            expect(result.warnings).toEqual([]);
+        }
+
+        // 40 pairs, all right, and with one card moved
+        const keyPiles = Array.from({ length: 40 }, (_, p) => [
             2 * p,
             2 * p + 1,
         ]);
-        const numCards = 2 * numPiles;
-
         const exact = calculateCardSortCredit({
             studentPiles: keyPiles,
             keyPiles,
-            numCards,
+            numCards: 80,
         });
         expect(exact.credit).toBe(1);
-        expect(exact.warnings).toEqual(["tooManyKeyPiles"]);
-
-        // Move one card: pile 0 loses card 1 to pile 1.
+        expect(exact.warnings).toEqual([]);
         const moved = calculateCardSortCredit({
             studentPiles: [[0], [1, 2, 3], ...keyPiles.slice(2)],
             keyPiles,
-            numCards,
+            numCards: 80,
             matchPartial: true,
         });
-        expect(moved.numInPlace).toBe(numCards - 2);
+        // 0 alone earns nothing (its key pile has two), 1 must move
+        expect(moved.numInPlace).toBe(78);
         expect(moved.itemsToMove).toEqual([0, 1]);
-        expect(moved.warnings).toEqual(["tooManyKeyPiles"]);
-    });
-
-    it("exactly 16 key piles still uses the exact solver", () => {
-        const keyPiles = Array.from(
-            { length: MAX_KEY_PILES_FOR_EXACT_SOLVER },
-            (_, p) => [p],
-        );
-        const result = calculateCardSortCredit({
-            studentPiles: keyPiles,
-            keyPiles,
-            numCards: MAX_KEY_PILES_FOR_EXACT_SOLVER,
-        });
-        expect(result.credit).toBe(1);
-        expect(result.warnings).toEqual([]);
     });
 
     describe("exact solver against exhaustive search", () => {
@@ -533,6 +529,212 @@ describe("calculateCardSortCredit @group4", () => {
                 key.map(() => false),
             );
         }
+
+        /**
+         * The earlier solver, kept as a reference: dynamic programming over
+         * the student piles with a bitmask of used key piles, and the tie
+         * rule read off the same way. Its state space grows as 2 to the
+         * number of key piles, so here it is run on each group of piles that
+         * share cards separately (groups do not affect each other's best
+         * total or choices), which keeps it feasible for 20 to 30 key piles.
+         */
+        function bitmaskPairing(student: number[][], key: number[][]) {
+            const sortedKey = key
+                .map((cards) => [...cards].sort((x, y) => x - y))
+                .sort((x, y) => x[0] - y[0]);
+            const allWeights = student.map((s) => {
+                const list: [number, number][] = [];
+                sortedKey.forEach((k, j) => {
+                    const w = weight(s, k);
+                    if (w > 0) {
+                        list.push([j, w]);
+                    }
+                });
+                return list;
+            });
+
+            // groups of student piles joined through shared key piles
+            const groupOf = student.map((_, s) => s);
+            function root(x: number): number {
+                while (groupOf[x] !== x) {
+                    x = groupOf[x];
+                }
+                return x;
+            }
+            const firstStudentOfKey = new Map<number, number>();
+            allWeights.forEach((list, s) => {
+                for (const [k] of list) {
+                    const other = firstStudentOfKey.get(k);
+                    if (other === undefined) {
+                        firstStudentOfKey.set(k, s);
+                    } else {
+                        groupOf[root(s)] = root(other);
+                    }
+                }
+            });
+            const groups = new Map<number, number[]>();
+            student.forEach((_, s) => {
+                const r = root(s);
+                if (!groups.has(r)) {
+                    groups.set(r, []);
+                }
+                groups.get(r)!.push(s);
+            });
+
+            const inPlace = new Set<number>();
+            for (const members of groups.values()) {
+                const localKeys = [
+                    ...new Set(
+                        members.flatMap((s) => allWeights[s].map(([k]) => k)),
+                    ),
+                ].sort((x, y) => x - y);
+                const local = new Map(localKeys.map((k, i) => [k, i]));
+                const weights = members.map((s) =>
+                    allWeights[s].map(
+                        ([k, w]) => [local.get(k)!, w] as [number, number],
+                    ),
+                );
+                const memo = new Map<number, number>();
+                function best(i: number, mask: number): number {
+                    if (i === weights.length) {
+                        return 0;
+                    }
+                    const memoKey = i * 2 ** 31 + mask;
+                    const cached = memo.get(memoKey);
+                    if (cached !== undefined) {
+                        return cached;
+                    }
+                    let result = best(i + 1, mask);
+                    for (const [k, w] of weights[i]) {
+                        if (!(mask & (1 << k))) {
+                            result = Math.max(
+                                result,
+                                w + best(i + 1, mask | (1 << k)),
+                            );
+                        }
+                    }
+                    memo.set(memoKey, result);
+                    return result;
+                }
+                let mask = 0;
+                for (let i = 0; i < weights.length; i++) {
+                    const target = best(i, mask);
+                    for (const [k, w] of weights[i]) {
+                        if (
+                            !(mask & (1 << k)) &&
+                            w + best(i + 1, mask | (1 << k)) === target
+                        ) {
+                            mask |= 1 << k;
+                            const keyCards = sortedKey[localKeys[k]];
+                            for (const c of student[members[i]]) {
+                                if (keyCards.includes(c)) {
+                                    inPlace.add(c);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            return inPlace;
+        }
+
+        it("agrees with the earlier bitmask solver on 200 cases of 20 to 30 key piles", () => {
+            const random = makeRandom(5122026);
+            for (let trial = 0; trial < 200; trial++) {
+                const numKeyPiles = 20 + Math.floor(random() * 11);
+                // key piles of 1 to 4 cards
+                const keyPiles: number[][] = [];
+                let n = 0;
+                for (let p = 0; p < numKeyPiles; p++) {
+                    const size = 1 + Math.floor(random() * 4);
+                    keyPiles.push(
+                        Array.from({ length: size }, (_, i) => n + i),
+                    );
+                    n += size;
+                }
+                // the student: the key with some cards moved to other
+                // piles, some to new piles and some to the pool
+                const pileOf = new Array(n);
+                keyPiles.forEach((pile, p) => {
+                    for (const c of pile) {
+                        pileOf[c] = p;
+                    }
+                });
+                const numMoves = 1 + Math.floor(random() * 8);
+                for (let i = 0; i < numMoves; i++) {
+                    const c = Math.floor(random() * n);
+                    const r = random();
+                    pileOf[c] =
+                        r < 0.15
+                            ? -1
+                            : r < 0.35
+                              ? numKeyPiles + Math.floor(random() * 3)
+                              : Math.floor(random() * numKeyPiles);
+                }
+                const byPile = new Map<number, number[]>();
+                pileOf.forEach((p, c) => {
+                    if (p >= 0) {
+                        if (!byPile.has(p)) {
+                            byPile.set(p, []);
+                        }
+                        byPile.get(p)!.push(c);
+                    }
+                });
+                const studentPiles = [...byPile.keys()]
+                    .sort((x, y) => x - y)
+                    .map((p) => byPile.get(p)!);
+                // the key given in a shuffled order, which must not matter
+                const givenKey = [...keyPiles].sort(() => random() - 0.5);
+
+                const result = calculateCardSortCredit({
+                    studentPiles,
+                    keyPiles: givenKey,
+                    numCards: n,
+                    matchPartial: true,
+                });
+                const inPlace = bitmaskPairing(studentPiles, keyPiles);
+                const label = JSON.stringify({ studentPiles, keyPiles });
+                expect(result.numInPlace, label).toBe(inPlace.size);
+                expect(result.itemsToMove, label).toEqual(
+                    Array.from({ length: n }, (_, c) => c).filter(
+                        (c) => !inPlace.has(c),
+                    ),
+                );
+                expect(result.warnings).toEqual([]);
+            }
+        });
+
+        it("agrees with the earlier bitmask solver, marks included, on the small cases", () => {
+            const random = makeRandom(777);
+            for (let trial = 0; trial < 400; trial++) {
+                const n = 1 + Math.floor(random() * 9);
+                const keyPiles = randomPiles(
+                    random,
+                    n,
+                    1 + Math.floor(random() * 5),
+                    false,
+                );
+                const studentPiles = randomPiles(
+                    random,
+                    n,
+                    1 + Math.floor(random() * 6),
+                    true,
+                );
+                const result = calculateCardSortCredit({
+                    studentPiles,
+                    keyPiles,
+                    numCards: n,
+                    matchPartial: true,
+                });
+                const inPlace = bitmaskPairing(studentPiles, keyPiles);
+                expect(result.itemsToMove).toEqual(
+                    Array.from({ length: n }, (_, c) => c).filter(
+                        (c) => !inPlace.has(c),
+                    ),
+                );
+            }
+        });
 
         it("matches on 400 seeded random cases", () => {
             const random = makeRandom(20261205);
