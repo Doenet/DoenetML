@@ -141,6 +141,16 @@ const documents: [string, string, string[]][] = [
         `<repeat name="rs" for="1 2" valueName="w"><sequence name="s" from="1" to="$w"/></repeat>${inCase(`<sequence extend="$rs[1].s" to="5"/>`)}`,
         ["doenet-e0056"],
     ],
+    [
+        "an extend in a case of a choiceInput picked by a select, that shuffles it (#2781)",
+        `<select name="sp" numToSelect="2"><option><choiceInput><choice>a</choice><choice>b</choice></choiceInput></option><option><choiceInput><choice>c</choice><choice>d</choice></choiceInput></option></select>${inCase(`<choiceInput extend="$sp[1]" shuffleOrder/>`)}`,
+        ["doenet-e0059"],
+    ],
+    [
+        "an extend in a case of a sequence picked by a select (#2781)",
+        `<select name="sq" numToSelect="2"><option><sequence from="1" to="3"/></option><option><sequence from="4" to="6"/></option></select>${inCase(`<sequence extend="$sq[2]" to="5"/>`)}`,
+        ["doenet-e0056"],
+    ],
     // a group made from a collection keeps it a collection (D64)
     [
         "a group in a case, of a repeat, with a child",
