@@ -84,6 +84,13 @@ export type MessageKey =
     | "matching-announce-matched"
     | "matching-announce-unmatched"
     | "matching-announce-reset"
+    | "matching-announce-returned"
+    | "matching-move-select-label"
+    | "matching-apply-match"
+    | "matching-apply-match-label"
+    | "matching-apply-move"
+    | "matching-apply-move-label"
+    | "matching-all-placed"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -890,6 +897,13 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-announce-matched",
     "matching-announce-unmatched",
     "matching-announce-reset",
+    "matching-announce-returned",
+    "matching-move-select-label",
+    "matching-apply-match",
+    "matching-apply-match-label",
+    "matching-apply-move",
+    "matching-apply-move-label",
+    "matching-all-placed",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",

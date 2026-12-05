@@ -97,5 +97,14 @@ Paste examples into `packages/test-viewer/src/test/testCode.doenet` (don't commi
 ## Next
 
 - [ ] Changes requested by Anurag (list them here)
+  - [x] 5 Dec: placed chips are indented 1em under their response (`.matching-placed`), and in single-match
+    mode a matched premise is "used up": it leaves the left column and shows only as its chip (rendered in full),
+    which has a "Move … to" select (move or unmatch) and the × button; removing it restores it to its shuffled place.
+    Focus follows (next unmatched premise's select, else the new chip's select; after removal, the restored
+    premise's select). All placed: the left column says so (`matching-all-placed`). Multi mode unchanged.
+    Renderer and i18n only; saved state and grading untouched.
+  - [x] 5 Dec: selects no longer act on `change` (arrow keys on a closed select fire it on every press on
+    Windows/ChromeOS/Linux): each select stores a pending choice and a Match / Move button beside it applies it
+    (aria-disabled until the choice differs). Multi mode's checkboxes unchanged (Space toggles once).
 - [ ] Optional: listen with real VoiceOver (Cmd+F5, then Tab through the problem)
 - [ ] Delete this file, then open the PR stacked on #1963 (base `feat/parsons`)

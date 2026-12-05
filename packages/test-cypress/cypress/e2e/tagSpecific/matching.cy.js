@@ -39,6 +39,38 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         return cy.get(`${root} [data-test="matching-premise"]`).eq(n - 1);
     }
 
+    function leftPremise(index) {
+        return cy.get(
+            `${root} [data-test="matching-premises"] [data-premise-index="${index}"]`,
+        );
+    }
+
+    function leftPremiseOrder() {
+        return cy
+            .get(`${root} [data-test="matching-premises"]`)
+            .then(($col) =>
+                [...$col.find('[data-test="matching-premise"]')].map(
+                    (li) => li.dataset.premiseIndex,
+                ),
+            );
+    }
+
+    /** Chooses in a premise's select, then presses its Match button. */
+    function match(index, label) {
+        leftPremise(index).find('[data-test="matching-select"]').select(label);
+        leftPremise(index).find('[data-test="matching-apply"]').click();
+    }
+
+    /** Chooses in a chip's select, then presses its Move button. */
+    function move(index, label) {
+        chip(index).find('[data-test="matching-chip-select"]').select(label);
+        chip(index).find('[data-test="matching-chip-apply"]').click();
+    }
+
+    function chip(index) {
+        return cy.get(`${root} [data-chip-premise="${index}"]`);
+    }
+
     function response(n) {
         return cy.get(`${root} [data-test="matching-response"]`).eq(n - 1);
     }
@@ -88,59 +120,211 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
             .then(($badges) => [...$badges].map((b) => b.textContent))
             .should("deep.equal", ["A", "B", "C"]);
 
-        premise(1).find("select").select("A: 1803");
+        match(1, "A: 1803");
         cy.get(live).should(
             "contain.text",
             "Louisiana Purchase matched to A, 1803.",
         );
-        premise(1)
-            .find('[data-test="matching-matched-to"]')
-            .should("have.text", "Matched to: A");
         response(1)
             .find('[data-test="matching-chip"]')
             .should("contain.text", "Louisiana Purchase");
 
-        premise(2).find("select").select("C: 1776");
+        match(2, "C: 1776");
         cy.get("#m_button").click();
         cy.get("#ca").should("contain.text", "0.667");
 
-        premise(2).find("select").select("B: 1863");
+        // a placed item is moved with the select on its chip
+        move(2, "B: 1863");
+        response(2)
+            .find('[data-test="matching-chip"]')
+            .should("contain.text", "Battle of Gettysburg");
+        response(3).find('[data-test="matching-chip"]').should("not.exist");
         cy.get("#m_button").click();
         cy.get("#ca").should("have.text", "1");
     });
 
+    it("single mode: a matched item leaves the list and comes back when removed", () => {
+        post(datesDoenetML());
+        leftPremiseOrder().should("deep.equal", ["1", "2", "3"]);
+        cy.get(`${root} [data-test="matching-matched-to"]`).should("not.exist");
+
+        match(1, "A: 1803");
+        leftPremise(1).should("not.exist");
+        leftPremiseOrder().should("deep.equal", ["2", "3"]);
+        // focus moves to the next unmatched item's select
+        leftPremise(2)
+            .find('[data-test="matching-select"]')
+            .should("have.focus");
+        chip(1)
+            .closest('[data-test="matching-response"]')
+            .should("have.attr", "data-response-index", "1");
+
+        chip(1).find('[data-test="matching-remove"]').click();
+        cy.get(live).should(
+            "contain.text",
+            "Louisiana Purchase removed from A and returned to Items.",
+        );
+        // back in its original place, with focus on its select
+        leftPremiseOrder().should("deep.equal", ["1", "2", "3"]);
+        leftPremise(1)
+            .find('[data-test="matching-select"]')
+            .should("have.focus")
+            .and("have.value", "");
+        cy.get(`${root} [data-test="matching-chip"]`).should("not.exist");
+    });
+
+    it("single mode: focus after the last item is placed, and the all-matched message", () => {
+        post(datesDoenetML());
+        cy.get(`${root} [data-test="matching-all-placed"]`).should("not.exist");
+        match(2, "B: 1863");
+        // focus goes to the next unmatched item
+        leftPremise(3).find("select").should("have.focus");
+        match(3, "C: 1776");
+        // no later item: focus goes to the previous unmatched one
+        leftPremise(1).find("select").should("have.focus");
+        match(1, "A: 1803");
+
+        cy.get(`${root} [data-test="matching-all-placed"]`).should(
+            "have.text",
+            "All items are matched. Use the controls under each match to move or remove an item.",
+        );
+        cy.get(`${root} [data-test="matching-premise"]`).should("not.exist");
+        // focus goes to the select on the new chip
+        chip(1)
+            .find('[data-test="matching-chip-select"]')
+            .should("have.focus")
+            .and("have.value", "1");
+
+        // moving a chip keeps focus on it in its new place
+        move(1, "C: 1776");
+        response(3)
+            .find('[data-chip-premise="1"] [data-test="matching-chip-select"]')
+            .should("have.focus");
+
+        // "Not matched" on a chip returns the item too
+        move(1, "Not matched");
+        cy.get(`${root} [data-test="matching-all-placed"]`).should("not.exist");
+        leftPremise(1)
+            .find('[data-test="matching-select"]')
+            .should("have.focus");
+    });
+
     it("remove and reset", () => {
         post(datesDoenetML());
-        premise(1).find("select").select("A: 1803");
+        match(1, "A: 1803");
         response(1).find('[data-test="matching-remove"]').click();
         cy.get(live).should(
             "contain.text",
-            "Louisiana Purchase removed from A.",
+            "Louisiana Purchase removed from A and returned to Items.",
         );
-        premise(1).find("select").should("have.value", "");
+        leftPremise(1).find("select").should("have.value", "");
 
-        premise(1).find("select").select("A: 1803");
-        premise(2).find("select").select("B: 1863");
+        match(1, "A: 1803");
+        match(2, "B: 1863");
         cy.get(`${root} [data-test="matching-reset"]`).click();
         cy.get(live).should("contain.text", "All matches cleared.");
         cy.get(`${root} [data-test="matching-chip"]`).should("not.exist");
+        leftPremiseOrder().should("deep.equal", ["1", "2", "3"]);
     });
 
     it("pointer drag matches a premise", () => {
         post(datesDoenetML());
         dragPremiseToResponse(1, 1);
-        premise(1).find("select").should("have.value", "1");
-        // a second drop elsewhere replaces the match
+        response(1)
+            .find('[data-test="matching-chip"]')
+            .should("contain.text", "Louisiana Purchase");
+        leftPremise(1).should("not.exist");
+        // the first card on the left is now Gettysburg
         dragPremiseToResponse(1, 2);
-        premise(1).find("select").should("have.value", "2");
-        response(1).find('[data-test="matching-chip"]').should("not.exist");
+        response(2)
+            .find('[data-test="matching-chip"]')
+            .should("contain.text", "Battle of Gettysburg");
+        leftPremiseOrder().should("deep.equal", ["3"]);
     });
 
-    it("keyboard only: tab to a select and choose with the arrow keys", () => {
+    it("placed items are indented and reflow at 320 px", () => {
         post(datesDoenetML());
-        premise(1).find("select").focus().select("A: 1803");
-        premise(1).find("select").should("have.focus");
+        match(1, "A: 1803");
+        response(1)
+            .find(".matching-placed")
+            .should(($ul) => {
+                const indent = parseFloat(
+                    getComputedStyle($ul[0]).marginInlineStart,
+                );
+                expect(indent).to.be.greaterThan(8);
+            });
+        cy.viewport(320, 640);
+        response(1).find('[data-test="matching-chip"]').should("be.visible");
+        cy.document().should((doc) => {
+            expect(doc.documentElement.scrollWidth).to.be.at.most(
+                doc.documentElement.clientWidth,
+            );
+        });
+        chip(1).should(($chip) => {
+            const chipBox = $chip[0].getBoundingClientRect();
+            const responseBox = $chip[0]
+                .closest('[data-test="matching-response"]')
+                .getBoundingClientRect();
+            expect(chipBox.right).to.be.at.most(responseBox.right + 0.5);
+        });
+    });
+
+    it("keyboard only: arrow keys in a select change nothing until Match is pressed", () => {
+        post(datesDoenetML());
+        leftPremise(1)
+            .find('[data-test="matching-apply"]')
+            .should("have.attr", "aria-disabled", "true");
+        // pressing Match before choosing does nothing
+        leftPremise(1).find('[data-test="matching-apply"]').click();
+        cy.get(`${root} [data-test="matching-chip"]`).should("not.exist");
+
+        leftPremise(1).find('[data-test="matching-select"]').focus();
+        // A native ArrowDown (cy.press, not a synthetic event) on a closed
+        // select fires change on Windows, ChromeOS and Linux; the item must
+        // stay where it is.
+        cy.press(Cypress.Keyboard.Keys.DOWN);
+        leftPremise(1)
+            .find('[data-test="matching-select"]')
+            .should("have.value", "1")
+            .and("have.focus");
+        cy.press(Cypress.Keyboard.Keys.DOWN);
+        leftPremise(1)
+            .find('[data-test="matching-select"]')
+            .should("have.value", "2");
+        leftPremiseOrder().should("deep.equal", ["1", "2", "3"]);
+        cy.get(`${root} [data-test="matching-chip"]`).should("not.exist");
+        leftPremise(1)
+            .find('[data-test="matching-apply"]')
+            .should("have.attr", "aria-disabled", "false");
+
+        // Tab to Match and activate it
+        cy.press(Cypress.Keyboard.Keys.TAB);
+        leftPremise(1)
+            .find('[data-test="matching-apply"]')
+            .should("have.focus");
+        // cy.press(ENTER) sends no key text, so Chrome does not activate a
+        // focused button with it; activate the focused button instead.
+        cy.focused().click();
+        cy.get(live).should(
+            "contain.text",
+            "Louisiana Purchase matched to B, 1863.",
+        );
+        leftPremise(1).should("not.exist");
+        chip(1)
+            .closest('[data-test="matching-response"]')
+            .should("have.attr", "data-response-index", "2");
+        leftPremise(2).find("select").should("have.focus");
         cy.get("#ca").should("have.text", "0");
+
+        // the chip's select is also only a pending choice
+        chip(1).find('[data-test="matching-chip-select"]').select("A: 1803");
+        chip(1)
+            .closest('[data-test="matching-response"]')
+            .should("have.attr", "data-response-index", "2");
+        chip(1).find('[data-test="matching-chip-apply"]').click();
+        chip(1)
+            .closest('[data-test="matching-response"]')
+            .should("have.attr", "data-response-index", "1");
     });
 
     it("multiple matches use checkboxes", () => {
@@ -162,11 +346,31 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.text", "Matched to: A, C");
         cy.get("#m_button").click();
         cy.get("#ca").should("have.text", "1");
+
+        // multiple mode is unchanged: the item stays on the left
+        leftPremiseOrder().should("deep.equal", ["1"]);
+        response(1)
+            .find('[data-test="matching-chip-select"]')
+            .should("not.exist");
+        response(1).find('[data-test="matching-remove"]').click();
+        cy.get(live).should("contain.text", "Jack of Hearts removed from A.");
+        premise(1)
+            .find('[data-test="matching-matched-to"]')
+            .should("have.text", "Matched to: C");
+        premise(1)
+            .find('[data-test="matching-menu-button"]')
+            .should("have.focus");
     });
 
     it("passes axe in light mode", () => {
         post(datesDoenetML());
-        premise(1).find("select").select("A: 1803");
+        match(1, "A: 1803");
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+        match(2, "B: 1863");
+        match(3, "C: 1776");
+        cy.get(`${root} [data-test="matching-all-placed"]`).should("exist");
         cy.checkAccessibility([".doenet-viewer"], {
             onlyWarnImpacts: ["moderate", "minor"],
         });

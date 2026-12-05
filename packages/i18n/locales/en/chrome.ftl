@@ -199,11 +199,22 @@ matching-matched-to = Matched to: { $letters }
 matching-choose-matches = Choose matches for { $premise }
 matching-remove = Remove { $premise } from { $letter }
 matching-reset = Reset
-matching-instructions = Drag an item onto a match, or use the control on each item to choose its match.
+matching-instructions = Drag an item onto a match, or choose its match in the list on the item and press Match. A matched item moves under its match, where you can move or remove it.
 matching-instructions-multiple = Drag an item onto a match, or use the control on each item to choose its matches. An item can have more than one match.
 matching-announce-matched = { $premise } matched to { $letter }, { $response }.
 matching-announce-unmatched = { $premise } removed from { $letter }.
 matching-announce-reset = All matches cleared.
+# Single-match mode: a removed item goes back to the items column; $list is
+# that column's heading.
+matching-announce-returned = { $premise } removed from { $letter } and returned to { $list }.
+matching-move-select-label = Move { $premise } to
+# Single-match mode: the button beside each select that applies its choice.
+# The select alone changes nothing. The -label forms are the accessible names.
+matching-apply-match = Match
+matching-apply-match-label = Match { $premise }
+matching-apply-move = Move
+matching-apply-move-label = Move { $premise }
+matching-all-placed = All items are matched. Use the controls under each match to move or remove an item.
 
 # Caption above the table a `<summaryStatistics>` renders. It used to name the
 # data column being summarized; the statistics now come from values written in

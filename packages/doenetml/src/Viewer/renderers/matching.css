@@ -46,8 +46,11 @@
         gap: 6px;
     }
 
+    /* Placed items sit indented under the response text. The indent is in
+       em, so it stays small at 320 CSS px and scales with zoom. */
     .matching-placed {
         margin-top: 6px;
+        margin-inline-start: 1em;
         gap: 4px;
     }
 
@@ -162,7 +165,7 @@
         padding: 0;
     }
 
-    .matching-button:hover:not(:disabled) {
+    .matching-button:hover:not(:disabled):not([aria-disabled="true"]) {
         background-color: var(--lightBlue);
     }
 
@@ -174,7 +177,8 @@
     }
 
     .matching-select:disabled,
-    .matching-button:disabled {
+    .matching-button:disabled,
+    .matching-button[aria-disabled="true"] {
         cursor: not-allowed;
         opacity: 0.6;
     }
@@ -201,6 +205,7 @@
 
     .matching-chip {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
         border: 1px dashed var(--canvasText);
@@ -209,9 +214,42 @@
     }
 
     .matching-chip-text {
-        flex: 1 1 auto;
+        flex: 1 1 8em;
         min-width: 0;
         overflow-wrap: anywhere;
+    }
+
+    .matching-chip-controls {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        margin-inline-start: auto;
+    }
+
+    /* A select and the button that applies its choice; they wrap onto two
+       lines when the column is narrow. */
+    .matching-choice {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .matching-choice .matching-select {
+        min-width: 0;
+        flex: 0 1 auto;
+    }
+
+    .matching-all-placed {
+        margin: 0;
+        padding: 4px 6px;
+        font-style: italic;
     }
 
     .matching-actions {
