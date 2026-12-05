@@ -83,6 +83,10 @@ export default class Matching extends BlockScoredComponent {
 
     static createsVariants = true;
 
+    // A `<match>` is a composite, expanded into its premises and response,
+    // so it has no child group; tell the schema it is allowed here.
+    static additionalSchemaChildren = ["match"];
+
     static createAttributesObject() {
         const attributes = super.createAttributesObject();
 
@@ -159,10 +163,6 @@ export default class Matching extends BlockScoredComponent {
             {
                 group: "responses",
                 componentTypes: ["response"],
-            },
-            {
-                group: "matches",
-                componentTypes: ["match"],
             },
         ];
     }
@@ -499,6 +499,22 @@ export default class Matching extends BlockScoredComponent {
                     sendDiagnostics: diagnostics,
                 };
             },
+        };
+
+        // Evaluated as soon as the document loads (it is `forRenderer`), so
+        // the warnings raised while working out the correct matches reach the
+        // author at once. It carries no answer information to the renderer.
+        stateVariableDefinitions.correctMatchesChecked = {
+            forRenderer: true,
+            returnDependencies: () => ({
+                correctMatches: {
+                    dependencyType: "stateVariable",
+                    variableName: "correctMatches",
+                },
+            }),
+            definition: () => ({
+                setValue: { correctMatchesChecked: true },
+            }),
         };
 
         // The display orders. Both shuffles share one desired-variant
