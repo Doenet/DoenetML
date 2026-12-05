@@ -142371,7 +142371,7 @@
             "top": true,
             "acceptsStringChildren": false,
             "takesIndex": false,
-            "docsSlug": null,
+            "docsSlug": "cardSort",
             "summary": "An open card sort: the reader sorts `<card>`s into piles of their own making, and is graded against the author's `<pile>`s",
             "layoutCategory": "block"
         },
@@ -142776,7 +142776,7 @@
             "top": false,
             "acceptsStringChildren": true,
             "takesIndex": false,
-            "docsSlug": null,
+            "docsSlug": "cardSort",
             "summary": "A card of a `<cardSort>`, which the reader puts in a pile with the cards it belongs with",
             "layoutCategory": "block"
         },
@@ -142925,7 +142925,7 @@
             "top": false,
             "acceptsStringChildren": false,
             "takesIndex": false,
-            "docsSlug": null,
+            "docsSlug": "cardSort",
             "summary": "Groups the `<card>`s that belong together in the answer key of a `<cardSort>`",
             "layoutCategory": "other"
         },
