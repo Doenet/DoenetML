@@ -279,6 +279,16 @@ describe("Parsons tag tests @group1", async () => {
             sv = await stateValuesOf(core, parsonsIdx);
             expect(sv.solutionIndices).eqls([1, 3]);
         }
+
+        // a block cannot be named by its authored index: that would build
+        // the answer without looking at anything
+        await core.requestAction({
+            componentIdx: parsonsIdx,
+            actionName: "moveBlock",
+            args: { blockIndex: 2, toArea: "solution" },
+        });
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionIndices).eqls([1, 3]);
     });
 
     it("moveBlock is ignored when fixed or disabled", async () => {
@@ -701,14 +711,16 @@ describe("Parsons tag tests @group1", async () => {
     });
 
     it("identical blocks: what counts as reading the same", async () => {
-        // Same text and same DoenetML, up to whitespace: interchangeable.
-        // Same text from different DoenetML (`<m>` and `<math>`), or the same
-        // empty text from different graphs: not interchangeable.
+        // Same text and same DoenetML: interchangeable. Same text from
+        // different DoenetML (`<m>` and `<math>`, or different spacing), or
+        // the same empty text from different graphs: not interchangeable.
         const doenetML = `
     <parsons name="p" shuffleOrder="false">
         <label>Rich blocks</label>
         <block><p>a <m>x^2</m></p></block>
-        <block><p>a   <m>x^2</m></p></block>
+        <block>  <p>a <m>x^2</m></p>  </block>
+        <block><p>b <m>x^2</m></p></block>
+        <block><p>b   <m>x^2</m></p></block>
         <block><m>y</m></block>
         <block><math>y</math></block>
         <block><graph><point>(1,2)</point></graph></block>
@@ -716,10 +728,11 @@ describe("Parsons tag tests @group1", async () => {
     </parsons>
     `;
         const cases: { solution: number[]; credit: number }[] = [
-            { solution: [1, 2, 3, 4, 5, 6], credit: 1 },
-            { solution: [2, 1, 3, 4, 5, 6], credit: 1 },
-            { solution: [1, 2, 4, 3, 5, 6], credit: 0 },
-            { solution: [1, 2, 3, 4, 6, 5], credit: 0 },
+            { solution: [1, 2, 3, 4, 5, 6, 7, 8], credit: 1 },
+            { solution: [2, 1, 3, 4, 5, 6, 7, 8], credit: 1 },
+            { solution: [1, 2, 4, 3, 5, 6, 7, 8], credit: 0 },
+            { solution: [1, 2, 3, 4, 6, 5, 7, 8], credit: 0 },
+            { solution: [1, 2, 3, 4, 5, 6, 8, 7], credit: 0 },
         ];
         for (const { solution, credit } of cases) {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -779,7 +792,7 @@ describe("Parsons tag tests @group1", async () => {
     </parsons>
     `;
 
-    it("the renderer is told blocks by pile slot, never by authored index", async () => {
+    it("the renderer variables and markup name blocks by pile slot only", async () => {
         const allowedRendererVariables = new Set([
             "hidden",
             "disabled",
@@ -919,7 +932,7 @@ describe("Parsons tag tests @group1", async () => {
         expect(sawNonIdentityOrder).eq(true);
     });
 
-    it("a named block keeps its name as its id; components elsewhere keep _id_", async () => {
+    it("in the markup, a named block keeps its name as its id; components elsewhere keep _id_", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="outside">before <m>z</m></p>
@@ -947,5 +960,143 @@ describe("Parsons tag tests @group1", async () => {
             .map((child: any) => child.id);
         expect(outsideChildIds.length).eq(1);
         expect(outsideChildIds[0]).toMatch(/^_id_\d+$/);
+    });
+
+    it("indentation inside <pre> makes lines different", async () => {
+        // Four spaces against eight: on screen (and to Python) two different
+        // lines, so neither interchangeable nor a w0232 distractor.
+        const doenetML = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Sum a list</label>
+        <block><pre>def f(xs):</pre></block>
+        <block><pre>    total = 0</pre></block>
+        <block><pre>    for x in xs:</pre></block>
+        <block><pre>        total += x</pre></block>
+        <block><pre>    return total</pre></block>
+        <block isDistractor><pre>        return total</pre></block>
+    </parsons>
+    `;
+        const cases: { solution: number[]; credit: number }[] = [
+            { solution: [1, 2, 3, 4, 5], credit: 1 },
+            // the wrong-indentation distractor in place of the last line
+            { solution: [1, 2, 3, 4, 6], credit: 0 },
+        ];
+        for (const { solution, credit } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            await arrange({ core, parsonsIdx, solution });
+            const sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, solution.join(",")).eq(credit);
+            expect(new Set(sv.blockClasses).size).eq(6);
+        }
+
+        // two correct lines differing only in depth are not swappable
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p" shuffleOrder="false">
+        <label>Nested</label>
+        <block><pre>    x = 1</pre></block>
+        <block><pre>        x = 1</pre></block>
+    </parsons>
+    `,
+        });
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        await arrange({ core, parsonsIdx, solution: [2, 1] });
+        expect(
+            (await stateValuesOf(core, parsonsIdx)).creditAchievedIfSubmit,
+        ).eq(0);
+    });
+
+    it("blocks stamped from one template are never interchangeable", async () => {
+        // Same DoenetML and the same (empty) text, but different graphs,
+        // images or preformatted lines: reversed is wrong.
+        for (const template of [
+            `<block><graph><point>($v, 1)</point></graph></block>`,
+            `<block><image source="$v.png" /></block>`,
+            `<block><pre>$v</pre></block>`,
+            // even stamped lines that read the same are kept apart
+            `<block>}</block>`,
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <parsons name="p" shuffleOrder="false">
+        <label>Stamped</label>
+        <repeat for="1 2 3" valueName="v">${template}</repeat>
+    </parsons>
+    `,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            let sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.numBlocks, template).eq(3);
+            expect(sv.blockClasses, template).eqls([1, 2, 3]);
+            await arrange({ core, parsonsIdx, solution: [3, 2, 1] });
+            sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, template).eq(0);
+        }
+    });
+
+    it("the w0232 warning is placed on the distractor", async () => {
+        const { core } = await createTestCore({
+            doenetML: `
+    <parsons name="p" shuffleOrder="false">
+        <label>Order the steps</label>
+        <block>start</block>
+        <block>}</block>
+        <block isDistractor>}</block>
+        <block isDistractor>  }</block>
+    </parsons>
+    `,
+        });
+        const warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls([
+            "doenet-w0232",
+            "doenet-w0232",
+        ]);
+        // lines 6 and 7 of the document hold the two distractors
+        expect(warnings.map((w: any) => w.position?.start.line).sort()).eqls([
+            6, 7,
+        ]);
+    });
+
+    it("in the markup, blocks made by a named <repeat> get random ids, not r:1:1", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Stamped</label>
+        <repeat name="r" for="1 2 3" valueName="v"><block><p>line $v</p></block></repeat>
+    </parsons>
+    <repeat name="s" for="1 2" valueName="w"><p>outside $w</p></repeat>
+    `,
+        });
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        const ids: string[] = [];
+        function collectIds(instructions: any) {
+            for (const child of instructions ?? []) {
+                if (child && typeof child === "object") {
+                    ids.push(child.id);
+                    collectIds(
+                        rendererState[child.componentIdx]?.childrenInstructions,
+                    );
+                }
+            }
+        }
+        collectIds(
+            rendererState[await resolvePathToNodeIdx("p")].childrenInstructions,
+        );
+        expect(ids.length).toBeGreaterThanOrEqual(6);
+        for (const id of ids) {
+            expect(id).toMatch(/^_oid_[0-9a-f]{12}$/);
+        }
+
+        // outside a parsons, indexed root names are kept
+        const allIds = Object.values(rendererState)
+            .flatMap((state: any) => state.childrenInstructions ?? [])
+            .filter((child: any) => child && typeof child === "object")
+            .map((child: any) => child.id);
+        expect(allIds.some((id: string) => /^s:\d/.test(id))).eq(true);
     });
 });

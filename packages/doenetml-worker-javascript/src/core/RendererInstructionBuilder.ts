@@ -153,6 +153,8 @@ export class RendererInstructionBuilder {
      * by component index.
      */
     opaqueRendererIds: Map<number, string>;
+    /** The values of `opaqueRendererIds`, to keep each one unique. */
+    opaqueRendererIdsTaken: Set<string>;
 
     constructor({ core }: { core: Core }) {
         this.core = core;
@@ -173,6 +175,7 @@ export class RendererInstructionBuilder {
         this.listEntryIndexContent = new Map();
         this.listEntryDrawnMissing = new Map();
         this.opaqueRendererIds = new Map();
+        this.opaqueRendererIdsTaken = new Set();
     }
 
     /**
@@ -191,6 +194,7 @@ export class RendererInstructionBuilder {
         this.listEntryIndexContent = new Map();
         this.listEntryDrawnMissing = new Map();
         this.opaqueRendererIds = new Map();
+        this.opaqueRendererIdsTaken = new Set();
     }
 
     /**
@@ -1183,27 +1187,29 @@ export class RendererInstructionBuilder {
      * a question (the blocks of a `<parsons>`, the items of a `<matching>`),
      * the component class sets `hidesAuthoredOrder`, and an unnamed component
      * of that class, or inside one, gets a random id instead, the same for as
-     * long as the document runs. A named component keeps its name: the
-     * author chose it.
+     * long as the document runs. A component the author named keeps its
+     * name. A root name with an index in it (`r:2:1`, the first block made
+     * by the second pass of `<repeat name="r">`) counts in the order written
+     * just as an index does, so there too the id is random.
      */
     getRendererId(component: any): string {
         const idx = component.componentOrAdaptedIdx;
         const rootName = this.core.rootNames?.[idx];
-        if (rootName != null) {
+        if (rootName != null && !/:\d/.test(rootName)) {
             return rootName;
         }
         if (hidesAuthoredOrder(component)) {
             let id = this.opaqueRendererIds.get(idx);
             if (id === undefined) {
-                const taken = new Set(this.opaqueRendererIds.values());
                 do {
                     id = `_oid_${randomHex(12)}`;
-                } while (taken.has(id));
+                } while (this.opaqueRendererIdsTaken.has(id));
                 this.opaqueRendererIds.set(idx, id);
+                this.opaqueRendererIdsTaken.add(id);
             }
             return id;
         }
-        return `_id_${idx.toString()}`;
+        return rootName ?? `_id_${idx.toString()}`;
     }
 
     /**

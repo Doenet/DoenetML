@@ -432,7 +432,7 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         });
     });
 
-    it("the page does not give away the order the blocks were written in", () => {
+    it("the markup does not give away the order the blocks were written in", () => {
         // Unnamed blocks with markup inside, so every element has an id.
         const doenetML = `
 <parsons name="p">

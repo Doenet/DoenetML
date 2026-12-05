@@ -46,18 +46,39 @@ export function calculateParsonsCredit({
 
 /**
  * The content class of every block, by authored index (at `index - 1`), from
- * the blocks' `isDistractor`, `hidden` and `contentKey`. A correct block's
- * class is the smallest authored index among the correct blocks with the same
- * key. A distractor with the same key as a correct block joins that block's
- * class: the reader cannot tell the two apart, so either may be used (and the
- * author is warned, `distractorsLikeCorrect`). Every other block, including a
- * block with no key, is a class of its own.
+ * the blocks' `isDistractor`, `hidden` and `contentKey`, and `sourceRange`,
+ * where the block was written. A correct block's class is the smallest
+ * authored index among the correct blocks with the same key. A distractor
+ * with the same key as a correct block joins that block's class: the reader
+ * cannot tell the two apart, so either may be used (and the author is
+ * warned, `distractorsLikeCorrect`). Every other block, including a block
+ * with no key, is a class of its own.
+ *
+ * Blocks written once and stamped several times (by a `<repeat>`, say)
+ * share their DoenetML and can differ only in values that leave no text,
+ * such as the point of a graph, an image's source, or a `<pre>`'s line. So
+ * a block whose `sourceRange` it shares with another block takes no key: it
+ * is a class of its own, even if the stamped blocks happen to read the same.
  */
 export function computeBlockClasses(blocks) {
     const blockClasses = blocks.map((_, ind) => ind + 1);
+    const rangeCounts = new Map();
+    for (const { sourceRange } of blocks) {
+        if (sourceRange != null) {
+            rangeCounts.set(
+                sourceRange,
+                (rangeCounts.get(sourceRange) ?? 0) + 1,
+            );
+        }
+    }
+    const keyOf = ({ contentKey, sourceRange }) =>
+        sourceRange != null && rangeCounts.get(sourceRange) > 1
+            ? null
+            : contentKey;
     const classByKey = new Map();
     blocks.forEach((block, ind) => {
-        const { isDistractor, hidden, contentKey } = block;
+        const { isDistractor, hidden } = block;
+        const contentKey = keyOf(block);
         if (isDistractor || hidden || contentKey == null) {
             return;
         }
@@ -69,7 +90,8 @@ export function computeBlockClasses(blocks) {
     });
     const distractorsLikeCorrect = [];
     blocks.forEach((block, ind) => {
-        const { isDistractor, hidden, contentKey } = block;
+        const { isDistractor, hidden } = block;
+        const contentKey = keyOf(block);
         if (!isDistractor || hidden || contentKey == null) {
             return;
         }
@@ -414,22 +436,31 @@ export default class Parsons extends BlockScoredComponent {
                 },
             }),
             definition({ dependencyValues }) {
+                const blocks = dependencyValues.blockChildren;
                 const { blockClasses, distractorsLikeCorrect } =
                     computeBlockClasses(
-                        dependencyValues.blockChildren.map(
-                            (block) => block.stateValues,
-                        ),
+                        blocks.map((block) => ({
+                            ...block.stateValues,
+                            sourceRange: block.position
+                                ? `${block.sourceDoc ?? 0}:${block.position.start.offset}-${block.position.end.offset}`
+                                : null,
+                        })),
                     );
 
-                const diagnostics = [];
-                if (distractorsLikeCorrect.length > 0) {
-                    diagnostics.push(
-                        codedDiagnostic({
-                            type: "warning",
-                            code: "doenet-w0232",
-                        }),
-                    );
-                }
+                // One warning per such distractor, placed on it.
+                const diagnostics = distractorsLikeCorrect.map((ind) => {
+                    const block = blocks[ind - 1];
+                    return codedDiagnostic({
+                        type: "warning",
+                        code: "doenet-w0232",
+                        ...(block.position
+                            ? {
+                                  position: block.position,
+                                  sourceDoc: block.sourceDoc,
+                              }
+                            : {}),
+                    });
+                });
 
                 return {
                     setValue: { blockClasses },
@@ -951,13 +982,12 @@ export default class Parsons extends BlockScoredComponent {
      * drops. A request that would change nothing is ignored.
      *
      * The block is named by `slot`, its position in the pile (`blockOrder`),
-     * which is how the renderer knows it, or by `blockIndex`, its authored
-     * index, which is how the saved state and the events know it. Given
-     * both, `slot` wins.
+     * which is how the renderer knows it. There is deliberately no way to
+     * name a block by its authored index: moving blocks 1, 2, 3, … in turn
+     * would build the answer without looking at anything.
      */
     async moveBlock({
         slot,
-        blockIndex,
         toArea,
         toPosition,
         actionId,
@@ -976,17 +1006,11 @@ export default class Parsons extends BlockScoredComponent {
         if (toPosition != null && !Number.isInteger(toPosition)) {
             return;
         }
-        if (slot != null) {
-            const blockOrder = await this.stateValues.blockOrder;
-            if (
-                !Number.isInteger(slot) ||
-                slot < 1 ||
-                slot > blockOrder.length
-            ) {
-                return;
-            }
-            blockIndex = blockOrder[slot - 1];
+        const blockOrder = await this.stateValues.blockOrder;
+        if (!Number.isInteger(slot) || slot < 1 || slot > blockOrder.length) {
+            return;
         }
+        const blockIndex = blockOrder[slot - 1];
 
         const activeBlockIndices = await this.stateValues.activeBlockIndices;
         if (!activeBlockIndices.includes(blockIndex)) {

@@ -108,13 +108,16 @@ export default class Block extends BlockComponent {
         // What decides whether two blocks are the same line to the reader, so
         // the `<parsons>` grades them as interchangeable (two `}` blocks
         // swapped are still the right program). Two blocks share a key only
-        // when both their text and the DoenetML their content was written
-        // with agree, each with runs of whitespace collapsed and the ends
-        // trimmed. The text alone is not enough: a graph or an image has no
-        // text, so two different pictures would agree. The DoenetML alone is
-        // not enough either: blocks made by one `<repeat>` template share it
-        // and differ only in value. A block whose DoenetML cannot be read
-        // (no source position) has no key and so matches no other block.
+        // when both their text (runs of whitespace collapsed, ends trimmed)
+        // and the DoenetML their content was written with (ends trimmed
+        // only: inside `<pre>` the spaces before a line are its indentation,
+        // which is the whole difference between a right and a wrong line of
+        // Python) agree. The text alone is not enough: a graph or an image
+        // has no text, so two different pictures would agree. A block whose
+        // DoenetML cannot be read (no source position) has no key and so
+        // matches no other block. Blocks stamped from one template, which
+        // share their DoenetML, are kept apart by the `<parsons>`
+        // (`computeBlockClasses`).
         stateVariableDefinitions.contentKey = {
             returnDependencies: () => ({
                 text: {
@@ -136,7 +139,7 @@ export default class Block extends BlockComponent {
                         contentKey:
                             normalizeWhitespace(text) +
                             "\u0000" +
-                            normalizeWhitespace(doenetML),
+                            doenetML.trim(),
                     },
                 };
             },

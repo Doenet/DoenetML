@@ -754,6 +754,11 @@ export async function updateSelectedIndices({
     });
 }
 
+/**
+ * Move the block written `blockIndex`-th. The action knows blocks only by
+ * pile slot, so this translates through the parsons' `blockOrder`, as the
+ * renderer's slots do.
+ */
 export async function moveParsonsBlock({
     componentIdx,
     blockIndex,
@@ -767,10 +772,13 @@ export async function moveParsonsBlock({
     toPosition?: number;
     core: PublicDoenetMLCore;
 }) {
+    const blockOrder: number[] = (
+        await core.returnAllStateVariables(false, true)
+    )[componentIdx].stateValues.blockOrder;
     await core.requestAction({
         componentIdx,
         actionName: "moveBlock",
-        args: { blockIndex, toArea, toPosition },
+        args: { slot: blockOrder.indexOf(blockIndex) + 1, toArea, toPosition },
     });
 }
 
