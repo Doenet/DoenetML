@@ -188,9 +188,10 @@
     }
 
     /* Indentation. A solution block is offset by its level, 2.5ch a level,
-       a level capped at 4vw so a narrow screen keeps room for the content
-       (a unit, not a percentage, so the guides can take the same width);
-       where the cap can bite, a badge shows the level. */
+       a level capped at 4cqi (4% of the problem's width, `.parsons-root`
+       being the size container) so a narrow problem keeps room for the
+       content (a unit, not a percentage, so the guides can take the same
+       width); where the cap can bite, a badge shows the level. */
     .parsons-indentation {
         --parsons-level-step: 2.5ch;
     }
@@ -198,7 +199,7 @@
     .parsons-indentation .parsons-solution .parsons-block-indented,
     .parsons-indentation .parsons-drop-indicator {
         --parsons-offset: calc(
-            var(--parsons-level, 0) * min(var(--parsons-level-step), 4vw)
+            var(--parsons-level, 0) * min(var(--parsons-level-step), 4cqi)
         );
         margin-inline-start: var(--parsons-offset);
     }
@@ -207,7 +208,7 @@
     .parsons-level-step {
         position: absolute;
         visibility: hidden;
-        width: min(2.5ch, 4vw);
+        width: min(2.5ch, 4cqi);
         height: 0;
     }
 
@@ -243,7 +244,7 @@
         line-height: 1.4;
     }
 
-    @media (max-width: 30em) {
+    @container (width < 30em) {
         .parsons-level-badge {
             display: inline-flex;
         }
