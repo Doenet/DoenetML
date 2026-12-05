@@ -22,7 +22,7 @@ There is exactly one correct sorting, so the instructions must make the grouping
 
 Cards are shuffled per variant unless `shuffleOrder="false"`. With `shuffleOrder="false"` the cards appear in the order written, grouped by pile, which shows the answer. Use it only while writing a problem.
 
-The page does not reveal which cards were written together: it knows each card only by its displayed position, and an unnamed card, and anything unnamed inside it, gets a random id. A card's `name` becomes its id on the page, so names that group (`a1`, `a2`) give the answer away; leave cards unnamed, or use neutral names.
+The markup of the page does not reveal which cards were written together: it knows each card only by its displayed position, and an unnamed card, and anything unnamed inside it, gets a random id. A card's `name` becomes its id on the page, so names that group (`a1`, `a2`) give the answer away; leave cards unnamed, or use neutral names.
 
 A `<cardSort>{:dn}` must be named for a screen reader with a `<label>{:dn}` or a `<shortDescription>{:dn}`; one with neither is reported as an accessibility violation.
 

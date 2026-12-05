@@ -186,7 +186,6 @@ describe("CardSort tag tests @group1", async () => {
             "premiseTexts",
             "activePremiseIndices",
             "currentResponses",
-            "_compositeReplacementActiveRange",
         ]) {
             expect(rendered[leaky], leaky).eq(undefined);
         }
@@ -758,9 +757,60 @@ describe("CardSort tag tests @group1", async () => {
         ]);
     });
 
-    it("the renderer state is the same whatever order the cards were written in", async () => {
-        // The same key written in two orders. For each display order, what
-        // the renderer is told must not depend on which one was written.
+    /**
+     * Check what reaches the markup: each display slot draws the card the
+     * worker has in that slot, and no id of a card, or of anything in one,
+     * counts up in the order written. Returns the renderer-facing values
+     * that speak only in slots (not the child positions, which follow the
+     * order written but never reach the markup).
+     */
+    async function checkMarkupFacing(core: any, sIdx: number) {
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const { stateValues, childrenInstructions } = rendererState[sIdx];
+        const slotTexts = stateValues.premiseSlotTexts as string[];
+        slotTexts.forEach((text, ind) => {
+            const child =
+                childrenInstructions[stateValues.premiseSlotChildIndices[ind]];
+            expect(child?.componentType, `slot ${ind + 1}`).eq("card");
+            expect(
+                stateVariables[child.componentIdx].stateValues.text,
+                `slot ${ind + 1}`,
+            ).eq(text);
+        });
+        const ids: string[] = [];
+        function collectIds(instructions: any) {
+            for (const child of instructions ?? []) {
+                if (child && typeof child === "object") {
+                    ids.push(child.id);
+                    collectIds(
+                        rendererState[child.componentIdx]?.childrenInstructions,
+                    );
+                }
+            }
+        }
+        collectIds(
+            childrenInstructions.filter(
+                (child: any) => child?.componentType === "card",
+            ),
+        );
+        expect(ids.length).toBeGreaterThan(slotTexts.length);
+        for (const id of ids) {
+            expect(id).toMatch(/^_oid_[0-9a-f]{12}$/);
+        }
+        const {
+            premiseSlotChildIndices,
+            descriptionChildInd,
+            _compositeReplacementActiveRange,
+            ...slotOnly
+        } = JSON.parse(JSON.stringify(stateValues));
+        return slotOnly;
+    }
+
+    it("the markup and the slot values do not depend on the order the cards were written in", async () => {
+        // The same key written in two orders. For each display order, the
+        // slot-facing values and what each slot draws must be the same.
         const writtenA = `
     <cardSort name="s">
         <label>Sort</label>
@@ -774,8 +824,8 @@ describe("CardSort tag tests @group1", async () => {
         <pile><card><p>y</p></card><card><p>x <m>1</m></p></card></pile>
     </cardSort>`;
 
-        async function rendererViews(doenetML: string) {
-            const views = new Map<string, any>();
+        async function views(doenetML: string) {
+            const result = new Map<string, any>();
             for (
                 let requestedVariantIndex = 1;
                 requestedVariantIndex <= 6;
@@ -786,13 +836,8 @@ describe("CardSort tag tests @group1", async () => {
                     requestedVariantIndex,
                 });
                 const sIdx = await resolvePathToNodeIdx("s");
-                const rendererState = (core as any).core
-                    .rendererInstructionBuilder.rendererState;
-                const displayed = rendererState[sIdx].stateValues
-                    .premiseSlotTexts as string[];
-
-                // Make the same piles by slot: the first two shown together,
-                // then the third dropped onto the first.
+                // The same piles by slot: the second shown in a new pile,
+                // then the third dropped onto it.
                 await core.requestAction({
                     componentIdx: sIdx,
                     actionName: "setMatch",
@@ -803,47 +848,64 @@ describe("CardSort tag tests @group1", async () => {
                     actionName: "setMatchWith",
                     args: { premiseSlot: 3, ontoPremiseSlot: 2 },
                 });
-
-                const { stateValues, childrenInstructions } =
-                    rendererState[sIdx];
-                // what the children are, in the order sent
-                const children = childrenInstructions.map((child: any) => {
-                    if (child === null || typeof child !== "object") {
-                        return child;
-                    }
-                    expect(child.id).toMatch(/^_oid_[0-9a-f]{12}$/);
-                    return {
-                        componentType: child.componentType,
-                        text:
-                            rendererState[child.componentIdx].stateValues
-                                .text ?? null,
-                    };
-                });
-                views.set(displayed.join("|"), {
-                    stateValues: JSON.parse(JSON.stringify(stateValues)),
-                    children,
-                });
+                const slotOnly = await checkMarkupFacing(core, sIdx);
+                result.set(slotOnly.premiseSlotTexts.join("|"), slotOnly);
             }
-            return views;
+            return result;
         }
 
-        const viewsA = await rendererViews(writtenA);
-        const viewsB = await rendererViews(writtenB);
+        const viewsA = await views(writtenA);
+        const viewsB = await views(writtenB);
         // 3! display orders, each reached in both
         expect(viewsA.size).eq(6);
         expect([...viewsB.keys()].sort()).eqls([...viewsA.keys()].sort());
         for (const [order, view] of viewsA) {
             expect(viewsB.get(order), order).eqls(view);
-            // drawn in display order
-            expect(view.children.map((c: any) => c.componentType)).eqls([
-                "card",
-                "card",
-                "card",
-            ]);
-            expect(view.stateValues.premiseSlotChildIndices).eqls([0, 1, 2]);
-            expect(view.stateValues.piles).eqls([
-                { pile: 1, cardSlots: [2, 3] },
-            ]);
+            expect(view.piles).eqls([{ pile: 1, cardSlots: [2, 3] }]);
+        }
+    });
+
+    it("a stray list child does not move the cards out of their slots", async () => {
+        for (const stray of [
+            `<numberList>1 2</numberList>`,
+            `$nl`,
+            `<textList>a b c</textList>`,
+        ]) {
+            for (const requestedVariantIndex of [1, 2]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+    <numberList name="nl">7 8 9</numberList>
+    <cardSort name="s">
+        <label>Sort</label>
+        ${stray}
+        <pile><card>a1</card><card>a2</card></pile>
+        <pile><card>b1</card><card>b2</card></pile>
+        <card>c</card>
+        <description><p>About</p></description>
+    </cardSort>`,
+                    requestedVariantIndex,
+                });
+                const sIdx = await resolvePathToNodeIdx("s");
+                await checkMarkupFacing(core, sIdx);
+                const rendererState = (core as any).core
+                    .rendererInstructionBuilder.rendererState;
+                const { stateValues, childrenInstructions } =
+                    rendererState[sIdx];
+                expect(
+                    childrenInstructions[stateValues.descriptionChildInd]
+                        ?.componentType,
+                    stray,
+                ).eq("description");
+                // a move by slot moves the card shown in that slot
+                await core.requestAction({
+                    componentIdx: sIdx,
+                    actionName: "setMatch",
+                    args: { premiseSlot: 1, pile: "new" },
+                });
+                const sv = await stateValuesOf(core, sIdx);
+                expect(sv.currentResponses[sv.premiseOrder[0] - 1]).eq(1);
+                expect(sv.numPilesMade).eq(1);
+            }
         }
     });
 

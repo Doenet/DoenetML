@@ -108,11 +108,6 @@ export default class CardSort extends Matching {
             "An open card sort: the reader sorts `<card>`s into piles of their own making, and is graded against the author's `<pile>`s",
     };
 
-    // The cards are drawn in display order (`childIndicesToRender`), so no
-    // renderer-facing value follows the order they were written in, which
-    // is the key.
-    static rendersChildrenInListedOrder = true;
-
     // A `<pile>` is a composite, expanded into its cards, so it has no
     // child group; tell the schema it is allowed here.
     static additionalSchemaChildren = ["pile"];
@@ -255,11 +250,16 @@ export default class CardSort extends Matching {
             }),
         );
 
-        // The cards are drawn in display order (`rendersChildrenInListedOrder`),
-        // then the description. `premiseChildIndices` gives, for each card in
-        // the order written, its position among the drawn children, so that
-        // `premiseSlotChildIndices` is simply 0, 1, 2, … whatever the order
-        // written.
+        // Every child is sent to the renderer, which places only the cards
+        // (by `premiseSlotChildIndices`) and the description. The positions
+        // these variables give are positions in the child dependency, where
+        // a list child counts as its entries; the renderer gets a list as
+        // its entries too, but only if the list is among the children to
+        // render. With `<matching>`'s choice (premises, responses and the
+        // description only), a stray list child, such as `<numberList>`,
+        // would be sent as one empty place and every card after it would be
+        // drawn in the wrong slot. Sending all children keeps the two
+        // counts the same, whatever stray children there are.
         stateVariableDefinitions.childIndicesToRender = {
             additionalStateVariablesDefined: [
                 { variableName: "premiseChildIndices" },
@@ -271,16 +271,14 @@ export default class CardSort extends Matching {
                     dependencyType: "child",
                     includeAllChildren: true,
                 },
-                premiseOrder: {
-                    dependencyType: "stateVariable",
-                    variableName: "premiseOrder",
-                },
             }),
             definition({ dependencyValues, componentInfoObjects }) {
-                const types = dependencyValues.allChildren.map(
-                    (child) => child.componentType,
+                const types = dependencyValues.allChildren.map((child) =>
+                    typeof child === "object" && child !== null
+                        ? child.componentType
+                        : undefined,
                 );
-                const cardChildIndices = types.flatMap((type, ind) =>
+                const premiseChildIndices = types.flatMap((type, ind) =>
                     typeof type === "string" &&
                     componentInfoObjects.isInheritedComponentType({
                         inheritedComponentType: type,
@@ -289,29 +287,12 @@ export default class CardSort extends Matching {
                         ? [ind]
                         : [],
                 );
-                const premiseOrder = dependencyValues.premiseOrder.filter(
-                    (p) => cardChildIndices[p - 1] !== undefined,
-                );
-                const childIndicesToRender = premiseOrder.map(
-                    (p) => cardChildIndices[p - 1],
-                );
-                const premiseChildIndices = cardChildIndices.map((_, ind) =>
-                    premiseOrder.indexOf(ind + 1),
-                );
-
-                let descriptionChildInd = -1;
-                const descriptionInd = types.lastIndexOf("description");
-                if (descriptionInd !== -1) {
-                    descriptionChildInd = childIndicesToRender.length;
-                    childIndicesToRender.push(descriptionInd);
-                }
-
                 return {
                     setValue: {
-                        childIndicesToRender,
+                        childIndicesToRender: types.map((_, ind) => ind),
                         premiseChildIndices,
                         responseChildIndices: [],
-                        descriptionChildInd,
+                        descriptionChildInd: types.lastIndexOf("description"),
                     },
                 };
             },
