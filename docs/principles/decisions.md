@@ -3590,7 +3590,8 @@ Each follows the recommendation in #2509, except where noted.
    is for other tag changes); a `<number name="x">` beside a `<math name="x">` in branches is one
    type, the widest (D44), as collections are; a `<row>` written in a `<setup>` keeps its tabular
    kind when a `<matrix>` references it (TYPE-1), the message suggesting a `<matrix>` in the setup;
-   a titled block inside a titled block is numbered within it (D66 decision 16). Item 5: INT-4
+   a titled block inside a titled block is numbered within it (D66 decision 16). Items 1 and 2's
+   scalar-tag wording was then refined by #2779 (`e0066` naming the branches for an item). Item 5: INT-4
    (amended): a drag whose writes disagree deforms the object; `rigid` keeps it whole.
    **Done by #2776** (closing #2750, items 3, 4, 11 carried to #2781): the first write wins in
    every graphical component (each inverse writes in reverse order; `<math>`'s too); `fixLocation`
@@ -3993,7 +3994,12 @@ missing in a branch, an error (D74, D75). Collections of different item types (m
 stay `e0094`. Implementation: **done by #2698** (closing #2682), also through an iteration or a copy.
 **#2739** (closing #2700) compares collections of the same tag by item type too (a `<repeat>` of
 maths and one of texts is `e0094`, naming the item types), so a property of the collection
-itself (`$cc.x.numItems`) is no error whatever the tags; the editor follows. **Decided (December 2026, #2745
+itself (`$cc.x.numItems`) is no error whatever the tags; the editor follows. **#2779** (closing #2745) finished
+it: an item type the load can't read is the new warning `doenet-w0224` (D74 amendment); names
+inside items and nested collections are compared; nested one-pick choosers are compared by what
+they show (COLL-1; #2450's nested selects of texts and numbers are now `e0094`); a scalar tag of
+an item is `e0066` naming the branches; a select with no options indexed is the new error
+`doenet-e0103` (D75). Leftovers #2794. **Decided (December 2026, #2745
 item 1):** when the every-branch rule needs a collection's item type and the load can't read
 it, it is a **warning at load**, at the reference, saying the item type can't be checked to be
 the same in every case and suggesting `componentType` (a `<collect>`) or `type` (a repeat), as
@@ -4061,7 +4067,9 @@ written (`mean` on a uniform `<sampleRandomNumbers>`, `<proof includeAutoNumber>
    does nothing on any tag (`<proof>`'s `includeAutoNumber`, #164) is removed, so it is invalid:
    item 1.
 4. An attribute an extend can't apply follows REF-7 (`e0056` on the tags whose content is made).
-5. **The error sits at the attribute, and the tag is made without it**, in every form (decided
+5. **The error sits at the attribute, and the tag is made without it**, in every form (done by
+   #2780, which also keeps a graph or point drawing when a child is in error, showing the error
+   below the graph; decided
    December 2026, #2738 item 1): DIAG-4 puts an error at its cause, and DIAG-5 keeps what can be
    shown. `<math foo="1">x</math>` shows `x`, with `e0004` at `foo`. A module's undeclared
    attribute too.
@@ -4242,7 +4250,8 @@ two types for one thing, and special cases in every list, operator and answer.
    (D47). A function given a `<list>`, or anything else that is many things (`$$f($l)`,
    `$$f($P.xs)`), takes its items as its arguments, as `<evaluate input="$l">` does; an entry, a
    property of one value, a math and a `<group>` are each one argument (decided and done by
-   #2708). **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
+   #2708; a tuple too, in `$$f` and `<evaluate input>`, done by #2787, so `$$f((2,3))` no longer
+   spreads; an arity mismatch has no diagnostic yet, #2794). **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
    a container (COLL-3), not a value, so given to a function, directly or as what a
    `<conditionalContent>` shows, it is a type mix, `w0203`, and the argument a blank. To spread
    the maths a group holds, make a list of them first: `<collect componentType="math"

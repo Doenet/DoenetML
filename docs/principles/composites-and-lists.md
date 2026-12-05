@@ -139,10 +139,7 @@ was built" assertions.
 `src/test/conformance/` runs every source of several things (18, with 3, 2, 1 and 0 items, a
 reference to each and an index into each) against every behavior below, each cell asserting what
 the principles say. A gap still open is an `it.fails` group that names its principle; the fix
-that closes one removes it from `gapOf`. Gap 1, a list in a math, closed by #2733 (248 cells); gap 9, a sort or shuffle typed at load, by #2758 (14 cells). Open gaps: an index past
-the end and a reference proved to name nothing (#2674), 
-and #2732 (a list a property makes, an empty sort or shuffle in brackets, a group from a list
-entry, a tuple as one function argument).
+that closes one removes it from `gapOf`. Gap 1, a list in a math, closed by #2733 (248 cells); gap 9, a sort or shuffle typed at load, by #2758 (14 cells). Gaps 4–6, 8 and 10 by #2787 (closing #2732), except `$P.xs[1].text` (#2794). Open gaps: an index past the end and a reference proved to name nothing (#2674), and `$P.xs[1].text`.
 
 ### COLL-1: one thing or many things (Tier 1; D41)
 > **What an index, a name or a property after a tag reaches depends on what the tag is to you,
