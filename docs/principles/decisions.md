@@ -4251,7 +4251,10 @@ two types for one thing, and special cases in every list, operator and answer.
    `$$f($P.xs)`), takes its items as its arguments, as `<evaluate input="$l">` does; an entry, a
    property of one value, a math and a `<group>` are each one argument (decided and done by
    #2708; a tuple too, in `$$f` and `<evaluate input>`, done by #2787, so `$$f((2,3))` no longer
-   spreads; an arity mismatch has no diagnostic yet, #2794). **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
+   spreads). **A function given the wrong number of arguments** (decided December 2026, #2794
+   item 1) is a warning when the function's inputs and the arguments are known as written, and an
+   info when a value decides either (DIAG-2); it suggests separate arguments (`$$f($P.x, $P.y)`) or
+   a list (`$$f($P.xs)`), which also tells authors whose `$$f($P)` used to spread. **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
    a container (COLL-3), not a value, so given to a function, directly or as what a
    `<conditionalContent>` shows, it is a type mix, `w0203`, and the argument a blank. To spread
    the maths a group holds, make a list of them first: `<collect componentType="math"
@@ -4547,4 +4550,29 @@ matching a response, returns only for a reference whose value is blank at run ti
 proved to name nothing an error at load, and a blank response never earns credit.
 
 Issues: #2782 (rewritten), #2581.
+
+## D89. A set answer: a lone value never matches a set, and duplicates count only as written (decided, December 2026; #2792)
+
+**Why.** An author's probability activity gave full credit for `HT` against `{HT}` (a lone value is
+turned into a one-element set before comparing, also for tuples and arrays) and for `{HT, TH, TH}`
+against `{HT, TH}` (repeated elements are dropped), with no way to turn either off.
+
+**Decided:**
+1. **A lone value never matches a set,** in any comparison (an award, a `<when>`, `=`). `{x}` is a
+   set of one, distinct from `x`. Braces are the one bracket that can't mean grouping in written
+   math, so a set of one stays a set; round, square and angle brackets also group, so `(x)`, `[x]`
+   and `⟨x⟩` are `x` (D82: no one-element tuple, array or vector) and match `x`:
+
+   | Response | Award `x` | Award `{x}` |
+   |---|---|---|
+   | `x` | match | no match |
+   | `(x)`, `[x]`, `⟨x⟩` | match | no match |
+   | `{x}` | no match | match |
+2. **Sets compare as sets by default:** order and repeated elements don't matter
+   (`{HT, TH, TH}` is `{HT, TH}`), as in mathematics. **Under `symbolicEquality` they compare as
+   written:** order still doesn't matter, but each element counts as often as it is written, so
+   `{HT, TH, TH}` doesn't match `{HT, TH}`, which is what `symbolicEquality` means for an answer.
+3. Counting a set's elements (`numListItems` is 1 for a set) waits until authors need it after 1–2.
+
+Issue: #2792.
 
