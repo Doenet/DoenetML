@@ -18,6 +18,8 @@ A response that is no premise's correct match is a *distractor*. A premise with 
 
 The premises and the responses are each shuffled per variant unless `shuffleOrder="false"`. Premises are numbered and responses lettered (A, B, C…) by their displayed position.
 
+The page does not reveal which premise and response were written together: it knows them only by their displayed position, and an unnamed premise or response, and anything unnamed inside it, gets a random id. A premise's or response's `name` becomes its id on the page, so names that pair up (`p1` with `r1`) give the answer away; leave them unnamed, or use neutral names.
+
 The reader matches a premise by dragging it onto a response, or with the control on the premise card: a list of the responses, or with `allowMultipleMatches` a set of checkboxes. A matched premise is listed inside its response with a button that removes it, and **Reset** clears every match. The controls work from the keyboard and with a screen reader, and every change is announced.
 
 Each premise earns an equal share of the credit. Its share is the overlap between the responses it was matched to and its correct responses: the number of responses in both, divided by the number in either. With one match per premise this is simply right or wrong. With `matchPartial="false"`, credit is given only when every premise is right.

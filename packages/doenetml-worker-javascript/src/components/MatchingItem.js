@@ -26,6 +26,12 @@ export default class MatchingItem extends BlockComponent {
     static componentType = "_matchingItem";
 
     static rendererType = "containerBlock";
+
+    // Which premise and response were written together is the answer, and
+    // component indices count up in the order written, so an unnamed item
+    // (and anything unnamed inside it) is not given an id made from its index
+    // (`RendererInstructionBuilder.getRendererId`).
+    static hidesAuthoredOrder = true;
     static renderChildren = true;
 
     // An item is meaningful only inside a `<matching>`, which lists it as a

@@ -17,6 +17,6 @@ Add `<matching>`, a matching problem: the reader matches each `<premise>` to one
 </matching>
 ```
 
-A `<match>` groups premises with the response they match (one-to-one or many-to-one). A premise's `matches` attribute names its correct responses directly, and with `allowMultipleMatches` a premise can have several (many-to-many). A response nobody matches is a distractor, and so is a premise with no match. Premises and responses are shuffled per variant (`shuffleOrder`, on by default).
+A `<match>` groups premises with the response they match (one-to-one or many-to-one). A premise's `matches` attribute names its correct responses directly, and with `allowMultipleMatches` a premise can have several (many-to-many). A response nobody matches is a distractor, and so is a premise with no match. Premises and responses are shuffled per variant (`shuffleOrder`, on by default). The page knows them only by displayed position, and unnamed ones get random ids, so the pairs cannot be read from its markup.
 
 The reader drags a premise onto a response, or uses the list (or checkboxes) on each premise card. Placed premises can be removed, **Reset** clears everything, and every change is announced to a screen reader. Each premise earns an equal share of the credit by default; `matchPartial="false"` makes it all-or-nothing. A `<matching>` with no `<label>` or `<shortDescription>` is reported as an accessibility violation.

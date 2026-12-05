@@ -41,7 +41,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     function leftPremise(index) {
         return cy.get(
-            `${root} [data-test="matching-premises"] [data-premise-index="${index}"]`,
+            `${root} [data-test="matching-premises"] [data-premise-slot="${index}"]`,
         );
     }
 
@@ -50,7 +50,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
             .get(`${root} [data-test="matching-premises"]`)
             .then(($col) =>
                 [...$col.find('[data-test="matching-premise"]')].map(
-                    (li) => li.dataset.premiseIndex,
+                    (li) => li.dataset.premiseSlot,
                 ),
             );
     }
@@ -68,7 +68,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
     }
 
     function chip(index) {
-        return cy.get(`${root} [data-chip-premise="${index}"]`);
+        return cy.get(`${root} [data-chip-premise-slot="${index}"]`);
     }
 
     function response(n) {
@@ -157,7 +157,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.focus");
         chip(1)
             .closest('[data-test="matching-response"]')
-            .should("have.attr", "data-response-index", "1");
+            .should("have.attr", "data-response-slot", "1");
 
         chip(1).find('[data-test="matching-remove"]').click();
         cy.get(live).should(
@@ -198,7 +198,9 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         // moving a chip keeps focus on it in its new place
         move(1, "C: 1776");
         response(3)
-            .find('[data-chip-premise="1"] [data-test="matching-chip-select"]')
+            .find(
+                '[data-chip-premise-slot="1"] [data-test="matching-chip-select"]',
+            )
             .should("have.focus");
 
         // "Not matched" on a chip returns the item too
@@ -312,7 +314,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         leftPremise(1).should("not.exist");
         chip(1)
             .closest('[data-test="matching-response"]')
-            .should("have.attr", "data-response-index", "2");
+            .should("have.attr", "data-response-slot", "2");
         leftPremise(2).find("select").should("have.focus");
         cy.get("#ca").should("have.text", "0");
 
@@ -320,11 +322,11 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         chip(1).find('[data-test="matching-chip-select"]').select("A: 1803");
         chip(1)
             .closest('[data-test="matching-response"]')
-            .should("have.attr", "data-response-index", "2");
+            .should("have.attr", "data-response-slot", "2");
         chip(1).find('[data-test="matching-chip-apply"]').click();
         chip(1)
             .closest('[data-test="matching-response"]')
-            .should("have.attr", "data-response-index", "1");
+            .should("have.attr", "data-response-slot", "1");
     });
 
     it("multiple matches use checkboxes", () => {
@@ -360,6 +362,75 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         premise(1)
             .find('[data-test="matching-menu-button"]')
             .should("have.focus");
+    });
+
+    it("the page does not give away which items were written together", () => {
+        // Shuffled, unnamed items with markup inside, so every element has
+        // an id.
+        const doenetML = `
+<matching name="m">
+    <label>Match</label>
+    <match><premise><p>one <m>x</m></p></premise><response><p>uno</p></response></match>
+    <match><premise><p>two</p></premise><response><p>dos</p></response></match>
+    <match><premise><p>three</p></premise><response><p>tres</p></response></match>
+    <match><premise><p>four</p></premise><response><p>cuatro</p></response></match>
+</matching>
+`;
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            cy.window().then((win) => {
+                win.postMessage({ doenetML, requestedVariantIndex }, "*");
+            });
+            cy.get(`${root} [data-test="matching-premise"]`).should(
+                "have.length",
+                4,
+            );
+            cy.get(root).should(($m) => {
+                const el = $m[0];
+                // items are numbered by where they are shown
+                const slots = (selector, attribute) =>
+                    [...el.querySelectorAll(selector)].map((li) =>
+                        li.getAttribute(attribute),
+                    );
+                expect(
+                    slots(
+                        '[data-test="matching-premise"]',
+                        "data-premise-slot",
+                    ),
+                ).eqls(["1", "2", "3", "4"]);
+                expect(
+                    slots(
+                        '[data-test="matching-response"]',
+                        "data-response-slot",
+                    ),
+                ).eqls(["1", "2", "3", "4"]);
+                expect(
+                    el.querySelectorAll(
+                        "[data-premise-index], [data-response-index], [data-chip-premise]",
+                    ).length,
+                ).eq(0);
+                // every select lists the responses as shown, A to D
+                for (const select of el.querySelectorAll("select")) {
+                    expect([...select.options].map((o) => o.value)).eqls([
+                        "",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                    ]);
+                }
+                // ids inside the items are random, not counting up in
+                // document order
+                const ids = [
+                    ...el.querySelectorAll(".matching-card-content [id]"),
+                ].map((e) => e.id);
+                expect(ids.length).to.be.greaterThan(8);
+                for (const id of ids) {
+                    expect(id).not.to.match(/_id_\d+$/);
+                    expect(id).to.match(/_oid_[0-9a-f]{12}$/);
+                }
+            });
+            cy.reload();
+        }
     });
 
     it("passes axe in light mode", () => {

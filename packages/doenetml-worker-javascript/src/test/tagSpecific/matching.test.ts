@@ -310,4 +310,140 @@ describe("Matching tag tests @group1", async () => {
         expect(sv.matchedResponses).eqls([[1], []]);
         expect(sv.creditAchievedIfSubmit).eq(1);
     });
+
+    it("the renderer is told items by display slot, never by authored index", async () => {
+        // Unnamed items with markup, written pair by pair as a `<match>`
+        // does, so authored order is the key.
+        const doenetML = `
+    <matching name="m">
+        <label>Match</label>
+        <match><premise><p>one <m>x</m></p></premise><response><p>uno</p></response></match>
+        <match><premise><p>two</p></premise><response><p>dos</p></response></match>
+        <match><premise><p>three</p></premise><response><p>tres</p></response></match>
+        <match><premise><p>four</p></premise><response><p>cuatro</p></response></match>
+        <premise hide><p>hidden</p></premise>
+    </matching>
+    `;
+        let sawShuffle = false;
+        for (const requestedVariantIndex of [1, 2, 3, 4, 5]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex,
+            });
+            const mIdx = await resolvePathToNodeIdx("m");
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const { stateValues, childrenInstructions } = rendererState[mIdx];
+
+            // No authored-order variable reaches the renderer.
+            for (const leaky of [
+                "premiseOrder",
+                "responseOrder",
+                "premiseChildIndices",
+                "responseChildIndices",
+                "activePremiseIndices",
+                "activeResponseIndices",
+                "premiseTexts",
+                "responseTexts",
+                "matchedResponses",
+                "correctMatches",
+                "matchState",
+                "currentResponses",
+            ]) {
+                expect(stateValues[leaky], leaky).eq(undefined);
+            }
+
+            const sv = await stateValuesOf(core, mIdx);
+            if (
+                sv.premiseOrder.join(",") !== "1,2,3,4,5" ||
+                sv.responseOrder.join(",") !== "1,2,3,4"
+            ) {
+                sawShuffle = true;
+            }
+
+            // Slots are display positions: the active ones, in order.
+            const hiddenSlot = sv.premiseOrder.indexOf(5) + 1;
+            expect(stateValues.activePremiseSlots).eqls(
+                [1, 2, 3, 4, 5].filter((s) => s !== hiddenSlot),
+            );
+            expect(stateValues.activeResponseSlots).eqls([1, 2, 3, 4]);
+            // what each slot shows is the item at that display position
+            for (let slot = 1; slot <= 5; slot++) {
+                expect(stateValues.premiseSlotTexts[slot - 1]).eq(
+                    sv.premiseTexts[sv.premiseOrder[slot - 1] - 1],
+                );
+                expect(stateValues.premiseSlotChildIndices[slot - 1]).eq(
+                    sv.premiseChildIndices[sv.premiseOrder[slot - 1] - 1],
+                );
+            }
+            for (let slot = 1; slot <= 4; slot++) {
+                expect(stateValues.responseSlotTexts[slot - 1]).eq(
+                    sv.responseTexts[sv.responseOrder[slot - 1] - 1],
+                );
+            }
+
+            // No DOM id of an item, or of anything in one, counts up in the
+            // order written: unnamed ones are random.
+            const ids: string[] = [];
+            function collectIds(instructions: any) {
+                for (const child of instructions ?? []) {
+                    if (child && typeof child === "object") {
+                        ids.push(child.id);
+                        collectIds(
+                            rendererState[child.componentIdx]
+                                ?.childrenInstructions,
+                        );
+                    }
+                }
+            }
+            const items = childrenInstructions.filter(
+                (child: any) =>
+                    child?.componentType === "premise" ||
+                    child?.componentType === "response",
+            );
+            expect(items.length).eq(8);
+            collectIds(items);
+            expect(ids.length).toBeGreaterThan(16);
+            for (const id of ids) {
+                expect(id).toMatch(/^_oid_[0-9a-f]{12}$/);
+            }
+            expect(new Set(ids).size).eq(ids.length);
+
+            // Matching by slot matches the items shown in those slots, and
+            // the renderer hears back in slots; the state is authored.
+            const premiseSlot = stateValues.activePremiseSlots[0];
+            await core.requestAction({
+                componentIdx: mIdx,
+                actionName: "setMatch",
+                args: { premiseSlot, responseSlot: 3, matched: true },
+            });
+            const after = await stateValuesOf(core, mIdx);
+            const premise = sv.premiseOrder[premiseSlot - 1];
+            const response = sv.responseOrder[2];
+            expect(after.matchedResponses[premise - 1]).eqls([response]);
+            expect(
+                rendererState[mIdx].stateValues.matchedResponseSlots[
+                    premiseSlot - 1
+                ],
+            ).eqls([3]);
+
+            // Slots out of range, or not whole numbers, are ignored.
+            for (const [p, r] of [
+                [0, 1],
+                [premiseSlot, 5],
+                [1.5, 1],
+                ["1", 1],
+            ]) {
+                await core.requestAction({
+                    componentIdx: mIdx,
+                    actionName: "setMatch",
+                    args: { premiseSlot: p, responseSlot: r, matched: true },
+                });
+            }
+            expect((await stateValuesOf(core, mIdx)).matchedResponses).eqls(
+                after.matchedResponses,
+            );
+        }
+        expect(sawShuffle).eq(true);
+    });
 });

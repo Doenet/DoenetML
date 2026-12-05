@@ -61,6 +61,17 @@ function factorial(n) {
     return result;
 }
 
+/**
+ * The authored index of the item at display slot `slot` of `order`, or
+ * `undefined` for a slot that is not a whole number in range.
+ */
+function slotToIndex(slot, order) {
+    if (!Number.isInteger(slot) || slot < 1 || slot > order.length) {
+        return undefined;
+    }
+    return order[slot - 1];
+}
+
 export default class Matching extends BlockScoredComponent {
     constructor(args) {
         super(args);
@@ -261,8 +272,8 @@ export default class Matching extends BlockScoredComponent {
 
         stateVariableDefinitions.childIndicesToRender = {
             additionalStateVariablesDefined: [
-                { variableName: "premiseChildIndices", forRenderer: true },
-                { variableName: "responseChildIndices", forRenderer: true },
+                { variableName: "premiseChildIndices" },
+                { variableName: "responseChildIndices" },
                 { variableName: "descriptionChildInd", forRenderer: true },
             ],
             returnDependencies: () => ({
@@ -371,10 +382,10 @@ export default class Matching extends BlockScoredComponent {
         // and is not expected in any match.
         stateVariableDefinitions.itemInfo = {
             additionalStateVariablesDefined: [
-                { variableName: "activePremiseIndices", forRenderer: true },
-                { variableName: "activeResponseIndices", forRenderer: true },
-                { variableName: "premiseTexts", forRenderer: true },
-                { variableName: "responseTexts", forRenderer: true },
+                { variableName: "activePremiseIndices" },
+                { variableName: "activeResponseIndices" },
+                { variableName: "premiseTexts" },
+                { variableName: "responseTexts" },
             ],
             returnDependencies: () => ({
                 premiseChildren: {
@@ -529,11 +540,9 @@ export default class Matching extends BlockScoredComponent {
                 "The indices of the premises, counting from 1, in the order they are displayed for this variant.",
             public: true,
             shadowVariable: true,
-            forRenderer: true,
             additionalStateVariablesDefined: [
                 {
                     variableName: "responseOrder",
-                    forRenderer: true,
                     description:
                         "The indices of the responses, counting from 1, in the order they are displayed for this variant.",
                     public: true,
@@ -751,7 +760,6 @@ export default class Matching extends BlockScoredComponent {
         stateVariableDefinitions.matchedResponses = {
             description:
                 "For each premise, in the order written, the indices of the responses it is currently matched to, counting from 1 in the order written.",
-            forRenderer: true,
             returnDependencies: () => ({
                 matchState: {
                     dependencyType: "stateVariable",
@@ -785,6 +793,100 @@ export default class Matching extends BlockScoredComponent {
                     );
                 }
                 return { setValue: { matchedResponses } };
+            },
+        };
+
+        // What the renderer is told about the items is in display slots,
+        // never authored indices: premise slot `s` is the premise at
+        // position `s` of `premiseOrder`, response slot `s` the response at
+        // position `s` of `responseOrder`. Authored order is the key (the
+        // items of a `<match>` are written together), and slots are only
+        // what the reader already sees. `setMatch` translates them back.
+        stateVariableDefinitions.premiseSlotChildIndices = {
+            forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "responseSlotChildIndices", forRenderer: true },
+                { variableName: "activePremiseSlots", forRenderer: true },
+                { variableName: "activeResponseSlots", forRenderer: true },
+                { variableName: "premiseSlotTexts", forRenderer: true },
+                { variableName: "responseSlotTexts", forRenderer: true },
+                { variableName: "matchedResponseSlots", forRenderer: true },
+            ],
+            returnDependencies: () => ({
+                premiseOrder: {
+                    dependencyType: "stateVariable",
+                    variableName: "premiseOrder",
+                },
+                responseOrder: {
+                    dependencyType: "stateVariable",
+                    variableName: "responseOrder",
+                },
+                premiseChildIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "premiseChildIndices",
+                },
+                responseChildIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "responseChildIndices",
+                },
+                activePremiseIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "activePremiseIndices",
+                },
+                activeResponseIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "activeResponseIndices",
+                },
+                premiseTexts: {
+                    dependencyType: "stateVariable",
+                    variableName: "premiseTexts",
+                },
+                responseTexts: {
+                    dependencyType: "stateVariable",
+                    variableName: "responseTexts",
+                },
+                matchedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "matchedResponses",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { premiseOrder, responseOrder, matchedResponses } =
+                    dependencyValues;
+                const responseSlotOf = (r) => responseOrder.indexOf(r) + 1;
+                const activeSlots = (order, active) =>
+                    order.flatMap((ind, i) =>
+                        active.includes(ind) ? [i + 1] : [],
+                    );
+                return {
+                    setValue: {
+                        premiseSlotChildIndices: premiseOrder.map(
+                            (p) => dependencyValues.premiseChildIndices[p - 1],
+                        ),
+                        responseSlotChildIndices: responseOrder.map(
+                            (r) => dependencyValues.responseChildIndices[r - 1],
+                        ),
+                        activePremiseSlots: activeSlots(
+                            premiseOrder,
+                            dependencyValues.activePremiseIndices,
+                        ),
+                        activeResponseSlots: activeSlots(
+                            responseOrder,
+                            dependencyValues.activeResponseIndices,
+                        ),
+                        premiseSlotTexts: premiseOrder.map(
+                            (p) => dependencyValues.premiseTexts[p - 1],
+                        ),
+                        responseSlotTexts: responseOrder.map(
+                            (r) => dependencyValues.responseTexts[r - 1],
+                        ),
+                        matchedResponseSlots: premiseOrder.map((p) =>
+                            (matchedResponses[p - 1] ?? [])
+                                .map(responseSlotOf)
+                                .sort((a, b) => a - b),
+                        ),
+                    },
+                };
             },
         };
 
@@ -956,10 +1058,16 @@ export default class Matching extends BlockScoredComponent {
      * `allowMultipleMatches`, matching replaces the premise's previous match.
      * One action serves the select, the checkboxes, the remove buttons and
      * pointer drops. A request that would change nothing is ignored.
+     *
+     * The renderer names the items by display slot instead, `premiseSlot`
+     * and `responseSlot` (see `premiseSlotChildIndices`); given, a slot wins
+     * over the authored index.
      */
     async setMatch({
         premise,
         response,
+        premiseSlot,
+        responseSlot,
         matched = true,
         actionId,
         sourceInformation = {},
@@ -970,6 +1078,18 @@ export default class Matching extends BlockScoredComponent {
             (await this.stateValues.fixed)
         ) {
             return;
+        }
+        if (premiseSlot != null) {
+            premise = slotToIndex(
+                premiseSlot,
+                await this.stateValues.premiseOrder,
+            );
+        }
+        if (responseSlot != null) {
+            response = slotToIndex(
+                responseSlot,
+                await this.stateValues.responseOrder,
+            );
         }
         const activePremiseIndices =
             await this.stateValues.activePremiseIndices;

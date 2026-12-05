@@ -39,16 +39,23 @@ interface MatchingSVs {
     label: string;
     labelHasLatex: boolean;
     shortDescription: string;
-    premiseChildIndices: number[];
-    responseChildIndices: number[];
     descriptionChildInd: number;
-    premiseOrder: number[];
-    responseOrder: number[];
-    activePremiseIndices: number[];
-    activeResponseIndices: number[];
-    premiseTexts: string[];
-    responseTexts: string[];
-    matchedResponses: number[][];
+    /*
+     * Items are known by display slot only: premise slot `s` is the premise
+     * shown at position `s` of the shuffled left column, and likewise for
+     * responses. The renderer is never told the order the items were written
+     * in, which pairs them (a `<match>` holds its premise and response
+     * together). Each list below is indexed by slot (at `slot - 1`).
+     */
+    premiseSlotChildIndices: number[];
+    responseSlotChildIndices: number[];
+    /** The slots of the items not hidden, in display order. */
+    activePremiseSlots: number[];
+    activeResponseSlots: number[];
+    premiseSlotTexts: string[];
+    responseSlotTexts: string[];
+    /** For each premise slot, the response slots it is matched to. */
+    matchedResponseSlots: number[][];
     allowMultipleMatches: boolean;
     premisesLabel: string;
     responsesLabel: string;
@@ -60,7 +67,7 @@ type DragState = {
     premise: number;
     dx: number;
     dy: number;
-    /** The response (authored index) under the pointer, if any. */
+    /** The response (slot) under the pointer, if any. */
     target: number | null;
 };
 
@@ -149,7 +156,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     // A select only stores a pending choice; its button applies it. Arrow
     // keys on a closed select fire `change` on every press (Windows,
     // ChromeOS, Linux), and applying on `change` would move an item away
-    // before the reader has chosen. Keyed by authored premise index.
+    // before the reader has chosen. Keyed by premise slot.
     const [pendingChoices, setPendingChoices] = useState<Map<number, string>>(
         new Map(),
     );
@@ -211,12 +218,9 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     }
 
     const multiple = SVs.allowMultipleMatches;
-    const premiseOrder = SVs.premiseOrder.filter((p) =>
-        SVs.activePremiseIndices.includes(p),
-    );
-    const responseOrder = SVs.responseOrder.filter((r) =>
-        SVs.activeResponseIndices.includes(r),
-    );
+    // Slots count in display order, so the slots shown, in order.
+    const premiseOrder = SVs.activePremiseSlots;
+    const responseOrder = SVs.activeResponseSlots;
 
     // Display labels: premises are numbered and responses lettered by their
     // display position, so a select option ("B: 1863") points at a visible
@@ -227,10 +231,10 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     );
 
     const premiseText = (p: number) =>
-        SVs.premiseTexts[p - 1]?.trim() || String(premiseNumber.get(p));
+        SVs.premiseSlotTexts[p - 1]?.trim() || String(premiseNumber.get(p));
     const responseText = (r: number) =>
-        SVs.responseTexts[r - 1]?.trim() || responseLetter.get(r) || "";
-    const matchedOf = (p: number) => SVs.matchedResponses[p - 1] ?? [];
+        SVs.responseSlotTexts[r - 1]?.trim() || responseLetter.get(r) || "";
+    const matchedOf = (p: number) => SVs.matchedResponseSlots[p - 1] ?? [];
 
     // Single mode: a matched premise is "used up" and shows only as the chip
     // under its response. Multiple mode keeps every premise on the left.
@@ -241,9 +245,9 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     const find = (selector: string) => () =>
         ref.current?.querySelector<HTMLElement>(selector) ?? null;
     const leftPremiseSelector = (p: number) =>
-        `[data-test="matching-premises"] [data-premise-index="${p}"]`;
+        `[data-test="matching-premises"] [data-premise-slot="${p}"]`;
     const chipSelector = (p: number, r: number) =>
-        `[data-test="matching-responses"] [data-response-index="${r}"] [data-chip-premise="${p}"]`;
+        `[data-test="matching-responses"] [data-response-slot="${r}"] [data-chip-premise-slot="${p}"]`;
 
     function focusLater(findTarget: () => HTMLElement | null) {
         pendingFocusRef.current = {
@@ -315,7 +319,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         }
         callAction({
             action: actions.setMatch,
-            args: { premise, response, matched },
+            args: { premiseSlot: premise, responseSlot: response, matched },
         });
         clearPendingChoice(premise);
         const args = {
@@ -358,7 +362,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         );
         const focusInChip = Boolean(
             ref.current
-                ?.querySelector(`[data-chip-premise="${premise}"]`)
+                ?.querySelector(`[data-chip-premise-slot="${premise}"]`)
                 ?.contains(document.activeElement),
         );
         if (!setMatch(premise, response, true) || multiple) {
@@ -438,12 +442,12 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     function responseAt(x: number, y: number): number | null {
         const items =
             responseListRef.current?.querySelectorAll<HTMLElement>(
-                "li[data-response-index]",
+                "li[data-response-slot]",
             ) ?? [];
         for (const li of Array.from(items)) {
             const r = li.getBoundingClientRect();
             if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-                return Number(li.dataset.responseIndex);
+                return Number(li.dataset.responseSlot);
             }
         }
         return null;
@@ -637,7 +641,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                 key={premise}
                 className={classNames.join(" ")}
                 data-test="matching-premise"
-                data-premise-index={premise}
+                data-premise-slot={premise}
                 style={style}
                 onPointerDown={(e) => onPointerDown(e, premise)}
                 onPointerMove={(e) => onPointerMove(e, premise)}
@@ -658,7 +662,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                         {number}
                     </span>
                     <div className="matching-card-content">
-                        {children[SVs.premiseChildIndices[premise - 1]]}
+                        {children[SVs.premiseSlotChildIndices[premise - 1]]}
                     </div>
                 </div>
                 <div className="matching-card-row matching-card-footer">
@@ -808,14 +812,14 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                 key={response}
                 className={classNames.join(" ")}
                 data-test="matching-response"
-                data-response-index={response}
+                data-response-slot={response}
             >
                 <div className="matching-card-row">
                     <span className="matching-badge matching-letter">
                         {letter}
                     </span>
                     <div className="matching-card-content">
-                        {children[SVs.responseChildIndices[response - 1]]}
+                        {children[SVs.responseSlotChildIndices[response - 1]]}
                     </div>
                 </div>
                 {placed.length > 0 && (
@@ -839,7 +843,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                                     key={p}
                                     className="matching-chip"
                                     data-test="matching-chip"
-                                    data-chip-premise={p}
+                                    data-chip-premise-slot={p}
                                 >
                                     <span
                                         className="matching-badge"
@@ -861,7 +865,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                                         <div className="matching-chip-text matching-card-content">
                                             {
                                                 children[
-                                                    SVs.premiseChildIndices[
+                                                    SVs.premiseSlotChildIndices[
                                                         p - 1
                                                     ]
                                                 ]
