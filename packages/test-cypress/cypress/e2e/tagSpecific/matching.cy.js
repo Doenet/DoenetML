@@ -422,6 +422,43 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.focus");
     });
 
+    it("item feedback marks the matched items to check, and a move clears the marks", () => {
+        post(datesDoenetML("showItemFeedback"));
+        match(1, "A: 1803");
+        match(2, "C: 1776");
+        // the distractor premise is matched too
+        match(3, "B: 1863");
+        cy.get(`${root} [data-test="matching-feedback"]`).should("not.exist");
+        cy.get("#m_button").click();
+        cy.get("#ca").should("contain.text", "0.333");
+        cy.get(live).should("have.text", "2 items are marked Check this item.");
+        cy.get(`${root} [data-test="matching-feedback"]`).should(
+            "have.length",
+            2,
+        );
+        chip(1).find('[data-test="matching-feedback"]').should("not.exist");
+        for (const index of [2, 3]) {
+            chip(index)
+                .find('[data-test="matching-feedback"]')
+                .should("contain.text", "Check this item");
+        }
+        // the mark is part of the item's name on its controls
+        chip(2)
+            .find('[data-test="matching-chip-apply"]')
+            .should(
+                "have.attr",
+                "aria-label",
+                "Move Battle of Gettysburg (Check this item)",
+            );
+
+        // any move clears every mark
+        move(2, "B: 1863");
+        cy.get(`${root} [data-test="matching-feedback"]`).should("not.exist");
+        chip(2)
+            .find('[data-test="matching-chip-apply"]')
+            .should("have.attr", "aria-label", "Move Battle of Gettysburg");
+    });
+
     it("the markup does not give away which items were written together", () => {
         // Shuffled, unnamed items with markup inside, so every element has
         // an id.

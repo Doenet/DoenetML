@@ -20,6 +20,8 @@ The reader never sees your `<pile>{:dn}`s. They are only the answer key.
 
 There is exactly one correct sorting, so the instructions must make the grouping clear. A reader cannot tell "group by factored form" from "group by value" unless the label says so.
 
+Make each card distinct. If two cards have the same text but belong in different piles, a reader cannot tell them apart and may lose credit for putting them the other way round. Doenet warns about such cards, but grades them as different cards.
+
 Cards are shuffled per variant unless `shuffleOrder="false"`. With `shuffleOrder="false"` the cards appear in the order written, grouped by pile, which shows the answer. Use it only while writing a problem.
 
 The markup of the page does not reveal which cards were written together: it knows each card only by its displayed position, and an unnamed card, and anything unnamed inside it, gets a random id. A card's `name` becomes its id on the page, so names that group (`a1`, `a2`) give the answer away; leave cards unnamed, or use neutral names.
@@ -28,11 +30,17 @@ A `<cardSort>{:dn}` must be named for a screen reader with a `<label>{:dn}` or a
 
 ## Using it
 
-The reader moves a card into a pile by dragging it onto a pile, onto another card (which puts the two in a pile together), or onto a drop zone that starts a new pile. A card can go back to the pool of cards not yet in a pile. A pile with no cards disappears.
+The cards not yet in a pile are in the left column (its heading is `poolLabel`, "Cards" by default), and the reader's piles in the right one (`pilesLabel`, "Piles"). A card in a pile leaves the pool and shows in its pile.
 
-Every move can also be made without dragging: each card has a list of the reader's piles and a **Move** button. Nothing moves until **Move** is pressed, so a reader can move through the list with the arrow keys and read each choice. After a move, focus follows the card. Piles are named from their contents, such as "Pile 2: 2x+6 and 2 more", so a screen reader user does not have to remember which pile is which. Every change is announced. **Reset** returns all the cards to the pool.
+The reader moves a card by dragging it onto a pile, onto another card (which puts it in that card's pile, or, if that card is in the pool, starts a new pile of the two), or onto the **New pile** zone, which is always last among the piles. A card dragged from a pile onto the pool goes back there. While a card is dragged, whatever it would land on gets a thick outline and the words "Drop here". On a touch screen a drag starts from the grip at the card's left edge. A pile with no cards disappears; the other piles keep their numbers, and a new pile takes the smallest number not in use.
 
-Cards left in the pool earn no credit. If **Check Work** is pressed with cards in the pool, the reader is told how many are not in a pile, without any hint about the answer.
+Every move can also be made without dragging: each card has a list of where it can go (the pool, as "Cards (no pile)", each of the reader's piles, and "New pile") and a **Move** button. Nothing moves until **Move** is pressed, so a reader can move through the list with the arrow keys and read each choice. A card in a pile also has a button that puts it back in the pool. After a move from the pool, focus goes to the next card in the pool; after any other move, focus follows the card.
+
+Piles are named by their number and first card, such as "Pile 2: 2x+6 and 2 more" (the first card's text is cut at 40 characters), so a screen reader user does not have to remember which pile is which. A card with no text, such as a graph, is named by the number shown on it, as in "card 3". Every change is announced, such as "2x+6 put in a new pile, Pile 4." or "x^2+1 put in Pile 1: (x+1)^2 and 2 more. Pile 3 is empty and was removed." **Reset** returns all the cards to the pool. When every card is in a pile, the pool says "All cards are in piles."
+
+With `showNumPiles`, a line under the instructions says how many piles the correct sorting has ("Sort the cards into 3 piles.").
+
+Cards left in the pool earn no credit. If **Check Work** is pressed with cards in the pool, the reader is told how many are not in a pile ("2 cards are not in a pile."), shown above the pool and announced, without any hint about the answer. The notice goes away with the next move.
 
 ## How it is graded
 
@@ -50,7 +58,7 @@ Hidden cards take no part: they are not shown, cannot be moved, and are left out
 
 ## Marking cards that need another look
 
-With `showItemFeedback`, after **Check Work** each card that would have to move gets a "Check this card" mark, inside the card and in its accessible name. The mark never says where the card goes, and cards in the right place get no mark. The marks show only until the reader moves anything; any move clears all of them. A screen reader announces how many cards are marked.
+With `showItemFeedback`, after **Check Work** each card in a pile that would have to move gets a "Check this card" mark: an icon and the words, inside the card, and part of the name of the card's controls ("Move 2x+6 (Check this card)"). Cards left in the pool are never marked. The mark never says where the card goes, and cards in the right place get no mark. The marks show only until the reader moves anything; any move clears all of them. A screen reader announces how many cards are marked ("3 cards are marked Check this card.").
 
 Because repeated checks let a reader find the misplaced cards one at a time, item feedback suits practice better than graded work. Marks appear only when `showCorrectness` is true and `handGraded` is false.
 

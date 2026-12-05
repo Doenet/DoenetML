@@ -264,11 +264,48 @@ and <tagc>section</tagc> to close one.</p>`,
 </matching>`,
                 settle: "#m",
             },
+            {
+                name: "cardSort",
+                doenetML: `
+<cardSort name="s" shuffleOrder="false" matchPartial showItemFeedback showNumPiles>
+  <label>Sort the cards by kind</label>
+  <pile><card>apple</card><card>banana</card></pile>
+  <pile><card>carrot</card><card>potato</card></pile>
+  <card>granite</card>
+</cardSort>`,
+                settle: "#s",
+                // Piles, a "Check this card" mark and the pool notice.
+                act() {
+                    const card = (slot) =>
+                        `#s [data-test="matching-premises"] [data-premise-slot="${slot}"]`;
+                    for (const [slot, choice] of [
+                        [1, "New pile"],
+                        [2, "Pile 1: apple"],
+                        [5, "Pile 1: apple and 1 more"],
+                    ]) {
+                        cy.get(
+                            `${card(slot)} [data-test="matching-select"]`,
+                        ).select(choice);
+                        cy.get(
+                            `${card(slot)} [data-test="matching-apply"]`,
+                        ).click();
+                    }
+                    cy.get("#s_button").click();
+                    cy.get('#s [data-test="matching-feedback"]').should(
+                        "exist",
+                    );
+                    cy.get('#s [data-test="cardsort-not-placed"]').should(
+                        "exist",
+                    );
+                },
+            },
         ];
 
         for (const testCase of cases) {
             it(`dark mode: ${testCase.name}`, () => {
                 loadInDarkMode(testCase.doenetML, testCase.settle);
+                // Some cases act first, to bring up what only shows later.
+                testCase.act?.();
                 expectNoColorContrastViolations(".doenet-viewer");
             });
         }
