@@ -129,6 +129,8 @@ describe("restorePileOfCard", () => {
             0, 0, 0, 0,
         ]);
         expect(restorePileOfCard([], 3)).eqls([0, 0, 0]);
+        // no valid state holds a pile number above the number of cards
+        expect(restorePileOfCard([[5], [4], [1], [2]], 4)).eqls([0, 4, 1, 2]);
         expect(restorePileOfCard(undefined, 2)).eqls([0, 0]);
     });
 });
@@ -375,6 +377,29 @@ describe("CardSort tag tests @group1", async () => {
         expect((await stateValuesOf(core, sIdx)).currentResponses).eqls([
             0, 0, 4, 4, 3, 1,
         ]);
+    });
+
+    it(`"new" on a card already alone in its pile changes nothing`, async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: equal(`shuffleOrder="false"`),
+        });
+        const componentIdx = await resolvePathToNodeIdx("s");
+        // piles 1 and 2, then 1 emptied: card 3 alone in pile 2, card 4 in 3
+        await setPile({ core, componentIdx, card: 1, pile: "new" });
+        await setPile({ core, componentIdx, card: 3, pile: "new" });
+        await setPile({ core, componentIdx, card: 4, pile: "new" });
+        await setPile({ core, componentIdx, card: 1, matched: false });
+        let sv = await stateValuesOf(core, componentIdx);
+        expect(sv.currentResponses).eqls([0, 0, 2, 3, 0, 0]);
+        // pile 1 is free, but card 3 is not moved to it
+        await setPile({ core, componentIdx, card: 3, pile: "new" });
+        sv = await stateValuesOf(core, componentIdx);
+        expect(sv.currentResponses).eqls([0, 0, 2, 3, 0, 0]);
+        // a card that shares its pile does get a new one, the smallest free
+        await setPile({ core, componentIdx, card: 5, pile: 3 });
+        await setPile({ core, componentIdx, card: 5, pile: "new" });
+        sv = await stateValuesOf(core, componentIdx);
+        expect(sv.currentResponses).eqls([0, 0, 2, 3, 1, 0]);
     });
 
     it("setMatchWith: join the card's pile, or make a new pile of both", async () => {
@@ -834,6 +859,10 @@ describe("CardSort tag tests @group1", async () => {
         expect(await reload([[1], [1, 2], [2.5], [0], [-1], [3]])).eqls([
             1, 0, 0, 0, 0, 3,
         ]);
+        // a pile number above the number of cards cannot be valid
+        expect(
+            await reload([[1], [6], [7], [9007199254740991], [1e300], [3]]),
+        ).eqls([1, 6, 0, 0, 0, 3]);
         expect(await reload([[1], [1], [2], [2], [2]])).eqls([
             0, 0, 0, 0, 0, 0,
         ]);

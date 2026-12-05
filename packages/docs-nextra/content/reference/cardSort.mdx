@@ -44,6 +44,10 @@ The credit is the share of cards that would not have to move to make the sorting
 
 For example, with piles of `{a, b, c}`, `{d, e, f}` and a loose card `g`, a reader who puts `g` in the first pile earns 6/7 (about 0.86) with `matchPartial="true"`, and 0 by default.
 
+Partial credit is most generous where one pile is much larger than the rest. With an odd-one-out key, five cards that belong together and one that does not, a reader who puts all six cards in one pile earns 5/6 (about 0.83) with `matchPartial="true"`. Keep partial credit off for such problems, or give the key more than one large pile.
+
+Hidden cards take no part: they are not shown, cannot be moved, and are left out of the key and the credit. A hidden card keeps its pile, and returns to it when shown again.
+
 ## Marking cards that need another look
 
 With `showItemFeedback`, after **Check Work** each card that would have to move gets a "Check this card" mark, inside the card and in its accessible name. The mark never says where the card goes, and cards in the right place get no mark. The marks show only until the reader moves anything; any move clears all of them. A screen reader announces how many cards are marked.
@@ -52,7 +56,7 @@ Because repeated checks let a reader find the misplaced cards one at a time, ite
 
 ## State
 
-Public state includes `numPilesMade`, the number of piles the reader has made, and `currentResponses`, which gives for each card, in the order written, the number of the pile it is in. A card in the pool has pile number 0. Pile numbers are stable: a pile keeps its number while it has cards, and a new pile takes the smallest unused number. The number of piles in the correct sorting is shown to the reader only with `showNumPiles`.
+Public state includes `numPilesMade`, the number of piles the reader has made, and `currentResponses`, which gives for each card, in the order written, the number of the pile it is in. A card in the pool has pile number 0, and so does a hidden card, both in `currentResponses` and in the recorded `submittedResponses`; to regrade a submission, the set of hidden cards is needed as well as the key. Pile numbers are stable: a pile keeps its number while it has cards, and a new pile takes the smallest unused number. The number of piles in the correct sorting is shown to the reader only with `showNumPiles`.
 
 <AttrPropDisplay name="cardSort" />
 

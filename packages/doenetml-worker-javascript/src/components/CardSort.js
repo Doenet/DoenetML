@@ -13,8 +13,9 @@ import { calculateCardSortCredit } from "../utils/cardSort";
  * 0 for a card in the pool. Hidden cards keep their pile.
  *
  * What does not fit is let go rather than guessed at: an entry with more
- * than one value, or a value that is not a whole number of at least 1, puts
- * that card in the pool; and a saved state with a different number of
+ * than one value, or a value that is not a whole number from 1 to the
+ * number of cards (a new pile takes the smallest free number, so no valid
+ * state holds a larger one), puts that card in the pool; and a saved state with a different number of
  * entries than there are cards puts every card in the pool, since a card
  * added or removed in the middle of the source shifts the cards after it.
  */
@@ -26,7 +27,8 @@ export function restorePileOfCard(matchState, numCards) {
         Array.isArray(entry) &&
         entry.length === 1 &&
         Number.isInteger(entry[0]) &&
-        entry[0] >= 1
+        entry[0] >= 1 &&
+        entry[0] <= numCards
             ? entry[0]
             : 0,
     );
@@ -812,7 +814,8 @@ export default class CardSort extends Matching {
      * `<matching>`; authored indices are not accepted. `pile` is the number
      * of a pile the reader can see, one some other shown card is in (not a
      * pile whose cards are all hidden), or `"new"` for a new pile, which
-     * takes the smallest number no card uses. Any other `pile` is ignored,
+     * takes the smallest number no card uses (ignored for a card that is
+     * already the only shown card in its pile). Any other `pile` is ignored,
      * and so is `responseSlot`: a card sort has no responses. A pile left
      * with no card is simply gone; no pile is renumbered. A request that
      * would change nothing is ignored.
@@ -842,6 +845,17 @@ export default class CardSort extends Matching {
         if (!matched) {
             next = 0;
         } else if (pile === "new") {
+            // A card that is already the only shown card in its pile stays
+            // where it is: a new pile would only renumber it.
+            const matchedResponses = await this.stateValues.matchedResponses;
+            if (
+                current > 0 &&
+                !matchedResponses.some(
+                    (list, ind) => list[0] === current && ind !== card - 1,
+                )
+            ) {
+                return;
+            }
             next = smallestFreePile(pileOfCard, [card - 1]);
         } else if (
             Number.isInteger(pile) &&
