@@ -364,7 +364,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.focus");
     });
 
-    it("the page does not give away which items were written together", () => {
+    it("the markup does not give away which items were written together", () => {
         // Shuffled, unnamed items with markup inside, so every element has
         // an id.
         const doenetML = `

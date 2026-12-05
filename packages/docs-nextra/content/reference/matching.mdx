@@ -18,7 +18,7 @@ A response that is no premise's correct match is a *distractor*. A premise with 
 
 The premises and the responses are each shuffled per variant unless `shuffleOrder="false"`. Premises are numbered and responses lettered (A, B, C…) by their displayed position.
 
-The page does not reveal which premise and response were written together: it knows them only by their displayed position, and an unnamed premise or response, and anything unnamed inside it, gets a random id. A premise's or response's `name` becomes its id on the page, so names that pair up (`p1` with `r1`) give the answer away; leave them unnamed, or use neutral names.
+The page's markup (its HTML) does not reveal which premise and response were written together: it knows them only by their displayed position, and an unnamed premise or response, and anything unnamed inside it, gets a random id, as do items made by a named `<repeat>{:dn}`. A premise's or response's `name` becomes its id in the markup, so names that pair up (`p1` with `r1`) give the answer away; leave them unnamed, or use neutral names. This covers what Inspect Element shows; someone who runs scripts in the page can still read the document's state.
 
 The reader matches a premise by dragging it onto a response, or with the control on the premise card: a list of the responses, or with `allowMultipleMatches` a set of checkboxes. A matched premise is listed inside its response with a button that removes it, and **Reset** clears every match. The controls work from the keyboard and with a screen reader, and every change is announced.
 

@@ -1053,19 +1053,18 @@ export default class Matching extends BlockScoredComponent {
     }
 
     /**
-     * Match (`matched: true`) or unmatch premise `premise` to response
-     * `response`, both authored 1-based indices. Without
+     * Match (`matched: true`) or unmatch the premise shown in slot
+     * `premiseSlot` to the response shown in slot `responseSlot`, slots being
+     * display positions (see `premiseSlotChildIndices`). Without
      * `allowMultipleMatches`, matching replaces the premise's previous match.
      * One action serves the select, the checkboxes, the remove buttons and
      * pointer drops. A request that would change nothing is ignored.
      *
-     * The renderer names the items by display slot instead, `premiseSlot`
-     * and `responseSlot` (see `premiseSlotChildIndices`); given, a slot wins
-     * over the authored index.
+     * There is deliberately no way to name items by authored index: matching
+     * premise k to response k for every k would answer a problem written
+     * with `<match>` without looking at anything.
      */
     async setMatch({
-        premise,
-        response,
         premiseSlot,
         responseSlot,
         matched = true,
@@ -1079,18 +1078,14 @@ export default class Matching extends BlockScoredComponent {
         ) {
             return;
         }
-        if (premiseSlot != null) {
-            premise = slotToIndex(
-                premiseSlot,
-                await this.stateValues.premiseOrder,
-            );
-        }
-        if (responseSlot != null) {
-            response = slotToIndex(
-                responseSlot,
-                await this.stateValues.responseOrder,
-            );
-        }
+        const premise = slotToIndex(
+            premiseSlot,
+            await this.stateValues.premiseOrder,
+        );
+        const response = slotToIndex(
+            responseSlot,
+            await this.stateValues.responseOrder,
+        );
         const activePremiseIndices =
             await this.stateValues.activePremiseIndices;
         const activeResponseIndices =

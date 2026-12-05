@@ -754,6 +754,12 @@ export async function updateSelectedIndices({
     });
 }
 
+/**
+ * Match (or unmatch) the premise and response written `premise`-th and
+ * `response`-th. The action knows items only by display slot, so this
+ * translates through the matching's `premiseOrder` and `responseOrder`, as
+ * the renderer's slots do.
+ */
 export async function setMatch({
     componentIdx,
     premise,
@@ -767,10 +773,17 @@ export async function setMatch({
     matched?: boolean;
     core: PublicDoenetMLCore;
 }) {
+    const { premiseOrder, responseOrder } = (
+        await core.returnAllStateVariables(false, true)
+    )[componentIdx].stateValues;
     await core.requestAction({
         componentIdx,
         actionName: "setMatch",
-        args: { premise, response, matched },
+        args: {
+            premiseSlot: premiseOrder.indexOf(premise) + 1,
+            responseSlot: responseOrder.indexOf(response) + 1,
+            matched,
+        },
     });
 }
 

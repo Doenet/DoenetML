@@ -293,6 +293,48 @@ describe("Matching tag tests @group1", async () => {
         expect(sv.responseOrder).eqls([1, 2, 3]);
     });
 
+    it("setMatch does not take authored indices", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: dates(),
+        });
+        const mIdx = await resolvePathToNodeIdx("m");
+        // premise k to response k for every k would be the answer
+        for (const k of [1, 2]) {
+            await core.requestAction({
+                componentIdx: mIdx,
+                actionName: "setMatch",
+                args: { premise: k, response: k, matched: true },
+            });
+        }
+        const sv = await stateValuesOf(core, mIdx);
+        expect(sv.matchedResponses).eqls([[], [], []]);
+    });
+
+    it("in the markup, items made by a named <repeat> get random ids", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+            <matching name="m">
+                <label>x</label>
+                <repeat name="r" for="1 2 3" valueName="v">
+                    <match><premise>p$v</premise><response>r$v</response></match>
+                </repeat>
+            </matching>`,
+        });
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        const items = rendererState[
+            await resolvePathToNodeIdx("m")
+        ].childrenInstructions.filter(
+            (child: any) =>
+                child?.componentType === "premise" ||
+                child?.componentType === "response",
+        );
+        expect(items.length).eq(6);
+        for (const item of items) {
+            expect(item.id).toMatch(/^_oid_[0-9a-f]{12}$/);
+        }
+    });
+
     it("hidden items take no part", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -311,7 +353,7 @@ describe("Matching tag tests @group1", async () => {
         expect(sv.creditAchievedIfSubmit).eq(1);
     });
 
-    it("the renderer is told items by display slot, never by authored index", async () => {
+    it("the renderer variables and markup name items by display slot only", async () => {
         // Unnamed items with markup, written pair by pair as a `<match>`
         // does, so authored order is the key.
         const doenetML = `
