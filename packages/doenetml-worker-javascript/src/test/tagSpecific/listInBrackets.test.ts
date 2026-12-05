@@ -213,7 +213,12 @@ describe("A list in brackets @group3", async () => {
             const { trees, texts, diagnostics } = await load(doenetML);
             expect(await trees()).eqls(EMPTY);
             expect((await texts()).setWith7).eq("{7}");
-            expect(emptyListInfos(diagnostics, doenetML)).eqls(["$l", "$l"]);
+            // one info for each of `($l)`, `[$l]` and `⟨$l⟩`
+            expect(emptyListInfos(diagnostics, doenetML)).eqls([
+                "$l",
+                "$l",
+                "$l",
+            ]);
             expect(diagnostics.errors).eqls([]);
             expect(diagnostics.warnings).eqls([]);
         });
@@ -230,6 +235,7 @@ describe("A list in brackets @group3", async () => {
         expect(emptyListInfos(getDiagnosticsByType(core), doenetML)).eqls([
             "$l",
             "$l",
+            "$l",
         ]);
         await updateMathInputValue({
             latex: "1, 2",
@@ -242,6 +248,8 @@ describe("A list in brackets @group3", async () => {
             set: ["set", 1, 2],
             tupleWith7: ["tuple", 1, 2, 7],
             setWith7: ["set", 1, 2, 7],
+            vector: ["altvector", 1, 2],
+            vectorWith7: ["altvector", 1, 2, 7],
         });
     });
 
