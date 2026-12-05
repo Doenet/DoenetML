@@ -7,7 +7,8 @@
  *   size doesn't read (`300 furlongs`, which was read as pixels), and a
  *   negative size are `doenet-w0218`, and the attribute is ignored, so the
  *   component has its default size (one that didn't begin with a number
- *   had no size at all);
+ *   had no size at all), or, on a tag written with `copy`, `copyWithState`
+ *   or `extend`, the size of what it is made from (#2738 item 5);
  * - a percentage past 100% (`150%`, or `2em`) is more than the space there
  *   is: `doenet-w0220`, and it is read as 100%;
  * - `em` is read as a multiple of 100% (`2em` is 200%), not as a size
@@ -32,9 +33,16 @@ import { readComponentSizeText } from "../componentSizeUnits";
 export function readComponentSizesAtLoad({
     unflattenedAttributes,
     classAttributes,
+    onCopy = false,
 }: {
     unflattenedAttributes: Record<string, UnflattenedAttribute>;
     classAttributes: Record<string, AttributeDefinition<any>>;
+    /**
+     * On a tag written with `copy`, `copyWithState` or `extend`: a size
+     * left out is read as if not written, so it is the size of what the tag
+     * is made from (REF-7, VAL-3), which the warning says (#2738 item 5).
+     */
+    onCopy?: boolean;
 }): {
     attributes: Record<string, UnflattenedAttribute>;
     diagnostics: DiagnosticRecord[];
@@ -76,6 +84,7 @@ export function readComponentSizesAtLoad({
                         value,
                         reason: read.reason,
                         unit: read.unit ?? "",
+                        fallback: onCopy ? "source" : "default",
                     },
                     ...where,
                 }),

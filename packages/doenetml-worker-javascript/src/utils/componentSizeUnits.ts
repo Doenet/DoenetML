@@ -108,11 +108,17 @@ export function readComponentSize(
 }
 
 /**
- * Read a size written as text (`50%`, `300 px`, `2 CM`): a number, then a
- * unit, as {@link readComponentSize}. `value` is trimmed.
+ * A number, in scientific notation too (`1e2`, as CSS reads `1e2px`), then
+ * the unit: an `e` not followed by digits is the unit's (`2em`).
+ */
+export const COMPONENT_SIZE_TEXT = /^(-?[\d.]+(?:e[+-]?\d+)?)\s*(.*)$/i;
+
+/**
+ * Read a size written as text (`50%`, `300 px`, `2 CM`, `1e2px`): a number,
+ * then a unit, as {@link readComponentSize}. `value` is trimmed.
  */
 export function readComponentSizeText(value: string): ComponentSizeReading {
-    const match = value.trim().match(/^(-?[\d.]+)\s*(.*)$/);
+    const match = value.trim().match(COMPONENT_SIZE_TEXT);
     if (!match) {
         return { ok: false, componentSize: null, reason: "no-number" };
     }

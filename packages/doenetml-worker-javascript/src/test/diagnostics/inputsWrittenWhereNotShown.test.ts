@@ -158,9 +158,12 @@ describe("inputs written where they are not shown @group4", async () => {
                 tag: "math",
                 doenetML: `<tally><math><mathInput/></math> 3</tally>`,
             },
+            // the graph leaves out the point in error, and draws the rest
+            // (#2738 item 2), so it is written where a graph goes
             {
                 tag: "point",
                 doenetML: `<graph><point><mathInput/></point></graph>`,
+                block: true,
             },
             {
                 tag: "award",
