@@ -104,6 +104,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-i0064": "list-in-brackets-empty",
     "doenet-i0065": "list-text-entry-holds-comma",
     "doenet-i0066": "math-input-entered-list",
+    "doenet-i0067": "parsons-indices-count-mismatch",
+    "doenet-i0068": "parsons-indices-repeated",
 
     "doenet-w0001": "line-points-undetermined-dimensions",
     "doenet-w0002": "line-points-too-few-dimensions",
@@ -324,6 +326,9 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0222": "angle-not-a-number",
     "doenet-w0223": "update-value-list-not-set",
     "doenet-w0224": "reference-name-item-type-unreadable",
+    "doenet-w0225": "parsons-no-blocks",
+    "doenet-w0226": "parsons-all-distractors",
+    "doenet-w0232": "parsons-distractor-reads-like-correct-block",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
