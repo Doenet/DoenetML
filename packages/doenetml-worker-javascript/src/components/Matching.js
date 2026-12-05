@@ -115,6 +115,7 @@ export default class Matching extends BlockScoredComponent {
             createPrimitiveOfType: "boolean",
             createStateVariable: "allowMultipleMatches",
             defaultValue: false,
+            forRenderer: true,
             public: true,
             highlighted: true,
             description:
@@ -524,9 +525,11 @@ export default class Matching extends BlockScoredComponent {
                 "The indices of the premises, counting from 1, in the order they are displayed for this variant.",
             public: true,
             shadowVariable: true,
+            forRenderer: true,
             additionalStateVariablesDefined: [
                 {
                     variableName: "responseOrder",
+                    forRenderer: true,
                     description:
                         "The indices of the responses, counting from 1, in the order they are displayed for this variant.",
                     public: true,
