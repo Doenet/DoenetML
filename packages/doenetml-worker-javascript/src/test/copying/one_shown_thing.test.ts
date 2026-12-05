@@ -674,7 +674,8 @@ describe("The every-branch rule through an iteration or a copy (D74) @group4", (
         it(`a name of different types through ${how}`, async () => {
             const d = await load(doc(`<text name="r">t</text>`, ref));
             expect(await d.typeOf("m")).eq("_error");
-            expect(d.codes()).eqls(["doenet-e0094", "doenet-e0066"]);
+            // one code bare and on a tag (#2781 decision 1)
+            expect(d.codes()).eqls(["doenet-e0094", "doenet-e0094"]);
             await d.setBoolean("b", true);
             expect(await d.typeOf("m")).eq("_error");
         });

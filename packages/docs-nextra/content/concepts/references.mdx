@@ -679,10 +679,13 @@ names nothing, and shows `＿`. If a case lacks `x`, `$x` and `$cc.x` are an
 error that says which case, since what they name would change with the case
 shown; so is a tag made from one, such as `<math extend="$x"/>{:dn}`. If two
 cases declare `x` with different types, `$x`, `$cc.x` and the tag are an error
-too. The error is decided when the document loads, whichever case is shown. On a tag, a type that
-already is the tag counts as it: with an `<integer name="x">{:dn}` in one case
-and a `<number name="x">{:dn}` in another, `<number extend="$x"/>{:dn}` and
-`<number extend="$x.value"/>{:dn}` work, while `$x` alone does not. A
+too, with the same message. The error is decided when the document loads,
+whichever case is shown. An `<integer>{:dn}`, a `<number>{:dn}` and a
+`<math>{:dn}` are one type, read as the widest present: with a
+`<number name="x">{:dn}` in one case and a `<math name="x">{:dn}` in another,
+`$x`, `$x.value` and `<math extend="$x"/>{:dn}` work and follow the case
+shown, while a `<number name="x">{:dn}` beside a `<text name="x">{:dn}` is an
+error. A
 `<group>{:dn}` holding one component counts as that component: a
 `<group name="x">{:dn}` holding one `<math>{:dn}` in one case and a
 `<math name="x">{:dn}` in another are of one type, and `$x` is the math shown,

@@ -2340,6 +2340,31 @@ describe("Sectioning tag tests @group3", async () => {
         expect((await sv("n221")).title).eq("Note 2");
     });
 
+    it("a titled block inside a titled block is numbered within it (#2781 decision 4)", async () => {
+        // A numbered block bounds what it holds, as a division does: the
+        // blocks inside it count from 1 again, and the outer count goes on.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <aside name="a1">
+        <aside name="a11"><p>a</p></aside>
+        <aside name="a12"><p>b</p></aside>
+        <definition name="d13"><p>c</p></definition>
+    </aside>
+    <aside name="a2"><p>d</p></aside>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+
+        expect((await sv("a1")).title).eq("Aside 1");
+        expect((await sv("a11")).title).eq("Aside 1");
+        expect((await sv("a12")).title).eq("Aside 2");
+        expect((await sv("d13")).title).eq("Definition 3");
+        expect((await sv("a2")).title).eq("Aside 2");
+    });
+
     it("a block with includeParentNumber counts among the blocks of its section", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

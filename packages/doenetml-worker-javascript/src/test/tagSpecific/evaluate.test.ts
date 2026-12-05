@@ -3565,6 +3565,40 @@ describe("Evaluate tag tests @group2", async () => {
         expect(await value("r8")).eqls(["vector", 3, 9]);
     });
 
+    // The same, evaluated numerically: each output a number, not NaN
+    // (#2781).
+    it("function defined by evaluating a vector-valued function, numerically", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <function name="f1">(2x,2)</function>
+  <function name="h" variables="s t">(s+t, s t)</function>
+  <function name="h1">x^2</function>
+  <function name="g1" symbolic="false">$$f1(x)</function>
+  <function name="g3" variables="x y" symbolic="false">$$h(x,y)</function>
+  <function name="g5">$$f1(x)</function>
+  <function name="g6" numOutputs="2" symbolic="false">$$h1(x)</function>
+  <function name="g7" numOutputs="3" symbolic="false">$$f1(x)</function>
+  <math name="r1">$$g1(3)</math>
+  <math name="r3">$$g3(2,3)</math>
+  <evaluate name="r5" function="$g5" input="3" forceNumeric />
+  <math name="r6">$$g6(3)</math>
+  <math name="r7">$$g7(3)</math>
+  `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const value = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value
+                .tree;
+        expect(await value("r1")).eqls(["vector", 6, 2]);
+        expect(await value("r3")).eqls(["vector", 5, 6]);
+        expect(await value("r5")).eqls(["vector", 6, 2]);
+        // a `numOutputs` written different from the formula's: as the
+        // symbolic route gives, a number missing as NaN
+        expect(await value("r6")).eqls(["vector", 9, NaN]);
+        expect(await value("r7")).eqls(["vector", 6, 2, NaN]);
+    });
+
     it("change variables of symbolic function", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

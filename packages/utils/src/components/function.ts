@@ -252,6 +252,7 @@ export function returnNumericalFunctionFromReevaluatedFormula({
     variables,
     domain = null,
     component = 0,
+    numOutputs = 1,
 }: {
     formulaExpressionWithCodes: any;
     evaluateChildrenToReevaluate: any;
@@ -259,6 +260,7 @@ export function returnNumericalFunctionFromReevaluatedFormula({
     variables: any[];
     domain?: any[] | null;
     component?: number;
+    numOutputs?: number;
 }): NumericalFunction {
     component = Number(component);
 
@@ -273,6 +275,40 @@ export function returnNumericalFunctionFromReevaluatedFormula({
         } catch (e) {
             return () => NaN;
         }
+    } else if (numOutputs > 1) {
+        // Several outputs from a formula that isn't a tuple: an `<evaluate>`
+        // in it gives a tuple (`<function symbolic="false">$$f(x)</function>`
+        // of a vector-valued `f`), whose entries a number can't hold. The
+        // output `component` is that entry of the formula's value, read as
+        // the symbolic route reads it
+        // (`returnSymbolicFunctionFromReevaluatedFormula`), then made a
+        // number.
+        const symbolic = returnSymbolicFunctionFromReevaluatedFormula({
+            formulaExpressionWithCodes,
+            evaluateChildrenToReevaluate,
+            numInputs,
+            variables,
+            domain,
+            component,
+            numOutputs,
+        });
+        return function (...xs: any[]): number {
+            const [first, overrideDomain] = xs;
+            const inputs = numInputs === 1 ? [first] : xs.slice(0, numInputs);
+            if (inputs.some((x) => typeof x !== "number" || isNaN(x))) {
+                return NaN;
+            }
+            try {
+                const args = inputs.map((x) => me.fromAst(x));
+                const value =
+                    numInputs === 1
+                        ? symbolic(args[0], overrideDomain === true)
+                        : symbolic(...args);
+                return toNumberOrNaN(value.evaluate_to_constant());
+            } catch (e) {
+                return NaN;
+            }
+        };
     } else if (component !== 0) {
         return () => NaN;
     }
