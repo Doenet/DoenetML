@@ -35,7 +35,10 @@ import { DependencyHandler } from "./core/dependencies";
 import { ActionTriggerScheduler } from "./core/ActionTriggerScheduler";
 import { AutoSubmitManager } from "./core/AutoSubmitManager";
 import { addComponents } from "./core/ComponentBuilder";
-import { componentsReferencedWhole } from "./core/ChildMatcher";
+import {
+    componentsReferencedWhole,
+    unexpandedReferenceWouldFit,
+} from "./core/ChildMatcher";
 import { ENTERED_BY_CORE, hasUnenteredEdit } from "./utils/input";
 import { CircularDependencyError } from "./core/dependencies/CircularDependencyError";
 import { CompositeReplacementUpdater } from "./core/CompositeReplacementUpdater";
@@ -858,6 +861,25 @@ export default class Core {
                 let parent = this._components[Number(componentIdxStr)];
                 const unmatched =
                     this.unmatchedChildren[Number(componentIdxStr)];
+                if (
+                    this.isInsideError(parent) &&
+                    (parent.activeChildren ?? []).every((child: any) =>
+                        unexpandedReferenceWouldFit({
+                            core: this,
+                            parent,
+                            child,
+                        }),
+                    )
+                ) {
+                    // A component in error, such as an `<evaluate>` whose
+                    // `input` is `doenet-e0094`, is not expanded, so a
+                    // reference in its attributes is left a `_copy`, which
+                    // nothing matches. Its error is reported at its cause:
+                    // one cause, one diagnostic (DIAG-4). A reference to
+                    // what wouldn't fit there either (`grid="$P"` of a
+                    // point) has a cause of its own, and is reported.
+                    continue;
+                }
                 // at the parent, or, for the `<document>` (written nowhere,
                 // or written around everything), at the first child it
                 // names (DIAG-4)
@@ -886,6 +908,28 @@ export default class Core {
         }
 
         return { ...returnResult, diagnostics };
+    }
+
+    /**
+     * Whether `component` or a component it is in (as a child or as an
+     * attribute) has become an `_error` in its place.
+     */
+    isInsideError(component: any): boolean {
+        const seen = new Set<number>();
+        let current = component;
+        while (current && !seen.has(current.componentIdx)) {
+            seen.add(current.componentIdx);
+            const live = this._components[current.componentIdx];
+            if (live?.componentType === "_error") {
+                return true;
+            }
+            const parentIdx = (live ?? current).parentIdx;
+            current =
+                parentIdx === undefined
+                    ? undefined
+                    : this._components[parentIdx];
+        }
+        return false;
     }
 
     async onDocumentFirstVisible(): Promise<void> {

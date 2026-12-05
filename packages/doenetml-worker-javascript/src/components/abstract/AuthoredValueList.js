@@ -21,6 +21,7 @@ import { codedDiagnostic } from "../../utils/diagnostics";
 import { copiedReferentVariableName } from "../../utils/valueReference";
 import { ONE_SHOWN_WRAPPERS } from "../../utils/wrappers";
 import { coordinatesValueOf } from "../../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../../utils/firstWriteOrder";
 
 // A reference to the whole list reads these of the list itself, as they were
 // the list's own when it was a composite (`$l.unordered`).
@@ -1838,7 +1839,11 @@ export default class AuthoredValueList extends ValueListComponent {
                     workspace.itemsOfSources = {};
                 }
 
-                for (const arrayKey in desired) {
+                // The first entry's write lands last: the core keeps the
+                // write that lands last, so when two entries reach one value
+                // (`<mathList>$x $x</mathList>`), the first wins (D65
+                // decision 2), as for a `<math>` or a point.
+                for (const arrayKey of arrayKeysInFirstWriteOrder(desired)) {
                     const source = entryStructure[arrayKey];
                     if (!source) {
                         continue;

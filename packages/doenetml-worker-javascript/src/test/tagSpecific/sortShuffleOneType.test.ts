@@ -835,3 +835,25 @@ describe("sort and shuffle take one type @group4", () => {
         expect(after.p4).eq("1, 1");
     });
 });
+
+describe("A sort or shuffle with nothing to reorder @group3", () => {
+    it("written in a math between brackets gives no items, as a reference to one does (#2781)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<sort name="s"/>
+<math name="m1">{<sort/>, 7}</math>
+<math name="m2">{<shuffle/>, 7}</math>
+<math name="m3">{$s, 7}</math>
+<p name="p"><sort/></p>`,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const text = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.text;
+        expect(await text("m1")).eq("{7}");
+        expect(await text("m2")).eq("{7}");
+        expect(await text("m3")).eq("{7}");
+        expect(await text("p")).eq("");
+        const { errors, warnings } = getDiagnosticsByType(core);
+        expect(errors).eqls([]);
+        expect(warnings).eqls([]);
+    });
+});

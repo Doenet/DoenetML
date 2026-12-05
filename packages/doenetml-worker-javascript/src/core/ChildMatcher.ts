@@ -51,6 +51,39 @@ const derivingChildResultsInProgress: WeakMap<
 > = new WeakMap();
 
 /**
+ * The references, as written and quoted (`` `$r1` ``), of the children a
+ * `<matrix>` does not take when each is a `<tabular>`'s `<row>` it names, or
+ * `undefined` otherwise. A `<row>` is a tabular's row by where it is written
+ * (TYPE-1), as in a `<setup>`, so a matrix that references it drops it; its
+ * message says so and how to write a row of a matrix there (#2781
+ * decision 3, DIAG-3).
+ */
+function tabularRowsReferenced(
+    parent: any,
+    unmatchedChildren: any[],
+): string[] | undefined {
+    if (parent.componentType !== "matrix" || unmatchedChildren.length === 0) {
+        return undefined;
+    }
+    const references: string[] = [];
+    for (const child of unmatchedChildren) {
+        if (typeof child !== "object" || child.componentType !== "row") {
+            return undefined;
+        }
+        const path = child.replacementOf?.refResolution?.originalPath;
+        const reference =
+            Array.isArray(path) && path.length > 0 && path[0].name
+                ? "$" + path.map((part: any) => part.name).join(".")
+                : undefined;
+        if (reference === undefined) {
+            return undefined;
+        }
+        references.push("`" + reference + "`");
+    }
+    return [...new Set(references)];
+}
+
+/**
  * Build `parent.activeChildren`, `parent.allChildren`, and
  * `parent.allChildrenOrdered` from `parent.definingChildren`:
  * expand any composites that aren't directly matchable, substitute
@@ -242,6 +275,13 @@ export async function deriveChildResultsFromDefiningChildren({
                         (child: any) => "`<" + child.componentType + ">`",
                     ),
                 );
+                const rows =
+                    childGroupResults.misplacedChildren.length === 0
+                        ? tabularRowsReferenced(
+                              parent,
+                              childGroupResults.unmatchedChildren,
+                          )
+                        : undefined;
                 core.unmatchedChildren[parent.componentIdx] = {
                     code: "doenet-w0107",
                     args: {
@@ -250,6 +290,11 @@ export async function deriveChildResultsFromDefiningChildren({
                             ...unmatchedChildrenTypes,
                             ...misplacedChildrenTypes,
                         ].join(", "),
+                        ...(rows && {
+                            rowOfTabular: "true",
+                            rows: rows.join(", "),
+                            numRows: rows.length,
+                        }),
                     },
                     child: firstWritten([
                         ...childGroupResults.unmatchedChildren,
@@ -1346,6 +1391,45 @@ function valueAdapterOf(
             ],
         },
     } as any;
+}
+
+/**
+ * Whether `child` of `parent` is a reference left unexpanded (a `_copy`) to
+ * a component `parent` would take, as itself or through an adapter, so that
+ * it is unmatched only because it was not expanded: in a component in
+ * error, which is not expanded (`Core`, at the end of the load).
+ */
+export function unexpandedReferenceWouldFit({
+    core,
+    parent,
+    child,
+}: {
+    core: Core;
+    parent: any;
+    child: any;
+}): boolean {
+    if (typeof child !== "object" || child.componentType !== "_copy") {
+        return false;
+    }
+    const ref = child.refResolution;
+    if (!ref || !(ref.nodeIdx >= 0) || (ref.unresolvedPath?.length ?? 0) > 0) {
+        return false;
+    }
+    const targetType: unknown = core._components[ref.nodeIdx]?.componentType;
+    if (
+        typeof targetType !== "string" ||
+        core.componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: targetType,
+            baseComponentType: "_composite",
+        })
+    ) {
+        return false;
+    }
+    return findChildGroup({
+        core,
+        childType: targetType,
+        parentClass: parent.constructor,
+    }).success;
 }
 
 /**
