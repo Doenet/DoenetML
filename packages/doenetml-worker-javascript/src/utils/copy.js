@@ -6,6 +6,8 @@ import {
 import { preprocessAttributesObject } from "./attributes";
 import { isWrapperOfSeveral } from "./wrappers";
 import { CONTEXT_ATTRIBUTES } from "./contextAttribute";
+import { COMPOSITE_COLLECTIONS } from "./dast/collectionsAtLoad";
+import { compositesParametersOf } from "./math";
 
 /**
  * Whether the names inside what `composite` makes are reached through its
@@ -469,6 +471,70 @@ async function isReferenceToOneThingInParentNeedingIt(component, components) {
     });
 }
 
+/**
+ * Where a collection built as a composite (a `<sort>`, `<shuffle>`,
+ * `<repeat>`, or a `<collect>` that isn't a list component) makes nothing in
+ * a parent whose composites stand in as maths (a `<math>`), the blank made
+ * in its place stands for a list with no items, as a list component's does
+ * (`ChildDependency.listMustHaveAnEntry`): `{$s, 7}` of an empty sort is
+ * `{7}`, and `($s)` a blank with an info (D82). So the blank is marked with
+ * where the collection is referenced, which the child dependency gives the
+ * parent (`emptyList`). For a bare reference to the collection (`$s`,
+ * `component` the `_copy`), as for a referenced list. (A collection written
+ * in the math itself makes no blank there, so needs none.) `undefined`
+ * otherwise.
+ */
+async function emptyCollectionStoodFor({ component, components, madeNothing }) {
+    if (
+        !madeNothing ||
+        component.attributes._createComponentOfType?.primitive ||
+        !components
+    ) {
+        return undefined;
+    }
+    if (
+        compositesParametersOf(components[component.parentIdx])
+            .defaultReplacementType !== "math"
+    ) {
+        return undefined;
+    }
+    if (
+        component.componentType !== "_copy" ||
+        !(await referencesCollection(component, components))
+    ) {
+        return undefined;
+    }
+    return { position: component.position, sourceDoc: component.sourceDoc };
+}
+
+/**
+ * Whether the copy `copy` names a collection built as a composite as a
+ * whole (`$s`, not `$s[1]` or `$s.numItems`), directly or through other
+ * references to it (`$r` of `<sort name="r" extend="$s"/>`).
+ */
+async function referencesCollection(copy, components, seen = new Set()) {
+    if (seen.has(copy.componentIdx)) {
+        return false;
+    }
+    seen.add(copy.componentIdx);
+    if ((await copy.stateValues.unresolvedPath)?.length > 0) {
+        return false;
+    }
+    const extended = await copy.stateValues.extendedComponent;
+    const target = extended && components[extended.componentIdx];
+    if (!target) {
+        return false;
+    }
+    if (target.componentType !== "_copy") {
+        return COMPOSITE_COLLECTIONS.has(target.componentType);
+    }
+    const written = target.attributes._createComponentOfType?.primitive?.value;
+    return written === undefined
+        ? await referencesCollection(target, components, seen)
+        : COMPOSITE_COLLECTIONS.has(written) &&
+              (await referencesCollection(target, components, seen));
+}
+
 export async function verifyReplacementsMatchSpecifiedType({
     component,
     replacements,
@@ -830,12 +896,20 @@ export async function verifyReplacementsMatchSpecifiedType({
             const attributesFromComposite = withDefaults.attributes;
             nComponents = withDefaults.nComponents;
 
+            const emptyCollection = await emptyCollectionStoodFor({
+                component,
+                components,
+                madeNothing: replacementTypes.length === 0,
+            });
             replacements.push({
                 componentType: requiredComponentType,
                 componentIdx: nComponents++,
                 stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
                 attributes: attributesFromComposite,
-                doenetAttributes: madeNothing ? { missing: true } : {},
+                doenetAttributes: {
+                    ...(madeNothing ? { missing: true } : {}),
+                    ...(emptyCollection ? { emptyCollection } : {}),
+                },
                 state: {},
                 children: [],
             });

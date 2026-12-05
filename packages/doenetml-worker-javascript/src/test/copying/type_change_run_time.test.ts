@@ -327,14 +327,14 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 10,
                 message:
-                    "A `<math>` can be made from `$s2` only when it always holds one component, and a `<select>` holds one only when its `numToSelect` is written as 1 or left out. To use its first pick, write `$s2[1]`. To read all it picks as one value, write `<math>$s2</math>`.",
+                    'A `<math>` can be made from `$s2` only when it always holds one component, and a `<select>` holds one only when its `numToSelect` is written as 1 or left out. To use its first pick, write `$s2[1]`. To keep all it picks, write `<list extend="$s2"/>`.',
             },
             {
                 code: "doenet-e0064",
                 type: "error",
                 line: 11,
                 message:
-                    "A `<math>` can be made from `$s3` only when it always holds one component, and a `<select>` holds one only when its `numToSelect` is written as 1 or left out. To use its first pick, write `$s3[1]`. To read all it picks as one value, write `<math>$s3</math>`.",
+                    'A `<math>` can be made from `$s3` only when it always holds one component, and a `<select>` holds one only when its `numToSelect` is written as 1 or left out. To use its first pick, write `$s3[1]`. To keep all it picks, write `<list extend="$s3"/>`.',
             },
             {
                 code: "doenet-e0066",
@@ -348,7 +348,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 14,
                 message:
-                    "A `<number>` can be made from `$sfs2` only when it always holds one component, and a `<selectFromSequence>` holds one only when its `numToSelect` is written as 1 or left out. To use its first pick, write `$sfs2[1]`. To read all it picks as one value, write `<number>$sfs2</number>`.",
+                    'A `<number>` can be made from `$sfs2` only when it always holds one component, and a `<selectFromSequence>` holds one only when its `numToSelect` is written as 1 or left out. To use its first pick, write `$sfs2[1]`. To keep all it picks, write `<list extend="$sfs2"/>`.',
             },
         ]);
     });
@@ -383,7 +383,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 code: "doenet-e0064",
                 type: "error",
                 line,
-                message: `A \`<${T}>\` can be made from \`$${x}\` only when it always holds one component, and a \`<${tag}>\` can hold any number. To use the first, write \`$${x}[1]\`. To read them all as one value, write \`<${T}>$${x}</${T}>\`.`,
+                message: `A \`<${T}>\` can be made from \`$${x}\` only when it always holds one component, and ${tag === "intersection" ? "an" : "a"} \`<${tag}>\` can hold any number. To use the first, write \`$${x}[1]\`. To keep them all, write \`<list${tag === "intersection" ? ` type="${T}"` : ""} extend="$${x}"/>\`.`,
             })),
         );
         expect(await d.texts(["m5", "m6", "n7", "p8"])).eqls({
