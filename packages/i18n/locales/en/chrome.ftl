@@ -204,7 +204,6 @@ matching-instructions-multiple = Drag an item onto a match, or use the control o
 matching-announce-matched = { $premise } matched to { $letter }, { $response }.
 matching-announce-unmatched = { $premise } removed from { $letter }.
 matching-announce-reset = All matches cleared.
-matching-drop-here = Drop on { $letter }, { $response }
 
 # Caption above the table a `<summaryStatistics>` renders. It used to name the
 # data column being summarized; the statistics now come from values written in

@@ -1067,7 +1067,12 @@ export const SUPPORTED_LOCALES: readonly SupportedLocaleInfo[] = [
         endonym: "Indonesia",
         label: "Indonesian (Indonesia)",
     },
-    { locale: "ig", englishName: "Igbo", endonym: "Igbo", label: "Igbo" },
+    {
+        locale: "ig",
+        englishName: "Igbo",
+        endonym: "Asụsụ Igbo",
+        label: "Igbo (Asụsụ Igbo)",
+    },
     { locale: "ilo", englishName: "Iloko", endonym: "Iloko", label: "Iloko" },
     {
         locale: "inh",
@@ -1164,8 +1169,8 @@ export const SUPPORTED_LOCALES: readonly SupportedLocaleInfo[] = [
     {
         locale: "ki",
         englishName: "Kikuyu",
-        endonym: "Gikuyu",
-        label: "Kikuyu (Gikuyu)",
+        endonym: "Gĩgĩkũyũ",
+        label: "Kikuyu (Gĩgĩkũyũ)",
     },
     {
         locale: "kjh",
@@ -1333,12 +1338,7 @@ export const SUPPORTED_LOCALES: readonly SupportedLocaleInfo[] = [
         endonym: "ligure",
         label: "Ligurian (ligure)",
     },
-    {
-        locale: "lld",
-        englishName: "Ladin",
-        endonym: "ladin",
-        label: "Ladin (ladin)",
-    },
+    { locale: "lld", englishName: "Ladin", endonym: "Ladin", label: "Ladin" },
     {
         locale: "lmo",
         englishName: "Lombard",
@@ -1831,8 +1831,8 @@ export const SUPPORTED_LOCALES: readonly SupportedLocaleInfo[] = [
     {
         locale: "sjd",
         englishName: "Kildin Sami",
-        endonym: "кӣллт са̄мь кӣлл",
-        label: "Kildin Sami (кӣллт са̄мь кӣлл)",
+        endonym: "Kildin Sami",
+        label: "Kildin Sami",
     },
     {
         locale: "sk",

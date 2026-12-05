@@ -84,7 +84,6 @@ export type MessageKey =
     | "matching-announce-matched"
     | "matching-announce-unmatched"
     | "matching-announce-reset"
-    | "matching-drop-here"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -891,7 +890,6 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-announce-matched",
     "matching-announce-unmatched",
     "matching-announce-reset",
-    "matching-drop-here",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",
