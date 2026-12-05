@@ -754,6 +754,40 @@ export async function updateSelectedIndices({
     });
 }
 
+export async function setMatch({
+    componentIdx,
+    premise,
+    response,
+    matched = true,
+    core,
+}: {
+    componentIdx: number;
+    premise: number;
+    response: number;
+    matched?: boolean;
+    core: PublicDoenetMLCore;
+}) {
+    await core.requestAction({
+        componentIdx,
+        actionName: "setMatch",
+        args: { premise, response, matched },
+    });
+}
+
+export async function clearMatches({
+    componentIdx,
+    core,
+}: {
+    componentIdx: number;
+    core: PublicDoenetMLCore;
+}) {
+    await core.requestAction({
+        componentIdx,
+        actionName: "clearMatches",
+        args: {},
+    });
+}
+
 /**
  * Move the block written `blockIndex`-th. The action knows blocks only by
  * pile slot, so this translates through the parsons' `blockOrder`, as the
