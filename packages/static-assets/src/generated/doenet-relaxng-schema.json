@@ -181119,7 +181119,7 @@
                     "name": "correctOrderIsUnique",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether `correctOrder` is the only order of the non-distractor blocks that earns credit."
+                    "description": "Whether `correctOrder` is the only order of the non-distractor blocks, each block counted as itself, that keeps every dependency. Blocks that read the same can still be swapped when it is true."
                 },
                 {
                     "name": "maxIndent",
@@ -182055,7 +182055,7 @@
                 },
                 {
                     "name": "indent",
-                    "type": "integer",
+                    "type": "number",
                     "isArray": false,
                     "description": "The indentation level this block belongs at, counting from 0 (0 when not given). Used only when the enclosing `<parsons>` has `indentation`."
                 }

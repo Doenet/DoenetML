@@ -17,8 +17,10 @@ import {
  * all-or-nothing.
  *
  * `solutionIndices` are the 1-based authored indices of the blocks the reader
- * placed in the solution area, top to bottom, and `indents` their levels by
- * authored index (a missing entry is level 0). `key` is the answer key that
+ * placed in the solution area, top to bottom, and `indents` their levels,
+ * aligned with them (a missing entry is level 0): the shape the submission
+ * record keeps, so a record is graded again as it stands. `key` is the
+ * answer key that
  * {@link buildParsonsKey} makes:
  * - `correctOrder`: the authored indices of the correct blocks, in an order
  *   that earns credit;
@@ -30,7 +32,9 @@ import {
  *   credit; otherwise, for each correct block, every block that must come
  *   somewhere before it (the closure of the `dependsOn` relation);
  * - `correctIndents`: `null` when indentation is not graded; otherwise the
- *   level of each correct block, by authored index.
+ *   level of each correct block, by authored index;
+ * - `unsolvable`: true when no arrangement can earn credit (`dependsOn`
+ *   lists that form a cycle).
  *
  * Full credit requires a way to match the placed blocks one to one with the
  * correct blocks so that each placed block reads like its match and sits at
@@ -43,20 +47,20 @@ import {
 export function calculateParsonsCredit({ solutionIndices, indents, key }) {
     const { correctOrder, textClasses, predecessors, correctIndents } = key;
     const numCorrect = correctOrder.length;
-    if (solutionIndices.length !== numCorrect) {
+    if (key.unsolvable || solutionIndices.length !== numCorrect) {
         return 0;
     }
 
     // What the reader sees of a block: what it reads and the level it sits at.
     const classOf = (ind) => textClasses?.[ind - 1] ?? ind;
-    const placedToken = (ind) =>
-        `${classOf(ind)}|${correctIndents ? (indents?.[ind] ?? 0) : 0}`;
+    const placedToken = (ind, position) =>
+        `${classOf(ind)}|${correctIndents ? (indents?.[position] ?? 0) : 0}`;
     const correctToken = (ind) =>
         `${classOf(ind)}|${correctIndents ? (correctIndents[ind] ?? 0) : 0}`;
 
     if (!predecessors) {
         return solutionIndices.every(
-            (ind, i) => placedToken(ind) === correctToken(correctOrder[i]),
+            (ind, i) => placedToken(ind, i) === correctToken(correctOrder[i]),
         )
             ? 1
             : 0;
@@ -75,7 +79,7 @@ export function calculateParsonsCredit({ solutionIndices, indents, key }) {
         }
         correctByToken.get(token).push(ind);
     }
-    const placedTokens = solutionIndices.map(placedToken);
+    const placedTokens = solutionIndices.map((ind, i) => placedToken(ind, i));
     const matched = new Set();
 
     function matchFrom(position) {
@@ -119,7 +123,8 @@ function validLevel(indent) {
  * The answer key of a `<parsons>`, for {@link calculateParsonsCredit}, from
  * its blocks (in authored order, each with the `<block>` state variables
  * `componentIdx`, `isDistractor`, `hidden`, `contentKey`, `dependsOnSpecified`,
- * `dependsOnTargets` and `indent`) and whether it grades `indentation`.
+ * `dependsOnTargets`, `shadowSourceIndices` and `indent`, plus `sourceRange`,
+ * `position` and `sourceDoc`) and whether it grades `indentation`.
  *
  * Returns the `key`, whether its `correctOrder` is the only order of the
  * correct blocks that earns credit (`correctOrderIsUnique`), and the
@@ -128,15 +133,27 @@ function validLevel(indent) {
  *
  * With no `dependsOn` on a correct block, the order the correct blocks are
  * written in is the only correct order. With one, only what `dependsOn` says
- * constrains the order. A key that is broken (a reference to anything but a
- * correct block of this `<parsons>`, or a cycle) fails strict, never loose:
- * it is graded by the order the blocks are written in.
+ * constrains the order. A key that is broken fails strict, never loose: with
+ * a reference to anything but a correct block of this `<parsons>` (or text
+ * that is not a reference), the one order accepted is the stable
+ * topological order of the references that did resolve; with a cycle, no
+ * order is accepted (`unsolvable`).
  */
 export function buildParsonsKey({ blocks, indentation }) {
     const diagnostics = [];
+    // A block is found by its own index, or, in a copy of a `<parsons>`
+    // whose `dependsOn` still names the original's blocks, by the index of a
+    // block it copies.
     const authoredIndexOf = new Map(
         blocks.map((block, ind) => [block.componentIdx, ind + 1]),
     );
+    blocks.forEach((block, ind) => {
+        for (const sourceIdx of block.shadowSourceIndices ?? []) {
+            if (!authoredIndexOf.has(sourceIdx)) {
+                authoredIndexOf.set(sourceIdx, ind + 1);
+            }
+        }
+    });
     const correct = blocks.flatMap((block, ind) =>
         block.isDistractor || block.hidden ? [] : [ind + 1],
     );
@@ -182,22 +199,20 @@ export function buildParsonsKey({ blocks, indentation }) {
         (ind) => blocks[ind - 1].dependsOnSpecified,
     );
 
-    const documentOrderKey = {
-        key: {
-            correctOrder: correct,
-            textClasses: blockClasses,
-            predecessors: null,
-            correctIndents,
-        },
-        correctOrderIsUnique: true,
-        diagnostics,
-    };
-
     if (!dependencyMode) {
-        return documentOrderKey;
+        return {
+            key: {
+                correctOrder: correct,
+                textClasses: blockClasses,
+                predecessors: null,
+                correctIndents,
+            },
+            correctOrderIsUnique: true,
+            diagnostics,
+        };
     }
 
-    let broken = false;
+    let badReference = false;
     const directPredecessors = new Map(correct.map((ind) => [ind, new Set()]));
     for (const ind of correct) {
         for (const target of blocks[ind - 1].dependsOnTargets) {
@@ -214,7 +229,7 @@ export function buildParsonsKey({ blocks, indentation }) {
                         ? "hidden"
                         : null;
             if (reason) {
-                broken = true;
+                badReference = true;
                 diagnostics.push({
                     code: "doenet-w0235",
                     args: { reason, index: ind },
@@ -249,13 +264,39 @@ export function buildParsonsKey({ blocks, indentation }) {
         correctOrder.push(ready[0]);
         placed.add(ready[0]);
     }
+
+    // A cycle: no order keeps every dependency, so none earns credit, as
+    // with a level no reader can reach.
     if (correctOrder.length < correct.length) {
-        broken = true;
         diagnostics.push({ code: "doenet-w0236" });
+        return {
+            key: {
+                correctOrder: [],
+                textClasses: blockClasses,
+                predecessors: null,
+                correctIndents,
+                unsolvable: true,
+            },
+            correctOrderIsUnique: false,
+            diagnostics,
+        };
     }
 
-    if (broken) {
-        return documentOrderKey;
+    // A bad reference fails strict, never loose: the one order accepted is
+    // the stable topological order of the dependencies that did resolve,
+    // which keeps every one of them (and is the order written when they
+    // all point back).
+    if (badReference) {
+        return {
+            key: {
+                correctOrder,
+                textClasses: blockClasses,
+                predecessors: null,
+                correctIndents,
+            },
+            correctOrderIsUnique: true,
+            diagnostics,
+        };
     }
 
     // Every block that must come before each one, in the topological order
@@ -814,7 +855,7 @@ export default class Parsons extends BlockScoredComponent {
                 {
                     variableName: "correctOrderIsUnique",
                     description:
-                        "Whether `correctOrder` is the only order of the non-distractor blocks that earns credit.",
+                        "Whether `correctOrder` is the only order of the non-distractor blocks, each block counted as itself, that keeps every dependency. Blocks that read the same can still be swapped when it is true.",
                     public: true,
                     shadowingInstructions: {
                         createComponentOfType: "boolean",
@@ -831,6 +872,7 @@ export default class Parsons extends BlockScoredComponent {
                         "contentKey",
                         "dependsOnSpecified",
                         "dependsOnTargets",
+                        "shadowSourceIndices",
                         "indent",
                     ],
                 },
@@ -989,7 +1031,11 @@ export default class Parsons extends BlockScoredComponent {
 
                 if (dependencyValues.indentation) {
                     blocks.forEach((block, ind) => {
-                        if (block.isDistractor || !block.indentSpecified) {
+                        if (
+                            block.isDistractor ||
+                            block.hidden ||
+                            !block.indentSpecified
+                        ) {
                             return;
                         }
                         const level = validLevel(block.indent);
@@ -1334,7 +1380,7 @@ export default class Parsons extends BlockScoredComponent {
                         solutionLevels: solutionIndices.map((ind) =>
                             indentation
                                 ? Math.min(
-                                      validLevel(indents[ind]) ?? 0,
+                                      validLevel(indents?.[ind]) ?? 0,
                                       maxIndent,
                                   )
                                 : 0,
@@ -1491,12 +1537,7 @@ export default class Parsons extends BlockScoredComponent {
                         ? 0
                         : calculateParsonsCredit({
                               solutionIndices,
-                              indents: Object.fromEntries(
-                                  solutionIndices.map((ind, i) => [
-                                      ind,
-                                      solutionLevels[i],
-                                  ]),
-                              ),
+                              indents: solutionLevels,
                               key: dependencyValues.gradingKey,
                           });
                 return { setValue: { creditAchievedIfSubmit } };
@@ -1620,12 +1661,24 @@ export default class Parsons extends BlockScoredComponent {
             },
         ];
 
-        // A block returned to the pile loses its level, so it is placed at
-        // level 0 again, like every block.
-        const indents = await this.stateValues.indents;
-        if (toArea === "unused" && blockIndex in indents) {
-            const nextIndents = { ...indents };
-            delete nextIndents[blockIndex];
+        // Only blocks in the new solution keep a level: a block returned to
+        // the pile, or dropped from the arrangement while hidden, is placed
+        // at level 0 again, like every block. A level is kept as shown,
+        // clamped to `maxIndent`.
+        const indents = (await this.stateValues.indents) ?? {};
+        const maxIndent = await this.stateValues.maxIndent;
+        const nextIndents = {};
+        for (const ind of nextSolutionIndices) {
+            const level = Math.min(validLevel(indents[ind]) ?? 0, maxIndent);
+            if (level > 0) {
+                nextIndents[ind] = level;
+            }
+        }
+        const indentKeys = Object.keys(indents);
+        if (
+            indentKeys.length !== Object.keys(nextIndents).length ||
+            indentKeys.some((key) => indents[key] !== nextIndents[key])
+        ) {
             updateInstructions.push({
                 updateType: "updateValue",
                 componentIdx: this.componentIdx,
@@ -1718,7 +1771,7 @@ export default class Parsons extends BlockScoredComponent {
             return;
         }
 
-        const nextIndents = { ...(await this.stateValues.indents) };
+        const nextIndents = { ...((await this.stateValues.indents) ?? {}) };
         if (level === 0) {
             delete nextIndents[blockIndex];
         } else {

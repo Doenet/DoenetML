@@ -74,8 +74,10 @@ export default class Block extends BlockComponent {
         // The level this block belongs at, when the `<parsons>` grades
         // indentation. Like `dependsOn`, part of the key and never sent to
         // the page: every block is placed at level 0.
+        // A number, not an integer, so a fractional level is reported (and
+        // matches no level a reader can set) rather than rounded.
         attributes.indent = {
-            createComponentOfType: "integer",
+            createComponentOfType: "number",
             description:
                 "The indentation level this block belongs at, counting from 0, when the enclosing `<parsons>` has `indentation`. Ignored on a distractor.",
         };
@@ -168,7 +170,7 @@ export default class Block extends BlockComponent {
                 "The indentation level this block belongs at, counting from 0 (0 when not given). Used only when the enclosing `<parsons>` has `indentation`.",
             public: true,
             shadowingInstructions: {
-                createComponentOfType: "integer",
+                createComponentOfType: "number",
             },
             additionalStateVariablesDefined: ["indentSpecified"],
             returnDependencies: () => ({
@@ -200,13 +202,24 @@ export default class Block extends BlockComponent {
                 refResolutions: {
                     dependencyType: "attributeRefResolutions",
                     attributeName: "dependsOn",
+                    includeStringChildren: true,
                 },
             }),
             definition({ dependencyValues, usedDefault }) {
-                const refResolutions = dependencyValues.refResolutions ?? [];
+                const refResolutions = (
+                    dependencyValues.refResolutions ?? []
+                ).filter(
+                    // Commas between references are separators, not text.
+                    (resolution) =>
+                        resolution.stringChild === undefined ||
+                        resolution.stringChild.replace(/[\s,]/g, "") !== "",
+                );
                 return {
                     setValue: {
                         dependsOnSpecified: !usedDefault.refResolutions,
+                        // Text that is not a reference (`ga` for `$ga`)
+                        // names nothing, so it is a target of `null`, which
+                        // the `<parsons>` reports and never drops.
                         dependsOnTargets: refResolutions.map((resolution) => ({
                             componentIdx:
                                 resolution.unresolvedPath === null &&
@@ -216,6 +229,32 @@ export default class Block extends BlockComponent {
                             position: resolution.position,
                             sourceDoc: resolution.sourceDoc,
                         })),
+                    },
+                };
+            },
+        };
+
+        // The components this block is a copy of, nearest first, so a
+        // `dependsOn` copied with its `<parsons>` (`extend`), which still
+        // names the original's blocks, finds the copy's own.
+        stateVariableDefinitions.shadowSourceIndices = {
+            returnDependencies: () => ({
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                    variableNames: ["shadowSourceIndices"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const source = dependencyValues.shadowSource;
+                if (!source) {
+                    return { setValue: { shadowSourceIndices: [] } };
+                }
+                return {
+                    setValue: {
+                        shadowSourceIndices: [
+                            source.componentIdx,
+                            ...(source.stateValues.shadowSourceIndices ?? []),
+                        ],
                     },
                 };
             },

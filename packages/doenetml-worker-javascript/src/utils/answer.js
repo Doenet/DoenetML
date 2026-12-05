@@ -1547,11 +1547,12 @@ export async function submitScoredComponentResponses({
     const responseText = currentResponses.map(describeResponse);
 
     instructions.push({
+        // first, so they can add to the record but never replace a field
+        ...extraResponseFields,
         updateType: "recordItemSubmission",
         componentNumber: await component.stateValues.inComponentNumber,
         submittedComponent: componentIdx,
         response: currentResponses,
-        ...extraResponseFields,
         responseText,
         creditAchieved,
     });
@@ -1570,8 +1571,8 @@ export async function submitScoredComponentResponses({
                 rootName: component.rootName,
             },
             result: {
-                response: currentResponses,
                 ...extraResponseFields,
+                response: currentResponses,
                 responseText,
                 componentTypes: Array(currentResponses.length).fill(
                     responseComponentType,

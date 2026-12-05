@@ -912,11 +912,10 @@ parsons-no-blocks = A `<parsons>` has no `<block>` children, so there is nothing
 
 parsons-all-distractors = Every `<block>` in the `<parsons>` is a distractor, so the only correct solution is to leave them all unused.
 
-parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution; change the distractor's content to make it a distractor.
+parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution (unless the `<parsons>` has too many identical blocks to match them); change the distractor's content to make it a distractor.
 
-# Translators: `matchPartial` and `showLineFeedback` are attribute names and
-# stay in English.
-parsons-match-partial-no-effect = `matchPartial` has no effect on a `<parsons>`: it earns full credit or none. To tell readers which blocks to check, use line feedback (`showLineFeedback`) where it is available.
+# Translators: `matchPartial` is an attribute name and stays in English.
+parsons-match-partial-no-effect = `matchPartial` has no effect on a `<parsons>`, because its grading is all-or-nothing: an arrangement earns full credit or none.
 
 # $index is the block's place among the `<block>` children, counting from 1.
 # Translators: `dependsOn` is an attribute name and stays in English.
@@ -926,17 +925,17 @@ parsons-dependency-unconstrained = Block { $index } of the `<parsons>` has no `d
 # block whose `dependsOn` is at fault. $reason is `distractor` (it names a
 # distractor), `hidden` (it names a hidden block), `onDistractor` (the
 # `dependsOn` is on a distractor) or `other` (it names something that is not
-# a block of this `<parsons>`).
+# a block of this `<parsons>`, or text that is not a reference).
 # Translators: `dependsOn` is an attribute name and stays in English.
 parsons-dependency-bad-reference = { $reason ->
-        [distractor] The `dependsOn` of block { $index } of the `<parsons>` names a distractor, which is never in the solution. The blocks are graded in the order they are written until this is fixed.
-        [hidden] The `dependsOn` of block { $index } of the `<parsons>` names a hidden block, which is never in the solution. The blocks are graded in the order they are written until this is fixed.
+        [distractor] The `dependsOn` of block { $index } of the `<parsons>` names a distractor, which is never in the solution. Until this is fixed, the only order accepted is the one the other `dependsOn` lists give, which is the order the blocks are written in where they allow it.
+        [hidden] The `dependsOn` of block { $index } of the `<parsons>` names a hidden block, which is never in the solution. Until this is fixed, the only order accepted is the one the other `dependsOn` lists give, which is the order the blocks are written in where they allow it.
         [onDistractor] Block { $index } of the `<parsons>` is a distractor, so its `dependsOn` is ignored.
-       *[other] The `dependsOn` of block { $index } of the `<parsons>` names something that is not a `<block>` of this `<parsons>`. The blocks are graded in the order they are written until this is fixed.
+       *[other] The `dependsOn` of block { $index } of the `<parsons>` names something that is not a `<block>` of this `<parsons>`, or has text that is not a reference (a reference begins with `$`). Until this is fixed, the only order accepted is the one the other `dependsOn` lists give, which is the order the blocks are written in where they allow it.
     }
 
 # Translators: `dependsOn` is an attribute name and stays in English.
-parsons-dependency-cycle = The `dependsOn` attributes of the `<parsons>` form a cycle, so no order satisfies them all. The blocks are graded in the order they are written until this is fixed.
+parsons-dependency-cycle = The `dependsOn` attributes of the `<parsons>` form a cycle, so no order satisfies them all, and no solution earns credit until this is fixed.
 
 # $max is the most ways of matching identical blocks that are tried.
 parsons-identical-lines-cap = The `<parsons>` has so many blocks that read the same that matching them would take more than { $max } tries, so each block is graded as itself: identical blocks are not interchangeable here.
