@@ -184536,8 +184536,7 @@
                 "isResponse": {
                     "optional": true,
                     "type": [
-                        "true",
-                        "false"
+                        "string"
                     ]
                 },
                 "extend": {
@@ -184550,6 +184549,32 @@
                     "optional": true,
                     "type": [
                         "string"
+                    ]
+                },
+                "rendered": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "createComponentOfType": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "numComponents": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "asList": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
                     ]
                 }
             },
@@ -184608,35 +184633,11 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "isResponse",
+                    "name": "rendered",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether this component is treated as a response for the purposes of assessment.",
+                    "description": "Whether the group's children are rendered.",
                     "fromAttribute": true
-                },
-                {
-                    "name": "hidden",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether this component is hidden from the rendered output."
-                },
-                {
-                    "name": "disabled",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether this component is disabled and cannot be interacted with."
-                },
-                {
-                    "name": "fixed",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether this component's value is fixed and cannot be modified."
-                },
-                {
-                    "name": "fixLocation",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether this component's location is fixed (preventing it from being moved while still allowing other modifications)."
                 },
                 {
                     "name": "doenetML",
