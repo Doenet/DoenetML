@@ -105,7 +105,8 @@ moved rigidly when it can be; when the writes of one drag disagree, it takes wha
 deforms, rather than staying put. An author sees it move and can decide whether that is wanted,
 and some uses want an object to deform to match its constraints. An author who wants rigidity
 writes `rigid` (on `<polyline>`, `<polygon>` and the tags built on them), and then a drag that
-can't be rigid leaves the object as it was. The fixed-part case above is unchanged.
+can't be rigid leaves the object as it was. The fixed-part case above is unchanged. **Not yet on
+main:** implemented on branch `claude/busy-ride-2fam8t-108-d5`, awaiting its own PR (#2796).
 
 The cells core generalizes this (ADR 0006).
 
