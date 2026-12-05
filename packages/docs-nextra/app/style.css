@@ -31,13 +31,25 @@ html:not(.dark) main .x\:text-primary-600 {
     color: hsl(212deg 100% 40%);
 }
 
-/* The GitHub Light Shiki theme uses #22863A (a medium green) for XML/DoenetML
- * tag-name tokens. That colour gives only 4.35–4.43:1 on Nextra's off-white
- * backgrounds (rgb(246 248 250) for code blocks, rgb(250 250 250) for the
- * page body). #1A7E32 is a slightly darker green that gives 4.84–5.15:1
- * across all relevant light-mode backgrounds. */
+/* Three GitHub Light Shiki colours that DoenetML code uses fall below 4.5:1
+ * on some light-mode backgrounds: #22863A (tag names), #D73A49 (attribute
+ * strings, from the theme's terminal red; see next.config.mjs) and #6A737D
+ * (comments). Inline code sits on a 5% black tint (`x:bg-black/[.05]`) over
+ * whatever is behind it, and inside a <Callout> that is a tinted background
+ * (blue-100 for `info`, green-100, red-100, yellow-50, purple-100): #22863A
+ * gives only 3.4:1 on an `info` callout's inline code. The replacements are
+ * GitHub's darker shades of the same hues and give at least 5.4:1, 4.9:1 and
+ * 4.7:1 on every light-mode background: white, the page body
+ * rgb(250 250 250), code blocks rgb(246 248 250) and each callout colour,
+ * with and without the inline-code tint. */
 html:not(.dark) main code span[style*="--shiki-light:#22863A" i] {
-    color: #1a7e32 !important; /* overrides `color: var(--shiki-light)` */
+    color: #116329 !important; /* overrides `color: var(--shiki-light)` */
+}
+html:not(.dark) main code span[style*="--shiki-light:#D73A49" i] {
+    color: #b31d28 !important;
+}
+html:not(.dark) main code span[style*="--shiki-light:#6A737D" i] {
+    color: #57606a !important;
 }
 
 /* Attribute and property names highlighted in blue. */

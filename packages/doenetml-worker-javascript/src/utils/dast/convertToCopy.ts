@@ -21,6 +21,8 @@ import {
 import type { DiagnosticRecord } from "@doenet/utils";
 import { codedDiagnostic } from "../diagnostics";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
+import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
+import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
 
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
@@ -109,6 +111,79 @@ export function reportAttributesTheTagDoesNotHave({
         );
         delete attributes[attrName];
     }
+}
+
+/**
+ * The checks a tag's attributes have at load, on a tag written with `copy`,
+ * `copyWithState` or `extend` (#2738 item 6): a size it can't read as
+ * written (`doenet-w0218`–`w0220`, `componentSizesAtLoad.ts`), left out so
+ * the size is that of what it is made from, and an attribute its mode
+ * doesn't read (`doenet-w0217`, `attributesIgnoredInModeAtLoad.ts`), reading
+ * the mode as the copy will have it: written on it, else written on what it
+ * is made from, when that is a tag of the same kind written in the
+ * DoenetML. `attributes` is changed in place.
+ */
+function checkAttributesOfCopyAtLoad({
+    component,
+    attributes,
+    refResolution,
+    componentInfoObjects,
+    allNodes,
+    diagnostics,
+}: {
+    component: UnflattenedComponent;
+    attributes: Record<string, UnflattenedAttribute>;
+    refResolution: UnflattenedRefResolution;
+    componentInfoObjects: ComponentInfoObjects;
+    allNodes: NormalizedNode[];
+    diagnostics: DiagnosticRecord[];
+}) {
+    const componentClass =
+        componentInfoObjects.allComponentClasses[component.componentType];
+    if (!componentClass || componentClass.acceptAnyAttribute) {
+        return;
+    }
+    const classAttributes = componentClass.createAttributesObject();
+
+    const sizesRead = readComponentSizesAtLoad({
+        unflattenedAttributes: attributes,
+        classAttributes,
+        onCopy: true,
+    });
+    diagnostics.push(...sizesRead.diagnostics);
+    for (const name of Object.keys(attributes)) {
+        if (!Object.hasOwn(sizesRead.attributes, name)) {
+            delete attributes[name];
+        }
+    }
+    Object.assign(attributes, sizesRead.attributes);
+
+    const sourceNode: any =
+        (refResolution.unresolvedPath ?? []).length === 0
+            ? allNodes[refResolution.nodeIdx]
+            : undefined;
+    const source =
+        sourceNode?.type === "element" &&
+        sourceNode.name === component.componentType
+            ? {
+                  attributes: Object.fromEntries(
+                      (sourceNode.attributes ?? []).map((attribute: any) => [
+                          attribute.name,
+                          { children: attribute.children },
+                      ]),
+                  ),
+                  madeFromAnother: Boolean(sourceNode.extending),
+              }
+            : null;
+    diagnostics.push(
+        ...attributesIgnoredInModeDiagnostics({
+            unflattenedAttributes: attributes,
+            classAttributes,
+            componentType:
+                component.authoredComponentType ?? component.componentType,
+            source,
+        }),
+    );
 }
 
 export function convertRefsToCopies({
@@ -239,6 +314,14 @@ export function convertRefsToCopies({
                 component: newComponent,
                 attributes: outerAttributes,
                 componentInfoObjects,
+                diagnostics,
+            });
+            checkAttributesOfCopyAtLoad({
+                component: newComponent,
+                attributes: outerAttributes,
+                refResolution,
+                componentInfoObjects,
+                allNodes,
                 diagnostics,
             });
             if (

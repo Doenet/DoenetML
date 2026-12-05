@@ -62,7 +62,16 @@ import { buildReaderWritableIndex } from "./utils/readerWritable";
 import { changeContext } from "./utils/decidedByDoenetML";
 
 /** A coded diagnostic `ChildMatcher` recorded for `Core` to raise later. */
-type UnmatchedChildren = { code: DiagnosticCode; args: DiagnosticArgs };
+type UnmatchedChildren = {
+    code: DiagnosticCode;
+    args: DiagnosticArgs;
+    /**
+     * Where the first child it names is written, to mark it at when the
+     * parent is the `<document>`, which is written nowhere or around
+     * everything (DIAG-4).
+     */
+    child?: { position?: any; sourceDoc?: number };
+};
 
 /**
  * Constructor arguments passed in from `CoreWorker`. The resolver callbacks
@@ -182,8 +191,10 @@ export default class Core {
      * Found from the serialized document at load, and, like
      * {@link readerWritable}, kept current as components are made after load
      * (an iteration of a repeat, whose references name its own components).
+     * A name read after an index (`$r[1].aw`) is kept as the text
+     * `"<index of r>.aw"` (`referencedAfterIndex` in `ChildMatcher.ts`).
      */
-    componentsReferencedWhole: Set<ComponentIdx> = new Set();
+    componentsReferencedWhole: Set<ComponentIdx | string> = new Set();
     nComponentsInit: number;
     cid: string | null;
     flags: Record<string, any>;
@@ -875,13 +886,20 @@ export default class Core {
                     // point) has a cause of its own, and is reported.
                     continue;
                 }
+                // at the parent, or, for the `<document>` (written nowhere,
+                // or written around everything), at the first child it
+                // names (DIAG-4)
+                const where =
+                    parent.position && parent.componentType !== "document"
+                        ? parent
+                        : (unmatched.child ?? parent);
                 this.addDiagnostic(
                     codedDiagnostic({
                         type: "warning",
                         code: unmatched.code,
                         args: unmatched.args,
-                        position: parent.position,
-                        sourceDoc: parent.sourceDoc,
+                        position: where?.position,
+                        sourceDoc: where?.sourceDoc,
                     }),
                 );
             }

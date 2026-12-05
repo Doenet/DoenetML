@@ -187,6 +187,7 @@ export async function deriveChildResultsFromDefiningChildren({
                             ),
                         ].join(", "),
                     },
+                    child: firstWritten(childGroupResults.misplacedChildren),
                 };
             } else {
                 delete core.unmatchedChildren[parent.componentIdx];
@@ -288,6 +289,10 @@ export async function deriveChildResultsFromDefiningChildren({
                             numRows: rows.length,
                         }),
                     },
+                    child: firstWritten([
+                        ...childGroupResults.unmatchedChildren,
+                        ...childGroupResults.misplacedChildren,
+                    ]),
                 };
             }
         }
@@ -566,6 +571,7 @@ function definedToBeReferenced({
 }): boolean {
     // a composite's replacements have it as `replacementOf`, not among
     // their ancestors
+    const names: string[] = [];
     for (
         let component = child;
         component;
@@ -574,8 +580,31 @@ function definedToBeReferenced({
         if (core.componentsReferencedWhole.has(component.componentIdx)) {
             return true;
         }
+        // `$r[1].aw` names, in an iteration of `r`, the tag `aw` placed by
+        // it, or a composite placing it (D79, D27)
+        if (
+            names.some((name) =>
+                core.componentsReferencedWhole.has(
+                    referencedAfterIndex(component.componentIdx, name),
+                ),
+            )
+        ) {
+            return true;
+        }
+        const name = component.attributes?.name?.primitive?.value;
+        if (typeof name === "string") {
+            names.push(name);
+        }
     }
     return false;
+}
+
+/**
+ * The key, among `componentsReferencedWhole`, of `name` read after an index
+ * into the component `componentIdx` (`$r[1].aw`).
+ */
+function referencedAfterIndex(componentIdx: number, name: string) {
+    return `${componentIdx}.${name}`;
 }
 
 /**
@@ -585,8 +614,8 @@ function definedToBeReferenced({
  * name (`$r[1]`), not with a property (`$aw.awarded`), which reads a value
  * of the component rather than using the component itself.
  */
-export function componentsReferencedWhole(root: any): Set<number> {
-    const found = new Set<number>();
+export function componentsReferencedWhole(root: any): Set<number | string> {
+    const found = new Set<number | string>();
     noteReferencedWholeWithin(root, found);
     return found;
 }
@@ -598,7 +627,10 @@ export function componentsReferencedWhole(root: any): Set<number> {
  * an iteration of a `<repeat>`), whose references name that
  * iteration's components, so a case not shown counts there too.
  */
-export function noteReferencedWholeWithin(root: any, found: Set<number>) {
+export function noteReferencedWholeWithin(
+    root: any,
+    found: Set<number | string>,
+) {
     const walk = (value: any) => {
         if (Array.isArray(value)) {
             for (const item of value) {
@@ -624,16 +656,33 @@ export function noteReferencedWholeWithin(root: any, found: Set<number>) {
  * after load counts: one in an iteration of a `<repeat>`, which is resolved
  * to that iteration's components, not to the template's.
  */
-export function noteReferencedWhole(component: any, found: Set<number>) {
+export function noteReferencedWhole(
+    component: any,
+    found: Set<number | string>,
+) {
     if (component.extending && typeof component.extending === "object") {
         const reference: any = Object.values(component.extending)[0];
-        if (
-            typeof reference?.nodeIdx === "number" &&
-            (reference.unresolvedPath ?? []).every(
-                (part: any) => part.name === "",
-            )
-        ) {
+        if (typeof reference?.nodeIdx !== "number") {
+            return;
+        }
+        const path: any[] = reference.unresolvedPath ?? [];
+        if (path.every((part: any) => part.name === "")) {
             found.add(reference.nodeIdx);
+            return;
+        }
+        // A name after an index (`$r[1].aw`, or `$r[1].q[2].aw` through a
+        // repeat `q` in it) can name a tag in the item the index names, or a
+        // property of it, which is known only as the document runs (D27);
+        // read as a name, it uses the tag it names there, if one has it
+        // (D79's reading of a name after an index).
+        const last = path[path.length - 1];
+        if (
+            path.length >= 2 &&
+            path.slice(0, -1).every((part: any) => part.index?.length > 0) &&
+            last.name !== "" &&
+            (last.index ?? []).length === 0
+        ) {
+            found.add(referencedAfterIndex(reference.nodeIdx, last.name));
         }
     }
 }
@@ -1374,4 +1423,19 @@ export function unexpandedReferenceWouldFit({
         childType: targetType,
         parentClass: parent.constructor,
     }).success;
+}
+
+/**
+ * Where the first of `children` that is written somewhere is, for a
+ * `doenet-w0107` on the `<document>`, written nowhere or around everything.
+ */
+function firstWritten(
+    children: any[],
+): { position?: any; sourceDoc?: number } | undefined {
+    const child = children.find(
+        (child) => typeof child === "object" && child?.position,
+    );
+    return child
+        ? { position: child.position, sourceDoc: child.sourceDoc }
+        : undefined;
 }
