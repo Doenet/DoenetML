@@ -2,6 +2,11 @@ import BlockComponent from "./abstract/BlockComponent";
 import { returnPassThroughListItemChildStateVariableDefinitions } from "../utils/listItemChild";
 import { textFromChildren } from "../utils/text";
 
+/** Collapse every run of whitespace to one space and trim the ends. */
+function normalizeWhitespace(s) {
+    return s.replace(/\s+/g, " ").trim();
+}
+
 /**
  * One candidate step of a `<parsons>` problem.
  *
@@ -28,6 +33,11 @@ export default class Block extends BlockComponent {
         docsSlug: "parsons",
     };
     static rendererType = "containerBlock";
+
+    // The order blocks were written in is the answer, so an unnamed block
+    // (and anything unnamed inside it) is not given an id that counts up in
+    // that order (`RendererInstructionBuilder.getRendererId`).
+    static hidesAuthoredOrder = true;
     static renderChildren = true;
 
     // A block is meaningful only inside a `<parsons>`, which lists it as a
@@ -90,6 +100,43 @@ export default class Block extends BlockComponent {
                 return {
                     setValue: {
                         text: textFromChildren(dependencyValues.children),
+                    },
+                };
+            },
+        };
+
+        // What decides whether two blocks are the same line to the reader, so
+        // the `<parsons>` grades them as interchangeable (two `}` blocks
+        // swapped are still the right program). Two blocks share a key only
+        // when both their text and the DoenetML their content was written
+        // with agree, each with runs of whitespace collapsed and the ends
+        // trimmed. The text alone is not enough: a graph or an image has no
+        // text, so two different pictures would agree. The DoenetML alone is
+        // not enough either: blocks made by one `<repeat>` template share it
+        // and differ only in value. A block whose DoenetML cannot be read
+        // (no source position) has no key and so matches no other block.
+        stateVariableDefinitions.contentKey = {
+            returnDependencies: () => ({
+                text: {
+                    dependencyType: "stateVariable",
+                    variableName: "text",
+                },
+                doenetML: {
+                    dependencyType: "doenetML",
+                    displayOnlyChildren: true,
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { text, doenetML } = dependencyValues;
+                if (typeof text !== "string" || typeof doenetML !== "string") {
+                    return { setValue: { contentKey: null } };
+                }
+                return {
+                    setValue: {
+                        contentKey:
+                            normalizeWhitespace(text) +
+                            "\u0000" +
+                            normalizeWhitespace(doenetML),
                     },
                 };
             },

@@ -463,6 +463,7 @@ export type MessageKey =
     | "pretzel-circuit-first-problem-distractor"
     | "parsons-no-blocks"
     | "parsons-all-distractors"
+    | "parsons-distractor-reads-like-correct-block"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -1238,6 +1239,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "pretzel-circuit-first-problem-distractor",
     "parsons-no-blocks",
     "parsons-all-distractors",
+    "parsons-distractor-reads-like-correct-block",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",

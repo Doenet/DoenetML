@@ -58,36 +58,72 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
     }
 
     /**
-     * Wait until the parsons component exists and state variables are available.
+     * The variant's pile order (`blockOrder`): the page knows blocks only by
+     * pile slot, so the tests translate the authored indices they speak in.
+     */
+    let blockOrder = null;
+
+    /** The pile slot of the block written `blockIndex`-th. */
+    function slotOf(blockIndex) {
+        return blockOrder.indexOf(blockIndex) + 1;
+    }
+
+    /** The authored index of the block an element shows. */
+    function authoredIndexOf(li) {
+        return blockOrder[Number(li.dataset.slot) - 1];
+    }
+
+    /**
+     * Wait until the parsons component exists and state variables are
+     * available, and note the variant's pile order.
      */
     function waitForParsonsLoaded() {
         cy.get(parsonsSelector).should("exist");
         cy.waitUntil(() => getParsonsState());
+        getParsonsState().then((parsons) => {
+            blockOrder = parsons.stateValues.blockOrder;
+        });
     }
 
     /**
-     * The block indices shown in an area, top to bottom.
+     * The authored indices of the blocks shown in an area, top to bottom.
      */
     function blockOrderIn(areaSelector) {
         return cy
             .get(areaSelector)
             .then(($area) =>
-                [...$area[0].querySelectorAll("li[data-block-index]")].map(
-                    (li) => Number(li.dataset.blockIndex),
+                [...$area[0].querySelectorAll("li[data-slot]")].map(
+                    authoredIndexOf,
                 ),
             );
     }
 
     /**
-     * Assert the block order in an area, retrying until the worker's reply
-     * has rendered (a reorder changes no length, only the order).
+     * Assert the block order in an area, by authored index, retrying until
+     * the worker's reply has rendered (a reorder changes no length, only the
+     * order).
      */
     function assertAreaOrder(areaSelector, expected) {
         cy.get(areaSelector).should(($area) => {
-            const order = [
-                ...$area[0].querySelectorAll("li[data-block-index]"),
-            ].map((li) => Number(li.dataset.blockIndex));
+            const order = [...$area[0].querySelectorAll("li[data-slot]")].map(
+                authoredIndexOf,
+            );
             expect(order).eqls(expected);
+        });
+    }
+
+    /** The list item of the block written `blockIndex`-th, within `scope`. */
+    function blockItem(scope, blockIndex) {
+        return cy.then(() =>
+            cy.get(`${scope} li[data-slot="${slotOf(blockIndex)}"]`),
+        );
+    }
+
+    /** Assert that focus is on the block written `blockIndex`-th. */
+    function assertFocusedBlock(blockIndex) {
+        cy.focused().should(($el) => {
+            expect($el[0].dataset.slot).to.exist;
+            expect(authoredIndexOf($el[0])).eq(blockIndex);
         });
     }
 
@@ -100,8 +136,10 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
     }
 
     function blockButton(areaSelector, blockIndex, testId) {
-        return cy.get(
-            `${areaSelector} [data-block-index="${blockIndex}"] [data-test="${testId}"]`,
+        return cy.then(() =>
+            cy.get(
+                `${areaSelector} [data-slot="${slotOf(blockIndex)}"] [data-test="${testId}"]`,
+            ),
         );
     }
 
@@ -116,45 +154,43 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
      * area, near its bottom so it lands last.
      */
     function dragBlockToArea(blockIndex, targetSelector) {
-        cy.get(`${parsonsSelector} [data-block-index="${blockIndex}"]`).then(
-            ($li) => {
-                const from = $li[0].getBoundingClientRect();
-                cy.get(targetSelector).then(($area) => {
-                    const to = $area[0].getBoundingClientRect();
-                    const startX = from.left + from.width / 2;
-                    const startY = from.top + from.height / 2;
-                    const endX = to.left + to.width / 2;
-                    const endY = to.bottom - 8;
-                    const pointer = {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        isPrimary: true,
-                        button: 0,
-                    };
-                    cy.wrap($li)
-                        .trigger("pointerdown", {
-                            ...pointer,
-                            clientX: startX,
-                            clientY: startY,
-                        })
-                        .trigger("pointermove", {
-                            ...pointer,
-                            clientX: startX + 6,
-                            clientY: startY + 6,
-                        })
-                        .trigger("pointermove", {
-                            ...pointer,
-                            clientX: endX,
-                            clientY: endY,
-                        })
-                        .trigger("pointerup", {
-                            ...pointer,
-                            clientX: endX,
-                            clientY: endY,
-                        });
-                });
-            },
-        );
+        blockItem(parsonsSelector, blockIndex).then(($li) => {
+            const from = $li[0].getBoundingClientRect();
+            cy.get(targetSelector).then(($area) => {
+                const to = $area[0].getBoundingClientRect();
+                const startX = from.left + from.width / 2;
+                const startY = from.top + from.height / 2;
+                const endX = to.left + to.width / 2;
+                const endY = to.bottom - 8;
+                const pointer = {
+                    pointerId: 1,
+                    pointerType: "mouse",
+                    isPrimary: true,
+                    button: 0,
+                };
+                cy.wrap($li)
+                    .trigger("pointerdown", {
+                        ...pointer,
+                        clientX: startX,
+                        clientY: startY,
+                    })
+                    .trigger("pointermove", {
+                        ...pointer,
+                        clientX: startX + 6,
+                        clientY: startY + 6,
+                    })
+                    .trigger("pointermove", {
+                        ...pointer,
+                        clientX: endX,
+                        clientY: endY,
+                    })
+                    .trigger("pointerup", {
+                        ...pointer,
+                        clientX: endX,
+                        clientY: endY,
+                    });
+            });
+        });
     }
 
     beforeEach(() => {
@@ -170,14 +206,8 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
             "contain.text",
             "Start here",
         );
-        cy.get(`${solutionSelector} li[data-block-index]`).should(
-            "have.length",
-            0,
-        );
-        cy.get(`${unusedSelector} li[data-block-index]`).should(
-            "have.length",
-            4,
-        );
+        cy.get(`${solutionSelector} li[data-slot]`).should("have.length", 0);
+        cy.get(`${unusedSelector} li[data-slot]`).should("have.length", 4);
 
         getParsonsState().then((parsons) => {
             const blockOrder = parsons.stateValues.blockOrder;
@@ -205,9 +235,7 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
                 blockIndex,
                 "parsons-move-to-solution",
             ).click();
-            cy.get(
-                `${solutionSelector} [data-block-index="${blockIndex}"]`,
-            ).should("exist");
+            blockItem(solutionSelector, blockIndex).should("exist");
         }
         assertSolutionOrder([2, 1, 3]);
         cy.get(liveSelector).should(
@@ -216,7 +244,7 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         );
 
         // focus lands on the block just moved
-        cy.focused().should("have.attr", "data-block-index", "3");
+        assertFocusedBlock(3);
 
         // out of order earns nothing
         submitAndAssert({ credit: 0, buttonText: "Incorrect" });
@@ -259,27 +287,19 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         waitForParsonsLoaded();
 
         // Space and Enter move a block between the areas
-        cy.get(`${unusedSelector} [data-block-index="3"]`).focus().type(" ");
+        blockItem(unusedSelector, 3).focus().type(" ");
         assertSolutionOrder([3]);
-        cy.get(`${unusedSelector} [data-block-index="1"]`)
-            .focus()
-            .type("{enter}");
+        blockItem(unusedSelector, 1).focus().type("{enter}");
         assertSolutionOrder([3, 1]);
 
         // Alt with an arrow reorders within the solution
-        cy.get(`${solutionSelector} [data-block-index="1"]`)
-            .focus()
-            .type("{alt}{upArrow}");
+        blockItem(solutionSelector, 1).focus().type("{alt}{upArrow}");
         assertSolutionOrder([1, 3]);
-        cy.get(`${solutionSelector} [data-block-index="1"]`)
-            .focus()
-            .type("{alt}{downArrow}");
+        blockItem(solutionSelector, 1).focus().type("{alt}{downArrow}");
         assertSolutionOrder([3, 1]);
 
         // Enter on a solution block sends it back
-        cy.get(`${solutionSelector} [data-block-index="3"]`)
-            .focus()
-            .type("{enter}");
+        blockItem(solutionSelector, 3).focus().type("{enter}");
         assertSolutionOrder([1]);
         assertUnusedOrder([2, 3, 4]);
     });
@@ -289,17 +309,15 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         waitForParsonsLoaded();
 
         // the arrows alone walk the list and stop at its ends
-        cy.get(`${unusedSelector} [data-block-index="2"]`)
-            .focus()
-            .type("{downArrow}");
-        cy.focused().should("have.attr", "data-block-index", "3");
+        blockItem(unusedSelector, 2).focus().type("{downArrow}");
+        assertFocusedBlock(3);
         cy.focused().type("{upArrow}{upArrow}");
-        cy.focused().should("have.attr", "data-block-index", "1");
+        assertFocusedBlock(1);
         cy.focused().type("{upArrow}");
-        cy.focused().should("have.attr", "data-block-index", "1");
+        assertFocusedBlock(1);
 
         // a drag in progress shows the drop indicator; Escape abandons it
-        cy.get(`${unusedSelector} [data-block-index="1"]`).then(($li) => {
+        blockItem(unusedSelector, 1).then(($li) => {
             const from = $li[0].getBoundingClientRect();
             cy.get(solutionSelector).then(($area) => {
                 const to = $area[0].getBoundingClientRect();
@@ -329,15 +347,12 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(
             `${parsonsSelector} [data-test="parsons-drop-indicator"]`,
         ).should("not.exist");
-        cy.get(`${unusedSelector} [data-block-index="1"]`).trigger(
-            "pointerup",
-            {
-                pointerId: 1,
-                pointerType: "mouse",
-                isPrimary: true,
-                button: 0,
-            },
-        );
+        blockItem(unusedSelector, 1).trigger("pointerup", {
+            pointerId: 1,
+            pointerType: "mouse",
+            isPrimary: true,
+            button: 0,
+        });
         assertSolutionOrder([]);
         assertUnusedOrder([1, 2, 3, 4]);
     });
@@ -356,43 +371,41 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         });
 
         // reorder within the solution: drag the bottom block above the top one
-        cy.get(`${solutionSelector} [data-block-index="1"]`).then(($li) => {
+        blockItem(solutionSelector, 1).then(($li) => {
             const from = $li[0].getBoundingClientRect();
-            cy.get(`${solutionSelector} [data-block-index="2"]`).then(
-                ($top) => {
-                    const to = $top[0].getBoundingClientRect();
-                    const pointer = {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        isPrimary: true,
-                        button: 0,
-                    };
-                    cy.wrap($li)
-                        .trigger("pointerdown", {
-                            ...pointer,
-                            clientX: from.left + from.width / 2,
-                            clientY: from.top + from.height / 2,
-                        })
-                        .trigger("pointermove", {
-                            ...pointer,
-                            clientX: from.left + from.width / 2,
-                            clientY: from.top + from.height / 2 - 6,
-                        })
-                        .trigger("pointermove", {
-                            ...pointer,
-                            clientX: to.left + to.width / 2,
-                            clientY: to.top + 2,
-                        });
-                    cy.get(
-                        `${parsonsSelector} [data-test="parsons-drop-indicator"]`,
-                    ).should("exist");
-                    cy.wrap($li).trigger("pointerup", {
+            blockItem(solutionSelector, 2).then(($top) => {
+                const to = $top[0].getBoundingClientRect();
+                const pointer = {
+                    pointerId: 1,
+                    pointerType: "mouse",
+                    isPrimary: true,
+                    button: 0,
+                };
+                cy.wrap($li)
+                    .trigger("pointerdown", {
+                        ...pointer,
+                        clientX: from.left + from.width / 2,
+                        clientY: from.top + from.height / 2,
+                    })
+                    .trigger("pointermove", {
+                        ...pointer,
+                        clientX: from.left + from.width / 2,
+                        clientY: from.top + from.height / 2 - 6,
+                    })
+                    .trigger("pointermove", {
                         ...pointer,
                         clientX: to.left + to.width / 2,
                         clientY: to.top + 2,
                     });
-                },
-            );
+                cy.get(
+                    `${parsonsSelector} [data-test="parsons-drop-indicator"]`,
+                ).should("exist");
+                cy.wrap($li).trigger("pointerup", {
+                    ...pointer,
+                    clientX: to.left + to.width / 2,
+                    clientY: to.top + 2,
+                });
+            });
         });
         assertSolutionOrder([1, 2]);
 
@@ -417,6 +430,63 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         cy.then(() => {
             expect(new Set(ordersSeen).size).to.be.greaterThan(1);
         });
+    });
+
+    it("the page does not give away the order the blocks were written in", () => {
+        // Unnamed blocks with markup inside, so every element has an id.
+        const doenetML = `
+<parsons name="p">
+    <label>Order the steps</label>
+    <block><p>first</p></block>
+    <block><p>second <m>x</m></p></block>
+    <block>third</block>
+    <block isDistractor><p>wrong</p></block>
+</parsons>
+`;
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            postDoenetML(doenetML, requestedVariantIndex);
+            waitForParsonsLoaded();
+
+            cy.get(unusedSelector).should(($area) => {
+                const items = [...$area[0].querySelectorAll("li")];
+                expect(items.length).eq(4);
+                // the pile is numbered in the order it is shown
+                expect(items.map((li) => li.dataset.slot)).eqls([
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                ]);
+            });
+            cy.get(parsonsSelector).should(($p) => {
+                const root = $p[0];
+                expect(root.querySelectorAll("[data-block-index]").length).eq(
+                    0,
+                );
+                // ids inside the blocks are random, not counting up in
+                // document order
+                const ids = [
+                    ...root.querySelectorAll(".parsons-block-content [id]"),
+                ].map((el) => el.id);
+                expect(ids.length).to.be.greaterThan(4);
+                for (const id of ids) {
+                    expect(id).not.to.match(/_id_\d+$/);
+                    expect(id).to.match(/_oid_[0-9a-f]{12}$/);
+                }
+            });
+
+            // moving the first block shown puts that block in the solution
+            cy.get(
+                `${unusedSelector} li[data-slot="1"] [data-test="parsons-move-to-solution"]`,
+            ).click();
+            cy.get(`${solutionSelector} li[data-slot="1"]`).should("exist");
+            getParsonsState().then((parsons) => {
+                expect(parsons.stateValues.solutionIndices).eqls([
+                    parsons.stateValues.blockOrder[0],
+                ]);
+            });
+            cy.reload();
+        }
     });
 
     it("maintains the arrangement while reloading with local state", () => {

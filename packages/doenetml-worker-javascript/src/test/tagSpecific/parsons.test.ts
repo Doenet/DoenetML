@@ -648,4 +648,304 @@ describe("Parsons tag tests @group1", async () => {
         }
         expect(orders.size).eq(6);
     });
+
+    /**
+     * Two loops, each closed by an identical `}` block.
+     */
+    const twoLoops = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Two loops</label>
+        <block>for a {</block>
+        <block>  x</block>
+        <block>}</block>
+        <block>for b {</block>
+        <block>y</block>
+        <block>  }  </block>
+    </parsons>
+    `;
+
+    it("identical blocks are interchangeable; all-or-nothing on what they read", async () => {
+        const cases: { solution: number[]; credit: number }[] = [
+            { solution: [1, 2, 3, 4, 5, 6], credit: 1 },
+            // the two closing braces swapped: the program reads the same
+            { solution: [1, 2, 6, 4, 5, 3], credit: 1 },
+            // a brace moved somewhere a different line belongs
+            { solution: [1, 2, 3, 6, 5, 4], credit: 0 },
+            { solution: [1, 3, 2, 4, 5, 6], credit: 0 },
+            { solution: [4, 5, 6, 1, 2, 3], credit: 0 },
+            // one brace missing, or one too many
+            { solution: [1, 2, 4, 5, 6], credit: 0 },
+            { solution: [1, 2, 3, 4, 5], credit: 0 },
+        ];
+
+        for (const { solution, credit } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: twoLoops,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            await arrange({ core, parsonsIdx, solution });
+
+            let sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, solution.join(",")).eq(credit);
+
+            await submitAnswer({ componentIdx: parsonsIdx, core });
+            sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchieved).eq(credit);
+            // the record is still the authored indices placed, as before
+            expect(sv.submittedResponses).eqls(solution);
+            expect(sv.currentResponses).eqls(solution);
+
+            // identical correct blocks are not an authoring error
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        }
+    });
+
+    it("identical blocks: what counts as reading the same", async () => {
+        // Same text and same DoenetML, up to whitespace: interchangeable.
+        // Same text from different DoenetML (`<m>` and `<math>`), or the same
+        // empty text from different graphs: not interchangeable.
+        const doenetML = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Rich blocks</label>
+        <block><p>a <m>x^2</m></p></block>
+        <block><p>a   <m>x^2</m></p></block>
+        <block><m>y</m></block>
+        <block><math>y</math></block>
+        <block><graph><point>(1,2)</point></graph></block>
+        <block><graph><point>(3,4)</point></graph></block>
+    </parsons>
+    `;
+        const cases: { solution: number[]; credit: number }[] = [
+            { solution: [1, 2, 3, 4, 5, 6], credit: 1 },
+            { solution: [2, 1, 3, 4, 5, 6], credit: 1 },
+            { solution: [1, 2, 4, 3, 5, 6], credit: 0 },
+            { solution: [1, 2, 3, 4, 6, 5], credit: 0 },
+        ];
+        for (const { solution, credit } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            await arrange({ core, parsonsIdx, solution });
+            const sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, solution.join(",")).eq(credit);
+        }
+    });
+
+    it("a distractor that reads like a correct block warns, and either one is accepted", async () => {
+        const doenetML = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Order the steps</label>
+        <block>start</block>
+        <block>}</block>
+        <block isDistractor>}</block>
+        <block isDistractor>wrong</block>
+    </parsons>
+    `;
+        const cases: { solution: number[]; credit: number }[] = [
+            { solution: [1, 2], credit: 1 },
+            { solution: [1, 3], credit: 1 },
+            { solution: [1, 2, 3], credit: 0 },
+            { solution: [1, 4], credit: 0 },
+        ];
+        for (const { solution, credit } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const warnings = getDiagnosticsByType(core).warnings;
+            expect(warnings.length).eq(1);
+            expect(warnings[0].code).eq("doenet-w0232");
+            expect(warnings[0].message).toContain("same content");
+
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            await arrange({ core, parsonsIdx, solution });
+            const sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, solution.join(",")).eq(credit);
+            expect(sv.correctOrder).eqls([1, 2]);
+        }
+    });
+
+    /**
+     * Five unnamed blocks, so nothing the author named can be read off.
+     */
+    const unnamedBlocks = `
+    <parsons name="p">
+        <label>Order the steps</label>
+        <block><p>one</p></block>
+        <block><p>two</p></block>
+        <block><p>three <m>x</m></p></block>
+        <block>four</block>
+        <block isDistractor><p>five</p></block>
+    </parsons>
+    `;
+
+    it("the renderer is told blocks by pile slot, never by authored index", async () => {
+        const allowedRendererVariables = new Set([
+            "hidden",
+            "disabled",
+            "fixed",
+            "label",
+            "labelHasLatex",
+            "shortDescription",
+            "statementChildInd",
+            "descriptionChildInd",
+            "solutionLabel",
+            "unusedLabel",
+            "solutionSlots",
+            "unusedSlots",
+            "slotChildIndices",
+            "answerKeyChecked",
+            "showCheckWork",
+            "justSubmitted",
+            "creditAchieved",
+            "showCorrectness",
+            "colorCorrectness",
+            "numIncorrectSubmissions",
+            "numAttemptsLeft",
+        ]);
+
+        let sawNonIdentityOrder = false;
+        for (const requestedVariantIndex of [1, 2, 3, 4, 5, 6]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: unnamedBlocks,
+                requestedVariantIndex,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const { stateValues, childrenInstructions } =
+                rendererState[parsonsIdx];
+
+            // Only presentation and slots reach the renderer: no block order,
+            // correct order, distractor count or content classes.
+            for (const name of Object.keys(stateValues)) {
+                expect(
+                    allowedRendererVariables.has(name) ||
+                        !/(order|indices|distractor|class|correct(?!ness))/i.test(
+                            name,
+                        ),
+                    name,
+                ).eq(true);
+            }
+            for (const leaky of [
+                "blockOrder",
+                "correctOrder",
+                "solutionIndices",
+                "unusedIndices",
+                "blockChildIndices",
+                "numDistractors",
+                "blockClasses",
+                "currentResponses",
+            ]) {
+                expect(stateValues[leaky], leaky).eq(undefined);
+            }
+
+            // The pile is slots 1..n in display order, whatever the shuffle,
+            // so reading it tells nothing more than looking at it.
+            expect(stateValues.unusedSlots).eqls([1, 2, 3, 4, 5]);
+            expect(stateValues.solutionSlots).eqls([]);
+
+            const sv = await stateValuesOf(core, parsonsIdx);
+            if (sv.blockOrder.join(",") !== "1,2,3,4,5") {
+                sawNonIdentityOrder = true;
+            }
+
+            // Slot s shows the block at blockOrder[s - 1].
+            const blockChildren = (
+                await core.returnAllStateVariables(false, true)
+            )[parsonsIdx].activeChildren;
+            for (let slot = 1; slot <= 5; slot++) {
+                const child =
+                    blockChildren[stateValues.slotChildIndices[slot - 1]];
+                const authored = sv.blockChildIndices.indexOf(
+                    stateValues.slotChildIndices[slot - 1],
+                );
+                expect(authored + 1).eq(sv.blockOrder[slot - 1]);
+                expect(child.componentType).eq("block");
+            }
+
+            // No DOM id of a block, or of anything in one, counts up in the
+            // order the blocks were written: unnamed ones are random.
+            const idsInBlocks: string[] = [];
+            function collectIds(instructions: any) {
+                for (const child of instructions ?? []) {
+                    if (child && typeof child === "object") {
+                        idsInBlocks.push(child.id);
+                        collectIds(
+                            rendererState[child.componentIdx]
+                                ?.childrenInstructions,
+                        );
+                    }
+                }
+            }
+            const blockInstructions = childrenInstructions.filter(
+                (child: any) => child?.componentType === "block",
+            );
+            expect(blockInstructions.length).eq(5);
+            collectIds(blockInstructions);
+            expect(idsInBlocks.length).toBeGreaterThan(5);
+            for (const id of idsInBlocks) {
+                expect(id).toMatch(/^_oid_[0-9a-f]{12}$/);
+            }
+            expect(new Set(idsInBlocks).size).eq(idsInBlocks.length);
+
+            // Moving by slot moves the block shown in that slot.
+            await core.requestAction({
+                componentIdx: parsonsIdx,
+                actionName: "moveBlock",
+                args: { slot: 2, toArea: "solution" },
+            });
+            const after = await stateValuesOf(core, parsonsIdx);
+            expect(after.solutionIndices).eqls([sv.blockOrder[1]]);
+            expect(rendererState[parsonsIdx].stateValues.solutionSlots).eqls([
+                2,
+            ]);
+            expect(rendererState[parsonsIdx].stateValues.unusedSlots).eqls([
+                1, 3, 4, 5,
+            ]);
+
+            // A slot out of range, or not an integer, is ignored.
+            for (const slot of [0, 6, 1.5, "1"]) {
+                await core.requestAction({
+                    componentIdx: parsonsIdx,
+                    actionName: "moveBlock",
+                    args: { slot, toArea: "solution" },
+                });
+            }
+            expect(
+                (await stateValuesOf(core, parsonsIdx)).solutionIndices,
+            ).eqls([sv.blockOrder[1]]);
+        }
+        expect(sawNonIdentityOrder).eq(true);
+    });
+
+    it("a named block keeps its name as its id; components elsewhere keep _id_", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <p name="outside">before <m>z</m></p>
+    <parsons name="p">
+        <label>Order the steps</label>
+        <block name="b1">one</block>
+        <block>two</block>
+    </parsons>
+    `,
+        });
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        const blockIds = rendererState[
+            await resolvePathToNodeIdx("p")
+        ].childrenInstructions
+            .filter((child: any) => child?.componentType === "block")
+            .map((child: any) => child.id);
+        expect(blockIds[0]).eq("b1");
+        expect(blockIds[1]).toMatch(/^_oid_/);
+
+        const outsideChildIds = rendererState[
+            await resolvePathToNodeIdx("outside")
+        ].childrenInstructions
+            .filter((child: any) => child && typeof child === "object")
+            .map((child: any) => child.id);
+        expect(outsideChildIds.length).eq(1);
+        expect(outsideChildIds[0]).toMatch(/^_id_\d+$/);
+    });
 });

@@ -17,15 +17,68 @@ import {
  *
  * `solutionIndices` are the 1-based authored indices of the blocks the reader
  * placed in the solution area, top to bottom; `correctOrder` are the authored
- * indices of the non-distractor blocks in document order. Full credit requires
- * the two to agree exactly, which also means every distractor was left
- * unused. Anything else earns no credit: grading is all-or-nothing.
+ * indices of the non-distractor blocks in document order. `blockClasses`, when
+ * given, maps each authored index (at `index - 1`) to its content class: blocks
+ * that read the same (`<block>`'s `contentKey`) share a class and are
+ * interchangeable, so two `}` blocks swapped still make the right program.
+ * Without it every block is its own class.
+ *
+ * Full credit requires the classes of the two sequences to agree position by
+ * position, which also means every distractor was left unused (a distractor
+ * is in a class of its own unless it reads exactly like a correct block).
+ * Anything else earns no credit: grading is all-or-nothing.
  */
-export function calculateParsonsCredit({ solutionIndices, correctOrder }) {
+export function calculateParsonsCredit({
+    solutionIndices,
+    correctOrder,
+    blockClasses,
+}) {
     if (solutionIndices.length !== correctOrder.length) {
         return 0;
     }
-    return solutionIndices.every((v, i) => v === correctOrder[i]) ? 1 : 0;
+    const classOf = (ind) => blockClasses?.[ind - 1] ?? ind;
+    return solutionIndices.every(
+        (v, i) => classOf(v) === classOf(correctOrder[i]),
+    )
+        ? 1
+        : 0;
+}
+
+/**
+ * The content class of every block, by authored index (at `index - 1`), from
+ * the blocks' `isDistractor`, `hidden` and `contentKey`. A correct block's
+ * class is the smallest authored index among the correct blocks with the same
+ * key. A distractor with the same key as a correct block joins that block's
+ * class: the reader cannot tell the two apart, so either may be used (and the
+ * author is warned, `distractorsLikeCorrect`). Every other block, including a
+ * block with no key, is a class of its own.
+ */
+export function computeBlockClasses(blocks) {
+    const blockClasses = blocks.map((_, ind) => ind + 1);
+    const classByKey = new Map();
+    blocks.forEach((block, ind) => {
+        const { isDistractor, hidden, contentKey } = block;
+        if (isDistractor || hidden || contentKey == null) {
+            return;
+        }
+        if (classByKey.has(contentKey)) {
+            blockClasses[ind] = classByKey.get(contentKey);
+        } else {
+            classByKey.set(contentKey, ind + 1);
+        }
+    });
+    const distractorsLikeCorrect = [];
+    blocks.forEach((block, ind) => {
+        const { isDistractor, hidden, contentKey } = block;
+        if (!isDistractor || hidden || contentKey == null) {
+            return;
+        }
+        if (classByKey.has(contentKey)) {
+            blockClasses[ind] = classByKey.get(contentKey);
+            distractorsLikeCorrect.push(ind + 1);
+        }
+    });
+    return { blockClasses, distractorsLikeCorrect };
 }
 
 /**
@@ -244,7 +297,7 @@ export default class Parsons extends BlockScoredComponent {
         stateVariableDefinitions.childIndicesToRender = {
             additionalStateVariablesDefined: [
                 { variableName: "statementChildInd", forRenderer: true },
-                { variableName: "blockChildIndices", forRenderer: true },
+                { variableName: "blockChildIndices" },
                 { variableName: "descriptionChildInd", forRenderer: true },
             ],
             returnDependencies: () => ({
@@ -283,14 +336,9 @@ export default class Parsons extends BlockScoredComponent {
             markStale: () => ({ updateRenderedChildren: true }),
         };
 
-        // `numBlocks` and `numDistractors` are `forRenderer` although the
-        // renderer never reads them: a renderer-facing variable is evaluated
-        // as soon as the document loads, which is what makes their warnings
-        // reach the author at once rather than on the first submission.
         stateVariableDefinitions.numBlocks = {
             description: "The number of `<block>` children.",
             public: true,
-            forRenderer: true,
             shadowingInstructions: {
                 createComponentOfType: "integer",
             },
@@ -324,7 +372,6 @@ export default class Parsons extends BlockScoredComponent {
             description:
                 "The number of `<block>` children marked as distractors.",
             public: true,
-            forRenderer: true,
             shadowingInstructions: {
                 createComponentOfType: "integer",
             },
@@ -356,6 +403,66 @@ export default class Parsons extends BlockScoredComponent {
                     sendDiagnostics: diagnostics,
                 };
             },
+        };
+
+        stateVariableDefinitions.blockClasses = {
+            returnDependencies: () => ({
+                blockChildren: {
+                    dependencyType: "child",
+                    childGroups: ["blocks"],
+                    variableNames: ["isDistractor", "hidden", "contentKey"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { blockClasses, distractorsLikeCorrect } =
+                    computeBlockClasses(
+                        dependencyValues.blockChildren.map(
+                            (block) => block.stateValues,
+                        ),
+                    );
+
+                const diagnostics = [];
+                if (distractorsLikeCorrect.length > 0) {
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0232",
+                        }),
+                    );
+                }
+
+                return {
+                    setValue: { blockClasses },
+                    sendDiagnostics: diagnostics,
+                };
+            },
+        };
+
+        // The answer-key warnings (no blocks, all distractors, a distractor
+        // that reads like a correct block) come from variables the renderer
+        // has no use for and must not see: how many blocks are distractors,
+        // and which read alike, is part of the key. A renderer-facing
+        // variable is evaluated as soon as the document loads, so this one
+        // flag, which depends on them, makes their warnings reach the author
+        // at once rather than on the first submission, and tells the
+        // renderer nothing.
+        stateVariableDefinitions.answerKeyChecked = {
+            forRenderer: true,
+            returnDependencies: () => ({
+                numBlocks: {
+                    dependencyType: "stateVariable",
+                    variableName: "numBlocks",
+                },
+                numDistractors: {
+                    dependencyType: "stateVariable",
+                    variableName: "numDistractors",
+                },
+                blockClasses: {
+                    dependencyType: "stateVariable",
+                    variableName: "blockClasses",
+                },
+            }),
+            definition: () => ({ setValue: { answerKeyChecked: true } }),
         };
 
         // A hidden block takes no part: it is not shown, cannot be moved, and
@@ -619,7 +726,6 @@ export default class Parsons extends BlockScoredComponent {
         };
 
         stateVariableDefinitions.solutionIndices = {
-            forRenderer: true,
             returnDependencies: () => ({
                 arrangement: {
                     dependencyType: "stateVariable",
@@ -645,7 +751,6 @@ export default class Parsons extends BlockScoredComponent {
         };
 
         stateVariableDefinitions.unusedIndices = {
-            forRenderer: true,
             returnDependencies: () => ({
                 blockOrder: {
                     dependencyType: "stateVariable",
@@ -671,6 +776,54 @@ export default class Parsons extends BlockScoredComponent {
                                     ind,
                                 ) &&
                                 !dependencyValues.solutionIndices.includes(ind),
+                        ),
+                    },
+                };
+            },
+        };
+
+        // What the renderer is told about the blocks is in pile slots, never
+        // authored indices: slot `s` is the block at position `s` of
+        // `blockOrder`, the order the unused blocks are shown in. Slots are
+        // therefore what the reader already sees, and sorting by them gives
+        // the pile's shuffled order, not the answer. The renderer sends slots
+        // back in `moveBlock`, which translates them to authored indices.
+        stateVariableDefinitions.solutionSlots = {
+            forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "unusedSlots", forRenderer: true },
+                { variableName: "slotChildIndices", forRenderer: true },
+            ],
+            returnDependencies: () => ({
+                blockOrder: {
+                    dependencyType: "stateVariable",
+                    variableName: "blockOrder",
+                },
+                solutionIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "solutionIndices",
+                },
+                unusedIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "unusedIndices",
+                },
+                blockChildIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "blockChildIndices",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { blockOrder, blockChildIndices } = dependencyValues;
+                const slotOf = (ind) => blockOrder.indexOf(ind) + 1;
+                return {
+                    setValue: {
+                        solutionSlots:
+                            dependencyValues.solutionIndices.map(slotOf),
+                        unusedSlots: dependencyValues.unusedIndices.map(slotOf),
+                        // Where among the rendered children the block in each
+                        // slot is.
+                        slotChildIndices: blockOrder.map(
+                            (ind) => blockChildIndices[ind - 1],
                         ),
                     },
                 };
@@ -727,6 +880,10 @@ export default class Parsons extends BlockScoredComponent {
                     dependencyType: "stateVariable",
                     variableName: "correctOrder",
                 },
+                blockClasses: {
+                    dependencyType: "stateVariable",
+                    variableName: "blockClasses",
+                },
                 numBlocks: {
                     dependencyType: "stateVariable",
                     variableName: "numBlocks",
@@ -740,6 +897,7 @@ export default class Parsons extends BlockScoredComponent {
                         : calculateParsonsCredit({
                               solutionIndices: dependencyValues.solutionIndices,
                               correctOrder: dependencyValues.correctOrder,
+                              blockClasses: dependencyValues.blockClasses,
                           });
                 return { setValue: { creditAchievedIfSubmit } };
             },
@@ -791,8 +949,14 @@ export default class Parsons extends BlockScoredComponent {
      * 1; appended when omitted, clamped when out of range), or back to the
      * unused blocks. One action serves the buttons, the keyboard and pointer
      * drops. A request that would change nothing is ignored.
+     *
+     * The block is named by `slot`, its position in the pile (`blockOrder`),
+     * which is how the renderer knows it, or by `blockIndex`, its authored
+     * index, which is how the saved state and the events know it. Given
+     * both, `slot` wins.
      */
     async moveBlock({
+        slot,
         blockIndex,
         toArea,
         toPosition,
@@ -811,6 +975,17 @@ export default class Parsons extends BlockScoredComponent {
         }
         if (toPosition != null && !Number.isInteger(toPosition)) {
             return;
+        }
+        if (slot != null) {
+            const blockOrder = await this.stateValues.blockOrder;
+            if (
+                !Number.isInteger(slot) ||
+                slot < 1 ||
+                slot > blockOrder.length
+            ) {
+                return;
+            }
+            blockIndex = blockOrder[slot - 1];
         }
 
         const activeBlockIndices = await this.stateValues.activeBlockIndices;

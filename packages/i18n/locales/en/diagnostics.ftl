@@ -912,6 +912,8 @@ parsons-no-blocks = A `<parsons>` has no `<block>` children, so there is nothing
 
 parsons-all-distractors = Every `<block>` in the `<parsons>` is a distractor, so the only correct solution is to leave them all unused.
 
+parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution; change the distractor's content to make it a distractor.
+
 ## Attribute values
 
 # $values is a list of the values that were rejected, each already in

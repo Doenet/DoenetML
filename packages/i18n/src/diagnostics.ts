@@ -328,6 +328,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "parsons-no-blocks",
     "doenet-w0226": "parsons-all-distractors",
+    "doenet-w0232": "parsons-distractor-reads-like-correct-block",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

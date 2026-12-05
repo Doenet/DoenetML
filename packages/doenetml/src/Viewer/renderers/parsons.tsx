@@ -42,10 +42,16 @@ interface ParsonsSVs {
     labelHasLatex: boolean;
     shortDescription: string;
     statementChildInd: number;
-    blockChildIndices: number[];
     descriptionChildInd: number;
-    solutionIndices: number[];
-    unusedIndices: number[];
+    /**
+     * Blocks are known by pile slot only: slot `s` is the block shown at
+     * position `s` of the shuffled unused pile. The renderer is never told a
+     * block's authored index, which in single-order mode is the answer.
+     */
+    solutionSlots: number[];
+    unusedSlots: number[];
+    /** Where among `children` the block in each slot is (at `slot - 1`). */
+    slotChildIndices: number[];
     solutionLabel: string;
     unusedLabel: string;
     justSubmitted: boolean;
@@ -61,7 +67,7 @@ type DropTarget = {
 };
 
 type DragState = {
-    blockIndex: number;
+    slot: number;
     /** The translation that keeps the block under the pointer. */
     dx: number;
     dy: number;
@@ -69,7 +75,7 @@ type DragState = {
 };
 
 type PointerTracking = {
-    blockIndex: number;
+    slot: number;
     pointerId: number;
     startX: number;
     startY: number;
@@ -149,15 +155,15 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     const [drag, setDrag] = useState<DragState | null>(null);
 
     const interactive = !SVs.disabled && !SVs.fixed;
-    const solutionIndices = SVs.solutionIndices;
-    const unusedIndices = SVs.unusedIndices;
-    const solutionKey = solutionIndices.join(",");
-    const unusedKey = unusedIndices.join(",");
+    const solutionSlots = SVs.solutionSlots;
+    const unusedSlots = SVs.unusedSlots;
+    const solutionKey = solutionSlots.join(",");
+    const unusedKey = unusedSlots.join(",");
 
     useEffect(() => {
-        const blockIndex = focusBlockRef.current;
+        const slot = focusBlockRef.current;
         focusBlockRef.current = null;
-        if (blockIndex === null) {
+        if (slot === null) {
             return;
         }
         // Reclaim only the focus the move itself displaced (its button or
@@ -171,7 +177,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             return;
         }
         ref.current
-            ?.querySelector<HTMLElement>(`[data-block-index="${blockIndex}"]`)
+            ?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)
             ?.focus();
     }, [solutionKey]);
 
@@ -182,8 +188,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             drag &&
             (!interactive ||
                 !(
-                    solutionIndices.includes(drag.blockIndex) ||
-                    unusedIndices.includes(drag.blockIndex)
+                    solutionSlots.includes(drag.slot) ||
+                    unusedSlots.includes(drag.slot)
                 ))
         ) {
             cancelDrag();
@@ -223,11 +229,11 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
      * already sits), in which case nothing is announced either.
      */
     function move({
-        blockIndex,
+        slot,
         toArea,
         toPosition,
     }: {
-        blockIndex: number;
+        slot: number;
         toArea: Area;
         toPosition?: number;
     }) {
@@ -235,17 +241,17 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             return;
         }
 
-        const others = solutionIndices.filter((ind) => ind !== blockIndex);
-        const wasInSolution = others.length < solutionIndices.length;
+        const others = solutionSlots.filter((ind) => ind !== slot);
+        const wasInSolution = others.length < solutionSlots.length;
 
         if (toArea === "unused") {
             if (!wasInSolution) {
                 return;
             }
-            focusBlockRef.current = blockIndex;
+            focusBlockRef.current = slot;
             callAction({
                 action: actions.moveBlock,
-                args: { blockIndex, toArea },
+                args: { slot, toArea },
             });
             announce(
                 t(
@@ -262,14 +268,14 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             toPosition === undefined
                 ? count
                 : Math.max(1, Math.min(toPosition, count));
-        if (wasInSolution && solutionIndices[position - 1] === blockIndex) {
+        if (wasInSolution && solutionSlots[position - 1] === slot) {
             return;
         }
 
-        focusBlockRef.current = blockIndex;
+        focusBlockRef.current = slot;
         callAction({
             action: actions.moveBlock,
-            args: { blockIndex, toArea, toPosition: position },
+            args: { slot, toArea, toPosition: position },
         });
         announce(
             wasInSolution
@@ -289,7 +295,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     function moveFocus(current: HTMLElement, direction: 1 | -1): boolean {
         const items = Array.from(
             current.parentElement?.querySelectorAll<HTMLElement>(
-                "li[data-block-index]",
+                "li[data-slot]",
             ) ?? [],
         );
         const next = items[items.indexOf(current) + direction];
@@ -302,7 +308,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
 
     function onBlockKeyDown(
         e: React.KeyboardEvent<HTMLLIElement>,
-        blockIndex: number,
+        slot: number,
         area: Area,
         position: number,
     ) {
@@ -317,7 +323,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 if (area === "solution") {
                     e.preventDefault();
                     move({
-                        blockIndex,
+                        slot,
                         toArea: "solution",
                         toPosition: position + direction,
                     });
@@ -330,7 +336,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             // A held key repeats; a block should not ping-pong between areas.
             if (!e.repeat) {
                 move({
-                    blockIndex,
+                    slot,
                     toArea: area === "solution" ? "unused" : "solution",
                 });
             }
@@ -345,7 +351,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     function dropTargetAt(
         x: number,
         y: number,
-        blockIndex: number,
+        slot: number,
     ): DropTarget | null {
         function inside(el: HTMLElement | null) {
             if (!el) {
@@ -358,9 +364,9 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         if (inside(solutionAreaRef.current)) {
             const items = Array.from(
                 solutionListRef.current?.querySelectorAll<HTMLElement>(
-                    "li[data-block-index]",
+                    "li[data-slot]",
                 ) ?? [],
-            ).filter((li) => Number(li.dataset.blockIndex) !== blockIndex);
+            ).filter((li) => Number(li.dataset.slot) !== slot);
             let position = 1;
             for (const li of items) {
                 const r = li.getBoundingClientRect();
@@ -376,10 +382,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         return null;
     }
 
-    function onPointerDown(
-        e: React.PointerEvent<HTMLLIElement>,
-        blockIndex: number,
-    ) {
+    function onPointerDown(e: React.PointerEvent<HTMLLIElement>, slot: number) {
         if (!interactive || !e.isPrimary || pointerRef.current) {
             return;
         }
@@ -391,7 +394,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         }
         const { left, top } = e.currentTarget.getBoundingClientRect();
         pointerRef.current = {
-            blockIndex,
+            slot,
             pointerId: e.pointerId,
             startX: e.clientX,
             startY: e.clientY,
@@ -403,14 +406,11 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         };
     }
 
-    function onPointerMove(
-        e: React.PointerEvent<HTMLLIElement>,
-        blockIndex: number,
-    ) {
+    function onPointerMove(e: React.PointerEvent<HTMLLIElement>, slot: number) {
         const tracking = pointerRef.current;
         if (
             !tracking ||
-            tracking.blockIndex !== blockIndex ||
+            tracking.slot !== slot ||
             e.pointerId !== tracking.pointerId
         ) {
             return;
@@ -448,10 +448,10 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         tracking.appliedDy = dy;
 
         setDrag({
-            blockIndex,
+            slot,
             dx,
             dy,
-            target: dropTargetAt(e.clientX, e.clientY, blockIndex),
+            target: dropTargetAt(e.clientX, e.clientY, slot),
         });
     }
 
@@ -470,10 +470,10 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             // Already released.
         }
         setDrag(null);
-        const target = dropTargetAt(e.clientX, e.clientY, tracking.blockIndex);
+        const target = dropTargetAt(e.clientX, e.clientY, tracking.slot);
         if (target) {
             move({
-                blockIndex: tracking.blockIndex,
+                slot: tracking.slot,
                 toArea: target.area,
                 toPosition: target.position ?? undefined,
             });
@@ -521,12 +521,12 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     }
 
     function renderBlock(
-        blockIndex: number,
+        slot: number,
         area: Area,
         position: number,
         order?: number,
     ) {
-        const dragging = drag?.blockIndex === blockIndex;
+        const dragging = drag?.slot === slot;
         const classNames = ["parsons-block"];
         if (interactive) {
             classNames.push("parsons-block-interactive");
@@ -547,8 +547,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           ),
                           icon: faPlus as IconProp,
                           testId: "parsons-move-to-solution",
-                          onClick: () =>
-                              move({ blockIndex, toArea: "solution" }),
+                          onClick: () => move({ slot, toArea: "solution" }),
                       }),
                   ]
                 : [
@@ -560,7 +559,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           disabled: position === 1,
                           onClick: () =>
                               move({
-                                  blockIndex,
+                                  slot,
                                   toArea: "solution",
                                   toPosition: position - 1,
                               }),
@@ -570,10 +569,10 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           label: t("parsons-move-down", undefined, "Move down"),
                           icon: faArrowDown as IconProp,
                           testId: "parsons-move-down",
-                          disabled: position === solutionIndices.length,
+                          disabled: position === solutionSlots.length,
                           onClick: () =>
                               move({
-                                  blockIndex,
+                                  slot,
                                   toArea: "solution",
                                   toPosition: position + 1,
                               }),
@@ -587,7 +586,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           ),
                           icon: faMinus as IconProp,
                           testId: "parsons-move-to-unused",
-                          onClick: () => move({ blockIndex, toArea: "unused" }),
+                          onClick: () => move({ slot, toArea: "unused" }),
                       }),
                   ];
 
@@ -598,16 +597,16 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
 
         return (
             <li
-                key={blockIndex}
+                key={slot}
                 className={classNames.join(" ")}
                 data-test="parsons-block"
-                data-block-index={blockIndex}
+                data-slot={slot}
                 tabIndex={0}
                 aria-describedby={`${id}-instructions`}
                 style={style}
-                onKeyDown={(e) => onBlockKeyDown(e, blockIndex, area, position)}
-                onPointerDown={(e) => onPointerDown(e, blockIndex)}
-                onPointerMove={(e) => onPointerMove(e, blockIndex)}
+                onKeyDown={(e) => onBlockKeyDown(e, slot, area, position)}
+                onPointerDown={(e) => onPointerDown(e, slot)}
+                onPointerMove={(e) => onPointerMove(e, slot)}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerCancel}
                 onLostPointerCapture={onPointerCancel}
@@ -619,7 +618,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                     </span>
                 )}
                 <div className="parsons-block-content">
-                    {children[SVs.blockChildIndices[blockIndex - 1]]}
+                    {children[SVs.slotChildIndices[slot - 1]]}
                 </div>
                 <div
                     className="parsons-block-controls"
@@ -649,16 +648,16 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     // drag. So the drop indicator is always the last child, and flexbox
     // `order` puts it visually before the block that would follow the drop
     // (counting among the blocks other than the dragged one).
-    const solutionItems: ReactNode[] = solutionIndices.map((blockIndex, i) =>
-        renderBlock(blockIndex, "solution", i + 1, 2 * (i + 1)),
+    const solutionItems: ReactNode[] = solutionSlots.map((slot, i) =>
+        renderBlock(slot, "solution", i + 1, 2 * (i + 1)),
     );
     if (drag?.target?.area === "solution") {
-        const others = solutionIndices.filter((ind) => ind !== drag.blockIndex);
+        const others = solutionSlots.filter((ind) => ind !== drag.slot);
         const following = others[(drag.target.position ?? 1) - 1];
         const followingIndex =
             following === undefined
-                ? solutionIndices.length
-                : solutionIndices.indexOf(following);
+                ? solutionSlots.length
+                : solutionSlots.indexOf(following);
         solutionItems.push(
             <li
                 key="drop-indicator"
@@ -816,8 +815,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                         className="parsons-list"
                         aria-labelledby={unusedLabelId}
                     >
-                        {unusedIndices.map((blockIndex, i) =>
-                            renderBlock(blockIndex, "unused", i + 1),
+                        {unusedSlots.map((slot, i) =>
+                            renderBlock(slot, "unused", i + 1),
                         )}
                     </ul>
                 </div>
