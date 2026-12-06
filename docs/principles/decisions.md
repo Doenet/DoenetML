@@ -4430,7 +4430,16 @@ Leftovers #2756.
    vector can't resize it. An item of a `<pointList>` or `<collect>` keeps its own dimension (D53
    item 1; no longer padded with `0`). `<point z="7">$Q</point>` of a 1D `Q`: the middle
    coordinate is the point's own, as for `<point z="7">(3)</point>`, and a drag writes `Q` only
-   its own coordinate. Leftovers #2775. **A whole-list write to a list of its own pieces may change
+   its own coordinate. Leftovers #2775. **The level of a dimension refusal follows where the dimensions come
+   from** (decided December 2026, on review of #2791; DIAG-2): a warning when both the object's
+   dimension and the new value's are decided by the DoenetML (written coordinates, a referenced
+   point's dimension, a written `x`/`y`/`z`; a literal `newValue`), since that write can never
+   apply (DIAG-1): `target="$Pc"` of `<point name="Pc" coords="$P"/>`, `<point extend="$P"/>`,
+   `<vector displacement="$V"/>` are warnings, whether or not the point's value can change. An
+   info when either depends on a value (`coords="$mi"`, a `newValue` that can change). In a
+   refused whole-list write, a warning if any offending entry's refusal is decided by the
+   DoenetML, the message naming that entry; an info only when every offending entry's depends on a
+   value. **A whole-list write to a list of its own pieces may change
    its entries' dimension** (decided December 2026, #2775 item 1): its entries are values written
    in the list, replaced as text is (item 2), not objects edited in place, so
    `<updateValue target="$pl" newValue="(1,2,3) (4,5,6)"/>` on `<pointList>(1,2) (3,4)</pointList>`
