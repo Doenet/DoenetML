@@ -92,6 +92,18 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
             core,
         });
         expect(await text("p")).eq("(4, 6) (0, 3) (0, 0, 3) 7 3 (3, 0)");
+
+        // so `x` alone agrees with a `head` or `tail` in the plane, and
+        // disagrees with one of one dimension
+        const second = await load(`
+    <vector name="xt" x="3" tail="(1,2)"/>
+    <vector name="xh" x="3" head="5"/>
+    <p name="p">$xt; $xt.head</p>
+    `);
+        expect(await second.text("p")).eq("(3, 0); (4, 2)");
+        expect(second.diagnostics("doenet-w0008")).eqls([
+            "warning: `x` gives this `<vector>` 2 coordinates, and its `head` has 1, so the vector has no value. Give them the same number of coordinates.",
+        ]);
     });
 
     it("an array written as coordinates is a warning; from a value that can change, an info", async () => {
