@@ -1266,3 +1266,394 @@ describe("Parsons tag tests @group1", async () => {
         expect(allIds.some((id: string) => /^s:\d/.test(id))).eq(true);
     });
 });
+
+/**
+ * A `<parsons>` with the given blocks, kept in written order, after
+ * `prelude`; its block classes, and the credit when the blocks are placed
+ * in the solution in the order `solution`.
+ */
+async function classesAndCredit({
+    prelude = "",
+    blocks,
+    solution,
+}: {
+    prelude?: string;
+    blocks: string;
+    solution: number[];
+}) {
+    const { core, resolvePathToNodeIdx } = await createTestCore({
+        doenetML: `${prelude}
+    <parsons name="p" shuffleOrder="false">
+        <label>Alike</label>
+        ${blocks}
+    </parsons>
+    `,
+    });
+    const parsonsIdx = await resolvePathToNodeIdx("p");
+    const classes = (await stateValuesOf(core, parsonsIdx)).blockClasses;
+    await arrange({ core, parsonsIdx, solution });
+    const credit = (await stateValuesOf(core, parsonsIdx))
+        .creditAchievedIfSubmit;
+    return { classes, credit };
+}
+
+const graphOf = (point: string) => `<graph><point>${point}</point></graph>`;
+const random = `<selectFromSequence from="1" to="1000000"/>`;
+const twoRepeatItems = `<repeat name="r" for="1 2" valueName="v"><block name="t">${graphOf("($v, 1)")}</block></repeat>`;
+
+describe("Parsons: which blocks are interchangeable @group1", async () => {
+    // Each pair draws two different things, so swapped is wrong: every
+    // block is a class of its own. Each passed before (cycle-7 review).
+    const drawDifferently: {
+        why: string;
+        prelude?: string;
+        blocks: string;
+        solution: number[];
+        classes: number[];
+    }[] = [
+        // the key is the source as written, not dedented
+        {
+            why: "a two-line <pre> indented 4 and 8 spaces after its first line",
+            blocks: `<block><pre>else:
+    x = 1</pre></block>
+        <block><pre>else:
+        x = 1</pre></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a three-line <pre> with and without indentation",
+            blocks: `<block><pre>if (a) {
+        b();
+}</pre></block>
+        <block><pre>if (a) {
+    b();
+}</pre></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // a copy of a block with no key has no key
+        {
+            why: "a reference to a block that extends another and adds a graph",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block name="b" extend="$a">${graphOf("(5,6)")}</block>
+        $b`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 3],
+        },
+        {
+            why: "a plain extend of a block that extends another and adds a graph",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block name="b" extend="$a">${graphOf("(5,6)")}</block>
+        <block extend="$b" />`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 3],
+        },
+        {
+            why: "a copy of a block that extends another and adds a graph",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block name="b" extend="$a">${graphOf("(5,6)")}</block>
+        <block copy="$b" />`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 3],
+        },
+        {
+            why: "references to two items of a <repeat> outside the parsons",
+            prelude: twoRepeatItems,
+            blocks: `$r[1]
+        $r[2]`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "references to the blocks of two items of a <repeat> outside",
+            prelude: twoRepeatItems,
+            blocks: `$r[1].t
+        $r[2].t`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "plain extends of the blocks of two items of a <repeat> outside",
+            prelude: twoRepeatItems,
+            blocks: `<block extend="$r[1].t" />
+        <block extend="$r[2].t" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "copies of the blocks of two items of a <repeat> outside",
+            prelude: twoRepeatItems,
+            blocks: `<block copy="$r[1].t" />
+        <block copy="$r[2].t" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "references to two <group>s outside, each with its own n",
+            prelude: `<group name="g1"><number name="n" hide>1</number><block>${graphOf("($n, 1)")}</block></group>
+    <group name="g2"><number name="n" hide>2</number><block>${graphOf("($n, 1)")}</block></group>`,
+            blocks: `$g1
+        $g2`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // an unlinked copy inside a block draws its random values afresh
+        {
+            why: "<point copy> of a random point",
+            prelude: `<graph hide><point name="P">(${random}, 1)</point></graph>`,
+            blocks: `<block><graph><point copy="$P" /></graph></block>
+        <block><graph><point copy="$P" /></graph></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "<graph copy> of a graph with a random point",
+            prelude: `<graph name="G" hide><point>(${random}, 1)</point></graph>`,
+            blocks: `<block><graph copy="$G" /></block>
+        <block><graph copy="$G" /></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "<pre copy> of random code",
+            prelude: `<pre name="code" hide>x = ${random}</pre>`,
+            blocks: `<block><pre copy="$code" /></block>
+        <block><pre copy="$code" /></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // the block's own attributes change what it draws
+        {
+            why: "style numbers 1 and 2 on a graph block",
+            blocks: `<block styleNumber="1">${graphOf("(1,2)")}</block>
+        <block styleNumber="2">${graphOf("(1,2)")}</block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a plain extend with a style number of its own",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block extend="$a" styleNumber="3" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a copy with a style number of its own",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block copy="$a" styleNumber="2" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a disabled input block and an enabled one",
+            blocks: `<block disabled><textInput /></block>
+        <block><textInput /></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // numbered by its place in the document
+        {
+            why: "two numbered equations, (1) and (2)",
+            blocks: `<block><men>x = 1</men></block>
+        <block><men>x = 1</men></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+    ];
+
+    for (const { why, prelude, blocks, solution, classes } of drawDifferently) {
+        it(`never interchangeable: ${why}`, async () => {
+            const result = await classesAndCredit({
+                prelude,
+                blocks,
+                solution,
+            });
+            expect(result.classes).eqls(classes);
+            expect(result.credit).eq(0);
+        });
+    }
+
+    it("a distractor that references another repeat item is not accepted", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `${twoRepeatItems}
+    <parsons name="p" shuffleOrder="false">
+        <label>Alike</label>
+        $r[1]
+        <block isDistractor extend="$r[2].t" />
+    </parsons>
+    `,
+        });
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).not.toContain("doenet-w0232");
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        await arrange({ core, parsonsIdx, solution: [2] });
+        expect(
+            (await stateValuesOf(core, parsonsIdx)).creditAchievedIfSubmit,
+        ).eq(0);
+    });
+
+    // Blocks that draw the same thing still swap.
+    const drawTheSame: {
+        why: string;
+        prelude?: string;
+        blocks: string;
+        solution: number[];
+        classes: number[];
+    }[] = [
+        {
+            why: "a reference to a block",
+            blocks: `<block>start</block>
+        <block name="a">}</block>
+        $a`,
+            solution: [1, 3, 2],
+            classes: [1, 2, 2],
+        },
+        {
+            why: "a plain extend",
+            blocks: `<block>start</block>
+        <block name="a">}</block>
+        <block extend="$a" />`,
+            solution: [1, 3, 2],
+            classes: [1, 2, 2],
+        },
+        {
+            why: "an extend and a reference",
+            blocks: `<block name="a">}</block>
+        <block extend="$a" />
+        $a`,
+            solution: [3, 1, 2],
+            classes: [1, 1, 1],
+        },
+        {
+            why: "a reference to a reference",
+            blocks: `<block name="a">}</block>
+        <block>mid</block>
+        <block name="b" extend="$a" />
+        $b`,
+            solution: [4, 2, 3, 1],
+            classes: [1, 2, 1, 1],
+        },
+        {
+            why: "an extend written with an empty tag pair, and a name",
+            blocks: `<block name="a">}</block>
+        <block>mid</block>
+        <block name="c" extend="$a"></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a copy of a block",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block>mid</block>
+        <block copy="$a" />`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same text",
+            blocks: `<block>}</block>
+        <block>mid</block>
+        <block>}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same math",
+            blocks: `<block><p>Let <m>x^2 = 1</m>.</p></block>
+        <block>mid</block>
+        <block><p>Let <m>x^2 = 1</m>.</p></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same one-line <pre>",
+            blocks: `<block><pre>    }</pre></block>
+        <block>mid</block>
+        <block><pre>    }</pre></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same two-line <pre>",
+            blocks: `<block><pre>else:
+    x = 1</pre></block>
+        <block>mid</block>
+        <block><pre>else:
+    x = 1</pre></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "code whose text says copy = or <select",
+            blocks: `<block><pre>copy = a &lt;select b</pre></block>
+        <block>mid</block>
+        <block><pre>copy = a &lt;select b</pre></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same graph",
+            blocks: `<block>${graphOf("(1,2)")}</block>
+        <block>mid</block>
+        <block>${graphOf("(1,2)")}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "references to one random number written elsewhere",
+            prelude: `<selectFromSequence name="r" from="1" to="1000000" />`,
+            blocks: `<block>${graphOf("($r, 1)")}</block>
+        <block>x = $r</block>
+        <block>${graphOf("($r, 1)")}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a linked extend of a random point written elsewhere",
+            prelude: `<graph hide><point name="P">(${random}, 1)</point></graph>`,
+            blocks: `<block><graph><point extend="$P" /></graph></block>
+        <block>mid</block>
+        <block><graph><point extend="$P" /></graph></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a blank math input",
+            blocks: `<block><m>x = <mathInput/></m></block>
+        <block>mid</block>
+        <block><m>x = <mathInput/></m></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a comment that names a tag",
+            blocks: `<block>x<!-- not a <select> --></block>
+        <block>mid</block>
+        <block>x<!-- not a <select> --></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "names, isDistractor and hide on the block's own tag",
+            blocks: `<block name="x1">}</block>
+        <block>mid</block>
+        <block name="x2" isDistractor="false" hide="false">}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+    ];
+
+    for (const { why, prelude, blocks, solution, classes } of drawTheSame) {
+        it(`interchangeable: ${why}`, async () => {
+            const result = await classesAndCredit({
+                prelude,
+                blocks,
+                solution,
+            });
+            expect(result.classes).eqls(classes);
+            expect(result.credit).eq(1);
+        });
+    }
+});

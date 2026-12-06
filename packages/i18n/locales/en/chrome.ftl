@@ -153,6 +153,12 @@ parsons-move-down = Move down
 parsons-solution-block-controls = Controls for solution step { $position }
 parsons-unused-block-controls = Controls for unused block { $position }
 
+# Accessible names of a block's content, and of the problem's statement,
+# when it is too wide for its box and scrolls sideways: it is then a tab
+# stop of its own, which a screen reader names with these.
+parsons-scrolling-block = Block content, scrolls sideways
+parsons-scrolling-statement = Statement, scrolls sideways
+
 # The name of the modifier key the shortcuts below are held with, as it is
 # printed on the keyboard: Option on Apple platforms, Alt elsewhere.
 parsons-modifier-option = Option

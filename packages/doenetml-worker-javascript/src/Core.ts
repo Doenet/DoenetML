@@ -1776,9 +1776,17 @@ export default class Core {
         return this.autoSubmitManager.submitNow();
     }
 
+    /**
+     * The DoenetML a component was written with: the whole component, or
+     * only its children (`displayOnlyChildren`). It is shaped for showing to
+     * a reader (the gutter around the children and the indentation the
+     * lines share are removed) unless `raw`, which returns the source
+     * exactly as written.
+     */
     requestComponentDoenetML(
         componentIdx: ComponentIdx,
         displayOnlyChildren: boolean,
+        raw = false,
     ): string | null {
         let component = this.components[componentIdx];
 
@@ -1810,6 +1818,10 @@ export default class Core {
             startInd,
             endInd,
         );
+
+        if (raw) {
+            return componentDoenetML;
+        }
 
         if (displayOnlyChildren) {
             // Remove any leading linebreak or trailing linebreak

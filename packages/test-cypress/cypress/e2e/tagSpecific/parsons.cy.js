@@ -879,8 +879,15 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
                 }
                 if (content.scrollWidth > content.clientWidth + 1) {
                     expect(content.getAttribute("tabindex")).eq("0");
+                    // a stop a screen reader can name
+                    expect(content.getAttribute("role")).eq("group");
+                    expect(content.getAttribute("aria-label")).eq(
+                        "Block content, scrolls sideways",
+                    );
                 } else {
                     expect(content.hasAttribute("tabindex")).to.be.false;
+                    expect(content.hasAttribute("role")).to.be.false;
+                    expect(content.hasAttribute("aria-label")).to.be.false;
                 }
             }
         });

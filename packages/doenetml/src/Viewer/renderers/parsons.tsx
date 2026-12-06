@@ -126,9 +126,17 @@ function onApplePlatform(): boolean {
  * A block's content. Content that cannot wrap (a `<pre>` line, wide math)
  * scrolls sideways inside it rather than running under the buttons or out of
  * the block; while it does, the content is a tab stop of its own, so it can
- * be scrolled from the keyboard (WCAG 2.1.1; axe's scrollable-region rule).
+ * be scrolled from the keyboard (WCAG 2.1.1; axe's scrollable-region rule),
+ * and a named group, so a screen reader can say what that stop is
+ * (`label`).
  */
-function BlockContent({ children }: { children: ReactNode }) {
+function BlockContent({
+    children,
+    label,
+}: {
+    children: ReactNode;
+    label: string;
+}) {
     const contentRef = useRef<HTMLDivElement | null>(null);
     const [scrolls, setScrolls] = useState(false);
 
@@ -157,6 +165,8 @@ function BlockContent({ children }: { children: ReactNode }) {
             ref={contentRef}
             className="parsons-block-content"
             tabIndex={scrolls ? 0 : undefined}
+            role={scrolls ? "group" : undefined}
+            aria-label={scrolls ? label : undefined}
         >
             {children}
         </div>
@@ -191,6 +201,18 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     const modifier = onApplePlatform()
         ? t("parsons-modifier-option", undefined, "Option")
         : t("parsons-modifier-alt", undefined, "Alt");
+
+    // The names of content that scrolls sideways (`BlockContent`).
+    const scrollingBlockLabel = t(
+        "parsons-scrolling-block",
+        undefined,
+        "Block content, scrolls sideways",
+    );
+    const scrollingStatementLabel = t(
+        "parsons-scrolling-statement",
+        undefined,
+        "Statement, scrolls sideways",
+    );
 
     // The check-work button and the validation suffix follow the document's
     // language, not the reader's — see `useContentT`.
@@ -764,7 +786,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                             />
                         </span>
                     )}
-                    <BlockContent>
+                    <BlockContent label={scrollingBlockLabel}>
                         {children[SVs.slotChildIndices[slot - 1]]}
                     </BlockContent>
                 </div>
@@ -937,7 +959,9 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                             className="parsons-block parsons-statement"
                             data-test="parsons-statement"
                         >
-                            <BlockContent>{statement}</BlockContent>
+                            <BlockContent label={scrollingStatementLabel}>
+                                {statement}
+                            </BlockContent>
                         </div>
                     )}
                     <ul
