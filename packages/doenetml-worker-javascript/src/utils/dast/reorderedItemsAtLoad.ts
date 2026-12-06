@@ -2137,19 +2137,21 @@ export function itemReader({
         const found = forItemsOf(repeat);
         if (
             !found ||
-            found.unknown ||
-            found.items.length === 0 ||
+            (!found.unknown && found.items.length === 0) ||
             repeatForError(repeat) !== undefined
         ) {
+            // no items, as of a reference naming nothing: of no type,
+            // whatever `type` says
             return undefined;
         }
-        // `type`, when written, types every item (D44 decision 4): a
-        // `<number>` item of `type="math"` is a math
+        // `type`, when written, types every item (D44 decision 4), also
+        // when the DoenetML doesn't give the items: a `<number>` item of
+        // `type="math"` is a math
         const written = typeWrittenOn(repeat);
         if (typeof written === "string") {
             return written;
         }
-        return sharedTag(found.items);
+        return found.unknown ? undefined : sharedTag(found.items);
     }
 
     /**

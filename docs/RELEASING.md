@@ -364,4 +364,4 @@ Consequences worth knowing:
 | tag/version check | `.github/scripts/validate-tag-versions.mjs` |
 | publish wrapper | `.github/scripts/npm-publish-with-retry.mjs` |
 | CDN purge | `.github/scripts/purge-jsdelivr.sh`, `jsdelivr-purge-lib.sh`; for dev releases, `.github/workflows/purge-jsdelivr-dev.yml` |
-| changeset rules | [`.github/skills/changesets/SKILL.md`](../.github/skills/changesets/SKILL.md) |
+| changeset rules | [`.claude/skills/changesets/SKILL.md`](../.claude/skills/changesets/SKILL.md) |

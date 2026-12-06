@@ -14,6 +14,10 @@
  * case, or an empty one, D73) gives none. Which it shows can change as the
  * document runs; the `<mathList>` reads it then. So does a name every case
  * or option declares as a list (`$$f($cc.x)`): the shown list's items.
+ * A name in an iteration of a repeat (`$$f($r[1].x)`) is the one its
+ * template declares: a list there gives its items. An iteration itself
+ * (`$$f($r[1])`) is a wrapper of the template, so one of several
+ * components is a container, as a `<group>` of several is.
  *
  * Anything else is one argument: a math, even one whose value is a list
  * (`$$f($m)`, a math is one value), an entry (`$$f($l[1])`), a property of
@@ -129,7 +133,8 @@ export function spreadListArgumentsAtLoad({
             );
             return typeof reference === "object" &&
                 (namesList(reference) ||
-                    namedListsInBranches(reference) !== undefined)
+                    namedListsInBranches(reference) !== undefined ||
+                    namedListInIteration(reference) !== undefined)
                 ? reference
                 : child;
         });
@@ -191,6 +196,81 @@ export function spreadListArgumentsAtLoad({
             return undefined;
         }
         return lists.length > 0 ? lists : undefined;
+    }
+
+    /**
+     * What `copy` names in an iteration of a `<repeat>` or
+     * `<repeatForSequence>` (`$r[1]`, `$r[1].x`, whatever the index): every
+     * iteration holds what its template holds, so `$r[1]` is a wrapper of
+     * the template (`iteration`, the repeat, whose items are one
+     * iteration's), and `$r[1].x` the component of that name written there
+     * (`named`), not in a repeat inside, whose names are its own (NAME-3).
+     * `undefined` for any other reference, or a name written there other
+     * than once.
+     */
+    function inIteration(
+        copy: SerializedComponent,
+    ):
+        | { iteration: SerializedComponent }
+        | { named: SerializedComponent }
+        | undefined {
+        const ref: any = copy.extending
+            ? unwrapSource(copy.extending as any)
+            : undefined;
+        const path: any[] = ref?.unresolvedPath ?? [];
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            path[0]?.name !== "" ||
+            (path[0].index ?? []).length !== 1
+        ) {
+            return undefined;
+        }
+        const repeat = collections.componentAt(ref.nodeIdx);
+        if (
+            !repeat ||
+            repeat.extending !== undefined ||
+            !["repeat", "repeatForSequence"].includes(repeat.componentType)
+        ) {
+            return undefined;
+        }
+        if (path.length === 1) {
+            return { iteration: repeat };
+        }
+        if (
+            path.length !== 2 ||
+            typeof path[1].name !== "string" ||
+            path[1].name === "" ||
+            (path[1].index ?? []).length > 0
+        ) {
+            return undefined;
+        }
+        const named = namedIn(
+            (repeat.children ?? []).filter(
+                (child) =>
+                    typeof child !== "object" ||
+                    child.componentType !== "_repeatSetup",
+            ),
+            path[1].name,
+        );
+        return named.length === 1 ? { named: named[0] } : undefined;
+    }
+
+    /**
+     * The list `copy` names in an iteration of a repeat (`$$f($r[1].x)` of
+     * a `<mathList name="x">` in its template), whose items are the
+     * arguments, as `<evaluate input="$r[1].x">` reads them; `undefined`
+     * otherwise.
+     */
+    function namedListInIteration(
+        copy: SerializedComponent,
+    ): SerializedComponent | undefined {
+        const found = inIteration(copy);
+        return found &&
+            "named" in found &&
+            collections.isCollection(found.named)
+            ? found.named
+            : undefined;
     }
 
     const reader = collections.reader;
@@ -272,6 +352,11 @@ export function spreadListArgumentsAtLoad({
             inputOf(evaluate)!.children,
         )) {
             const lists = namedListsInBranches(child);
+            // in an iteration of a repeat: the items of the component of
+            // that name written in its template, or of one iteration, a
+            // wrapper of the template (an iteration of several is one
+            // item of several, as a `<group>` of several is)
+            const iterated = inIteration(child);
             const { items, unknown } = lists
                 ? {
                       items: lists.flatMap(
@@ -281,7 +366,14 @@ export function spreadListArgumentsAtLoad({
                           (list) => reader.itemsOf(list, new Set()).unknown,
                       ),
                   }
-                : reader.itemsOf(child, new Set());
+                : iterated
+                  ? reader.itemsOf(
+                        "named" in iterated
+                            ? iterated.named
+                            : iterated.iteration,
+                        new Set(),
+                    )
+                  : reader.itemsOf(child, new Set());
             if (unknown) {
                 continue;
             }
@@ -375,7 +467,8 @@ export function spreadListArgumentsAtLoad({
             }
             if (
                 namesList(child, false) ||
-                namedListsInBranches(child) !== undefined
+                namedListsInBranches(child) !== undefined ||
+                namedListInIteration(child) !== undefined
             ) {
                 found.push({ child, form: "list" });
             } else if (alone) {

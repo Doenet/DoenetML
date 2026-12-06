@@ -242,6 +242,65 @@ describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
     });
 });
 
+describe("A row a matrix references keeps its kind (TYPE-1, #2781 decision 3) @group4", () => {
+    async function load(doenetML: string) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        return {
+            matrix: stateVariables[
+                await resolvePathToNodeIdx("M")
+            ].stateValues.matrix.map((row: any[]) =>
+                row.map((entry) => entry.toString()),
+            ),
+            core,
+        };
+    }
+
+    it("a row written in a setup is a tabular's row: the matrix leaves it out, and says how to write one", async () => {
+        const message =
+            'doenet-w0107: `$r` is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.';
+        for (const row of [
+            `<row name="r"><cell>1</cell><cell>2</cell></row>`,
+            `<row name="r"><math>1</math> <math>2</math></row>`,
+        ]) {
+            const { matrix, core } = await load(
+                `<setup>${row}</setup><matrix name="M">$r<row>3 4</row></matrix>`,
+            );
+            expect(matrix).toEqual([["3", "4"]]);
+            // A row of maths is also a tabular row with invalid children,
+            // which is reported at the row on its own.
+            expect(
+                coded(core, /doenet-w0107/).filter((m: string) =>
+                    m.includes("is a `<row>` of a `<tabular>`"),
+                ),
+            ).toEqual([message]);
+        }
+        // as is a row of a tabular in the document
+        const inTabular = await load(
+            `<tabular><row name="r"><cell>1</cell></row></tabular><matrix name="M">$r</matrix>`,
+        );
+        expect(coded(inTabular.core, /doenet-w0107/)).toEqual([message]);
+
+        // two of them
+        const two = await load(
+            `<setup><row name="r"><cell>1</cell></row><row name="s"><cell>2</cell></row></setup><matrix name="M">$r$s</matrix>`,
+        );
+        expect(coded(two.core, /doenet-w0107/)).toEqual([
+            'doenet-w0107: `$r`, `$s` are `<row>`s of a `<tabular>`, by where they are written, so this `<matrix>` leaves them out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.',
+        ]);
+    });
+
+    it("the form the message suggests works", async () => {
+        const { matrix, core } = await load(
+            `<setup><matrix name="mx"><row>1 2</row></matrix></setup><matrix name="M">$mx</matrix>`,
+        );
+        expect(matrix).toEqual([["1", "2"]]);
+        expect(coded(core, /doenet-w0107/)).toEqual([]);
+    });
+});
+
 describe("A reference to a choice in a choice input (#2097) @group4", () => {
     it("warns, suggesting a copy, and adds no boolean", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
