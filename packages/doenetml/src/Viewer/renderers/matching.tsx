@@ -210,6 +210,28 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [drag]);
 
+    // The Check Work refusal ends once no choice is pending, so a later
+    // pending choice does not bring the message back by itself.
+    useEffect(() => {
+        if (!checkBlocked) {
+            return;
+        }
+        const anyPending =
+            !SVs.allowMultipleMatches &&
+            [...pendingChoices].some(([premise, value]) => {
+                const current = SVs.matchedResponseSlots?.[premise - 1]?.[0];
+                return value !== (current === undefined ? "" : String(current));
+            });
+        if (!anyPending) {
+            setCheckBlocked(false);
+        }
+    }, [
+        checkBlocked,
+        pendingChoices,
+        SVs.matchedResponseSlots,
+        SVs.allowMultipleMatches,
+    ]);
+
     // A drag cannot outlive interactivity.
     useEffect(() => {
         if (drag && !interactive) {
