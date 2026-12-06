@@ -485,11 +485,12 @@ describe("Children written on a copy of a value or an object replace its content
         expect(await d.stateValue("tc", "value")).eq("there");
         expect(await d.stateValue("bc", "value")).eq(false);
         expect(await d.stateValue("sc", "value")).eq(5);
+        // a list's entries are added after its source's (D71 item 8)
         expect(
             (await d.stateValue("mlc", "maths")).map((m: any) => m.tree),
-        ).eqls([3]);
+        ).eqls([1, 2, 3]);
         // the attributes are still the source's
-        expect(await d.text("pnl")).eq("7.1");
+        expect(await d.text("pnl")).eq("1.2, 2, 7.1");
         // and the source is unchanged
         expect(await d.stateValue("n", "value")).eq(2);
         expect(
