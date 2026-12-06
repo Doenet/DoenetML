@@ -11623,6 +11623,31 @@ function isNotTakenByCopy(child, repl, componentInfoObjects, components) {
     ) {
         return false;
     }
+    // A tag built on a list's code but no collection (a matrix's `<row>`),
+    // whose copy replaces, takes what the tag written alone takes: a child
+    // its entries' group takes through one of the child's adapters, as
+    // the core matches it (`findChildGroup`), such as a `<point>` in a
+    // `<row>`, read as the math of its coordinates.
+    if (componentClass.listEntryComponentType !== undefined) {
+        const childClass =
+            componentInfoObjects.allComponentClasses[componentType];
+        for (let n = 0; n < childClass.numAdapters; n++) {
+            const adapterType = childClass.getAdapterComponentType(
+                n,
+                componentInfoObjects.publicStateVariableInfo,
+            );
+            if (
+                childGroupOf(
+                    componentClass,
+                    { componentType: adapterType },
+                    componentInfoObjects,
+                    components,
+                ) !== undefined
+            ) {
+                return false;
+            }
+        }
+    }
     const rule = typeChangeRule({
         writtenType: repl.componentType,
         sourceType: componentType,

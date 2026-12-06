@@ -231,6 +231,25 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
         expect((await controls("c2"))[0][0]).eqls([2, 2]);
     });
 
+    it("a <row> or <column> copy takes a <point> as the row written alone does", async () => {
+        const d = await load(`
+<matrix name="M"><row name="r">1 2</row></matrix>
+<matrix name="M2"><row copy="$r">5 <point>(3,4)</point></row></matrix>
+<matrix name="M3"><row>5 <point>(3,4)</point></row></matrix>
+<matrix name="N"><column name="k">1 2</column></matrix>
+<matrix name="N2"><column copy="$k"><point>(3,4)</point></column></matrix>
+`);
+        const matrix = async (name: string) =>
+            (await d.stateValue(name, "matrix")).map((row: any) =>
+                row.map((m: any) => m.tree),
+            );
+        // the point is read as the math of its coordinates, an entry
+        expect(await matrix("M2")).eqls([[5, ["vector", 3, 4]]]);
+        expect(await matrix("M2")).eqls(await matrix("M3"));
+        expect(await matrix("N2")).eqls([[["vector", 3, 4]]]);
+        expect(d.diagnostics()).eqls([]);
+    });
+
     it("a <choiceInput> copy given choices adds them, as before", async () => {
         const d = await load(`
 <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
