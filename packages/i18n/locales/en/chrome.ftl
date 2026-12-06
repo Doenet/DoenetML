@@ -194,7 +194,6 @@ matching-default-name = Match the items
 matching-match-select-label = Match { $premise } to
 matching-match-group-label = Matches for { $premise }
 matching-not-matched = Not matched
-matching-option = { $letter }: { $response }
 matching-matched-to = Matched to: { $letters }
 matching-choose-matches = Choose matches for { $premise }
 matching-remove = Remove { $premise } from { $letter }
@@ -222,12 +221,9 @@ matching-all-placed = All items are matched. Use the controls under each match t
 matching-pending-match = Not matched yet: press Match
 matching-pending-move = Not moved yet: press Move
 # Shown and announced when Check Work is pressed while $count items have a
-# choice that is not applied yet; nothing is submitted.
-matching-pending-check-blocked =
-    { $count ->
-        [one] { $count } item has a choice that isn't applied yet. Press Match or clear the choice.
-       *[other] { $count } items have a choice that isn't applied yet. Press Match or clear the choice.
-    }
+# choice that is not applied yet; nothing is submitted. Written so that it
+# does not depend on the number, so it needs no plural forms.
+matching-pending-check-blocked = Items with a choice that isn't applied yet: { $count }. Press Match or clear the choice.
 # The accessible name of the list of items placed under the match with
 # letter badge $letter.
 matching-placed-list-label = Items matched to { $letter }

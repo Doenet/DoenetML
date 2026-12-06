@@ -74,7 +74,6 @@ export type MessageKey =
     | "matching-match-select-label"
     | "matching-match-group-label"
     | "matching-not-matched"
-    | "matching-option"
     | "matching-matched-to"
     | "matching-choose-matches"
     | "matching-remove"
@@ -894,7 +893,6 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-match-select-label",
     "matching-match-group-label",
     "matching-not-matched",
-    "matching-option",
     "matching-matched-to",
     "matching-choose-matches",
     "matching-remove",

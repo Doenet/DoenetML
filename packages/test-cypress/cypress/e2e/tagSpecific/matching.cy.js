@@ -485,7 +485,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         leftPremise(2).find('[data-test="matching-select"]').select("B: 1863");
         cy.get("#m_button").click();
         const blocked =
-            "2 items have a choice that isn't applied yet. Press Match or clear the choice.";
+            "Items with a choice that isn't applied yet: 2. Press Match or clear the choice.";
         cy.get(`${root} [data-test="matching-check-blocked"]`).should(
             "have.text",
             blocked,
@@ -502,7 +502,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         leftPremise(1).find('[data-test="matching-apply"]').click();
         cy.get(`${root} [data-test="matching-check-blocked"]`).should(
             "contain.text",
-            "1 item has a choice that isn't applied yet.",
+            "Items with a choice that isn't applied yet: 1.",
         );
         leftPremise(2).find('[data-test="matching-apply"]').click();
         cy.get(`${root} [data-test="matching-check-blocked"]`).should(

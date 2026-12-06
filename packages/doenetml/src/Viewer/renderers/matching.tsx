@@ -265,13 +265,8 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         SVs.responseSlotTexts[r - 1]?.trim() || responseLetter.get(r) || "";
     /** The option label: "B: 1863", or just "B" for a response with no text. */
     const optionLabel = (r: number) => {
-        const args = {
-            letter: responseLetter.get(r) ?? "",
-            response: responseText(r),
-        };
-        return responseHasText(r)
-            ? t("matching-option", args, `${args.letter}: ${args.response}`)
-            : args.letter;
+        const letter = responseLetter.get(r) ?? "";
+        return responseHasText(r) ? `${letter}: ${responseText(r)}` : letter;
     };
     const matchedOf = (p: number) => SVs.matchedResponseSlots[p - 1] ?? [];
 
@@ -1066,9 +1061,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         return t(
             "matching-pending-check-blocked",
             { count },
-            count === 1
-                ? "1 item has a choice that isn't applied yet. Press Match or clear the choice."
-                : `${count} items have a choice that isn't applied yet. Press Match or clear the choice.`,
+            `Items with a choice that isn't applied yet: ${count}. Press Match or clear the choice.`,
         );
     }
 
