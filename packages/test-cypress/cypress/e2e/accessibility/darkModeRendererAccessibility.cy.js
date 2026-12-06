@@ -342,20 +342,25 @@ and <tagc>section</tagc> to close one.</p>`,
                 "#p",
             );
 
-            // From the keyboard, so `:focus-visible` applies: the shortcuts
-            // toggle, then a block and the controls after it.
+            // From the keyboard, so `:focus-visible` applies. The blocks and
+            // their buttons come before the shortcuts toggle, so step back
+            // from it: the last block's button, then that block, then
+            // forward again to the toggle. (The check-work button after the
+            // toggle is the shared one every answer uses, not drawn here.)
             cy.get('#p [data-test="parsons-shortcuts-toggle"]').focus();
-            pressTab();
+            pressTab(true);
+            cy.focused().should("have.class", "parsons-control");
             expectVisibleFocusRing();
             pressTab(true);
+            cy.focused().should("have.attr", "data-test", "parsons-block");
+            expectVisibleFocusRing();
+            pressTab();
+            pressTab();
             cy.focused().should(
                 "have.attr",
                 "data-test",
                 "parsons-shortcuts-toggle",
             );
-            expectVisibleFocusRing();
-            pressTab();
-            pressTab();
             expectVisibleFocusRing();
 
             // The drag-and-drop indicators exist only mid-drag, so their
