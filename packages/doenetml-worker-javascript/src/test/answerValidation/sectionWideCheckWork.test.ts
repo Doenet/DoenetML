@@ -901,38 +901,4 @@ describe("section-wide check work attribute tests @group2", async () => {
                 .creditAchievedForCheckWork,
         ).eq(0.5);
     });
-    it("a zero-weight section beside a weighted answer still counts for the button", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-  <document name="d" sectionWideCheckWork>
-    <answer name="a1">1</answer>
-    <problem name="prob">
-      2: <answer name="a2" weight="0">2</answer>,
-      3: <answer name="a3" weight="0">3</answer>
-    </problem>
-  </document>
-  `,
-        });
-
-        await submit_answers(core, resolvePathToNodeIdx, ["1", "999", "999"]);
-
-        const stateVariables = await core.returnAllStateVariables(false, true);
-
-        // The problem has nothing to weigh, so it carries weight 0 into the
-        // document's score, which is the one weighted answer's credit.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("d")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("prob")].stateValues
-                .creditAchievedForCheckWork,
-        ).eq(0);
-        // The button still weighs the problem by its own weight 1, so its two
-        // wrong answers keep it from reporting full marks.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("d")].stateValues
-                .creditAchievedForCheckWork,
-        ).eq(0.5);
-    });
 });

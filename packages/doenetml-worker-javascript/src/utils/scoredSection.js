@@ -77,10 +77,15 @@ function returnAggregateCreditDependencies(variableName) {
  *   scored part, and is left out, so it neither weighs in the parent's credit
  *   nor is counted as one of the document's items;
  * - scored descendants whose weights add up to nothing (every answer has
- *   `weight="0"`): it stays a scored part, with weight 0, and carries its own
- *   `weight` along as `weightForCheckWork`, so a section-wide check work still
- *   counts its equal-weighted credit (see {@link checkWorkWeight});
+ *   `weight="0"`): it stays a scored part, with weight 0, so a section-wide
+ *   check work whose other parts weigh nothing too can still ask it for its
+ *   equal-weighted credit;
  * - otherwise: unchanged, with its own `weight`.
+ *
+ * Either way the container behaves exactly as though the author had written
+ * `weight="0"` on it: one with that attribute and nothing to weigh takes the
+ * same path, and one listed with weight 0 is indistinguishable from it to
+ * every reader of the list.
  *
  * The weights summed are those of its own `scoredDescendants`, which this
  * same rule has already applied to, so a container holding only empty
@@ -112,9 +117,6 @@ function returnAggregatingScoredDescendant(descendant) {
         return {
             ...descendant,
             stateValues: { ...descendant.stateValues, weight: 0 },
-            // The weight it had, which the section-wide button still weighs
-            // it by; see `checkWorkWeight`.
-            weightForCheckWork: descendant.stateValues.weight,
         };
     }
 
@@ -151,23 +153,6 @@ function aggregateCreditOverScoredDescendants(dependencyValues, variableName) {
 }
 
 /**
- * The weight a section-wide check-work button gives a scored descendant.
- *
- * This is its `weight`, except for a container that
- * {@link returnAggregatingScoredDescendant} listed with weight 0 because all
- * of its answers have `weight="0"`. That weight 0 keeps the container from
- * adding unearned credit to the score, but the button asks a different
- * question (see {@link aggregateCreditForCheckWork}), so it weighs the
- * container by the `weight` it had before it was listed with weight 0.
- *
- * @param {object} descendant - an entry of `scoredDescendants`
- * @returns {number} the weight to use for the button's credit
- */
-function checkWorkWeight(descendant) {
-    return descendant.weightForCheckWork ?? descendant.stateValues.weight;
-}
-
-/**
  * The credit a section-wide check-work button reports, and the credit the
  * answers under it are colored by.
  *
@@ -180,11 +165,13 @@ function checkWorkWeight(descendant) {
  * credited in full, the same rule that credits a reader for a container holding
  * no answers at all. The button asks whether there is work here still to get
  * right, and an ungraded answer is still an answer, so with no weight to tell
- * the descendants apart it weighs them equally. A descendant the author gave
- * `weight="0"` among weighted ones still contributes nothing, exactly as it
- * does to the score; a subsection listed with weight 0 only because its own
- * answers all have `weight="0"` is weighed by its own `weight` here, though it
- * carries none in the score (see {@link checkWorkWeight}).
+ * the descendants apart it weighs them equally. A zero-weight descendant among
+ * weighted ones still contributes nothing, exactly as it does to the score.
+ * That includes a subsection whose answers all have `weight="0"`, which is
+ * listed with weight 0 (see {@link returnAggregatingScoredDescendant}): it
+ * behaves exactly as though the author had written `weight="0"` on it, so
+ * wrapping zero-weight answers in a section never changes what the button
+ * reports.
  *
  * Each descendant's credit arrives as `creditForCheckWork<index>`, carrying its
  * own `creditAchievedForCheckWork` when it has one — so a zero-weight
@@ -199,7 +186,7 @@ function aggregateCreditForCheckWork(dependencyValues) {
     const descendants = dependencyValues.scoredDescendants;
 
     const totalWeight = descendants.reduce(
-        (sum, descendant) => sum + checkWorkWeight(descendant),
+        (sum, descendant) => sum + descendant.stateValues.weight,
         0,
     );
     // Negated so a `NaN` total takes the same branch a zero one does.
@@ -218,7 +205,7 @@ function aggregateCreditForCheckWork(dependencyValues) {
             stateValues.creditAchieved;
 
         creditSum +=
-            credit * (useUnitWeights ? 1 : checkWorkWeight(descendant));
+            credit * (useUnitWeights ? 1 : descendant.stateValues.weight);
     }
 
     return creditSum / weightSum;
