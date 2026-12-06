@@ -11488,7 +11488,7 @@ export function addChildrenFromComposite({
 /**
  * Whether children written on a `copy` of a `componentType` replace the
  * source's content (D78 decision 2, REF-4a): a value (`<number>`, `<math>`,
- * `<text>`, a list, an input, an `<m>`, D71 decision 7) or an object
+ * `<text>`, an input, an `<m>`, D71 decision 7) or an object
  * (`<point>`, `<line>`, `<function>`) is what it holds, and what makes its
  * value is one thing it uses only one of, as a written attribute replaces
  * the source's. A container (content, D46: `<section>`, `<p>`, `<graph>`),

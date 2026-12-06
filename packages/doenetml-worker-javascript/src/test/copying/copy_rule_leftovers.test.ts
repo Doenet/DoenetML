@@ -98,15 +98,10 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
             "choiceInput",
             "considerAsResponses",
             "constraintUnion",
-            // a `<bezierControls>`'s, a `<vectorList>`
-            "controlVectors",
             "feedbackDefinitions",
             "intervalList",
             "list",
             "mathList",
-            // a `<matrix>`'s `<column>` and `<row>`, each a `<mathList>`
-            "matrixColumn",
-            "matrixRow",
             "numberList",
             "pointList",
             "styleDefinitions",
@@ -127,6 +122,16 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
         expect(copyChildrenReplaceContent("point", componentInfoObjects)).eq(
             true,
         );
+        // built on a list's code, but no collection (COLL-1, COMP-4)
+        for (const componentType of [
+            "matrixRow",
+            "matrixColumn",
+            "controlVectors",
+        ]) {
+            expect(
+                copyChildrenReplaceContent(componentType, componentInfoObjects),
+            ).eq(true);
+        }
     });
 
     it("a <considerAsResponses> copy given responses adds them", async () => {
@@ -184,7 +189,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
         expect(await maths("c")).eqls([1, 2, 3, 4]);
     });
 
-    it("a matrix's <row> or <column>, and a curve's <controlVectors>, each a list, adds them too", async () => {
+    it("a matrix's <row> or <column>, and a curve's <controlVectors>, built on a list's code but no collection, replace them, as before", async () => {
         const d = await load(`
 <matrix name="M"><row name="r">1 2</row><row>3 4</row></matrix>
 <matrix name="M2"><row copy="$r">5</row></matrix>
@@ -198,7 +203,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
     <controlVectors name="cv2" copy="$cv">(2,2)</controlVectors>
   </bezierControls></curve>
   <curve name="c3" through="(1,2) (3,4) (5,1)"><bezierControls>
-    <controlVectors>(1,1) (2,2)</controlVectors>
+    <controlVectors>(2,2)</controlVectors>
   </bezierControls></curve>
 </graph>
 `);
@@ -207,24 +212,23 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
             (await d.stateValue(name, "matrix")).map((row: any) =>
                 row.map((m: any) => m.tree),
             );
-        expect(await matrix("M2")).eqls([[1, 2, 5]]);
-        expect(await matrix("N2")).eqls([[1], [2], [5]]);
+        // a row is a 1×n matrix, a column an n×1 (D27), not a collection
+        // (COLL-1), so the written entries replace the source's
+        expect(await matrix("M2")).eqls([[5]]);
+        expect(await matrix("N2")).eqls([[5]]);
+        // the control vectors of one point (COLL-1), so the written vector
+        // replaces the source's, and the curve is the one written with it
         expect(
             (await d.stateValue("cv2", "vectors")).map((v: any) =>
                 v.map((m: any) => m.tree),
             ),
-        ).eqls([
-            [1, 1],
-            [2, 2],
-        ]);
-        // so the curve is the one written with both vectors, whose
-        // `symmetric` point takes the first: the source's `(1,1)`
+        ).eqls([[2, 2]]);
         const controls = async (name: string) =>
             (await d.stateValue(name, "controlVectors")).map((point: any) =>
                 point.map((v: any) => v.map((x: any) => x.tree ?? x)),
             );
         expect(await controls("c2")).eqls(await controls("c3"));
-        expect((await controls("c2"))[0][0]).eqls([1, 1]);
+        expect((await controls("c2"))[0][0]).eqls([2, 2]);
     });
 
     it("a <choiceInput> copy given choices adds them, as before", async () => {
