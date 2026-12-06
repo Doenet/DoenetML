@@ -3895,6 +3895,11 @@ fine and the other isn't.
      entry there snaps back (D85). `e0057`'s suggestion stays the one form, `<list>$s 7</list>`.
    - **A copy adds too** (D78.2): lists are `holdsItems`, so `<list copy="$l">3 4</list>` is `l`'s
      entries as written, unlinked, then `3 4`; a spreadsheet's copy, as content, adds its rows.
+   - **Done by #2783** (closing #2707) for lists and the holders: a list's copy and extend add
+     entries, a list made from any collection adds, the collection's own extend is `e0057`
+     suggesting `<list>$s 3</list>`; a matrix's `<row>`/`<column>` and `<controlVectors>` are not
+     collections, so their copies replace (COMP-4). A `<label>` in a list's extend is read as the
+     list reads it. `<spreadsheet>` as content is PR 76. Leftovers #2804.
 
 Implementation: **done by #2672** (closing #2668). Leftovers done by #2705 (closing #2677);
 what children on a `copy` do is D78.2.
