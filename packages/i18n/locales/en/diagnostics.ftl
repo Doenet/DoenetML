@@ -3435,3 +3435,9 @@ reference-index-into-branches = `{ $reference }` can't be used: an index after {
         [types] Hold one type in each.
        *[several] To use a component inside, give it a name in each and refer to it by that name.
     }
+
+# A `weight` written on a section, paragraph, list or other container that
+# does not aggregate its scores. Such a container is looked through: its
+# answers count individually, so its own weight has no effect. DoenetML names
+# (`weight`, `aggregateScores`, `<problem>`) stay in English.
+weight-ignored-without-aggregate-scores = This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.
