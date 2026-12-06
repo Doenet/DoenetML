@@ -261,6 +261,21 @@ and <tagc>section</tagc> to close one.</p>`,
                 expectNoColorContrastViolations(".doenet-viewer");
             });
         }
+
+        it("dark mode: parsons with the keyboard shortcuts open", () => {
+            loadInDarkMode(
+                `
+<parsons name="p">
+  <label>Order the steps</label>
+  <block><p>first</p></block>
+  <block><p>second</p></block>
+</parsons>`,
+                "#p",
+            );
+            cy.get('#p [data-test="parsons-shortcuts-toggle"]').click();
+            cy.get('#p [data-test="parsons-shortcuts"]').should("be.visible");
+            expectNoColorContrastViolations(".doenet-viewer");
+        });
     },
 );
 

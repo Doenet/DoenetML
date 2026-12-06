@@ -10,6 +10,8 @@ import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
     faArrowDown,
     faArrowUp,
+    faChevronDown,
+    faChevronRight,
     faGripVertical,
     faMinus,
     faPlus,
@@ -31,6 +33,7 @@ import { DynamicMath } from "./utils/DynamicMath";
 import { DescriptionPopover } from "./utils/Description";
 import { POINTER_DRAG_THRESHOLD } from "./utils/graph";
 import { useContentT, useT } from "../../utils/i18n";
+import { isMacPlatform } from "@doenet/utils";
 import "./parsons.css";
 
 interface ParsonsSVs {
@@ -96,6 +99,29 @@ const INTERACTIVE_SELECTOR =
     "a, button, input, textarea, select, [contenteditable='true'], .jxgbox, .mq-editable-field, .parsons-block-controls";
 
 /**
+ * Whether the reader is on an Apple platform (Mac, iPhone, iPad, including
+ * an iPad that reports itself as a Mac), where the modifier key is labeled
+ * Option, not Alt. `isMacPlatform` reads `navigator.userAgentData.platform`
+ * and then `navigator.platform`; when a browser gives neither, the user
+ * agent decides.
+ */
+function onApplePlatform(): boolean {
+    if (typeof navigator === "undefined") {
+        return false;
+    }
+    if (isMacPlatform()) {
+        return true;
+    }
+    const nav = navigator as Navigator & {
+        userAgentData?: { platform?: string };
+    };
+    if (nav.userAgentData?.platform || nav.platform) {
+        return false;
+    }
+    return /mac|iphone|ipad|ipod/i.test(nav.userAgent ?? "");
+}
+
+/**
  * A Parsons problem: the reader moves blocks from the unused area into the
  * solution area and orders them there.
  *
@@ -118,6 +144,11 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     } = useDoenetRenderer<ParsonsSVs>(props);
 
     const t = useT();
+
+    // The key the shortcuts are held with, by the name printed on it.
+    const modifier = onApplePlatform()
+        ? t("parsons-modifier-option", undefined, "Option")
+        : t("parsons-modifier-alt", undefined, "Alt");
 
     // The check-work button and the validation suffix follow the document's
     // language, not the reader's — see `useContentT`.
@@ -142,6 +173,10 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         validationState,
         justSubmitted: SVs.justSubmitted,
     });
+
+    // Whether the list of keyboard shortcuts is open: for this page only,
+    // never saved.
+    const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
     // What a screen reader hears after a move. The nonce gives the live
     // region a fresh node each time, so a message repeated verbatim (two
@@ -762,8 +797,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             <div id={`${id}-instructions`} className="visually-hidden">
                 {t(
                     "parsons-block-instructions",
-                    undefined,
-                    "Press Enter or Space to move this block between the solution and the unused blocks. Hold Alt and press the up or down arrow to move it within the solution.",
+                    { modifier },
+                    `Press Enter or Space to move this block between the solution and the unused blocks. Hold ${modifier} and press the up or down arrow to move it within the solution.`,
                 )}
             </div>
             <div className={areaClassNames.join(" ")}>
@@ -829,6 +864,57 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             >
                 <span key={announcement.nonce}>{announcement.text}</span>
             </div>
+            {/* The keyboard shortcuts, for sighted keyboard users, behind a
+                disclosure that starts closed. A screen reader hears them too
+                once the list is opened; each block's description already
+                gives them otherwise. */}
+            {interactive && (
+                <div className="parsons-shortcuts">
+                    <button
+                        type="button"
+                        className="parsons-shortcuts-toggle"
+                        aria-expanded={shortcutsOpen}
+                        aria-controls={`${id}-shortcuts`}
+                        data-test="parsons-shortcuts-toggle"
+                        onClick={() => setShortcutsOpen((open) => !open)}
+                    >
+                        <FontAwesomeIcon
+                            icon={
+                                (shortcutsOpen
+                                    ? faChevronDown
+                                    : faChevronRight) as IconProp
+                            }
+                            aria-hidden={true}
+                        />
+                        {t(
+                            "parsons-shortcuts-toggle",
+                            undefined,
+                            "Keyboard shortcuts",
+                        )}
+                    </button>
+                    <ul
+                        id={`${id}-shortcuts`}
+                        className="parsons-shortcuts-list"
+                        hidden={!shortcutsOpen}
+                        data-test="parsons-shortcuts"
+                    >
+                        <li>
+                            {t(
+                                "parsons-shortcut-move",
+                                undefined,
+                                "Enter or Space: move a block between the solution and the unused blocks",
+                            )}
+                        </li>
+                        <li>
+                            {t(
+                                "parsons-shortcut-reorder",
+                                { modifier },
+                                `${modifier}+Up or ${modifier}+Down: move a block within the solution`,
+                            )}
+                        </li>
+                    </ul>
+                </div>
+            )}
             {description}
             {checkWorkComponent}
             {answerResponseButton}

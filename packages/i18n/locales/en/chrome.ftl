@@ -153,9 +153,23 @@ parsons-move-down = Move down
 parsons-solution-block-controls = Controls for solution step { $position }
 parsons-unused-block-controls = Controls for unused block { $position }
 
+# The name of the modifier key the shortcuts below are held with, as it is
+# printed on the keyboard: Option on Apple platforms, Alt elsewhere.
+parsons-modifier-option = Option
+parsons-modifier-alt = Alt
+
 # Read to a screen reader as the description of every block, so a keyboard
-# user learns the shortcuts a focused block answers to.
-parsons-block-instructions = Press Enter or Space to move this block between the solution and the unused blocks. Hold Alt and press the up or down arrow to move it within the solution.
+# user learns the shortcuts a focused block answers to. $modifier is
+# `parsons-modifier-option` or `parsons-modifier-alt`.
+parsons-block-instructions = Press Enter or Space to move this block between the solution and the unused blocks. Hold { $modifier } and press the up or down arrow to move it within the solution.
+
+# The button under the problem that opens and closes the list of keyboard
+# shortcuts.
+parsons-shortcuts-toggle = Keyboard shortcuts
+
+# The items of that list. $modifier is as above.
+parsons-shortcut-move = Enter or Space: move a block between the solution and the unused blocks
+parsons-shortcut-reorder = { $modifier }+Up or { $modifier }+Down: move a block within the solution
 
 # Announced to a screen reader after a move into or within the solution.
 # $position is the block's new place in the solution, counting from 1, and

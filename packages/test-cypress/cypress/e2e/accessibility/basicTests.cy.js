@@ -1195,6 +1195,9 @@ describe("Basic accessibility tests", { tags: ["@group5"] }, function () {
         });
 
         cy.get("#p").should("be.visible");
+        // checked with the keyboard shortcuts open
+        cy.get('#p [data-test="parsons-shortcuts-toggle"]').click();
+        cy.get('#p [data-test="parsons-shortcuts"]').should("be.visible");
 
         cy.checkAccessibility([".doenet-viewer"], {
             onlyWarnImpacts: ["moderate", "minor"],

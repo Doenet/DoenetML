@@ -59,7 +59,12 @@ export type MessageKey =
     | "parsons-move-down"
     | "parsons-solution-block-controls"
     | "parsons-unused-block-controls"
+    | "parsons-modifier-option"
+    | "parsons-modifier-alt"
     | "parsons-block-instructions"
+    | "parsons-shortcuts-toggle"
+    | "parsons-shortcut-move"
+    | "parsons-shortcut-reorder"
     | "parsons-moved-to-solution"
     | "parsons-moved-within-solution"
     | "parsons-moved-to-unused"
@@ -835,7 +840,12 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-move-down",
     "parsons-solution-block-controls",
     "parsons-unused-block-controls",
+    "parsons-modifier-option",
+    "parsons-modifier-alt",
     "parsons-block-instructions",
+    "parsons-shortcuts-toggle",
+    "parsons-shortcut-move",
+    "parsons-shortcut-reorder",
     "parsons-moved-to-solution",
     "parsons-moved-within-solution",
     "parsons-moved-to-unused",

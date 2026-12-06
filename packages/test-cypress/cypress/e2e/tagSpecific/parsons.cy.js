@@ -576,4 +576,167 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
             });
         });
     });
+    /**
+     * Visit the test page with the browser reporting `platform`, as
+     * `navigator.userAgentData.platform` (or not at all, when `null`),
+     * `navigator.platform` and, when given, `navigator.userAgent`.
+     */
+    function visitAs({ uaDataPlatform, platform, userAgent }) {
+        cy.visit("/", {
+            onBeforeLoad(win) {
+                Object.defineProperty(win.navigator, "userAgentData", {
+                    get: () =>
+                        uaDataPlatform === null
+                            ? undefined
+                            : { platform: uaDataPlatform },
+                });
+                Object.defineProperty(win.navigator, "platform", {
+                    get: () => platform,
+                });
+                if (userAgent !== undefined) {
+                    Object.defineProperty(win.navigator, "userAgent", {
+                        get: () => userAgent,
+                    });
+                }
+            },
+        });
+    }
+
+    /**
+     * Press a key as the browser itself would (Chrome's DevTools protocol),
+     * so a native button acts on it: `cy.type` does not turn Enter or Space
+     * on a button into a click.
+     */
+    function pressKey(key) {
+        const keys = {
+            Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
+            Space: { code: "Space", windowsVirtualKeyCode: 32, text: " " },
+        };
+        const { code, windowsVirtualKeyCode, text } = keys[key];
+        const keyName = key === "Space" ? " " : key;
+        for (const type of ["keyDown", "keyUp"]) {
+            cy.wrap(null).then(() =>
+                Cypress.automation("remote:debugger:protocol", {
+                    command: "Input.dispatchKeyEvent",
+                    params: {
+                        type,
+                        key: keyName,
+                        code,
+                        windowsVirtualKeyCode,
+                        ...(type === "keyDown" ? { text } : {}),
+                    },
+                }),
+            );
+        }
+    }
+
+    const toggleSelector = `${parsonsSelector} [data-test="parsons-shortcuts-toggle"]`;
+    const shortcutsSelector = `${parsonsSelector} [data-test="parsons-shortcuts"]`;
+
+    it("shortcuts name Option on Apple platforms and Alt elsewhere", () => {
+        const cases = [
+            { uaDataPlatform: "macOS", platform: "MacIntel", key: "Option" },
+            // an iPad that reports itself as a Mac
+            { uaDataPlatform: null, platform: "MacIntel", key: "Option" },
+            { uaDataPlatform: null, platform: "iPhone", key: "Option" },
+            // neither platform given: the user agent decides
+            {
+                uaDataPlatform: null,
+                platform: "",
+                userAgent:
+                    "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+                key: "Option",
+            },
+            { uaDataPlatform: "Windows", platform: "Win32", key: "Alt" },
+            { uaDataPlatform: "Linux", platform: "Linux x86_64", key: "Alt" },
+            { uaDataPlatform: "Android", platform: "Linux armv8l", key: "Alt" },
+        ];
+        for (const { key, ...platform } of cases) {
+            visitAs(platform);
+            postDoenetML(createParsonsDoenetML(), 1);
+            waitForParsonsLoaded();
+            cy.get("#p-instructions").should(
+                "contain.text",
+                `Hold ${key} and press the up or down arrow`,
+            );
+            cy.get(toggleSelector).click();
+            cy.get(shortcutsSelector)
+                .should("be.visible")
+                .and("contain.text", `${key}+Up or ${key}+Down`);
+        }
+    });
+
+    it("the keyboard shortcuts open and close, by click and by keyboard", () => {
+        postDoenetML(createParsonsDoenetML(), 1);
+        waitForParsonsLoaded();
+
+        // Closed at first.
+        cy.get(toggleSelector)
+            .should("have.attr", "aria-expanded", "false")
+            .and("have.attr", "aria-controls", "p-shortcuts")
+            .and("contain.text", "Keyboard shortcuts");
+        cy.get(shortcutsSelector).should("not.be.visible");
+
+        // A click opens it, and another closes it.
+        cy.get(toggleSelector).click();
+        cy.get(toggleSelector).should("have.attr", "aria-expanded", "true");
+        cy.get(shortcutsSelector)
+            .should("be.visible")
+            .find("li")
+            .should("have.length", 2);
+        cy.get(shortcutsSelector).should(
+            "contain.text",
+            "Enter or Space: move a block between the solution and the unused blocks",
+        );
+        cy.get(shortcutsSelector).should("not.contain.text", "indentation");
+        cy.get(toggleSelector).click();
+        cy.get(toggleSelector).should("have.attr", "aria-expanded", "false");
+        cy.get(shortcutsSelector).should("not.be.visible");
+
+        // From the keyboard: Enter and Space on the focused button.
+        cy.get(toggleSelector).focus();
+        pressKey("Enter");
+        cy.get(toggleSelector).should("have.attr", "aria-expanded", "true");
+        cy.get(shortcutsSelector).should("be.visible");
+        cy.focused().should(
+            "have.attr",
+            "data-test",
+            "parsons-shortcuts-toggle",
+        );
+        pressKey("Space");
+        cy.get(toggleSelector).should("have.attr", "aria-expanded", "false");
+        cy.get(shortcutsSelector).should("not.be.visible");
+
+        // At least 24 px tall and wide.
+        cy.get(toggleSelector).should(($b) => {
+            const r = $b[0].getBoundingClientRect();
+            expect(r.width).gte(24);
+            expect(r.height).gte(24);
+        });
+    });
+
+    it("the open keyboard shortcuts reflow at 320 px", () => {
+        cy.viewport(320, 640);
+        postDoenetML(createParsonsDoenetML(), 1);
+        waitForParsonsLoaded();
+        cy.get(toggleSelector).click();
+        cy.get(shortcutsSelector).should(($ul) => {
+            expect($ul[0].scrollWidth).lte($ul[0].clientWidth);
+            const root = $ul[0]
+                .closest(".parsons-root")
+                .getBoundingClientRect();
+            expect($ul[0].getBoundingClientRect().right).lte(root.right);
+        });
+        cy.document().should((doc) => {
+            expect(doc.documentElement.scrollWidth).lte(
+                doc.documentElement.clientWidth,
+            );
+        });
+    });
+
+    it("the keyboard shortcuts are not offered when the blocks cannot move", () => {
+        postDoenetML(createParsonsDoenetML(`disabled`), 1);
+        waitForParsonsLoaded();
+        cy.get(toggleSelector).should("not.exist");
+    });
 });
