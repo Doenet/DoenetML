@@ -51,9 +51,16 @@
         min-height: 2.5em;
     }
 
+    /* The buttons sit beside the content when there is room for both and
+       wrap to a line of their own when content that cannot wrap (a <pre>
+       line, wide math) needs the width: `.parsons-block-main` grows from
+       nothing and is never narrower than its content's narrowest layout,
+       up to the block's full width, so it pushes the buttons down rather
+       than running under them. */
     .parsons-block {
         position: relative;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
         border: 1px solid var(--canvasText);
@@ -94,10 +101,30 @@
         opacity: 0.6;
     }
 
+    .parsons-block-main {
+        flex: 1 1 0;
+        max-width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    /* Wider than the whole block, content scrolls sideways inside it. The
+       padding (taken back by the margin) keeps the focus rings of inputs
+       inside the block from being clipped by the scroll container. */
     .parsons-block-content {
         flex: 1 1 auto;
         min-width: 0;
         overflow-wrap: anywhere;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 4px;
+        margin: -4px;
+    }
+
+    .parsons-block-content:focus-visible {
+        outline: 2px solid var(--canvasText);
+        outline-offset: -2px;
     }
 
     /* A `<p>` renders as `div.para`, whose paragraph margins have no place
@@ -110,6 +137,8 @@
         display: flex;
         gap: 2px;
         flex: 0 0 auto;
+        /* On a line of their own, still at the block's end. */
+        margin-inline-start: auto;
     }
 
     .parsons-control {

@@ -1,6 +1,7 @@
 import React, {
     useContext,
     useEffect,
+    useLayoutEffect,
     useRef,
     useState,
     ReactNode,
@@ -122,6 +123,47 @@ function onApplePlatform(): boolean {
 }
 
 /**
+ * A block's content. Content that cannot wrap (a `<pre>` line, wide math)
+ * scrolls sideways inside it rather than running under the buttons or out of
+ * the block; while it does, the content is a tab stop of its own, so it can
+ * be scrolled from the keyboard (WCAG 2.1.1; axe's scrollable-region rule).
+ */
+function BlockContent({ children }: { children: ReactNode }) {
+    const contentRef = useRef<HTMLDivElement | null>(null);
+    const [scrolls, setScrolls] = useState(false);
+
+    useLayoutEffect(() => {
+        const el = contentRef.current;
+        if (!el) {
+            return;
+        }
+        const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+        check();
+        if (typeof ResizeObserver === "undefined") {
+            return;
+        }
+        // The content's own size changes when the block narrows; its
+        // children's when math is typeset or a graph is drawn.
+        const observer = new ResizeObserver(check);
+        observer.observe(el);
+        for (const child of Array.from(el.children)) {
+            observer.observe(child);
+        }
+        return () => observer.disconnect();
+    }, [children]);
+
+    return (
+        <div
+            ref={contentRef}
+            className="parsons-block-content"
+            tabIndex={scrolls ? 0 : undefined}
+        >
+            {children}
+        </div>
+    );
+}
+
+/**
  * A Parsons problem: the reader moves blocks from the unused area into the
  * solution area and orders them there.
  *
@@ -183,8 +225,13 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     // removals in a row) is still announced.
     const [announcement, setAnnouncement] = useState({ text: "", nonce: 0 });
 
-    // The block to focus once the arrangement it was moved in has rendered.
-    const focusBlockRef = useRef<number | null>(null);
+    // Where focus goes once the arrangement a move made has rendered: the
+    // button that made the move (its `data-test`), if the block still has it
+    // and it is enabled, or else the block itself.
+    const focusAfterMoveRef = useRef<{
+        slot: number;
+        control: string | null;
+    } | null>(null);
 
     const pointerRef = useRef<PointerTracking | null>(null);
     const [drag, setDrag] = useState<DragState | null>(null);
@@ -196,13 +243,15 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     const unusedKey = unusedSlots.join(",");
 
     useEffect(() => {
-        const slot = focusBlockRef.current;
-        focusBlockRef.current = null;
-        if (slot === null) {
+        const target = focusAfterMoveRef.current;
+        focusAfterMoveRef.current = null;
+        if (target === null) {
             return;
         }
-        // Reclaim only the focus the move itself displaced (its button or
-        // list item was unmounted), never a place the reader has since gone.
+        // Keep focus in the parsons after a move: re-rendering moves or
+        // replaces the block's list item, which drops focus to the page.
+        // Never take it from somewhere outside the parsons the reader has
+        // since gone.
         const active = document.activeElement;
         if (
             active &&
@@ -211,9 +260,39 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         ) {
             return;
         }
-        ref.current
-            ?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)
-            ?.focus();
+        const block = ref.current?.querySelector<HTMLElement>(
+            `[data-slot="${target.slot}"]`,
+        );
+        if (!block) {
+            return;
+        }
+        // Back to the button used, so pressing it again repeats the move
+        // (Move up twice moves the block two places). When that button is
+        // now disabled (Move up at the top, Move down at the bottom), to the
+        // other arrow, so a key pressed once too often stays among the
+        // reorder buttons and does nothing worse than move the block back.
+        // Only when the button is gone (Move to solution, Remove from
+        // solution), or both arrows are disabled, or the move came from a
+        // key on the block or a drag, does focus go to the block.
+        const enabledControl = (testId: string | null) => {
+            const button = testId
+                ? block.querySelector<HTMLButtonElement>(
+                      `.parsons-block-controls [data-test="${testId}"]`,
+                  )
+                : null;
+            return button && !button.disabled ? button : null;
+        };
+        const opposite: Record<string, string> = {
+            "parsons-move-up": "parsons-move-down",
+            "parsons-move-down": "parsons-move-up",
+        };
+        (
+            enabledControl(target.control) ??
+            enabledControl(
+                target.control ? (opposite[target.control] ?? null) : null,
+            ) ??
+            block
+        ).focus();
     }, [solutionKey]);
 
     // A drag cannot outlive what it started in: end it when the blocks stop
@@ -267,10 +346,13 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         slot,
         toArea,
         toPosition,
+        control = null,
     }: {
         slot: number;
         toArea: Area;
         toPosition?: number;
+        /** The `data-test` of the button that asked for the move, if any. */
+        control?: string | null;
     }) {
         if (!interactive) {
             return;
@@ -283,7 +365,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             if (!wasInSolution) {
                 return;
             }
-            focusBlockRef.current = slot;
+            focusAfterMoveRef.current = { slot, control };
             callAction({
                 action: actions.moveBlock,
                 args: { slot, toArea },
@@ -307,7 +389,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             return;
         }
 
-        focusBlockRef.current = slot;
+        focusAfterMoveRef.current = { slot, control };
         callAction({
             action: actions.moveBlock,
             args: { slot, toArea, toPosition: position },
@@ -427,6 +509,20 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         if ((e.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) {
             return;
         }
+        // A press on the scroll bar of content that scrolls sideways is the
+        // scroll bar's.
+        const content = (e.target as HTMLElement).closest<HTMLElement>(
+            ".parsons-block-content",
+        );
+        if (
+            content &&
+            e.clientY >
+                content.getBoundingClientRect().top +
+                    content.clientTop +
+                    content.clientHeight
+        ) {
+            return;
+        }
         const { left, top } = e.currentTarget.getBoundingClientRect();
         pointerRef.current = {
             slot,
@@ -536,7 +632,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         label: string;
         icon: IconProp;
         testId: string;
-        onClick: () => void;
+        /** Called with the button's `data-test`, to name it to `move`. */
+        onClick: (control: string) => void;
         disabled?: boolean;
     }) {
         return (
@@ -548,7 +645,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 title={label}
                 data-test={testId}
                 disabled={!interactive || disabled}
-                onClick={onClick}
+                onClick={() => onClick(testId)}
             >
                 <FontAwesomeIcon icon={icon} />
             </button>
@@ -582,7 +679,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           ),
                           icon: faPlus as IconProp,
                           testId: "parsons-move-to-solution",
-                          onClick: () => move({ slot, toArea: "solution" }),
+                          onClick: (control) =>
+                              move({ slot, toArea: "solution", control }),
                       }),
                   ]
                 : [
@@ -592,11 +690,12 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           icon: faArrowUp as IconProp,
                           testId: "parsons-move-up",
                           disabled: position === 1,
-                          onClick: () =>
+                          onClick: (control) =>
                               move({
                                   slot,
                                   toArea: "solution",
                                   toPosition: position - 1,
+                                  control,
                               }),
                       }),
                       controlButton({
@@ -605,11 +704,12 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           icon: faArrowDown as IconProp,
                           testId: "parsons-move-down",
                           disabled: position === solutionSlots.length,
-                          onClick: () =>
+                          onClick: (control) =>
                               move({
                                   slot,
                                   toArea: "solution",
                                   toPosition: position + 1,
+                                  control,
                               }),
                       }),
                       controlButton({
@@ -621,7 +721,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                           ),
                           icon: faMinus as IconProp,
                           testId: "parsons-move-to-unused",
-                          onClick: () => move({ slot, toArea: "unused" }),
+                          onClick: (control) =>
+                              move({ slot, toArea: "unused", control }),
                       }),
                   ];
 
@@ -649,13 +750,23 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 onLostPointerCapture={onPointerCancel}
                 onDragStart={(e) => e.preventDefault()}
             >
-                {interactive && (
-                    <span className="parsons-block-handle" aria-hidden={true}>
-                        <FontAwesomeIcon icon={faGripVertical as IconProp} />
-                    </span>
-                )}
-                <div className="parsons-block-content">
-                    {children[SVs.slotChildIndices[slot - 1]]}
+                {/* The grip and the content stay on one line; the buttons
+                    wrap to a line of their own when content that cannot
+                    wrap leaves them no room beside it (parsons.css). */}
+                <div className="parsons-block-main">
+                    {interactive && (
+                        <span
+                            className="parsons-block-handle"
+                            aria-hidden={true}
+                        >
+                            <FontAwesomeIcon
+                                icon={faGripVertical as IconProp}
+                            />
+                        </span>
+                    )}
+                    <BlockContent>
+                        {children[SVs.slotChildIndices[slot - 1]]}
+                    </BlockContent>
                 </div>
                 <div
                     className="parsons-block-controls"
@@ -826,9 +937,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                             className="parsons-block parsons-statement"
                             data-test="parsons-statement"
                         >
-                            <div className="parsons-block-content">
-                                {statement}
-                            </div>
+                            <BlockContent>{statement}</BlockContent>
                         </div>
                     )}
                     <ul
