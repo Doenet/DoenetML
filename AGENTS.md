@@ -198,7 +198,7 @@ This includes review-comment replies posted via `gh api ... /replies`, full revi
 
 ## Agent Skills
 
-Project skills live in `.claude/skills/<name>/SKILL.md`, where both Claude Code and GitHub Copilot find them. They cover changesets, DoenetML and PreTeXt authoring, docs authoring, and fetching the DoenetML behind a doenet.org activity link. Add new skills there too.
+Project skills live in `.claude/skills/<name>/SKILL.md`, where both Claude Code and GitHub Copilot find them; `.agents/skills` is a symlink to the same folder for agents that look there. They cover changesets, DoenetML and PreTeXt authoring, docs authoring, and fetching the DoenetML behind a doenet.org activity link. Add new skills there too.
 
 ## Releasing
 
