@@ -116,6 +116,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     const {
         componentIdx,
         id,
+        rootName,
         SVs,
         docId,
         activityId,
@@ -1021,12 +1022,14 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     let answerResponseButton = null;
     if (showAnswerResponseButton) {
         answerResponseButton = (
+            // Named as the `submitted` event names it (`rootName`), as
+            // `<answer>` does: an unnamed matching's DOM `id` is its index.
             <AnswerResponseButton
-                answerId={id}
+                answerId={rootName}
                 answerComponentIdx={componentIdx}
                 docId={docId}
                 activityId={activityId}
-                numResponses={answerResponseCounts?.[id]}
+                numResponses={answerResponseCounts?.[rootName]}
                 flags={flags}
             />
         );

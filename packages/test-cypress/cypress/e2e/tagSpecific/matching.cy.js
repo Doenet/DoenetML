@@ -556,6 +556,69 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.text", "Not moved yet: press Move");
     });
 
+    it("the response count button is keyed by the submitted event's name", () => {
+        // An unnamed matching's DOM id is its index; its `submitted` event
+        // names it by its state id. The count must be read by the latter.
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_allowSaveEvents").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
+
+        const counts = {};
+        const doenetML = `
+<matching shuffleOrder="false">
+    <label>Unnamed</label>
+    <match><premise>one</premise><response>uno</response></match>
+</matching>
+<matching name="m2" shuffleOrder="false">
+    <label>Named</label>
+    <match><premise>two</premise><response>dos</response></match>
+</matching>
+`;
+        cy.window().then((win) => {
+            win.addEventListener("message", (e) => {
+                if (
+                    e.data.subject === "SPLICE.sendEvent" &&
+                    e.data.data.verb === "submitted"
+                ) {
+                    const name = JSON.parse(e.data.data.object).rootName;
+                    counts[name] = (counts[name] ?? 0) + 1;
+                }
+            });
+            win.postMessage({ doenetML }, "*");
+        });
+
+        const roots = () =>
+            cy.get('.doenet-viewer [data-test="matching-root"]');
+        function submit(n, matchFirst) {
+            if (matchFirst) {
+                roots()
+                    .eq(n)
+                    .find('[data-test="matching-select"]')
+                    .select("A: " + (n === 0 ? "uno" : "dos"));
+                roots().eq(n).find('[data-test="matching-apply"]').click();
+            }
+            roots().eq(n).find('[id$="_button"]').click();
+        }
+
+        // one submission of the unnamed matching, two of m2
+        submit(0, true);
+        submit(1, true);
+        roots().eq(1).find('[data-test="matching-reset"]').click();
+        submit(1, false);
+        cy.wrap(counts).should((c) => {
+            expect(Object.values(c).sort()).deep.equal([1, 2]);
+            expect(c.m2).eq(2);
+        });
+
+        cy.reload();
+        cy.window().then((win) => {
+            win.postMessage({ doenetML, answerResponseCounts: counts }, "*");
+        });
+        roots().eq(0).find(".answer-response-button").should("have.text", "1");
+        cy.get("#m2 .answer-response-button").should("have.text", "2");
+    });
+
     it("the drag handle is at least 24 by 24 CSS px", () => {
         post(datesDoenetML());
         premise(1)
