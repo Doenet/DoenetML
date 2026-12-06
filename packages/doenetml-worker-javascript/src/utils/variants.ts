@@ -680,21 +680,11 @@ export function determineVariantsForSection({
         const rng = seedrandom.alea("0");
         const N = uniqueResult.numVariants;
 
-        // Shuffle the unique indices and choose maxIndex of them
-        // (We don't actually have to shuffle them all, just shuffle into the first part of the array of size maxIndex)
-        // https://stackoverflow.com/a/11935263
-        const uniqueIndices = [...Array(N).keys()].map((i) => i + 1);
-
-        for (let i = 0; i < maxIndex; i++) {
-            const rand = rng();
-            const j = i + Math.floor(rand * (N - i));
-            [uniqueIndices[i], uniqueIndices[j]] = [
-                uniqueIndices[j],
-                uniqueIndices[i],
-            ];
-        }
-
-        const uniqueIndicesToChooseFrom = uniqueIndices.slice(0, maxIndex);
+        const uniqueIndicesToChooseFrom = shuffledFirstUniqueIndices({
+            numIndices: N,
+            numToChoose: maxIndex,
+            rng,
+        });
 
         for (const { variant, index, seed } of variantsIndicesSeedsToInclude) {
             allPossibleVariantUniqueIndices.push(
@@ -728,6 +718,49 @@ export function determineVariantsForSection({
         success: true,
         numVariants,
     };
+}
+
+/**
+ * The first `numToChoose` entries of a Fisher-Yates shuffle of the unique
+ * indices `1, ..., numIndices`, drawing one number from `rng` per entry.
+ *
+ * Only the first `numToChoose` positions are shuffled into
+ * (https://stackoverflow.com/a/11935263), and the array of all `numIndices`
+ * indices is never built: a position that has not been swapped holds its own
+ * index plus one, so only the swapped positions are kept, in a map. Memory is
+ * O(`numToChoose`) rather than O(`numIndices`), which matters because
+ * `numIndices` is the product of every descendant's number of unique variants
+ * and reaches the millions (a shuffled `<choiceInput>` of 10 choices alone has
+ * 10! = 3,628,800).
+ *
+ * The result, and the calls made to `rng`, are the same as those of shuffling
+ * the full array in place: each step swaps position `i` with a position `j`
+ * in `i, ..., numIndices - 1`.
+ *
+ * Requires `numToChoose <= numIndices`.
+ */
+export function shuffledFirstUniqueIndices({
+    numIndices,
+    numToChoose,
+    rng,
+}: {
+    numIndices: number;
+    numToChoose: number;
+    rng: () => number;
+}): number[] {
+    const swapped = new Map<number, number>();
+    const valueAt = (position: number) => swapped.get(position) ?? position + 1;
+
+    const chosen: number[] = [];
+    for (let i = 0; i < numToChoose; i++) {
+        const j = i + Math.floor(rng() * (numIndices - i));
+        const valueAtI = valueAt(i);
+        chosen.push(valueAt(j));
+        swapped.set(j, valueAtI);
+        // Later steps only read positions after `i`.
+        swapped.delete(i);
+    }
+    return chosen;
 }
 
 /** How many variant names `doenet-e0079` lists before it shortens the list. */
