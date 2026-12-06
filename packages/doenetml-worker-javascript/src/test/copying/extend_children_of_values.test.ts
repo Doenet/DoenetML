@@ -223,16 +223,15 @@ describe("Children inside an extend of a value or an object are an error at load
         expect(await d.typeOf("x")).eq("_error");
     });
 
-    it("a mathList", async () => {
+    it("not a mathList, which adds entries after its source's (D71 item 8)", async () => {
         const d = await load(
             `<mathList name="s">1 2</mathList><mathList name="x" extend="$s">3</mathList>`,
         );
-        const expected = [
-            valueError("mathList", "$s", "<mathList>$s 3</mathList>"),
-        ];
-        expect(d.diagnostics()).eqls(expected);
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("x", "numItems")).eq(3);
         await d.reload();
-        expect(d.diagnostics()).eqls(expected);
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("x", "numItems")).eq(3);
     });
 
     it("in a case not yet true, at load", async () => {
@@ -284,7 +283,6 @@ describe("Children inside an extend of a value or an object are an error at load
 <text name="x2" extend="$t"> <label>L</label> </text>
 <math name="x3" extend="$m"><shortDescription>S</shortDescription></math>
 <m name="x4" extend="$e"><label>L</label></m>
-<mathList name="x5" extend="$ml"><label>L</label></mathList>
 <boolean name="x6" extend="$b"><label>L</label></boolean>
 <point name="x7" extend="$P"><shortDescription>S</shortDescription></point>
 <number name="x8" extend="$n"><label>L</label><description>D</description></number>
@@ -295,7 +293,6 @@ describe("Children inside an extend of a value or an object are an error at load
             presentationError("text", "$t", "`<label>`"),
             presentationError("math", "$m", "`<shortDescription>`"),
             presentationError("m", "$e", "`<label>`"),
-            presentationError("mathList", "$ml", "`<label>`"),
             presentationError("boolean", "$b", "`<label>`"),
             presentationError("point", "$P", "`<shortDescription>`"),
             `doenet-e0057: A \`<number>\` takes none of \`<label>\`, \`<description>\`, and an \`extend\` of \`$n\` is the same \`<number>\`, so it can't be given them. To show \`$n\` again, remove them.`,

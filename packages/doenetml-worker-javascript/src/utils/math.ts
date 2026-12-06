@@ -1538,6 +1538,18 @@ export function editKeepsDimension(desiredValue: any, numDimensions: number) {
 }
 
 /**
+ * For each workspace `preprocessMathInverseDefinition` merged a vector into,
+ * by its workspace key, the entries of the vector that still hold the value
+ * from before the update: filled in from the current value, and not written
+ * since. Kept beside the workspace rather than in it, as some inverse
+ * definitions read the keys of their workspace.
+ */
+const carriedEntriesByWorkspace = new WeakMap<
+    object,
+    Record<string, Set<number>>
+>();
+
+/**
  * Preprocess the desired value within the inverse definition of a math state variable
  * to fill in any any vector components.
  *
@@ -1550,6 +1562,14 @@ export function editKeepsDimension(desiredValue: any, numDimensions: number) {
  * If the desired value is a list, then recurse on the list components,
  * keeping track of the list indices used in order to find the current value
  * of the given list component.
+ *
+ * Returns, besides the filled-in `desiredValue` and the entries it was asked
+ * to leave alone (`vectorComponentsNotAffected`), which of those entries hold
+ * the value from before the update (`entriesCarried`): filled in from the
+ * current value, rather than from a value written earlier in the update.
+ * `$P.x` of `<math name="P">(0, 1)</math>` writes all of `P`, its `y`
+ * carried; a drag can write another `y` to `P` through `$P` in the same
+ * update, and only that one is the drag's (#2781 decision 5).
  */
 export async function preprocessMathInverseDefinition({
     desiredValue,
@@ -1594,11 +1614,21 @@ export async function preprocessMathInverseDefinition({
         workspaceKey += `_list_` + listIndex.join("_");
     }
 
+    // The entries of the value being built that hold the value from before
+    // the update, not one written in it (see `entriesCarried` below).
+    let carried: Set<number>;
+
     if (workspace[workspaceKey]) {
         // if have value from workspace
         // we will merge components from desired value into workspace value
         valueAst = workspace[workspaceKey].slice(0, desiredValue.tree.length);
+        carried = new Set(
+            carriedEntriesByWorkspace.get(workspace)?.[workspaceKey] ?? [],
+        );
     } else {
+        carried = new Set(
+            desiredValue.tree.slice(1).map((_: any, ind: number) => ind + 1),
+        );
         let currentValue = await stateValues[variableName];
 
         if (currentValue) {
@@ -1639,15 +1669,25 @@ export async function preprocessMathInverseDefinition({
                 vectorComponentsNotAffected.push(ind);
             } else {
                 valueAst[ind] = value;
+                carried.delete(ind);
             }
         }
         desiredValue = me.fromAst(valueAst);
         workspace[workspaceKey] = valueAst;
+        let carriedEntries = carriedEntriesByWorkspace.get(workspace);
+        if (!carriedEntries) {
+            carriedEntries = {};
+            carriedEntriesByWorkspace.set(workspace, carriedEntries);
+        }
+        carriedEntries[workspaceKey] = carried;
 
         if (foundNotAffected) {
             return {
                 desiredValue,
                 vectorComponentsNotAffected,
+                entriesCarried: vectorComponentsNotAffected.filter((ind) =>
+                    carried.has(ind),
+                ),
             };
         } else {
             return { desiredValue };

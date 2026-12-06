@@ -1908,17 +1908,13 @@ export function checkBooleanNumberMixAtLoad({
     /**
      * Whether `component` is an `extend` (a linked `_copy`, not a `copy` or
      * a `copyWithState`) of a value or an object, not a container, with
-     * children written inside it (`doenet-e0057`).
+     * children written inside it (`doenet-e0057`). Not a list tag written
+     * with `extend` (`<mathList extend="$ml">$b</mathList>`), which holds
+     * the extend beside the children written in it (`convertToCopy.ts`):
+     * they are its own entries after the source's (D71 item 8), judged as
+     * in `<mathList>$ml $b</mathList>`.
      */
     function isExtendGivenChildren(component: SerializedComponent) {
-        if (component.doenetAttributes?.extendListViaComposite !== undefined) {
-            // A list tag written with `extend` (`<mathList
-            // extend="$ml">$b</mathList>`) holds the extend beside the
-            // children written in it (`convertToCopy.ts`), which are an
-            // error at load if any (`doenet-e0057`, D71), not also judged
-            // as entries (#2677 item 7).
-            return true;
-        }
         if (
             component.componentType !== "_copy" ||
             !component.attributes?._copyInChildren ||
