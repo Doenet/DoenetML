@@ -36,13 +36,9 @@ line-equation-invalid-format = Ụdị na-ezighị ezi maka nhata ahịrị na m
 
 ray-overprescribed-through = E ji through, endpoint na direction kọwaa ụzarụ ọnụ. A na-eleghara through e depụtara anya.
 
-ray-dimension-mismatch = numDimensions adabaghị n'ụzarụ.
-
 ## `<vector>`
 
 vector-overprescribed-head = E ji head, tail na displacement kọwaa vekta ọnụ. A na-eleghara head e depụtara anya.
-
-vector-dimension-mismatch = numDimensions adabaghị na vekta.
 
 ## Attracting and constraining
 

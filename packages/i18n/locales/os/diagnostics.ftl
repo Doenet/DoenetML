@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } æмæ { $variable2 } ивгæ б�
 
 ray-overprescribed-through = Луч through, endpoint æмæ direction-æй лæвæрд у. Лæвæрд through нымад нæ цæуы.
 
-ray-dimension-mismatch = лучы numDimensions нæ фидауы.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail æмæ displacement-æй лæвæрд у. Лæвæрд head нымад нæ цæуы.
-
-vector-dimension-mismatch = векторы numDimensions нæ фидауы.
 
 ## Attracting and constraining
 

@@ -39,13 +39,9 @@ line-equation-invalid-format = Kar ekwasiyon dumo si boori { $variable1 } nda { 
 
 ray-overprescribed-through = I na hayno ci nda through, endpoint nda direction.  I ga through kaŋ i ci furu.
 
-ray-dimension-mismatch = numDimensions si saba hayno ra.
-
 ## `<vector>`
 
 vector-overprescribed-head = I na vekteero ci nda head, tail nda displacement.  I ga head kaŋ i ci furu.
-
-vector-dimension-mismatch = numDimensions si saba vekteero ra.
 
 ## Attracting and constraining
 

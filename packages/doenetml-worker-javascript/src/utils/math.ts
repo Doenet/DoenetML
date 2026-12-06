@@ -220,8 +220,9 @@ export function textToMathFactory({
     // and `35203423.02352343201` came back as `35203423.023523435`. The parser
     // itself holds the decimal exactly, and skipping the round-trip is what
     // lets it reach the display path intact.
-    return (x: string) =>
-        withEmptySetsWritten(
+    return (written: string) => {
+        const x = withAngleBracketsWritten(written);
+        return withEmptySetsWritten(
             me.fromText(x, {
                 appliedFunctionSymbols,
                 functionSymbols,
@@ -230,6 +231,25 @@ export function textToMathFactory({
             }),
             x,
         );
+    };
+}
+
+/**
+ * `text`, math written as text, with LaTeX's angle brackets `\langle` and
+ * `\rangle` (also after `\left` and `\right`) as `⟨` and `⟩`, which the
+ * text parser reads as a vector (D82, amended December 2026):
+ * `<point>\langle 5,6\rangle</point>` is `(5, 6)`, as `⟨5,6⟩` is and as
+ * the same typed into a `<mathInput>` is (#2778).
+ */
+export function withAngleBracketsWritten(text: string): string {
+    if (!text.includes("\\langle") && !text.includes("\\rangle")) {
+        return text;
+    }
+    return text
+        .replace(/\\left\s*\\langle(?![a-zA-Z])/g, "⟨")
+        .replace(/\\right\s*\\rangle(?![a-zA-Z])/g, "⟩")
+        .replace(/\\langle(?![a-zA-Z])/g, "⟨")
+        .replace(/\\rangle(?![a-zA-Z])/g, "⟩");
 }
 
 export var latexToAst = new me.converters.latexToAstObj({

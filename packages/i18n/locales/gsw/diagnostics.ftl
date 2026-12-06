@@ -72,13 +72,9 @@ line-equation-invalid-format = Ungültigs Format für d Gliichig vo de Grad i de
 
 ray-overprescribed-through = De Strahl isch dur through, endpoint und direction festgleit.  Es aagäh through wird ignoriert.
 
-ray-dimension-mismatch = numDimensions passt im Strahl nöd zäme.
-
 ## `<vector>`
 
 vector-overprescribed-head = De Vektor isch dur head, tail und displacement festgleit.  Es aagäh head wird ignoriert.
-
-vector-dimension-mismatch = numDimensions passt im Vektor nöd zäme.
 
 ## Attracting and constraining
 

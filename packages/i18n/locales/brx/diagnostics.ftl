@@ -38,13 +38,9 @@ line-equation-invalid-format = चर { $variable1 } आरो { $variable2 }आ
 
 ray-overprescribed-through = किरणखौ through, endpoint आरो direction — मोनथामजों थि खालामबाय। होनाय through नायखानाय जाबाय।
 
-ray-dimension-mismatch = किरणआव numDimensions मिलिआखै।
-
 ## `<vector>`
 
 vector-overprescribed-head = सदिशखौ head, tail आरो displacement — मोनथामजों थि खालामबाय। होनाय head नायखानाय जाबाय।
-
-vector-dimension-mismatch = सदिशआव numDimensions मिलिआखै।
 
 ## Attracting and constraining
 

@@ -49,13 +49,9 @@ line-equation-invalid-format = Neispravan oblik jednačine prave u varijablama {
 
 ray-overprescribed-through = Poluprava je zadana pomoću through, endpoint i direction. Zadano through se zanemaruje.
 
-ray-dimension-mismatch = Nesaglasnost numDimensions u komponenti ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor je zadan pomoću head, tail i displacement. Zadano head se zanemaruje.
-
-vector-dimension-mismatch = Nesaglasnost numDimensions u komponenti vector.
 
 ## Attracting and constraining
 

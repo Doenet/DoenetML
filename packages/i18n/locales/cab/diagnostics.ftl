@@ -91,12 +91,10 @@ line-equation-invalid-format = Fórmatu mabuiti lun ekuasion línia lidan bariab
 ## `<ray>`
 
 ray-overprescribed-through = Ichugúwati rayu luma through, endpoint luma direction.  Ignorarúa through.
-ray-dimension-mismatch = Mama lafuriaruni numDimensions lidan rayu.
 
 ## `<vector>`
 
 vector-overprescribed-head = Ichugúwati bekitoru luma head, tail luma displacement.  Ignorarúa head.
-vector-dimension-mismatch = Mama lafuriaruni numDimensions lidan bekitoru.
 
 ## Attracting and constraining
 

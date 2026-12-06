@@ -50,13 +50,9 @@ line-equation-invalid-format = ⴰⵎⴰⵙⴰⵍ ⴰⵔⴰⵎⵖⵜⵓ ⵏ ⵜ�
 
 ray-overprescribed-through = ⴰⵣⵔⴰⵔ ⵢⵜⵜⵓⵙⴱⴷⴷⴰ ⵙ through, endpoint ⴷ direction.  through ⵢⵜⵜⵓⵣⴳⴰⵍ.
 
-ray-dimension-mismatch = numDimensions ⵓⵔ ⵜⵎⵙⴰⵙⴰ ⴳ ⵓⵣⵔⴰⵔ.
-
 ## `<vector>`
 
 vector-overprescribed-head = ⴰⴼⵉⴽⵜⵓⵔ ⵢⵜⵜⵓⵙⴱⴷⴷⴰ ⵙ head, tail ⴷ displacement.  head ⵢⵜⵜⵓⵣⴳⴰⵍ.
-
-vector-dimension-mismatch = numDimensions ⵓⵔ ⵜⵎⵙⴰⵙⴰ ⴳ ⵓⴼⵉⴽⵜⵓⵔ.
 
 ## Attracting and constraining
 

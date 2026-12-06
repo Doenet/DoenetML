@@ -36,13 +36,9 @@ line-equation-invalid-format = Ìlànà tí kò tọ́ fún ìdọ́gba ìlà n�
 
 ray-overprescribed-through = A ti sọ ìtànṣán pẹ̀lú through, endpoint àti direction papọ̀. A kò ka through tí a sọ sí.
 
-ray-dimension-mismatch = numDimensions kò bá ara mu nínú ìtànṣán.
-
 ## `<vector>`
 
 vector-overprescribed-head = A ti sọ fẹ́ktọ̀ pẹ̀lú head, tail àti displacement papọ̀. A kò ka head tí a sọ sí.
-
-vector-dimension-mismatch = numDimensions kò bá ara mu nínú fẹ́ktọ̀.
 
 ## Attracting and constraining
 

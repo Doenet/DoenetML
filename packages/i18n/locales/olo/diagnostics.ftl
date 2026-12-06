@@ -60,13 +60,9 @@ line-equation-invalid-format = Viäry formu suoran yhtälölle muuttujis { $vari
 
 ray-overprescribed-through = Puolisuoru on miärätty atribuuttoil through, endpoint da direction.  Miäritetty through jätetäh huomavotta.
 
-ray-dimension-mismatch = numDimensions-ristiriidu puolisuoras.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektoru on miärätty atribuuttoil head, tail da displacement.  Miäritetty head jätetäh huomavotta.
-
-vector-dimension-mismatch = numDimensions-ristiriidu vektoras.
 
 ## Attracting and constraining
 

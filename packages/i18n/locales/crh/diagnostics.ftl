@@ -66,13 +66,9 @@ line-equation-invalid-format = { $variable1 } ve { $variable2 } deñişkenlerine
 
 ray-overprescribed-through = Işın aynı vaqıtta through, endpoint ve direction ile belgilengen. Belgilengen through esapqa alınmay.
 
-ray-dimension-mismatch = Işında numDimensions uyğun kelmey.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor aynı vaqıtta head, tail ve displacement ile belgilengen. Belgilengen head esapqa alınmay.
-
-vector-dimension-mismatch = Vektorda numDimensions uyğun kelmey.
 
 ## Attracting and constraining
 

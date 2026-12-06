@@ -36,13 +36,9 @@ line-equation-invalid-format = Sarangö tî ekuasïon tî lignë na yâ tî agb�
 
 ray-overprescribed-through = A fa rêyon na through, endpoint na direction.  A bâa through so a fa pëpe.
 
-ray-dimension-mismatch = numDimensions alîngbi na yâ tî rêyon pëpe.
-
 ## `<vector>`
 
 vector-overprescribed-head = A fa vektëre na head, tail na displacement.  A bâa head so a fa pëpe.
-
-vector-dimension-mismatch = numDimensions alîngbi na yâ tî vektëre pëpe.
 
 ## Attracting and constraining
 

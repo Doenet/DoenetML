@@ -80,13 +80,9 @@ line-equation-invalid-format = Formati tənləyi xətt ba dəyişənhoyi { $vari
 
 ray-overprescribed-through = Şüa həmro ba through, endpoint və direction təyin bire. Throughi təyinbire nəzərə nə migirü.
 
-ray-dimension-mismatch = Ə şüa numDimensions cur nə miyo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor həmro ba head, tail və displacement təyin bire. Headi təyinbire nəzərə nə migirü.
-
-vector-dimension-mismatch = Ə vektor numDimensions cur nə miyo.
 
 ## Attracting and constraining
 

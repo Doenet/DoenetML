@@ -121,13 +121,9 @@ line-equation-invalid-format = Mwomwen ekweising en lain sapwung nan wariapel { 
 
 ray-overprescribed-through = Rei koasoanedihda sang through, endpoint, oh direction.  Sohte doadoahngki through me koasoanedi.
 
-ray-dimension-mismatch = numDimensions sohte pahrek nan rei.
-
 ## `<vector>`
 
 vector-overprescribed-head = Pekter koasoanedihda sang head, tail, oh displacement.  Sohte doadoahngki head me koasoanedi.
-
-vector-dimension-mismatch = numDimensions sohte pahrek nan pekter.
 
 ## Attracting and constraining
 

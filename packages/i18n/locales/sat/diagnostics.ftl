@@ -34,13 +34,9 @@ line-equation-invalid-format = ᱵᱚᱫᱚᱞᱤᱡ { $variable1 } ᱟᱨ { $va
 
 ray-overprescribed-through = ᱠᱤᱨᱚᱬ ᱫᱚ through, endpoint ᱟᱨ direction — ᱯᱮᱭᱟᱛᱮ ᱛᱮ ᱴᱷᱟᱹᱣᱠᱟᱹ ᱟᱠᱟᱱᱟ। ᱮᱢ ᱟᱠᱟᱱ through ᱵᱟᱝ ᱧᱮᱞᱚᱜᱼᱟ।
 
-ray-dimension-mismatch = ᱠᱤᱨᱚᱬ ᱨᱮ numDimensions ᱵᱟᱭ ᱢᱤᱞᱟᱹᱣᱟ।
-
 ## `<vector>`
 
 vector-overprescribed-head = ᱥᱚᱫᱤᱥ ᱫᱚ head, tail ᱟᱨ displacement — ᱯᱮᱭᱟᱛᱮ ᱛᱮ ᱴᱷᱟᱹᱣᱠᱟᱹ ᱟᱠᱟᱱᱟ। ᱮᱢ ᱟᱠᱟᱱ head ᱵᱟᱝ ᱧᱮᱞᱚᱜᱼᱟ।
-
-vector-dimension-mismatch = ᱥᱚᱫᱤᱥ ᱨᱮ numDimensions ᱵᱟᱭ ᱢᱤᱞᱟᱹᱣᱟ।
 
 ## Attracting and constraining
 

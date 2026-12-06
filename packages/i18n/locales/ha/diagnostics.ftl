@@ -38,13 +38,9 @@ line-equation-invalid-format = Tsari mara inganci na daidaitaccen layi a masu ca
 
 ray-overprescribed-through = An bayyana layin haske da through, endpoint da direction gaba ɗaya. Ana yin watsi da through da aka bayyana.
 
-ray-dimension-mismatch = numDimensions bai dace ba a layin haske.
-
 ## `<vector>`
 
 vector-overprescribed-head = An bayyana vekta da head, tail da displacement gaba ɗaya. Ana yin watsi da head da aka bayyana.
-
-vector-dimension-mismatch = numDimensions bai dace ba a vekta.
 
 ## Attracting and constraining
 

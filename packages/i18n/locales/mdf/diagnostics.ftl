@@ -95,13 +95,9 @@ line-equation-invalid-format = { $variable1 } и { $variable2 } полавтов
 
 ray-overprescribed-through = Лучось through, endpoint и direction пачк максф. Максф through аф ловови.
 
-ray-dimension-mismatch = лучсоть numDimensions аф вейсэнди.
-
 ## `<vector>`
 
 vector-overprescribed-head = Векторось head, tail и displacement пачк максф. Максф head аф ловови.
-
-vector-dimension-mismatch = векторсоть numDimensions аф вейсэнди.
 
 ## Attracting and constraining
 

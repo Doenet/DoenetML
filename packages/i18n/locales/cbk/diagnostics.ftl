@@ -80,13 +80,9 @@ line-equation-invalid-format = Invalido formato del ecuacion del linea na maga v
 
 ray-overprescribed-through = El rayo ya especifica con through, endpoint, y direction.  Ta ignora el through que ya especifica.
 
-ray-dimension-mismatch = Hende ta cuadra el numDimensions na rayo.
-
 ## `<vector>`
 
 vector-overprescribed-head = El vector ya especifica con head, tail, y displacement.  Ta ignora el head que ya especifica.
-
-vector-dimension-mismatch = Hende ta cuadra el numDimensions na vector.
 
 ## Attracting and constraining
 

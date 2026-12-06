@@ -42,13 +42,9 @@ line-equation-invalid-format = Tegtal bi baaxul ngir ekuwasiyoŋu rëdd ci wariy
 
 ray-overprescribed-through = Reyoŋ bi ñu ko wóorale through, endpoint ak direction ñoom ñett. Dees na bàyyi through bi ñu wóoral.
 
-ray-dimension-mismatch = numDimensions mengoowul ci reyoŋ bi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektëer bi ñu ko wóorale head, tail ak displacement ñoom ñett. Dees na bàyyi head bi ñu wóoral.
-
-vector-dimension-mismatch = numDimensions mengoowul ci wektëer bi.
 
 ## Attracting and constraining
 

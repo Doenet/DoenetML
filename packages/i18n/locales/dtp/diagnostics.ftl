@@ -68,13 +68,9 @@ line-equation-invalid-format = Format persamaan garis id pemboleh ubah { $variab
 
 ray-overprescribed-through = Sinar ditetapkan mantad through, endpoint om direction.  through dot ditetapkan diabaikan.
 
-ray-dimension-mismatch = numDimensions amu' sepadan id sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor ditetapkan mantad head, tail om displacement.  head dot ditetapkan diabaikan.
-
-vector-dimension-mismatch = numDimensions amu' sepadan id vektor.
 
 ## Attracting and constraining
 

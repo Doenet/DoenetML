@@ -59,13 +59,9 @@ line-equation-invalid-format = The format o the line equation in the variables {
 
 ray-overprescribed-through = The ray is set by through, endpoint an direction.  Lattin the gien through be.
 
-ray-dimension-mismatch = numDimensions disna gree in the ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = The vector is set by head, tail an displacement.  Lattin the gien head be.
-
-vector-dimension-mismatch = numDimensions disna gree in the vector.
 
 ## Attracting and constraining
 

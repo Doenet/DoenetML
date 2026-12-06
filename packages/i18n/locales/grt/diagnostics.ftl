@@ -65,13 +65,9 @@ line-equation-invalid-format = { $variable1 } aro { $variable2 } variable-rango 
 
 ray-overprescribed-through = Ray-ko through, endpoint aro direction-chi songaha.  On·ahagipa through-ko ra·gija.
 
-ray-dimension-mismatch = Ray-o numDimensions mikkang ka·ja.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vector-ko head, tail aro displacement-chi songaha.  On·ahagipa head-ko ra·gija.
-
-vector-dimension-mismatch = Vector-o numDimensions mikkang ka·ja.
 
 ## Attracting and constraining
 

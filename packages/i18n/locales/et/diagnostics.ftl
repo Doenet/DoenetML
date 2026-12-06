@@ -45,13 +45,9 @@ line-equation-invalid-format = Vigane sirge võrrandi vorming muutujates { $vari
 
 ray-overprescribed-through = Kiir on antud through, endpoint ja direction abil. Antud through'd eiratakse.
 
-ray-dimension-mismatch = numDimensions ei klapi kiires.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor on antud head, tail ja displacement abil. Antud head'i eiratakse.
-
-vector-dimension-mismatch = numDimensions ei klapi vektoris.
 
 ## Attracting and constraining
 

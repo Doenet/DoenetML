@@ -231,6 +231,25 @@ export function applySugar({
 
                         newComponent = { ...newComponent };
 
+                        if (newChildren && component.position) {
+                            // an entry the list's sugar wrote out of its text
+                            // (`[3,4]` in `<pointList>[3,4] (1,2)</pointList>`)
+                            // is where the list is, so a message about it is
+                            // there, also inside a composite, which otherwise
+                            // gives its own place to what has none (DIAG-4,
+                            // #2778)
+                            for (const child of newChildren) {
+                                if (
+                                    typeof child !== "string" &&
+                                    child.doenetAttributes?.entryOfList &&
+                                    !child.position
+                                ) {
+                                    child.position = component.position;
+                                    child.sourceDoc = component.sourceDoc;
+                                }
+                            }
+                        }
+
                         if (newChildren) {
                             // Currently, we accept either serialized or unflattened children from the sugar.
                             // TODO: determine which type is the one to use in sugar and standardize on that.

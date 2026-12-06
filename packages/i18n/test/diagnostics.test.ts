@@ -110,8 +110,8 @@ describe("the diagnostic code registry", () => {
 
 describe("formatEnglishDiagnostic", () => {
     it("renders a message with no arguments", () => {
-        expect(formatEnglishDiagnostic("doenet-w0006")).toBe(
-            "numDimensions mismatch in ray.",
+        expect(formatEnglishDiagnostic("doenet-w0001")).toBe(
+            "Line through points of undetermined dimensions.",
         );
     });
 
@@ -226,10 +226,10 @@ describe("the path the viewer actually takes", () => {
         );
         expect(
             format({
-                message: "numDimensions mismatch in ray.",
-                code: "doenet-w0006",
+                message: "Line through points of undetermined dimensions.",
+                code: "doenet-w0001",
             }),
-        ).toBe("Discrepancia de numDimensions en la semirrecta.");
+        ).toBe("La recta pasa por puntos de dimensiones indeterminadas.");
     });
 
     it("leaves English alone through the same path", () => {
@@ -239,10 +239,10 @@ describe("the path the viewer actually takes", () => {
         );
         expect(
             format({
-                message: "numDimensions mismatch in ray.",
-                code: "doenet-w0006",
+                message: "Line through points of undetermined dimensions.",
+                code: "doenet-w0001",
             }),
-        ).toBe("numDimensions mismatch in ray.");
+        ).toBe("Line through points of undetermined dimensions.");
     });
 });
 
@@ -252,10 +252,10 @@ describe("createDiagnosticFormatter", () => {
     it("renders a coded diagnostic in the negotiated locale", () => {
         expect(
             formatEs({
-                message: "numDimensions mismatch in ray.",
-                code: "doenet-w0006",
+                message: "Line through points of undetermined dimensions.",
+                code: "doenet-w0001",
             }),
-        ).toBe("Discrepancia de numDimensions en la semirrecta.");
+        ).toBe("La recta pasa por puntos de dimensiones indeterminadas.");
     });
 
     it("agrees the verb and joins the list the target language's way", () => {

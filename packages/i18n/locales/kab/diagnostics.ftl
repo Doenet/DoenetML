@@ -38,13 +38,9 @@ line-equation-invalid-format = Amasal arameɣtu n tegda n yizirig deg yimutiyen 
 
 ray-overprescribed-through = Azrar yettwasbadu s through, endpoint d direction.  through i yettwafernen yettwazgel.
 
-ray-dimension-mismatch = numDimensions ur temṣada ara deg uzrar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Avektur yettwasbadu s head, tail d displacement.  head i yettwafernen yettwazgel.
-
-vector-dimension-mismatch = numDimensions ur temṣada ara deg uvektur.
 
 ## Attracting and constraining
 

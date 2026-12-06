@@ -37,13 +37,9 @@ line-equation-invalid-format = { $variable1 }, { $variable2 } ചരങ്ങള
 
 ray-overprescribed-through = രശ്മി through, endpoint, direction എന്നിവയാൽ ഒരുമിച്ചു നിർദേശിക്കപ്പെട്ടിരിക്കുന്നു. നൽകിയ through അവഗണിക്കുന്നു.
 
-ray-dimension-mismatch = രശ്മിയിൽ numDimensions ചേരുന്നില്ല.
-
 ## `<vector>`
 
 vector-overprescribed-head = സദിശം head, tail, displacement എന്നിവയാൽ ഒരുമിച്ചു നിർദേശിക്കപ്പെട്ടിരിക്കുന്നു. നൽകിയ head അവഗണിക്കുന്നു.
-
-vector-dimension-mismatch = സദിശത്തിൽ numDimensions ചേരുന്നില്ല.
 
 ## Attracting and constraining
 

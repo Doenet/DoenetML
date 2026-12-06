@@ -39,13 +39,9 @@ line-equation-invalid-format = Ocituwa cekwasõla lyongoli ka ca sungulukile vu 
 
 ray-overprescribed-through = Ondavululu ya tukuiwa la through, endpoint la direction.  Through ya tukuiwa yi yepiwa.
 
-ray-dimension-mismatch = numDimensions ka yi likwatisa vondavululu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vetoru ya tukuiwa la head, tail la displacement.  Head ya tukuiwa yi yepiwa.
-
-vector-dimension-mismatch = numDimensions ka yi likwatisa vovetoru.
 
 ## Attracting and constraining
 

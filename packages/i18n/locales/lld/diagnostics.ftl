@@ -64,13 +64,9 @@ line-equation-invalid-format = Format nia valid per la ecuazion dla linia te les
 
 ray-overprescribed-through = La semireta é definida da through, endpoint y direction.  L through dat vën ignorà.
 
-ray-dimension-mismatch = numDimensions no va adum te la semireta.
-
 ## `<vector>`
 
 vector-overprescribed-head = L vetor é definì da head, tail y displacement.  L head dat vën ignorà.
-
-vector-dimension-mismatch = numDimensions no va adum tl vetor.
 
 ## Attracting and constraining
 

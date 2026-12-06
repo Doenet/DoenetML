@@ -63,13 +63,9 @@ line-equation-invalid-format = { $variable1 } ва { $variable2 } абурал �
 
 ray-overprescribed-through = Луч through, endpoint ва direction гьаруна бихьизабун.  Бихьизабураб through хӀисабалде босуларо.
 
-ray-dimension-mismatch = лучалда numDimensions данде ккола гьечӀо.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail ва displacement гьаруна бихьизабун.  Бихьизабураб head хӀисабалде босуларо.
-
-vector-dimension-mismatch = векторалда numDimensions данде ккола гьечӀо.
 
 ## Attracting and constraining
 

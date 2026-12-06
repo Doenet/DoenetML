@@ -49,13 +49,9 @@ line-equation-invalid-format = Ahmo cualli in tlaneneuhcāyōtl in tlīlli ipan 
 
 ray-overprescribed-through = In meyalli motlālia īca through, endpoint īhuān direction.  Ahmo mocui in through ōmotlālih.
 
-ray-dimension-mismatch = numDimensions ahmo neneuhqui ipan in meyalli.
-
 ## `<vector>`
 
 vector-overprescribed-head = In bector motlālia īca head, tail īhuān displacement.  Ahmo mocui in head ōmotlālih.
-
-vector-dimension-mismatch = numDimensions ahmo neneuhqui ipan in bector.
 
 ## Attracting and constraining
 

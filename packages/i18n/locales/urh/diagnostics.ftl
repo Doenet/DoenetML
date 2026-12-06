@@ -45,13 +45,9 @@ line-equation-invalid-format = Fọmatti ro fioma kẹ ekueshini rẹ layin vw�
 
 ray-overprescribed-through = A vwo dje through, endpoint, vẹ direction kẹ rey vevẹ obo vuọvo.  A yen werhie through ro yen dje phrẹ.
 
-ray-dimension-mismatch = numDimensions o sioma-e vwẹ rey.
-
 ## `<vector>`
 
 vector-overprescribed-head = A vwo dje head, tail, vẹ displacement kẹ vẹkto vevẹ obo vuọvo.  A yen werhie head ro yen dje phrẹ.
-
-vector-dimension-mismatch = numDimensions o sioma-e vwẹ vẹkto.
 
 ## Attracting and constraining
 

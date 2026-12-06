@@ -43,13 +43,9 @@ line-equation-invalid-format = Formáid neamhbhailí do chothromóid líne sna h
 
 ray-overprescribed-through = Tá an ga sonraithe ag through, endpoint agus direction.  Déantar neamhaird den through sonraithe.
 
-ray-dimension-mismatch = Mímheaitseáil numDimensions sa ga.
-
 ## `<vector>`
 
 vector-overprescribed-head = Tá an veicteoir sonraithe ag head, tail agus displacement.  Déantar neamhaird den head sonraithe.
-
-vector-dimension-mismatch = Mímheaitseáil numDimensions sa veicteoir.
 
 ## Attracting and constraining
 

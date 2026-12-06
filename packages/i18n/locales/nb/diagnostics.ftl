@@ -37,13 +37,9 @@ line-equation-invalid-format = Ugyldig format for linjens likning i variablene {
 
 ray-overprescribed-through = Halvlinjen er bestemt av through, endpoint og direction.  Angitt through ignoreres.
 
-ray-dimension-mismatch = numDimensions stemmer ikke i halvlinjen.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektoren er bestemt av head, tail og displacement.  Angitt head ignoreres.
-
-vector-dimension-mismatch = numDimensions stemmer ikke i vektoren.
 
 ## Attracting and constraining
 

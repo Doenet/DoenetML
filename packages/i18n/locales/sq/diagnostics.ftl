@@ -44,13 +44,9 @@ line-equation-invalid-format = Format i pavlefshëm i ekuacionit të drejtëzës
 
 ray-overprescribed-through = Gjysmëdrejtëza jepet me through, endpoint dhe direction. Through-i i dhënë shpërfillet.
 
-ray-dimension-mismatch = Mospërputhje e numDimensions te gjysmëdrejtëza.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektori jepet me head, tail dhe displacement. Head-i i dhënë shpërfillet.
-
-vector-dimension-mismatch = Mospërputhje e numDimensions te vektori.
 
 ## Attracting and constraining
 

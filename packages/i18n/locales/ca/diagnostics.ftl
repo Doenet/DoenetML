@@ -44,13 +44,9 @@ line-equation-invalid-format = Format no vàlid per a l'equació de la línia en
 
 ray-overprescribed-through = La semirecta està determinada per through, endpoint i direction.  S'ignora el through especificat.
 
-ray-dimension-mismatch = Discrepància de numDimensions a la semirecta.
-
 ## `<vector>`
 
 vector-overprescribed-head = El vector està determinat per head, tail i displacement.  S'ignora el head especificat.
-
-vector-dimension-mismatch = Discrepància de numDimensions al vector.
 
 ## Attracting and constraining
 

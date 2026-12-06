@@ -76,13 +76,9 @@ line-equation-invalid-format = Faamoehts hammoe linjen eekvasjovnese variaabelig
 
 ray-overprescribed-through = Bielielinje lea through, endpoint jïh direction tjïrrh nænnoestamme. Vadteme through ij nuhtjesovvh.
 
-ray-dimension-mismatch = numDimensions ij sjïehth ray:se.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektore lea head, tail jïh displacement tjïrrh nænnoestamme. Vadteme head ij nuhtjesovvh.
-
-vector-dimension-mismatch = numDimensions ij sjïehth vector:se.
 
 ## Attracting and constraining
 

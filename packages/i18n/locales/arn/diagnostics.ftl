@@ -50,13 +50,9 @@ line-equation-invalid-format = Weda adkünun ti wirin trürün { $variable1 } ka
 
 ray-overprescribed-through = Ti rayu elngey through, endpoint ka direction mew.  Elngen through inaduamngelay.
 
-ray-dimension-mismatch = numDimensions trürlay ti rayu mew.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ti bektor elngey head, tail ka displacement mew.  Elngen head inaduamngelay.
-
-vector-dimension-mismatch = numDimensions trürlay ti bektor mew.
 
 ## Attracting and constraining
 

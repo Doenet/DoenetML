@@ -49,13 +49,9 @@ line-equation-invalid-format = 以變數 { $variable1 } 和 { $variable2 } 表�
 
 ray-overprescribed-through = 射線同時由 through、endpoint 和 direction 決定。忽略所指定的 through。
 
-ray-dimension-mismatch = 射線中的 numDimensions 不一致。
-
 ## `<vector>`
 
 vector-overprescribed-head = 向量同時由 head、tail 和 displacement 決定。忽略所指定的 head。
-
-vector-dimension-mismatch = 向量中的 numDimensions 不一致。
 
 ## Attracting and constraining
 

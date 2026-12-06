@@ -40,13 +40,9 @@ line-equation-invalid-format = Formatu ekuasaun liña la válidu iha variavel { 
 
 ray-overprescribed-through = Raiu determina husi through, endpoint no direction.  La konsidera through ne'ebé determina ona.
 
-ray-dimension-mismatch = numDimensions la hanesan iha raiu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vetór determina husi head, tail no displacement.  La konsidera head ne'ebé determina ona.
-
-vector-dimension-mismatch = numDimensions la hanesan iha vetór.
 
 ## Attracting and constraining
 

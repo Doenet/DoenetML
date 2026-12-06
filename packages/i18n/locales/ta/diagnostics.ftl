@@ -44,13 +44,9 @@ line-equation-invalid-format = { $variable1 } மற்றும் { $variable2
 
 ray-overprescribed-through = கதிர் through, endpoint மற்றும் direction ஆகியவற்றால் ஒருங்கே வரையறுக்கப்படுகிறது. குறிப்பிடப்பட்ட through புறக்கணிக்கப்படுகிறது.
 
-ray-dimension-mismatch = கதிரில் numDimensions பொருந்தவில்லை.
-
 ## `<vector>`
 
 vector-overprescribed-head = வெக்டர் head, tail மற்றும் displacement ஆகியவற்றால் ஒருங்கே வரையறுக்கப்படுகிறது. குறிப்பிடப்பட்ட head புறக்கணிக்கப்படுகிறது.
-
-vector-dimension-mismatch = வெக்டரில் numDimensions பொருந்தவில்லை.
 
 ## Attracting and constraining
 

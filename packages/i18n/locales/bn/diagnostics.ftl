@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } ও { $variable2 } চলকে �
 
 ray-overprescribed-through = রশ্মিটি through, endpoint ও direction দিয়ে নির্ধারিত।  নির্দিষ্ট করা through উপেক্ষা করা হচ্ছে।
 
-ray-dimension-mismatch = রশ্মিতে numDimensions মিলছে না।
-
 ## `<vector>`
 
 vector-overprescribed-head = ভেক্টরটি head, tail ও displacement দিয়ে নির্ধারিত।  নির্দিষ্ট করা head উপেক্ষা করা হচ্ছে।
-
-vector-dimension-mismatch = ভেক্টরে numDimensions মিলছে না।
 
 ## Attracting and constraining
 

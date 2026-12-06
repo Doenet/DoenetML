@@ -58,13 +58,9 @@ line-equation-invalid-format = Format rōwnaniŏ prostyj we zmiynnych { $variabl
 
 ray-overprescribed-through = Pōłprostŏ je ôkryślōnŏ bez through, endpoint a direction.  Podane through je pōminiynte.
 
-ray-dimension-mismatch = numDimensions sie niy zgŏdzŏ we pōłprostyj.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektōr je ôkryślōny bez head, tail a displacement.  Podane head je pōminiynte.
-
-vector-dimension-mismatch = numDimensions sie niy zgŏdzŏ we wektorze.
 
 ## Attracting and constraining
 

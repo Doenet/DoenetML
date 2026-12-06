@@ -41,13 +41,9 @@ line-equation-invalid-format = Ifomathi engasebenziyo yesibalo somgca kokuguquka
 
 ray-overprescribed-through = Umtha uchazwe ngo-through, endpoint no-direction kanye kanye. U-through ochaziweyo uyatyeshelwa.
 
-ray-dimension-mismatch = numDimensions ayihambelani kumtha.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ivektha ichazwe ngo-head, tail no-displacement kanye kanye. U-head ochaziweyo uyatyeshelwa.
-
-vector-dimension-mismatch = numDimensions ayihambelani kwivektha.
 
 ## Attracting and constraining
 

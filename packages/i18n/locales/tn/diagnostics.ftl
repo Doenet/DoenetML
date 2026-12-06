@@ -38,13 +38,9 @@ line-equation-invalid-format = Sebopego ga se a siama mo equation ya mola mo dip
 
 ray-overprescribed-through = Lesedi le tlhalositswe ka through, endpoint le direction ka botlhe. through e e tlhalositsweng ga e elwe tlhoko.
 
-ray-dimension-mismatch = numDimensions ga e tsamaelane mo leseding.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektara e tlhalositswe ka head, tail le displacement ka botlhe. head e e tlhalositsweng ga e elwe tlhoko.
-
-vector-dimension-mismatch = numDimensions ga e tsamaelane mo vektareng.
 
 ## Attracting and constraining
 

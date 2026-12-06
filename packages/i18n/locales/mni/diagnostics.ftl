@@ -41,13 +41,9 @@ line-equation-invalid-format = চর { $variable1 } অমসুং { $variable
 
 ray-overprescribed-through = কিরণ অসি through, endpoint অমসুং direction — অহুম্মক্না লেপ্লি। পীরিবা through লৌথোক্লি।
 
-ray-dimension-mismatch = কিরণদা numDimensions চান্নদে।
-
 ## `<vector>`
 
 vector-overprescribed-head = সদিশ অসি head, tail অমসুং displacement — অহুম্মক্না লেপ্লি। পীরিবা head লৌথোক্লি।
-
-vector-dimension-mismatch = সদিশদা numDimensions চান্নদে।
 
 ## Attracting and constraining
 

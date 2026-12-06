@@ -43,13 +43,9 @@ line-equation-invalid-format = { $variable1 } နှင့် { $variable2 } အ
 
 ray-overprescribed-through = မျဉ်းခြမ်းကို through၊ endpoint နှင့် direction ဖြင့် သတ်မှတ်ထားသည်။  သတ်မှတ်ထားသော through ကို လျစ်လျူရှုသည်။
 
-ray-dimension-mismatch = မျဉ်းခြမ်းတွင် numDimensions မကိုက်ညီပါ။
-
 ## `<vector>`
 
 vector-overprescribed-head = ဗက်တာကို head၊ tail နှင့် displacement ဖြင့် သတ်မှတ်ထားသည်။  သတ်မှတ်ထားသော head ကို လျစ်လျူရှုသည်။
-
-vector-dimension-mismatch = ဗက်တာတွင် numDimensions မကိုက်ညီပါ။
 
 ## Attracting and constraining
 

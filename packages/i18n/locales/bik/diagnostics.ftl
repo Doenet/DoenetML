@@ -44,13 +44,9 @@ line-equation-invalid-format = Bakong balidong pormat kan ekwasyon kan linya sa 
 
 ray-overprescribed-through = An sinag itinakda paagi sa through, endpoint asin direction.  Dai pinapansin an itinakdang through.
 
-ray-dimension-mismatch = dai nagkakauyon an numDimensions sa sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = An bektor itinakda paagi sa head, tail asin displacement.  Dai pinapansin an itinakdang head.
-
-vector-dimension-mismatch = dai nagkakauyon an numDimensions sa bektor.
 
 ## Attracting and constraining
 

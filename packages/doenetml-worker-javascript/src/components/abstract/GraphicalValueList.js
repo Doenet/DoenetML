@@ -14,6 +14,11 @@ import {
 } from "../../utils/math";
 import { parseMathText } from "../MathList";
 import { arrayKeysInFirstWriteOrder } from "../../utils/firstWriteOrder";
+import {
+    contentDiagnosticsFromValue,
+    isNotCoordinates,
+} from "../../utils/coordinateContent";
+import { levelFromSource } from "../../utils/decidedByDoenetML";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -960,6 +965,12 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                     dependencyType: "stateVariable",
                     variableName: "numDimensions",
                 },
+                // whether the children are written in the DoenetML, for the
+                // level of `doenet-i0053` (DIAG-2)
+                childrenDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    childGroups: listClass.listChildGroups.map((x) => x.group),
+                },
                 ...listClass.entryValueAdjustmentDependencies(),
             };
             return dependencies;
@@ -968,6 +979,44 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             const result = baseValues.arrayDefinitionByKey(args);
             const entries = result.setValue[arrayName];
             const { numDimensions } = args.globalDependencyValues;
+            // An entry that is a math (`$m` of `[3,4]` in `<pointList>$m
+            // (1,2)</pointList>`) whose value is an array, a set or an
+            // interval isn't coordinates: a blank, with the `doenet-i0053`
+            // a point written there gives (#2778). A point or vector entry
+            // already judges its own.
+            const conditionDiagnosticsByKey = {};
+            for (const arrayKey in entries) {
+                const notCoordinates = mathEntryNotCoordinates(
+                    args,
+                    arrayKey,
+                    entries[arrayKey],
+                );
+                if (notCoordinates === undefined) {
+                    continue;
+                }
+                conditionDiagnosticsByKey[arrayKey] = notCoordinates
+                    ? contentDiagnosticsFromValue({
+                          componentType: listClass.componentType,
+                          value: convertValueToMathExpression(
+                              entries[arrayKey],
+                          ),
+                          written: [],
+                          sizeFromValue: false,
+                          namesNothing: false,
+                          entryOfList: true,
+                          level: levelFromSource(
+                              args.globalDependencyValues
+                                  .childrenDecidedByDoenetML,
+                          ),
+                      })
+                    : [];
+                if (notCoordinates) {
+                    entries[arrayKey] = me.fromAst("\uff3f");
+                }
+            }
+            if (Object.keys(conditionDiagnosticsByKey).length > 0) {
+                result.conditionDiagnosticsByKey = conditionDiagnosticsByKey;
+            }
             for (const arrayKey in entries) {
                 entries[arrayKey] = listClass.entriesHaveListDimensions
                     ? withNumDimensions(entries[arrayKey], numDimensions)
@@ -995,6 +1044,18 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 args.desiredStateVariableValues[arrayName],
             )) {
                 if (refused[arrayKey]) {
+                    return { success: false };
+                }
+                // an entry that is blank as it isn't coordinates (a math
+                // holding an array) takes no write (INT-1, #2778)
+                if (
+                    mathEntryNotCoordinates(
+                        args,
+                        arrayKey,
+                        args.dependencyValuesByKey[arrayKey]?.child?.[0]
+                            ?.stateValues.value,
+                    )
+                ) {
                     return { success: false };
                 }
                 const before = (await args.stateValues[arrayName])[arrayKey];
@@ -1215,6 +1276,35 @@ function entrySourceAttributeDefinition({
             };
         },
     };
+}
+
+/**
+ * Whether the entry `arrayKey` of a graphical list, of value `value`, is a
+ * math child of the list written as one entry (`$m` in `<pointList>$m
+ * (1,2)</pointList>`) whose value isn't coordinates (an array, a set or an
+ * interval, `isNotCoordinates`): `undefined` for an entry that isn't a
+ * child (a piece of text, which the list makes a point of, an item of a
+ * list among the coordinates, or the shadowed values of a copy, whose
+ * source reports it). A point or vector child holds no such value.
+ */
+function mathEntryNotCoordinates(args, arrayKey, value) {
+    const source = args.globalDependencyValues.entryStructure?.[arrayKey];
+    if (
+        source?.componentInd === undefined ||
+        source.missing ||
+        source.component !== undefined
+    ) {
+        return undefined;
+    }
+    // a point or vector child is never one: it blanks such a value itself
+    if (!args.dependencyValuesByKey[arrayKey]?.child?.[0]) {
+        return undefined;
+    }
+    return isNotCoordinates(
+        value === undefined || value === null
+            ? undefined
+            : convertValueToMathExpression(value),
+    );
 }
 
 /**

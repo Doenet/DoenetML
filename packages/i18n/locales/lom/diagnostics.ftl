@@ -43,13 +43,9 @@ line-equation-invalid-format = Tan-sɛbɛ-woo sɔsɔlen falen-fɛn { $variable1 
 
 ray-overprescribed-through = Tan-bin lɔnlen kɛlɛ, kɛlɛ-kɔmɔ nun sila-woo ma. Kɛlɛ lɔnlen n'a jate-lɛ.
 
-ray-dimension-mismatch = numDimensions ma bɛnna gaa tan-bin nun.
-
 ## `<vector>`
 
 vector-overprescribed-head = Tan-woo lɔnlen a kunfɔlɔ, a kɔfɛ nun a lamaga-woo ma. A kunfɔlɔ lɔnlen n'a jate-lɛ.
-
-vector-dimension-mismatch = numDimensions ma bɛnna gaa tan-woo nun.
 
 ## Attracting and constraining
 

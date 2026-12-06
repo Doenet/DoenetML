@@ -42,13 +42,9 @@ line-equation-invalid-format = { $variable1 } { $variable2 } चलयोः र
 
 ray-overprescribed-through = किरणः through, endpoint, direction इत्येतैः त्रिभिः निर्दिष्टः। उक्तं through उपेक्ष्यते।
 
-ray-dimension-mismatch = किरणे numDimensions न मिलति।
-
 ## `<vector>`
 
 vector-overprescribed-head = सदिशः head, tail, displacement इत्येतैः त्रिभिः निर्दिष्टः। उक्तं head उपेक्ष्यते।
-
-vector-dimension-mismatch = सदिशे numDimensions न मिलति।
 
 ## Attracting and constraining
 

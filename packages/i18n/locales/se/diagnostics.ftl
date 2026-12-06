@@ -49,13 +49,9 @@ line-equation-invalid-format = Gustohis hápmi linnjá dássádussii variábelii
 
 ray-overprescribed-through = Beallelinnjá lea mearriduvvon through, endpoint ja direction bokte. Addojuvvon through ii váldojuvvo vuhtii.
 
-ray-dimension-mismatch = numDimensions ii heive ray:s.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor lea mearriduvvon head, tail ja displacement bokte. Addojuvvon head ii váldojuvvo vuhtii.
-
-vector-dimension-mismatch = numDimensions ii heive vector:s.
 
 ## Attracting and constraining
 
