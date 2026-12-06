@@ -180,8 +180,11 @@ function checkWorkWeight(descendant) {
  * credited in full, the same rule that credits a reader for a container holding
  * no answers at all. The button asks whether there is work here still to get
  * right, and an ungraded answer is still an answer, so with no weight to tell
- * the descendants apart it weighs them equally. A zero-weight descendant among
- * weighted ones still contributes nothing, exactly as it does to the score.
+ * the descendants apart it weighs them equally. A descendant the author gave
+ * `weight="0"` among weighted ones still contributes nothing, exactly as it
+ * does to the score; a subsection listed with weight 0 only because its own
+ * answers all have `weight="0"` is weighed by its own `weight` here, though it
+ * carries none in the score (see {@link checkWorkWeight}).
  *
  * Each descendant's credit arrives as `creditForCheckWork<index>`, carrying its
  * own `creditAchievedForCheckWork` when it has one — so a zero-weight

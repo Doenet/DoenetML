@@ -216,11 +216,11 @@ export type HeadlessAnswer = HeadlessComponent & {
 
 export type HeadlessDocumentCredit = {
     /**
-     * The document's credit if every answer were submitted now. `NaN` when
-     * the document weighs nothing (no scored part, or every weight 0), or
-     * when a `<problem>` or other aggregating section in it has no scored
-     * part (each divides by the weight of what it holds, with no guard for
-     * none).
+     * The document's credit if every answer were submitted now. 1 when the
+     * document weighs nothing (no scored part, or every weight 0), as in
+     * `creditAchieved`. A `<problem>` or other aggregating section in it that
+     * weighs nothing (no answers, or every weight 0) has full credit of its
+     * own but carries no weight in the document.
      */
     creditAchievedIfSubmit: number;
     /** The document's credit from the stored credit of its parts. */

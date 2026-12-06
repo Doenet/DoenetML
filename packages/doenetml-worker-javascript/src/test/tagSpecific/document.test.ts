@@ -737,5 +737,61 @@ describe("Document tag tests @group4", async () => {
                 creditAchievedIfSubmit: 1,
             });
         });
+
+        it("a part with nothing to weigh, nested or not, in the document's items", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <p><answer name="a1">x</answer></p>
+  <problem name="empty"><p>No answers.</p></problem>
+  <problem name="nestedEmpty">
+    <section name="innerEmpty" aggregateScores><p>No answers.</p></section>
+  </problem>
+  <problem name="nestedZero">
+    <section aggregateScores><p><answer name="a0" weight="0">z</answer></p></section>
+  </problem>
+  <problem name="weighted"><p><answer name="a2">y</answer></p></problem>
+  `,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const doc =
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues;
+
+            // A problem with no answers, even one holding only an empty
+            // section, is not one of the document's items; a problem holding
+            // only weight-0 answers, even through a section, is one, with
+            // weight 0. Items are numbered without the parts left out.
+            expect(
+                doc.scoredDescendants.map(
+                    (descendant: any) => descendant.componentIdx,
+                ),
+            ).eqls([
+                await resolvePathToNodeIdx("a1"),
+                await resolvePathToNodeIdx("nestedZero"),
+                await resolvePathToNodeIdx("weighted"),
+            ]);
+            expect(
+                doc.scoredDescendants.map(
+                    (descendant: any) => descendant.stateValues.weight,
+                ),
+            ).eqls([1, 0, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("nestedEmpty")]
+                    .stateValues.scoredDescendants,
+            ).eqls([]);
+            expect(doc.numScoredDescendants).eq(3);
+            expect(doc.componentCreditAchieved).eqls([0, 1, 0]);
+            expect(doc.componentNumberByAnswerName).eqls({
+                [await resolvePathToNodeIdx("a1")]: 1,
+                [await resolvePathToNodeIdx("a0")]: 2,
+                [await resolvePathToNodeIdx("a2")]: 3,
+            });
+            expect(doc.creditAchieved).eq(0);
+            expect(doc.creditAchievedIfSubmit).eq(0);
+        });
     });
 });
