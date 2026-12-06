@@ -1612,10 +1612,13 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 extend-attribute-changes-content = A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
 
 # $kind says what the children would be: the template of a repeat, the options
-# of a select, the cases of a conditionalContent, the problems of a pretzel, or
-# else the inputs the tag makes its content from. `value` and `object` are for
+# of a select, the cases of a conditionalContent, the problems of a pretzel,
+# more items of a `<sequence>`, `<sort>`, `<shuffle>` or `<collect>` (`items`:
+# a `<list>` holding the reference and $written, the children as written, or
+# `…`, is suggested, D71 item 8), or else the inputs the tag makes its content
+# from. `value` and `object` are for
 # children written inside an extend of a value (`<math>`, `<text>`, an input,
-# a list, an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
+# an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
 # what it holds, so an extend of it can't be given more (D71). For a value,
 # the message suggests a new tag holding the reference and the children, which
 # gives the value meant; for an object, or an input (also a `<slider>`, a
@@ -1652,6 +1655,7 @@ extend-children-change-content =
         [options] Children written inside an `extend` of a `<{ $componentType }>` would be new options, but an extend shows the same choice as `{ $source }`. To choose from more options, use `copy`.
         [cases] Children written inside an `extend` of a `<{ $componentType }>` would be new cases, but an extend shows the same content as `{ $source }`. To choose from other cases, use `copy`.
         [problems] Children written inside an `extend` of a `<{ $componentType }>` would be new problems, but an extend shows the same problems as `{ $source }`, arranged the same way. To arrange more problems, use `copy`.
+        [items] Children written inside an `extend` of a `<{ $componentType }>` would be more items, but a `<{ $componentType }>` makes its items itself, and an extend shows the same items as `{ $source }`. To make a list of its items and more, write `<list>{ $source } { $written }</list>`.
        *[other] Children written inside an `extend` of a `<{ $componentType }>` would be new inputs to what it makes, but an extend shows the same content as `{ $source }`. To make a `<{ $componentType }>` from different children, use `copy`.
     }
 

@@ -10214,6 +10214,12 @@ const KIND_OF_CHILDREN = {
     select: "options",
     conditionalContent: "cases",
     pretzel: "problems",
+    // the collections whose items are made from attributes or computed
+    // from their sources: more items make a `<list>` from it (D71 item 8)
+    sequence: "items",
+    sort: "items",
+    shuffle: "items",
+    collect: "items",
 };
 
 /**
@@ -10963,6 +10969,15 @@ export function extendChangesContentErrors({
                     componentType: tag,
                     kind: KIND_OF_CHILDREN[tag] ?? "inputs",
                     source,
+                    // what is written, for the `<list>` suggested to hold
+                    // the reference and it (`items`), when it is text
+                    ...(KIND_OF_CHILDREN[tag] === "items" && {
+                        written: writtenChildren.every(
+                            (child) => typeof child === "string",
+                        )
+                            ? writtenChildren.join("").trim() || "…"
+                            : "…",
+                    }),
                 },
             }),
         );
