@@ -194,8 +194,11 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
   <curve through="(1,2) (3,4) (5,1)"><bezierControls>
     <controlVectors name="cv">(1,1)</controlVectors>
   </bezierControls></curve>
-  <curve through="(1,2) (3,4) (5,1)"><bezierControls>
+  <curve name="c2" through="(1,2) (3,4) (5,1)"><bezierControls>
     <controlVectors name="cv2" copy="$cv">(2,2)</controlVectors>
+  </bezierControls></curve>
+  <curve name="c3" through="(1,2) (3,4) (5,1)"><bezierControls>
+    <controlVectors>(1,1) (2,2)</controlVectors>
   </bezierControls></curve>
 </graph>
 `);
@@ -214,6 +217,14 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
             [1, 1],
             [2, 2],
         ]);
+        // so the curve is the one written with both vectors, whose
+        // `symmetric` point takes the first: the source's `(1,1)`
+        const controls = async (name: string) =>
+            (await d.stateValue(name, "controlVectors")).map((point: any) =>
+                point.map((v: any) => v.map((x: any) => x.tree ?? x)),
+            );
+        expect(await controls("c2")).eqls(await controls("c3"));
+        expect((await controls("c2"))[0][0]).eqls([1, 1]);
     });
 
     it("a <choiceInput> copy given choices adds them, as before", async () => {
@@ -250,13 +261,18 @@ describe("A child a copy doesn't take is left out (D78 decision 2, DIAG-1, #2707
 <text name="c" copy="$t"><label>L</label></text>
 <number name="n">2</number>
 <number name="c2" copy="$n"><label>L</label></number>
+<label name="lab">M</label>
+<text name="c3" copy="$t">$lab</text>
 `);
         expect(d.diagnostics()).eqls([
             "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<label>`",
             "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<label>`",
+            "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<label>`",
         ]);
         expect(await d.stateValue("c", "value")).eq("hi");
         expect(await d.stateValue("c2", "value")).eq(2);
+        // a reference to a label too (it was `hiM`)
+        expect(await d.stateValue("c3", "value")).eq("hi");
     });
 
     it("a reference to a <label>, or a component no entry is made from, on a copy of a list", async () => {
@@ -655,6 +671,26 @@ describe("A list's extend given children is its source's entries, shared, then i
             "doenet-w0107: Invalid children for `<numberList>`: Found invalid children: `<circle>`",
         );
         expect(await d.stateValue("e", "numbers")).eqls([1, 2]);
+    });
+
+    it("a <label> or a <shortDescription> on it is read as in that list, not an error", async () => {
+        const d = await load(`
+<mathList name="l">1 2</mathList>
+<mathList name="e" extend="$l"><label>L</label></mathList>
+<mathList name="e2" extend="$l"><shortDescription>S</shortDescription></mathList>
+<textList name="tl">a</textList>
+<textList name="e3" extend="$tl"><label>L</label></textList>
+`);
+        // as in `<mathList>$l <label>L</label></mathList>`: left out with
+        // a warning; a `<textList>` reads it as an entry's text (it was
+        // `e0057`, D71 item 8 over item 5 for a list)
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
+            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<shortDescription>`",
+        ]);
+        expect(await maths(d, "e")).eqls([1, 2]);
+        expect(await maths(d, "e2")).eqls([1, 2]);
+        expect(await d.stateValue("e3", "texts")).eqls(["a", "L"]);
     });
 });
 
