@@ -11,6 +11,7 @@ import {
     preprocessMathInverseDefinition,
     removeFunctionsMathExpressionClass,
     isUnspecifiedComponentValue,
+    coordinatesValueOf,
     numCoordinatesOf,
 } from "../utils/math";
 import { giveListEntriesToIndexParent } from "./listEntryResolverNodes";
@@ -1545,18 +1546,22 @@ export class EssentialValueWriter {
                     desiredValuesForArray[arrayKey] = instruction.value[ind];
                 }
             } else if (instruction.value instanceof me.class) {
+                const value = locationValue(
+                    component.state[arrayStateVariable],
+                    instruction.value,
+                );
                 if (
                     stateVarObj.numDimensions === 1 &&
                     changesDimension(
                         component.state[arrayStateVariable],
-                        instruction.value,
+                        value,
                         arrayKeys.length,
                     )
                 ) {
                     return;
                 }
                 desiredValuesForArray = spreadMathOverArrayKeys(
-                    instruction.value,
+                    value,
                     arrayKeys,
                 );
             }
@@ -1590,6 +1595,7 @@ export class EssentialValueWriter {
                 const arrayKeys = stateVarObj.getAllArrayKeys(
                     inverseDefinitionArgs.arraySize,
                 );
+                desiredValue = locationValue(stateVarObj, desiredValue);
                 if (
                     changesDimension(
                         stateVarObj,
@@ -2686,6 +2692,16 @@ function changesDimension(arrayStateVarObj: any, value: any, numKeys: number) {
         Boolean(arrayStateVarObj?.isLocation) &&
         numCoordinatesOf(value) !== numKeys
     );
+}
+
+/**
+ * The math expression `value` written to the location array
+ * `arrayStateVarObj` as the coordinates it evaluates to (`$V+(1,1)`,
+ * `2(3,4)`, #2775), as the object's own coordinates are counted; `value`
+ * itself for another array.
+ */
+function locationValue(arrayStateVarObj: any, value: any) {
+    return arrayStateVarObj?.isLocation ? coordinatesValueOf(value) : value;
 }
 
 /**

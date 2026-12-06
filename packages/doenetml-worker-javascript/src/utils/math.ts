@@ -1527,6 +1527,46 @@ export function numCoordinatesOf(expression: any) {
 }
 
 /**
+ * The coordinates an edit writes to a point, vector or other graphical
+ * object: `expression` itself when it is a tuple or vector, or what it
+ * evaluates to when that is one (`$P+(1,1)`, `2(3,4)`, written with no
+ * `simplify`), as the object's own coordinates are counted
+ * (`coords.expand().simplify()`). Otherwise `expression`, one coordinate.
+ * An edit counts and writes the coordinates of what it evaluates to, so
+ * vector arithmetic isn't taken as one coordinate (#2775).
+ */
+export function coordinatesValueOf(expression: any) {
+    const tree = expression?.tree;
+    if (
+        !(expression instanceof me.class) ||
+        (Array.isArray(tree) && vectorOperators.includes(tree[0]))
+    ) {
+        return expression;
+    }
+    if (
+        !Array.isArray(tree) ||
+        !JSON.stringify(tree).match(/"(tuple|vector|altvector)"/)
+    ) {
+        // no tuple inside, so no vector arithmetic
+        return expression;
+    }
+    let evaluated;
+    try {
+        evaluated = expression.tuples_to_vectors().expand().simplify();
+    } catch (_e) {
+        return expression;
+    }
+    const evaluatedTree = evaluated.tree;
+    if (
+        Array.isArray(evaluatedTree) &&
+        vectorOperators.includes(evaluatedTree[0])
+    ) {
+        return evaluated;
+    }
+    return expression;
+}
+
+/**
  * Whether an edit sets `desiredValue` as the coordinates of an object of
  * `numDimensions` dimensions without changing its dimension. An object's
  * dimension is not changed from the inverse direction (INT-1, D85 item 6):

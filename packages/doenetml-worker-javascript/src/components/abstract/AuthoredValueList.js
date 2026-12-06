@@ -20,6 +20,7 @@ import { entriesMissingDefinition } from "../../utils/missing";
 import { codedDiagnostic } from "../../utils/diagnostics";
 import { copiedReferentVariableName } from "../../utils/valueReference";
 import { ONE_SHOWN_WRAPPERS } from "../../utils/wrappers";
+import { coordinatesValueOf } from "../../utils/math";
 import { arrayKeysInFirstWriteOrder } from "../../utils/firstWriteOrder";
 
 // A reference to the whole list reads these of the list itself, as they were
@@ -954,9 +955,15 @@ export default class AuthoredValueList extends ValueListComponent {
                 ) {
                     return { success: false };
                 }
-                const values = desired.map((value) =>
-                    entryValueOfType(value, entryType),
-                );
+                // an entry of a list of points or vectors is the
+                // coordinates vector arithmetic (`(1,1)+(2,2)`) evaluates
+                // to, as one written alone is (#2775), not one coordinate
+                const values = desired.map((value) => {
+                    const entry = entryValueOfType(value, entryType);
+                    return listClass.coordinatesArrayName === undefined
+                        ? entry
+                        : coordinatesValueOf(entry);
+                });
                 // a list whose whole content is one list passes the write
                 // to that list, whose rule decides the count (D85 amended,
                 // item 3): any for a list input or a list of its own

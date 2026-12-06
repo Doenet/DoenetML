@@ -12,7 +12,10 @@ of vectors. Each vector is drawn as a [`<vector>{:dn}`](vector) is, and can
 be dragged on its own.
 
 A vector written as `(x, y)` in the list's text is its displacement, with
-its tail at the origin until its tail, or the whole vector, is dragged. A `<vector>{:dn}` among its
+its tail at the origin until its tail, or the whole vector, is dragged.
+Each vector keeps its own number of dimensions, as each point of a
+[`<pointList>{:dn}`](pointList) does: in `(1, 2) (3, 4, 5)`, the first
+vector is two-dimensional, shown as `(1, 2)`, with its tail at `(0, 0)`. A `<vector>{:dn}` among its
 children, or a reference such as `$v`, is one of its vectors too, with its
 own tail and head, label and style. Taken on its own, as `$vs[1]` in a
 graph, such a vector keeps its label, and is fixed, undraggable (as a

@@ -20,6 +20,7 @@ import {
     markUnspecifiedComponents,
     isUnspecifiedComponentValue,
     evaluateToNumber,
+    coordinatesValueOf,
     editKeepsDimension,
     numCoordinatesOf,
 } from "../utils/math";
@@ -1426,13 +1427,20 @@ export default class Point extends GraphicalComponent {
                     return { success: false };
                 }
 
+                // Vector arithmetic (`$P+(1,1)`, `2(3,4)`) is written as the
+                // coordinates it evaluates to, as the forward direction
+                // counts them (#2775)
+                const desiredCoords = coordinatesValueOf(
+                    desiredStateVariableValues.coords,
+                );
+
                 // An edit can't change the point's dimension (INT-1, D85
                 // item 6): more or fewer coordinates snap back, rather than
                 // keeping the first ones. The forward direction still does
                 // (`<point coords="$m"/>` follows `m`).
                 if (
                     !editKeepsDimension(
-                        desiredStateVariableValues.coords,
+                        desiredCoords,
                         await stateValues.numDimensions,
                     )
                 ) {
@@ -1443,17 +1451,16 @@ export default class Point extends GraphicalComponent {
 
                 let desiredXValues = {};
 
-                let coordsTree = desiredStateVariableValues.coords.tree;
+                let coordsTree = desiredCoords.tree;
 
                 if (!(
                     Array.isArray(coordsTree) &&
                     vectorOperators.includes(coordsTree[0])
                 )) {
-                    desiredXValues[0] = desiredStateVariableValues.coords;
+                    desiredXValues[0] = desiredCoords;
                 } else {
                     for (let i = 0; i < coordsTree.length - 1; i++) {
-                        let desiredValue =
-                            desiredStateVariableValues.coords.get_component(i);
+                        let desiredValue = desiredCoords.get_component(i);
                         if (!isUnspecifiedComponentValue(desiredValue)) {
                             desiredXValues[i] = desiredValue;
                         }

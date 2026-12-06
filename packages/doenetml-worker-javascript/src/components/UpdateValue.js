@@ -17,16 +17,17 @@ import {
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { numCoordinatesOf } from "../utils/math";
+import { coordinatesValueOf, numCoordinatesOf } from "../utils/math";
 import {
-    coordinatesOf,
     coordinatesValue,
-    entryEditKeepsOwnDimension,
+    isGraphicalValueListClass,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
+import { LIST_ENTRY_ARRAY_PREFIX } from "../utils/listEntryReference";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
     canChange,
+    dimensionChangeContext,
     levelFromSource,
     partsDecidedByDoenetML,
     pathHasIndexThatCanChange,
@@ -700,7 +701,7 @@ export default class UpdateValue extends InlineComponent {
                     dependencyType: "attributeComponent",
                     attributeName: "newValue",
                     // `values` of a list, built so for a list target (D85)
-                    variableNames: ["value", "values"],
+                    variableNames: ["value", "values", "entryNumDimensions"],
                     variablesOptional: true,
                 },
                 newValueIsList: {
@@ -738,12 +739,19 @@ export default class UpdateValue extends InlineComponent {
 
                 // A list target is set as a whole (D85): `newValue` was
                 // built at load as a list of its entry type
-                // (`updateValueTypesAtLoad.ts`), and is its entries.
+                // (`updateValueTypesAtLoad.ts`), and is its entries. An
+                // entry of a list of points or vectors is its coordinates
+                // (`coordinatesValue`), its dimension its own (D53 item 1).
+                const { values, entryNumDimensions } =
+                    dependencyValues.newValueAttr.stateValues;
                 const newValue = dependencyValues.newValueIsList
-                    ? [
-                          ...(dependencyValues.newValueAttr.stateValues
-                              .values ?? []),
-                      ].map(normalize)
+                    ? [...(values ?? [])].map((value) =>
+                          normalize(
+                              entryNumDimensions && value instanceof me.class
+                                  ? coordinatesValue(value)
+                                  : value,
+                          ),
+                      )
                     : normalize(
                           dependencyValues.newValueAttr.stateValues.value,
                       );
@@ -814,6 +822,19 @@ export default class UpdateValue extends InlineComponent {
                 if (refused) {
                     continue;
                 }
+                // a point or vector from elsewhere keeps its dimension
+                // (D85 items 3 and 6), as an edit of it alone does; a list
+                // of its own pieces takes entries of any dimension, as it
+                // takes any count (D85 item 2)
+                if (
+                    listRules[target.componentIdx]?.takes === "same" &&
+                    (await this.entryDimensionRefusal({
+                        listIdx: target.componentIdx,
+                        entries: value,
+                    }))
+                ) {
+                    continue;
+                }
             }
             if (stateVariable === undefined) {
                 continue;
@@ -829,6 +850,19 @@ export default class UpdateValue extends InlineComponent {
                 await this.reportIndexPastEnd(target);
                 continue;
             }
+
+            // vector arithmetic (`$P+(1,1)`, written with no `simplify`)
+            // written to a point's or vector's coordinates is the
+            // coordinates it evaluates to, as the object's own are counted
+            // (#2775)
+            value = coordinatesValueOfWrite({
+                component:
+                    this.coreFunctions.changeContext().components[
+                        target.componentIdx
+                    ],
+                stateVariable,
+                value,
+            });
 
             // a point, vector or other graphical object keeps its dimension
             // (INT-1, D85 item 6): another one is refused, saying why
@@ -921,6 +955,7 @@ export default class UpdateValue extends InlineComponent {
                 code: "doenet-w0223",
                 args: {
                     count: 0,
+                    entry: 0,
                     maxNumber: 0,
                     numDimensions: 0,
                     sources: [],
@@ -936,107 +971,70 @@ export default class UpdateValue extends InlineComponent {
     }
 
     /**
-     * Whether writing `value` to `stateVariable` of `target` would give a
-     * point, vector or other graphical object another dimension, adding a
-     * diagnostic that says why when it would (`doenet-w0223`; ACT-2a: an
-     * update that can't be applied is reported, never silent). An edit
-     * doesn't change an object's dimension (INT-1, D85 item 6); the write
-     * would snap back, as a bound input does. The variable is the object's
-     * coordinates when it is a location (`isLocation`) that holds as many
-     * coordinates as the object has dimensions: the object's own (`$P`,
-     * `$V.tail`), or one of its points (`$poly.vertices[2]`,
-     * `$l.points[1]`, `$pl[2]`, whose dimension is its own, unless the
-     * list's entries share the list's, as a `<vectorList>`'s do); one
-     * coordinate (`$P.x`) is not. It is a
-     * warning when the DoenetML decides it: `newValue` and the target are
-     * written with no value that can change (DIAG-2).
+     * Whether writing `entries` as a whole to the list of points or vectors
+     * with index `listIdx`, whose entries come from elsewhere (D85 item 3),
+     * would give one of them another dimension, adding a diagnostic that
+     * says which when it would (`doenet-w0223`; ACT-2a: never silent). Each
+     * entry is written through its own source, which keeps its dimension
+     * (D85 item 6), so the write applies or snaps back whole, never half. A
+     * list of its own pieces isn't judged here: its entries are replaced as
+     * text is, so their dimension can change (D85 item 2). An entry of a
+     * point or vector list keeps its own dimension (D53 item 1).
+     *
+     * Its level follows where the dimensions come from (DIAG-2): a warning
+     * when the DoenetML decides both an offending entry's and the new
+     * value's (`dimensionDecided`), naming that entry, and an info, naming
+     * the first offending entry, only when every one of them depends on a
+     * value.
      */
-    async dimensionRefusal({ target, stateVariable, value }) {
-        if (!(value instanceof me.class)) {
-            return false;
-        }
-        const ctx = this.coreFunctions.changeContext();
-        const component = ctx.components[target.componentIdx];
-        const name =
-            component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+    async entryDimensionRefusal({ listIdx, entries }) {
+        const ctx = dimensionChangeContext(this.coreFunctions.changeContext());
+        const list = ctx.components[listIdx];
+        const listClass = list?.constructor;
         if (
-            !component?.state?.[name]?.isLocation ||
-            !component.state.numDimensions
+            !isGraphicalValueListClass(listClass) ||
+            !list.state.entryNumDimensions
         ) {
             return false;
         }
-        const current = target.stateValues[stateVariable];
-        let currentCount = null;
-        if (Array.isArray(current)) {
-            currentCount = current.length;
-        } else if (current instanceof me.class) {
-            currentCount = numCoordinatesOf(current);
-        }
-        // an entry of a list of points has its own dimension (D53 item 1)
-        let list = component;
-        let entryVariable = name;
-        let listClass = component.constructor;
-        let listEntry =
-            listClass.entriesHaveListDimensions !== undefined &&
-            component.state[name].arrayStateVariable ===
-                listClass.listValuesArrayName;
-        if (!listEntry) {
-            // a vector shadowing an entry of a vector list
-            // (`<vector extend="$vl[1]"/>`) is written as the entry is
-            const shadowed = await shadowedVectorListEntry(
-                component,
-                name,
-                ctx.components,
-            );
-            if (shadowed) {
-                ({ list, entryVariable } = shadowed);
-                listClass = list.constructor;
-                listEntry = true;
-            }
-        }
-        const numEntries = numCoordinatesOf(value);
-        let numDimensions;
-        if (listEntry && listClass.entriesHaveListDimensions) {
-            // an entry of a vector list shows the list's dimension; the
-            // `<vector>` or text it comes from keeps its own, and is
-            // written either (`entryEditKeepsOwnDimension`)
-            numDimensions = await list.stateValues.numDimensions;
-            const arrayKey = (await list.state[entryVariable].arrayKeys)?.[0];
-            const endpoints = (await list.stateValues.entryChildEndpoints)?.[
-                arrayKey
-            ];
-            const ownNumDimensions = endpoints
-                ? coordinatesOf(endpoints.tail).length
-                : (await list.stateValues.entryNumDimensions)?.[arrayKey];
+        const entryNumDimensions = await list.stateValues.entryNumDimensions;
+        let firstOffender;
+        let decided = false;
+        for (const [ind, entry] of entries.entries()) {
+            const numDimensions = entryNumDimensions[ind];
             if (
-                Number.isFinite(ownNumDimensions) &&
-                currentCount === numDimensions
+                !(entry instanceof me.class) ||
+                !Number.isFinite(numDimensions)
             ) {
-                if (
-                    entryEditKeepsOwnDimension(
-                        coordinatesValue(value),
-                        ownNumDimensions,
-                        numDimensions,
-                    )
-                ) {
-                    return false;
-                }
-                numDimensions = currentCount = ownNumDimensions;
+                continue;
             }
-        } else {
-            numDimensions = listEntry
-                ? currentCount
-                : await component.stateValues.numDimensions;
+            const coordinates = coordinatesValue(coordinatesValueOf(entry));
+            if (numCoordinatesOf(coordinates) === numDimensions) {
+                continue;
+            }
+            const offender = {
+                entry: ind + 1,
+                numDimensions,
+                numEntries: numCoordinatesOf(coordinates),
+            };
+            if (
+                await this.dimensionDecided({
+                    ctx,
+                    targetDimensionCanChange: () =>
+                        entryDimensionCanChange({ list, ind, ctx }),
+                })
+            ) {
+                // the DoenetML decides this one's refusal: a warning,
+                // naming it, whatever the others depend on
+                firstOffender = offender;
+                decided = true;
+                break;
+            }
+            firstOffender ??= offender;
         }
-        if (currentCount !== numDimensions || numEntries === numDimensions) {
+        if (firstOffender === undefined) {
             return false;
         }
-        const decided =
-            partsDecidedByDoenetML({
-                component: this,
-                attributeNames: ["newValue"],
-                ctx,
-            }) && !canChange(component, ctx);
         const referenceText = this.coreFunctions.doenetMLStringForReference(
             await this.stateValues.targetOriginalPath,
         );
@@ -1046,6 +1044,110 @@ export default class UpdateValue extends InlineComponent {
                 code: "doenet-w0223",
                 args: {
                     count: 0,
+                    maxNumber: 0,
+                    sources: [],
+                    reason: "entryDimension",
+                    ...firstOffender,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
+    }
+
+    /**
+     * Whether the DoenetML decides a refusal of a write of another dimension
+     * (DIAG-2, #2775): both the dimension of what is written to (asked by
+     * `targetDimensionCanChange`, with `ctx` a `dimensionChangeContext`)
+     * and that of `newValue` are decided by it, not by a value that can
+     * change. A point or vector a reader drags or writes to keeps its
+     * dimension, so `newValue="$P"`, `<point coords="$P"/>`,
+     * `<point extend="$P"/>` and `<vector displacement="$V"/>` are decided;
+     * `coords="$mi"` with `mi` an input, or a `newValue` from one, is not.
+     */
+    async dimensionDecided({ ctx, targetDimensionCanChange }) {
+        return (
+            partsDecidedByDoenetML({
+                component: this,
+                attributeNames: ["newValue"],
+                ctx,
+            }) && !(await targetDimensionCanChange())
+        );
+    }
+
+    /**
+     * Whether writing `value` to `stateVariable` of `target` would give a
+     * point, vector or other graphical object another dimension, adding a
+     * diagnostic that says why when it would (`doenet-w0223`; ACT-2a: an
+     * update that can't be applied is reported, never silent). An edit
+     * doesn't change an object's dimension (INT-1, D85 item 6); the write
+     * would snap back, as a bound input does. The variable is the object's
+     * coordinates when it is a location (`isLocation`) that holds as many
+     * coordinates as the object has dimensions: the object's own (`$P`,
+     * `$V.tail`), or one of its points (`$poly.vertices[2]`,
+     * `$l.points[1]`, `$pl[2]`, `$vl[2]`, whose dimension is its own, D53
+     * item 1); one coordinate (`$P.x`) is not. It is a
+     * warning when the DoenetML decides both dimensions, the target's and
+     * `newValue`'s, and an info when either depends on a value that can
+     * change (`dimensionDecided`, DIAG-2).
+     */
+    async dimensionRefusal({ target, stateVariable, value }) {
+        if (!(value instanceof me.class)) {
+            return false;
+        }
+        const ctx = this.coreFunctions.changeContext();
+        const component = ctx.components[target.componentIdx];
+        const name =
+            component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+        const location = locationVariableOf(component, name);
+        if (location === null || !component.state.numDimensions) {
+            return false;
+        }
+        const current = target.stateValues[stateVariable];
+        let currentCount = null;
+        if (Array.isArray(current)) {
+            currentCount = current.length;
+        } else if (current instanceof me.class) {
+            currentCount = numCoordinatesOf(current);
+        }
+        // an entry of a list of points or vectors has its own dimension
+        // (D53 item 1), and so do the tail and head of an entry of a vector
+        // list (`$vl[1].tail`, `$vl[1].head`)
+        const listClass = component.constructor;
+        const listEntry =
+            isGraphicalValueListClass(listClass) &&
+            (component.state[name].arrayStateVariable ===
+                listClass.listValuesArrayName ||
+                (listClass.listEntryComponentType === "vector" &&
+                    (component.state[name].arrayStateVariable ===
+                        "entryTails" ||
+                        location !== name)));
+        const numEntries = numCoordinatesOf(value);
+        // an entry of a list has its own dimension, the one it has now
+        const numDimensions = listEntry
+            ? currentCount
+            : await component.stateValues.numDimensions;
+        if (currentCount !== numDimensions || numEntries === numDimensions) {
+            return false;
+        }
+        const dimensionCtx = dimensionChangeContext(ctx);
+        const decided = await this.dimensionDecided({
+            ctx: dimensionCtx,
+            targetDimensionCanChange: async () =>
+                canChange(component, dimensionCtx),
+        });
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    entry: 0,
                     maxNumber: 0,
                     sources: [],
                     reason: "dimension",
@@ -1242,38 +1344,81 @@ async function fixedCanChange({ list, reason, ctx }) {
 }
 
 /**
- * The entry of a vector list (`entriesHaveListDimensions`) whose value the
- * displacement (`name`) of the vector `component` shadows, through copies
- * (`<vector extend="$vl[1]"/>`, a copy of that): `{ list, entryVariable }`,
- * or `null` when the displacement is not the entry's.
+ * `value`, written to `stateVariable` of `component`, with vector
+ * arithmetic (`$P+(1,1)`, `2(3,4)`, written with no `simplify`) replaced by
+ * the coordinates it evaluates to where the variable is a location
+ * (`locationVariableOf`: a point's or vector's coordinates, one of a
+ * polygon's vertices, the head of an entry of a vector list), as the
+ * object's own coordinates are counted (#2775). Otherwise vector arithmetic
+ * would be counted, and written, as one coordinate. A list written as a
+ * whole needs nothing: `newValue` is built as a list of points or vectors,
+ * whose entries are the coordinates they evaluate to.
  */
-async function shadowedVectorListEntry(component, name, components) {
-    if (name !== "displacement" && name !== "displacementCoords") {
-        return null;
+function coordinatesValueOfWrite({ component, stateVariable, value }) {
+    const name = component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+    return value instanceof me.class &&
+        locationVariableOf(component, name) !== null
+        ? coordinatesValueOf(value)
+        : value;
+}
+
+/**
+ * The location (`isLocation`) that `name` of `component` writes: `name`
+ * itself, or, for an entry of an array made for a property of a list's
+ * entries (`__listEntry_head_1` of `$vl[1].head`,
+ * `listEntryPropertyArrays.ts`), the list's variable for that property
+ * (`entryHeads`) when it is one. `null` when it writes none.
+ */
+function locationVariableOf(component, name) {
+    const stateVarObj = component?.state?.[name];
+    if (stateVarObj?.isLocation) {
+        return name;
     }
-    let vector = component;
-    while (vector?.shadows && vector.state.displacementShadow) {
-        if (
-            (await vector.stateValues.sourceOfDisplacement) !== null ||
-            !(await vector.stateValues.basedOnDisplacement)
-        ) {
-            return null;
+    const arrayName = stateVarObj?.arrayStateVariable;
+    if (arrayName?.startsWith(LIST_ENTRY_ARRAY_PREFIX)) {
+        const listVariable =
+            component.constructor.listEntryStateVariables?.[
+                arrayName.slice(LIST_ENTRY_ARRAY_PREFIX.length)
+            ];
+        if (component.state[listVariable]?.isLocation) {
+            return listVariable;
         }
-        const next = components[vector.shadows.componentIdx];
-        const entryVariable = vector.shadows.propVariable;
-        if (entryVariable === undefined) {
-            vector = next;
-            continue;
-        }
-        const listClass = next?.constructor;
-        if (
-            listClass?.entriesHaveListDimensions &&
-            next.state[entryVariable]?.arrayStateVariable ===
-                listClass.listValuesArrayName
-        ) {
-            return { list: next, entryVariable };
-        }
-        return null;
     }
     return null;
+}
+
+/**
+ * Whether the dimension of entry `ind` of `list`, a list whose entries come
+ * from elsewhere, can change, for the level of a write refused for giving
+ * it another one (DIAG-2), with `ctx` a `dimensionChangeContext`: a point a
+ * reader drags keeps its dimension, so `$P` written with a literal is
+ * decided, and `$Pmi` (`coords="$mi"`, an input) is not. Each entry is
+ * written through its source (D85
+ * item 3), so the refusal is the one a write to that source alone gives
+ * (`dimensionRefusal`), and is asked of it as it is written: `$P` in
+ * `<pointList>$P $Q</pointList>` is asked what `target="$P"` asks of `P`,
+ * and `$vl[1]` what `target="$vl[1]"` asks of `vl`.
+ * An entry written in the list (`(3,4)` of `$P (3,4)`) is the author's, and
+ * an entry of a list among the children (`$pl0`) asks that list, as
+ * `target="$pl0[1]"` does.
+ */
+async function entryDimensionCanChange({ list, ind, ctx }) {
+    const child = (await list.stateValues.entryChildren)?.[ind];
+    if (!child) {
+        return false;
+    }
+    let source = ctx.components[child.componentIdx];
+    if (!source) {
+        return canChange(list, ctx);
+    }
+    // a point a list made of a math (`$P.coords`) is that math
+    while (ctx.components[source.adaptedFrom?.componentIdx]) {
+        source = ctx.components[source.adaptedFrom.componentIdx];
+    }
+    // the component a reference (`$P`, `$vl[1]`, `$P.coords`) names, as
+    // it is written, as `target` is resolved to it
+    const named =
+        ctx.components[source.replacementOf?.componentIdx]?.componentType ===
+            "_copy" && ctx.components[source.shadows?.componentIdx];
+    return canChange(named || source, ctx);
 }
