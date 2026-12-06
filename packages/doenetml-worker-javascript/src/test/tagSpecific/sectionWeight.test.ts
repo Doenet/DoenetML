@@ -139,24 +139,30 @@ describe("Section weight tags @group4", async () => {
         expect(doc.creditAchieved).closeTo(4 / 5, 1e-12);
     });
 
-    it("a cascade's steps aggregate, so a weight on one counts", async () => {
+    it("a cascade's steps do not aggregate, so a weight on one needs aggregateScores", async () => {
+        // A cascade makes its steps track their progress, not aggregate their
+        // scores, so a weight on a step is ignored, and warned about, like
+        // one on any other section that does not aggregate.
         const doenetML = `
   <section name="outer" aggregateScores>
     <cascade>
       <p name="step1" weight="3"><answer>1</answer></p>
       <p name="step2"><answer>2</answer></p>
-      <p name="prose" weight="2">Some prose.</p>
+      <p name="step3" weight="3" aggregateScores><answer>3</answer></p>
+      <p name="prose" weight="2" aggregateScores>Some prose.</p>
     </cascade>
   </section>
   `;
         const { weights, warnings } = await weightsAndWarnings(doenetML, [
             "step1",
             "step2",
+            "step3",
             "prose",
         ]);
 
-        expect(weights).eqls({ step1: 3, step2: 1, prose: 0 });
-        expect(warnings).eqls([]);
+        expect(weights).eqls({ step1: 0, step2: 0, step3: 3, prose: 0 });
+        expect(warnings.length).eq(1);
+        expect(warnings[0].position.start.line).eq(4);
     });
 
     it("the diagnostic follows aggregateScores as it changes, as an info", async () => {

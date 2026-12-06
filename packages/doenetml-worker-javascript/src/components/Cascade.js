@@ -25,7 +25,7 @@ import {
  * What it keeps of a section is what its steps read off their parent: the
  * `childrenToHideChildren` and `sectionToShowCascadeMessage` that hold a step
  * back and pick its message (`returnCascadeStepStateVariableDefinitions`), the
- * `childrenAggregateScores` that makes each step score itself, the heading-bar
+ * `childrenTrackProgress` that makes each step track its own progress, the heading-bar
  * colors a step shows its progress in, `boxAll`, and `asList`, passed through
  * so that a `<problems>` still numbers the problems inside a cascade as its
  * items. A cascade that is itself a step of another cascade reads the same
@@ -261,9 +261,14 @@ export default class Cascade extends BlockComponent {
             returnSequencePassThroughDefinitions(LIST_ITEM_SEQUENCE),
         );
 
-        stateVariableDefinitions.childrenAggregateScores = {
+        // Each step keeps track of its own progress, the credit of what is
+        // inside it, so the cascade can tell when it is complete. That is
+        // all: a step does not aggregate its scores unless the author says
+        // so (`aggregateScores`, or a `<problem>`), so a cascade changes
+        // only when its steps are shown, never how the document is scored.
+        stateVariableDefinitions.childrenTrackProgress = {
             returnDependencies: () => ({}),
-            definition: () => ({ setValue: { childrenAggregateScores: true } }),
+            definition: () => ({ setValue: { childrenTrackProgress: true } }),
         };
 
         // A cascade has no score of its own: a section around it is scored on
@@ -272,12 +277,12 @@ export default class Cascade extends BlockComponent {
         // does not list. What a cascade does keep is its progress, which an
         // enclosing cascade reads to decide whether this one — as a step of
         // it — is complete. That is the shared aggregate over the scored
-        // descendants, always aggregated, with nothing to weigh it by.
+        // descendants, always tracked, with nothing to weigh it by.
         const scoredSectionDefinitions =
             returnScoredSectionStateVariableDefinition();
-        stateVariableDefinitions.aggregateScores = {
+        stateVariableDefinitions.tracksProgress = {
             returnDependencies: () => ({}),
-            definition: () => ({ setValue: { aggregateScores: true } }),
+            definition: () => ({ setValue: { tracksProgress: true } }),
         };
         stateVariableDefinitions.scoredDescendants =
             scoredSectionDefinitions.scoredDescendants;

@@ -146,7 +146,8 @@ describe("Cascade tag tests @group4", async () => {
                 false,
             );
             expect(stateVariables[section1Idx].stateValues.titleColor).eq(
-                stateVariables[section1Idx].stateValues.creditAchieved < 1
+                stateVariables[section1Idx].stateValues
+                    .creditAchievedForProgress < 1
                     ? "var(--mainGray)"
                     : "var(--lightGreen)",
             );
@@ -157,7 +158,8 @@ describe("Cascade tag tests @group4", async () => {
                 numCompleted < 1,
             );
             expect(stateVariables[section2Idx].stateValues.titleColor).eq(
-                stateVariables[section2Idx].stateValues.creditAchieved < 1
+                stateVariables[section2Idx].stateValues
+                    .creditAchievedForProgress < 1
                     ? "var(--mainGray)"
                     : "var(--lightGreen)",
             );
@@ -169,7 +171,8 @@ describe("Cascade tag tests @group4", async () => {
                 numCompleted < 2,
             );
             expect(stateVariables[section3Idx].stateValues.titleColor).eq(
-                stateVariables[section3Idx].stateValues.creditAchieved < 1
+                stateVariables[section3Idx].stateValues
+                    .creditAchievedForProgress < 1
                     ? "var(--mainGray)"
                     : "var(--lightGreen)",
             );
@@ -910,7 +913,8 @@ describe("Cascade tag tests @group4", async () => {
             );
             expect(stateVariables[section1Idx].stateValues.titleColor).eq(
                 colorFromCredit(
-                    stateVariables[section1Idx].stateValues.creditAchieved,
+                    stateVariables[section1Idx].stateValues
+                        .creditAchievedForProgress,
                 ),
             );
             expect(stateVariables[section1p1Idx].stateValues.hidden).eq(false);
@@ -921,7 +925,8 @@ describe("Cascade tag tests @group4", async () => {
             );
             expect(stateVariables[section2Idx].stateValues.titleColor).eq(
                 colorFromCredit(
-                    stateVariables[section2Idx].stateValues.creditAchieved,
+                    stateVariables[section2Idx].stateValues
+                        .creditAchievedForProgress,
                 ),
             );
             expect(stateVariables[section2pIdx].stateValues.hidden).eq(
@@ -933,7 +938,8 @@ describe("Cascade tag tests @group4", async () => {
             );
             expect(stateVariables[section3Idx].stateValues.titleColor).eq(
                 colorFromCredit(
-                    stateVariables[section3Idx].stateValues.creditAchieved,
+                    stateVariables[section3Idx].stateValues
+                        .creditAchievedForProgress,
                 ),
             );
             expect(stateVariables[section3pIdx].stateValues.hidden).eq(
@@ -1086,7 +1092,8 @@ describe("Cascade tag tests @group4", async () => {
                 false,
             );
             expect(stateVariables[section1Idx].stateValues.titleColor).eq(
-                stateVariables[section1Idx].stateValues.creditAchieved < 1
+                stateVariables[section1Idx].stateValues
+                    .creditAchievedForProgress < 1
                     ? "var(--mainGray)"
                     : "var(--lightGreen)",
             );
@@ -1099,7 +1106,8 @@ describe("Cascade tag tests @group4", async () => {
                 numCompleted < 1,
             );
             expect(stateVariables[section2Idx].stateValues.titleColor).eq(
-                stateVariables[section2Idx].stateValues.creditAchieved < 1
+                stateVariables[section2Idx].stateValues
+                    .creditAchievedForProgress < 1
                     ? "var(--mainGray)"
                     : "var(--lightGreen)",
             );
@@ -1115,7 +1123,8 @@ describe("Cascade tag tests @group4", async () => {
                 numCompleted < 2,
             );
             expect(stateVariables[section3Idx].stateValues.titleColor).eq(
-                stateVariables[section3Idx].stateValues.creditAchieved < 1
+                stateVariables[section3Idx].stateValues
+                    .creditAchievedForProgress < 1
                     ? "var(--mainGray)"
                     : "var(--lightGreen)",
             );
@@ -3115,80 +3124,105 @@ describe("Cascade tag tests @group4", async () => {
         ).eq("Figure 2");
     });
 
-    // A cascade has no score of its own, so the section around it is scored on
-    // the cascade's steps directly — each of which aggregates its own answers,
-    // since a cascade still makes its children aggregate.
-    it("a section around a cascade is scored on the cascade's steps", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    // A cascade changes only when its steps are shown, never how the document
+    // is scored. Its steps track their own progress, so the cascade knows
+    // when each is complete, but they do not aggregate their scores, so the
+    // section around the cascade is scored on the answers inside it exactly
+    // as though the cascade were not there.
+    it("a section around a cascade is scored as though the cascade were not there", async () => {
+        const doenetML = (stepAttributes: string) => `
 <section name="outer" aggregateScores>
   <cascade name="c">
-    <section name="s1">
+    <section name="s1"${stepAttributes}>
       <p>1: <answer name="a1">1</answer></p>
       <p>2: <answer name="a2">2</answer></p>
     </section>
-    <section name="s2">
+    <section name="s2"${stepAttributes}>
       <p>3: <answer name="a3">3</answer></p>
     </section>
   </cascade>
   <p>4: <answer name="a4">4</answer></p>
 </section>
-    `,
-        });
+    `;
 
-        let stateVariables = await getStateVariables(core);
-
-        async function check(expected: {
-            outer: number;
-            s1: number;
-            numCompleted: number;
-        }) {
-            stateVariables = await getStateVariables(core);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("outer")].stateValues
-                    .creditAchieved,
-            ).closeTo(expected.outer, 1e-12);
-            // The document is scored the same way, on `outer`'s own scored
-            // descendants since `outer` aggregates.
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .stateValues.creditAchieved,
-            ).closeTo(expected.outer, 1e-12);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("s1")].stateValues
-                    .creditAchieved,
-            ).eq(expected.s1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c")].stateValues
-                    .numCompleted,
-            ).eq(expected.numCompleted);
-        }
-
-        async function answer(name: string, latex: string) {
-            const answerIdx = await resolvePathToNodeIdx(name);
-            await submitMathAnswer({
-                core,
-                latex,
-                answerIdx,
-                mathInputIdx: getMathInputIdx(stateVariables, answerIdx),
+        async function run(
+            stepAttributes: string,
+            expectedSequence: {
+                outer: number;
+                s1: number;
+                s1Progress: number;
+                numCompleted: number;
+            }[],
+        ) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: doenetML(stepAttributes),
             });
+
+            let stateVariables = await getStateVariables(core);
+
+            async function check(expected: (typeof expectedSequence)[number]) {
+                stateVariables = await getStateVariables(core);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("outer")]
+                        .stateValues.creditAchieved,
+                ).closeTo(expected.outer, 1e-12);
+                // The document is scored the same way, on `outer`'s own
+                // scored descendants since `outer` aggregates.
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .stateValues.creditAchieved,
+                ).closeTo(expected.outer, 1e-12);
+                const s1 =
+                    stateVariables[await resolvePathToNodeIdx("s1")]
+                        .stateValues;
+                expect(s1.creditAchieved).eq(expected.s1);
+                expect(s1.creditAchievedForProgress).eq(expected.s1Progress);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                        .numCompleted,
+                ).eq(expected.numCompleted);
+            }
+
+            await check(expectedSequence[0]);
+
+            for (const [ind, [name, latex]] of [
+                ["a1", "1"],
+                ["a2", "2"],
+                ["a3", "3"],
+                ["a4", "4"],
+            ].entries()) {
+                const answerIdx = await resolvePathToNodeIdx(name);
+                await submitMathAnswer({
+                    core,
+                    latex,
+                    answerIdx,
+                    mathInputIdx: getMathInputIdx(stateVariables, answerIdx),
+                });
+                await check(expectedSequence[ind + 1]);
+            }
         }
 
-        // Three scored descendants of `outer`, each weighing 1: `s1`, `s2`,
-        // and the answer after the cascade.
-        await check({ outer: 0, s1: 0, numCompleted: 0 });
+        // Four answers, each weighing 1, as without the cascade. A step's
+        // own `creditAchieved` is 0, as for any section that does not
+        // aggregate, but its progress follows its answers.
+        await run("", [
+            { outer: 0, s1: 0, s1Progress: 0, numCompleted: 0 },
+            { outer: 1 / 4, s1: 0, s1Progress: 0.5, numCompleted: 0 },
+            { outer: 1 / 2, s1: 0, s1Progress: 1, numCompleted: 1 },
+            { outer: 3 / 4, s1: 0, s1Progress: 1, numCompleted: 2 },
+            { outer: 1, s1: 0, s1Progress: 1, numCompleted: 2 },
+        ]);
 
-        await answer("a1", "1");
-        await check({ outer: 1 / 6, s1: 0.5, numCompleted: 0 });
-
-        await answer("a2", "2");
-        await check({ outer: 1 / 3, s1: 1, numCompleted: 1 });
-
-        await answer("a3", "3");
-        await check({ outer: 2 / 3, s1: 1, numCompleted: 2 });
-
-        await answer("a4", "4");
-        await check({ outer: 1, s1: 1, numCompleted: 2 });
+        // An author who wants each step to count as one part says so: three
+        // scored descendants of `outer`, each weighing 1, `s1`, `s2`, and
+        // the answer after the cascade.
+        await run(" aggregateScores", [
+            { outer: 0, s1: 0, s1Progress: 0, numCompleted: 0 },
+            { outer: 1 / 6, s1: 0.5, s1Progress: 0.5, numCompleted: 0 },
+            { outer: 1 / 3, s1: 1, s1Progress: 1, numCompleted: 1 },
+            { outer: 2 / 3, s1: 1, s1Progress: 1, numCompleted: 2 },
+            { outer: 1, s1: 1, s1Progress: 1, numCompleted: 2 },
+        ]);
     });
 
     // A cascade has no score of its own, so a cascade nested in a cascade no
@@ -3240,12 +3274,11 @@ describe("Cascade tag tests @group4", async () => {
         }
     });
 
-    // A cascade makes every step score itself, so a step of prose, or the
-    // cascade's message, is a container with nothing in it to weigh. It has
-    // full credit of its own, which is what lets the cascade move past it, but
-    // that credit carries no weight in the section around the cascade, which
-    // is scored on the steps that hold answers. A step whose answers all have
-    // weight 0 likewise weighs nothing.
+    // A step of prose, or the cascade's message, has nothing in it to weigh.
+    // Its progress is full, which is what lets the cascade move past it, but
+    // it is not scored: the section around the cascade is scored on the
+    // answers inside it. A step whose answers all have weight 0 likewise
+    // weighs nothing.
     it("steps with nothing to weigh carry no weight", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -3265,9 +3298,9 @@ describe("Cascade tag tests @group4", async () => {
         let stateVariables = await getStateVariables(core);
 
         const sIdx = await resolvePathToNodeIdx("s");
-        // Only the two steps with weighted answers are weighed, and the
-        // zero-weight step is still listed, carrying weight 0; the prose,
-        // the list and the message are not scored parts at all.
+        // The steps do not aggregate, so the section's scored parts are the
+        // answers inside them: two weighted answers and the zero-weight one.
+        // The prose, the list and the message are not scored parts at all.
         expect(
             stateVariables[sIdx].stateValues.scoredDescendants.map(
                 (descendant: any) => descendant.stateValues.weight,
@@ -3277,7 +3310,7 @@ describe("Cascade tag tests @group4", async () => {
         for (const name of ["intro", "msg", "list", "ungraded"]) {
             expect(
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .creditAchieved,
+                    .creditAchievedForProgress,
                 name,
             ).eq(1);
         }

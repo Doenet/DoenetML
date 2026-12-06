@@ -166,11 +166,15 @@ export default class Document extends BaseComponent {
         // state variable.
         delete stateVariableDefinitions.aggregateScores;
 
-        // `creditAchievedForProgress` exists so a `<cascade>` can ask whether a
-        // step is complete. A document is never a step of one, and the shared
-        // definition is written against the `aggregateScores` just deleted, so
-        // it goes too rather than being overridden the way `creditAchieved` is.
+        // `tracksProgress` and the credits it gates exist so a `<cascade>` can
+        // ask whether a step is complete, and a heading bar can show it. A
+        // document is never a step of one and has no heading bar, and
+        // `tracksProgress` is written against the `aggregateScores` just
+        // deleted, so they go too rather than being overridden the way
+        // `creditAchieved` is.
+        delete stateVariableDefinitions.tracksProgress;
         delete stateVariableDefinitions.creditAchievedForProgress;
+        delete stateVariableDefinitions.creditAchievedForTrackedProgress;
 
         // Nor does it carry a weight: it has no `weight` attribute, and no
         // container around it to weigh it in.
