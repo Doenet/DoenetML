@@ -161,7 +161,8 @@ export default class Polyline extends GraphicalComponent {
             createComponentOfType: "number",
             createStateVariable: "minShrink",
             defaultValue: 0.1,
-            description: "Minimum scaling factor allowed when dilating.",
+            description:
+                "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
         };
 
         attributes.allowReflection = {

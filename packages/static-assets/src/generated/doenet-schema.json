@@ -64278,7 +64278,7 @@
                 },
                 {
                     "name": "minShrink",
-                    "description": "Minimum scaling factor allowed when dilating.",
+                    "description": "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
                     "defaultValue": 0.1,
                     "type": "number"
                 },
@@ -86583,7 +86583,7 @@
                 },
                 {
                     "name": "minShrink",
-                    "description": "Minimum scaling factor allowed when dilating.",
+                    "description": "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
                     "defaultValue": 0.1,
                     "type": "number"
                 },
@@ -87247,7 +87247,7 @@
                 },
                 {
                     "name": "minShrink",
-                    "description": "Minimum scaling factor allowed when dilating.",
+                    "description": "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
                     "defaultValue": 0.1,
                     "type": "number"
                 },
@@ -87994,7 +87994,7 @@
                 },
                 {
                     "name": "minShrink",
-                    "description": "Minimum scaling factor allowed when dilating.",
+                    "description": "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
                     "defaultValue": 0.1,
                     "type": "number"
                 },
@@ -88741,7 +88741,7 @@
                 },
                 {
                     "name": "minShrink",
-                    "description": "Minimum scaling factor allowed when dilating.",
+                    "description": "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
                     "defaultValue": 0.1,
                     "type": "number"
                 },
@@ -89515,7 +89515,7 @@
                 },
                 {
                     "name": "minShrink",
-                    "description": "Minimum scaling factor allowed when dilating.",
+                    "description": "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
                     "defaultValue": 0.1,
                     "type": "number"
                 },
