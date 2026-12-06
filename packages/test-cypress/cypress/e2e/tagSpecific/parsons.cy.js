@@ -286,6 +286,13 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         postDoenetML(createParsonsDoenetML(`shuffleOrder="false"`), 1);
         waitForParsonsLoaded();
 
+        // Each block is described with these keys
+        blockItem(unusedSelector, 3).should(
+            "have.attr",
+            "aria-describedby",
+            "p-instructions",
+        );
+
         // Space and Enter move a block between the areas
         blockItem(unusedSelector, 3).focus().type(" ");
         assertSolutionOrder([3]);
@@ -738,5 +745,12 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         postDoenetML(createParsonsDoenetML(`disabled`), 1);
         waitForParsonsLoaded();
         cy.get(toggleSelector).should("not.exist");
+        // Nor are they read with each block.
+        cy.get("#p-instructions").should("not.exist");
+        cy.get(`${parsonsSelector} [data-test="parsons-block"]`)
+            .should("have.length", 4)
+            .each(($block) => {
+                cy.wrap($block).should("not.have.attr", "aria-describedby");
+            });
     });
 });

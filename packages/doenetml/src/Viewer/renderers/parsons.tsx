@@ -637,7 +637,9 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 data-test="parsons-block"
                 data-slot={slot}
                 tabIndex={0}
-                aria-describedby={`${id}-instructions`}
+                aria-describedby={
+                    interactive ? `${id}-instructions` : undefined
+                }
                 style={style}
                 onKeyDown={(e) => onBlockKeyDown(e, slot, area, position)}
                 onPointerDown={(e) => onPointerDown(e, slot)}
@@ -794,13 +796,17 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                     {label}
                 </div>
             )}
-            <div id={`${id}-instructions`} className="visually-hidden">
-                {t(
-                    "parsons-block-instructions",
-                    { modifier },
-                    `Press Enter or Space to move this block between the solution and the unused blocks. Hold ${modifier} and press the up or down arrow to move it within the solution.`,
-                )}
-            </div>
+            {/* How to move a focused block, read with each block; like the
+                shortcuts list below, only while the blocks can move. */}
+            {interactive && (
+                <div id={`${id}-instructions`} className="visually-hidden">
+                    {t(
+                        "parsons-block-instructions",
+                        { modifier },
+                        `Press Enter or Space to move this block between the solution and the unused blocks. Hold ${modifier} and press the up or down arrow to move it within the solution.`,
+                    )}
+                </div>
+            )}
             <div className={areaClassNames.join(" ")}>
                 <div
                     ref={solutionAreaRef}
