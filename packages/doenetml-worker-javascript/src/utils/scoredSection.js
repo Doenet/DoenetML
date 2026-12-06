@@ -1,4 +1,5 @@
 import { codedDiagnostic } from "./diagnostics";
+import { levelFromSource } from "./decidedByDoenetML";
 import {
     attemptCountsForEvent,
     authorMaxNumAttempts,
@@ -61,6 +62,42 @@ function returnAggregateCreditDependencies(variableName) {
 }
 
 /**
+ * Whether an aggregating descendant enters the `scoredDescendants` of the
+ * container above it.
+ *
+ * A container that aggregates scores but has nothing to weigh gets full
+ * credit, since nothing in it can be lost (see
+ * {@link aggregateCreditOverScoredDescendants}). That full credit is its own:
+ * it must never reach the container above as credit the reader did not earn.
+ * Its `weight` already sees to that, being 0 whenever it has nothing to weigh
+ * (see the `weight` state variable), so here only what it is listed as is
+ * decided:
+ *
+ * - no scored descendants at all (no answers anywhere inside): it is not a
+ *   scored part, and is left out, so it is not counted as one of the
+ *   document's items either;
+ * - otherwise: listed, with its `weight` — 0 when its answers all have
+ *   `weight="0"`, so a section-wide check work whose other parts weigh
+ *   nothing too can still ask it for its equal-weighted credit.
+ *
+ * Either way the container behaves exactly as though the author had written
+ * `weight="0"` on it: one with that attribute and nothing to weigh is left out
+ * the same way, and one listed with weight 0 is indistinguishable from it.
+ *
+ * @param {object} descendant - a descendant whose `aggregateScores` is true,
+ *   with `scoredDescendants` among its `stateValues`
+ * @returns {boolean} whether to list it
+ */
+function aggregatingDescendantIsScored(descendant) {
+    const ownScoredDescendants = descendant.stateValues.scoredDescendants;
+
+    // A container whose contents can't be inspected is listed as it is.
+    return (
+        ownScoredDescendants === undefined || ownScoredDescendants.length > 0
+    );
+}
+
+/**
  * The weight-averaged credit over the scored descendants gathered by
  * `returnAggregateCreditDependencies(variableName)`.
  *
@@ -104,6 +141,11 @@ function aggregateCreditOverScoredDescendants(dependencyValues, variableName) {
  * right, and an ungraded answer is still an answer, so with no weight to tell
  * the descendants apart it weighs them equally. A zero-weight descendant among
  * weighted ones still contributes nothing, exactly as it does to the score.
+ * That includes a subsection whose answers all have `weight="0"`, which is
+ * listed with weight 0 (see the `weight` state variable): it
+ * behaves exactly as though the author had written `weight="0"` on it, so
+ * wrapping zero-weight answers in a section never changes what the button
+ * reports.
  *
  * Each descendant's credit arrives as `creditForCheckWork<index>`, carrying its
  * own `creditAchievedForCheckWork` when it has one — so a zero-weight
@@ -308,12 +350,13 @@ export function returnScoredSectionAttributes() {
         },
         weight: {
             createComponentOfType: "number",
-            createStateVariable: "weight",
+            // The public `weight` is the weight the section actually carries,
+            // which is this only when it aggregates and has something to weigh.
+            createStateVariable: "weightPreliminary",
             defaultValue: 1,
-            public: true,
             groupName: "scoring",
             description:
-                "Relative weight of this section when aggregated by an enclosing scored section.",
+                "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
         },
 
         sectionWideCheckWork: {
@@ -453,8 +496,11 @@ export function returnScoredSectionStateVariableDefinition() {
                 if (descendant.componentType === "setup") {
                     continue;
                 }
-                if (
-                    descendant.stateValues.aggregateScores ||
+                if (descendant.stateValues.aggregateScores) {
+                    if (aggregatingDescendantIsScored(descendant)) {
+                        scoredDescendants.push(descendant);
+                    }
+                } else if (
                     descendant.stateValues.scoredDescendants === undefined
                 ) {
                     scoredDescendants.push(descendant);
@@ -752,6 +798,102 @@ export function returnScoredSectionStateVariableDefinition() {
         definition: () => ({
             setValue: { displayDecimalsForCreditAchieved: -Infinity },
         }),
+    };
+
+    /**
+     * The weight this section carries in the score of the section or document
+     * around it: the authored `weight` when it aggregates its scores and has
+     * something to weigh, and 0 otherwise.
+     *
+     * - A section that does not aggregate is looked through: its answers count
+     *   individually, so it carries no weight of its own. An authored `weight`
+     *   there is ignored, which is worth telling the author, since nothing
+     *   else would.
+     * - A section that aggregates but has nothing to weigh (no answers, or
+     *   only `weight="0"` answers) behaves exactly as though it had
+     *   `weight="0"`, so its full credit of its own never reaches the
+     *   container above as unearned credit. No warning here: the answers that
+     *   would give it weight may simply not be shown yet, as in a
+     *   `<conditionalContent>` or an unopened `<solution>`, and a cascade step
+     *   of prose is routine.
+     *
+     * The weights summed are those of its own `scoredDescendants`, each of
+     * which is a `weight` like this one or an answer's, so a section holding
+     * only sections with nothing to weigh has nothing to weigh either.
+     */
+    stateVariableDefinitions.weight = {
+        description:
+            'The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight="0"`.',
+        public: true,
+        shadowingInstructions: {
+            createComponentOfType: "number",
+        },
+        stateVariablesDeterminingDependencies: ["aggregateScores"],
+        returnDependencies({ stateValues }) {
+            const dependencies = {
+                weightPreliminary: {
+                    dependencyType: "stateVariable",
+                    variableName: "weightPreliminary",
+                },
+                aggregateScores: {
+                    dependencyType: "stateVariable",
+                    variableName: "aggregateScores",
+                },
+            };
+            if (stateValues.aggregateScores) {
+                dependencies.scoredDescendants = {
+                    dependencyType: "stateVariable",
+                    variableName: "scoredDescendants",
+                };
+            } else {
+                // Whether the section's not aggregating is written in the
+                // DoenetML, so an ignored `weight` is a warning, or comes
+                // from values that can change, so it is an info (DIAG-2).
+                // `childrenAggregateScores` of the parent is not consulted:
+                // it is fixed by the parent's type.
+                dependencies.aggregateScoresDecidedByDoenetML = {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["aggregateScores", "sectionWideCheckWork"],
+                };
+            }
+            return dependencies;
+        },
+        definition({ dependencyValues, usedDefault }) {
+            if (!dependencyValues.aggregateScores) {
+                return {
+                    setValue: { weight: 0 },
+                    // Replaced each time this runs, so it goes away if the
+                    // section comes to aggregate, as when `aggregateScores`
+                    // is bound to a value that changes.
+                    conditionDiagnostics: usedDefault.weightPreliminary
+                        ? []
+                        : [
+                              codedDiagnostic({
+                                  type: levelFromSource(
+                                      dependencyValues.aggregateScoresDecidedByDoenetML,
+                                  ),
+                                  code: "doenet-w0254",
+                              }),
+                          ],
+                };
+            }
+
+            const totalWeight = dependencyValues.scoredDescendants.reduce(
+                (sum, scored) => sum + scored.stateValues.weight,
+                0,
+            );
+
+            return {
+                setValue: {
+                    // Negated so a `NaN` total takes the same branch a zero
+                    // one does.
+                    weight: !(totalWeight > 0)
+                        ? 0
+                        : dependencyValues.weightPreliminary,
+                },
+                conditionDiagnostics: [],
+            };
+        },
     };
 
     stateVariableDefinitions.aggregateScores = {
