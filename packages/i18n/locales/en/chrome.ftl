@@ -217,6 +217,17 @@ matching-apply-match-label = Match { $premise }
 matching-apply-move = Move
 matching-apply-move-label = Move { $premise }
 matching-all-placed = All items are matched. Use the controls under each match to move or remove an item.
+# Single-match mode: the note beside a list whose choice has not been
+# applied with its Match (or Move) button yet.
+matching-pending-match = Not matched yet: press Match
+matching-pending-move = Not moved yet: press Move
+# Shown and announced when Check Work is pressed while $count items have a
+# choice that is not applied yet; nothing is submitted.
+matching-pending-check-blocked =
+    { $count ->
+        [one] { $count } item has a choice that isn't applied yet. Press Match or clear the choice.
+       *[other] { $count } items have a choice that isn't applied yet. Press Match or clear the choice.
+    }
 # The accessible name of the list of items placed under the match with
 # letter badge $letter.
 matching-placed-list-label = Items matched to { $letter }

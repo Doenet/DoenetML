@@ -92,6 +92,9 @@ export type MessageKey =
     | "matching-apply-move"
     | "matching-apply-move-label"
     | "matching-all-placed"
+    | "matching-pending-match"
+    | "matching-pending-move"
+    | "matching-pending-check-blocked"
     | "matching-placed-list-label"
     | "summary-statistics-caption"
     | "math-input-preview-region"
@@ -909,6 +912,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-apply-move",
     "matching-apply-move-label",
     "matching-all-placed",
+    "matching-pending-match",
+    "matching-pending-move",
+    "matching-pending-check-blocked",
     "matching-placed-list-label",
     "summary-statistics-caption",
     "math-input-preview-region",

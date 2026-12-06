@@ -347,8 +347,19 @@ and <tagc>section</tagc> to close one.</p>`,
                                 contrast(style.outlineColor, canvas),
                                 `drop target ${style.outlineColor} on ${canvas}`,
                             ).to.be.at.least(3);
+                            $response.removeClass("matching-drop-target");
                         });
                 });
+                // the pending cue and the Check Work refusal pass axe too
+                cy.get('#m [data-test="matching-select"]').first().select(1);
+                cy.get('#m [data-test="matching-pending-note"]').should(
+                    "exist",
+                );
+                cy.get("#m_button").click();
+                cy.get('#m [data-test="matching-check-blocked"]').should(
+                    "exist",
+                );
+                expectNoColorContrastViolations(".doenet-viewer");
             });
         }
 

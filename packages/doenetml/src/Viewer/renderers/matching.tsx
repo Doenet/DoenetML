@@ -161,6 +161,10 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         new Map(),
     );
 
+    // Set when Check Work was refused because of pending choices; the
+    // message stays while any choice is still pending.
+    const [checkBlocked, setCheckBlocked] = useState(false);
+
     const pointerRef = useRef<PointerTracking | null>(null);
     const [drag, setDrag] = useState<DragState | null>(null);
 
@@ -254,6 +258,23 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     const leftPremises = multiple
         ? premiseOrder
         : premiseOrder.filter((p) => matchedOf(p).length === 0);
+
+    /**
+     * Single mode: whether `premise`'s list shows a choice that is not its
+     * applied state (its Match or Move button has not been pressed).
+     */
+    function hasPendingChoice(premise: number) {
+        if (multiple) {
+            return false;
+        }
+        const pending = pendingChoices.get(premise);
+        const current = matchedOf(premise)[0];
+        return (
+            pending !== undefined &&
+            pending !== (current === undefined ? "" : String(current))
+        );
+    }
+    const pendingPremises = premiseOrder.filter(hasPendingChoice);
 
     const find = (selector: string) => () =>
         ref.current?.querySelector<HTMLElement>(selector) ?? null;
@@ -735,6 +756,11 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
             kind === "match"
                 ? `${id}-premise-${premise}-select`
                 : `${id}-premise-${premise}-chip-select`;
+        // A choice not applied yet: the button is highlighted and a short
+        // note says so, which the select and the button are described by
+        // (read when focused, not announced on every change).
+        const pending = canApply;
+        const noteId = `${selectId}-pending`;
         return (
             <span className="matching-choice">
                 <label htmlFor={selectId} className="visually-hidden">
@@ -760,6 +786,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                     }
                     value={value}
                     disabled={!interactive}
+                    aria-describedby={pending ? noteId : undefined}
                     onChange={(e) => setPendingChoice(premise, e.target.value)}
                 >
                     <option value="">
@@ -773,12 +800,17 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                 </select>
                 <button
                     type="button"
-                    className="matching-button"
+                    className={
+                        pending
+                            ? "matching-button matching-button-pending"
+                            : "matching-button"
+                    }
                     data-test={
                         kind === "match"
                             ? "matching-apply"
                             : "matching-chip-apply"
                     }
+                    aria-describedby={pending ? noteId : undefined}
                     // aria-disabled keeps the button focusable, so it is
                     // found while tabbing before a choice is made.
                     aria-disabled={!canApply}
@@ -806,6 +838,25 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                         ? t("matching-apply-match", undefined, "Match")
                         : t("matching-apply-move", undefined, "Move")}
                 </button>
+                {pending && (
+                    <span
+                        id={noteId}
+                        className="matching-pending-note"
+                        data-test="matching-pending-note"
+                    >
+                        {kind === "match"
+                            ? t(
+                                  "matching-pending-match",
+                                  undefined,
+                                  "Not matched yet: press Match",
+                              )
+                            : t(
+                                  "matching-pending-move",
+                                  undefined,
+                                  "Not moved yet: press Move",
+                              )}
+                    </span>
+                )}
             </span>
         );
     }
@@ -964,11 +1015,46 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         );
     }
 
+    /**
+     * Check Work refuses while a choice is pending: it is never applied for
+     * the reader. The refusal is shown and announced, and focus goes to the
+     * first item with a pending choice.
+     */
+    function checkWork() {
+        if (pendingPremises.length === 0) {
+            setCheckBlocked(false);
+            submitActionWithPending();
+            return;
+        }
+        setCheckBlocked(true);
+        announce(pendingMessage(pendingPremises.length));
+        const first = pendingPremises[0];
+        const select =
+            matchedOf(first).length === 0
+                ? find(
+                      `${leftPremiseSelector(first)} [data-test="matching-select"]`,
+                  )()
+                : ref.current?.querySelector<HTMLElement>(
+                      `[data-chip-premise-slot="${first}"] [data-test="matching-chip-select"]`,
+                  );
+        select?.focus();
+    }
+
+    function pendingMessage(count: number) {
+        return t(
+            "matching-pending-check-blocked",
+            { count },
+            count === 1
+                ? "1 item has a choice that isn't applied yet. Press Match or clear the choice."
+                : `${count} items have a choice that isn't applied yet. Press Match or clear the choice.`,
+        );
+    }
+
     const checkWorkComponent = createCheckWorkComponent(
         SVs,
         id,
         validationState,
-        submitActionWithPending,
+        checkWork,
         wantsFullCheckWorkButton(SVs, true),
         isPending,
         tContent,
@@ -1064,6 +1150,14 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                 <span key={announcement.nonce}>{announcement.text}</span>
             </div>
             {description}
+            {checkBlocked && pendingPremises.length > 0 && (
+                <p
+                    className="matching-check-blocked"
+                    data-test="matching-check-blocked"
+                >
+                    {pendingMessage(pendingPremises.length)}
+                </p>
+            )}
             <div className="matching-actions">
                 <button
                     type="button"

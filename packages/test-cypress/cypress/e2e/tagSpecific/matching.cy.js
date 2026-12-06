@@ -453,6 +453,71 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(live).should("have.text", "dog matched to B, a dog.");
     });
 
+    it("a choice not applied yet is shown, and Check Work waits for it", () => {
+        post(datesDoenetML());
+        // the cue appears with a pending choice and goes when it is cleared
+        leftPremise(1).find('[data-test="matching-select"]').select("B: 1863");
+        leftPremise(1)
+            .find('[data-test="matching-pending-note"]')
+            .should("have.text", "Not matched yet: press Match")
+            .invoke("attr", "id")
+            .then((noteId) => {
+                leftPremise(1)
+                    .find('[data-test="matching-select"]')
+                    .should("have.attr", "aria-describedby", noteId);
+                leftPremise(1)
+                    .find('[data-test="matching-apply"]')
+                    .should("have.class", "matching-button-pending")
+                    .and("have.attr", "aria-describedby", noteId);
+            });
+        leftPremise(1)
+            .find('[data-test="matching-select"]')
+            .select("Not matched");
+        leftPremise(1)
+            .find('[data-test="matching-pending-note"]')
+            .should("not.exist");
+        leftPremise(1)
+            .find('[data-test="matching-select"]')
+            .should("not.have.attr", "aria-describedby");
+
+        // Check Work with two pending choices submits nothing
+        leftPremise(1).find('[data-test="matching-select"]').select("A: 1803");
+        leftPremise(2).find('[data-test="matching-select"]').select("B: 1863");
+        cy.get("#m_button").click();
+        const blocked =
+            "2 items have a choice that isn't applied yet. Press Match or clear the choice.";
+        cy.get(`${root} [data-test="matching-check-blocked"]`).should(
+            "have.text",
+            blocked,
+        );
+        cy.get(live).should("have.text", blocked);
+        cy.focused()
+            .should("have.attr", "data-test", "matching-select")
+            .closest("[data-premise-slot]")
+            .should("have.attr", "data-premise-slot", "1");
+        cy.get("#ca").should("have.text", "0");
+        cy.get(`${root} [data-test="matching-chip"]`).should("not.exist");
+
+        // one applied: the count follows; both applied: Check Work submits
+        leftPremise(1).find('[data-test="matching-apply"]').click();
+        cy.get(`${root} [data-test="matching-check-blocked"]`).should(
+            "contain.text",
+            "1 item has a choice that isn't applied yet.",
+        );
+        leftPremise(2).find('[data-test="matching-apply"]').click();
+        cy.get(`${root} [data-test="matching-check-blocked"]`).should(
+            "not.exist",
+        );
+        cy.get("#m_button").click();
+        cy.get("#ca").should("contain.text", "1");
+
+        // a placed item's Move list has its own cue
+        chip(1).find('[data-test="matching-chip-select"]').select("C: 1776");
+        chip(1)
+            .find('[data-test="matching-pending-note"]')
+            .should("have.text", "Not moved yet: press Move");
+    });
+
     it("the drag handle is at least 24 by 24 CSS px", () => {
         post(datesDoenetML());
         premise(1)
