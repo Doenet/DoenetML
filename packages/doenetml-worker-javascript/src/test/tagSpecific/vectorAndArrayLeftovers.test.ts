@@ -201,7 +201,9 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     <pointList name="pl2">$mi</pointList>
     <p name="p">$pl; $vl; $pl2</p>
     `);
-        expect(await text("p")).eq("＿, (1, 2); (＿, 0), (1, 2); ＿");
+        // a vector list's blank entry is one coordinate, as a point list's
+        // is (each entry keeps its own dimension, D53 item 1)
+        expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); ＿");
         // at the list; a warning for a math the author wrote, an info for
         // an input (DIAG-2)
         expect(located("doenet-i0053")).eqls([
@@ -214,7 +216,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
         );
         // withdrawn when the value is coordinates
         await type("mi", "(7,8)");
-        expect(await text("p")).eq("＿, (1, 2); (＿, 0), (1, 2); (7, 8)");
+        expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); (7, 8)");
         expect(located("doenet-i0053")).eqls(["warning 4:5", "warning 5:5"]);
     });
 
@@ -264,7 +266,8 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
             [1, 2],
         ]);
         expect((await sv("pg")).vertices[0].map(tree)).eqls(["＿", 0]);
-        expect(tree((await sv("vl")).entryHeads[0])).eqls(["vector", "＿", 0]);
+        // the vector list's blank entry keeps its own one coordinate
+        expect(tree((await sv("vl")).entryHeads[0])).eqls("＿");
         await core.requestAction({
             componentIdx: await resolvePathToNodeIdx("ls"),
             actionName: "moveLineSegment",
