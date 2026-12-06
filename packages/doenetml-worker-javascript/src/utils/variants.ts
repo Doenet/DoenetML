@@ -585,9 +585,11 @@ export function determineVariantsForSection({
                 uniqueResult.numVariants > 0 &&
                 // If there are more than 10000000 variants,
                 // there is no more than about a 0.05% chance of getting a duplicate in 100 tries
-                // and no more than about a 5% chance of getting a duplicate in 1000 tries.
-                // Since creating arrays that large to enumerate the unique results is getting to be expensive,
-                // we'll just randomly and independently select variants.
+                // and no more than about a 5% chance of getting a duplicate in 1000 tries,
+                // so we'll just randomly and independently select variants.
+                // (Choosing the unique indices no longer builds an array of all of them,
+                // see `shuffledFirstUniqueIndices`; the limit stays so that which documents
+                // get unique variants, and which variants they get, is unchanged.)
                 uniqueResult.numVariants <= 10000000
             )
         ) {
@@ -737,7 +739,11 @@ export function determineVariantsForSection({
  * the full array in place: each step swaps position `i` with a position `j`
  * in `i, ..., numIndices - 1`.
  *
- * Requires `numToChoose <= numIndices`.
+ * Requires `numToChoose <= numIndices`, and `numIndices` to be an integer no
+ * larger than `Number.MAX_SAFE_INTEGER` so that each position plus one is
+ * exact. `determineVariantsForSection`, the only caller, guarantees both: it
+ * drops indices above `numIndices`, and it turns unique variants off when
+ * there are more than 10,000,000 of them.
  */
 export function shuffledFirstUniqueIndices({
     numIndices,

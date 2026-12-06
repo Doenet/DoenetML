@@ -3,7 +3,7 @@ import seedrandom from "seedrandom";
 import { shuffledFirstUniqueIndices } from "../../utils/variants";
 
 /**
- * The shuffle `setUpVariantUniqueIndices` ran before the sparse version: it
+ * The shuffle `determineVariantsForSection` ran before the sparse version: it
  * builds the array of all `numIndices` indices and swaps into its first
  * `numToChoose` positions. Kept here, verbatim apart from the wrapper, as the
  * reference the sparse version must match.
@@ -117,7 +117,7 @@ describe("shuffledFirstUniqueIndices @group1", () => {
         // 10! and 2 * 10!: a shuffled ten-choice `<choiceInput>`, alone and
         // beside a `<select>` of two.
         for (const numIndices of [3_628_800, 7_257_600]) {
-            // `setUpVariantUniqueIndices` seeds its shuffle with "0".
+            // `determineVariantsForSection` seeds its shuffle with "0".
             const seeds = ["0", "1", "17", "seed-a"];
             for (const seed of seeds) {
                 expectSameAsFullArray({
