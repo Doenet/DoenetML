@@ -3816,24 +3816,24 @@ describe("Ray Tag Tests @group1", function () {
         expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.end.column).eq(25);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "numDimensions mismatch in ray",
+        expect(diagnosticsByType.warnings[1].message).eq(
+            "`endpoint` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.end.column).eq(59);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            "numDimensions mismatch in ray",
+        expect(diagnosticsByType.warnings[2].message).eq(
+            "`direction` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.column).eq(60);
 
-        expect(diagnosticsByType.warnings[3].message).contain(
-            "numDimensions mismatch in ray",
+        expect(diagnosticsByType.warnings[3].message).eq(
+            "`direction` gives this `<ray>` 3 coordinates, and its `endpoint` has 2, so the ray has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[3].position.start.line).eq(6);
         expect(diagnosticsByType.warnings[3].position.start.column).eq(5);

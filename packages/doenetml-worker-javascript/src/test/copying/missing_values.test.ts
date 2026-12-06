@@ -2675,15 +2675,15 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             [`<vector displacement="(3,4)">(5,6)</vector>`]:
                 "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.",
             [`<point x="3" y="4">(5,6)</point>`]:
-                "Every coordinate of this `<point>` is given by `x`, `y`, so its content isn't used. Remove the content or `x`, `y`.",
+                "`x` and `y` give every coordinate the content of this `<point>` would, so its content isn't used. Remove the content or `x` and `y`.",
             [`<point x="3">(5)</point>`]:
-                "Every coordinate of this `<point>` is given by `x`, so its content isn't used. Remove the content or `x`.",
+                "`x` gives every coordinate the content of this `<point>` would, so its content isn't used. Remove the content or `x`.",
             [`<point xs="3 4">(5,6)</point>`]:
                 "`xs` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `xs`.",
             [`<vector xs="3 4">(5,6)</vector>`]:
                 "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.",
             [`<vector x="3" y="4">(5,6)</vector>`]:
-                "Every coordinate of this `<vector>` is given by `x`, `y`, so its content isn't used. Remove the content or `x`, `y`.",
+                "`x` and `y` give every coordinate the content of this `<vector>` would, so its content isn't used. Remove the content or `x` and `y`.",
             [`<point coords="(3,4)" xs="1 2">(5,6)</point>`]:
                 "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
         };
