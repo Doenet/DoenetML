@@ -475,6 +475,11 @@ export default class Vector extends GraphicalComponent {
             };
         };
 
+        // the children but a label and a constraint are the math of the
+        // coordinates, which a `copy` given children reads (`Copy.js`,
+        // `isNotTakenByCopy`)
+        breakIntoXsOrCoords.wrapsContentAs = "math";
+
         sugarInstructions.push({
             replacementFunction: breakIntoXsOrCoords,
         });

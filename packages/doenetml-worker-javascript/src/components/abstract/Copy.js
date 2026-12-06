@@ -11623,29 +11623,56 @@ function isNotTakenByCopy(child, repl, componentInfoObjects, components) {
     ) {
         return false;
     }
-    // A tag built on a list's code but no collection (a matrix's `<row>`),
-    // whose copy replaces, takes what the tag written alone takes: a child
-    // its entries' group takes through one of the child's adapters, as
-    // the core matches it (`findChildGroup`), such as a `<point>` in a
-    // `<row>`, read as the math of its coordinates.
-    if (componentClass.listEntryComponentType !== undefined) {
-        const childClass =
-            componentInfoObjects.allComponentClasses[componentType];
-        for (let n = 0; n < childClass.numAdapters; n++) {
-            const adapterType = childClass.getAdapterComponentType(
-                n,
-                componentInfoObjects.publicStateVariableInfo,
+    // What the tag's sugar makes an attribute of a type of it (a point's
+    // coordinates, a line's equation, a function's formula: a math) is taken
+    // as that type takes it: a `<number>` or a `<text>` in a `<point>` is a
+    // coordinate, a `<circle>` is none.
+    const wrapsContentAs = componentClass
+        .returnSugarInstructions()
+        .map(({ replacementFunction }) => replacementFunction?.wrapsContentAs)
+        .find((type) => type !== undefined);
+    if (
+        wrapsContentAs !== undefined &&
+        componentInfoObjects.allComponentClasses[wrapsContentAs]
+    ) {
+        return isNotTakenByCopy(
+            child,
+            { componentType: wrapsContentAs },
+            componentInfoObjects,
+            components,
+        );
+    }
+    // A child a group of the tag takes through one of the child's adapters,
+    // as the core matches it (`findChildGroup`), is taken: a `<point>` in a
+    // matrix's `<row>` or in an `<m>`, read as the math of its coordinates.
+    // Not where the tag would be made from what the group takes (a
+    // `<number>` from the math a point stands in as), a chain D69 doesn't
+    // follow.
+    const childClass = componentInfoObjects.allComponentClasses[componentType];
+    for (let n = 0; n < childClass.numAdapters; n++) {
+        const adapterType = childClass.getAdapterComponentType(
+            n,
+            componentInfoObjects.publicStateVariableInfo,
+        );
+        const takenAs = componentClass
+            .returnChildGroups()
+            .flatMap(({ componentTypes }) => componentTypes ?? [])
+            .find((baseComponentType) =>
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: adapterType,
+                    baseComponentType,
+                }),
             );
-            if (
-                childGroupOf(
-                    componentClass,
-                    { componentType: adapterType },
-                    componentInfoObjects,
-                    components,
-                ) !== undefined
-            ) {
-                return false;
-            }
+        if (takenAs === undefined) {
+            continue;
+        }
+        const madeFrom = typeChangeRule({
+            writtenType: repl.componentType,
+            sourceType: takenAs,
+            componentInfoObjects,
+        });
+        if (!madeFrom.allowed && madeFrom.kind !== "mix") {
+            return false;
         }
     }
     const rule = typeChangeRule({

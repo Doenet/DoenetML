@@ -278,6 +278,40 @@ describe("A child a copy doesn't take is left out (D78 decision 2, DIAG-1, #2707
         expect(await d.stateValue("c2", "value")).eq(2);
     });
 
+    it("a child the tag's sugar or an adapter reads is taken, as on the tag written alone", async () => {
+        // A `<number>` or a `<text>` in a `<point>` is a coordinate (the
+        // point's sugar reads its children as math), a `<math>` in a
+        // `<line>` its equation, `$a x` in a `<function>` its formula, a
+        // `<point>` in an `<m>` the math it stands in as: each was dropped
+        // with `w0107`, keeping the source's
+        const d = await load(`
+<number name="a">5</number>
+<point name="P">(1,2)</point>
+<point name="P2" copy="$P"><number>3</number></point>
+<point name="P3" copy="$P">($a, 4)</point>
+<point name="P4" copy="$P"><text>(5,6)</text></point>
+<line name="l">y=x</line>
+<line name="l2" copy="$l"><math>y=2x</math></line>
+<function name="f">x^2</function>
+<function name="f2" copy="$f">$a x</function>
+<m name="mm">x</m>
+<m name="m2" copy="$mm"><point>(3,4)</point></m>
+<point name="P5" copy="$P"><circle/></point>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<point>`: Found invalid children: `<circle>`",
+        ]);
+        expect((await d.stateValue("P2", "coords")).toString()).eq("3");
+        expect((await d.stateValue("P3", "coords")).toString()).eq("(5, 4)");
+        expect((await d.stateValue("P4", "coords")).toString()).eq("(5, 6)");
+        expect((await d.stateValue("l2", "equation")).toString()).eq("y = 2 x");
+        expect((await d.stateValue("f2", "formula")).toString()).eq("5 x");
+        expect(await d.stateValue("m2", "latex")).eq("\\left( 3, 4 \\right)");
+        // a `<circle>`, which the point written alone doesn't take either,
+        // is left out, and the copy keeps its source's
+        expect((await d.stateValue("P5", "coords")).toString()).eq("(1, 2)");
+    });
+
     it("a <label> on a copy of a tag that takes no label", async () => {
         const d = await load(`
 <text name="t">hi</text>
