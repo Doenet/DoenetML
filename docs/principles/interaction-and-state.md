@@ -563,6 +563,23 @@ Since #2496, a `"submitted"` event from an answer, a pretzel or a section-wide c
 
 ---
 
+### ANS-5: a part with nothing to weigh carries no weight (Tier 1; decided December 2026, #2801)
+**A scored section with no answers, or with only `weight="0"` answers, behaves exactly as though
+it had `weight="0"`.** Its own credit is unchanged (a section with nothing to score is complete,
+D66 decision 14, D86 item 3), but it adds nothing to the credit of the container around it: one with
+no scored descendants at all is left out of its parent's parts, and is not one of the document's
+items; one whose scored descendants weigh nothing is a part of weight 0, so a section-wide check
+work whose other parts weigh nothing can still ask it. The rule composes: a container holding only
+empty containers is empty itself. `<cascade>` made this common, since it scores every step: an
+activity started at 25.8% credit before any input, from its prose steps. Section-wide check work
+agrees with the score (wrapping zero-weight answers in a section makes no difference). **Done by
+#2801.** Breaking: a document with one answer beside an empty `<problem>` starts at 0, not 0.5.
+
+**`weight` reports the weight a section carries** (in progress, #2805): 0 when it doesn't aggregate
+or has nothing to weigh, as `fixed` reports the effective value; a `weight` written on a container
+that doesn't aggregate does nothing, so it gets a warning (D76 item 3), an info when a value decides
+`aggregateScores` (DIAG-2).
+
 ## 5. Variants
 
 ### VAR-1: the same variant index gives the same selections (Tier 1)

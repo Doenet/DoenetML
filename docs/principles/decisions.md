@@ -4315,7 +4315,7 @@ its `asList`. `(<sequence asList="false"/>)` is the tuple `(1, 2, 3)`, not the p
   `<math>{3,1,3}</math>` is, duplicates and all. Whether a written math set removes duplicates is a
   question about math sets, not about lists.
 
-Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. Leftovers in
+Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. **#2789** (closing #2722): a written `{}` is the empty set, brackets in every spelling (`\\left\\{ \\right\\}`, `⟨ ⟩`, `\\langle \\rangle`) agree with the list form, an interval of more than two endpoints is the new warning `doenet-w0225`, and text typed into a math survives a list in it changing its count. Leftovers in
 #2722 (a written `{}`, `\left\{ \right\}`, a 3-endpoint interval, and angle brackets).
 
 ## D83. `type` on a `<list>` names a value type, an object tag, or `content` (decided, December 2026)
