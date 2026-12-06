@@ -29,10 +29,11 @@ import { levelFromSource } from "../../utils/decidedByDoenetML";
  * entry by entry.
  *
  * The list's number of dimensions is the largest among the entries
- * (`numDimensions`). A point keeps its own beside points of another
- * dimension (D53 item 1); a vector list's entries share the list's, an
- * entry with fewer coordinates having 0 in the others
- * (`entriesHaveListDimensions`).
+ * (`numDimensions`). Each entry, a point or a vector, keeps its own beside
+ * entries of another dimension (D53 item 1): its value, its text and what a
+ * reference to it gets have its own coordinates. A coordinate it does not
+ * have is 0 only in the array of coordinates by entry and coordinate
+ * (`points`, `vectors`) and in the numbers a vector's renderer draws.
  *
  * An entry from an authored child (`<point styleNumber="2">` with a
  * `<label>`, or the point a reference `$P` copies) is drawn with the child's
@@ -58,14 +59,6 @@ export default class GraphicalValueList extends AuthoredValueList {
     // populates.
     static coordinatesArrayName = undefined;
     static coordinatesArrayPrefix = undefined;
-
-    // Whether each entry has the list's number of dimensions, a coordinate
-    // it does not have being 0, as a vector list's entries do, their tails
-    // and heads computed with it. Otherwise an entry keeps its own, as a
-    // point does beside points of another dimension (D53 item 1), and a
-    // coordinate it does not have is 0 only in the array of coordinates by
-    // entry and coordinate (`points`).
-    static entriesHaveListDimensions = false;
 
     /**
      * The variables the renderer of an entry reads that, for an entry from
@@ -389,7 +382,6 @@ export default class GraphicalValueList extends AuthoredValueList {
 
         // The number of dimensions of each entry, its own, read from where
         // it comes from (D53 item 1), which an edit through the entry keeps
-        // even where the entry shows the list's (`entriesHaveListDimensions`)
         stateVariableDefinitions.entryNumDimensions = {
             returnDependencies: entryNumDimensionsDependencies,
             definition: ({ dependencyValues }) => ({
@@ -400,9 +392,7 @@ export default class GraphicalValueList extends AuthoredValueList {
             }),
         };
 
-        // Each entry has its own dimension, or every dimension of the list,
-        // a coordinate it does not have being 0, for a list whose entries
-        // share it (`entriesHaveListDimensions`). A subclass adjusts the
+        // Each entry has its own dimension (D53 item 1). A subclass adjusts the
         // values further, as computed and as written (`adjustEntryValues`).
         // The values are the entries' locations (`isLocation`), as are
         // `points` below and a vector list's tails and heads, so
@@ -963,10 +953,9 @@ export default class GraphicalValueList extends AuthoredValueList {
 
 /**
  * The array of values `baseValues` of a list of graphical objects, each
- * entry the math of its coordinates, given every dimension of the list (a
- * coordinate it does not have is 0) for a list whose entries share it
- * (`entriesHaveListDimensions`), and adjusted further by the list class
- * (`adjustEntryValues`), as computed and as written. The values are the entries' locations
+ * entry the math of its own coordinates (D53 item 1), adjusted further by
+ * the list class (`adjustEntryValues`), as computed and as written. The
+ * values are the entries' locations
  * (`isLocation`), so `fixLocation` keeps them from being written, as it
  * keeps a point's coordinates.
  */
@@ -996,7 +985,6 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
         arrayDefinitionByKey(args) {
             const result = baseValues.arrayDefinitionByKey(args);
             const entries = result.setValue[arrayName];
-            const { numDimensions } = args.globalDependencyValues;
             // An entry that is a math (`$m` of `[3,4]` in `<pointList>$m
             // (1,2)</pointList>`) whose value is an array, a set or an
             // interval isn't coordinates: a blank, with the `doenet-i0053`
@@ -1036,15 +1024,12 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 result.conditionDiagnosticsByKey = conditionDiagnosticsByKey;
             }
             for (const arrayKey in entries) {
-                entries[arrayKey] = listClass.entriesHaveListDimensions
-                    ? withNumDimensions(entries[arrayKey], numDimensions)
-                    : coordinatesValue(entries[arrayKey]);
+                entries[arrayKey] = coordinatesValue(entries[arrayKey]);
             }
             listClass.adjustEntryValues(entries, args.globalDependencyValues);
             return result;
         },
         async inverseArrayDefinitionByKey(args) {
-            const { numDimensions } = args.globalDependencyValues;
             // A coordinate the write leaves unspecified (a copy of an
             // entry writing one coordinate at a time) keeps the value
             // it has, or was given earlier in the same write.
@@ -1081,31 +1066,11 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 // An edit can't change an entry's dimension (INT-1, D85
                 // item 6): more or fewer coordinates snap back, rather than
                 // keeping the first ones or filling in zeros. An entry's
-                // dimension is its own (D53 item 1), or the list's for a
-                // list whose entries share it.
-                // An entry showing the list's dimension is written its own
-                // coordinates.
+                // dimension is its own (D53 item 1).
                 let entry = coordinatesValue(
                     coordinatesValueOf(convertValueToMathExpression(value)),
                 );
-                let ownNumDimensions = coordinatesOf(current).length;
-                let keepsDimension;
-                if (listClass.entriesHaveListDimensions) {
-                    ownNumDimensions = (
-                        await args.stateValues.entryNumDimensions
-                    )[arrayKey];
-                    keepsDimension = entryEditKeepsOwnDimension(
-                        entry,
-                        ownNumDimensions,
-                        numDimensions,
-                    );
-                } else {
-                    keepsDimension = editKeepsDimension(
-                        entry,
-                        ownNumDimensions,
-                    );
-                }
-                if (!keepsDimension) {
+                if (!editKeepsDimension(entry, coordinatesOf(current).length)) {
                     // A write split by coordinate (`$S.displacement` of a
                     // vector `S` copying the entry) is refused whole: the
                     // pieces after this one too, and the coordinates an
@@ -1118,9 +1083,6 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                     entry = before;
                 } else if (hasUnspecifiedCoordinate(entry)) {
                     entry = withSpecifiedCoordinates(entry, current);
-                }
-                if (listClass.entriesHaveListDimensions) {
-                    entry = withNumDimensions(entry, ownNumDimensions);
                 }
                 written[arrayKey] = entry;
                 desired[arrayKey] = entry;
@@ -1138,31 +1100,11 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
 }
 
 /**
- * Whether `value`, written to an entry of `ownNumDimensions` dimensions of a
- * list whose entries show the list's `numDimensions`
- * (`entriesHaveListDimensions`), keeps the entry's own dimension (INT-1,
- * D85 item 6): it gives the entry's own coordinates, or the entry's as the
- * list shows them, those past its own being 0 or left unspecified. Each
- * entry, from a `<vector>` or from text, keeps its own dimension beside
- * entries of another (D53 item 1).
+ * Whether `listClass` is a list of points or vectors (`<pointList>`,
+ * `<vectorList>`), whose entries each keep their own dimension (D53 item 1).
  */
-export function entryEditKeepsOwnDimension(
-    value,
-    ownNumDimensions,
-    numDimensions,
-) {
-    const numEntries = numCoordinatesOf(value);
-    if (numEntries === ownNumDimensions) {
-        return true;
-    }
-    if (numEntries !== numDimensions || numEntries < ownNumDimensions) {
-        return false;
-    }
-    return coordinatesOf(value)
-        .slice(ownNumDimensions)
-        .every(
-            (x) => isUnspecifiedComponentValue(x) || x.equals(me.fromAst(0)),
-        );
+export function isGraphicalValueListClass(listClass) {
+    return listClass?.coordinatesArrayName !== undefined;
 }
 
 /** `rendererVariables` of each list class, made once per class. */

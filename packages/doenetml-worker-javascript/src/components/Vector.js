@@ -3024,30 +3024,6 @@ export default class Vector extends GraphicalComponent {
             },
         };
 
-        // Whether the displacement attribute is one vector, taken whole
-        // (`displacement="$vl[1]"`, `<vector>$vl[1]</vector>`). Read only by
-        // `displacementCoords`' inverse, for an edit of another dimension,
-        // so it is a state variable of its own, resolved only then.
-        stateVariableDefinitions.displacementIsOneVector = {
-            returnDependencies: () => ({
-                displacementAttr: {
-                    dependencyType: "attributeComponent",
-                    attributeName: "displacement",
-                    variableNames: ["valueIsOneVector"],
-                    variablesOptional: true,
-                },
-            }),
-            definition({ dependencyValues }) {
-                return {
-                    setValue: {
-                        displacementIsOneVector:
-                            dependencyValues.displacementAttr?.stateValues
-                                .valueIsOneVector === true,
-                    },
-                };
-            },
-        };
-
         stateVariableDefinitions.displacementCoords = {
             isLocation: true,
             returnDependencies: () => ({
@@ -3060,11 +3036,6 @@ export default class Vector extends GraphicalComponent {
                 displacementShadow: {
                     dependencyType: "stateVariable",
                     variableName: "displacementShadow",
-                },
-                displacementAttr: {
-                    dependencyType: "attributeComponent",
-                    attributeName: "displacement",
-                    variableNames: ["value"],
                 },
                 displayWithAngleBrackets: {
                     dependencyType: "stateVariable",
@@ -3135,29 +3106,6 @@ export default class Vector extends GraphicalComponent {
                                     setDependency: "displacementShadow",
                                     desiredValue:
                                         desiredStateVariableValues.displacementCoords,
-                                },
-                            ],
-                        };
-                    }
-                    // So is one whose displacement is one vector, written
-                    // (`<vector displacement="$vl[1]"/>`, or
-                    // `<vector>$vl[1]</vector>`): the vector, an entry of a
-                    // `<vectorList>` here, judges the edit by its own
-                    // dimension, as for a copy of it (#2775).
-                    if (
-                        (await stateValues.basedOnDisplacement) &&
-                        (await stateValues.sourceOfDisplacement) ===
-                            "displacementAttr" &&
-                        (await stateValues.displacementIsOneVector)
-                    ) {
-                        return {
-                            success: true,
-                            instructions: [
-                                {
-                                    setDependency: "displacementAttr",
-                                    desiredValue:
-                                        desiredStateVariableValues.displacementCoords,
-                                    variableIndex: 0,
                                 },
                             ],
                         };
