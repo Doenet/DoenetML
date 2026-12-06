@@ -184,6 +184,38 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
         expect(await maths("c")).eqls([1, 2, 3, 4]);
     });
 
+    it("a matrix's <row> or <column>, and a curve's <controlVectors>, each a list, adds them too", async () => {
+        const d = await load(`
+<matrix name="M"><row name="r">1 2</row><row>3 4</row></matrix>
+<matrix name="M2"><row copy="$r">5</row></matrix>
+<matrix name="N"><column name="c">1 2</column></matrix>
+<matrix name="N2"><column copy="$c">5</column></matrix>
+<graph>
+  <curve through="(1,2) (3,4) (5,1)"><bezierControls>
+    <controlVectors name="cv">(1,1)</controlVectors>
+  </bezierControls></curve>
+  <curve through="(1,2) (3,4) (5,1)"><bezierControls>
+    <controlVectors name="cv2" copy="$cv">(2,2)</controlVectors>
+  </bezierControls></curve>
+</graph>
+`);
+        expect(d.diagnostics()).eqls([]);
+        const matrix = async (name: string) =>
+            (await d.stateValue(name, "matrix")).map((row: any) =>
+                row.map((m: any) => m.tree),
+            );
+        expect(await matrix("M2")).eqls([[1, 2, 5]]);
+        expect(await matrix("N2")).eqls([[1], [2], [5]]);
+        expect(
+            (await d.stateValue("cv2", "vectors")).map((v: any) =>
+                v.map((m: any) => m.tree),
+            ),
+        ).eqls([
+            [1, 1],
+            [2, 2],
+        ]);
+    });
+
     it("a <choiceInput> copy given choices adds them, as before", async () => {
         const d = await load(`
 <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
