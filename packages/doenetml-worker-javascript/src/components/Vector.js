@@ -37,6 +37,7 @@ import {
     contentAttributes,
     contentDiagnosticsFromValue,
     isNotCoordinates,
+    copyOfMismatch,
 } from "../utils/coordinateContent";
 import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels";
 import { codedDiagnostic } from "../utils/diagnostics";
@@ -1566,13 +1567,16 @@ export default class Vector extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "coordsAreNotCoordinates",
                 },
-                // a copy, linked or not (`copy="$v"`), shows its source's
-                // value, which the source reports (DIAG-4)
+                // a copy, linked or not (`copy="$v"`), of a vector whose
+                // pieces disagree: the source reports it (DIAG-4,
+                // `copyOfMismatch`)
                 shadowSource: {
                     dependencyType: "shadowSource",
+                    variableNames: ["numDimensions"],
                 },
                 unlinkedCopySource: {
                     dependencyType: "unlinkedCopySource",
+                    variableNames: ["numDimensions"],
                 },
             }),
             definition: function ({ dependencyValues }) {
@@ -1580,10 +1584,10 @@ export default class Vector extends GraphicalComponent {
                 // console.log(dependencyValues)
 
                 // no `doenet-w0008` when what disagrees is explained by its
-                // own diagnostic, or this vector is a copy
+                // own diagnostic, or this vector is a copy of one that
+                // reports it
                 const mismatchReported =
-                    dependencyValues.shadowSource === null &&
-                    dependencyValues.unlinkedCopySource == null &&
+                    !copyOfMismatch(dependencyValues) &&
                     !dependencyValues.headAttr?.stateValues
                         .coordsAreNotCoordinates &&
                     !dependencyValues.tailAttr?.stateValues

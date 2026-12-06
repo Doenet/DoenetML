@@ -291,6 +291,20 @@ export function notCoordinatesKind(
     return undefined;
 }
 
+/**
+ * Whether a vector's or ray's dependencies `dependencyValues` (its
+ * `shadowSource` and `unlinkedCopySource`, each asked for `numDimensions`)
+ * say it is a copy, linked or not, of one whose pieces already disagree in
+ * dimension: the source reports that (`doenet-w0008`, `doenet-w0006`), so
+ * the copy doesn't again at its own place (DIAG-4, #2778). A copy whose own
+ * written attributes disagree, its source agreeing, reports it.
+ */
+export function copyOfMismatch(dependencyValues: any): boolean {
+    const source =
+        dependencyValues.shadowSource ?? dependencyValues.unlinkedCopySource;
+    return Boolean(source) && !(source.stateValues?.numDimensions > 0);
+}
+
 /** Whether `value` isn't coordinates (`notCoordinatesKind`). */
 export function isNotCoordinates(value: any): boolean {
     return notCoordinatesKind(value) !== undefined;

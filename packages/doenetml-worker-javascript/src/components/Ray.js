@@ -15,6 +15,7 @@ import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber, markUnspecifiedComponents } from "../utils/math";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
+import { copyOfMismatch } from "../utils/coordinateContent";
 
 export default class Ray extends GraphicalComponent {
     constructor(args) {
@@ -641,13 +642,15 @@ export default class Ray extends GraphicalComponent {
                     attributeName: "direction",
                     variableNames: ["coordsAreNotCoordinates"],
                 },
-                // a copy, linked or not, shows its source's value, which the
-                // source reports (DIAG-4)
+                // a copy, linked or not, of a ray whose pieces disagree: the
+                // source reports it (DIAG-4, `copyOfMismatch`)
                 shadowSource: {
                     dependencyType: "shadowSource",
+                    variableNames: ["numDimensions"],
                 },
                 unlinkedCopySource: {
                     dependencyType: "unlinkedCopySource",
+                    variableNames: ["numDimensions"],
                 },
             }),
             definition: function ({ dependencyValues }) {
@@ -658,10 +661,9 @@ export default class Ray extends GraphicalComponent {
                 // different numbers of coordinates. It names each as
                 // written (DIAG-3), as a vector's `doenet-w0008` does, and
                 // isn't given when what disagrees is explained by its own
-                // diagnostic, or by a copy (DIAG-4)
+                // diagnostic, or by the source of a copy (DIAG-4)
                 const reported =
-                    dependencyValues.shadowSource === null &&
-                    dependencyValues.unlinkedCopySource == null &&
+                    !copyOfMismatch(dependencyValues) &&
                     ["endpointAttr", "throughAttr", "directionAttr"].every(
                         (name) =>
                             !dependencyValues[name]?.stateValues
