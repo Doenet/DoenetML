@@ -659,6 +659,36 @@ describe("A list's extend given children is its source's entries, shared, then i
         expect(await maths(d, "e2")).eqls([5, 6, 7]);
     });
 
+    it("set as a whole by an <updateValue>, its count is fixed too, with a warning", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<mathList name="l">1 2</mathList>
+<mathList name="e" extend="$l">3 4</mathList>
+<updateValue name="u4" target="$e" newValue="5,6,7,8"/>
+<updateValue name="u3" target="$e" newValue="1,2,3"/>
+`,
+        });
+        const maths = async (name: string) =>
+            (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx(name)
+            ].stateValues.maths.map((m: any) => m.tree);
+        const update = async (name: string) =>
+            core.requestAction({
+                componentIdx: await resolvePathToNodeIdx(name),
+                actionName: "updateValue",
+                args: {},
+            });
+        expect(getDiagnosticsByType(core).errors).eqls([]);
+        await update("u4");
+        expect(await maths("l")).eqls([5, 6]);
+        expect(await maths("e")).eqls([5, 6, 7, 8]);
+        await update("u3");
+        expect(await maths("e")).eqls([5, 6, 7, 8]);
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).eqls(["doenet-w0223"]);
+    });
+
     it("an entry of another type is the error it is in the list holding the reference, and a child it doesn't take is left out", async () => {
         const d = await load(`
 <list name="L">1 2</list>
