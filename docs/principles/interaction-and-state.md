@@ -113,7 +113,10 @@ attributes allow (a translation with `allowTranslation`, a turn about the chosen
 reflect action flips); when constraints would end it otherwise, it snaps to the nearest allowed
 move every constrained vertex accepts, else the drag is refused and what its vertices read stays as
 written. Such a drag is tentative, so its `triggerWhen` actions wait until it is kept, and a
-refused drag sets none off. Leftovers #2800 (the first write across a drag's separate
+refused drag sets none off. **A shape's attributes govern its own drags** (decided December
+2026): dragging a point `P` that a `rigid` polygon's vertices reference moves `P`, and so the
+polygon deforms. That changes what defines the polygon, which is then a new rigid polygon, as
+editing its `vertices` would make one. Leftovers #2800 (the first write across a drag's separate
 instructions, a `rigid` `<rectangle>`).
 
 The cells core generalizes this (ADR 0006).
