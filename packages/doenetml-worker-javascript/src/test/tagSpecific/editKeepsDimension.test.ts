@@ -1329,7 +1329,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     <${type} name="A">(7,8,9)</${type}>
     <${type} name="B">(1,1)</${type}>
     <${type} name="C">2</${type}>
-    <graph>${list}</graph>
+    <graph>${list}<point name="K">(1.1,1.4)<constrainTo>$l</constrainTo></point></graph>
     ${refs ?? ""}
     <${type} name="X" extend="$l[2]"/>
     <updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>
@@ -1374,6 +1374,9 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                           [0, 2],
                       ],
             );
+            // a point constrained to the list goes to the two-dimensional
+            // entry, nearest in the graph's plane
+            expect(await loaded.text("K")).eq("(1, 1)");
             // and a drag of it keeps its dimension
             const drag = async (x: number, y: number) =>
                 loaded.core.requestAction({
