@@ -2362,6 +2362,9 @@ export default class RegularPolygon extends Polygon {
                                 actionId,
                                 sourceInformation,
                                 skipRendererUpdate,
+                                // a follow-up whose writes disagree can't make the move rigid,
+                                // so the object keeps what the drag's writes gave (#2781 decision 5)
+                                cancelIfWritesDisagree: true,
                             });
                         }
                     } else if (vertex1Changed) {
@@ -2397,6 +2400,9 @@ export default class RegularPolygon extends Polygon {
                             actionId,
                             sourceInformation,
                             skipRendererUpdate,
+                            // a follow-up whose writes disagree can't make the move rigid,
+                            // so the object keeps what the drag's writes gave (#2781 decision 5)
+                            cancelIfWritesDisagree: true,
                         });
                     }
                 }
@@ -2474,6 +2480,9 @@ export default class RegularPolygon extends Polygon {
                             actionId,
                             sourceInformation,
                             skipRendererUpdate,
+                            // a follow-up whose writes disagree can't make the move rigid,
+                            // so the object keeps what the drag's writes gave (#2781 decision 5)
+                            cancelIfWritesDisagree: true,
                         });
                     }
                 } else if (vertex2Changed) {
@@ -2506,6 +2515,9 @@ export default class RegularPolygon extends Polygon {
                         actionId,
                         sourceInformation,
                         skipRendererUpdate,
+                        // a follow-up whose writes disagree can't make the move rigid,
+                        // so the object keeps what the drag's writes gave (#2781 decision 5)
+                        cancelIfWritesDisagree: true,
                     });
                 }
             }
