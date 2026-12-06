@@ -1559,18 +1559,27 @@ input-written-where-not-shown = { $copied ->
 
 # An info (D82): a list in brackets in a `<math>` is its items written
 # there, and the list ($reference, the reference as written, such as `$l`,
-# given when $hasReference is `yes`) has no items now, so `($l)` or `[$l]`
-# holds nothing. There is no empty tuple or array, so that is the blank `＿`.
-# Braces give the empty set instead. The list's count can change, so it is
-# an info, gone once the list has items. $reference and the braces are
-# DoenetML, which stays in English.
+# given when $hasReference is `yes`) has no items now, so `($l)`, `[$l]` or
+# `⟨$l⟩` holds nothing. There is no empty tuple, array or vector, so that is
+# the blank `＿`. Braces give the empty set instead. The list's count can
+# change, so it is an info, gone once the list has items. $reference and the
+# braces are DoenetML, which stays in English.
 list-in-brackets-empty = { $hasReference ->
         [yes] `{ $reference }`
        *[other] This list
-    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple. Braces around a list give the empty set when it has no items{ $hasReference ->
+    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple, array or vector. Braces around a list give the empty set when it has no items{ $hasReference ->
         [yes] , as `{"{"}{ $reference }{"}"}`
        *[other] {""}
     }.
+
+# A warning (VAL-5, #2722): a `<math>` is written as an interval, with
+# brackets of two kinds around it (`[1, 2, 7)`, `(1, 2, 7]`), but holds
+# $count values, more than an interval's two endpoints, so it can't be read
+# as math and is the blank `＿`. A list in the brackets counts as its items
+# (`[$l, 7)` of a list of two is `[1, 2, 7)`), so $count can change, and the
+# warning goes once there are two. The examples are DoenetML, which stays in
+# English.
+interval-endpoints-too-many = This math is written as an interval with { $count } endpoints, so it is a blank: an interval has two, as `[1, 7)` does. For a tuple or an array of the values, put them in brackets of one kind, as in `(1, 2, 7)` or `[1, 2, 7]`.
 
 # An info (#2713 item 7): a list of texts shows its entries separated by
 # commas, so an entry whose text holds a comma ($entry, the entry's text, such

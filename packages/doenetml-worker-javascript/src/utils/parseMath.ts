@@ -144,6 +144,20 @@ function stringFromGroups(
 }
 
 /**
+ * `text` written in a math with its brackets in one spelling: LaTeX's
+ * `\left` and `\right` dropped, `\{` and `\}` as `{` and `}`, and
+ * `\langle` and `\rangle` as the angle brackets `⟨` and `⟩` (D82). What is
+ * between the brackets is left as it is.
+ */
+export function withBracketsSpelledOneWay(text: string): string {
+    return text
+        .replace(/\\(left|right)(?![a-zA-Z])/g, "")
+        .replace(/\\langle(?![a-zA-Z])/g, "⟨")
+        .replace(/\\rangle(?![a-zA-Z])/g, "⟩")
+        .replace(/\\([{}])/g, "$1");
+}
+
+/**
  * Wrap a comma-separated list in parens if it is surrounded by a non-delimiter
  * on either side. The parens will generally turn the list into a tuple (or into
  * the arguments of a function) when it is parsed into a math-expression.
@@ -154,8 +168,10 @@ function wrapListIfNeeded(
     context: StringFromGroupsContext,
 ): string {
     const { children, format, codePre, createInternalLists, parser } = context;
-    const leftDelimiters = ["{", "[", "(", "|", ","];
-    const rightDelimiters = ["}", "]", ")", "|", ","];
+    // angle brackets too, in either spelling, and LaTeX's `\left(` and
+    // `\right)` as the brackets they are (D82)
+    const leftDelimiters = ["{", "[", "(", "⟨", "|", ","];
+    const rightDelimiters = ["}", "]", ")", "⟩", "|", ","];
 
     let wrap = false;
 
@@ -168,7 +184,7 @@ function wrapListIfNeeded(
             wrap = true;
             break;
         }
-        prevChild = prevChild.trim();
+        prevChild = withBracketsSpelledOneWay(prevChild).trim();
         if (prevChild.length === 0) {
             continue;
         }
@@ -196,20 +212,11 @@ function wrapListIfNeeded(
                 wrap = true;
                 break;
             }
-            nextChild = nextChild.trim();
+            nextChild = withBracketsSpelledOneWay(nextChild).trim();
             if (nextChild.length === 0) {
                 continue;
             }
-            let nextChar = nextChild[0];
-            // If the format is latex, the delimiter could be escaped by a \\
-            if (
-                format === "latex" &&
-                nextChar === "\\" &&
-                nextChild.length > 1
-            ) {
-                nextChar = nextChild[1];
-            }
-            if (!rightDelimiters.includes(nextChar)) {
+            if (!rightDelimiters.includes(nextChild[0])) {
                 // The string to the right did not start with one of the
                 // delimiters, so we must wrap the list.
                 wrap = true;
