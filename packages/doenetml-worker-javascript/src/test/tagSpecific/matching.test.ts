@@ -900,6 +900,36 @@ describe("Matching tag tests @group1", async () => {
         expect(sv.creditAchievedIfSubmit).eq(1);
     });
 
+    it("a premise whose only correct response is hidden is a distractor; so is one in a match with no response", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+            <matching name="m" shuffleOrder="false">
+                <label>x</label>
+                <match><premise>a</premise><response>1</response></match>
+                <match><premise>b</premise><response hide>2</response></match>
+                <match><premise>c</premise></match>
+                <response>3</response>
+            </matching>`,
+        });
+        const mIdx = await resolvePathToNodeIdx("m");
+        let sv = await stateValuesOf(core, mIdx);
+        expect(sv.activeResponseIndices).eqls([1, 3]);
+        expect(sv.correctMatches).eqls([[1], [], []]);
+
+        // b and c are right left unmatched
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 1, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchievedIfSubmit).eq(1);
+
+        // matching either one costs its share
+        await setMatch({ componentIdx: mIdx, premise: 3, response: 3, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchievedIfSubmit).closeTo(2 / 3, 1e-12);
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).eqls([]);
+    });
+
     it("the renderer variables and markup name items by display slot only", async () => {
         // Unnamed items with markup, written pair by pair as a `<match>`
         // does, so authored order is the key.

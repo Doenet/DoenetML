@@ -9,7 +9,7 @@ import { textFromChildren } from "../utils/text";
  * An item is a plain block-level container, drawn by the same renderer as
  * `<div>`. The enclosing `<matching>` decides where it is shown and what it
  * is matched to; the item only carries its content, its text (for option
- * labels and screen-reader announcements) and the `matchGroup` that a
+ * labels and screen-reader announcements) and the `matchGroup` that an
  * enclosing `<match>` (a composite) gives it when it is expanded.
  */
 export default class MatchingItem extends BlockComponent {
@@ -45,8 +45,10 @@ export default class MatchingItem extends BlockComponent {
     static createAttributesObject() {
         const attributes = super.createAttributesObject();
 
-        // Set by `<matching>` when it unwraps a `<match>`: every item that was
-        // inside the same `<match>` gets the same number. Never authored.
+        // Set by a `<match>` when it is expanded: its premises and its first
+        // response, written directly in it, get the match's component index.
+        // `<matching>` uses it only for an item in none of its own
+        // `<match>`es (a copy of the matching). Never authored.
         attributes.matchGroup = {
             createPrimitiveOfType: "integer",
             createStateVariable: "matchGroup",

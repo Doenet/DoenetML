@@ -523,8 +523,8 @@ export default class Matching extends BlockScoredComponent {
         // composite (a `<repeat>`, `<group>`, `<conditionalContent>` or a
         // reference); of the responses in a match, the first is its
         // response and any others are distractors. An item with no such
-        // range (in a copy of the matching) falls back to the `matchGroup`
-        // its `<match>` gave it.
+        // range falls back to the `matchGroup` its `<match>` gave it, unless
+        // that `<match>` is one of this matching's own (see `fallbackGroup`).
         stateVariableDefinitions.correctMatches = {
             description:
                 "For each premise, in the order written, the indices (counting from 1, in the order written) of the responses that are its correct matches.",

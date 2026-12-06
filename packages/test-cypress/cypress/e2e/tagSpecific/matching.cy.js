@@ -244,6 +244,44 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         leftPremiseOrder().should("deep.equal", ["3"]);
     });
 
+    it("Escape cancels a drag", () => {
+        post(datesDoenetML());
+        premise(1).then(($p) => {
+            const from = $p[0].getBoundingClientRect();
+            response(1).then(($r) => {
+                const to = $r[0].getBoundingClientRect();
+                const pointer = {
+                    pointerId: 1,
+                    pointerType: "mouse",
+                    isPrimary: true,
+                    button: 0,
+                };
+                const start = {
+                    clientX: from.left + 8,
+                    clientY: from.top + 8,
+                };
+                const end = {
+                    clientX: to.left + to.width / 2,
+                    clientY: to.top + to.height / 2,
+                };
+                cy.wrap($p)
+                    .trigger("pointerdown", { ...pointer, ...start })
+                    .trigger("pointermove", {
+                        ...pointer,
+                        clientX: start.clientX + 10,
+                        clientY: start.clientY + 10,
+                    })
+                    .trigger("pointermove", { ...pointer, ...end });
+                response(1).should("have.class", "matching-drop-target");
+                cy.get("body").trigger("keydown", { key: "Escape" });
+                response(1).should("not.have.class", "matching-drop-target");
+                cy.wrap($p).trigger("pointerup", { ...pointer, ...end });
+            });
+        });
+        response(1).find('[data-test="matching-chip"]').should("not.exist");
+        leftPremiseOrder().should("deep.equal", ["1", "2", "3"]);
+    });
+
     it("placed items are indented and reflow at 320 px", () => {
         post(datesDoenetML());
         match(1, "A: 1803");
