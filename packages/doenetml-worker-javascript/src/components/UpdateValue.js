@@ -29,6 +29,7 @@ import { LIST_ENTRY_ARRAY_PREFIX } from "../utils/listEntryReference";
 import { suggestionArgs } from "../utils/dast/nameCase";
 import {
     canChange,
+    dimensionChangeContext,
     levelFromSource,
     partsDecidedByDoenetML,
     pathHasIndexThatCanChange,
@@ -990,9 +991,15 @@ export default class UpdateValue extends InlineComponent {
      * vector list keeps its own dimension (D53 item 1), and takes it shown
      * with the list's, the coordinates past its own 0
      * (`entryEditKeepsOwnDimension`).
+     *
+     * Its level follows where the dimensions come from (DIAG-2): a warning
+     * when the DoenetML decides both an offending entry's and the new
+     * value's (`dimensionDecided`), naming that entry, and an info, naming
+     * the first offending entry, only when every one of them depends on a
+     * value.
      */
     async entryDimensionRefusal({ listIdx, entries }) {
-        const ctx = this.coreFunctions.changeContext();
+        const ctx = dimensionChangeContext(this.coreFunctions.changeContext());
         const list = ctx.components[listIdx];
         const listClass = list?.constructor;
         if (
@@ -1003,6 +1010,8 @@ export default class UpdateValue extends InlineComponent {
         }
         const entryNumDimensions = await list.stateValues.entryNumDimensions;
         const listNumDimensions = await list.stateValues.numDimensions;
+        let firstOffender;
+        let decided = false;
         for (const [ind, entry] of entries.entries()) {
             const numDimensions = entryNumDimensions[ind];
             if (
@@ -1022,36 +1031,69 @@ export default class UpdateValue extends InlineComponent {
             if (keeps) {
                 continue;
             }
-            const decided =
-                partsDecidedByDoenetML({
-                    component: this,
-                    attributeNames: ["newValue"],
+            const offender = {
+                entry: ind + 1,
+                numDimensions,
+                numEntries: numCoordinatesOf(coordinates),
+            };
+            if (
+                await this.dimensionDecided({
                     ctx,
-                }) && !(await entryDimensionCanChange({ list, ind, ctx }));
-            const referenceText = this.coreFunctions.doenetMLStringForReference(
-                await this.stateValues.targetOriginalPath,
-            );
-            this.coreFunctions.addDiagnostic(
-                codedDiagnostic({
-                    type: levelFromSource(decided),
-                    code: "doenet-w0223",
-                    args: {
-                        count: 0,
-                        maxNumber: 0,
-                        sources: [],
-                        reason: "entryDimension",
-                        entry: ind + 1,
-                        numDimensions,
-                        numEntries: numCoordinatesOf(coordinates),
-                        reference: referenceText ? `$${referenceText}` : "",
-                    },
-                    position: this.position,
-                    sourceDoc: this.sourceDoc,
-                }),
-            );
-            return true;
+                    targetDimensionCanChange: () =>
+                        entryDimensionCanChange({ list, ind, ctx }),
+                })
+            ) {
+                // the DoenetML decides this one's refusal: a warning,
+                // naming it, whatever the others depend on
+                firstOffender = offender;
+                decided = true;
+                break;
+            }
+            firstOffender ??= offender;
         }
-        return false;
+        if (firstOffender === undefined) {
+            return false;
+        }
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    maxNumber: 0,
+                    sources: [],
+                    reason: "entryDimension",
+                    ...firstOffender,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
+    }
+
+    /**
+     * Whether the DoenetML decides a refusal of a write of another dimension
+     * (DIAG-2, #2775): both the dimension of what is written to (asked by
+     * `targetDimensionCanChange`, with `ctx` a `dimensionChangeContext`)
+     * and that of `newValue` are decided by it, not by a value that can
+     * change. A point or vector a reader drags or writes to keeps its
+     * dimension, so `newValue="$P"`, `<point coords="$P"/>`,
+     * `<point extend="$P"/>` and `<vector displacement="$V"/>` are decided;
+     * `coords="$mi"` with `mi` an input, or a `newValue` from one, is not.
+     */
+    async dimensionDecided({ ctx, targetDimensionCanChange }) {
+        return (
+            partsDecidedByDoenetML({
+                component: this,
+                attributeNames: ["newValue"],
+                ctx,
+            }) && !(await targetDimensionCanChange())
+        );
     }
 
     /**
@@ -1067,8 +1109,9 @@ export default class UpdateValue extends InlineComponent {
      * `$l.points[1]`, `$pl[2]`, whose dimension is its own, unless the
      * list's entries share the list's, as a `<vectorList>`'s do); one
      * coordinate (`$P.x`) is not. It is a
-     * warning when the DoenetML decides it: `newValue` and the target are
-     * written with no value that can change (DIAG-2).
+     * warning when the DoenetML decides both dimensions, the target's and
+     * `newValue`'s, and an info when either depends on a value that can
+     * change (`dimensionDecided`, DIAG-2).
      */
     async dimensionRefusal({ target, stateVariable, value }) {
         if (!(value instanceof me.class)) {
@@ -1161,12 +1204,12 @@ export default class UpdateValue extends InlineComponent {
         if (currentCount !== numDimensions || numEntries === numDimensions) {
             return false;
         }
-        const decided =
-            partsDecidedByDoenetML({
-                component: this,
-                attributeNames: ["newValue"],
-                ctx,
-            }) && !canChange(component, ctx);
+        const dimensionCtx = dimensionChangeContext(ctx);
+        const decided = await this.dimensionDecided({
+            ctx: dimensionCtx,
+            targetDimensionCanChange: async () =>
+                canChange(component, dimensionCtx),
+        });
         const referenceText = this.coreFunctions.doenetMLStringForReference(
             await this.stateValues.targetOriginalPath,
         );
@@ -1440,7 +1483,10 @@ function locationVariableOf(component, name) {
 /**
  * Whether the dimension of entry `ind` of `list`, a list whose entries come
  * from elsewhere, can change, for the level of a write refused for giving
- * it another one (DIAG-2). Each entry is written through its source (D85
+ * it another one (DIAG-2), with `ctx` a `dimensionChangeContext`: a point a
+ * reader drags keeps its dimension, so `$P` written with a literal is
+ * decided, and `$Pmi` (`coords="$mi"`, an input) is not. Each entry is
+ * written through its source (D85
  * item 3), so the refusal is the one a write to that source alone gives
  * (`dimensionRefusal`), and is asked of it as it is written: `$P` in
  * `<pointList>$P $Q</pointList>` is asked what `target="$P"` asks of `P`,

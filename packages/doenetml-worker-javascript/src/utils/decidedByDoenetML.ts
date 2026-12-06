@@ -37,6 +37,11 @@ export type ChangeContext = {
     writable: Set<number>;
     placed: Set<number>;
     memo: Map<string, boolean>;
+    /**
+     * Whether the question is whether a dimension can change, not a value
+     * ({@link dimensionChangeContext}).
+     */
+    dimension?: boolean;
 };
 
 /**
@@ -57,6 +62,38 @@ export function changeContext(core: {
         placed: core.readerPlaced ?? new Set(),
         memo: new Map(),
     };
+}
+
+/**
+ * A {@link ChangeContext} that asks of a point's, a vector's or another
+ * graphical object's dimension, not its value, whether it can change, with
+ * nothing found yet. No edit changes such an object's dimension (INT-1,
+ * D85 item 6), so a reader who drags or writes to one (`ctx.writable`, an
+ * action) changes its value but not its dimension: what it is made from
+ * decides that (its coordinates, what it extends). `<point coords="$P"/>`,
+ * `<point extend="$P"/>` and `<vector displacement="$V"/>` with `P` and `V`
+ * written with literals have a dimension the DoenetML decides, though a
+ * reader drags `P` and `V`; `<point coords="$mi"/>`, with `mi` an input,
+ * does not. For the level of a write refused for giving such an object
+ * another dimension (DIAG-2, #2775).
+ */
+export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
+    return { ...ctx, memo: new Map(), dimension: true };
+}
+
+/**
+ * Whether the live `component` is a graphical object with a dimension (a
+ * point, a vector, a polygon), which no edit changes (INT-1): asked by
+ * {@link dimensionChangeContext}.
+ */
+function keepsItsDimension(component: any, componentInfoObjects: any): boolean {
+    return (
+        Boolean(component.state?.numDimensions) &&
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: component.componentType,
+            baseComponentType: "_graphical",
+        })
+    );
 }
 
 /**
@@ -172,7 +209,17 @@ function canChangeUncached(
 ): boolean {
     const componentInfoObjects = ctx.componentInfoObjects;
     const componentType = component.componentType;
-    if (viaReference && ctx.writable.has(component.componentIdx)) {
+    // a reader's drag or write changes such an object's value, not its
+    // dimension, so asking of its dimension, only what it is made from
+    // counts (`dimensionChangeContext`)
+    const writesKeepDimension =
+        ctx.dimension === true &&
+        keepsItsDimension(component, componentInfoObjects);
+    if (
+        viaReference &&
+        !writesKeepDimension &&
+        ctx.writable.has(component.componentIdx)
+    ) {
         return true;
     }
     if (
@@ -182,7 +229,9 @@ function canChangeUncached(
         }) ||
         componentType === "answer" ||
         componentType === "slider" ||
-        (viaReference && hasReaderStateAction(component))
+        (viaReference &&
+            !writesKeepDimension &&
+            hasReaderStateAction(component))
     ) {
         return true;
     }

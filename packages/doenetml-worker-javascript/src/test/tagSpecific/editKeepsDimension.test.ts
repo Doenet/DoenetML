@@ -356,6 +356,92 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         expect(loaded.diagnostics().length).eq(10);
     });
 
+    // The level of a refusal follows where the two dimensions come from
+    // (DIAG-2), not whether the point's value can change: a warning when
+    // the DoenetML decides both the object's dimension and the new value's,
+    // though a reader drags `P`, `V` and `Q` (no edit changes a point's or
+    // vector's dimension); an info when either depends on a value, an input
+    // the object's coordinates come from or one `newValue` reads.
+    it("a refused write of another dimension is a warning when the DoenetML decides both dimensions", async () => {
+        const loaded = await load(`
+    <graph>
+      <point name="P">(1,2)</point>
+      <point name="Q">(1,2,3)</point>
+      <vector name="V">(1,2)</vector>
+      <point name="Pc" coords="$P"/>
+      <point name="Pe" extend="$P"/>
+      <vector name="W" displacement="$V"/>
+    </graph>
+    <mathInput name="mi">(1,2)</mathInput>
+    <point name="Pmi" coords="$mi"/>
+    <mathInput name="nv">(4,5,6)</mathInput>
+    <updateValue name="uPc" target="$Pc" newValue="(4,5,6)"/>
+    <updateValue name="uPe" target="$Pe" newValue="(4,5,6)"/>
+    <updateValue name="uW" target="$W" newValue="(4,5,6)"/>
+    <updateValue name="uQ" target="$P" newValue="$Q"/>
+    <updateValue name="uPmi" target="$Pmi" newValue="(4,5,6)"/>
+    <updateValue name="uNv" target="$P" newValue="$nv"/>
+    `);
+        for (const name of ["uPc", "uPe", "uW", "uQ", "uPmi", "uNv"]) {
+            await loaded.click(name);
+        }
+        for (const name of ["P", "Pc", "Pe", "V", "W", "Pmi"]) {
+            expect(await loaded.text(name), name).eq("(1, 2)");
+        }
+        expect(loaded.diagnostics()).eqls([
+            ...Array(4).fill({ type: "warning", code: "doenet-w0223" }),
+            ...Array(2).fill({ type: "info", code: "doenet-w0223" }),
+        ]);
+        const has = `it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.`;
+        expect(loaded.messages("doenet-w0223")).eqls(
+            ["$Pc", "$Pe", "$W", "$P", "$Pmi", "$P"].map(
+                (target) =>
+                    `This \`<updateValue>\` can't set \`${target}\`: ${has}`,
+            ),
+        );
+    });
+
+    // A refused whole-list write is a warning when the refusal of any
+    // offending entry is decided by the DoenetML, and it names that entry,
+    // though an earlier one depends on a value; it is an info, naming the
+    // first offending entry, only when every one depends on a value
+    // (DIAG-2).
+    for (const [list, newValue, level, entry] of [
+        ["$Pmi $P", "(1,2,3) (5,6,7)", "warning", 2],
+        ["$Pmi $Pc", "(1,2,3) (5,6,7)", "warning", 2],
+        ["$Pmi $Pe", "(1,2,3) (5,6,7)", "warning", 2],
+        ["$Pmi $Pmi2", "(1,2,3) (5,6,7)", "info", 1],
+        ["$P $Pc", "$Qs", "warning", 1],
+        ["$P $Pc", "$nvl", "info", 1],
+    ] as const) {
+        it(`a refused whole-list write names the entry the DoenetML decides: ${list}, newValue ${newValue}`, async () => {
+            const loaded = await load(`
+    <graph>
+      <point name="P">(1,2)</point>
+      <point name="Pc" coords="$P"/>
+      <point name="Pe" extend="$P"/>
+      <pointList name="Qs">(1,2,3) (5,6,7)</pointList>
+    </graph>
+    <mathInput name="mi">(1,2)</mathInput>
+    <point name="Pmi" coords="$mi"/>
+    <mathInput name="mi2">(3,4)</mathInput>
+    <point name="Pmi2" coords="$mi2"/>
+    <mathInput list name="nvl">(1,2,3),(5,6,7)</mathInput>
+    <pointList name="l">${list}</pointList>
+    <updateValue name="u" target="$l" newValue="${newValue}"/>
+    `);
+            const before = await loaded.points("l", "pointCoords");
+            await loaded.click("u");
+            expect(await loaded.points("l", "pointCoords")).eqls(before);
+            expect(loaded.diagnostics()).eqls([
+                { type: level, code: "doenet-w0223" },
+            ]);
+            expect(loaded.messages("doenet-w0223")).eqls([
+                `This \`<updateValue>\` can't set \`$l\`: its entries come from elsewhere, and each keeps its own dimension: entry ${entry} has 2 coordinates, and the new value's entry ${entry} has 3, so no entry is set. An action doesn't change the dimension of a point, vector or other graphical object.`,
+            ]);
+        });
+    }
+
     // `newValue` is not simplified by default, and a typed value isn't
     // either: vector arithmetic (`$P+(1,1)`, `2(3,4)`) is a tuple once
     // evaluated, so it is counted, and written, as the coordinates it
