@@ -304,16 +304,20 @@ function canChangeUncached(
         }
     }
     const children = component.definingChildren ?? component.children ?? [];
+    // what a reader's drag or write of such an object writes in turn (its
+    // coordinates, written in it) keeps its dimension too, so its parts are
+    // asked as written (`dimensionChangeContext`)
+    const partsViaReference = writesKeepDimension ? false : viaReference;
     return (
         children.some(
             (child: any) =>
                 !standsOnlyForLabels(child, componentInfoObjects) &&
-                canChange(child, ctx, viaReference),
+                canChange(child, ctx, partsViaReference),
         ) ||
         Object.entries(component.attributes ?? {}).some(
             ([name, attribute]) =>
                 !ATTRIBUTES_NOT_OF_THE_VALUE.has(name.toLowerCase()) &&
-                attributeCanChange(attribute, ctx, viaReference),
+                attributeCanChange(attribute, ctx, partsViaReference),
         )
     );
 }

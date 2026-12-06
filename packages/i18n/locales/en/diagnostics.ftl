@@ -3130,7 +3130,10 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # list of points or vectors whose entries come from elsewhere, and entry
 # $entry, of $numDimensions dimensions, would be given $numEntries
 # coordinates: each entry is written through its source, which keeps its
-# dimension (D85 items 3 and 6, #2775). All but the numbers are DoenetML,
+# dimension (D85 items 3 and 6, #2775). When several entries would, $entry
+# is the first whose dimension and the new value's the DoenetML decides
+# (then a warning), or else the first (then an info, DIAG-2). All but the
+# numbers are DoenetML,
 # which stays in English.
 update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
         [count] { $sourcesCount ->

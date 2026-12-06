@@ -325,9 +325,10 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
             0, 0,
         ]);
 
-        // `$Pm` takes its coordinates from `m`, which a reader can change
-        // (an action writes to it through `$Pm`), so its dimension can
-        // change: an info (DIAG-2)
+        // `$Pm` takes its coordinates from `m`, a `<math>` a reader can
+        // write to (an action writes to it through `$Pm`), which counts as a
+        // value whose dimension can change, though only `$Pm`, which keeps
+        // its dimension, writes to it: an info (DIAG-2)
         expect(loaded.diagnostics()).eqls([
             { type: "warning", code: "doenet-w0223" },
             { type: "info", code: "doenet-w0223" },
@@ -411,7 +412,9 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         ["$Pmi $Pc", "(1,2,3) (5,6,7)", "warning", 2],
         ["$Pmi $Pe", "(1,2,3) (5,6,7)", "warning", 2],
         ["$Pmi $Pmi2", "(1,2,3) (5,6,7)", "info", 1],
-        ["$P $Pc", "$Qs", "warning", 1],
+        // points a reader drags keep their dimension, so `newValue`'s is
+        // decided by the DoenetML
+        ["$P $Pc", "$Q $Q3", "warning", 1],
         ["$P $Pc", "$nvl", "info", 1],
     ] as const) {
         it(`a refused whole-list write names the entry the DoenetML decides: ${list}, newValue ${newValue}`, async () => {
@@ -420,7 +423,8 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
       <point name="P">(1,2)</point>
       <point name="Pc" coords="$P"/>
       <point name="Pe" extend="$P"/>
-      <pointList name="Qs">(1,2,3) (5,6,7)</pointList>
+      <point name="Q">(1,2,3)</point>
+      <point name="Q3">(5,6,7)</point>
     </graph>
     <mathInput name="mi">(1,2)</mathInput>
     <point name="Pmi" coords="$mi"/>
