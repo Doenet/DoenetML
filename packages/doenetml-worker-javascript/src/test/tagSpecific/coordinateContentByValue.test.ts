@@ -360,7 +360,9 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     </graph>
     <p name="p">$pl, $vl</p>
     `);
-        expect(await text("p")).eq("＿, (1, 2), (＿, 0), (1, 2)");
+        // the vector list's blank entry is one coordinate, as the point
+        // list's is (each entry keeps its own dimension, D53 item 1)
+        expect(await text("p")).eq("＿, (1, 2), ＿, (1, 2)");
         expect(
             (await sv("l")).endpoints.map((e: any) =>
                 e.map((x: any) => x.tree),

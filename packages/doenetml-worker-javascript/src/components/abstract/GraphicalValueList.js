@@ -945,6 +945,10 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             const dependencies = baseValues.returnArrayDependenciesByKey(args);
             dependencies.globalDependencies = {
                 ...dependencies.globalDependencies,
+                numDimensions: {
+                    dependencyType: "stateVariable",
+                    variableName: "numDimensions",
+                },
                 ...listClass.entryValueAdjustmentDependencies(),
             };
             return dependencies;
