@@ -312,6 +312,35 @@ describe("A child a copy doesn't take is left out (D78 decision 2, DIAG-1, #2707
         expect((await d.stateValue("P5", "coords")).toString()).eq("(1, 2)");
     });
 
+    it("a vector or math a <bezierControls> copy is given is a control, as on the tag written alone", async () => {
+        // the sugar of `<bezierControls>` wraps each in a `<controlVectors>`;
+        // each was dropped with `w0107`, keeping the source's controls
+        const d = await load(`
+<vector name="v">(5,6)</vector>
+<graph>
+<curve through="(0,0) (2,2)"><bezierControls name="b">(1,1) (1,1)</bezierControls></curve>
+<curve through="(0,0) (2,2)"><bezierControls name="b2" copy="$b"><vector>(3,4)</vector> $v</bezierControls></curve>
+<curve through="(0,0) (2,2)"><bezierControls name="b3" copy="$b"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>
+<curve through="(0,0) (2,2)"><bezierControls name="alone"><vector>(3,4)</vector> $v</bezierControls></curve>
+</graph>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<bezierControls>`: Found invalid children: `<point>`",
+        ]);
+        const controls = async (name: string) =>
+            (await d.stateValue(name, "controls")).map((vectors: any) =>
+                vectors.map((v: any) => v.toString()),
+            );
+        expect(await controls("b2")).eqls(await controls("alone"));
+        expect(await controls("b2")).eqls([
+            ["3,4", "-3,-4"],
+            ["5,6", "-5,-6"],
+        ]);
+        // a `<point>`, which the tag written alone doesn't take either, is
+        // left out
+        expect((await controls("b3"))[0]).eqls(["7,8", "-7,-8"]);
+    });
+
     it("a <label> on a copy of a tag that takes no label", async () => {
         const d = await load(`
 <text name="t">hi</text>
@@ -330,6 +359,23 @@ describe("A child a copy doesn't take is left out (D78 decision 2, DIAG-1, #2707
         expect(await d.stateValue("c2", "value")).eq(2);
         // a reference to a label too (it was `hiM`)
         expect(await d.stateValue("c3", "value")).eq("hi");
+    });
+
+    it("a reference to a <point> on a <text> copy is left out, as a <point> written there is", async () => {
+        // a point's text is a chain past the math it stands in as (D69); it
+        // was the point's text `(8, 9)`, as `<text>$P</text>` alone still is
+        const d = await load(`
+<point name="P">(8,9)</point>
+<text name="t">hi</text>
+<text name="c" copy="$t">$P</text>
+<text name="c2" copy="$t"><point>(3,4)</point></text>
+`);
+        expect(d.diagnostics()).eqls([
+            "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<point>`",
+            "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<point>`",
+        ]);
+        expect(await d.stateValue("c", "value")).eq("hi");
+        expect(await d.stateValue("c2", "value")).eq("hi");
     });
 
     it("a reference to a <label>, or a component no entry is made from, on a copy of a list", async () => {
