@@ -214,6 +214,43 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
         expect(await text("p")).eq("[5, 6]; ＿; ＿; ＿, (1, 2)");
     });
 
+    it("a math holding an array in a list an object reads, or in a vector list, is blank there too, and takes no drag", async () => {
+        const { sv, text, core, resolvePathToNodeIdx } = await load(`
+    <math name="arr">[5,6]</math>
+    <graph decorative>
+      <lineSegment name="ls" endpoints="$arr (1,2)"/>
+      <polygon name="pg" vertices="$arr (1,2) (3,4)"/>
+      <vectorList name="vl">$arr (1,2)</vectorList>
+    </graph>
+    <p name="p">$arr</p>
+    `);
+        const tree = (value: any) => value.tree;
+        expect((await sv("ls")).endpoints.map((e: any) => e.map(tree))).eqls([
+            ["＿", 0],
+            [1, 2],
+        ]);
+        expect((await sv("pg")).vertices[0].map(tree)).eqls(["＿", 0]);
+        expect(tree((await sv("vl")).entryHeads[0])).eqls(["vector", "＿", 0]);
+        await core.requestAction({
+            componentIdx: await resolvePathToNodeIdx("ls"),
+            actionName: "moveLineSegment",
+            args: { point1coords: [4, 7], point2coords: [2, 3] },
+        });
+        expect(await text("p")).eq("[5, 6]");
+        await core.requestAction({
+            componentIdx: await resolvePathToNodeIdx("pg"),
+            actionName: "movePolygon",
+            args: { pointCoords: { 0: [4, 7] } },
+        });
+        expect(await text("p")).eq("[5, 6]");
+        await core.requestAction({
+            componentIdx: await resolvePathToNodeIdx("vl"),
+            actionName: "moveVector",
+            args: { headcoords: [4, 7], listEntryIndex: 0 },
+        });
+        expect(await text("p")).eq("[5, 6]");
+    });
+
     it("one cause, one diagnostic: an array beside another piece of a vector or ray, and a copy", async () => {
         const { diagnostics, located } = await load(`
     <graph decorative>

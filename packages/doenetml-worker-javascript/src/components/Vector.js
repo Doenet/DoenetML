@@ -2202,6 +2202,22 @@ export default class Vector extends GraphicalComponent {
                     } else if (
                         globalDependencyValues.sourceOfDisplacement === null
                     ) {
+                        // a math adapted to this vector that isn't
+                        // coordinates (`$m` of `[3,4]` in a
+                        // `<vectorList>`) is blank in the list, and takes
+                        // no write (INT-1, #2778)
+                        const shadow =
+                            globalDependencyValues.displacementShadow;
+                        if (
+                            shadow &&
+                            isNotCoordinates(
+                                convertValueToMathExpression(shadow)
+                                    .expand()
+                                    .simplify(),
+                            )
+                        ) {
+                            return { success: false };
+                        }
                         if (arraySize[0] > 1) {
                             let desiredVector = ["vector"];
                             for (let arrayKey in desiredDisplacement) {

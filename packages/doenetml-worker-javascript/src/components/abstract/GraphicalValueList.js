@@ -530,7 +530,13 @@ export default class GraphicalValueList extends AuthoredValueList {
                             child: {
                                 dependencyType: "child",
                                 childGroups: componentGroups,
-                                variableNames: [`x${dim + 1}`],
+                                // and, for the first coordinate, the value
+                                // a math adapted to the point or vector
+                                // gives it (`childNotCoordinates`)
+                                variableNames: [
+                                    `x${dim + 1}`,
+                                    ...(dim === 0 ? ADAPTED_VALUE_NAMES : []),
+                                ],
                                 variablesOptional: true,
                                 ...entryChildIndices(source),
                             },
@@ -554,11 +560,15 @@ export default class GraphicalValueList extends AuthoredValueList {
                     if (dependencyValues.child) {
                         const child = dependencyValues.child[0];
                         const x = child?.stateValues[`x${dim + 1}`];
-                        // a coordinate the child does not have is 0
+                        // a coordinate the child does not have is 0; a math
+                        // child that isn't coordinates (`$m` of `[3,4]`) is
+                        // a blank, as its entry is (#2778)
                         coordinates[arrayKey] = child
                             ? x === undefined
                                 ? me.fromAst(0)
-                                : convertValueToMathExpression(x)
+                                : childNotCoordinates(dependencyValues, dim)
+                                  ? me.fromAst("\uff3f")
+                                  : convertValueToMathExpression(x)
                             : me.fromAst("\uff3f");
                     } else {
                         coordinates[arrayKey] =
@@ -602,7 +612,15 @@ export default class GraphicalValueList extends AuthoredValueList {
                         continue;
                     }
                     if (dependencyValues.child) {
-                        if (dependencyValues.child.length === 1) {
+                        // a blank coordinate of a math child that isn't
+                        // coordinates takes no write (INT-1, #2778)
+                        if (
+                            dependencyValues.child.length === 1 &&
+                            !childNotCoordinates(
+                                dependencyValues,
+                                Number(arrayKey.split(",")[1]),
+                            )
+                        ) {
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[arrayKey].child,
@@ -1276,6 +1294,36 @@ function entrySourceAttributeDefinition({
             };
         },
     };
+}
+
+/**
+ * The variables of a point and of a vector that hold the value of a math
+ * adapted to it (`$m` among the children of a list of points or vectors).
+ */
+const ADAPTED_VALUE_NAMES = ["coordsShadow", "displacementShadow"];
+
+/**
+ * Whether coordinate `dim` of an entry of a graphical list that a child is
+ * (`dependencyValues` of the array of coordinates by entry and coordinate,
+ * `points`) is the blank of a math child whose value isn't coordinates (an
+ * array, a set or an interval: `$m` of `[3,4]` in `<line through="$m
+ * (1,2)">`): its first coordinate, which would be the whole value. The
+ * entry is blank, with `doenet-i0053` (`mathEntryNotCoordinates`), and so
+ * is its coordinate here, which takes no write (INT-1, #2778).
+ */
+export function childNotCoordinates(dependencyValues, dim) {
+    const child = dependencyValues.child?.[0];
+    if (dim !== 0 || !child) {
+        return false;
+    }
+    return ADAPTED_VALUE_NAMES.some((name) => {
+        const value = child.stateValues[name];
+        return (
+            value !== undefined &&
+            value !== null &&
+            isNotCoordinates(convertValueToMathExpression(value))
+        );
+    });
 }
 
 /**
