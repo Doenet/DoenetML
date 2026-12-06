@@ -4141,8 +4141,9 @@ Unchanged: a group from a group, a `<module>`, an iteration, a pick, a one-pick 
    it); revised again to forbid both, on review of #2683.
 2. **Children written on a `copy` of a value or an object replace the source's content**
    (#2677 item 12; REF-4a). The children that make its value (a number's or a math's
-   expression, a point's coordinates, a list's entries) are one thing the component uses only
-   one of, so the written ones replace the source's, as a written attribute replaces the
+   expression, a point's coordinates) are one thing the component uses only one of, so the
+   written ones replace the source's (a list's entries were listed here until December 4: lists
+   are `holdsItems`, so a list copy adds, D71 item 8), as a written attribute replaces the
    source's (REF-3) and a written `<title>` replaces a section's (REF-4a).
    `<number copy="$n">5</number>` of `2` is `5` (it was `25`); `<point copy="$P">(3,4)</point>`
    is at (3,4), as now. Other children keep their own rule: a `<label>`, `<shortDescription>` or
