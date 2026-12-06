@@ -353,7 +353,10 @@ has to be spelled out.
 section that aggregates counts as one part of the score around it, weighed by
 its `weight`. One that does not is looked through: each answer inside counts on
 its own, by its own `weight`, so a `weight` written on the section is ignored,
-and DoenetML warns about it. The `weight` property reports the weight the
+and DoenetML warns about it. When `aggregateScores` is set by a value that can
+change, such as `aggregateScores="$check"` for a `<booleanInput>{:dn}`, the
+notice is an info rather than a warning, since the section may come to
+aggregate. The `weight` property reports the weight the
 section actually carries, so it reads 0 there. It also reads 0 for a section
 that aggregates but holds no answers, or only answers with `weight="0"`: such a
 section counts exactly as though `weight="0"` were written on it.

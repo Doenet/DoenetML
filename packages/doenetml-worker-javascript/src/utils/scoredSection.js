@@ -1,4 +1,5 @@
 import { codedDiagnostic } from "./diagnostics";
+import { levelFromSource } from "./decidedByDoenetML";
 import {
     attemptCountsForEvent,
     authorMaxNumAttempts,
@@ -355,7 +356,7 @@ export function returnScoredSectionAttributes() {
             defaultValue: 1,
             groupName: "scoring",
             description:
-                "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored with a warning.",
+                "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
         },
 
         sectionWideCheckWork: {
@@ -844,6 +845,16 @@ export function returnScoredSectionStateVariableDefinition() {
                     dependencyType: "stateVariable",
                     variableName: "scoredDescendants",
                 };
+            } else {
+                // Whether the section's not aggregating is written in the
+                // DoenetML, so an ignored `weight` is a warning, or comes
+                // from values that can change, so it is an info (DIAG-2).
+                // `childrenAggregateScores` of the parent is not consulted:
+                // it is fixed by the parent's type.
+                dependencies.aggregateScoresDecidedByDoenetML = {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["aggregateScores", "sectionWideCheckWork"],
+                };
             }
             return dependencies;
         },
@@ -858,7 +869,9 @@ export function returnScoredSectionStateVariableDefinition() {
                         ? []
                         : [
                               codedDiagnostic({
-                                  type: "warning",
+                                  type: levelFromSource(
+                                      dependencyValues.aggregateScoresDecidedByDoenetML,
+                                  ),
                                   code: "doenet-w0254",
                               }),
                           ],

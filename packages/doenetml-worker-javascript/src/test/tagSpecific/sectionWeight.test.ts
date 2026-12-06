@@ -159,7 +159,10 @@ describe("Section weight tags @group4", async () => {
         expect(warnings).eqls([]);
     });
 
-    it("the warning follows aggregateScores as it changes", async () => {
+    it("the diagnostic follows aggregateScores as it changes, as an info", async () => {
+        // Whether the section aggregates comes from an input, a value that
+        // can change, so an ignored weight is an info, not a warning
+        // (DIAG-2).
         const doenetML = `
   <booleanInput name="agg" />
   <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>
@@ -167,8 +170,15 @@ describe("Section weight tags @group4", async () => {
         const { core, resolvePathToNodeIdx, weights, warnings } =
             await weightsAndWarnings(doenetML, ["s"]);
 
+        function ignoredWeightInfos() {
+            return getDiagnosticsByType(core).infos.filter(
+                (info: any) => info.code === "doenet-w0254",
+            );
+        }
+
         expect(weights.s).eq(0);
-        expect(warnings.length).eq(1);
+        expect(warnings).eqls([]);
+        expect(ignoredWeightInfos().length).eq(1);
 
         await updateBooleanInputValue({
             boolean: true,
@@ -180,11 +190,7 @@ describe("Section weight tags @group4", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("s")].stateValues.weight,
         ).eq(3);
-        expect(
-            getDiagnosticsByType(core).warnings.filter(
-                (warning: any) => warning.code === "doenet-w0254",
-            ),
-        ).eqls([]);
+        expect(ignoredWeightInfos()).eqls([]);
 
         await updateBooleanInputValue({
             boolean: false,
@@ -196,11 +202,32 @@ describe("Section weight tags @group4", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("s")].stateValues.weight,
         ).eq(0);
+        expect(ignoredWeightInfos().length).eq(1);
         expect(
             getDiagnosticsByType(core).warnings.filter(
                 (warning: any) => warning.code === "doenet-w0254",
-            ).length,
-        ).eq(1);
+            ),
+        ).eqls([]);
+    });
+
+    it("an aggregateScores that references what cannot change gives a warning", async () => {
+        // A reference to a value written in the DoenetML is decided by the
+        // DoenetML, so the ignored weight is still a warning (DIAG-2).
+        const doenetML = `
+  <boolean name="agg">false</boolean>
+  <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>
+  `;
+        const { core, weights, warnings } = await weightsAndWarnings(doenetML, [
+            "s",
+        ]);
+
+        expect(weights.s).eq(0);
+        expect(warnings.length).eq(1);
+        expect(
+            getDiagnosticsByType(core).infos.filter(
+                (info: any) => info.code === "doenet-w0254",
+            ),
+        ).eqls([]);
     });
 
     it("the weight follows answers as they appear", async () => {
