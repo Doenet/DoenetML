@@ -52,7 +52,22 @@ a new tag holding the reference instead, `<math>$m+1</math>{:dn}` or
 `<point copy="$P">(3,4)</point>{:dn}`. A container, such as a `<section>{:dn}`, a
 `<p>{:dn}` or a `<graph>{:dn}`, presents what it holds, so its `extend` shows the
 same content again, still linked, and may present more: children written inside
-are added after the source's, and a `<title>{:dn}` replaces its title. An
+are added after the source's, and a `<title>{:dn}` replaces its title. So
+may a list (a `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`),
+whose entries stay recognizably the source's:
+`<mathList name="e" extend="$l">3 4</mathList>{:dn}` of a two-entry `l` is
+`l`'s entries, shared and linked both ways, then `3 4`, its own, as
+`<mathList>$l 3 4</mathList>{:dn}` is. Its properties are its own
+(`$e.numItems` is 4), what it adds is read as in that list (an entry of
+another type is an error, a child the list doesn't take is left out with a
+warning), and a name among `l`'s entries, `$e.h`, is `l`'s. Set as a whole,
+by an `<updateValue>{:dn}` or a bound input, it keeps its count. The source
+may be any collection: `<list extend="$s">3</list>{:dn}` of a
+`<sequence>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}`, `<collect>{:dn}` or
+`<repeat>{:dn}`, or of a property such as `$P.xs`, is its items then `3`. A
+`<sequence>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}` or `<collect>{:dn}` makes
+its items itself, so its own `extend` can't be given children: write
+`<list>$s 3</list>{:dn}`. An
 `extend` may be given a `<label>{:dn}`, a `<shortDescription>{:dn}` or a
 `<description>{:dn}` where its tag takes one, such as a `<label>{:dn}` on a
 `<point>{:dn}` or an input. A tag that takes none, such as a `<number>{:dn}` or
@@ -135,9 +150,27 @@ from another and then changes on its own, use `copy` or `copyWithState`.
   constraint, such as `<constrainToGrid/>{:dn}` in a copy of a point, is added
   to `x`'s, and the point keeps `x`'s coordinates. A child the copy ignores,
   with a warning, such as a `<bezierControls>{:dn}` in a copy of a curve with no
-  `through` points, leaves `x`'s content.
+  `through` points, leaves `x`'s content. So does a child the tag doesn't take,
+  which is an invalid child, with a warning: a `<point>{:dn}` in a copy of a
+  `<number>{:dn}` (a number can't be made from a point), or a `<label>{:dn}`
+  in a copy of a tag that takes no label, such as a `<text>{:dn}`.
   Children written inside a copy of a container, such as a `<p>{:dn}` or a
-  `<section>{:dn}`, are added after `x`'s.
+  `<section>{:dn}`, are added after `x`'s. So are those of a tag whose
+  children are a set of like things it holds: the entries of a list (a
+  `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`), the awards and
+  inputs of an `<answer>{:dn}`, the choices of a `<choiceInput>{:dn}`, the
+  actions of a `<triggerSet>{:dn}`, and the children of
+  `<considerAsResponses>{:dn}`, `<constraintUnion>{:dn}`,
+  `<annotations>{:dn}`, `<styleDefinitions>{:dn}` and
+  `<feedbackDefinitions>{:dn}`. So `<mathList copy="$ml">3 4</mathList>{:dn}`
+  of `<mathList name="ml">1 2</mathList>{:dn}` is `1, 2, 3, 4`: `ml`'s entries,
+  as they were written, then its own. The list takes what is written in it as
+  it would on its own: a child it doesn't take, such as a `<circle>{:dn}` or a
+  `<label>{:dn}` in a `<mathList>{:dn}`, is left out with a warning, and the
+  copy keeps `ml`'s entries. An entry may read another of the copy's:
+  `<numberList name="L2" copy="$L">5 <number>$L2[3]+1</number></numberList>{:dn}`
+  of a two-entry `L` ends `5, 6`. A name among `ml`'s entries, `$L2.h` for an
+  entry `h` of `L`, names that entry of the copy.
   A copy written as another tag still takes the `fixed` and `fixLocation`
   written on `x`: `<text copy="$x"/>{:dn}` of a `<math name="x" fixed>{:dn}`
   is fixed.
@@ -203,11 +236,14 @@ keeps its first write too, also when it is changed through an input bound to
 it.
 
 A whole object dragged whose points read one value in different ways, as a
-`<lineSegment endpoints="($x, 1) (2$x, 3)"/>{:dn}` does, can't move rigidly. The
-first point's write still wins, but then the rest of the object is moved by
-how far the other point landed from where it was dragged, which changes `x`
-again: dragged by (2, 0) from `x` = 1, this segment ends with `x` = 5. Such an
-object changes its shape as it is dragged.
+`<lineSegment endpoints="($x, 1) (2$x, 3)"/>{:dn}` does, moves rigidly when it
+can. When it can't, it takes what the writes give and changes its shape: the
+first point's write wins, and the rest of the object is not moved along to make
+up for where the other point landed. Dragged by (2, 0) from `x` = 1, this
+segment ends with `x` = 3, from (3, 1) to (6, 3). A `<polyline>{:dn}`,
+`<polygon>{:dn}` or `<triangle>{:dn}` with `rigid` or `preserveSimilarity` keeps
+its shape instead: a drag ends only in a move its attributes allow, and one that
+can't leaves it where it was.
 
 #### Changing `fixed` through a reference
 
@@ -353,7 +389,10 @@ only between related types:
   `x` radians. An angle is made only from such a value:
   `<angle extend="$P"/>{:dn}` of a point (or a vector, a `<matrix>`, a
   `<line>`) is an error, and one made from a math or a text whose value is a
-  tuple, a list, a set or an interval is missing until it is a measure;
+  tuple, a list, a set or an interval is missing until it is a measure. A
+  text that can't be read as math, such as `\frac{\pi}{2}` without `isLatex`
+  on the `<text>{:dn}`, makes a blank math, and an angle made from it is
+  missing, with a note saying so;
 * another component as what it stands for wherever its own tag can't go, and
   nothing further: a `<line>` as the `<math>` of its equation, an `<ion>` as
   the `<text>` of its name, a `<label>` as its `<text>`. A line is not a
@@ -362,7 +401,8 @@ only between related types:
   `<text extend="$line"/>{:dn}`, which suggests
   `<text>$line.equation</text>{:dn}`, and a `<number>{:dn}` holding `$line` is
   a blank, with a warning, also when the line is shown by a composite it names,
-  as `$cc` of a `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`.
+  as `$cc` of a `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`, or
+  by a `<conditionalContent>{:dn}` written in the `<number>{:dn}`.
 
 A `<group>` can be made from another `<group>`, an iteration (`$r[1]`), a
 pick, a `<conditionalContent>` or a `<select>` that picks one, and holds what
@@ -391,7 +431,10 @@ Made by value, the tag follows the value, and writing to the tag writes it
 back where the conversion runs backward: dragging `<point extend="$mi"/>{:dn}`
 edits `mi`, a `<text extend="$b"/>{:dn}` of a `<boolean>` set to `false`
 sets `b` to false, and an edit of `<number extend="$t"/>{:dn}` or
-`<angle extend="$m"/>{:dn}` reaches the text or the math. A value that doesn't
+`<angle extend="$m"/>{:dn}` reaches the text or the math. An edit that would
+make a number `NaN`, such as `x` typed into an input bound to a number made
+from a text, or to an entry of a `<numberList>{:dn}` made from one, is not
+written to the text: the input snaps back. A value that doesn't
 convert, such as a text `hello` made a number, is missing with a note, the
 same whether it is made by `extend` or written in a tag, as
 `<number>$t</number>{:dn}`.
@@ -679,10 +722,13 @@ names nothing, and shows `＿`. If a case lacks `x`, `$x` and `$cc.x` are an
 error that says which case, since what they name would change with the case
 shown; so is a tag made from one, such as `<math extend="$x"/>{:dn}`. If two
 cases declare `x` with different types, `$x`, `$cc.x` and the tag are an error
-too. The error is decided when the document loads, whichever case is shown. On a tag, a type that
-already is the tag counts as it: with an `<integer name="x">{:dn}` in one case
-and a `<number name="x">{:dn}` in another, `<number extend="$x"/>{:dn}` and
-`<number extend="$x.value"/>{:dn}` work, while `$x` alone does not. A
+too, with the same message. The error is decided when the document loads,
+whichever case is shown. An `<integer>{:dn}`, a `<number>{:dn}` and a
+`<math>{:dn}` are one type, read as the widest present: with a
+`<number name="x">{:dn}` in one case and a `<math name="x">{:dn}` in another,
+`$x`, `$x.value` and `<math extend="$x"/>{:dn}` work and follow the case
+shown, while a `<number name="x">{:dn}` beside a `<text name="x">{:dn}` is an
+error. A
 `<group>{:dn}` holding one component counts as that component: a
 `<group name="x">{:dn}` holding one `<math>{:dn}` in one case and a
 `<math name="x">{:dn}` in another are of one type, and `$x` is the math shown,

@@ -333,12 +333,12 @@ ${SOURCES.select.doenetML.replace('name="x"', 'name="s"')}
         [
             "shuffle",
             "<text>b</text>",
-            "Children written inside an `extend` of a `<shuffle>` would be new inputs to what it makes, but an extend shows the same content as `$x`. To make a `<shuffle>` from different children, use `copy`.",
+            "Children written inside an `extend` of a `<shuffle>` would be more items, but a `<shuffle>` makes its items itself, and an extend shows the same items as `$x`. To make a list of its items and more, write `<list>$x …</list>`.",
         ],
         [
             "sort",
             "<number>0</number>",
-            "Children written inside an `extend` of a `<sort>` would be new inputs to what it makes, but an extend shows the same content as `$x`. To make a `<sort>` from different children, use `copy`.",
+            "Children written inside an `extend` of a `<sort>` would be more items, but a `<sort>` makes its items itself, and an extend shows the same items as `$x`. To make a list of its items and more, write `<list>$x …</list>`.",
         ],
         [
             "sortIndices",

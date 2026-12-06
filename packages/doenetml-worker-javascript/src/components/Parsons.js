@@ -356,7 +356,7 @@ export default class Parsons extends BlockScoredComponent {
                     diagnostics.push(
                         codedDiagnostic({
                             type: "warning",
-                            code: "doenet-w0225",
+                            code: "doenet-w0227",
                         }),
                     );
                 }

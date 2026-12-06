@@ -48,6 +48,11 @@ export class YLabel extends Label {
 
 export class MatrixRow extends MathList {
     static componentType = "matrixRow";
+    // A row of a matrix is one thing (a 1×n matrix, D27), not one of
+    // COLL-1's collections, though built on `<mathList>`'s code (COMP-4):
+    // a `copy` given children replaces its entries, as an object's (D78
+    // decision 2), rather than adding to them.
+    static holdsItems = false;
 
     // Author-facing tag is `<row>` — `<matrixRow>` is an implementation
     // detail produced by `<matrix>`'s row/column sugar. The docs index uses
@@ -65,6 +70,11 @@ export class MatrixRow extends MathList {
 
 export class MatrixColumn extends MathList {
     static componentType = "matrixColumn";
+    // A column of a matrix is one thing (a n×1 matrix, D27), not one of
+    // COLL-1's collections, though built on `<mathList>`'s code (COMP-4):
+    // a `copy` given children replaces its entries, as an object's (D78
+    // decision 2), rather than adding to them.
+    static holdsItems = false;
 
     // Author-facing tag is `<column>` — `<matrixColumn>` is an implementation
     // detail produced by `<matrix>`'s row/column sugar. The docs index uses

@@ -187,6 +187,34 @@ describe("list messages and arguments @group3", async () => {
         });
     });
 
+    describe("an entry holding a comma, shown later (#2781)", () => {
+        it("is reported when a hidden list is shown, and not for one in a `<setup>`", async () => {
+            const { core, resolvePathToNodeIdx } = await load(`
+    <booleanInput name="b"/>
+    <textList name="l1" hide="!$b"><text>a, b</text></textList>
+    <conditionalContent><case condition="$b"><textList name="l2"><text>c, d</text></textList></case></conditionalContent>
+    <setup><group><textList name="l3"><text>e, f</text></textList></group></setup>
+    `);
+            const infos = () =>
+                getDiagnosticsByType(core).infos.map((info) => [
+                    info.args?.entry,
+                    info.position?.start.line,
+                ]);
+            await core.returnAllStateVariables(false, true);
+            expect(infos()).eqls([]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            await core.returnAllStateVariables(false, true);
+            expect(infos()).eqls([
+                ["a, b", 3],
+                ["c, d", 4],
+            ]);
+        });
+    });
+
     describe("messages name a `<list>` as written (item 8)", () => {
         it("e0005 names `<list>`, and `<mathList>` when written so", async () => {
             const { diagnostics } = await load(`
@@ -818,6 +846,72 @@ describe("list messages and arguments @group3", async () => {
                     .filter(({ code }) => code === "doenet-e0094")
                     .map(({ position }) => position?.start.line),
             ).eqls([7, 8]);
+        });
+
+        it("a name a case declares only inside a nested `<conditionalContent>` gives the shown list's items (#2781)", async () => {
+            const { core, resolvePathToNodeIdx, textOf, diagnostics } =
+                await load(`
+    <function name="f" variables="x y">x+y</function>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b">
+        <conditionalContent>
+          <case condition="true"><mathList name="x">1 2</mathList></case>
+        </conditionalContent>
+      </case>
+      <else><mathList name="x">3 4</mathList></else>
+    </conditionalContent>
+    <p name="p1">$$f($cc.x)</p>
+    <p name="p2"><evaluate function="$f" input="$cc.x"/></p>
+    `);
+            expect([await textOf("p1"), await textOf("p2")]).eqls(["7", "7"]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect([await textOf("p1"), await textOf("p2")]).eqls(["3", "3"]);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        });
+
+        it("a name in an iteration of a repeat gives a list's items, and an iteration of several is a blank (#2781)", async () => {
+            const { textOf, diagnostics } = await load(`
+    <function name="f">x^2</function>
+    <function name="g" variables="x y">x+y</function>
+    <repeatForSequence name="r" length="2" valueName="v">
+      <mathList name="l">$v 5</mathList>
+      <math name="m">$v+1</math>
+    </repeatForSequence>
+    <repeatForSequence name="r2" length="2"><math>1</math><math>2</math></repeatForSequence>
+    <p name="p1">$$g($r[2].l)</p>
+    <p name="p2"><evaluate function="$g" input="$r[2].l"/></p>
+    <p name="p3">$$f($r[2].m)</p>
+    <p name="p4">$$f($r2[1])</p>
+    <p name="p5"><evaluate function="$f" input="$r2[1]"/></p>
+    `);
+            const texts: string[] = [];
+            for (const name of ["p1", "p2", "p3", "p4", "p5"]) {
+                texts.push(await textOf(name));
+            }
+            // the list's items are the arguments, a math is one, and an
+            // iteration of several is a container, as a `<group>` of
+            // several is (D81 item 5)
+            expect(texts).eqls(["7", "7", "9", "＿²", "＿²"]);
+            expect(diagnostics.errors).eqls([]);
+            expect(
+                diagnostics.warnings.map(({ code, message, position }) => [
+                    code,
+                    message,
+                    position?.start.line,
+                ]),
+            ).eqls(
+                [12, 13].map((line) => [
+                    "doenet-w0203",
+                    '`$r2[1]` holds several components, a container, not a value, so a function can\'t take it as an argument, and it is a blank here. To give a function the maths it holds, make them a list first, such as `<collect name="x" componentType="math" from="$r2[1]"/>`, and give the function `$x`.',
+                    line,
+                ]),
+            );
         });
 
         it("stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)", async () => {

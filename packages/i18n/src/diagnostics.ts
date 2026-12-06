@@ -326,8 +326,9 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0222": "angle-not-a-number",
     "doenet-w0223": "update-value-list-not-set",
     "doenet-w0224": "reference-name-item-type-unreadable",
-    "doenet-w0225": "parsons-no-blocks",
+    "doenet-w0225": "interval-endpoints-too-many",
     "doenet-w0226": "parsons-all-distractors",
+    "doenet-w0227": "parsons-no-blocks",
     "doenet-w0232": "parsons-distractor-reads-like-correct-block",
     "doenet-w0253": "parsons-all-correct-blocks-hidden",
 

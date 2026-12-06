@@ -485,16 +485,27 @@ export function checkBooleanNumberMixAtLoad({
         // one tag, read as `summaryOf` reads a boolean–number mix there
         // (#2677 item 1). What may show several (`$r` of a repeat, `$s` of
         // a select of two picks) is not: the property the message suggests
-        // (`$r.slope`) doesn't reach into its items (`doenet-w0200`).
-        if (!isComposite(child)) {
+        // (`$r.slope`) doesn't reach into its items (`doenet-w0200`). A
+        // composite written in place (`<number><conditionalContent>…<line/>
+        // …</conditionalContent></number>`) is read the same way (#2707
+        // item 5), but for a `<label>` it shows, which is written as a tag
+        // there, and so read as a `<label>` written in the value tag is.
+        const writtenInPlace =
+            child.componentType !== "_copy" &&
+            componentInfoObjects.isCompositeComponent({
+                componentType: child.componentType,
+                includeNonStandard: true,
+            });
+        if (!writtenInPlace && !isComposite(child)) {
             return undefined;
         }
-        const indexed = indexedComposite(child);
+        const indexed = writtenInPlace ? undefined : indexedComposite(child);
         const shown = summaryOf(indexed ?? child);
         if (
             shown === undefined ||
             shown === "none" ||
             !allClasses[shown.tag] ||
+            (writtenInPlace && inherits(shown.tag, "label")) ||
             !standsInAsValueOnly(shown.tag, componentInfoObjects) ||
             !(indexed ? eachPartShowsAtMostOne(indexed) : showsAtMostOne(child))
         ) {
@@ -789,6 +800,27 @@ export function checkBooleanNumberMixAtLoad({
     }
 
     /**
+     * `child` as the author wrote it, as `asWritten`, for what stands in as
+     * a value (`standsInOf`): a composite written in place showing it
+     * (`<conditionalContent>`) is of the form `shown`, whose message names
+     * the tag it shows (#2707 item 5).
+     */
+    function asWrittenStandIn(child: SerializedComponent): {
+        source: string;
+        form: "reference" | "tag" | "shown";
+    } {
+        const written = asWritten(child);
+        return written.form === "tag" &&
+            child.componentType !== "_copy" &&
+            componentInfoObjects.isCompositeComponent({
+                componentType: child.componentType,
+                includeNonStandard: true,
+            })
+            ? { ...written, form: "shown" }
+            : written;
+    }
+
+    /**
      * `child` as the author wrote it, as `asWritten`, with the form `list`
      * for a reference to a list (`$bl`), whose message suggests an entry
      * (`$bl[1]`).
@@ -972,7 +1004,7 @@ export function checkBooleanNumberMixAtLoad({
     }: {
         reason: MixReason;
         source: string;
-        form: "reference" | "tag" | "list" | "literal" | "expression";
+        form: "reference" | "tag" | "list" | "literal" | "expression" | "shown";
         literal?: string;
         position: SerializedComponent["position"];
         sourceDoc: number | undefined;
@@ -1125,7 +1157,13 @@ export function checkBooleanNumberMixAtLoad({
         const found: {
             reason: MixReason;
             source: string;
-            form: "reference" | "tag" | "list" | "literal" | "expression";
+            form:
+                | "reference"
+                | "tag"
+                | "list"
+                | "literal"
+                | "expression"
+                | "shown";
             /** the word `true` or `false` a number is compared with */
             literal?: string;
             /** in full, for a random choice's error */
@@ -1155,7 +1193,13 @@ export function checkBooleanNumberMixAtLoad({
             child?: SerializedComponent,
         ): {
             source: string;
-            form: "reference" | "tag" | "list" | "literal" | "expression";
+            form:
+                | "reference"
+                | "tag"
+                | "list"
+                | "literal"
+                | "expression"
+                | "shown";
         } {
             if (child) {
                 return asWrittenOrList(child);
@@ -1241,7 +1285,7 @@ export function checkBooleanNumberMixAtLoad({
                 // `<boolean extend="$ion"/>` does (#2677 item 4)
                 found.push({
                     reason: "standsInAs",
-                    ...asWritten(child!),
+                    ...asWrittenStandIn(child!),
                     written: fullyAsWritten(child!),
                     children: [child!],
                     standsIn: { ...standsIn, componentType: "boolean" },
@@ -1752,7 +1796,7 @@ export function checkBooleanNumberMixAtLoad({
                         }
                         warn({
                             reason: "standsInAs",
-                            ...asWritten(child),
+                            ...asWrittenStandIn(child),
                             position: child.position ?? fallback,
                             sourceDoc: child.sourceDoc ?? component.sourceDoc,
                             inAttribute,
@@ -1864,17 +1908,13 @@ export function checkBooleanNumberMixAtLoad({
     /**
      * Whether `component` is an `extend` (a linked `_copy`, not a `copy` or
      * a `copyWithState`) of a value or an object, not a container, with
-     * children written inside it (`doenet-e0057`).
+     * children written inside it (`doenet-e0057`). Not a list tag written
+     * with `extend` (`<mathList extend="$ml">$b</mathList>`), which holds
+     * the extend beside the children written in it (`convertToCopy.ts`):
+     * they are its own entries after the source's (D71 item 8), judged as
+     * in `<mathList>$ml $b</mathList>`.
      */
     function isExtendGivenChildren(component: SerializedComponent) {
-        if (component.doenetAttributes?.extendListViaComposite !== undefined) {
-            // A list tag written with `extend` (`<mathList
-            // extend="$ml">$b</mathList>`) holds the extend beside the
-            // children written in it (`convertToCopy.ts`), which are an
-            // error at load if any (`doenet-e0057`, D71), not also judged
-            // as entries (#2677 item 7).
-            return true;
-        }
         if (
             component.componentType !== "_copy" ||
             !component.attributes?._copyInChildren ||
