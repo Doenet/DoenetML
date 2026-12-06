@@ -914,6 +914,8 @@ parsons-all-distractors = Every `<block>` in the `<parsons>` is a distractor, so
 
 parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution; change the distractor's content to make it a distractor.
 
+parsons-all-correct-blocks-hidden = Every correct `<block>` in the `<parsons>` is hidden, and a hidden block is not expected in the solution, so an empty solution earns full credit. Show at least one correct block.
+
 ## Attribute values
 
 # $values is a list of the values that were rejected, each already in

@@ -573,6 +573,68 @@ describe("Parsons tag tests @group1", async () => {
         expect(sv.creditAchievedIfSubmit).eq(0);
     });
 
+    it("every correct block hidden: grading unchanged, with a warning", async () => {
+        // All correct blocks hidden, a distractor shown: an empty solution
+        // earns full credit, as before, and the author is warned.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Hidden</label>
+        <block hide><p>one</p></block>
+        <block hide><p>two</p></block>
+        <block isDistractor><p>wrong</p></block>
+    </parsons>
+    `,
+        });
+        let warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0253"]);
+        expect(warnings[0].message).toContain("Every correct `<block>`");
+        let sv = await stateValuesOf(core, await resolvePathToNodeIdx("p"));
+        expect(sv.correctOrder).eqls([]);
+        expect(sv.creditAchievedIfSubmit).eq(1);
+
+        // Every block hidden: the same warning.
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Hidden</label>
+        <block hide><p>one</p></block>
+        <block isDistractor hide><p>wrong</p></block>
+    </parsons>
+    `,
+        }));
+        warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0253"]);
+
+        // One correct block shown: no warning.
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Hidden</label>
+        <block hide><p>one</p></block>
+        <block><p>two</p></block>
+        <block isDistractor><p>wrong</p></block>
+    </parsons>
+    `,
+        }));
+        expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        sv = await stateValuesOf(core, await resolvePathToNodeIdx("p"));
+        expect(sv.correctOrder).eqls([2]);
+
+        // No correct blocks at all: only the all-distractors warning.
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Nothing belongs</label>
+        <block isDistractor hide><p>no</p></block>
+        <block isDistractor><p>nope</p></block>
+    </parsons>
+    `,
+        }));
+        warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0226"]);
+    });
+
     it("a parsons with no blocks warns and earns nothing", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

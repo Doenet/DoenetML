@@ -379,13 +379,18 @@ export default class Parsons extends BlockScoredComponent {
                 blockChildren: {
                     dependencyType: "child",
                     childGroups: ["blocks"],
-                    variableNames: ["isDistractor"],
+                    variableNames: ["isDistractor", "hidden"],
                 },
             }),
             definition({ dependencyValues }) {
                 const numBlocks = dependencyValues.blockChildren.length;
                 const numDistractors = dependencyValues.blockChildren.filter(
                     (block) => block.stateValues.isDistractor,
+                ).length;
+                const numCorrectShown = dependencyValues.blockChildren.filter(
+                    (block) =>
+                        !block.stateValues.isDistractor &&
+                        !block.stateValues.hidden,
                 ).length;
 
                 const diagnostics = [];
@@ -394,6 +399,19 @@ export default class Parsons extends BlockScoredComponent {
                         codedDiagnostic({
                             type: "warning",
                             code: "doenet-w0226",
+                        }),
+                    );
+                } else if (
+                    numBlocks > numDistractors &&
+                    numCorrectShown === 0
+                ) {
+                    // A hidden block is not expected in the solution, so with
+                    // every correct block hidden an empty solution earns full
+                    // credit. Grading is unchanged; the author is told.
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0253",
                         }),
                     );
                 }
@@ -447,8 +465,8 @@ export default class Parsons extends BlockScoredComponent {
             },
         };
 
-        // The answer-key warnings (no blocks, all distractors, a distractor
-        // that reads like a correct block) come from variables the renderer
+        // The answer-key warnings (no blocks, all distractors, every correct
+        // block hidden, a distractor that reads like a correct block) come from variables the renderer
         // has no use for and must not see: how many blocks are distractors,
         // and which read alike, is part of the key. A renderer-facing
         // variable is evaluated as soon as the document loads, so this one

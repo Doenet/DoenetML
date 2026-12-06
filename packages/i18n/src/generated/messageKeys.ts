@@ -469,6 +469,7 @@ export type MessageKey =
     | "parsons-no-blocks"
     | "parsons-all-distractors"
     | "parsons-distractor-reads-like-correct-block"
+    | "parsons-all-correct-blocks-hidden"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -1250,6 +1251,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-no-blocks",
     "parsons-all-distractors",
     "parsons-distractor-reads-like-correct-block",
+    "parsons-all-correct-blocks-hidden",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",
