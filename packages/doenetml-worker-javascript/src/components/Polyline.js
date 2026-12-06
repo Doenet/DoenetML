@@ -167,7 +167,7 @@ export default class Polyline extends GraphicalComponent {
 
         attributes.allowReflection = {
             description:
-                "Whether the polyline can be reflected by the reflect action (`reflectPolyline`). A drag never reflects it.",
+                "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
             createComponentOfType: "boolean",
             createStateVariable: "allowReflection",
             defaultValue: true,
