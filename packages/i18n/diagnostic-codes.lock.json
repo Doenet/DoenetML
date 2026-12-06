@@ -393,6 +393,8 @@
     "doenet-w0230": "matching-premise-multiple-matches",
     "doenet-w0231": "matching-group-multiple-responses",
     "doenet-w0232": "parsons-distractor-reads-like-correct-block",
+    "doenet-w0240": "matching-nested-match",
+    "doenet-w0241": "matching-all-premises-hidden",
     "doenet-w0242": "matching-no-premises",
     "doenet-w0253": "parsons-all-correct-blocks-hidden"
 }

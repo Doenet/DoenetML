@@ -53,12 +53,48 @@ export function calculateMatchingCredit({ matched, correct, matchPartial }) {
     return scores.reduce((a, b) => a + b, 0) / scores.length;
 }
 
+/**
+ * A, B, …, Z, AA, AB, … for display position `n` (from 1), as the renderer
+ * letters the responses.
+ */
+function letterFor(n) {
+    let s = "";
+    let k = n;
+    while (k > 0) {
+        const r = (k - 1) % 26;
+        s = String.fromCharCode(65 + r) + s;
+        k = Math.floor((k - 1) / 26);
+    }
+    return s;
+}
+
 function factorial(n) {
     let result = 1;
     for (let i = 2; i <= n; i++) {
         result *= i;
     }
     return result;
+}
+
+/**
+ * The composite index of the innermost range in `ranges` (replacement ranges
+ * of a child dependency, `compositeReplacementRange`) that contains child
+ * `ind` and whose composite is in `wanted`, or undefined.
+ */
+export function innermostRange(ranges, ind, wanted) {
+    let best = null;
+    for (const range of ranges ?? []) {
+        if (
+            wanted.has(range.compositeIdx) &&
+            range.firstInd <= ind &&
+            ind <= range.lastInd &&
+            (best === null ||
+                range.lastInd - range.firstInd < best.lastInd - best.firstInd)
+        ) {
+            best = range;
+        }
+    }
+    return best?.compositeIdx;
 }
 
 /**
@@ -207,13 +243,13 @@ export default class Matching extends BlockScoredComponent {
         Object.assign(
             stateVariableDefinitions,
             returnSubmittedResponsesStateVariableDefinitions({
-                responseComponentType: "text",
-                missingValue: "",
+                responseComponentType: "numberList",
+                missingValue: [],
                 descriptions: {
                     numSubmittedResponses:
                         "The number of premises in the most recent submission.",
                     submittedResponses:
-                        "For each premise, in the order written, the text of the responses it was matched to in the most recent submission.",
+                        "For each premise, in the order written, the indices of the responses it was matched to in the most recent submission, counting from 1 in the order written.",
                 },
             }),
         );
@@ -283,8 +319,19 @@ export default class Matching extends BlockScoredComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                const types = dependencyValues.allChildren.map(
-                    (child) => child.componentType,
+                // Every child is sent to the renderer, which places only the
+                // premises and responses (by their slot child indices) and
+                // the description. The positions found here are positions in
+                // the child dependency, where a list child counts as its
+                // entries; the renderer gets a list as its entries too, but
+                // only if the list is among the children to render. Sending
+                // only the items and the description would send a stray list
+                // child (a `<numberList>`, a list reference) as one place,
+                // and every item after it would be drawn in the wrong slot.
+                const types = dependencyValues.allChildren.map((child) =>
+                    typeof child === "object" && child !== null
+                        ? child.componentType
+                        : undefined,
                 );
                 const descriptionChildInd = types.lastIndexOf("description");
                 const premiseChildIndices = types.flatMap((type, ind) =>
@@ -294,17 +341,9 @@ export default class Matching extends BlockScoredComponent {
                     type === "response" ? [ind] : [],
                 );
 
-                const childIndicesToRender = [
-                    ...premiseChildIndices,
-                    ...responseChildIndices,
-                ];
-                if (descriptionChildInd !== -1) {
-                    childIndicesToRender.push(descriptionChildInd);
-                }
-
                 return {
                     setValue: {
-                        childIndicesToRender,
+                        childIndicesToRender: types.map((_, ind) => ind),
                         premiseChildIndices,
                         responseChildIndices,
                         descriptionChildInd,
@@ -404,30 +443,104 @@ export default class Matching extends BlockScoredComponent {
                     items.flatMap((item, ind) =>
                         item.stateValues.hidden ? [] : [ind + 1],
                     );
+                // Item text goes into option labels, announcements and the
+                // submission record, so surrounding and repeated white space
+                // (from markup written across lines) is dropped.
+                const clean = (text) =>
+                    typeof text === "string"
+                        ? text.replace(/\s+/g, " ").trim()
+                        : "";
+                const activePremiseIndices = active(
+                    dependencyValues.premiseChildren,
+                );
+                const diagnostics = [];
+                if (
+                    dependencyValues.premiseChildren.length > 0 &&
+                    activePremiseIndices.length === 0
+                ) {
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0241",
+                        }),
+                    );
+                }
                 return {
+                    sendDiagnostics: diagnostics,
                     setValue: {
                         itemInfo: null,
-                        activePremiseIndices: active(
-                            dependencyValues.premiseChildren,
-                        ),
+                        activePremiseIndices,
                         activeResponseIndices: active(
                             dependencyValues.responseChildren,
                         ),
                         premiseTexts: dependencyValues.premiseChildren.map(
-                            (item) => item.stateValues.text,
+                            (item) => clean(item.stateValues.text),
                         ),
                         responseTexts: dependencyValues.responseChildren.map(
-                            (item) => item.stateValues.text,
+                            (item) => clean(item.stateValues.text),
                         ),
                     },
                 };
             },
         };
 
+        // The composites that made premises or responses: their component
+        // indices, so `correctMatches` can learn which are `<match>`es.
+        stateVariableDefinitions.itemCompositeIndices = {
+            returnDependencies: () => ({
+                premiseChildren: {
+                    dependencyType: "child",
+                    childGroups: ["premises"],
+                },
+                responseChildren: {
+                    dependencyType: "child",
+                    childGroups: ["responses"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const indices = new Set();
+                for (const children of [
+                    dependencyValues.premiseChildren,
+                    dependencyValues.responseChildren,
+                ]) {
+                    for (const range of children.compositeReplacementRange ??
+                        []) {
+                        indices.add(range.compositeIdx);
+                    }
+                }
+                return {
+                    setValue: {
+                        itemCompositeIndices: [...indices].sort(
+                            (a, b) => a - b,
+                        ),
+                    },
+                };
+            },
+        };
+
+        // An item belongs to the innermost `<match>` whose replacement range
+        // contains it, also when it reached the match through another
+        // composite (a `<repeat>`, `<group>`, `<conditionalContent>` or a
+        // reference); of the responses in a match, the first is its
+        // response and any others are distractors. An item with no such
+        // range (in a copy of the matching) falls back to the `matchGroup`
+        // its `<match>` gave it.
         stateVariableDefinitions.correctMatches = {
             description:
                 "For each premise, in the order written, the indices (counting from 1, in the order written) of the responses that are its correct matches.",
-            returnDependencies: () => ({
+            stateVariablesDeterminingDependencies: ["itemCompositeIndices"],
+            returnDependencies: ({ stateValues }) => ({
+                ...Object.fromEntries(
+                    stateValues.itemCompositeIndices.map(
+                        (componentIdx, ind) => [
+                            `composite${ind}`,
+                            {
+                                dependencyType: "componentIdentity",
+                                componentIdx,
+                            },
+                        ],
+                    ),
+                ),
                 premiseChildren: {
                     dependencyType: "child",
                     childGroups: ["premises"],
@@ -440,32 +553,133 @@ export default class Matching extends BlockScoredComponent {
                 responseChildren: {
                     dependencyType: "child",
                     childGroups: ["responses"],
-                    variableNames: ["matchGroup", "hidden"],
+                    variableNames: [
+                        "matchGroup",
+                        "hidden",
+                        "shadowSourceIndices",
+                    ],
                 },
                 allowMultipleMatches: {
                     dependencyType: "stateVariable",
                     variableName: "allowMultipleMatches",
                 },
             }),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 const diagnostics = [];
                 const responses = dependencyValues.responseChildren;
+
+                const matchIndices = new Set();
+                for (const [name, value] of Object.entries(dependencyValues)) {
+                    if (
+                        name.startsWith("composite") &&
+                        value &&
+                        componentInfoObjects.isInheritedComponentType({
+                            inheritedComponentType: value.componentType,
+                            baseComponentType: "match",
+                        })
+                    ) {
+                        matchIndices.add(value.componentIdx);
+                    }
+                }
+
+                // A `<match>` inside another `<match>`: its items belong to
+                // the inner one, which the author may not expect. Ranges
+                // count positions in their own list (premises or responses).
+                const nestedMatches = new Set();
+                for (const children of [
+                    dependencyValues.premiseChildren,
+                    responses,
+                ]) {
+                    const matchRanges = (
+                        children.compositeReplacementRange ?? []
+                    ).filter((range) => matchIndices.has(range.compositeIdx));
+                    for (const inner of matchRanges) {
+                        for (const outer of matchRanges) {
+                            if (
+                                inner.compositeIdx !== outer.compositeIdx &&
+                                outer.firstInd <= inner.firstInd &&
+                                inner.lastInd <= outer.lastInd &&
+                                (inner.lastInd - inner.firstInd <
+                                    outer.lastInd - outer.firstInd ||
+                                    // the same items: the later-made one
+                                    // is inside
+                                    (inner.firstInd === outer.firstInd &&
+                                        inner.compositeIdx >
+                                            outer.compositeIdx))
+                            ) {
+                                nestedMatches.add(inner.compositeIdx);
+                            }
+                        }
+                    }
+                }
+                for (const [name, value] of Object.entries(dependencyValues)) {
+                    if (
+                        name.startsWith("composite") &&
+                        value &&
+                        nestedMatches.has(value.componentIdx)
+                    ) {
+                        diagnostics.push(
+                            codedDiagnostic({
+                                type: "warning",
+                                code: "doenet-w0240",
+                                position: value.position,
+                                sourceDoc: value.sourceDoc,
+                            }),
+                        );
+                    }
+                }
+                const premiseGroups = dependencyValues.premiseChildren.map(
+                    (premise, ind) =>
+                        innermostRange(
+                            dependencyValues.premiseChildren
+                                .compositeReplacementRange,
+                            ind,
+                            matchIndices,
+                        ) ?? premise.stateValues.matchGroup,
+                );
+                const groupsWithResponse = new Set();
+                const responseGroups = responses.map((response, ind) => {
+                    const group = innermostRange(
+                        responses.compositeReplacementRange,
+                        ind,
+                        matchIndices,
+                    );
+                    if (group === undefined) {
+                        return response.stateValues.matchGroup;
+                    }
+                    if (groupsWithResponse.has(group)) {
+                        return null;
+                    }
+                    groupsWithResponse.add(group);
+                    return group;
+                });
+                // A response is found by its own index or, in a copy of the
+                // `<matching>` (`extend`), whose `matches` references still
+                // name the original's responses, by the components it copies.
                 const responseIndexByComponentIdx = new Map(
                     responses.map((r, ind) => [r.componentIdx, ind + 1]),
                 );
-                let warnedReference = false;
-                let warnedMultiple = false;
+                responses.forEach((r, ind) => {
+                    for (const sourceIdx of r.stateValues.shadowSourceIndices ??
+                        []) {
+                        if (!responseIndexByComponentIdx.has(sourceIdx)) {
+                            responseIndexByComponentIdx.set(sourceIdx, ind + 1);
+                        }
+                    }
+                });
 
                 const correctMatches = dependencyValues.premiseChildren.map(
-                    (premise) => {
+                    (premise, premiseInd) => {
                         if (premise.stateValues.hidden) {
                             return [];
                         }
                         const correct = [];
-                        const group = premise.stateValues.matchGroup;
+                        // one warning of each kind per premise, at it
+                        let warnedReference = false;
+                        const group = premiseGroups[premiseInd];
                         if (group !== null && group !== undefined) {
                             responses.forEach((r, ind) => {
-                                if (r.stateValues.matchGroup === group) {
+                                if (responseGroups[ind] === group) {
                                     correct.push(ind + 1);
                                 }
                             });
@@ -480,6 +694,8 @@ export default class Matching extends BlockScoredComponent {
                                         codedDiagnostic({
                                             type: "warning",
                                             code: "doenet-w0229",
+                                            position: premise.position,
+                                            sourceDoc: premise.sourceDoc,
                                         }),
                                     );
                                     warnedReference = true;
@@ -495,15 +711,14 @@ export default class Matching extends BlockScoredComponent {
                             visible.length > 1 &&
                             !dependencyValues.allowMultipleMatches
                         ) {
-                            if (!warnedMultiple) {
-                                diagnostics.push(
-                                    codedDiagnostic({
-                                        type: "warning",
-                                        code: "doenet-w0230",
-                                    }),
-                                );
-                                warnedMultiple = true;
-                            }
+                            diagnostics.push(
+                                codedDiagnostic({
+                                    type: "warning",
+                                    code: "doenet-w0230",
+                                    position: premise.position,
+                                    sourceDoc: premise.sourceDoc,
+                                }),
+                            );
                             return visible.slice(0, 1);
                         }
                         return visible;
@@ -777,20 +992,41 @@ export default class Matching extends BlockScoredComponent {
                     dependencyType: "stateVariable",
                     variableName: "activeResponseIndices",
                 },
+                allowMultipleMatches: {
+                    dependencyType: "stateVariable",
+                    variableName: "allowMultipleMatches",
+                },
             }),
             definition({ dependencyValues }) {
+                // The saved state may be old or tampered with: keep only
+                // active responses, each once, sorted, and at most one per
+                // premise without `allowMultipleMatches`.
+                const matchState = Array.isArray(dependencyValues.matchState)
+                    ? dependencyValues.matchState
+                    : [];
                 const matchedResponses = [];
                 for (let p = 1; p <= dependencyValues.numPremises; p++) {
-                    if (!dependencyValues.activePremiseIndices.includes(p)) {
+                    const list = matchState[p - 1];
+                    if (
+                        !dependencyValues.activePremiseIndices.includes(p) ||
+                        !Array.isArray(list)
+                    ) {
                         matchedResponses.push([]);
                         continue;
                     }
-                    const list = dependencyValues.matchState[p - 1] ?? [];
-                    matchedResponses.push(
-                        list.filter((r) =>
-                            dependencyValues.activeResponseIndices.includes(r),
+                    let kept = [
+                        ...new Set(
+                            list.filter((r) =>
+                                dependencyValues.activeResponseIndices.includes(
+                                    r,
+                                ),
+                            ),
                         ),
-                    );
+                    ];
+                    if (!dependencyValues.allowMultipleMatches) {
+                        kept = kept.slice(0, 1);
+                    }
+                    matchedResponses.push(kept.sort((a, b) => a - b));
                 }
                 return { setValue: { matchedResponses } };
             },
@@ -890,12 +1126,17 @@ export default class Matching extends BlockScoredComponent {
             },
         };
 
+        // What a submission records: for each premise, the authored indices
+        // of its responses (the indices `matchState` uses), so a record can
+        // be graded again and two responses with the same text, or with no
+        // text, are told apart. The readable text goes only into the
+        // record's `responseText` (`submitAnswer`).
         stateVariableDefinitions.currentResponses = {
             description:
-                "For each premise, in the order written, the text of the responses it is currently matched to, separated by commas.",
+                "For each premise, in the order written, the indices of the responses it is currently matched to, counting from 1 in the order written.",
             public: true,
             shadowingInstructions: {
-                createComponentOfType: "text",
+                createComponentOfType: "numberList",
             },
             isArray: true,
             entryPrefixes: ["currentResponse"],
@@ -915,27 +1156,17 @@ export default class Matching extends BlockScoredComponent {
                             dependencyType: "stateVariable",
                             variableName: "matchedResponses",
                         },
-                        responseTexts: {
-                            dependencyType: "stateVariable",
-                            variableName: "responseTexts",
-                        },
                     },
                 };
             },
             arrayDefinitionByKey({ globalDependencyValues, arrayKeys }) {
                 const currentResponses = {};
                 for (const arrayKey of arrayKeys) {
-                    const list =
-                        globalDependencyValues.matchedResponses[
+                    currentResponses[arrayKey] = [
+                        ...(globalDependencyValues.matchedResponses[
                             Number(arrayKey)
-                        ] ?? [];
-                    currentResponses[arrayKey] = list
-                        .map(
-                            (r) =>
-                                globalDependencyValues.responseTexts[r - 1] ??
-                                String(r),
-                        )
-                        .join(", ");
+                        ] ?? []),
+                    ];
                 }
                 return { setValue: { currentResponses } };
             },
@@ -963,6 +1194,18 @@ export default class Matching extends BlockScoredComponent {
             definition({ dependencyValues }) {
                 // Hidden premises take no part in grading.
                 const active = dependencyValues.activePremiseIndices;
+                // Nothing matched earns nothing, even where distractor
+                // premises would be right left unmatched (Anurag's decision,
+                // 5 Dec 2026). Once anything is matched, they count.
+                if (
+                    active.every(
+                        (p) =>
+                            (dependencyValues.matchedResponses[p - 1] ?? [])
+                                .length === 0,
+                    )
+                ) {
+                    return { setValue: { creditAchievedIfSubmit: 0 } };
+                }
                 const creditAchievedIfSubmit = calculateMatchingCredit({
                     matched: active.map(
                         (p) => dependencyValues.matchedResponses[p - 1],
@@ -1040,7 +1283,9 @@ export default class Matching extends BlockScoredComponent {
                     componentIdx: this.componentIdx,
                     componentType: this.componentType,
                 },
-                result: { ...result, response: nextMatched },
+                // `response` (if any) is the response just matched or
+                // unmatched; `matches` is every premise's matches after it.
+                result: { ...result, matches: nextMatched },
             },
         });
 
@@ -1073,6 +1318,7 @@ export default class Matching extends BlockScoredComponent {
         skipRendererUpdate = false,
     }) {
         if (
+            typeof matched !== "boolean" ||
             (await this.stateValues.disabled) ||
             (await this.stateValues.fixed)
         ) {
@@ -1159,10 +1405,32 @@ export default class Matching extends BlockScoredComponent {
         // `<matching>` counts the submission against the section-wide attempts.
         usesContainerAttempt = false,
     }) {
+        // A fixed matching cannot change, and `creditAchieved` is not
+        // updated for it, so it records no submission either.
+        if (await this.stateValues.fixed) {
+            return;
+        }
+        // A grader reading the record sees each premise's responses as
+        // text; an item with no text is named by the letter it is shown
+        // with.
+        const responseTexts = await this.stateValues.responseTexts;
+        const activeResponseIndices =
+            await this.stateValues.activeResponseIndices;
+        // the responses shown, in display order, as the renderer letters them
+        const shownResponses = (await this.stateValues.responseOrder).filter(
+            (r) => activeResponseIndices.includes(r),
+        );
         return await submitScoredComponentResponses({
             component: this,
-            responseComponentType: "text",
-            describeResponse: (text) => text,
+            responseComponentType: "numberList",
+            describeResponse: (indices) =>
+                indices
+                    .map(
+                        (r) =>
+                            responseTexts[r - 1] ||
+                            letterFor(shownResponses.indexOf(r) + 1),
+                    )
+                    .join(", "),
             actionId,
             sourceInformation,
             skipRendererUpdate,

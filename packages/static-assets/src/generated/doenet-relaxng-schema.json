@@ -182709,14 +182709,14 @@
                 },
                 {
                     "name": "submittedResponses",
-                    "type": "text",
+                    "type": "numberList",
                     "isArray": true,
-                    "description": "For each premise, in the order written, the text of the responses it was matched to in the most recent submission.",
+                    "description": "For each premise, in the order written, the indices of the responses it was matched to in the most recent submission, counting from 1 in the order written.",
                     "numDimensions": 1,
                     "indexedArrayDescription": [
                         {
                             "isArray": true,
-                            "type": "text",
+                            "type": "numberList",
                             "numDimensions": 1
                         }
                     ]
@@ -182753,14 +182753,14 @@
                 },
                 {
                     "name": "currentResponses",
-                    "type": "text",
+                    "type": "numberList",
                     "isArray": true,
-                    "description": "For each premise, in the order written, the text of the responses it is currently matched to, separated by commas.",
+                    "description": "For each premise, in the order written, the indices of the responses it is currently matched to, counting from 1 in the order written.",
                     "numDimensions": 1,
                     "indexedArrayDescription": [
                         {
                             "isArray": true,
-                            "type": "text",
+                            "type": "numberList",
                             "numDimensions": 1
                         }
                     ]

@@ -104,8 +104,9 @@ describe("Matching tag tests @group1", async () => {
         expect(sv.responsesLabel).eq("Matches");
         expect(sv.matchPartial).eq(true);
         expect(sv.matchedResponses).eqls([[], [], []]);
-        // only the distractor premise is right while nothing is matched
-        expect(sv.creditAchievedIfSubmit).closeTo(1 / 3, 1e-12);
+        // nothing matched earns nothing, though the distractor premise is
+        // right while unmatched
+        expect(sv.creditAchievedIfSubmit).eq(0);
         expect(sv.premiseChildIndices.length).eq(3);
         expect(sv.responseChildIndices.length).eq(3);
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
@@ -123,14 +124,14 @@ describe("Matching tag tests @group1", async () => {
         await setMatch({ componentIdx: mIdx, premise: 2, response: 2, core });
         let sv = await stateValuesOf(core, mIdx);
         expect(sv.matchedResponses).eqls([[1], [2], []]);
-        expect(sv.currentResponses).eqls(["1803", "1863", ""]);
+        expect(sv.currentResponses).eqls([[1], [2], []]);
         expect(sv.creditAchievedIfSubmit).eq(1);
         expect(sv.creditAchieved).eq(0);
 
         await submitAnswer({ componentIdx: mIdx, core });
         sv = await stateValuesOf(core, mIdx);
         expect(sv.creditAchieved).eq(1);
-        expect(sv.submittedResponses).eqls(["1803", "1863", ""]);
+        expect(sv.submittedResponses).eqls([[1], [2], []]);
         expect(sv.numSubmissions).eq(1);
 
         // matching the distractor premise costs its share
@@ -152,6 +153,64 @@ describe("Matching tag tests @group1", async () => {
         await clearMatches({ componentIdx: mIdx, core });
         sv = await stateValuesOf(core, mIdx);
         expect(sv.matchedResponses).eqls([[], [], []]);
+    });
+
+    it("a blank submission earns 0; once anything is matched, distractors count", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: dates(),
+        });
+        let mIdx = await resolvePathToNodeIdx("m");
+        await submitAnswer({ componentIdx: mIdx, core });
+        let sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchieved).eq(0);
+
+        // one wrong match: only the untouched distractor premise's share
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 2, core });
+        await submitAnswer({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchieved).closeTo(1 / 3, 1e-12);
+
+        // one right match: its share and the distractor's
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 1, core });
+        await submitAnswer({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchieved).closeTo(2 / 3, 1e-12);
+
+        // unmatching everything again earns 0
+        await clearMatches({ componentIdx: mIdx, core });
+        await submitAnswer({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchieved).eq(0);
+
+        // every premise a distractor: blank is 0, a match loses its share
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" shuffleOrder="false">
+        <label>Match</label>
+        <premise>a</premise><premise>b</premise>
+        <response>1</response>
+    </matching>`,
+        }));
+        mIdx = await resolvePathToNodeIdx("m");
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchievedIfSubmit).eq(0);
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 1, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchievedIfSubmit).closeTo(1 / 2, 1e-12);
+
+        // every real premise right, the distractor untouched: full credit
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" shuffleOrder="false">
+        <label>Match</label>
+        <match><premise>a</premise><response>1</response></match>
+        <premise>distractor</premise>
+    </matching>`,
+        }));
+        mIdx = await resolvePathToNodeIdx("m");
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 1, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.creditAchievedIfSubmit).eq(1);
     });
 
     it("matchPartial false is all-or-nothing", async () => {
@@ -258,6 +317,396 @@ describe("Matching tag tests @group1", async () => {
             "doenet-w0231",
         );
         expect(diagnostics.accessibility.length).eq(1);
+    });
+
+    it("items a composite makes inside a <match> belong to that match", async () => {
+        for (const [label, firstMatch] of [
+            [
+                "repeat",
+                `<match><repeat for="1 2" valueName="v"><premise>p$v</premise></repeat><response>r1</response></match>`,
+            ],
+            [
+                "group",
+                `<match><group><premise>p1</premise><premise>p2</premise></group><response>r1</response></match>`,
+            ],
+            [
+                "conditionalContent",
+                `<match><premise>p1</premise><conditionalContent condition="true"><premise>p2</premise><response>r1</response></conditionalContent></match>`,
+            ],
+            ["reference", `<match>$q0<premise>p2</premise>$s0</match>`],
+            [
+                "extended premise",
+                `<match><premise extend="$q0" /><premise>p2</premise><response>r1</response></match>`,
+            ],
+            [
+                "response in a group",
+                `<match><premise>p1</premise><premise>p2</premise><group><response>r1</response></group></match>`,
+            ],
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <setup><premise name="q0">p1</premise><response name="s0">r1</response></setup>
+    <matching name="m" shuffleOrder="false">
+        <label>Match</label>
+        ${firstMatch}
+        <match><premise>p3</premise><response>r2</response></match>
+    </matching>`,
+            });
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx("m"),
+            );
+            expect(sv.premiseTexts, label).eqls(["p1", "p2", "p3"]);
+            expect(sv.responseTexts, label).eqls(["r1", "r2"]);
+            expect(sv.correctMatches, label).eqls([[1], [1], [2]]);
+            expect(
+                getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+                label,
+            ).eqls([]);
+        }
+
+        // two responses made in one match: the first is the match
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" shuffleOrder="false">
+        <label>Match</label>
+        <match><premise>p1</premise><repeat for="1 2" valueName="v"><response>r$v</response></repeat></match>
+    </matching>`,
+        });
+        let sv = await stateValuesOf(core, await resolvePathToNodeIdx("m"));
+        expect(sv.correctMatches).eqls([[1]]);
+
+        // a repeat of whole matches
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" shuffleOrder="false">
+        <label>Match</label>
+        <repeat for="1 2 3" valueName="v"><match><premise>p$v</premise><response>r$v</response></match></repeat>
+    </matching>`,
+        }));
+        sv = await stateValuesOf(core, await resolvePathToNodeIdx("m"));
+        expect(sv.correctMatches).eqls([[1], [2], [3]]);
+
+        // a match inside a match: its items go together, with a warning
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" shuffleOrder="false">
+        <label>Match</label>
+        <match><premise>p1</premise><response>r1</response>
+            <match><premise>p2</premise><response>r2</response></match>
+        </match>
+    </matching>`,
+        }));
+        sv = await stateValuesOf(core, await resolvePathToNodeIdx("m"));
+        expect(sv.correctMatches).eqls([[1], [2]]);
+        const nested = getDiagnosticsByType(core).warnings.filter(
+            (w: any) => w.code === "doenet-w0240",
+        );
+        expect(nested.length).eq(1);
+        expect(nested[0].position?.start?.line).eq(5);
+
+        // a match holding only a match
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" shuffleOrder="false">
+        <label>Match</label>
+        <match><match><premise>p1</premise><response>r1</response></match></match>
+    </matching>`,
+        }));
+        sv = await stateValuesOf(core, await resolvePathToNodeIdx("m"));
+        expect(sv.correctMatches).eqls([[1]]);
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).eqls(["doenet-w0240"]);
+    });
+
+    it("a stray list child does not move the items out of their slots", async () => {
+        for (const stray of [
+            `<numberList>1 2</numberList>`,
+            `$nl`,
+            `<match><premise>a</premise><response>A</response></match><mathList>x y</mathList>`,
+        ]) {
+            for (const requestedVariantIndex of [1, 2]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+    <numberList name="nl">7 8 9</numberList>
+    <matching name="m">
+        <label>Match</label>
+        ${stray}
+        <match><premise>b</premise><response>B</response></match>
+        <match><premise>c</premise><response>C</response></match>
+        <description><p>About</p></description>
+    </matching>`,
+                    requestedVariantIndex,
+                });
+                const mIdx = await resolvePathToNodeIdx("m");
+                const rendererState = (core as any).core
+                    .rendererInstructionBuilder.rendererState;
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const { stateValues, childrenInstructions } =
+                    rendererState[mIdx];
+                for (const [kind, childIndices, texts] of [
+                    [
+                        "premise",
+                        stateValues.premiseSlotChildIndices,
+                        stateValues.premiseSlotTexts,
+                    ],
+                    [
+                        "response",
+                        stateValues.responseSlotChildIndices,
+                        stateValues.responseSlotTexts,
+                    ],
+                ]) {
+                    (texts as string[]).forEach((text, ind) => {
+                        const child = childrenInstructions[childIndices[ind]];
+                        expect(child?.componentType, `${stray} ${kind}`).eq(
+                            kind,
+                        );
+                        expect(
+                            stateVariables[child.componentIdx].stateValues.text,
+                        ).eq(text);
+                    });
+                }
+                expect(
+                    childrenInstructions[stateValues.descriptionChildInd]
+                        ?.componentType,
+                ).eq("description");
+
+                // a move by slot moves the items shown in those slots
+                await core.requestAction({
+                    componentIdx: mIdx,
+                    actionName: "setMatch",
+                    args: { premiseSlot: 1, responseSlot: 1, matched: true },
+                });
+                const sv = await stateValuesOf(core, mIdx);
+                expect(sv.matchedResponses[sv.premiseOrder[0] - 1], stray).eqls(
+                    [sv.responseOrder[0]],
+                );
+            }
+        }
+    });
+
+    it("the record holds response indices; the text is only in responseText", async () => {
+        const events: any[] = [];
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" shuffleOrder="false" allowMultipleMatches>
+        <label>Match</label>
+        <premise matches="$five">two plus three</premise>
+        <premise matches="$mfive">four plus one</premise>
+        <premise matches="$ab $pic">letters</premise>
+        <premise>
+            written
+            across lines
+        </premise>
+        <response name="five">5</response>
+        <response name="mfive"><m>5</m></response>
+        <response name="ab">a,   b</response>
+        <response name="pic"><image source="x.png" description="a cat" /></response>
+    </matching>
+    <p name="p1">$m.submittedResponse3</p>`,
+            sendEvent: (payload: any) => events.push(payload),
+        });
+        const mIdx = await resolvePathToNodeIdx("m");
+        let sv = await stateValuesOf(core, mIdx);
+        expect(sv.premiseTexts[3]).eq("written across lines");
+        expect(sv.responseTexts).eqls(["5", "5", "a, b", ""]);
+
+        // the two "5"s swapped, and "letters" to "a, b" and the picture
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 2, core });
+        await setMatch({ componentIdx: mIdx, premise: 2, response: 1, core });
+        await setMatch({ componentIdx: mIdx, premise: 3, response: 3, core });
+        await setMatch({ componentIdx: mIdx, premise: 3, response: 4, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.currentResponses).eqls([[2], [1], [3, 4], []]);
+
+        await submitAnswer({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.submittedResponses).eqls([[2], [1], [3, 4], []]);
+        expect(sv.creditAchieved).closeTo(2 / 4, 1e-12);
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
+        ).eq("3, 4");
+
+        await core.core!.processQueue.runExclusive(async () => {});
+        const submitted = events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => JSON.parse(e.result));
+        expect(submitted.length).eq(1);
+        expect(submitted[0].response).eqls([[2], [1], [3, 4], []]);
+        // the picture has no text: named by the letter it is shown with
+        expect(submitted[0].responseText).eqls(["5", "5", "a, b, D", ""]);
+        expect(submitted[0].componentTypes).eqls(Array(4).fill("numberList"));
+
+        // the submitted record stays while the matches change
+        await clearMatches({ componentIdx: mIdx, core });
+        sv = await stateValuesOf(core, mIdx);
+        expect(sv.currentResponses).eqls([[], [], [], []]);
+        expect(sv.submittedResponses).eqls([[2], [1], [3, 4], []]);
+
+        // the interacted event says which response changed, and the matches
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 1, core });
+        await core.core!.processQueue.runExclusive(async () => {});
+        const interacted = events
+            .filter((e) => e.verb === "interacted")
+            .map((e) => JSON.parse(e.result));
+        expect(interacted[interacted.length - 1]).eqls({
+            premise: 1,
+            response: 1,
+            matched: true,
+            matches: [[1], [], [], []],
+        });
+        expect(interacted[interacted.length - 2]).eqls({
+            cleared: true,
+            matches: [[], [], [], []],
+        });
+    });
+
+    it("a saved state restores in any variant, and a tampered one is normalized", async () => {
+        const first = await createTestCore({
+            doenetML: dates(),
+            requestedVariantIndex: 1,
+        });
+        let mIdx = await first.resolvePathToNodeIdx("m");
+        await setMatch({
+            componentIdx: mIdx,
+            premise: 1,
+            response: 1,
+            core: first.core,
+        });
+        await setMatch({
+            componentIdx: mIdx,
+            premise: 3,
+            response: 2,
+            core: first.core,
+        });
+        await submitAnswer({ componentIdx: mIdx, core: first.core });
+        await first.core.saveImmediately();
+        const saved = first.scoreState.state as string;
+
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            const again = await createTestCore({
+                doenetML: dates(),
+                requestedVariantIndex,
+                initialState: saved,
+            });
+            mIdx = await again.resolvePathToNodeIdx("m");
+            const sv = await stateValuesOf(again.core, mIdx);
+            expect(sv.matchedResponses).eqls([[1], [], [2]]);
+            expect(sv.submittedResponses).eqls([[1], [], [2]]);
+            expect(sv.creditAchieved).closeTo(1 / 3, 1e-12);
+        }
+
+        // duplicates, junk, and two matches in single mode
+        const tampered = saved.replace(
+            /"matchState":\[[^\]]*\](,\[[^\]]*\])*\]/,
+            `"matchState":[[1,2,2,"x",null,99,-1,1.5],[3,3],null]`,
+        );
+        expect(tampered).not.eq(saved);
+        let again = await createTestCore({
+            doenetML: dates(),
+            initialState: tampered,
+        });
+        mIdx = await again.resolvePathToNodeIdx("m");
+        expect((await stateValuesOf(again.core, mIdx)).matchedResponses).eqls([
+            [1],
+            [3],
+            [],
+        ]);
+        again = await createTestCore({
+            doenetML: dates("allowMultipleMatches"),
+            initialState: tampered,
+        });
+        mIdx = await again.resolvePathToNodeIdx("m");
+        expect((await stateValuesOf(again.core, mIdx)).matchedResponses).eqls([
+            [1, 2],
+            [3],
+            [],
+        ]);
+    });
+
+    it("an extended <matching> keeps its matches keys", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <matching name="m" allowMultipleMatches shuffleOrder="false">
+        <label>Cards</label>
+        <premise matches="$r1 $r2">a</premise>
+        <premise matches="$r3">b</premise>
+        <match><premise>c</premise><response>4</response></match>
+        <response name="r1">1</response>
+        <response name="r2">2</response>
+        <response name="r3">3</response>
+    </matching>
+    <matching name="m2" extend="$m" />`,
+        });
+        for (const name of ["m", "m2"]) {
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx(name),
+            );
+            expect(sv.correctMatches, name).eqls([[2, 3], [4], [1]]);
+        }
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).not.toContain("doenet-w0229");
+    });
+
+    it("a fixed matching records no submission; matched must be a boolean", async () => {
+        const events: any[] = [];
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: dates(`fixed`) + dates().replace(`name="m"`, `name="m3"`),
+            sendEvent: (payload: any) => events.push(payload),
+        });
+        const mIdx = await resolvePathToNodeIdx("m");
+        await submitAnswer({ componentIdx: mIdx, core });
+        await core.core!.processQueue.runExclusive(async () => {});
+        expect(events.filter((e) => e.verb === "submitted").length).eq(0);
+        expect((await stateValuesOf(core, mIdx)).numSubmissions).eq(0);
+
+        const m3 = await resolvePathToNodeIdx("m3");
+        await core.requestAction({
+            componentIdx: m3,
+            actionName: "setMatch",
+            args: { premiseSlot: 1, responseSlot: 1, matched: "false" },
+        });
+        expect((await stateValuesOf(core, m3)).matchedResponses).eqls([
+            [],
+            [],
+            [],
+        ]);
+    });
+
+    it("warnings say where: a bad reference, too many matches, every premise hidden", async () => {
+        let { core } = await createTestCore({
+            doenetML: `<matching><label>x</label>
+<premise>z</premise>
+<premise matches="$p2">a</premise><premise name="p2">b</premise><response>c</response></matching>`,
+        });
+        let warning = getDiagnosticsByType(core).warnings.find(
+            (w: any) => w.code === "doenet-w0229",
+        );
+        expect(warning?.position?.start?.line).eq(3);
+
+        ({ core } = await createTestCore({
+            doenetML: `<matching><label>x</label>
+
+<premise matches="$r1 $r2">a</premise><response name="r1">1</response><response name="r2">2</response></matching>`,
+        }));
+        warning = getDiagnosticsByType(core).warnings.find(
+            (w: any) => w.code === "doenet-w0230",
+        );
+        expect(warning?.position?.start?.line).eq(3);
+
+        ({ core } = await createTestCore({
+            doenetML: `<matching><label>x</label><premise hide>a</premise><response>1</response></matching>`,
+        }));
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).toContain("doenet-w0241");
     });
 
     it("orders are variant-seeded permutations, stable per variant", async () => {
