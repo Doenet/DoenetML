@@ -16,7 +16,7 @@
  */
 import me from "math-expressions";
 import { codedDiagnostic } from "./diagnostics";
-import { numCoordinatesOf, withAngleBracketsWritten } from "./math";
+import { numCoordinatesOf } from "./math";
 import { suggestionArgs } from "./dast/nameCase";
 import { breakEmbeddedStringByCommas } from "../components/commonsugar/breakstrings";
 
@@ -88,8 +88,7 @@ export function contentGivesACoordinate(
  * that isn't one tuple, give, where the DoenetML decides it: one, for
  * content that is only text that can't be a tuple or a vector (`5`, `2x`);
  * as many as it has, for text that is one vector in angle brackets
- * (`⟨5,6⟩` or `\langle 5,6\rangle`, which math-expressions reads as a
- * vector, #2737, #2778); otherwise
+ * (`⟨5,6⟩`, which math-expressions reads as a vector, #2737); otherwise
  * `undefined`. A reference or a tag (`$Q`, `<math>…</math>`) can hold a
  * tuple, and other text with brackets or commas (`(1,2)+(3,4)`) can be one
  * once it is simplified, so their number isn't known at load: it is decided
@@ -99,7 +98,7 @@ export function nonTupleContentDimensions(children: any[]): number | undefined {
     if (!children.every((child) => typeof child === "string")) {
         return undefined;
     }
-    const text = withAngleBracketsWritten(children.join("")).trim();
+    const text = children.join("").trim();
     if (text === "") {
         return undefined;
     }

@@ -12,9 +12,8 @@ vi.mock("hyperformula");
  * array, a set, an interval) is blank wherever it is given, with one
  * `doenet-i0053` at what the author wrote, a warning when written and an
  * info when a value that can change gives it (DIAG-2, DIAG-4, D82); a blank
- * coordinate takes no write (INT-1); `\langle \rangle` are angle brackets
- * (D82); and `w0006`, `w0008` and `w0202` say what the author wrote
- * (DIAG-3).
+ * coordinate takes no write (INT-1); and `w0006`, `w0008` and `w0202` say
+ * what the author wrote (DIAG-3).
  */
 describe("Vectors, and what isn't coordinates @group4", async () => {
     async function load(doenetML: string) {
@@ -126,30 +125,17 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
         expect(diagnostics("doenet-i0053")).toHaveLength(3);
     });
 
-    it("angle brackets written in LaTeX are a vector, as ⟨ ⟩ are", async () => {
-        const { text, diagnostics } = await load(`
+    it("angle brackets are a vector: ⟨ ⟩ in text, \\langle \\rangle in LaTeX", async () => {
+        const { text } = await load(`
     <graph decorative>
-      <point name="P1">\\langle 5,6\\rangle</point>
-      <point name="P2">\\left\\langle 5,6\\right\\rangle</point>
-      <point name="P3" coords="\\langle 5,6\\rangle"/>
-      <vector name="v1">\\langle 5,6\\rangle</vector>
-      <vector name="v2" displacement="\\langle 5,6\\rangle"/>
-      <point name="P4" x="1" y="2">\\langle 5,6\\rangle</point>
+      <point name="P">⟨5,6⟩</point>
+      <vector name="v">⟨5,6⟩</vector>
     </graph>
-    <p name="p">$P1 $P2 $P3 $v1 $v2 $P4</p>
-    <p name="m"><math>\\langle 5,6\\rangle</math></p>
-    <p name="o"><boolean>\\langle 1,2\\rangle = ⟨1,2⟩</boolean> <function>\\langle x,2\\rangle</function></p>
-    <mathInput name="mi" prefill="\\langle 1,2\\rangle"><shortDescription>m</shortDescription></mathInput>
+    <p name="p">$P $v</p>
+    <p name="m"><math format="latex">\\langle 5,6\\rangle</math></p>
     `);
-        expect(await text("p")).eq("(5, 6) (5, 6) (5, 6) (5, 6) (5, 6) (1, 2)");
+        expect(await text("p")).eq("(5, 6) (5, 6)");
         expect(await text("m")).eq("⟨5, 6⟩");
-        // wherever math is written as text: a boolean, a function, a prefill
-        expect(await text("o")).eq("true ⟨x, 2⟩");
-        expect(await text("mi")).eq("⟨1, 2⟩");
-        // its size is known at load, as `⟨5,6⟩`'s is
-        expect(diagnostics("doenet-w0202")).eqls([
-            "warning: Every coordinate the content of this `<point>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
-        ]);
     });
 
     it("a set or an interval given as coordinates is blank, as an array is", async () => {
