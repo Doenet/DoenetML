@@ -1107,15 +1107,8 @@ composite-circular-dependency =
 # case-sensitive (D51), so `$P.X` names nothing and suggests `$P.x`. An array
 # entry is suggested by index (NAME-2): `$P.X1` suggests `$P.xs[1]`, and
 # `$poly.Vertex2` suggests `$poly.vertices[2]`.
-# $reason is `contentReplaced` when $name is written among the entries of the
-# list a `copy` copies, which the entries written in the copy replace (D78
-# decision 2): `$L2.h` of `<mathList copy="$L" name="L2"><math>3</math>
-# </mathList>`, where `L` holds `<math name="h">`.
 reference-no-referent = No referent found for reference: `{ $reference }`{ $hasSuggestion ->
         [true] . Did you mean `{ $suggestion }`?
-       *[other] {""}
-    }{ $reason ->
-        [contentReplaced] : `{ $name }` is among the entries of what the list copies, which the entries written in the copy replace.
        *[other] {""}
     }
 

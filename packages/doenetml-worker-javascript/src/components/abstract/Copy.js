@@ -2578,16 +2578,6 @@ export default class Copy extends CompositeComponent {
             for (const replacement of results.serializedReplacements ?? []) {
                 if (typeof replacement === "object") {
                     delete replacement.attributes?.name;
-                    // A `copy` of a list given entries of its own
-                    // (`contentReplaced`, `convertToCopy.ts`): its entries
-                    // replace the source's (D78 decision 2).
-                    if (args.component.doenetAttributes.contentReplaced) {
-                        replaceContentOfCopy(
-                            replacement,
-                            args.componentInfoObjects,
-                            args.components,
-                        );
-                    }
                 }
             }
         }
@@ -8135,9 +8125,7 @@ async function wrapperOfSeveralDiagnostics({
         component.doenetAttributes?.typeChangeAtLoad?.code?.startsWith(
             "doenet-e",
         ) ||
-        ["doenet-w0200", "doenet-w0104"].includes(
-            component.doenetAttributes?.typeChangeAtLoad?.code,
-        )
+        component.doenetAttributes?.typeChangeAtLoad?.code === "doenet-w0200"
     ) {
         return [];
     }
@@ -11494,9 +11482,10 @@ export function addChildrenFromComposite({
  * of like things it holds (`static holdsItems = true`: `<answer>`,
  * `<choiceInput>`, `<triggerSet>`, `<considerAsResponses>`,
  * `<constraintUnion>`, `<annotations>`, `<styleDefinitions>`,
- * `<feedbackDefinitions>`), which are many things, as a container's
- * children are. The flag doesn't change the tag's kind (D46), and what an
- * `extend` of one takes stays as D71 says.
+ * `<feedbackDefinitions>`, and the lists, `<list>` and every typed list,
+ * D71 item 8), which are many things, as a container's children are. The
+ * flag doesn't change the tag's kind (D46), and what an `extend` of one
+ * takes stays as D71 says.
  */
 export function copyChildrenReplaceContent(
     componentType,

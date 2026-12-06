@@ -11,8 +11,9 @@ vi.mock("hyperformula");
 
 /**
  * The leftovers of #2705 (#2707, PR 80 of #2509): the tags whose copies add
- * children (`holdsItems`, D78 decision 2), a child a copy doesn't take
- * (DIAG-1), a name among the entries a copy's own replace (D75), an entry of
+ * children (`holdsItems`, D78 decision 2, the lists too, D71 item 8), a
+ * child a copy doesn't take (DIAG-1), a name among the entries a list copy
+ * has from its source, an entry of
  * a list copy reading an earlier one (D79), a composite written in a value
  * tag (D69), a `NaN` written back to a text (INT-1), and an angle made from
  * a text holding LaTeX (D78 decision 3, VAL-5).
@@ -93,12 +94,26 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
         expect(holders).eqls([
             "annotations",
             "answer",
+            "booleanList",
             "choiceInput",
             "considerAsResponses",
             "constraintUnion",
+            // a `<bezierControls>`'s, a `<vectorList>`
+            "controlVectors",
             "feedbackDefinitions",
+            "intervalList",
+            "list",
+            "mathList",
+            // a `<matrix>`'s `<column>` and `<row>`, each a `<mathList>`
+            "matrixColumn",
+            "matrixRow",
+            "numberList",
+            "pointList",
             "styleDefinitions",
+            "textList",
             "triggerSet",
+            "tupleList",
+            "vectorList",
         ]);
         for (const componentType of holders) {
             expect(
@@ -140,6 +155,35 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
         expect(await d.childTypes("an2")).eqls(["annotation", "annotation"]);
     });
 
+    it("a list copy given entries adds them after its source's, unlinked (D71 item 8)", async () => {
+        const d = await load(`
+<mathList name="ml"><math name="h">1</math> 2</mathList>
+<mathList name="c" copy="$ml">3 4</mathList>
+<list name="l">1 2</list>
+<list name="c2" copy="$l">3 4</list>
+<textList name="tl">a b</textList>
+<textList name="c3" copy="$tl"><text>c</text></textList>
+<mathInput name="mi">$h</mathInput>
+<math name="ch">$c.h</math>
+`);
+        expect(d.diagnostics()).eqls([]);
+        const maths = async (name: string) =>
+            (await d.stateValue(name, "maths")).map((m: any) => m.tree);
+        expect(await maths("c")).eqls([1, 2, 3, 4]);
+        expect(await d.stateValue("c", "numItems")).eq(4);
+        expect(await maths("c2")).eqls([1, 2, 3, 4]);
+        expect(await d.stateValue("c3", "texts")).eqls(["a", "b", "c"]);
+        // the source's entries are copied as they were, not linked
+        await d.setMath("mi", "7");
+        expect(await maths("ml")).eqls([7, 2]);
+        expect(await maths("c")).eqls([1, 2, 3, 4]);
+        // and `$c.h` names the copy's `h`
+        expect((await d.stateValue("ch", "value")).tree).eq(1);
+        await d.reload();
+        expect(await maths("ml")).eqls([7, 2]);
+        expect(await maths("c")).eqls([1, 2, 3, 4]);
+    });
+
     it("a <choiceInput> copy given choices adds them, as before", async () => {
         const d = await load(`
 <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
@@ -150,7 +194,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
     });
 });
 
-describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, #2707 item 2) @group4", () => {
+describe("A child a copy doesn't take is left out (D78 decision 2, DIAG-1, #2707 item 2) @group4", () => {
     it("a <point> or a <circle> on a copy of a <number>", async () => {
         const d = await load(`
 <number name="n">2</number>
@@ -188,21 +232,19 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
 <label name="lab">L</label>
 <mathList name="ml">1 2</mathList>
 <mathList name="c" copy="$ml">$lab</mathList>
-<mathList name="c2" copy="$ml"><circle/></mathList>
-<numberList name="nl">1 2</numberList>
-<numberList name="c3" copy="$nl"><point/></numberList>
+<mathList name="c2" copy="$ml"><circle/> 3</mathList>
 `);
+        // left out, as in the list written alone; the source's entries stay
         expect(d.diagnostics()).eqls([
             "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
             "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<circle>`",
-            "doenet-w0107: Invalid children for `<numberList>`: Found invalid children: `<point>`",
         ]);
-        for (const name of ["c", "c2"]) {
-            expect(
-                (await d.stateValue(name, "maths")).map((m: any) => m.tree),
-            ).eqls([1, 2]);
-        }
-        expect(await d.stateValue("c3", "numbers")).eqls([1, 2]);
+        expect((await d.stateValue("c", "maths")).map((m: any) => m.tree)).eqls(
+            [1, 2],
+        );
+        expect(
+            (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
+        ).eqls([1, 2, 3]);
     });
 
     it("a <point> on a copy of a <vectorList>, which takes no point, though a vector can be made from one", async () => {
@@ -230,7 +272,10 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
             (await d.stateValue("c2", "points")).map((v: any) =>
                 v.map((x: any) => x.tree),
             ),
-        ).eqls([[3, 4]]);
+        ).eqls([
+            [1, 2],
+            [3, 4],
+        ]);
     });
 
     it("a child that makes the value still replaces it, also one read as what it stands in as", async () => {
@@ -247,7 +292,7 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         ]);
     });
 
-    it("an input, or a value that is a blank in the list, on a copy of a list replaces its entries, as in the list written alone", async () => {
+    it("an input, or a value that is a blank in the list, on a copy of a list is an entry after its source's, as in the list written alone", async () => {
         const d = await load(`
 <numberList name="nl">1 2</numberList>
 <textList name="tl">a b</textList>
@@ -258,15 +303,18 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
 <textList name="c2" copy="$tl">$mi</textList>
 <numberList name="c3" copy="$nl">$b</numberList>
 `);
-        expect(await d.stateValue("c", "numbers")).eqls([5]);
-        expect(await d.stateValue("c2", "texts")).eqls(["7"]);
+        expect(await d.stateValue("c", "numbers")).eqls([1, 2, 5]);
+        expect(await d.stateValue("c2", "texts")).eqls(["a", "b", "7"]);
+        const c3 = await d.stateValue("c3", "numbers");
+        expect(c3.slice(0, 2)).eqls([1, 2]);
+        expect(c3[2]).toBeNaN();
         // as `<numberList>$b</numberList>` is: a blank, with its warning
         expect(d.diagnostics()).eqls([
             "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
         ]);
     });
 
-    it("a list on a copy of a list gives its entries, as in the list written alone", async () => {
+    it("a list on a copy of a list gives its entries after its source's, as in the list written alone", async () => {
         const d = await load(`
 <numberList name="nl">1 2</numberList>
 <mathList name="ml">1 2</mathList>
@@ -277,14 +325,14 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
 <pointList name="pl">(1,2)</pointList>
 <pointList name="c4" copy="$pl"><sequence from="3" length="1"/></pointList>
 `);
-        expect(await d.stateValue("c", "numbers")).eqls([3, 4, 7]);
+        expect(await d.stateValue("c", "numbers")).eqls([1, 2, 3, 4, 7]);
         expect(
             (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
-        ).eqls([3]);
+        ).eqls([1, 2, 3]);
         expect(
             (await d.stateValue("c3", "maths")).map((m: any) => m.tree),
-        ).eqls([8, 9]);
-        // a `<pointList>` takes no number, so it keeps its source's entries
+        ).eqls([1, 2, 8, 9]);
+        // a `<pointList>` takes no number: it is left out
         expect(
             (await d.stateValue("c4", "points")).map((v: any) =>
                 v.map((x: any) => x.tree),
@@ -295,7 +343,7 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         ]);
     });
 
-    it("a boolean on a copy of a <pointList> is a blank entry, and a <label> on a copy of a <textList> its text, as in the list written alone; a <p> is no entry", async () => {
+    it("a boolean on a copy of a <pointList> is a blank entry, and a <label> on a copy of a <textList> its text, after the source's, as in the list written alone; a <p> is no entry", async () => {
         const d = await load(`
 <pointList name="pl">(1,2)</pointList>
 <boolean name="b">true</boolean>
@@ -308,27 +356,28 @@ describe("A child a copy doesn't take replaces nothing (D78 decision 2, DIAG-1, 
         // as `<pointList>$b</pointList>` is: a blank, with its warning
         expect(
             (await d.stateValue("c", "pointCoords")).map((v: any) => v.tree),
-        ).eqls(["＿"]);
+        ).eqls([["vector", 1, 2], "＿"]);
         expect(
             (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
         ).eqls([1, 2]);
         // as `<textList><label>L</label></textList>` is: its text
-        expect(await d.stateValue("c3", "texts")).eqls(["L"]);
+        expect(await d.stateValue("c3", "texts")).eqls(["a", "b", "L"]);
         expect(d.diagnostics()).eqls([
-            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<p>`",
             "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
+            "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<p>`",
         ]);
     });
 });
 
 /**
- * A copy of a list given only one child, against the list written alone
- * with that child: where the list alone has an entry (a value, or a blank),
- * the copy has the same entries; where it has none, the copy keeps its
- * source's (D78 decision 2). Each child is written in the list and named
- * by a reference (`$r_point`).
+ * A copy of a list given only one child, against a list holding a
+ * reference to the source and that child (`<mathList>$src child</mathList>`):
+ * the copy has the same entries, its source's and then what the list takes
+ * of the child (an entry, a blank, or none), as lists are `holdsItems` (D71
+ * item 8, D78 decision 2). Each child is written in the list and named by a
+ * reference (`$r_point`).
  */
-describe("A copy of a list takes as entries what the list written alone takes (D78 decision 2, #2707 item 2) @group4", () => {
+describe("A copy of a list adds what the list written alone takes (D71 item 8, D78 decision 2, #2707 item 2) @group4", () => {
     const sources: Record<string, string> = {
         mathList: "1 2",
         numberList: "1 2",
@@ -372,16 +421,6 @@ describe("A copy of a list takes as entries what the list written alone takes (D
         "booleanInput",
         "choiceInput",
     ]);
-    // The list written alone reads a point or a vector in a list of numbers
-    // as a blank with no message, though no number is made from one (as a
-    // `<number>` holding a `<point>` is); the copy leaves it out, as on a
-    // copy of a `<number>`. What a composite holds is not read when the
-    // copy is decided: it is taken.
-    const exceptions: Record<string, string> = {
-        "numberList point": "source",
-        "numberList vector": "source",
-        "intervalList group": "taken",
-    };
     const entriesOf = (value: any): any =>
         Array.isArray(value) ? value.map(entriesOf) : (value?.tree ?? value);
 
@@ -397,6 +436,7 @@ describe("A copy of a list takes as entries what the list written alone takes (D
                     }
                     const child = how === "inline" ? written : `$r_${kind}`;
                     const name = `${kind}_${how}`;
+                    doenetML += `<${listType} name="with_${name}">$src ${child}</${listType}>`;
                     doenetML += `<${listType} name="alone_${name}">${child}</${listType}>`;
                     doenetML += `<${listType} name="copy_${name}" copy="$src">${child}</${listType}>\n`;
                     cases.push(name);
@@ -420,17 +460,19 @@ describe("A copy of a list takes as entries what the list written alone takes (D
                 entriesOf(await d.stateValue(name, variable));
             const sourceEntries = await entries("src");
             for (const name of cases) {
-                const alone = await entries(`alone_${name}`);
                 const copy = await entries(`copy_${name}`);
-                const exception =
-                    exceptions[`${listType} ${name.replace(/_.*/, "")}`];
+                // A `<tupleList>` reads `$src $r` as one product ("Found,
+                // not fixed" in #2783), so there the copy is checked against
+                // the source's entries and the list written alone.
                 const expected =
-                    exception === "source"
-                        ? sourceEntries
-                        : exception === "taken" || alone.length > 0
-                          ? alone
-                          : sourceEntries;
+                    listType === "tupleList" && name.endsWith("_ref")
+                        ? [
+                              ...sourceEntries,
+                              ...(await entries(`alone_${name}`)),
+                          ]
+                        : await entries(`with_${name}`);
                 expect(copy, `${listType}: ${name}`).eqls(expected);
+                expect(copy.slice(0, sourceEntries.length)).eqls(sourceEntries);
             }
         });
     }
@@ -447,33 +489,26 @@ describe("A copy of a list takes as entries what the list written alone takes (D
     });
 });
 
-describe("A name among the entries a copy's own replace is an error at load (D75, #2707 item 3) @group4", () => {
-    it("bare and as a tag", async () => {
-        const d = await load(`
-<mathList name="L"><math name="h">1</math> 2</mathList>
-<mathList copy="$L" name="L2"><math>3</math></mathList>
-<p name="p">$L2.h</p>
-<math name="m" extend="$L2.h"/>
-`);
-        const message =
-            "doenet-w0104: No referent found for reference: `$L2.h`: `h` is among the entries of what the list copies, which the entries written in the copy replace.";
-        expect(d.errors()).eqls([message, message]);
-        expect(await d.stateValue("p", "text")).eq("＿");
-        await d.reload();
-        expect(d.errors()).eqls([message, message]);
-    });
-
-    it("through a copy of such a copy", async () => {
+describe("A name among the entries a list copy has from its source names them (D71 item 8, #2707 item 3) @group4", () => {
+    it("on a copy given entries, bare and as a tag, and through a copy of one", async () => {
         const d = await load(`
 <mathList name="L"><math name="h">1</math> 2</mathList>
 <mathList copy="$L" name="L2"><math>3</math></mathList>
 <mathList copy="$L2" name="L3"/>
-<p name="p">$L3.h</p>
+<p name="p">$L2.h</p>
+<math name="m" extend="$L2.h"/>
+<math name="m3">$L3.h</math>
 `);
-        expect(d.errors()).eqls([
-            "doenet-w0104: No referent found for reference: `$L3.h`: `h` is among the entries of what the list copies, which the entries written in the copy replace.",
-        ]);
-        expect(await d.stateValue("p", "text")).eq("＿");
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("p", "text")).eq("1");
+        expect((await d.stateValue("m", "value")).tree).eq(1);
+        expect((await d.stateValue("m3", "value")).tree).eq(1);
+        expect(
+            (await d.stateValue("L3", "maths")).map((m: any) => m.tree),
+        ).eqls([1, 2, 3]);
+        await d.reload();
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("p", "text")).eq("1");
     });
 
     it("a copy given no entries has its source's, which the name names", async () => {
@@ -491,26 +526,29 @@ describe("An entry of a list copy given entries reads an earlier one (D79, #2707
     it("of a <numberList>, a <mathList> and a <textList>", async () => {
         const d = await load(`
 <numberList name="L">1 2</numberList>
-<numberList name="L2" copy="$L">5 <number>$L2[1]+1</number></numberList>
-<numberList name="L3" copy="$L"><number>$L3[2]+1</number> 5</numberList>
+<numberList name="L2" copy="$L">5 <number>$L2[3]+1</number></numberList>
+<numberList name="L3" copy="$L"><number>$L3[4]+1</number> 5</numberList>
+<numberList name="L4" copy="$L"><number>$L4[2]+1</number></numberList>
 <mathList name="M">1 2</mathList>
-<mathList name="M2" copy="$M">5 <math>$M2[1]+1</math></mathList>
+<mathList name="M2" copy="$M">5 <math>$M2[3]+1</math></mathList>
 <textList name="T">a b</textList>
-<textList name="T2" copy="$T">c <text>$T2[1]d</text></textList>
+<textList name="T2" copy="$T">c <text>$T2[3]d</text></textList>
 `);
+        // after the source's entries, which come first
         expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("L2", "numbers")).eqls([5, 6]);
-        expect(await d.stateValue("L3", "numbers")).eqls([6, 5]);
+        expect(await d.stateValue("L2", "numbers")).eqls([1, 2, 5, 6]);
+        expect(await d.stateValue("L3", "numbers")).eqls([1, 2, 6, 5]);
+        expect(await d.stateValue("L4", "numbers")).eqls([1, 2, 3]);
         expect(
             (await d.stateValue("M2", "maths")).map((m: any) => m.tree),
-        ).eqls([5, ["+", 5, 1]]);
-        expect(await d.stateValue("T2", "texts")).eqls(["c", "cd"]);
+        ).eqls([1, 2, 5, ["+", 5, 1]]);
+        expect(await d.stateValue("T2", "texts")).eqls(["a", "b", "c", "cd"]);
     });
 
     it("a real cycle is still one", async () => {
         const d = await load(`
 <numberList name="L">1 2</numberList>
-<numberList name="L2" copy="$L"><number>$L2[1]+1</number></numberList>
+<numberList name="L2" copy="$L"><number>$L2[3]+1</number></numberList>
 `);
         expect(d.errors()).eqls([
             "doenet-e0005: Circular dependency detected involving `<numberList>` component.",

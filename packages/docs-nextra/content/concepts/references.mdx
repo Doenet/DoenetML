@@ -138,21 +138,24 @@ from another and then changes on its own, use `copy` or `copyWithState`.
   `through` points, leaves `x`'s content. So does a child the tag doesn't take,
   which is an invalid child, with a warning: a `<point>{:dn}` in a copy of a
   `<number>{:dn}` (a number can't be made from a point), or a `<label>{:dn}`
-  in a copy of a tag that takes no label, such as a `<text>{:dn}` or a
-  `<mathList>{:dn}`. A copy of a list takes as entries what the list written on
-  its own takes. The entries written in a copy of a list are all of its
-  entries, so an entry
-  may read an earlier one, as in a list written on its own:
-  `<numberList name="L2" copy="$L">5 <number>$L2[1]+1</number></numberList>{:dn}`
-  is `5, 6`. A name among `x`'s entries then names nothing in the copy, and
-  `$L2.h`, for an entry `h` of `L`, is an error.
+  in a copy of a tag that takes no label, such as a `<text>{:dn}`.
   Children written inside a copy of a container, such as a `<p>{:dn}` or a
   `<section>{:dn}`, are added after `x`'s. So are those of a tag whose
-  children are a set of like things it holds: the awards and inputs of an
-  `<answer>{:dn}`, the choices of a `<choiceInput>{:dn}`, the actions of a
-  `<triggerSet>{:dn}`, and the children of `<considerAsResponses>{:dn}`,
-  `<constraintUnion>{:dn}`, `<annotations>{:dn}`, `<styleDefinitions>{:dn}` and
-  `<feedbackDefinitions>{:dn}`.
+  children are a set of like things it holds: the entries of a list (a
+  `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`), the awards and
+  inputs of an `<answer>{:dn}`, the choices of a `<choiceInput>{:dn}`, the
+  actions of a `<triggerSet>{:dn}`, and the children of
+  `<considerAsResponses>{:dn}`, `<constraintUnion>{:dn}`,
+  `<annotations>{:dn}`, `<styleDefinitions>{:dn}` and
+  `<feedbackDefinitions>{:dn}`. So `<mathList copy="$ml">3 4</mathList>{:dn}`
+  of `<mathList name="ml">1 2</mathList>{:dn}` is `1, 2, 3, 4`: `ml`'s entries,
+  as they were written, then its own. The list takes what is written in it as
+  it would on its own: a child it doesn't take, such as a `<circle>{:dn}` or a
+  `<label>{:dn}` in a `<mathList>{:dn}`, is left out with a warning, and the
+  copy keeps `ml`'s entries. An entry may read another of the copy's:
+  `<numberList name="L2" copy="$L">5 <number>$L2[3]+1</number></numberList>{:dn}`
+  of a two-entry `L` ends `5, 6`. A name among `ml`'s entries, `$L2.h` for an
+  entry `h` of `L`, names that entry of the copy.
   A copy written as another tag still takes the `fixed` and `fixLocation`
   written on `x`: `<text copy="$x"/>{:dn}` of a `<math name="x" fixed>{:dn}`
   is fixed.
