@@ -32,8 +32,12 @@
         min-width: 0;
     }
 
+    /* Focus rings, the drop outline, the dragged block's outline and the
+       drop indicator use --canvasText, as hint.css and section.css do:
+       --mainBlue is 2.65:1 on the dark canvas, under the 3:1 WCAG 1.4.11
+       asks of them. */
     .parsons-area-drop-target {
-        outline: 2px dashed var(--mainBlue);
+        outline: 2px dashed var(--canvasText);
         outline-offset: -2px;
     }
 
@@ -71,14 +75,14 @@
     }
 
     .parsons-block:focus-visible {
-        outline: 2px solid var(--mainBlue);
+        outline: 2px solid var(--canvasText);
         outline-offset: 2px;
     }
 
     .parsons-block-dragging {
         cursor: grabbing;
         z-index: 10;
-        outline: 2px solid var(--mainBlue);
+        outline: 2px solid var(--canvasText);
     }
 
     /* The one place a touch may start a drag; elsewhere a touch scrolls. */
@@ -127,7 +131,7 @@
     }
 
     .parsons-control:focus-visible {
-        outline: 2px solid var(--mainBlue);
+        outline: 2px solid var(--canvasText);
         outline-offset: 1px;
     }
 
@@ -164,7 +168,7 @@
     }
 
     .parsons-shortcuts-toggle:focus-visible {
-        outline: 2px solid var(--mainBlue);
+        outline: 2px solid var(--canvasText);
         outline-offset: 1px;
     }
 
@@ -181,7 +185,7 @@
     .parsons-drop-indicator {
         height: 6px;
         border-radius: 3px;
-        background-color: var(--mainBlue);
+        background-color: var(--canvasText);
     }
 
     /* The verdict recolors the solution area's border and thickens it with
