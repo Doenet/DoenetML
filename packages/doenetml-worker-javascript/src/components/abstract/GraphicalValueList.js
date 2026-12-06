@@ -31,9 +31,9 @@ import { levelFromSource } from "../../utils/decidedByDoenetML";
  * The list's number of dimensions is the largest among the entries
  * (`numDimensions`). Each entry, a point or a vector, keeps its own beside
  * entries of another dimension (D53 item 1): its value, its text and what a
- * reference to it gets have its own coordinates. A coordinate it does not
- * have is 0 only in the array of coordinates by entry and coordinate
- * (`points`, `vectors`) and in the numbers a vector's renderer draws.
+ * reference to it gets have its own coordinates, and its renderer draws
+ * it with them. A coordinate it does not have is 0 only in the array of
+ * coordinates by entry and coordinate (`points`, `vectors`).
  *
  * An entry from an authored child (`<point styleNumber="2">` with a
  * `<label>`, or the point a reference `$P` copies) is drawn with the child's

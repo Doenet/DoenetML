@@ -1351,6 +1351,48 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
             expect(await loaded.text("X")).eq("(1, 1)");
             expect((await loaded.sv("X")).numDimensions).eq(2);
 
+            // each entry is drawn with its own coordinates, as a `<point>`
+            // or `<vector>` of its dimension is: the two-dimensional one in
+            // the graph's plane
+            const l = await loaded.sv("l");
+            expect(
+                type === "point"
+                    ? l.entryNumericalXs
+                    : l.entryNumericalEndpoints,
+            ).eqls(
+                type === "point"
+                    ? [[7, 8, 9], [1, 1], [2]]
+                    : [
+                          [
+                              [0, 0, 0],
+                              [7, 8, 9],
+                          ],
+                          [
+                              [0, 0],
+                              [1, 1],
+                          ],
+                          [0, 2],
+                      ],
+            );
+            // and a drag of it keeps its dimension
+            const drag = async (x: number, y: number) =>
+                loaded.core.requestAction({
+                    componentIdx: await loaded.resolvePathToNodeIdx("l"),
+                    actionName: type === "point" ? "movePoint" : "moveVector",
+                    args:
+                        type === "point"
+                            ? { x, y, listEntryIndex: 1 }
+                            : { headcoords: [x, y], listEntryIndex: 1 },
+                });
+            await drag(4, 5);
+            expect(await shown("l")).eqls({
+                texts: ["(7, 8, 9)", "(4, 5)", "2"],
+                numDimensions: [3, 2, 1],
+            });
+            expect(await loaded.text("X")).eq("(4, 5)");
+            await drag(1, 1);
+            expect(await shown("l")).eqls(mixed);
+
             // one entry keeps its dimension (D85 item 6)
             await loaded.click("uOne");
             expect(await shown("l")).eqls(mixed);
