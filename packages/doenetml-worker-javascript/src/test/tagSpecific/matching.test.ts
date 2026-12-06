@@ -286,7 +286,7 @@ describe("Matching tag tests @group1", async () => {
         });
         expect(
             getDiagnosticsByType(core).warnings.map((w: any) => w.code),
-        ).toContain("doenet-w0227");
+        ).toContain("doenet-w0242");
 
         ({ core } = await createTestCore({
             doenetML: `<matching><label>x</label><premise>a</premise></matching>`,

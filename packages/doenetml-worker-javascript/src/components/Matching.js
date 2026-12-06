@@ -375,7 +375,7 @@ export default class Matching extends BlockScoredComponent {
                     diagnostics.push(
                         codedDiagnostic({
                             type: "warning",
-                            code: "doenet-w0227",
+                            code: "doenet-w0242",
                         }),
                     );
                 }
