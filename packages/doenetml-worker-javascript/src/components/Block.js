@@ -2,32 +2,61 @@ import BlockComponent from "./abstract/BlockComponent";
 import { returnPassThroughListItemChildStateVariableDefinitions } from "../utils/listItemChild";
 import { textFromChildren } from "../utils/text";
 
-/** Collapse every run of whitespace to one space and trim the ends. */
+// Trimming and collapsing touch only the white space a browser collapses:
+// space, tab, line feed, carriage return and form feed. A no-break space or
+// an em space is drawn, so indentation typed with one counts.
+
+/** Trim the white space a browser collapses from both ends. */
+function trimCollapsed(s) {
+    return s.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
+}
+
+/** Collapse every run of such white space to one space and trim the ends. */
 function normalizeWhitespace(s) {
-    return s.replace(/\s+/g, " ").trim();
+    return trimCollapsed(s.replace(/[ \t\n\r\f]+/g, " "));
 }
 
 /**
  * The tags `source` writes, in order: each tag's name and the names of the
- * attributes written on it, all in lower case. Comments are skipped, and
- * text (an escaped `&lt;` included) is not a tag. `null` when a tag cannot
- * be read to its end, so that a caller can treat the source as unknown.
+ * attributes written on it, all in lower case. A comment met outside a tag
+ * is skipped (a `<!--` inside a quoted value is part of the value), and text
+ * (an escaped `&lt;` included) is not a tag. `null` when a tag or a comment
+ * cannot be read to its end, so that a caller can treat the source as
+ * unknown.
  */
 function writtenTags(source) {
-    const text = source.replace(/<!--[\s\S]*?(?:-->|$)/g, "");
-    const tagStart = /<([A-Za-z_][\w.-]*)/g;
+    const tagStart = /<([A-Za-z_][\w.-]*)/y;
     // One attribute (`name`, `name="..."`, `name='...'`, `name=value`) or
     // the end of the tag.
     const attributeOrEnd =
         /\s*(?:(\/?>)|([^\s=/>"']+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?)/y;
     const tags = [];
-    let match;
-    while ((match = tagStart.exec(text))) {
+    let at = 0;
+    for (;;) {
+        const open = source.indexOf("<", at);
+        if (open === -1) {
+            return tags;
+        }
+        if (source.startsWith("<!--", open)) {
+            const close = source.indexOf("-->", open + 4);
+            if (close === -1) {
+                return null;
+            }
+            at = close + 3;
+            continue;
+        }
+        tagStart.lastIndex = open;
+        const match = tagStart.exec(source);
+        if (!match) {
+            // a closing tag, or a `<` that starts no tag
+            at = open + 1;
+            continue;
+        }
         const tag = { name: match[1].toLowerCase(), attributes: [] };
-        let at = tagStart.lastIndex;
+        at = tagStart.lastIndex;
         for (;;) {
             attributeOrEnd.lastIndex = at;
-            const part = attributeOrEnd.exec(text);
+            const part = attributeOrEnd.exec(source);
             if (!part) {
                 return null;
             }
@@ -37,10 +66,8 @@ function writtenTags(source) {
             }
             tag.attributes.push(part[2].toLowerCase());
         }
-        tagStart.lastIndex = at;
         tags.push(tag);
     }
-    return tags;
 }
 
 /**
@@ -203,15 +230,18 @@ export default class Block extends BlockComponent {
         // the `<parsons>` grades them as interchangeable (two `}` blocks
         // swapped are still the right program). Two blocks with the same key
         // are interchangeable; a block with no key (`null`) matches only
-        // itself. So a key is given only where it is sure to mean "draws
-        // the same", and anything this cannot be sure of has no key: a
-        // false reject at worst, never a false accept.
+        // itself. So a key is given only where it should mean "draws the
+        // same", and a block this cannot judge has no key, at the cost of a
+        // false reject.
         //
         // - A block whose content is the children written inside its own
-        //   tag: the key is that source exactly as written (ends trimmed
-        //   only: inside `<pre>` the spaces before every line, the first or
-        //   a later one, are its indentation, which is the whole difference
-        //   between a right and a wrong line of Python), with its text. It
+        //   tag: the key is where it was written (its parent, which decides
+        //   what the names in it refer to), its text, and that source
+        //   exactly as written (ends trimmed of the white space a browser
+        //   collapses, and nothing else: inside `<pre>` the spaces before
+        //   every line, the first or a later one, are its indentation, which
+        //   is the whole difference between a right and a wrong line of
+        //   Python). It
         //   has no key when its tag has an attribute other than `name`,
         //   `isDistractor` and `hide` (a style number, `disabled`: they
         //   change what is drawn); or its content writes
@@ -223,7 +253,8 @@ export default class Block extends BlockComponent {
         //     as `$r` is not written as a tag and is allowed: both blocks
         //     show the one thing it names);
         //   - a `copy` attribute, as an unlinked copy draws its own random
-        //     values afresh;
+        //     values afresh, or a `shuffleOrder` attribute (an `<answer>`
+        //     makes its `<choiceInput>` without one being written);
         //   - a component numbered by its place in the document (an
         //     equation number, "Figure 2").
         // - A copy of a block (`$a`, `<block extend="$a"/>`,
@@ -231,12 +262,45 @@ export default class Block extends BlockComponent {
         //   its source's key, and has none when the source has none. It has
         //   no key when it adds children of its own, or an attribute other
         //   than those above, which its source's key does not cover.
-        // - Any other block, such as one a composite made (a `<repeat>`, a
-        //   `<group>`), has no key.
+        // - Any other block, such as one a composite made inside its parent
+        //   (a `<repeat>` or a `<group>` in the `<parsons>`), has no key. A
+        //   whole `<parsons>` inside a composite (a `<select>` of problems)
+        //   is not that: its blocks are written in it.
         // Blocks stamped from one template, which share their source, are
         // also kept apart by the `<parsons>` (`computeBlockClasses`).
+        // The component this block was written in, for `contentKey`.
+        stateVariableDefinitions.parentIdx = {
+            returnDependencies: () => ({
+                parent: {
+                    dependencyType: "parentIdentity",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        parentIdx:
+                            dependencyValues.parent?.componentIdx ?? null,
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.contentKey = {
-            returnDependencies: ({ componentInfoObjects }) => ({
+            stateVariablesDeterminingDependencies: ["parentIdx"],
+            returnDependencies: ({ stateValues, componentInfoObjects }) => ({
+                parentIdx: {
+                    dependencyType: "stateVariable",
+                    variableName: "parentIdx",
+                },
+                // The composite that made the parent (a `<select>` the whole
+                // `<parsons>` sits in), if any.
+                parentSourceComposite:
+                    stateValues.parentIdx == null
+                        ? { dependencyType: "value", value: null }
+                        : {
+                              dependencyType: "sourceCompositeIdentity",
+                              replacementIdx: stateValues.parentIdx,
+                          },
                 text: {
                     dependencyType: "stateVariable",
                     variableName: "text",
@@ -294,6 +358,8 @@ export default class Block extends BlockComponent {
                     source,
                     childrenSource,
                     sourceComposite,
+                    parentIdx,
+                    parentSourceComposite,
                     typeNamesWithoutKey,
                     shadowSource,
                     unlinkedCopySource,
@@ -337,9 +403,17 @@ export default class Block extends BlockComponent {
                 }
 
                 // Otherwise only a block written as a tag, with its content
-                // written inside it, can have a key.
+                // written inside it, can have a key. Everything inside a
+                // composite counts as made by it, so a block whose parent was
+                // made by the same composite (a whole `<parsons>` inside a
+                // `<select>` or a `<group>`) was written as it stands; one
+                // the composite made inside its parent (a `<repeat>` in the
+                // `<parsons>`) was not.
                 if (
-                    sourceComposite ||
+                    (sourceComposite &&
+                        sourceComposite.componentIdx !==
+                            parentSourceComposite?.componentIdx) ||
+                    parentIdx == null ||
                     !source.startsWith("<") ||
                     typeof childrenSource !== "string"
                 ) {
@@ -352,17 +426,22 @@ export default class Block extends BlockComponent {
                     tags.some(
                         (tag) =>
                             withoutKey.has(tag.name) ||
-                            tag.attributes.includes("copy"),
+                            tag.attributes.includes("copy") ||
+                            tag.attributes.includes("shuffleorder"),
                     )
                 ) {
                     return noKey;
                 }
                 return {
                     setValue: {
+                        // Where it was written (its parent) decides what
+                        // the names in it refer to, so it is part of the key.
                         contentKey:
+                            parentIdx +
+                            "\u0000" +
                             normalizeWhitespace(text) +
                             "\u0000" +
-                            childrenSource.trim(),
+                            trimCollapsed(childrenSource),
                     },
                 };
             },

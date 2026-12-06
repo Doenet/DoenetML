@@ -1657,3 +1657,214 @@ describe("Parsons: which blocks are interchangeable @group1", async () => {
         });
     }
 });
+
+/**
+ * Classes and credit for the last `<parsons>` in `doenetML`, found by type
+ * (it may sit inside a composite), with the blocks placed in the order
+ * `solution`.
+ */
+async function classesAndCreditOfDocument(
+    doenetML: string,
+    solution: number[],
+) {
+    const { core } = await createTestCore({ doenetML });
+    let all = await core.returnAllStateVariables(false, true);
+    const parsonsIdx = Object.keys(all)
+        .map(Number)
+        .filter((i) => all[i]?.componentType === "parsons")
+        .pop()!;
+    const classes = all[parsonsIdx].stateValues.blockClasses;
+    await arrange({ core, parsonsIdx, solution });
+    all = await core.returnAllStateVariables(false, true);
+    return {
+        classes,
+        credit: all[parsonsIdx].stateValues.creditAchievedIfSubmit,
+    };
+}
+
+describe("Parsons: interchangeable blocks, cycle 10 @group1", async () => {
+    const closingLines = `<parsons shuffleOrder="false"><label>L</label>
+<block>if (x) {</block>
+<block>}</block>
+<block>}</block>
+</parsons>`;
+
+    // A whole parsons inside a composite: its blocks are written in it, so
+    // the two closing lines still swap.
+    for (const [why, doenetML] of [
+        ["written plainly", closingLines],
+        ["inside a <problem>", `<problem>${closingLines}</problem>`],
+        ["inside a <group>", `<group>${closingLines}</group>`],
+        [
+            "inside a <select> option",
+            `<select><option>${closingLines}</option></select>`,
+        ],
+        [
+            "inside a <problem> in a <select> option",
+            `<select><option><problem>${closingLines}</problem></option></select>`,
+        ],
+        [
+            "inside a <conditionalContent>",
+            `<conditionalContent condition="true">${closingLines}</conditionalContent>`,
+        ],
+        [
+            "inside a <repeat>",
+            `<repeat for="1" valueName="v">${closingLines}</repeat>`,
+        ],
+    ]) {
+        it(`a parsons ${why} keeps identical blocks interchangeable`, async () => {
+            const result = await classesAndCreditOfDocument(
+                doenetML,
+                [1, 3, 2],
+            );
+            expect(result.classes).eqls([1, 2, 2]);
+            expect(result.credit).eq(1);
+        });
+    }
+
+    // Names in a block refer to what is in scope where it was written, so
+    // a copy of a block written elsewhere is not interchangeable with a
+    // block written alike in the parsons.
+    const twoScopes = (inner: string, copy: string, wrapper = "section") =>
+        `<${wrapper} name="s1"><number name="n" hide>1</number>
+  <block name="a">${inner}</block></${wrapper}>
+<${wrapper} name="s2"><number name="n" hide>2</number>
+<parsons shuffleOrder="false"><label>L</label>
+<block>${inner}</block>
+${copy}
+</parsons></${wrapper}>`;
+    const graphN = `<graph><point>($n,1)</point></graph>`;
+    const drawDifferently: [string, string][] = [
+        ["a reference to a block in another section", twoScopes(graphN, "$a")],
+        [
+            "a plain extend of a block in another section",
+            twoScopes(graphN, `<block extend="$a"/>`),
+        ],
+        [
+            "a copy of a block in another section",
+            twoScopes(graphN, `<block copy="$a"/>`),
+        ],
+        [
+            "a reference to a block in another <div>",
+            twoScopes(graphN, "$a", "div"),
+        ],
+        [
+            "references to blocks of two sections",
+            `<section name="s1"><number name="n" hide>1</number><block name="a">${graphN}</block></section>
+<section name="s2"><number name="n" hide>2</number><block name="a">${graphN}</block></section>
+<parsons shuffleOrder="false"><label>L</label>
+$s1.a
+$s2.a
+</parsons>`,
+        ],
+        [
+            "references to blocks of two parsons in two problems",
+            `<problem name="q1"><number name="n" hide>1</number><parsons name="p1"><label>L</label><block name="a">${graphN}</block><block>z</block></parsons></problem>
+<problem name="q2"><number name="n" hide>2</number><parsons name="p2"><label>L</label><block name="a">${graphN}</block><block>z</block></parsons></problem>
+<parsons shuffleOrder="false"><label>L</label>
+$q1.a
+$q2.a
+</parsons>`,
+        ],
+        [
+            "a <pre> that names a text of another section",
+            `<section name="s1"><text name="w" hide>x</text><block name="a"><pre>return $w</pre></block></section>
+<section name="s2"><text name="w" hide>y</text>
+<parsons shuffleOrder="false"><label>L</label>
+<block><pre>return $w</pre></block>
+$a
+</parsons></section>`,
+        ],
+        // indentation typed as no-break or em spaces is drawn
+        [
+            "a line indented with no-break spaces",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block>    return x</block>
+<block>return x</block>
+</parsons>`,
+        ],
+        [
+            "a line indented with em spaces",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block>  return x</block>
+<block>return x</block>
+</parsons>`,
+        ],
+        // an <answer> makes a shuffled <choiceInput> with no tag written
+        [
+            "two <answer shuffleOrder> blocks",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><answer shuffleOrder><choice credit="1">a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice></answer></block>
+<block><answer shuffleOrder><choice credit="1">a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice></answer></block>
+</parsons>`,
+        ],
+        // comment marks inside attribute values do not hide a tag
+        [
+            "random content between two values holding comment marks",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><textInput prefill="&lt;!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="--&gt;"/></block>
+<block><textInput prefill="&lt;!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="--&gt;"/></block>
+</parsons>`,
+        ],
+        [
+            "random content between two raw comment marks in values",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><textInput prefill="<!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="-->"/></block>
+<block><textInput prefill="<!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="-->"/></block>
+</parsons>`,
+        ],
+    ];
+    for (const [why, doenetML] of drawDifferently) {
+        it(`never interchangeable: ${why}`, async () => {
+            const result = await classesAndCreditOfDocument(doenetML, [2, 1]);
+            expect(result.classes).eqls([1, 2]);
+            expect(result.credit).eq(0);
+        });
+    }
+
+    const drawTheSame: [string, string][] = [
+        [
+            "two references to one block written elsewhere",
+            `<section name="s1"><number name="n" hide>1</number><block name="a">${graphN}</block></section>
+<parsons shuffleOrder="false"><label>L</label>
+$a
+<block>mid</block>
+$a
+</parsons>`,
+        ],
+        [
+            "a reference to a block written in the same parsons",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block name="a">${graphN}</block>
+<block>mid</block>
+$a
+</parsons><number name="n" hide>1</number>`,
+        ],
+        [
+            "two <answer>s without shuffleOrder",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><answer><choice credit="1">a</choice><choice>b</choice></answer></block>
+<block>mid</block>
+<block><answer><choice credit="1">a</choice><choice>b</choice></answer></block>
+</parsons>`,
+        ],
+        [
+            "lines with the same no-break-space indentation",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block>  return x</block>
+<block>mid</block>
+<block>  return x</block>
+</parsons>`,
+        ],
+    ];
+    for (const [why, doenetML] of drawTheSame) {
+        it(`interchangeable: ${why}`, async () => {
+            const result = await classesAndCreditOfDocument(
+                doenetML,
+                [3, 2, 1],
+            );
+            expect(result.classes).eqls([1, 2, 1]);
+            expect(result.credit).eq(1);
+        });
+    }
+});
