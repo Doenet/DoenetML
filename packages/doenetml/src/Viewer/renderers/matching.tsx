@@ -232,8 +232,21 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
 
     const premiseText = (p: number) =>
         SVs.premiseSlotTexts[p - 1]?.trim() || String(premiseNumber.get(p));
+    // A response with no text (an image, a graph) is named by its letter.
+    const responseHasText = (r: number) =>
+        Boolean(SVs.responseSlotTexts[r - 1]?.trim());
     const responseText = (r: number) =>
         SVs.responseSlotTexts[r - 1]?.trim() || responseLetter.get(r) || "";
+    /** The option label: "B: 1863", or just "B" for a response with no text. */
+    const optionLabel = (r: number) => {
+        const args = {
+            letter: responseLetter.get(r) ?? "",
+            response: responseText(r),
+        };
+        return responseHasText(r)
+            ? t("matching-option", args, `${args.letter}: ${args.response}`)
+            : args.letter;
+    };
     const matchedOf = (p: number) => SVs.matchedResponseSlots[p - 1] ?? [];
 
     // Single mode: a matched premise is "used up" and shows only as the chip
@@ -330,11 +343,17 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         };
         let message: string;
         if (matched) {
-            message = t(
-                "matching-announce-matched",
-                args,
-                `${args.premise} matched to ${args.letter}, ${args.response}.`,
-            );
+            message = responseHasText(response)
+                ? t(
+                      "matching-announce-matched",
+                      args,
+                      `${args.premise} matched to ${args.letter}, ${args.response}.`,
+                  )
+                : t(
+                      "matching-announce-matched-letter",
+                      args,
+                      `${args.premise} matched to ${args.letter}.`,
+                  );
         } else if (!multiple) {
             message = t(
                 "matching-announce-returned",
@@ -473,6 +492,16 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
             startY: e.clientY,
             dragging: false,
         };
+        // A mouse or pen keeps sending moves to the card even when one lands
+        // past its edge, so a quick drag is not lost. A touch is captured
+        // only once it drags (from the handle), so elsewhere it can scroll.
+        if (e.pointerType !== "touch") {
+            try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+                // Synthetic events or an already-released pointer.
+            }
+        }
     }
 
     function onPointerMove(
@@ -497,10 +526,12 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                 return;
             }
             tracking.dragging = true;
-            try {
-                e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {
-                // Synthetic events or an already-released pointer.
+            if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                    // Synthetic events or an already-released pointer.
+                }
             }
         }
         e.preventDefault();
@@ -582,10 +613,6 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                         </legend>
                         {responseOrder.map((r) => {
                             const checkboxId = `${id}-premise-${premise}-response-${r}`;
-                            const args = {
-                                letter: responseLetter.get(r) ?? "",
-                                response: responseText(r),
-                            };
                             return (
                                 <div key={r} className="matching-menu-item">
                                     <input
@@ -602,11 +629,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                                         }
                                     />
                                     <label htmlFor={checkboxId}>
-                                        {t(
-                                            "matching-option",
-                                            args,
-                                            `${args.letter}: ${args.response}`,
-                                        )}
+                                        {optionLabel(r)}
                                     </label>
                                 </div>
                             );
@@ -742,21 +765,11 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                     <option value="">
                         {t("matching-not-matched", undefined, "Not matched")}
                     </option>
-                    {responseOrder.map((r) => {
-                        const args = {
-                            letter: responseLetter.get(r) ?? "",
-                            response: responseText(r),
-                        };
-                        return (
-                            <option key={r} value={r}>
-                                {t(
-                                    "matching-option",
-                                    args,
-                                    `${args.letter}: ${args.response}`,
-                                )}
-                            </option>
-                        );
-                    })}
+                    {responseOrder.map((r) => (
+                        <option key={r} value={r}>
+                            {optionLabel(r)}
+                        </option>
+                    ))}
                 </select>
                 <button
                     type="button"
@@ -826,9 +839,9 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                     <ul
                         className="matching-placed"
                         aria-label={t(
-                            "matching-match-group-label",
-                            { premise: letter },
-                            `Matches for ${letter}`,
+                            "matching-placed-list-label",
+                            { letter },
+                            `Items matched to ${letter}`,
                         )}
                     >
                         {placed.map((p) => {

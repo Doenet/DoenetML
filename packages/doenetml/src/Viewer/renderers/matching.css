@@ -84,21 +84,27 @@
     .matching-card-dragging {
         cursor: grabbing;
         z-index: 10;
-        outline: 2px solid var(--mainBlue);
+        outline: 2px solid var(--canvasText);
     }
 
-    /* The drop target changes border style and thickness, not only color. */
+    /* The drop target changes border style and thickness, not only color.
+       Outlines and focus rings use the text color, as hint.css and
+       section.css do: --mainBlue is under 3:1 on the dark-mode canvas. */
     .matching-drop-target {
         border-style: dashed;
-        outline: 3px solid var(--mainBlue);
+        outline: 3px solid var(--canvasText);
         outline-offset: 1px;
     }
 
-    /* The one place a touch may start a drag; elsewhere a touch scrolls. */
+    /* The one place a touch may start a drag; elsewhere a touch scrolls.
+       At least 24 x 24 CSS px (WCAG 2.5.8). */
     .matching-handle {
         flex: 0 0 auto;
         display: inline-flex;
-        padding: 0 2px;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        min-height: 24px;
         touch-action: none;
     }
 
@@ -172,7 +178,7 @@
     .matching-select:focus-visible,
     .matching-button:focus-visible,
     .matching-menu input:focus-visible {
-        outline: 2px solid var(--mainBlue);
+        outline: 2px solid var(--canvasText);
         outline-offset: 2px;
     }
 

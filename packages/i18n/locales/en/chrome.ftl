@@ -202,6 +202,8 @@ matching-reset = Reset
 matching-instructions = Drag an item onto a match, or choose its match in the list on the item and press Match. A matched item moves under its match, where you can move or remove it.
 matching-instructions-multiple = Drag an item onto a match, or use the control on each item to choose its matches. An item can have more than one match.
 matching-announce-matched = { $premise } matched to { $letter }, { $response }.
+# The same, for a match with no text of its own (an image, a graph).
+matching-announce-matched-letter = { $premise } matched to { $letter }.
 matching-announce-unmatched = { $premise } removed from { $letter }.
 matching-announce-reset = All matches cleared.
 # Single-match mode: a removed item goes back to the items column; $list is
@@ -215,6 +217,9 @@ matching-apply-match-label = Match { $premise }
 matching-apply-move = Move
 matching-apply-move-label = Move { $premise }
 matching-all-placed = All items are matched. Use the controls under each match to move or remove an item.
+# The accessible name of the list of items placed under the match with
+# letter badge $letter.
+matching-placed-list-label = Items matched to { $letter }
 
 # Caption above the table a `<summaryStatistics>` renders. It used to name the
 # data column being summarized; the statistics now come from values written in

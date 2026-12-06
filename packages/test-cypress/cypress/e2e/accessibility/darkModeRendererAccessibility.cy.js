@@ -273,6 +273,85 @@ and <tagc>section</tagc> to close one.</p>`,
             });
         }
 
+        // axe does not measure outlines, so the matching's focus ring and
+        // drop-target outline are measured here (WCAG 1.4.11, at least 3:1
+        // against the canvas), in both modes.
+        function relativeLuminance(cssColor) {
+            const [r, g, b] = cssColor
+                .match(/rgba?\(([^)]+)\)/)[1]
+                .split(",")
+                .slice(0, 3)
+                .map((x) => parseFloat(x) / 255)
+                .map((c) =>
+                    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+                );
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+        function contrast(a, b) {
+            const [l1, l2] = [relativeLuminance(a), relativeLuminance(b)].sort(
+                (x, y) => y - x,
+            );
+            return (l1 + 0.05) / (l2 + 0.05);
+        }
+        function canvasColor() {
+            return cy.get(".doenet-viewer").then(($viewer) => {
+                const bg = getComputedStyle($viewer[0]).backgroundColor;
+                // a transparent viewer shows the page's white
+                return /rgba\([^)]*,\s*0\)$/.test(bg) || bg === "transparent"
+                    ? "rgb(255, 255, 255)"
+                    : bg;
+            });
+        }
+
+        for (const mode of ["dark", "light"]) {
+            it(`${mode} mode: matching focus ring and drop-target outline reach 3:1`, () => {
+                waitForCypressHarness();
+                cy.window().then((win) => {
+                    win.postMessage(
+                        {
+                            doenetML: `
+<matching name="m">
+  <label>Match each event with its year</label>
+  <match><premise>Louisiana Purchase</premise><response>1803</response></match>
+  <match><premise>Battle of Gettysburg</premise><response>1863</response></match>
+</matching>`,
+                            darkMode: mode,
+                        },
+                        "*",
+                    );
+                });
+                cy.get(`[data-theme="${mode}"]`).should("exist");
+                cy.get("#m").should("exist");
+                canvasColor().then((canvas) => {
+                    // A real Tab from the select reaches its Match button
+                    // with :focus-visible.
+                    cy.get('#m [data-test="matching-select"]').first().focus();
+                    cy.press(Cypress.Keyboard.Keys.TAB);
+                    cy.focused()
+                        .should("have.attr", "data-test", "matching-apply")
+                        .then(($button) => {
+                            expect($button.is(":focus-visible")).to.equal(true);
+                            const style = getComputedStyle($button[0]);
+                            expect(style.outlineStyle).to.equal("solid");
+                            expect(
+                                contrast(style.outlineColor, canvas),
+                                `focus ring ${style.outlineColor} on ${canvas}`,
+                            ).to.be.at.least(3);
+                        });
+                    cy.get('#m [data-test="matching-response"]')
+                        .first()
+                        .then(($response) => {
+                            $response.addClass("matching-drop-target");
+                            const style = getComputedStyle($response[0]);
+                            expect(
+                                contrast(style.outlineColor, canvas),
+                                `drop target ${style.outlineColor} on ${canvas}`,
+                            ).to.be.at.least(3);
+                        });
+                });
+            });
+        }
+
         it("dark mode: parsons with the keyboard shortcuts open", () => {
             loadInDarkMode(
                 `

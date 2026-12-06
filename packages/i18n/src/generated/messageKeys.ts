@@ -82,6 +82,7 @@ export type MessageKey =
     | "matching-instructions"
     | "matching-instructions-multiple"
     | "matching-announce-matched"
+    | "matching-announce-matched-letter"
     | "matching-announce-unmatched"
     | "matching-announce-reset"
     | "matching-announce-returned"
@@ -91,6 +92,7 @@ export type MessageKey =
     | "matching-apply-move"
     | "matching-apply-move-label"
     | "matching-all-placed"
+    | "matching-placed-list-label"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -498,6 +500,8 @@ export type MessageKey =
     | "matching-reference-not-response"
     | "matching-premise-multiple-matches"
     | "matching-group-multiple-responses"
+    | "matching-nested-match"
+    | "matching-all-premises-hidden"
     | "parsons-distractor-reads-like-correct-block"
     | "parsons-all-correct-blocks-hidden"
     | "attribute-invalid-values"
@@ -895,6 +899,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-instructions",
     "matching-instructions-multiple",
     "matching-announce-matched",
+    "matching-announce-matched-letter",
     "matching-announce-unmatched",
     "matching-announce-reset",
     "matching-announce-returned",
@@ -904,6 +909,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-apply-move",
     "matching-apply-move-label",
     "matching-all-placed",
+    "matching-placed-list-label",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",
@@ -1311,6 +1317,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-reference-not-response",
     "matching-premise-multiple-matches",
     "matching-group-multiple-responses",
+    "matching-nested-match",
+    "matching-all-premises-hidden",
     "parsons-distractor-reads-like-correct-block",
     "parsons-all-correct-blocks-hidden",
     "attribute-invalid-values",

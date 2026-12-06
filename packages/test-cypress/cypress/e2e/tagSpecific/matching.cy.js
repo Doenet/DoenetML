@@ -433,6 +433,37 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         }
     });
 
+    it("a match with no text is named by its letter; the placed list names its match", () => {
+        post(`
+<matching name="m" shuffleOrder="false">
+    <label>Match each word with its picture</label>
+    <match><premise>cat</premise><response><image source="cat.png" description="a cat" /></response></match>
+    <match><premise>dog</premise><response>  a   dog  </response></match>
+</matching>`);
+        leftPremise(1)
+            .find('[data-test="matching-select"] option')
+            .then(($options) => [...$options].map((o) => o.textContent))
+            .should("deep.equal", ["Not matched", "A", "B: a dog"]);
+        match(1, "A");
+        cy.get(live).should("have.text", "cat matched to A.");
+        response(1)
+            .find(".matching-placed")
+            .should("have.attr", "aria-label", "Items matched to A");
+        match(2, "B: a dog");
+        cy.get(live).should("have.text", "dog matched to B, a dog.");
+    });
+
+    it("the drag handle is at least 24 by 24 CSS px", () => {
+        post(datesDoenetML());
+        premise(1)
+            .find(".matching-handle")
+            .then(($handle) => {
+                const box = $handle[0].getBoundingClientRect();
+                expect(box.width).to.be.at.least(24);
+                expect(box.height).to.be.at.least(24);
+            });
+    });
+
     it("passes axe in light mode", () => {
         post(datesDoenetML());
         match(1, "A: 1803");
