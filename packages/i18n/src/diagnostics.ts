@@ -331,6 +331,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0227": "parsons-no-blocks",
     "doenet-w0232": "parsons-distractor-reads-like-correct-block",
     "doenet-w0253": "parsons-all-correct-blocks-hidden",
+    "doenet-w0254": "weight-ignored-without-aggregate-scores",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
