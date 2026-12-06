@@ -30,10 +30,10 @@ import { coordinatesValueOf, editKeepsDimension } from "../utils/math";
  * Each entry keeps its own dimension beside entries of another (D53 item
  * 1), as a point list's does: its displacement, tail and head, its text and
  * what a reference to it gets (`$vl[2]`, `$vl[2].tail`) have its own
- * coordinates, its tail by default the origin of its own dimension. Only
- * the numbers its renderer draws (`entryNumericalEndpoints`) and the array
- * by entry and coordinate (`vectors`) have the list's, a coordinate it does
- * not have being 0.
+ * coordinates, its tail by default the origin of its own dimension, and
+ * its renderer draws it with them (`entryNumericalEndpoints`). Only the
+ * array by entry and coordinate (`vectors`) has the list's, a coordinate it
+ * does not have being 0.
  */
 export default class VectorList extends GraphicalValueList {
     constructor(args) {
@@ -706,9 +706,9 @@ export default class VectorList extends GraphicalValueList {
         };
 
         // The tail and head of each entry as numbers, which its renderer
-        // draws, with the list's number of dimensions, a coordinate the
-        // entry does not have being 0, so that every entry of a list in a
-        // graph is drawn in its plane.
+        // draws, with the entry's own number of dimensions (D53 item 1), as
+        // a `<vector>` of that dimension has, and as a point list's entry is
+        // drawn with its own coordinates (`entryNumericalXs`).
         stateVariableDefinitions.entryNumericalEndpoints = {
             returnDependencies: () => ({
                 entryTails: {
@@ -719,27 +719,18 @@ export default class VectorList extends GraphicalValueList {
                     dependencyType: "stateVariable",
                     variableName: "entryHeads",
                 },
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
                     entryNumericalEndpoints: dependencyValues.entryTails.map(
                         (tail, ind) => {
-                            const { numDimensions } = dependencyValues;
                             const endpoints = [
                                 tail,
                                 dependencyValues.entryHeads[ind],
-                            ].map((x) =>
-                                numericalCoordinates(
-                                    withNumDimensions(x, numDimensions),
-                                ),
-                            );
+                            ].map(numericalCoordinates);
                             // a vector in one dimension has numbers for
                             // endpoints, as for a `<vector>`
-                            return dependencyValues.numDimensions === 1
+                            return endpoints[1].length === 1
                                 ? endpoints.map((x) => x[0])
                                 : endpoints;
                         },
@@ -756,10 +747,6 @@ export default class VectorList extends GraphicalValueList {
                     dependencyType: "stateVariable",
                     variableName: "entryNumericalEndpoints",
                 },
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
@@ -768,7 +755,10 @@ export default class VectorList extends GraphicalValueList {
                             (endpoints) =>
                                 nearestPointOfSegment(
                                     endpoints,
-                                    dependencyValues.numDimensions,
+                                    // the entry's own (D53 item 1)
+                                    Array.isArray(endpoints[1])
+                                        ? endpoints[1].length
+                                        : 1,
                                 ),
                         ),
                 },
