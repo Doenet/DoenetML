@@ -138,9 +138,14 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     </graph>
     <p name="p">$P1 $P2 $P3 $v1 $v2 $P4</p>
     <p name="m"><math>\\langle 5,6\\rangle</math></p>
+    <p name="o"><boolean>\\langle 1,2\\rangle = ⟨1,2⟩</boolean> <function>\\langle x,2\\rangle</function></p>
+    <mathInput name="mi" prefill="\\langle 1,2\\rangle"><shortDescription>m</shortDescription></mathInput>
     `);
         expect(await text("p")).eq("(5, 6) (5, 6) (5, 6) (5, 6) (5, 6) (1, 2)");
         expect(await text("m")).eq("⟨5, 6⟩");
+        // wherever math is written as text: a boolean, a function, a prefill
+        expect(await text("o")).eq("true ⟨x, 2⟩");
+        expect(await text("mi")).eq("⟨1, 2⟩");
         // its size is known at load, as `⟨5,6⟩`'s is
         expect(diagnostics("doenet-w0202")).eqls([
             "warning: `x` and `y` give every coordinate the content of this `<point>` would, so its content isn't used. Remove the content or `x` and `y`.",
@@ -276,12 +281,14 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
       <vector copy="$w" tail="(1,2,3)"/>
       <ray name="r2" endpoint="(1,2,3)" through="(3,4)"/>
       <ray copy="$r2"/>
+      <vector extend="$v2"/>
+      <ray extend="$r2"/>
     </graph>
     `);
         expect(diagnostics("doenet-i0053")).toHaveLength(4);
         // only the vector whose own pieces disagree, and the copy whose own
         // written `tail` does, report the count; a copy of the first
-        // doesn't again at its place
+        // doesn't again at its place, linked (`extend`) or not (`copy`)
         expect(
             located("doenet-w0008").map((where) => where.split(" ")[1]),
         ).eqls(["7:7", "10:7"]);
