@@ -317,6 +317,12 @@ and <tagc>section</tagc> to close one.</p>`,
                 '#p [data-test="parsons-solution"] [data-test="parsons-indent"]',
             ).click();
             cy.get('#p [data-test="parsons-level-badge"]').should("be.visible");
+            // with the keyboard shortcuts open, the indent item among them
+            cy.get('#p [data-test="parsons-shortcuts-toggle"]').click();
+            cy.get('#p [data-test="parsons-shortcuts"] li').should(
+                "have.length",
+                3,
+            );
             expectNoColorContrastViolations(".doenet-viewer");
 
             // The guides (non-text) keep 3:1 against the area behind them.

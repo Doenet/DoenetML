@@ -1063,4 +1063,27 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         waitForParsonsLoaded();
         cy.get(toggleSelector).should("not.exist");
     });
+    it("indentation: the shortcut list and the block instructions name the indent keys", () => {
+        for (const [platform, key] of [
+            [{ uaDataPlatform: "macOS", platform: "MacIntel" }, "Option"],
+            [{ uaDataPlatform: "Windows", platform: "Win32" }, "Alt"],
+        ]) {
+            visitAs(platform);
+            postDoenetML(indentDoenetML, 1);
+            waitForParsonsLoaded();
+            cy.get("#p-instructions").should(
+                "contain.text",
+                `Hold ${key} and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.`,
+            );
+            cy.get(toggleSelector).click();
+            cy.get(shortcutsSelector)
+                .should("be.visible")
+                .find("li")
+                .should("have.length", 3);
+            cy.get(shortcutsSelector).should(
+                "contain.text",
+                `${key}+Left or ${key}+Right: change a block's indentation in the solution`,
+            );
+        }
+    });
 });

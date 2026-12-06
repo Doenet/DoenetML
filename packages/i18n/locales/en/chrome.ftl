@@ -175,10 +175,13 @@ parsons-shortcuts-toggle = Keyboard shortcuts
 # The items of that list. $modifier is as above.
 parsons-shortcut-move = Enter or Space: move a block between the solution and the unused blocks
 parsons-shortcut-reorder = { $modifier }+Up or { $modifier }+Down: move a block within the solution
+# Listed only when the problem grades indentation.
+parsons-shortcut-indent = { $modifier }+Left or { $modifier }+Right: change a block's indentation in the solution
 
-# The same, for a problem that grades indentation: Alt with the left or
-# right arrow changes the level of a block in the solution.
-parsons-block-instructions-indent = Press Enter or Space to move this block between the solution and the unused blocks. Hold Alt and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.
+# The same, for a problem that grades indentation: the modifier with the
+# left or right arrow changes the level of a block in the solution.
+# $modifier is as above.
+parsons-block-instructions-indent = Press Enter or Space to move this block between the solution and the unused blocks. Hold { $modifier } and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.
 
 # Read as part of the description of a solution block when the problem grades
 # indentation, since a screen reader does not speak indentation. $position is

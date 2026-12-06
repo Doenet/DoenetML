@@ -1244,6 +1244,12 @@ describe("Basic accessibility tests", { tags: ["@group5"] }, function () {
             "exist",
         );
 
+        // with the keyboard shortcuts open, the indent item among them
+        cy.get('#p [data-test="parsons-shortcuts-toggle"]').click();
+        cy.get('#p [data-test="parsons-shortcuts"] li').should(
+            "have.length",
+            3,
+        );
         cy.checkAccessibility([".doenet-viewer"], {
             onlyWarnImpacts: ["moderate", "minor"],
         });

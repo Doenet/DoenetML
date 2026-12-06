@@ -67,6 +67,7 @@ export type MessageKey =
     | "parsons-shortcuts-toggle"
     | "parsons-shortcut-move"
     | "parsons-shortcut-reorder"
+    | "parsons-shortcut-indent"
     | "parsons-block-instructions-indent"
     | "parsons-block-position-indent"
     | "parsons-moved-to-solution"
@@ -860,6 +861,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-shortcuts-toggle",
     "parsons-shortcut-move",
     "parsons-shortcut-reorder",
+    "parsons-shortcut-indent",
     "parsons-block-instructions-indent",
     "parsons-block-position-indent",
     "parsons-moved-to-solution",

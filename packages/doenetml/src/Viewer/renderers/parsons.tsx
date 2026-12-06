@@ -1061,8 +1061,8 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                 {indentation
                     ? t(
                           "parsons-block-instructions-indent",
-                          undefined,
-                          "Press Enter or Space to move this block between the solution and the unused blocks. Hold Alt and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.",
+                          { modifier },
+                          `Press Enter or Space to move this block between the solution and the unused blocks. Hold ${modifier} and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.`,
                       )
                     : t(
                           "parsons-block-instructions",
@@ -1188,6 +1188,15 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
                                 `${modifier}+Up or ${modifier}+Down: move a block within the solution`,
                             )}
                         </li>
+                        {indentation && (
+                            <li>
+                                {t(
+                                    "parsons-shortcut-indent",
+                                    { modifier },
+                                    `${modifier}+Left or ${modifier}+Right: change a block's indentation in the solution`,
+                                )}
+                            </li>
+                        )}
                     </ul>
                 </div>
             )}
