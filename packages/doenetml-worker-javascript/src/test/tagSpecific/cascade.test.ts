@@ -3240,6 +3240,82 @@ describe("Cascade tag tests @group4", async () => {
         }
     });
 
+    // A cascade makes every step score itself, so a step of prose, or the
+    // cascade's message, is a container with nothing in it to weigh. It has
+    // full credit of its own, which is what lets the cascade move past it, but
+    // that credit carries no weight in the section around the cascade, which
+    // is scored on the steps that hold answers. A step whose answers all have
+    // weight 0 likewise weighs nothing.
+    it("steps with nothing to weigh carry no weight", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<section name="s" aggregateScores>
+  <cascade name="c">
+    <p name="intro">Some prose to read first.</p>
+    <p><answer name="a1">1</answer></p>
+    <cascadeMessage name="msg">Keep going.</cascadeMessage>
+    <ul name="list"><li>More prose.</li></ul>
+    <p name="ungraded"><answer name="a0" weight="0">0</answer></p>
+    <p><answer name="a2">2</answer></p>
+  </cascade>
+</section>
+    `,
+        });
+
+        let stateVariables = await getStateVariables(core);
+
+        const sIdx = await resolvePathToNodeIdx("s");
+        // Only the two steps with weighted answers are weighed, and the
+        // zero-weight step is still listed, carrying weight 0; the prose,
+        // the list and the message are not scored parts at all.
+        expect(
+            stateVariables[sIdx].stateValues.scoredDescendants.map(
+                (descendant: any) => descendant.stateValues.weight,
+            ),
+        ).eqls([1, 0, 1]);
+
+        for (const name of ["intro", "msg", "list", "ungraded"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .creditAchieved,
+                name,
+            ).eq(1);
+        }
+
+        async function check(credit: number, numCompleted: number) {
+            stateVariables = await getStateVariables(core);
+            expect(stateVariables[sIdx].stateValues.creditAchieved).closeTo(
+                credit,
+                1e-12,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.creditAchieved,
+            ).closeTo(credit, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                    .numCompleted,
+            ).eq(numCompleted);
+        }
+
+        // The prose step is complete as soon as it is shown, but earns nothing.
+        await check(0, 1);
+
+        for (const [name, latex, credit, numCompleted] of [
+            ["a1", "1", 0.5, 4],
+            ["a2", "2", 1, 5],
+        ] as const) {
+            const answerIdx = await resolvePathToNodeIdx(name);
+            await submitMathAnswer({
+                core,
+                latex,
+                answerIdx,
+                mathInputIdx: getMathInputIdx(stateVariables, answerIdx),
+            });
+            await check(credit, numCompleted);
+        }
+    });
+
     // A cascade that sets no step colors passes on those of the section
     // around it, so its steps color their heading bars as they would outside
     // it.

@@ -324,6 +324,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0222": "angle-not-a-number",
     "doenet-w0223": "update-value-list-not-set",
     "doenet-w0224": "reference-name-item-type-unreadable",
+    "doenet-w0225": "interval-endpoints-too-many",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
