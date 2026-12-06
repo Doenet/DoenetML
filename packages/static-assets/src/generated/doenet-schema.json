@@ -2516,7 +2516,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -3071,7 +3071,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -3626,7 +3626,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -4387,7 +4387,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -47255,7 +47255,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -48059,7 +48059,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -48863,7 +48863,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -49667,7 +49667,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -50471,7 +50471,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -51284,7 +51284,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -52088,7 +52088,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -52901,7 +52901,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -53714,7 +53714,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -54527,7 +54527,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -55340,7 +55340,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -56144,7 +56144,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -56948,7 +56948,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -57752,7 +57752,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -58556,7 +58556,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -59360,7 +59360,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -60164,7 +60164,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -60931,7 +60931,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -61740,7 +61740,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -62341,7 +62341,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -62690,7 +62690,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -63244,7 +63244,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -71490,7 +71490,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -72045,7 +72045,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -78495,7 +78495,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
