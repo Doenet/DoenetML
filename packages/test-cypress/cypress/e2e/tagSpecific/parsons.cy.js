@@ -866,6 +866,17 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
                 ).to.be.true;
                 const box = li.getBoundingClientRect();
                 expect(c.right).lte(box.right + 0.5);
+                // The text stays inside the content box: either nothing
+                // overflows it, or the box clips what does (and scrolls).
+                if (
+                    content.ownerDocument.defaultView.getComputedStyle(content)
+                        .overflowX === "visible"
+                ) {
+                    expect(
+                        content.scrollWidth,
+                        `text inside its box: ${li.textContent}`,
+                    ).lte(content.clientWidth + 1);
+                }
                 if (content.scrollWidth > content.clientWidth + 1) {
                     expect(content.getAttribute("tabindex")).eq("0");
                 } else {
