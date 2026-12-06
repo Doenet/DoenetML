@@ -960,7 +960,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 // to, as one written alone is (#2775), not one coordinate
                 const values = desired.map((value) => {
                     const entry = entryValueOfType(value, entryType);
-                    return listClass.entriesHaveListDimensions === undefined
+                    return listClass.coordinatesArrayName === undefined
                         ? entry
                         : coordinatesValueOf(entry);
                 });

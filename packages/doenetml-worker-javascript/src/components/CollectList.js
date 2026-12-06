@@ -33,7 +33,6 @@ import {
     coordinatesOf,
     coordinatesValue,
     entryVariableName,
-    withNumDimensions,
 } from "./abstract/GraphicalValueList";
 
 /**
@@ -862,33 +861,16 @@ function returnCollectedGraphicalDefinitions(listClass, definitions) {
         },
     };
 
-    // Each value has its own number of dimensions, or the list's for a
-    // vector list's entries, as a point or vector list's does
-    // (`entriesHaveListDimensions`).
+    // Each value has its own number of dimensions, as a point or vector
+    // list's does (D53 item 1).
     const values = definitions[arrayName];
     collected[arrayName] = {
         ...values,
-        returnArrayDependenciesByKey(args) {
-            const dependencies = values.returnArrayDependenciesByKey(args);
-            dependencies.globalDependencies = {
-                ...dependencies.globalDependencies,
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
-            };
-            return dependencies;
-        },
         arrayDefinitionByKey(args) {
             const result = values.arrayDefinitionByKey(args);
             const entries = result.setValue[arrayName];
             for (const arrayKey in entries) {
-                entries[arrayKey] = listClass.entriesHaveListDimensions
-                    ? withNumDimensions(
-                          entries[arrayKey],
-                          args.globalDependencyValues.numDimensions,
-                      )
-                    : coordinatesValue(entries[arrayKey]);
+                entries[arrayKey] = coordinatesValue(entries[arrayKey]);
             }
             return result;
         },

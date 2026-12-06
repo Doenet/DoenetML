@@ -1547,33 +1547,35 @@ describe("Point and vector lists as list components @group4", async () => {
         }
 
         // a coordinate of the head keeps the tail; one of the tail keeps the
-        // displacement; the magnitude scales the displacement
+        // displacement; the magnitude scales the displacement. A
+        // two-dimensional entry beside one in three keeps its own two (D53
+        // item 1): its tail and head have two coordinates
         expect(await write("headX1", "9")).eqls({
-            first: "(0, 0, 0) (9, 4, 0)",
-            second: "(1, 1, 0) (4, 5, 0); (1, 1) (4, 5)",
+            first: "(0, 0) (9, 4)",
+            second: "(1, 1) (4, 5); (1, 1) (4, 5)",
         });
         expect(await write("tail2", "7")).eqls({
-            first: "(0, 7, 0) (9, 11, 0)",
-            second: "(1, 1, 0) (4, 5, 0); (1, 1) (4, 5)",
+            first: "(0, 7) (9, 11)",
+            second: "(1, 1) (4, 5); (1, 1) (4, 5)",
         });
         expect(await write("magnitude", "10")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(1, 1, 0) (4, 5, 0); (1, 1) (4, 5)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(1, 1) (4, 5); (1, 1) (4, 5)",
         });
 
         // an authored vector in two dimensions, among entries in three, is
         // written in its own two
         expect(await write("vHeadX2", "8")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(1, 1, 0) (4, 8, 0); (1, 1) (4, 8)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(1, 1) (4, 8); (1, 1) (4, 8)",
         });
         expect(await write("vTailX1", "2")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(2, 1, 0) (5, 8, 0); (2, 1) (5, 8)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(2, 1) (5, 8); (2, 1) (5, 8)",
         });
         expect(await write("vTail", "(3,3)")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(3, 3, 0) (6, 10, 0); (3, 3) (6, 10)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(3, 3) (6, 10); (3, 3) (6, 10)",
         });
     });
 

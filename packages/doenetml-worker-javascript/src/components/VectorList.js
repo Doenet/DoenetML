@@ -7,14 +7,13 @@ import GraphicalValueList, {
     numericalCoordinates,
     vectorOf,
     withNumDimensions,
-    entryEditKeepsOwnDimension,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
 import {
     convertValueToMathExpression,
     returnGraphicalStyleDescriptionDefinitions,
 } from "@doenet/utils";
-import { coordinatesValueOf } from "../utils/math";
+import { coordinatesValueOf, editKeepsDimension } from "../utils/math";
 
 /**
  * A list of vectors, held as the math of each vector's displacement
@@ -27,6 +26,14 @@ import { coordinatesValueOf } from "../utils/math";
  * it with the text it came from (`pieceTailWrites`). An entry from an
  * authored `<vector>` has the vector's tail and head, and a drag of it is a
  * drag of that vector.
+ *
+ * Each entry keeps its own dimension beside entries of another (D53 item
+ * 1), as a point list's does: its displacement, tail and head, its text and
+ * what a reference to it gets (`$vl[2]`, `$vl[2].tail`) have its own
+ * coordinates, its tail by default the origin of its own dimension. Only
+ * the numbers its renderer draws (`entryNumericalEndpoints`) and the array
+ * by entry and coordinate (`vectors`) have the list's, a coordinate it does
+ * not have being 0.
  */
 export default class VectorList extends GraphicalValueList {
     constructor(args) {
@@ -64,8 +71,6 @@ export default class VectorList extends GraphicalValueList {
 
     static coordinatesArrayName = "vectors";
 
-    // The tails and heads are computed with the list's number of dimensions.
-    static entriesHaveListDimensions = true;
     static coordinatesArrayPrefix = "vectorX";
 
     static get listEntryChildRendererVariables() {
@@ -509,11 +514,7 @@ export default class VectorList extends GraphicalValueList {
                         dependencyType: "stateVariable",
                         variableName: "tailsShadow",
                     },
-                    numDimensions: {
-                        dependencyType: "stateVariable",
-                        variableName: "numDimensions",
-                    },
-                    // each entry's own, which a tail written keeps
+                    // each entry's own, which its tail has
                     entryNumDimensions: {
                         dependencyType: "stateVariable",
                         variableName: "entryNumDimensions",
@@ -545,7 +546,7 @@ export default class VectorList extends GraphicalValueList {
                 dependencyNamesByKey,
                 workspace,
             }) {
-                const { entryStructure, numDimensions } = globals;
+                const { entryStructure } = globals;
                 const pieceTailWrites = {
                     ...globals.pieceTailWrites,
                 };
@@ -572,41 +573,27 @@ export default class VectorList extends GraphicalValueList {
                         key,
                     );
                     // A tail keeps the entry's own dimension (D53 item 1,
-                    // D85 item 6), shown with the list's, those past its own
-                    // 0: another snaps back whole, rather than being cut
-                    // to the `<vector>` it comes from (#2775).
+                    // D85 item 6): another snaps back whole, rather than
+                    // being cut to the `<vector>` it comes from (#2775).
                     // vector arithmetic (`$T+(1,1)`) is the coordinates
                     // it evaluates to, as for a `<vector>`'s tail (#2775)
                     const given = coordinatesValue(
                         coordinatesValueOf(convertValueToMathExpression(value)),
                     );
-                    const childEndpoints =
-                        globalDependencyValues.entryChildEndpoints[ind];
-                    const ownNumDimensions = childEndpoints
-                        ? coordinatesOf(childEndpoints.tail).length
-                        : globals.entryNumDimensions[ind];
+                    const current = entryTail(globalDependencyValues, ind);
                     if (
-                        Number.isFinite(ownNumDimensions) &&
-                        !entryEditKeepsOwnDimension(
+                        !editKeepsDimension(
                             given,
-                            ownNumDimensions,
-                            numDimensions,
+                            coordinatesOf(current).length,
                         )
                     ) {
                         return { success: false };
                     }
-                    // a `<vector>` the entry comes from is written its own
-                    let tail = withNumDimensions(
-                        given,
-                        childEndpoints && Number.isFinite(ownNumDimensions)
-                            ? ownNumDimensions
-                            : numDimensions,
-                    );
+                    let tail = given;
                     if (hasUnspecifiedCoordinate(tail)) {
                         tail = withSpecifiedCoordinates(
                             tail,
-                            workspace.writtenTails[ind] ??
-                                entryTail(globalDependencyValues, ind),
+                            workspace.writtenTails[ind] ?? current,
                         );
                     }
                     workspace.writtenTails[ind] = tail;
@@ -681,10 +668,6 @@ export default class VectorList extends GraphicalValueList {
                     dependencyType: "stateVariable",
                     variableName: arrayName,
                 },
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
@@ -692,10 +675,7 @@ export default class VectorList extends GraphicalValueList {
                         const childHead =
                             dependencyValues.entryChildEndpoints[ind]?.head;
                         if (childHead !== undefined) {
-                            return withNumDimensions(
-                                childHead,
-                                dependencyValues.numDimensions,
-                            );
+                            return childHead;
                         }
                         return sumOf(tail, dependencyValues.values[ind]);
                     }),
@@ -726,7 +706,9 @@ export default class VectorList extends GraphicalValueList {
         };
 
         // The tail and head of each entry as numbers, which its renderer
-        // draws.
+        // draws, with the list's number of dimensions, a coordinate the
+        // entry does not have being 0, so that every entry of a list in a
+        // graph is drawn in its plane.
         stateVariableDefinitions.entryNumericalEndpoints = {
             returnDependencies: () => ({
                 entryTails: {
@@ -746,12 +728,15 @@ export default class VectorList extends GraphicalValueList {
                 setValue: {
                     entryNumericalEndpoints: dependencyValues.entryTails.map(
                         (tail, ind) => {
+                            const { numDimensions } = dependencyValues;
                             const endpoints = [
-                                numericalCoordinates(tail),
+                                tail,
+                                dependencyValues.entryHeads[ind],
+                            ].map((x) =>
                                 numericalCoordinates(
-                                    dependencyValues.entryHeads[ind],
+                                    withNumDimensions(x, numDimensions),
                                 ),
-                            ];
+                            );
                             // a vector in one dimension has numbers for
                             // endpoints, as for a `<vector>`
                             return dependencyValues.numDimensions === 1
@@ -1069,7 +1054,7 @@ function withEndpoints(
 /**
  * The tail of entry `ind`, from `entryTails`'s dependencies: the child's,
  * the one written to it or to its shadowed value, or the origin, with the
- * list's number of dimensions.
+ * entry's own number of dimensions (D53 item 1).
  */
 function entryTail(
     {
@@ -1077,39 +1062,43 @@ function entryTail(
         entryChildEndpoints,
         pieceTailWrites,
         tailsShadow,
-        numDimensions,
+        entryNumDimensions,
     },
     ind,
 ) {
     const source = entryStructure[ind];
-    let tail = entryChildEndpoints[ind]?.tail;
-    if (tail === undefined) {
-        const written =
-            source?.writeKey !== undefined
-                ? pieceTailWrites[source.writeKey]
-                : source?.shadowInd !== undefined
-                  ? tailsShadow?.[source.shadowInd]
-                  : undefined;
-        tail =
-            written === undefined || written === null
-                ? me.fromAst(0)
-                : coordinatesValue(written);
+    const childTail = entryChildEndpoints[ind]?.tail;
+    if (childTail !== undefined) {
+        return coordinatesValue(childTail);
     }
-    return withNumDimensions(tail, numDimensions);
+    const written =
+        source?.writeKey !== undefined
+            ? pieceTailWrites[source.writeKey]
+            : source?.shadowInd !== undefined
+              ? tailsShadow?.[source.shadowInd]
+              : undefined;
+    const tail =
+        written === undefined || written === null
+            ? me.fromAst(0)
+            : coordinatesValue(written);
+    // a tail written before a whole-list write changed the entry's
+    // dimension (D85 item 2) is given the entry's
+    const numDimensions = entryNumDimensions?.[ind];
+    return Number.isFinite(numDimensions)
+        ? withNumDimensions(tail, numDimensions)
+        : tail;
 }
 
 /**
  * `value`, a math of coordinates, with its first coordinates the numbers
- * `numbers` and the rest as they are.
+ * `numbers` and the rest as they are: its own number of them, so that a drag
+ * in a graph keeps an entry of one dimension (D53 item 1, D85 item 6).
  */
 function withCoordinates(value, numbers) {
-    const coordinates = coordinatesOf(value);
     return vectorOf(
-        numbers.length >= coordinates.length
-            ? numbers.map((x) => me.fromAst(x))
-            : coordinates.map((x, i) =>
-                  i < numbers.length ? me.fromAst(numbers[i]) : x,
-              ),
+        coordinatesOf(value).map((x, i) =>
+            i < numbers.length ? me.fromAst(numbers[i]) : x,
+        ),
     );
 }
 
@@ -1212,22 +1201,10 @@ export function withDisplacementsWrittenWithTails(
                     const given = coordinatesValue(
                         convertValueToMathExpression(value),
                     );
-                    // the entry's own dimension, its source's (D53 item 1):
-                    // for an entry of a list a `<collect>` collects, that
-                    // entry's, not the list's its tail is shown with (#2775)
-                    const ownNumDimensions = (
-                        await args.stateValues.entryNumDimensions
-                    )?.[arrayKey];
+                    // the entry's own dimension, its source's (D53 item 1)
                     let displacement;
                     if (
-                        !entryEditKeepsOwnDimension(
-                            given,
-                            Number.isFinite(ownNumDimensions)
-                                ? ownNumDimensions
-                                : coordinatesOf(endpointsOf(arrayKey).tail)
-                                      .length,
-                            args.globalDependencyValues.numDimensions,
-                        )
+                        !editKeepsDimension(given, coordinatesOf(before).length)
                     ) {
                         // a write split by coordinate is refused whole, as
                         // `graphicalEntryValuesDefinition` refuses it: the
@@ -1238,10 +1215,7 @@ export function withDisplacementsWrittenWithTails(
                         }
                         displacement = before;
                     } else {
-                        displacement = withNumDimensions(
-                            given,
-                            args.globalDependencyValues.numDimensions,
-                        );
+                        displacement = given;
                     }
                     if (hasUnspecifiedCoordinate(displacement)) {
                         displacement = withSpecifiedCoordinates(
@@ -1314,14 +1288,20 @@ export function writesToVector(written, stateValues) {
 /** The sum of two maths of coordinates, coordinate by coordinate. */
 export function sumOf(a, b) {
     const bs = coordinatesOf(b);
-    return vectorOf(coordinatesOf(a).map((x, i) => x.add(bs[i]).simplify()));
+    return vectorOf(
+        coordinatesOf(a).map((x, i) =>
+            x.add(bs[i] ?? me.fromAst(0)).simplify(),
+        ),
+    );
 }
 
 /** The difference of two maths of coordinates, coordinate by coordinate. */
 export function differenceOf(a, b) {
     const bs = coordinatesOf(b);
     return vectorOf(
-        coordinatesOf(a).map((x, i) => x.subtract(bs[i]).simplify()),
+        coordinatesOf(a).map((x, i) =>
+            x.subtract(bs[i] ?? me.fromAst(0)).simplify(),
+        ),
     );
 }
 
