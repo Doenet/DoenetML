@@ -753,6 +753,7 @@ export type MessageKey =
     | "reference-name-type-changes-with-branch"
     | "reference-index-into-select-of-no-options"
     | "reference-index-into-branches"
+    | "weight-ignored-without-aggregate-scores"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1572,6 +1573,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "reference-name-type-changes-with-branch",
     "reference-index-into-select-of-no-options",
     "reference-index-into-branches",
+    "weight-ignored-without-aggregate-scores",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

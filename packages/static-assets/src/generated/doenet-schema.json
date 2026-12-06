@@ -2518,7 +2518,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -2612,14 +2612,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -2701,6 +2693,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -3077,7 +3075,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -3171,14 +3169,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -3260,6 +3250,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -3636,7 +3632,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -3730,14 +3726,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -3819,6 +3807,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -4399,7 +4393,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -4493,14 +4487,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -4582,6 +4568,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -47285,7 +47277,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -47530,14 +47522,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -47675,6 +47659,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -48093,7 +48083,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -48338,14 +48328,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -48483,6 +48465,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -48901,7 +48889,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -49146,14 +49134,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -49291,6 +49271,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -49709,7 +49695,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -49954,14 +49940,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -50099,6 +50077,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -50517,7 +50501,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -50771,14 +50755,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -50916,6 +50892,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -51334,7 +51316,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -51579,14 +51561,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -51724,6 +51698,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -52142,7 +52122,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -52396,14 +52376,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -52541,6 +52513,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -52959,7 +52937,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -53213,14 +53191,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -53358,6 +53328,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -53776,7 +53752,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -54030,14 +54006,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -54175,6 +54143,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -54593,7 +54567,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -54847,14 +54821,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -54992,6 +54958,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -55410,7 +55382,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -55655,14 +55627,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -55800,6 +55764,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -56218,7 +56188,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -56463,14 +56433,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -56608,6 +56570,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -57026,7 +56994,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -57271,14 +57239,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -57416,6 +57376,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -57834,7 +57800,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -58079,14 +58045,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -58224,6 +58182,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -58642,7 +58606,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -58887,14 +58851,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -59032,6 +58988,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -59450,7 +59412,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -59695,14 +59657,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -59840,6 +59794,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -60258,7 +60218,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -60487,14 +60447,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -60611,6 +60563,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -61029,7 +60987,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -61279,14 +61237,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -61424,6 +61374,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -61842,7 +61798,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -62092,14 +62048,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -62237,6 +62185,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -62445,7 +62399,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -62539,14 +62493,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -62628,6 +62574,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -62796,7 +62748,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -62890,14 +62842,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -62979,6 +62923,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -63354,7 +63304,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -63448,14 +63398,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -63537,6 +63479,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -71608,7 +71556,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -71702,14 +71650,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -71791,6 +71731,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -72167,7 +72113,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -72261,14 +72207,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -72350,6 +72288,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -78631,7 +78575,7 @@
                 },
                 {
                     "name": "weight",
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
+                    "description": "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
                     "groupName": "scoring",
                     "defaultValue": 1,
                     "type": "number"
@@ -78725,14 +78669,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true,
-                    "groupName": "scoring"
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -78814,6 +78750,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",

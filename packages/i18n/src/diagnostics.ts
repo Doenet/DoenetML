@@ -338,6 +338,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0241": "matching-all-premises-hidden",
     "doenet-w0242": "matching-no-premises",
     "doenet-w0253": "parsons-all-correct-blocks-hidden",
+    "doenet-w0254": "weight-ignored-without-aggregate-scores",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

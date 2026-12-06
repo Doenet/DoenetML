@@ -172,6 +172,10 @@ export default class Document extends BaseComponent {
         // it goes too rather than being overridden the way `creditAchieved` is.
         delete stateVariableDefinitions.creditAchievedForProgress;
 
+        // Nor does it carry a weight: it has no `weight` attribute, and no
+        // container around it to weigh it in.
+        delete stateVariableDefinitions.weight;
+
         // The shared submit labels read the *enclosing* document's language,
         // which is right for everything inside a document and wrong for the
         // document itself: an ancestor dependency skips the component it runs
