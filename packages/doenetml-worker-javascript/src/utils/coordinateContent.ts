@@ -17,6 +17,7 @@
 import me from "math-expressions";
 import { codedDiagnostic } from "./diagnostics";
 import { numCoordinatesOf, withAngleBracketsWritten } from "./math";
+import { suggestionArgs } from "./dast/nameCase";
 import { breakEmbeddedStringByCommas } from "../components/commonsugar/breakstrings";
 
 /** The attributes that give a point's coordinates one by one. */
@@ -244,7 +245,7 @@ export function contentDiagnosticsFromValue({
                           : "arrayInContent",
                     kind,
                     value: value.toString(),
-                    suggestion: tupleSuggestedFor(value),
+                    ...suggestionArgs(tupleSuggestedFor(value)),
                     source: (!entryOfList && attribute) || "",
                     sourceType: "math",
                 },
@@ -313,14 +314,18 @@ export function isNotCoordinates(value: any): boolean {
 /**
  * The tuple of the entries of `value`, an array or a set, or of the
  * endpoints of an interval, that a message suggests writing instead:
- * `(5, 6)` for `[5, 6]`, `{5, 6}` or `(5, 6]`.
+ * `(5, 6)` for `[5, 6]`, `{5, 6}` or `(5, 6]`; `undefined` when there are
+ * no entries (an empty set, `{}`), as `()` isn't coordinates either.
  */
-function tupleSuggestedFor(value: any): string {
+function tupleSuggestedFor(value: any): string | undefined {
     const tree = value.tree;
     const entries =
         tree[0] === "interval" && Array.isArray(tree[1])
             ? tree[1].slice(1)
             : tree.slice(1);
+    if (entries.length === 0) {
+        return undefined;
+    }
     return me.fromAst(["tuple", ...entries]).toString();
 }
 

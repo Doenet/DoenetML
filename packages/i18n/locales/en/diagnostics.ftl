@@ -1173,15 +1173,14 @@ latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can
 # "`x` and `z`", of $attributesCount attributes) give every coordinate the
 # content would: a coordinate none of them gives is past the content's, and 0
 # (`<point x="3" z="7">5</point>`, whose content gives one coordinate, is
-# `(3, 0, 7)`, #2778). Tag and attribute names stay in English.
+# `(3, 0, 7)`, #2778). The English is passive so it needn't agree with
+# $attributesCount; a language whose verb must agree can select on it. Tag
+# and attribute names stay in English.
 content-unused-attributes-give-value = { $reason ->
         [coords] `coords` gives every coordinate of this `<{ $componentType }>`, so its content isn't used. Remove the content or `coords`.
         [displacement] `displacement` gives this `<{ $componentType }>` its whole value, so its content isn't used. Remove the content or `displacement`.
         [xs] `xs` gives every coordinate of this `<{ $componentType }>`, so its content isn't used. Remove the content or `xs`.
-       *[coordinates] { $attributes } { $attributesCount ->
-            [one] gives
-           *[other] give
-        } every coordinate the content of this `<{ $componentType }>` would, so its content isn't used. Remove the content or { $attributes }.
+       *[coordinates] Every coordinate the content of this `<{ $componentType }>` would give is given by { $attributes }, so its content isn't used. Remove the content or { $attributes }.
     }
 
 # A `<math>` child of a `<matrix>` that the matrix doesn't use (#2546). A
@@ -1997,8 +1996,10 @@ type-change-property-not-one-value = { $holds ->
 # whose content (or `coords` or `displacement`) is an array in square
 # brackets, `[5, 6]`, which isn't coordinates (#2737), or a set, `{5, 6}`,
 # or an interval, `(5, 6]` (#2778), as $kind says (`array`, `set` or
-# `interval`): $suggestion is the same entries (an interval's endpoints) in
-# parentheses, `(5, 6)`, and $source is empty.
+# `interval`): $suggestion (when $hasSuggestion is `true`) is the same
+# entries (an interval's endpoints) in parentheses, `(5, 6)`; an empty set,
+# `{}`, has no entries to suggest, so $hasSuggestion is `false`. $source is
+# empty.
 # `arrayInList` is the same for an entry of a list of points or vectors,
 # written in a list and not as a tag of its own (`[3,4]` in
 # `<lineSegment endpoints="[3,4] (1,2)">` or in a `<pointList>`): the message
@@ -2012,17 +2013,26 @@ type-change-value-not-convertible =
             [set] a set
             [interval] an interval
            *[array] an array
-        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
+        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{ $hasSuggestion ->
+            [true] , such as { $suggestion }.
+           *[other] .
+        }
         [arrayInAttribute] `{ $source }` reads { $value }, { $kind ->
             [set] a set
             [interval] an interval
            *[array] an array
-        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
+        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{ $hasSuggestion ->
+            [true] , such as { $suggestion }.
+           *[other] .
+        }
         [arrayInContent] This `<{ $componentType }>` reads { $value }, { $kind ->
             [set] a set
             [interval] an interval
            *[array] an array
-        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
+        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{ $hasSuggestion ->
+            [true] , such as { $suggestion }.
+           *[other] .
+        }
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
         [measureFromText] A `<{ $componentType }>` can't be made from `{ $source }` while its text, “{ $value }”, can't be read as math, so it is missing until it can. If the text is LaTeX, write `isLatex` on it.

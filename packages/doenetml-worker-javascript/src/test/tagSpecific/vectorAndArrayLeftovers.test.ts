@@ -148,7 +148,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
         expect(await text("mi")).eq("⟨1, 2⟩");
         // its size is known at load, as `⟨5,6⟩`'s is
         expect(diagnostics("doenet-w0202")).eqls([
-            "warning: `x` and `y` give every coordinate the content of this `<point>` would, so its content isn't used. Remove the content or `x` and `y`.",
+            "warning: Every coordinate the content of this `<point>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
         ]);
     });
 
@@ -173,6 +173,23 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
         ]);
         // one cause, one diagnostic: no `w0006` for the ray's counts
         expect(diagnostics("doenet-w0006")).eqls([]);
+    });
+
+    it("an empty set suggests no tuple, there being no entries to write in one", async () => {
+        const { text, diagnostics } = await load(`
+    <graph decorative>
+      <point name="P1">{}</point>
+      <pointList name="pl">{} (1,2)</pointList>
+      <ray name="r" endpoint="{}" through="(1,2)"/>
+    </graph>
+    <p name="p">$P1 $pl</p>
+    `);
+        expect(await text("p")).eq("＿ ＿, (1, 2)");
+        expect(diagnostics("doenet-i0053")).eqls([
+            "warning: This `<point>` reads {}, a set, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses.",
+            "warning: An entry of this list, {}, is a set, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses.",
+            "warning: `endpoint` reads {}, a set, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses.",
+        ]);
     });
 
     it("a math holding an array as an entry of a list of points or vectors is blank, with the entry's diagnostic", async () => {
@@ -320,7 +337,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     `);
         expect(await text("p")).eq("(3, 0, 7) ＿");
         expect(diagnostics("doenet-w0202")).eqls([
-            "warning: `x` and `z` give every coordinate the content of this `<point>` would, so its content isn't used. Remove the content or `x` and `z`.",
+            "warning: Every coordinate the content of this `<point>` would give is given by `x` and `z`, so its content isn't used. Remove the content or `x` and `z`.",
         ]);
     });
 

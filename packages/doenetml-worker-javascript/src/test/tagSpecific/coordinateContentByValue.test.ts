@@ -59,7 +59,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     }
 
     const overriddenByX = (componentType: string) =>
-        `\`x\` gives every coordinate the content of this \`<${componentType}>\` would, so its content isn't used. Remove the content or \`x\`.`;
+        `Every coordinate the content of this \`<${componentType}>\` would give is given by \`x\`, so its content isn't used. Remove the content or \`x\`.`;
 
     for (const componentType of ["point", "vector"]) {
         it(`<${componentType} x="3">$ml[$i]</${componentType}>: coordinate by coordinate, with an info while the content is overridden entirely (D49 decision 3)`, async () => {
@@ -120,7 +120,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     `);
             expect(await text("p")).eq("[(1, 2)]");
             expect(diagnostics("doenet-w0202")).eqls([
-                `warning: \`x\` and \`y\` give every coordinate the content of this \`<${componentType}>\` would, so its content isn't used. Remove the content or \`x\` and \`y\`.`,
+                `warning: Every coordinate the content of this \`<${componentType}>\` would give is given by \`x\` and \`y\`, so its content isn't used. Remove the content or \`x\` and \`y\`.`,
             ]);
             // with a coordinate the attributes don't give, it is used
             const second = await load(`
@@ -166,7 +166,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
 
         it(`<${componentType} x="3" z="7"> overrides content of one coordinate entirely: its \`y\` is 0, not from the content`, async () => {
             const overriddenByXZ = (level: string) =>
-                `${level}: \`x\` and \`z\` give every coordinate the content of this \`<${componentType}>\` would, so its content isn't used. Remove the content or \`x\` and \`z\`.`;
+                `${level}: Every coordinate the content of this \`<${componentType}>\` would give is given by \`x\` and \`z\`, so its content isn't used. Remove the content or \`x\` and \`z\`.`;
             const { text, diagnostics, type } = await load(`
     <mathList name="ml">5, (4,5)</mathList>
     <mathInput name="i" prefill="1"><shortDescription>i</shortDescription></mathInput>
