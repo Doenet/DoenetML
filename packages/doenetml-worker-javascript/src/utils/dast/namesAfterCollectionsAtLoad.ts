@@ -149,10 +149,7 @@ export function namesAfterCollectionsDiagnostics(
             collection?.componentType === "_error"
         ) {
             const mark: any = component.doenetAttributes?.typeChangeAtLoad;
-            if (
-                mark?.code === "doenet-w0200" ||
-                mark?.code === "doenet-w0104"
-            ) {
+            if (mark?.code === "doenet-w0200") {
                 delete component.doenetAttributes!.typeChangeAtLoad;
             }
             continue;
@@ -312,15 +309,9 @@ export function checkNamesAfterCollectionsAtLoad({
             }
         }
         // what a reference among its children, as the one an `extend` of a
-        // list is made with, or a `<group>` holding one, names; not what a
-        // `copy` of a list given entries of its own is made with, whose
-        // entries those replace (`replacedInCopy`)
+        // list is made with, or a `<group>` holding one, names
         for (const child of node.children ?? []) {
-            if (
-                typeof child !== "object" ||
-                child.componentType !== "_copy" ||
-                child.doenetAttributes?.contentReplaced
-            ) {
+            if (typeof child !== "object" || child.componentType !== "_copy") {
                 continue;
             }
             const childRef = refOf(child);
@@ -334,47 +325,6 @@ export function checkNamesAfterCollectionsAtLoad({
             }
         }
         return false;
-    }
-
-    /**
-     * Whether `name` is the name of a component written in what the list at
-     * `idx` copies, when the list is a `copy` given entries of its own,
-     * which replace its source's (`contentReplaced`, `convertToCopy.ts`, D78
-     * decision 2): `h` of `<mathList copy="$L" name="L2"><math>3</math>
-     * </mathList>`, where `L` holds `<math name="h">`, is not in `L2`, so
-     * `$L2.h` can never give anything (D75). So is a copy of such a copy
-     * (`<mathList copy="$L2" name="L3"/>`), which holds only its entries.
-     */
-    function replacedInCopy(
-        idx: number,
-        name: string,
-        seen: Set<number> = new Set(),
-    ): boolean {
-        const node = componentsByIdx.get(idx) ?? copiesByCreatedIdx.get(idx);
-        if (
-            !node ||
-            seen.has(node.componentIdx) ||
-            declaresOutsideItems(node, name)
-        ) {
-            return false;
-        }
-        seen.add(node.componentIdx);
-        return (node.children ?? []).some((child) => {
-            if (typeof child !== "object" || child.componentType !== "_copy") {
-                return false;
-            }
-            const ref = refOf(child);
-            if (
-                ref === undefined ||
-                !(ref.nodeIdx >= 0) ||
-                (ref.unresolvedPath?.length ?? 0) > 0
-            ) {
-                return false;
-            }
-            return child.doenetAttributes?.contentReplaced
-                ? writtenInside(ref.nodeIdx, name)
-                : replacedInCopy(ref.nodeIdx, name, seen);
-        });
     }
 
     /**
@@ -1296,29 +1246,6 @@ export function checkNamesAfterCollectionsAtLoad({
             return;
         }
         const reference = doenetMLReferenceAsWritten(ref.originalPath, sources);
-        if (
-            !ofProperty &&
-            !NAMES_BELONG_TO_ITEMS.has(collection) &&
-            allNames.has(first.name) &&
-            replacedInCopy(nodeIdx, first.name)
-        ) {
-            // a name among the entries the copy's own replace: it names
-            // nothing, and never will (D75), an error as a typo is
-            namesNothing(component, ref, collectionNode, {
-                code: "doenet-w0104",
-                args: {
-                    reference,
-                    hasSuggestion: "false",
-                    reason: "contentReplaced",
-                    name: first.name,
-                },
-                error: true,
-                inReferences,
-                owner,
-                attributeName,
-            });
-            return;
-        }
         const itemItself =
             !ofProperty &&
             isItemItself(writtenCollection(nodeIdx), collection, first.name);
@@ -1361,42 +1288,7 @@ export function checkNamesAfterCollectionsAtLoad({
         // proves it gives nothing); after the typed tags, and a property
         // holding several values, a warning for now. It names nothing (a
         // blank, or a missing tag) either way.
-        namesNothing(component, ref, collectionNode, {
-            code: "doenet-w0200",
-            args,
-            error: writtenAs === "list" && !ofProperty,
-            inReferences,
-            owner,
-            attributeName,
-        });
-    }
-
-    /**
-     * Make the reference `component` (`ref`, after `collectionNode`) name
-     * nothing, with the diagnostic `code`: a tag is missing, marked as
-     * `typeChangeAtLoad` marks one, and reported with those (`Copy.js`);
-     * another reference is a blank.
-     */
-    function namesNothing(
-        component: SerializedComponent,
-        ref: NonNullable<ReturnType<typeof refOf>>,
-        collectionNode: SerializedComponent | undefined,
-        {
-            code,
-            args,
-            error,
-            inReferences,
-            owner,
-            attributeName,
-        }: {
-            code: "doenet-w0200" | "doenet-w0104";
-            args: Record<string, unknown>;
-            error: boolean;
-            inReferences: boolean;
-            owner?: SerializedComponent;
-            attributeName?: string;
-        },
-    ) {
+        const onList = writtenAs === "list" && !ofProperty;
         const isTag =
             !inReferences &&
             (component.doenetAttributes?.forList !== undefined ||
@@ -1410,35 +1302,25 @@ export function checkNamesAfterCollectionsAtLoad({
             component.doenetAttributes = {
                 ...component.doenetAttributes,
                 typeChangeAtLoad: {
-                    code,
+                    code: "doenet-w0200",
                     args,
-                    ...(error && { error: true }),
+                    ...(onList && { error: true }),
                 },
             };
             found.push({ component, collection: collectionNode });
             return;
         }
-        const reference = doenetMLReferenceAsWritten(ref.originalPath, sources);
         found.push({
             component,
             collection: collectionNode,
-            diagnostic:
+            diagnostic: codedDiagnostic({
+                type: onList ? "error" : "warning",
                 // written out, as `lint:i18n` reads the code beside `code:`
-                code === "doenet-w0104"
-                    ? codedDiagnostic({
-                          type: "error",
-                          code: "doenet-w0104",
-                          args: { ...args, reference } as any,
-                          position: component.position,
-                          sourceDoc: component.sourceDoc,
-                      })
-                    : codedDiagnostic({
-                          type: error ? "error" : "warning",
-                          code: "doenet-w0200",
-                          args: { ...args, reference } as any,
-                          position: component.position,
-                          sourceDoc: component.sourceDoc,
-                      }),
+                code: "doenet-w0200",
+                args: { ...args, reference },
+                position: component.position,
+                sourceDoc: component.sourceDoc,
+            }),
         });
         // a blank, as a reference that names nothing is (D37, `Copy.js`)
         const extending: any = component.extending;

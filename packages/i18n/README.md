@@ -8,7 +8,7 @@ This package is **never published**. Its `vite.config.ts` has no
 `.github/workflows/publish.yml`, so its source rides out inside
 `@doenet/doenetml` (and from there `@doenet/standalone` and
 `@doenet/doenetml-iframe`). Never list it in a changeset — see
-[`.github/skills/changesets/SKILL.md`](../../.github/skills/changesets/SKILL.md).
+[`.claude/skills/changesets/SKILL.md`](../../.claude/skills/changesets/SKILL.md).
 
 ## The two locales
 

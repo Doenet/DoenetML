@@ -7843,7 +7843,8 @@ describe("Extend and references tests @group2", async () => {
                 (await stateOf(core, resolvePathToNodeIdx, "T.ML2")).maths.map(
                     (m: any) => m.tree,
                 ),
-            ).eqls([5]);
+                // a list copy adds its entries after its source's (D71 item 8)
+            ).eqls([1, 2, 5]);
         });
 
         it("an attribute searches the component's written descendants, then the component, ahead of a same-named sibling", async () => {
