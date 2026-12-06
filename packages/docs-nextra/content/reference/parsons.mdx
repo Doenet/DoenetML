@@ -11,7 +11,7 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 Each candidate step is a `<block>{:dn}`. The order in which the non-distractor blocks are written is the correct order; a `<block isDistractor>{:dn}` is a wrong step that must be left unused. An optional `<statement>{:dn}` is shown as the fixed first row of the solution, for the expression or situation the steps start from.
 
-The blocks start in the *unused* area, shuffled for each variant of the document, and the reader moves them into the *solution* area and orders them there: by dragging, with the buttons on each block, or from the keyboard. With a block focused, Enter or Space moves it between the areas, Alt with the up or down arrow moves it within the solution, the up and down arrows alone move focus to the neighbouring block, and Escape abandons a drag. Every move is announced to a screen reader.
+The blocks start in the *unused* area, shuffled for each variant of the document, and the reader moves them into the *solution* area and orders them there: by dragging, with the buttons on each block, or from the keyboard. With a block focused, Enter or Space moves it between the areas, Option (on Apple devices) or Alt (elsewhere) with the up or down arrow moves it within the solution, the up and down arrows alone move focus to the neighboring block in the same area, and Escape abandons a drag. A "Keyboard shortcuts" button under the problem lists these keys. Every move is announced to a screen reader.
 
 Full credit is earned only when the solution area contains exactly the non-distractor blocks, in the order they were written; any other arrangement earns none. The `matchPartial` attribute is accepted but has no effect yet.
 
@@ -19,7 +19,7 @@ A hidden block (`<block hide>{:dn}`) is not shown and is not expected in the sol
 
 Blocks that read the same are interchangeable: when two blocks have the same content (the same text, and the same DoenetML apart from spaces and line breaks at its start and end), either may stand where the other was written, so swapping the two closing `}` lines of a program still earns full credit. Spacing inside the content counts, so `<pre>{:dn}` lines that differ only in indentation are different lines. Two blocks whose content is written differently are never interchangeable, even when they look alike (`<m>y</m>{:dn}` and `<math>y</math>{:dn}`, or two graphs), and neither are blocks made from one template, such as the blocks of a `<repeat>{:dn}`, even when they read the same. A distractor with the same content as a correct block cannot be told apart from it, so either one is accepted in that place, and a warning is reported on the distractor.
 
-The page's markup (its HTML) does not reveal the order the blocks were written in: the blocks are known to it only by their position in the shuffled pile, and an unnamed block, and anything unnamed inside it, gets a random id, as do blocks made by a named `<repeat>{:dn}`. A block's `name` becomes its id in the markup, so give blocks neutral names (`b1`, `b2`, … in a shuffled order, not `step1` or `wrong`) when you name them. This covers what Inspect Element shows; someone who runs scripts in the page can still read the document's state.
+The page's markup (its HTML) does not reveal the order the blocks were written in: the blocks are known to it only by their position in the shuffled pile, and an unnamed block, and anything unnamed inside it, gets a random id, as do blocks made by a named `<repeat>{:dn}`. A name becomes an id in the markup, the name of a block or of anything inside one, so give these neutral names (`b1`, `b2`, … in a shuffled order, not `step1` or `wrong`) when you name them. This covers what Inspect Element shows; someone who runs scripts in the page can still read the document's state.
 
 A `<parsons>{:dn}` must be named for a screen reader with a `<label>{:dn}` (shown above the two areas) or a `<shortDescription>{:dn}` (read but not shown); a hidden or empty label does not count. One with neither is reported as an accessibility violation.
 
@@ -80,7 +80,7 @@ The four correct steps are written in order; the three distractors follow the sa
 <p>Correct order: $p.correctOrder</p>
 ```
 
-A distractor is a plausible wrong step. It is shuffled in with the others, and full credit requires it to stay in the unused area. `correctOrder` lists the indices of the non-distractor blocks in the order they were written.
+A distractor is a plausible wrong step. It is shuffled in with the others, and full credit requires it to stay in the unused area. `correctOrder` lists the indices of the non-distractor blocks in the order they were written (a hidden block is left out).
 
 
 ---

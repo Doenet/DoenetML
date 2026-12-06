@@ -1030,7 +1030,7 @@ describe("Parsons tag tests @group1", async () => {
         expect(sawNonIdentityOrder).eq(true);
     });
 
-    it("in the markup, a named block keeps its name as its id; components elsewhere keep _id_", async () => {
+    it("in the markup, a named block, or a named component inside a block, keeps its name as its id; components elsewhere keep _id_", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="outside">before <m>z</m></p>
@@ -1038,18 +1038,29 @@ describe("Parsons tag tests @group1", async () => {
         <label>Order the steps</label>
         <block name="b1">one</block>
         <block>two</block>
+        <block><p name="inner">three</p></block>
     </parsons>
     `,
         });
         const rendererState = (core as any).core.rendererInstructionBuilder
             .rendererState;
-        const blockIds = rendererState[
+        const blockChildren = rendererState[
             await resolvePathToNodeIdx("p")
-        ].childrenInstructions
-            .filter((child: any) => child?.componentType === "block")
-            .map((child: any) => child.id);
+        ].childrenInstructions.filter(
+            (child: any) => child?.componentType === "block",
+        );
+        const blockIds = blockChildren.map((child: any) => child.id);
         expect(blockIds[0]).eq("b1");
         expect(blockIds[1]).toMatch(/^_oid_/);
+        expect(blockIds[2]).toMatch(/^_oid_/);
+
+        // The docs tell authors to choose neutral names for this reason.
+        const innerIds = rendererState[
+            blockChildren[2].componentIdx
+        ].childrenInstructions
+            .filter((child: any) => child && typeof child === "object")
+            .map((child: any) => child.id);
+        expect(innerIds).eqls(["inner"]);
 
         const outsideChildIds = rendererState[
             await resolvePathToNodeIdx("outside")

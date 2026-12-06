@@ -762,7 +762,7 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         id,
         validationState,
         submitActionWithPending,
-        // A parsons takes a block of its own, so the full labelled button is
+        // A parsons takes a block of its own, so the full labeled button is
         // the default, as for an `<answer>` with no input field.
         wantsFullCheckWorkButton(SVs, true),
         isPending,

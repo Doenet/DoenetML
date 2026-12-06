@@ -139763,7 +139763,7 @@
                     "name": "correctOrder",
                     "type": "numberList",
                     "isArray": false,
-                    "description": "The indices of the non-distractor blocks in the order they were written, counting from 1, which is the arrangement that earns credit."
+                    "description": "The indices of the non-distractor blocks that are not hidden, in the order they were written, counting from 1, which is the arrangement that earns credit."
                 },
                 {
                     "name": "blockOrder",

@@ -466,9 +466,10 @@ export default class Parsons extends BlockScoredComponent {
         };
 
         // The answer-key warnings (no blocks, all distractors, every correct
-        // block hidden, a distractor that reads like a correct block) come from variables the renderer
-        // has no use for and must not see: how many blocks are distractors,
-        // and which read alike, is part of the key. A renderer-facing
+        // block hidden, a distractor that reads like a correct block) come
+        // from variables the renderer has no use for and must not see: how
+        // many blocks are distractors, and which read alike, is part of the
+        // key. A renderer-facing
         // variable is evaluated as soon as the document loads, so this one
         // flag, which depends on them, makes their warnings reach the author
         // at once rather than on the first submission, and tells the
@@ -520,7 +521,7 @@ export default class Parsons extends BlockScoredComponent {
 
         stateVariableDefinitions.correctOrder = {
             description:
-                "The indices of the non-distractor blocks in the order they were written, counting from 1, which is the arrangement that earns credit.",
+                "The indices of the non-distractor blocks that are not hidden, in the order they were written, counting from 1, which is the arrangement that earns credit.",
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "numberList",
@@ -1082,8 +1083,8 @@ export default class Parsons extends BlockScoredComponent {
         // `<parsons>` counts the submission against the section-wide attempts.
         usesContainerAttempt = false,
     }) {
-        // A grader reading the submission sees the blocks' text, not the
-        // indices the shuffled pile happened to give them.
+        // A grader reading the submission sees the blocks' text, not their
+        // authored indices, which mean nothing without the source.
         const blockTexts = await this.stateValues.blockTexts;
 
         return await submitScoredComponentResponses({

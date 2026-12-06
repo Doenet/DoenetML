@@ -1184,8 +1184,8 @@ export class RendererInstructionBuilder {
      * Component indices count up in the order the components were written,
      * so an unnamed component's `_id_<index>` tells anyone reading the page
      * which of two components came first. Where that order is the answer to
-     * a question (the blocks of a `<parsons>`, the items of a `<matching>`),
-     * the component class sets `hidesAuthoredOrder`, and an unnamed component
+     * a question (the blocks of a `<parsons>`), the component class sets
+     * `hidesAuthoredOrder`, and an unnamed component
      * of that class, or inside one, gets a random id instead, the same for as
      * long as the document runs. A component the author named keeps its
      * name. A root name with an index in it (`r:2:1`, the first block made
