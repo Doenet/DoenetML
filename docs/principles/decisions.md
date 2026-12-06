@@ -3900,6 +3900,16 @@ fine and the other isn't.
      suggesting `<list>$s 3</list>`; a matrix's `<row>`/`<column>` and `<controlVectors>` are not
      collections, so their copies replace (COMP-4). A `<label>` in a list's extend is read as the
      list reads it. `<spreadsheet>` as content is PR 76. Leftovers #2804.
+   - **Rows and columns** (decided December 2026): a `<matrix>`'s `<row>`/`<column>` are parts of
+     one mathematical value, so `<row extend="$mr">5</row>` would make a row longer than the
+     matrix's others, a different and ill-formed matrix, not the original with more: `e0057` (its
+     message names `<row>`, the tag written, #2796 item 4). A `<tabular>` and its `<row>` are
+     content, so an extend adds (item 3; already so on main): a row's extend shows the source's
+     cells, linked, then its own; a table's extend its rows, then its own; ragged rows are fine in
+     a table. A `<spreadsheet>`'s `<row>` or `<column>` is a run of cells at positions, not a
+     container of its own: `<spreadsheet extend="$s"><row>…</row></spreadsheet>` adds a row after
+     the source's (or at its `rowNum`), and more cells in a row are cells written at later
+     positions, so no rule of its own is needed (PR 76).
 
 Implementation: **done by #2672** (closing #2668). Leftovers done by #2705 (closing #2677);
 what children on a `copy` do is D78.2.
