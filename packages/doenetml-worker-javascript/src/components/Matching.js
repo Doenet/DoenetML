@@ -628,6 +628,16 @@ export default class Matching extends BlockScoredComponent {
                         );
                     }
                 }
+                // The `matchGroup` an item was given is used only when the
+                // item is in none of this matching's `<match>`es and that
+                // group is not one of them either (a copy of the matching).
+                // An item copied out of one of this matching's `<match>`es
+                // (`<premise extend="$p" />` written outside it) is in no
+                // match, as where it is written says.
+                const fallbackGroup = (item) => {
+                    const group = item.stateValues.matchGroup;
+                    return matchIndices.has(group) ? null : group;
+                };
                 const premiseGroups = dependencyValues.premiseChildren.map(
                     (premise, ind) =>
                         innermostRange(
@@ -635,9 +645,12 @@ export default class Matching extends BlockScoredComponent {
                                 .compositeReplacementRange,
                             ind,
                             matchIndices,
-                        ) ?? premise.stateValues.matchGroup,
+                        ) ?? fallbackGroup(premise),
                 );
                 const groupsWithResponse = new Set();
+                // `<match>`es with more than one response, also when the
+                // others were made by a composite inside the match
+                const matchesWithExtraResponses = new Set();
                 const responseGroups = responses.map((response, ind) => {
                     const group = innermostRange(
                         responses.compositeReplacementRange,
@@ -645,14 +658,31 @@ export default class Matching extends BlockScoredComponent {
                         matchIndices,
                     );
                     if (group === undefined) {
-                        return response.stateValues.matchGroup;
+                        return fallbackGroup(response);
                     }
                     if (groupsWithResponse.has(group)) {
+                        matchesWithExtraResponses.add(group);
                         return null;
                     }
                     groupsWithResponse.add(group);
                     return group;
                 });
+                for (const [name, value] of Object.entries(dependencyValues)) {
+                    if (
+                        name.startsWith("composite") &&
+                        value &&
+                        matchesWithExtraResponses.has(value.componentIdx)
+                    ) {
+                        diagnostics.push(
+                            codedDiagnostic({
+                                type: "warning",
+                                code: "doenet-w0231",
+                                position: value.position,
+                                sourceDoc: value.sourceDoc,
+                            }),
+                        );
+                    }
+                }
                 // A response is found by its own index or, in a copy of the
                 // `<matching>` (`extend`), whose `matches` references still
                 // name the original's responses, by the components it copies.

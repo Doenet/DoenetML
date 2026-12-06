@@ -420,6 +420,45 @@ describe("Matching tag tests @group1", async () => {
         ).eqls(["doenet-w0240"]);
     });
 
+    it("an item copied out of a <match> is in no match; extra responses a composite made are reported", async () => {
+        // a premise and a response written outside the match, extending
+        // ones inside it, are a distractor premise and a distractor response
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<matching name="m" shuffleOrder="false"><label>x</label>
+            <match><premise name="p">a</premise><response name="r">1</response></match>
+            <premise extend="$p" />
+            <response extend="$r" />
+            </matching>`,
+        });
+        let sv = await stateValuesOf(core, await resolvePathToNodeIdx("m"));
+        expect(sv.correctMatches).eqls([[1], []]);
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).not.toContain("doenet-w0230");
+
+        // more than one response in a match, made by a composite, is
+        // reported at the match, once
+        for (const inner of [
+            `<group><response>1</response><response>2</response></group>`,
+            `<repeat for="1 2" valueName="v"><response>$v</response></repeat>`,
+            `<response>1</response><response>2</response>`,
+        ]) {
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<matching name="m" shuffleOrder="false"><label>x</label>
+
+<match><premise>a</premise>${inner}</match>
+            </matching>`,
+            }));
+            sv = await stateValuesOf(core, await resolvePathToNodeIdx("m"));
+            expect(sv.correctMatches, inner).eqls([[1]]);
+            const warnings = getDiagnosticsByType(core).warnings.filter(
+                (w: any) => w.code === "doenet-w0231",
+            );
+            expect(warnings.length, inner).eq(1);
+            expect(warnings[0].position?.start?.line, inner).eq(3);
+        }
+    });
+
     it("a stray list child does not move the items out of their slots", async () => {
         for (const stray of [
             `<numberList>1 2</numberList>`,

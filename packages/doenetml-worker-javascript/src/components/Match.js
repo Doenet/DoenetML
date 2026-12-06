@@ -1,5 +1,4 @@
 import Group from "./Group";
-import { codedDiagnostic } from "../utils/diagnostics";
 
 /**
  * A grouping inside a `<matching>`: the `<premise>`s in it are correctly
@@ -29,8 +28,9 @@ export default class Match extends Group {
     static async createSerializedReplacements(args) {
         const result = await super.createSerializedReplacements(args);
         const matchGroup = args.component.componentIdx;
-        const diagnostics = [...(result.diagnostics ?? [])];
 
+        // A `<match>` with several responses is reported by the `<matching>`,
+        // which also sees responses made by a composite inside the match.
         let numResponses = 0;
         for (const repl of result.replacements ?? []) {
             if (
@@ -55,17 +55,7 @@ export default class Match extends Group {
                 },
             };
         }
-        if (numResponses > 1) {
-            diagnostics.push(
-                codedDiagnostic({
-                    type: "warning",
-                    code: "doenet-w0231",
-                    position: args.component.position,
-                    sourceDoc: args.component.sourceDoc,
-                }),
-            );
-        }
 
-        return { ...result, diagnostics };
+        return result;
     }
 }
