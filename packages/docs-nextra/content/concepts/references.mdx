@@ -236,11 +236,14 @@ keeps its first write too, also when it is changed through an input bound to
 it.
 
 A whole object dragged whose points read one value in different ways, as a
-`<lineSegment endpoints="($x, 1) (2$x, 3)"/>{:dn}` does, can't move rigidly. The
-first point's write still wins, but then the rest of the object is moved by
-how far the other point landed from where it was dragged, which changes `x`
-again: dragged by (2, 0) from `x` = 1, this segment ends with `x` = 5. Such an
-object changes its shape as it is dragged.
+`<lineSegment endpoints="($x, 1) (2$x, 3)"/>{:dn}` does, moves rigidly when it
+can. When it can't, it takes what the writes give and changes its shape: the
+first point's write wins, and the rest of the object is not moved along to make
+up for where the other point landed. Dragged by (2, 0) from `x` = 1, this
+segment ends with `x` = 3, from (3, 1) to (6, 3). A `<polyline>{:dn}`,
+`<polygon>{:dn}` or `<triangle>{:dn}` with `rigid` or `preserveSimilarity` keeps
+its shape instead: a drag ends only in a move its attributes allow, and one that
+can't leaves it where it was.
 
 #### Changing `fixed` through a reference
 

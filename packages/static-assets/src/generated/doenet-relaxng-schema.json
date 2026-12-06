@@ -85428,7 +85428,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -113069,7 +113069,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -113651,7 +113651,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -114278,7 +114278,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -114925,7 +114925,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
                     "fromAttribute": true
                 },
                 {
@@ -115619,7 +115619,7 @@
                     "name": "allowReflection",
                     "type": "boolean",
                     "isArray": false,
-                    "description": "Whether the polyline can be reflected under drag.",
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
                     "fromAttribute": true
                 },
                 {

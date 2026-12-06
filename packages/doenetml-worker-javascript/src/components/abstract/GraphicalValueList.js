@@ -577,6 +577,8 @@ export default class GraphicalValueList extends AuthoredValueList {
                 // each time.
                 if (!workspace.coordinatesOfEntries) {
                     workspace.coordinatesOfEntries = {};
+                    // the coordinates of each entry not written yet
+                    workspace.coordinatesCarried = {};
                 }
                 const instructions = [];
                 const written = {};
@@ -610,9 +612,13 @@ export default class GraphicalValueList extends AuthoredValueList {
                     if (!workspace.coordinatesOfEntries[entryInd]) {
                         workspace.coordinatesOfEntries[entryInd] =
                             coordinatesOf(dependencyValues.entry);
+                        workspace.coordinatesCarried[entryInd] = new Set(
+                            workspace.coordinatesOfEntries[entryInd].keys(),
+                        );
                     }
                     workspace.coordinatesOfEntries[entryInd][dim] =
                         convertValueToMathExpression(value);
+                    workspace.coordinatesCarried[entryInd].delete(dim);
                     written[entryInd] = arrayKey;
                 }
                 for (const entryInd of arrayKeysInFirstWriteOrder(written)) {
@@ -624,7 +630,28 @@ export default class GraphicalValueList extends AuthoredValueList {
                         ),
                     });
                 }
-                return { success: true, instructions };
+                // The coordinates of one entry written with the others as
+                // they were: a point's `x` and `y`, written one at a time,
+                // write the whole entry each time. Told to the update, which
+                // compares writes without them (`EssentialValueWriter`,
+                // #2781 decision 5), as for a math's vector.
+                const writtenEntries = Object.keys(written);
+                let entriesCarried;
+                if (writtenEntries.length === 1) {
+                    const entryInd = writtenEntries[0];
+                    const carried = workspace.coordinatesCarried[entryInd];
+                    if (carried.size > 0) {
+                        entriesCarried = {
+                            entries: [...carried].map((dim) => dim + 1),
+                            numEntries:
+                                workspace.coordinatesOfEntries[entryInd].length,
+                            ownVariables: ["textPieceWrites"],
+                            // a child is written only the coordinates set
+                            childrenWrittenOnlyWithEntriesSet: true,
+                        };
+                    }
+                }
+                return { success: true, instructions, entriesCarried };
             },
         };
 
