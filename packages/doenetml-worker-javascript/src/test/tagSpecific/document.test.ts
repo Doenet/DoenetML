@@ -35,11 +35,13 @@ describe("Document tag tests @group4", async () => {
   `,
         });
 
+        // The problem has nothing to weigh, so it is not one of the
+        // document's scored parts: the answer is the only one.
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
                 .value,
-        ).eq(0.5);
+        ).eq(0);
 
         let mathInputIdx =
             stateVariables[await resolvePathToNodeIdx("ans")].stateValues
@@ -565,7 +567,9 @@ describe("Document tag tests @group4", async () => {
         // `creditAchievedIfSubmit` is the credit a submission would record. It
         // follows the same rule as `creditAchieved`: a document or section with
         // no scored items, or whose scored items all have weight 0, gets full
-        // credit rather than `NaN`.
+        // credit rather than `NaN`. That full credit is the container's own:
+        // it carries no weight in the container around it, so it is never
+        // credit the reader did not earn.
 
         async function creditsOf(core, idx: number) {
             const stateVariables = await core.returnAllStateVariables(
@@ -632,14 +636,15 @@ describe("Document tag tests @group4", async () => {
             const probIdx = await resolvePathToNodeIdx("prob");
             const ansIdx = await resolvePathToNodeIdx("ans");
 
-            // The empty problem counts as full credit in both.
+            // The empty problem has full credit of its own in both, but it has
+            // nothing to weigh, so the document is scored on the answer alone.
             expect(await creditsOf(core, probIdx)).eqls({
                 creditAchieved: 1,
                 creditAchievedIfSubmit: 1,
             });
             expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 0.5,
-                creditAchievedIfSubmit: 0.5,
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 0,
             });
 
             const stateVariables = await core.returnAllStateVariables(
@@ -657,7 +662,7 @@ describe("Document tag tests @group4", async () => {
             // Before submitting, the document's `creditAchievedIfSubmit` is
             // what `creditAchieved` will be once the answer is submitted.
             expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 0.5,
+                creditAchieved: 0,
                 creditAchievedIfSubmit: 1,
             });
 
@@ -690,10 +695,19 @@ describe("Document tag tests @group4", async () => {
                 ).eqls({ creditAchieved: 1, creditAchievedIfSubmit: 1 });
             }
 
+            // Each has full credit of its own, but none carries weight in the
+            // container around it: `outer` is scored on `ans` alone, and so is
+            // the document, since `empty` and `zero` weigh nothing beside
+            // `outer`.
             const outerIdx = await resolvePathToNodeIdx("outer");
+            const docIdx = await resolvePathToNodeIdx("_document1");
             expect(await creditsOf(core, outerIdx)).eqls({
-                creditAchieved: 0.5,
-                creditAchievedIfSubmit: 0.5,
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 0,
+            });
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 0,
             });
 
             const ansIdx = await resolvePathToNodeIdx("ans");
@@ -709,12 +723,16 @@ describe("Document tag tests @group4", async () => {
                 core,
             });
             expect(await creditsOf(core, outerIdx)).eqls({
-                creditAchieved: 0.5,
+                creditAchieved: 0,
                 creditAchievedIfSubmit: 1,
             });
 
             await submitAnswer({ componentIdx: ansIdx, core });
             expect(await creditsOf(core, outerIdx)).eqls({
+                creditAchieved: 1,
+                creditAchievedIfSubmit: 1,
+            });
+            expect(await creditsOf(core, docIdx)).eqls({
                 creditAchieved: 1,
                 creditAchievedIfSubmit: 1,
             });
