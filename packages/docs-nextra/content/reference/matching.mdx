@@ -20,9 +20,30 @@ The premises and the responses are each shuffled per variant unless `shuffleOrde
 
 The page's markup (its HTML) does not reveal which premise and response were written together: it knows them only by their displayed position, and an unnamed premise or response, and anything unnamed inside it, gets a random id, as do items made by a named `<repeat>{:dn}`. A premise's or response's `name` becomes its id in the markup, so names that pair up (`p1` with `r1`) give the answer away; leave them unnamed, or use neutral names. This covers what Inspect Element shows; someone who runs scripts in the page can still read the document's state.
 
-The reader matches a premise by dragging it onto a response, or with the control on the premise card: a list of the responses, or with `allowMultipleMatches` a set of checkboxes. A matched premise is listed inside its response with a button that removes it, and **Reset** clears every match. The controls work from the keyboard and with a screen reader, and every change is announced.
+The reader matches a premise by dragging it onto a response, or with the controls on the premise card. **Reset** clears every match, and every change is announced to a screen reader.
+
+- **One match per premise** (the default). The card has a list of the responses ("B: 1863") and a **Match** button: choosing in the list changes nothing until **Match** is pressed, so moving through the list with the arrow keys never moves an item by accident. A matched premise is *used up*: it leaves the premises column and appears, in full, under its response, with a list and a **Move** button to move it to another response (or back to "Not matched") and a button that removes it. Removing it puts it back in its place in the premises column. When every premise is placed, the premises column says so.
+- **With `allowMultipleMatches`.** Every premise stays in the premises column, with a button that opens a set of checkboxes, one per response, and a line saying which responses it is matched to ("Matched to: A, C"). Each match is also listed under its response with a button that removes it.
+
+## Keyboard, and without dragging
+
+Dragging is never needed (WCAG 2.5.7): the list and **Match** button (or the checkboxes) on each card do everything a drag does, with the keyboard, a single pointer or a screen reader. In one-match mode, after **Match** focus goes to the next unmatched premise's list (or the previous one), and to the placed item's own list once the last premise is placed; after a removal it returns to the premise's list. A placed item is moved with its **Move** list, not by dragging it. A drag starts from anywhere on a premise card with a mouse or pen, and from the grip handle with touch (elsewhere a touch scrolls the page); **Escape** cancels a drag.
+
+## Grading
 
 Each premise earns an equal share of the credit. Its share is the overlap between the responses it was matched to and its correct responses: the number of responses in both, divided by the number in either. With one match per premise this is simply right or wrong. With `matchPartial="false"`, credit is given only when every premise is right.
+
+A submission with nothing matched earns no credit, even when some premises are distractors. Once at least one premise is matched, a distractor premise left unmatched is right and earns its share as usual.
+
+A hidden premise or response takes no part: a hidden premise is not shown and not counted, and a premise whose only correct response is hidden becomes a distractor. An item inside a `<match>{:dn}` belongs to it however it got there, written directly or made by a `<repeat>{:dn}`, `<group>{:dn}`, `<conditionalContent>{:dn}` or a reference; a `<match>{:dn}` inside another `<match>{:dn}` is reported.
+
+## What is recorded
+
+A submission records, for each premise in the order written, the responses it was matched to as their indices in the order written (`submittedResponses`, like `currentResponses`); the record's readable text gives each response's text, or for a response with no text (an image), the letter it was shown with. The reader's matches are saved by the order the items were written in, so they survive the shuffle in every variant; if the document is later edited so that items are added or reordered, a saved state is applied by position.
+
+## Corresponding PreTeXt and Runestone exercises
+
+A PreTeXt or Runestone *cardsort* with labeled buckets, where the reader sorts cards into named categories, is a `<matching>{:dn}`: each bucket is a `<response>{:dn}` and each card a `<premise>{:dn}`, grouped with its bucket in a `<match>{:dn}`. Their *matching* exercises map the same way, with `allowMultipleMatches` for many-to-many.
 
 A `<matching>{:dn}` must be named for a screen reader with a `<label>{:dn}` or a `<shortDescription>{:dn}`; one with neither is reported as an accessibility violation.
 
