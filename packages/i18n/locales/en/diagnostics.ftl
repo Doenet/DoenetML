@@ -1252,7 +1252,9 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   doesn't take that (`<number>$line</number>`, D69). $sourceType is its
 #   tag, $componentType the value tag's, $standsInAs the tags it is read as
 #   (with $standsInAsCount their number), and $property a property of it
-#   that gives what is meant (`slope`), or `none`.
+#   that gives what is meant (`slope`), or `none`. $form `shown` is for a
+#   composite written in the value tag ($source, such as
+#   `<conditionalContent>`) that shows such a component, a $sourceType.
 # - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
 #   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
 #   components that are not values a function takes, neither as themselves
@@ -1313,6 +1315,13 @@ boolean-number-mix = { $reason ->
            *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
         }
         [standsInAs] { $form ->
+            [shown] { $standsInAsCount ->
+                [one] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
+               *[other] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
+            } { $property ->
+                [none] To show it, write the `{ $source }` outside the `<{ $componentType }>`.
+               *[other] To use its { $property }, give the `{ $source }` a name and write that name followed by `.{ $property }`.
+            }
             [tag] { $standsInAsCount ->
                 [one] This `{ $source }` is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
                *[other] This `{ $source }` is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
@@ -1603,10 +1612,13 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 extend-attribute-changes-content = A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
 
 # $kind says what the children would be: the template of a repeat, the options
-# of a select, the cases of a conditionalContent, the problems of a pretzel, or
-# else the inputs the tag makes its content from. `value` and `object` are for
+# of a select, the cases of a conditionalContent, the problems of a pretzel,
+# more items of a `<sequence>`, `<sort>`, `<shuffle>` or `<collect>` (`items`:
+# a `<list>` holding the reference and $written, the children as written, or
+# `…`, is suggested, D71 item 8), or else the inputs the tag makes its content
+# from. `value` and `object` are for
 # children written inside an extend of a value (`<math>`, `<text>`, an input,
-# a list, an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
+# an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
 # what it holds, so an extend of it can't be given more (D71). For a value,
 # the message suggests a new tag holding the reference and the children, which
 # gives the value meant; for an object, or an input (also a `<slider>`, a
@@ -1643,6 +1655,7 @@ extend-children-change-content =
         [options] Children written inside an `extend` of a `<{ $componentType }>` would be new options, but an extend shows the same choice as `{ $source }`. To choose from more options, use `copy`.
         [cases] Children written inside an `extend` of a `<{ $componentType }>` would be new cases, but an extend shows the same content as `{ $source }`. To choose from other cases, use `copy`.
         [problems] Children written inside an `extend` of a `<{ $componentType }>` would be new problems, but an extend shows the same problems as `{ $source }`, arranged the same way. To arrange more problems, use `copy`.
+        [items] Children written inside an `extend` of a `<{ $componentType }>` would be more items, but a `<{ $componentType }>` makes its items itself, and an extend shows the same items as `{ $source }`. To make a list of its items and more, write `<list>{ $source } { $written }</list>`.
        *[other] Children written inside an `extend` of a `<{ $componentType }>` would be new inputs to what it makes, but an extend shows the same content as `{ $source }`. To make a `<{ $componentType }>` from different children, use `copy`.
     }
 
@@ -1952,7 +1965,10 @@ type-change-property-not-one-value = { $holds ->
 # $value is the value of `$source` now. $valueCheck says what it would have
 # to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
 # (`measure`), not a tuple, vector, list, matrix, interval or set, for an
-# angle made from a math or a text (D78 decision 3); or a number, for a
+# angle made from a math or a text (D78 decision 3), or (`measureFromText`)
+# for an angle made from a text that can't be read as math at all, such as
+# LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
+# `<text>` that stays in English; or a number, for a
 # number made from a text. `numberInContent` is for a `<number>` whose
 # content holds a text that isn't a number (`<number>$t</number>`, REF-5):
 # $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
@@ -1973,6 +1989,7 @@ type-change-value-not-convertible =
         [arrayInContent] This `<{ $componentType }>` reads { $value }, an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
+        [measureFromText] A `<{ $componentType }>` can't be made from `{ $source }` while its text, “{ $value }”, can't be read as math, so it is missing until it can. If the text is LaTeX, write `isLatex` on it.
         [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.
        *[number] A `<{ $componentType }>` can't be made from `{ $source }` while its value, “{ $value }”, isn't a number, so it is missing until it is.
     }

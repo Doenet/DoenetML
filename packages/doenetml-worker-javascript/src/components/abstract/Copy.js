@@ -44,6 +44,7 @@ import {
 import AuthoredValueList from "./AuthoredValueList";
 import {
     madeFromInputValue,
+    textReadsAsBlank,
     typeChangeChecksValue,
     typeChangeRule,
     unrelatedTypeChangeArgs,
@@ -2577,16 +2578,6 @@ export default class Copy extends CompositeComponent {
             for (const replacement of results.serializedReplacements ?? []) {
                 if (typeof replacement === "object") {
                     delete replacement.attributes?.name;
-                    // A `copy` of a list given entries of its own
-                    // (`contentReplaced`, `convertToCopy.ts`): its entries
-                    // replace the source's (D78 decision 2).
-                    if (args.component.doenetAttributes.contentReplaced) {
-                        replaceContentOfCopy(
-                            replacement,
-                            args.componentInfoObjects,
-                            args.components,
-                        );
-                    }
                 }
             }
         }
@@ -9666,7 +9657,13 @@ async function typeChangeStatus({
                     code: "doenet-i0053",
                     args: {
                         sourceType,
-                        valueCheck: rule.valueCheck,
+                        // a text that reads as math only as a blank (LaTeX
+                        // without `isLatex`) is said to be one (VAL-5)
+                        valueCheck:
+                            rule.valueCheck === "measure" &&
+                            textReadsAsBlank(value, { isLatex })
+                                ? "measureFromText"
+                                : rule.valueCheck,
                         value: value?.toString?.() ?? String(value),
                     },
                 });
@@ -10217,6 +10214,12 @@ const KIND_OF_CHILDREN = {
     select: "options",
     conditionalContent: "cases",
     pretzel: "problems",
+    // the collections whose items are made from attributes or computed
+    // from their sources: more items make a `<list>` from it (D71 item 8)
+    sequence: "items",
+    sort: "items",
+    shuffle: "items",
+    collect: "items",
 };
 
 /**
@@ -10966,6 +10969,15 @@ export function extendChangesContentErrors({
                     componentType: tag,
                     kind: KIND_OF_CHILDREN[tag] ?? "inputs",
                     source,
+                    // what is written, for the `<list>` suggested to hold
+                    // the reference and it (`items`), when it is text
+                    ...(KIND_OF_CHILDREN[tag] === "items" && {
+                        written: writtenChildren.every(
+                            (child) => typeof child === "string",
+                        )
+                            ? writtenChildren.join("").trim() || "…"
+                            : "…",
+                    }),
                 },
             }),
         );
@@ -11211,14 +11223,60 @@ export function addChildrenFromComposite({
         );
     }
 
+    const replacesContent =
+        !link &&
+        copyChildrenReplaceContent(repl.componentType, componentInfoObjects);
+
+    // A child written on such a copy that the tag doesn't take (a `<point>`
+    // on a `<number>`, which can't be made from one; a `<label>` on a tag
+    // that takes no label) makes no value, so it replaces nothing: it is an
+    // invalid child (DIAG-1), and the copy keeps its source's content (D78
+    // decision 2, #2707 item 2).
+    if (replacesContent) {
+        const notTaken = newChildren.filter((child) =>
+            isNotTakenByCopy(child, repl, componentInfoObjects, components),
+        );
+        if (notTaken.length > 0) {
+            diagnostics?.push(
+                codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0107",
+                    args: {
+                        componentType: repl.componentType,
+                        children: [
+                            ...new Set(
+                                notTaken.map(
+                                    (child) =>
+                                        "`<" +
+                                        (["_copy", "_ref"].includes(
+                                            child.componentType,
+                                        )
+                                            ? referenceType(
+                                                  child,
+                                                  componentInfoObjects,
+                                                  components,
+                                              )
+                                            : child.componentType) +
+                                        ">`",
+                                ),
+                            ),
+                        ].join(", "),
+                    },
+                }),
+            );
+            newChildren = newChildren.filter(
+                (child) => !notTaken.includes(child),
+            );
+        }
+    }
+
     // On a copy of a value or an object, the children written that make its
     // value are its content in place of the source's (D78 decision 2). What
     // it had from its source is kept (`fromSource`), for a written child it
     // ignores makes no value, and replaces none (below).
     let fromSource;
     if (
-        !link &&
-        copyChildrenReplaceContent(repl.componentType, componentInfoObjects) &&
+        replacesContent &&
         newChildren.some((child) =>
             typeof child === "string"
                 ? child.trim() !== ""
@@ -11430,16 +11488,19 @@ export function addChildrenFromComposite({
 /**
  * Whether children written on a `copy` of a `componentType` replace the
  * source's content (D78 decision 2, REF-4a): a value (`<number>`, `<math>`,
- * `<text>`, a list, an input, an `<m>`, D71 decision 7) or an object
+ * `<text>`, an input, an `<m>`, D71 decision 7) or an object
  * (`<point>`, `<line>`, `<function>`) is what it holds, and what makes its
  * value is one thing it uses only one of, as a written attribute replaces
  * the source's. A container (content, D46: `<section>`, `<p>`, `<graph>`),
  * a composite, and the tags that make their content keep their children
- * added after the source's (REF-4). An `<answer>` and a `<choiceInput>`,
- * whose children are its awards, inputs or choices, which a copy adds to,
- * are left as they were, as `extendChangesContentErrors` leaves them for an
- * extend, and so is a `<triggerSet>`, which is no value or object: its
- * children are the actions it triggers, which a copy adds to.
+ * added after the source's (REF-4). So are a tag's whose children are a set
+ * of like things it holds (`static holdsItems = true`: `<answer>`,
+ * `<choiceInput>`, `<triggerSet>`, `<considerAsResponses>`,
+ * `<constraintUnion>`, `<annotations>`, `<styleDefinitions>`,
+ * `<feedbackDefinitions>`, and the lists, `<list>` and every typed list,
+ * D71 item 8), which are many things, as a container's children are. The
+ * flag doesn't change the tag's kind (D46), and what an `extend` of one
+ * takes stays as D71 says.
  */
 export function copyChildrenReplaceContent(
     componentType,
@@ -11456,16 +11517,12 @@ export function copyChildrenReplaceContent(
             includeNonStandard: true,
         }) ||
         Object.hasOwn(PARTS_OF_CHOOSING_TAGS, componentType) ||
-        TAGS_MAKING_THEIR_CONTENT.has(componentType)
+        TAGS_MAKING_THEIR_CONTENT.has(componentType) ||
+        componentClass.holdsItems
     ) {
         return false;
     }
-    return !["answer", "choiceInput", "triggerSet"].some((base) =>
-        componentInfoObjects.isInheritedComponentType({
-            inheritedComponentType: componentType,
-            baseComponentType: base,
-        }),
-    );
+    return true;
 }
 
 /**
@@ -11503,6 +11560,163 @@ function isBesideContent(child, componentInfoObjects, components) {
             }),
         )
     );
+}
+
+/**
+ * Whether the serialized `child`, written on a `copy` of a value or an
+ * object whose one replacement is `repl` (`copyChildrenReplaceContent`), is
+ * one the tag doesn't take, so makes none of its value (D78 decision 2,
+ * DIAG-1): a `<label>`, `<shortDescription>` or `<description>` (or a
+ * reference to one) where no child group of the tag names it (a `<text>`,
+ * which would read a label as text it holds, `extendErrorsAtLoad.ts` reads
+ * it the same way), or a component no child group takes that the tag can't
+ * be made from (`typeChangeRule`'s `unrelated`: a `<point>` or a `<circle>`
+ * on a `<number>`). One the tag reads as what it stands in as (a `<line>`
+ * on a `<number>`, a blank with its own warning) is read as on the tag
+ * written alone. A composite, or a reference whose type isn't known yet, is
+ * taken.
+ */
+function isNotTakenByCopy(child, repl, componentInfoObjects, components) {
+    if (typeof child !== "object" || child === null) {
+        return false;
+    }
+    const componentType = ["_copy", "_ref"].includes(child.componentType)
+        ? referenceType(child, componentInfoObjects, components)
+        : child.componentType;
+    const componentClass =
+        componentInfoObjects.allComponentClasses[repl.componentType];
+    if (
+        componentType === undefined ||
+        componentType.startsWith("_") ||
+        !componentClass ||
+        !componentInfoObjects.allComponentClasses[componentType] ||
+        // what a composite stands for is its content, and a `<setup>`
+        // (where a blank's component is kept) is taken anywhere
+        componentInfoObjects.isCompositeComponent({
+            componentType,
+            includeNonStandard: true,
+        })
+    ) {
+        return false;
+    }
+    const inherits = (base) =>
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: base,
+        });
+    const presentationBases = ["label", "shortDescription", "description"];
+    if (presentationBases.some(inherits)) {
+        return !componentClass.childGroups.some(({ componentTypes }) =>
+            componentTypes?.some(
+                (type) => presentationBases.includes(type) && inherits(type),
+            ),
+        );
+    }
+    if (
+        isBesideContent(child, componentInfoObjects, components) ||
+        childGroupOf(
+            componentClass,
+            child,
+            componentInfoObjects,
+            components,
+        ) !== undefined
+    ) {
+        return false;
+    }
+    // A reference to a graphical component with a math or a text value,
+    // where the tag reads a value, reads that value (`valueInPlaceOfCopy`,
+    // VAL-10), so is judged as it: `$P` in a `<text>` is the point's
+    // coordinates, as in `<text>$P</text>`, though a `<point>` written there
+    // is not taken.
+    if (
+        child.componentType === "_copy" &&
+        child.attributes?._createComponentOfType === undefined &&
+        inherits("_graphical") &&
+        getSelfReferentialFallbackPropName({
+            componentAncestors: [{ componentClass }],
+            componentInfoObjects,
+            replacementSourceComponentType: componentType,
+        }) !== undefined
+    ) {
+        const variables =
+            componentInfoObjects.publicStateVariableInfo[componentType];
+        const valueType =
+            variables.stateVariableDescriptions.value?.createComponentOfType ??
+            variables.stateVariableDescriptions[variables.aliases.value.target]
+                .createComponentOfType;
+        // a point's `coords` is read as the math it is
+        return isNotTakenByCopy(
+            {
+                componentType: componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: valueType,
+                    baseComponentType: "math",
+                })
+                    ? "math"
+                    : "text",
+            },
+            repl,
+            componentInfoObjects,
+            components,
+        );
+    }
+    // What the tag's sugar makes an attribute of a type of it (a point's
+    // coordinates, a line's equation, a function's formula: a math) is taken
+    // as that type takes it: a `<number>` or a `<text>` in a `<point>` is a
+    // coordinate, a `<circle>` is none.
+    const wrapsContentAs = componentClass
+        .returnSugarInstructions()
+        .map(({ replacementFunction }) => replacementFunction?.wrapsContentAs)
+        .find((type) => type !== undefined);
+    if (
+        wrapsContentAs !== undefined &&
+        componentInfoObjects.allComponentClasses[wrapsContentAs]
+    ) {
+        return isNotTakenByCopy(
+            child,
+            { componentType: wrapsContentAs },
+            componentInfoObjects,
+            components,
+        );
+    }
+    // A child a group of the tag takes through one of the child's adapters,
+    // as the core matches it (`findChildGroup`), is taken: a `<point>` in a
+    // matrix's `<row>` or in an `<m>`, read as the math of its coordinates.
+    // Not where the tag would be made from what the group takes (a
+    // `<number>` from the math a point stands in as), a chain D69 doesn't
+    // follow.
+    const childClass = componentInfoObjects.allComponentClasses[componentType];
+    for (let n = 0; n < childClass.numAdapters; n++) {
+        const adapterType = childClass.getAdapterComponentType(
+            n,
+            componentInfoObjects.publicStateVariableInfo,
+        );
+        const takenAs = componentClass
+            .returnChildGroups()
+            .flatMap(({ componentTypes }) => componentTypes ?? [])
+            .find((baseComponentType) =>
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: adapterType,
+                    baseComponentType,
+                }),
+            );
+        if (takenAs === undefined) {
+            continue;
+        }
+        const madeFrom = typeChangeRule({
+            writtenType: repl.componentType,
+            sourceType: takenAs,
+            componentInfoObjects,
+        });
+        if (!madeFrom.allowed && madeFrom.kind !== "mix") {
+            return false;
+        }
+    }
+    const rule = typeChangeRule({
+        writtenType: repl.componentType,
+        sourceType: componentType,
+        componentInfoObjects,
+    });
+    return !rule.allowed && rule.kind === "unrelated";
 }
 
 /**

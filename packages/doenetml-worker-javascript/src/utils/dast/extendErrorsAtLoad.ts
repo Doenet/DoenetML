@@ -46,7 +46,6 @@ import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { codedDiagnostic } from "../diagnostics";
 import type { DiagnosticArgs, DiagnosticCode } from "@doenet/i18n";
 import { TAGS_OF_LIST_FORMS } from "../copy";
-import { writtenComponentType } from "../listTypes";
 import {
     extendChangesContentErrors,
     onlyCopiedErrors,
@@ -815,26 +814,15 @@ export function checkExtendErrorsAtLoad({
         // Children written inside an extend of a value or an object, which
         // is what it holds (D71): decided by the tag written alone. A list
         // tag (`<mathList extend="$ml">3</mathList>`) is made a list holding
-        // the extend (`forList`), beside the children written in it.
+        // the extend (`forList`), beside the children written in it, so it
+        // is the source's entries, shared, then its own, as
+        // `<mathList>$ml 3</mathList>` is (D71 item 8): no error. That
+        // holds for a list made from any collection (`<list
+        // extend="$s">3</list>` of a `<sequence>`).
         const forList = copy.doenetAttributes?.forList;
         const list = forList === undefined ? undefined : byIdx.get(forList);
-        const listError = list
-            ? childrenOfValueOrObjectError(
-                  list,
-                  list.componentType,
-                  ref,
-                  (list.children ?? []).filter((child) => child !== copy),
-              )
-            : undefined;
         const childrenError = list
-            ? listError && {
-                  ...listError,
-                  // a typed list written as `<list>` is named `<list>`
-                  args: {
-                      ...listError.args,
-                      componentType: writtenComponentType(list),
-                  },
-              }
+            ? undefined
             : copyInChildren
               ? childrenOfValueOrObjectError(
                     copy,
