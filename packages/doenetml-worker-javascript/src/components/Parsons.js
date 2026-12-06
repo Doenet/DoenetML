@@ -1,5 +1,5 @@
 import BlockScoredComponent from "./abstract/BlockScoredComponent";
-import { enumerateCombinations } from "@doenet/utils";
+import { combinationAtIndex, permutationAtIndex } from "@doenet/utils";
 import { setUpVariantSeedAndRng } from "../utils/variants";
 import { codedDiagnostic } from "../utils/diagnostics";
 import {
@@ -110,28 +110,6 @@ export function computeBlockClasses(blocks) {
 function shufflesOrder(serializedComponent) {
     const primitive = serializedComponent.attributes?.shuffleOrder?.primitive;
     return primitive === undefined ? true : Boolean(primitive.value);
-}
-
-/**
- * The `index`-th permutation of `values`, counting from 1, computed directly
- * from the index rather than by enumerating every permutation before it:
- * there are n! of them, and a parsons shuffles by default.
- */
-function permutationAtIndex(values, index) {
-    const remaining = [...values];
-    const factorials = [1];
-    for (let i = 1; i <= remaining.length; i++) {
-        factorials[i] = factorials[i - 1] * i;
-    }
-
-    const permutation = [];
-    let k = index - 1;
-    for (let n = remaining.length; n > 0; n--) {
-        const pick = Math.floor(k / factorials[n - 1]);
-        k -= pick * factorials[n - 1];
-        permutation.push(remaining.splice(pick, 1)[0]);
-    }
-    return permutation;
 }
 
 export default class Parsons extends BlockScoredComponent {
@@ -1244,19 +1222,29 @@ export default class Parsons extends BlockScoredComponent {
         const numbersOfOptions = [...numVariantsByDescendant];
         numbersOfOptions.push(numberOfPermutations);
 
-        const indicesForEachOption = enumerateCombinations({
+        // Worked out directly from the index, as `<choiceInput>` does: a
+        // document can have millions of unique variants, and enumerating
+        // every combination up to this one allocates for each of them.
+        const combination = combinationAtIndex({
             numberOfOptionsByIndex: numbersOfOptions,
-            maxNumber: variantIndex,
-        })[variantIndex - 1].map((x) => x + 1);
+            index: variantIndex - 1,
+        });
+        if (combination === undefined) {
+            return { success: false };
+        }
+        const indicesForEachOption = combination.map((x) => x + 1);
 
         const permutationsIndex = indicesForEachOption.pop();
 
         const indicesForEachDescendant = indicesForEachOption;
 
-        const permutedIndices = permutationAtIndex(
-            [...Array(numBlocks).keys()].map((x) => x + 1),
-            permutationsIndex,
-        );
+        const permutedIndices = permutationAtIndex({
+            values: [...Array(numBlocks).keys()].map((x) => x + 1),
+            index: permutationsIndex - 1,
+        });
+        if (permutedIndices === undefined) {
+            return { success: false };
+        }
 
         // for each descendant, get unique variant corresponding
         // to the selected variant number and include that as a subvariant

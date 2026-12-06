@@ -659,6 +659,42 @@ describe("Parsons tag tests @group1", async () => {
         expect(orders.size).eq(6);
     });
 
+    it("a variant far into millions of unique variants gives the same block order", async () => {
+        // Ten blocks, one holding a `<select>` of two: 10! × 2 = 7,257,600
+        // unique variants, under the ten million at which variants stop
+        // being unique. The orders were recorded when each unique variant
+        // was found by enumerating every combination before it; working it
+        // out directly must give the same ones.
+        let blocks = "";
+        for (let i = 1; i <= 9; i++) {
+            blocks += `<block><p>step ${i}</p></block>`;
+        }
+        const doenetML = `
+    <parsons name="p">
+        <label>Order the steps</label>
+        ${blocks}
+        <block><select>1 2</select></block>
+    </parsons>
+    `;
+        const expectedOrders = [
+            [2, 10, 1, 3, 8, 9, 7, 5, 4, 6],
+            [7, 2, 3, 6, 5, 4, 8, 1, 10, 9],
+            [3, 7, 4, 10, 5, 1, 9, 6, 8, 2],
+            [4, 6, 5, 8, 1, 9, 2, 7, 3, 10],
+        ];
+        for (const [ind, expected] of expectedOrders.entries()) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: ind + 1,
+            });
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(sv.blockOrder).eqls(expected);
+        }
+    });
+
     /**
      * Two loops, each closed by an identical `}` block.
      */
