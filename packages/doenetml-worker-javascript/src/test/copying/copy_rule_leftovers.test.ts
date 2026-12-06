@@ -556,6 +556,134 @@ describe("An entry of a list copy given entries reads an earlier one (D79, #2707
     });
 });
 
+describe("A list's extend given children is its source's entries, shared, then its own (D71 item 8) @group4", () => {
+    const maths = async (d: any, name: string) =>
+        (await d.stateValue(name, "maths")).map((m: any) => m.tree);
+
+    it("as the list holding the reference and them, linked both ways, with properties of its own", async () => {
+        const d = await load(`
+<mathList name="l"><math name="h">1</math> 2</mathList>
+<mathList name="e" extend="$l">3 4</mathList>
+<list name="L">1 2</list>
+<list name="E" extend="$L">3 4</list>
+<math name="m">$e.h</math>
+<mathInput name="mi">$e[1]</mathInput>
+<mathInput name="mi2">$h</mathInput>
+`);
+        expect(d.diagnostics()).eqls([]);
+        expect(await maths(d, "e")).eqls([1, 2, 3, 4]);
+        expect(await d.stateValue("e", "numItems")).eq(4);
+        expect(await d.stateValue("l", "numItems")).eq(2);
+        expect(await maths(d, "E")).eqls([1, 2, 3, 4]);
+        expect(await d.stateValue("E", "numItems")).eq(4);
+        // a name among `l`'s entries reaches `l`'s
+        expect((await d.stateValue("m", "value")).tree).eq(1);
+        // an edit of a shared entry through the extend reaches `l`
+        await d.setMath("mi", "7");
+        expect(await maths(d, "l")).eqls([7, 2]);
+        expect(await maths(d, "e")).eqls([7, 2, 3, 4]);
+        expect((await d.stateValue("m", "value")).tree).eq(7);
+        // and one of `l` reaches the extend
+        await d.setMath("mi2", "9");
+        expect(await maths(d, "e")).eqls([9, 2, 3, 4]);
+        await d.reload();
+        expect(d.diagnostics()).eqls([]);
+        expect(await maths(d, "l")).eqls([9, 2]);
+        expect(await maths(d, "e")).eqls([9, 2, 3, 4]);
+    });
+
+    it("set as a whole, its count is fixed (D85 item 3); with no children it is the source (D85 item 7)", async () => {
+        const d = await load(`
+<mathList name="l">1 2</mathList>
+<mathList name="e" extend="$l">3 4</mathList>
+<mathInput name="mi" list>$e</mathInput>
+<mathList name="l2">1 2</mathList>
+<mathList name="e2" extend="$l2"/>
+<mathInput name="mi2" list>$e2</mathInput>
+`);
+        await d.setMath("mi", "5,6,7,8");
+        expect(await maths(d, "l")).eqls([5, 6]);
+        expect(await maths(d, "e")).eqls([5, 6, 7, 8]);
+        await d.setMath("mi", "1,2,3");
+        expect(await maths(d, "e")).eqls([5, 6, 7, 8]);
+        await d.setMath("mi2", "5,6,7");
+        expect(await maths(d, "l2")).eqls([5, 6, 7]);
+        expect(await maths(d, "e2")).eqls([5, 6, 7]);
+    });
+
+    it("an entry of another type is the error it is in the list holding the reference, and a child it doesn't take is left out", async () => {
+        const d = await load(`
+<list name="L">1 2</list>
+<list name="E" extend="$L"><text>a</text></list>
+<numberList name="nl">1 2</numberList>
+<numberList name="e" extend="$nl"><circle/></numberList>
+`);
+        expect(d.errors().map((e) => e.slice(0, 12))).eqls(["doenet-e0076"]);
+        expect(d.diagnostics()).toContain(
+            "doenet-w0107: Invalid children for `<numberList>`: Found invalid children: `<circle>`",
+        );
+        expect(await d.stateValue("e", "numbers")).eqls([1, 2]);
+    });
+});
+
+describe("A list made from any collection may add entries (D71 item 8) @group4", () => {
+    it("of a <sequence>, a <sort>, a <shuffle>, a <collect>, a <repeat> and a property of several values", async () => {
+        const d = await load(`
+<sequence name="s" length="2"/>
+<list name="e1" extend="$s">3</list>
+<numberList name="e2" extend="$s">3</numberList>
+<sort name="so">3 1 2</sort>
+<list name="e3" extend="$so">7</list>
+<shuffle name="sh">3 1 2</shuffle>
+<list name="e4" extend="$sh">7</list>
+<p name="P"><math>1</math><math>2</math></p>
+<collect name="c" from="$P" componentType="math"/>
+<list name="e5" extend="$c">7</list>
+<repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat>
+<list name="e6" extend="$r">7</list>
+<point name="Q">(1,2)</point>
+<list name="e7" extend="$Q.xs">7</list>
+<mathInput name="mi">$e1[1]</mathInput>
+`);
+        expect(d.diagnostics()).eqls([]);
+        const entries = async (name: string) => {
+            const values = await d
+                .stateValue(name, "maths")
+                .catch(() => undefined);
+            return values
+                ? values.map((m: any) => m.tree)
+                : await d.stateValue(name, "numbers");
+        };
+        expect(await d.stateValue("e1", "numbers")).eqls([1, 2, 3]);
+        expect(await d.stateValue("e2", "numbers")).eqls([1, 2, 3]);
+        expect(await entries("e3")).eqls([1, 2, 3, 7]);
+        const shuffled = await entries("e4");
+        expect([...shuffled.slice(0, 3)].sort()).eqls([1, 2, 3]);
+        expect(shuffled[3]).eq(7);
+        for (const name of ["e5", "e6", "e7"]) {
+            expect(await entries(name), name).eqls([1, 2, 7]);
+        }
+        // a sequence's entry takes no edit: it snaps back (D85)
+        await d.setMath("mi", "7");
+        expect(await d.stateValue("e1", "numbers")).eqls([1, 2, 3]);
+        expect(await d.stateValue("s", "numbers")).eqls([1, 2]);
+    });
+
+    it("but a collection's own extend given children is an error suggesting such a list", async () => {
+        const d = await load(`
+<sequence name="s" length="2"/>
+<sequence extend="$s">3</sequence>
+<p name="P"><math>1</math></p>
+<collect name="c" from="$P" componentType="math"/>
+<collect extend="$c"><math>7</math></collect>
+`);
+        expect(d.errors()).eqls([
+            "doenet-e0057: Children written inside an `extend` of a `<sequence>` would be more items, but a `<sequence>` makes its items itself, and an extend shows the same items as `$s`. To make a list of its items and more, write `<list>$s 3</list>`.",
+            "doenet-e0057: Children written inside an `extend` of a `<collect>` would be more items, but a `<collect>` makes its items itself, and an extend shows the same items as `$c`. To make a list of its items and more, write `<list>$c …</list>`.",
+        ]);
+    });
+});
+
 describe("A composite written in a value tag is judged as a stand-in (D69, #2707 item 5) @group4", () => {
     it("a <line> a <conditionalContent> shows in a <number> is a blank, with a warning naming the slope", async () => {
         const d = await load(`

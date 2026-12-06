@@ -325,7 +325,7 @@ describe("Writing back (INT-1) @group4", () => {
 });
 
 describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", () => {
-    it("a list's extend given children is reported once (#2677 item 7)", async () => {
+    it("a list's extend given children is reported once, as the list holding the reference and them is (#2677 item 7, D71 item 8)", async () => {
         const d = await load(`
 <boolean name="b">true</boolean>
 <mathList name="ml">1 2</mathList>
@@ -333,10 +333,16 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 <number name="n">1</number>
 <booleanList name="bl">true</booleanList>
 <booleanList extend="$bl">$n</booleanList>
+<mathList name="written">$ml $b</mathList>
 `);
+        // as `<mathList>$ml $b</mathList>`: a blank, with its warning,
+        // once for each
+        const blank =
+            "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.";
         expect(d.diagnostics()).eqls([
-            "doenet-e0057: Children written inside an `extend` of a `<mathList>` would change what it holds, but an extend is the same `<mathList>` as `$ml`. To make a new `<mathList>` from `$ml` and more, write `<mathList>$ml $b</mathList>`.",
-            "doenet-e0057: Children written inside an `extend` of a `<booleanList>` would change what it holds, but an extend is the same `<booleanList>` as `$bl`. To make a new `<booleanList>` from `$bl` and more, write `<booleanList>$bl $n</booleanList>`.",
+            blank,
+            "doenet-w0203: `$n` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `$n != 0`.",
+            blank,
         ]);
     });
 
@@ -401,20 +407,19 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
         ]);
     });
 
-    it("the form suggested for a list keeps what is written an entry of its own", async () => {
-        // `$ml$c` would be one entry, the product of the two
+    it("a list's extend given a reference keeps what is written an entry of its own, as the list holding both does (D71 item 8)", async () => {
         const d = await load(`
 <math name="c">3</math>
 <mathList name="ml">1 2</mathList>
-<mathList extend="$ml">$c</mathList>
-<mathList name="suggested">$ml $c</mathList>
+<mathList name="e" extend="$ml">$c</mathList>
+<mathList name="written">$ml $c</mathList>
 `);
-        expect(d.diagnostics()).eqls([
-            "doenet-e0057: Children written inside an `extend` of a `<mathList>` would change what it holds, but an extend is the same `<mathList>` as `$ml`. To make a new `<mathList>` from `$ml` and more, write `<mathList>$ml $c</mathList>`.",
-        ]);
-        expect(
-            (await d.stateValue("suggested", "maths")).map((m: any) => m.tree),
-        ).eqls([1, 2, 3]);
+        expect(d.diagnostics()).eqls([]);
+        for (const name of ["e", "written"]) {
+            expect(
+                (await d.stateValue(name, "maths")).map((m: any) => m.tree),
+            ).eqls([1, 2, 3]);
+        }
     });
 
     it("a <booleanInput> made from a point is e0065, suggesting no input (#2677 item 10)", async () => {

@@ -52,7 +52,22 @@ a new tag holding the reference instead, `<math>$m+1</math>{:dn}` or
 `<point copy="$P">(3,4)</point>{:dn}`. A container, such as a `<section>{:dn}`, a
 `<p>{:dn}` or a `<graph>{:dn}`, presents what it holds, so its `extend` shows the
 same content again, still linked, and may present more: children written inside
-are added after the source's, and a `<title>{:dn}` replaces its title. An
+are added after the source's, and a `<title>{:dn}` replaces its title. So
+may a list (a `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`),
+whose entries stay recognizably the source's:
+`<mathList name="e" extend="$l">3 4</mathList>{:dn}` of a two-entry `l` is
+`l`'s entries, shared and linked both ways, then `3 4`, its own, as
+`<mathList>$l 3 4</mathList>{:dn}` is. Its properties are its own
+(`$e.numItems` is 4), what it adds is read as in that list (an entry of
+another type is an error, a child the list doesn't take is left out with a
+warning), and a name among `l`'s entries, `$e.h`, is `l`'s. Set as a whole,
+by an `<updateValue>{:dn}` or a bound input, it keeps its count. The source
+may be any collection: `<list extend="$s">3</list>{:dn}` of a
+`<sequence>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}`, `<collect>{:dn}` or
+`<repeat>{:dn}`, or of a property such as `$P.xs`, is its items then `3`. A
+`<sequence>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}` or `<collect>{:dn}` makes
+its items itself, so its own `extend` can't be given children: write
+`<list>$s 3</list>{:dn}`. An
 `extend` may be given a `<label>{:dn}`, a `<shortDescription>{:dn}` or a
 `<description>{:dn}` where its tag takes one, such as a `<label>{:dn}` on a
 `<point>{:dn}` or an input. A tag that takes none, such as a `<number>{:dn}` or
