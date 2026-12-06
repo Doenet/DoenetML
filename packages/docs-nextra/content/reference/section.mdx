@@ -349,6 +349,15 @@ children automatically, and the problem-flavored sections — `<problem>{:dn}`,
 default. Everywhere else, `<section>{:dn}` and `<aside>{:dn}` and the rest, it
 has to be spelled out.
 
+`aggregateScores` also decides whether a section's `weight` means anything. A
+section that aggregates counts as one part of the score around it, weighed by
+its `weight`. One that does not is looked through: each answer inside counts on
+its own, by its own `weight`, so a `weight` written on the section is ignored,
+and DoenetML warns about it. The `weight` property reports the weight the
+section actually carries, so it reads 0 there. It also reads 0 for a section
+that aggregates but holds no answers, or only answers with `weight="0"`: such a
+section counts exactly as though `weight="0"` were written on it.
+
 
 ---
 
