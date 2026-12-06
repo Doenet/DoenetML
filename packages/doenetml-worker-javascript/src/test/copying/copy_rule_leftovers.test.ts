@@ -361,20 +361,23 @@ describe("A child a copy doesn't take is left out (D78 decision 2, DIAG-1, #2707
         expect(await d.stateValue("c3", "value")).eq("hi");
     });
 
-    it("a reference to a <point> on a <text> copy is left out, as a <point> written there is", async () => {
-        // a point's text is a chain past the math it stands in as (D69); it
-        // was the point's text `(8, 9)`, as `<text>$P</text>` alone still is
+    it("a reference to a <point> on a <text> copy reads its coordinates, as written alone; a <point> written there is left out", async () => {
+        // a reference to a graphical component reads its value where a
+        // value is read (VAL-10), as `<text>$P</text>` alone does; it was
+        // left out with `w0107`, keeping the source's
         const d = await load(`
 <point name="P">(8,9)</point>
 <text name="t">hi</text>
 <text name="c" copy="$t">$P</text>
+<textInput name="ti" prefill="hi"/>
+<textInput name="ti2" copy="$ti">$P</textInput>
 <text name="c2" copy="$t"><point>(3,4)</point></text>
 `);
         expect(d.diagnostics()).eqls([
             "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<point>`",
-            "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<point>`",
         ]);
-        expect(await d.stateValue("c", "value")).eq("hi");
+        expect(await d.stateValue("c", "value")).eq("(8, 9)");
+        expect(await d.stateValue("ti2", "value")).eq("(8, 9)");
         expect(await d.stateValue("c2", "value")).eq("hi");
     });
 

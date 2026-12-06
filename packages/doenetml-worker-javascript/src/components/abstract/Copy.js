@@ -11623,6 +11623,42 @@ function isNotTakenByCopy(child, repl, componentInfoObjects, components) {
     ) {
         return false;
     }
+    // A reference to a graphical component with a math or a text value,
+    // where the tag reads a value, reads that value (`valueInPlaceOfCopy`,
+    // VAL-10), so is judged as it: `$P` in a `<text>` is the point's
+    // coordinates, as in `<text>$P</text>`, though a `<point>` written there
+    // is not taken.
+    if (
+        child.componentType === "_copy" &&
+        child.attributes?._createComponentOfType === undefined &&
+        inherits("_graphical") &&
+        getSelfReferentialFallbackPropName({
+            componentAncestors: [{ componentClass }],
+            componentInfoObjects,
+            replacementSourceComponentType: componentType,
+        }) !== undefined
+    ) {
+        const variables =
+            componentInfoObjects.publicStateVariableInfo[componentType];
+        const valueType =
+            variables.stateVariableDescriptions.value?.createComponentOfType ??
+            variables.stateVariableDescriptions[variables.aliases.value.target]
+                .createComponentOfType;
+        // a point's `coords` is read as the math it is
+        return isNotTakenByCopy(
+            {
+                componentType: componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: valueType,
+                    baseComponentType: "math",
+                })
+                    ? "math"
+                    : "text",
+            },
+            repl,
+            componentInfoObjects,
+            components,
+        );
+    }
     // What the tag's sugar makes an attribute of a type of it (a point's
     // coordinates, a line's equation, a function's formula: a math) is taken
     // as that type takes it: a `<number>` or a `<text>` in a `<point>` is a
