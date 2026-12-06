@@ -4161,13 +4161,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -4246,6 +4239,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -5166,13 +5165,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -5251,6 +5243,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -6171,13 +6169,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -6256,6 +6247,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -7170,13 +7167,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -7255,6 +7245,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -60596,13 +60592,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -60737,6 +60726,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -61824,13 +61819,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -61965,6 +61953,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -63052,13 +63046,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -63193,6 +63180,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -64280,13 +64273,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -64421,6 +64407,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -65515,13 +65507,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -65656,6 +65641,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -66743,13 +66734,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -66884,6 +66868,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -67978,13 +67968,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -68119,6 +68102,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -69213,13 +69202,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -69354,6 +69336,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -70448,13 +70436,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -70589,6 +70570,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -71683,13 +71670,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -71824,6 +71804,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -72911,13 +72897,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -73052,6 +73031,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -74139,13 +74124,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -74280,6 +74258,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -75367,13 +75351,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -75508,6 +75485,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -76595,13 +76578,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -76736,6 +76712,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -77823,13 +77805,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -77964,6 +77939,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -79051,13 +79032,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -79192,6 +79166,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -80271,13 +80251,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -80391,6 +80364,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -81484,13 +81463,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -81625,6 +81597,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -82718,13 +82696,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -82859,6 +82830,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -83119,13 +83096,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -83204,6 +83174,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -83430,13 +83406,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -83515,6 +83484,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -84435,13 +84410,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -84520,6 +84488,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -93927,13 +93901,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -94012,6 +93979,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -94932,13 +94905,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -95017,6 +94983,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",
@@ -103403,13 +103375,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "weight",
-                    "type": "number",
-                    "isArray": false,
-                    "description": "Relative weight of this section when aggregated by an enclosing scored section.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "sectionWideCheckWork",
                     "type": "boolean",
                     "isArray": false,
@@ -103488,6 +103453,12 @@
                     "type": "boolean",
                     "isArray": false,
                     "description": "Whether the answers this section contains are color-coded by correctness, after combining the attribute with any enclosing section's setting and with whether correctness is shown at all."
+                },
+                {
+                    "name": "weight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight=\"0\"`."
                 },
                 {
                     "name": "aggregateScores",

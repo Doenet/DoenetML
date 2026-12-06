@@ -30,6 +30,12 @@ into its own, and the cascade would have no way to tell when the child is
 "done". You therefore do not need to set `aggregateScores` by hand on
 cascade children.
 
+A child with nothing to weigh — a paragraph of prose, a list, or a step
+whose answers all have `weight="0"` — is completed as soon as it is shown,
+but it adds nothing to the score of the section or document around the
+cascade, and neither does a `<cascadeMessage>{:dn}`. Its full credit is its
+own, and is never counted as credit the learner has earned.
+
 A `handGraded` [`<answer>{:dn}`](answer2a#example-handgraded) is the one
 exception to "answered correctly". Its credit stays at 0 until an instructor
 grades it, which happens long after the learner has moved on, so a cascade would

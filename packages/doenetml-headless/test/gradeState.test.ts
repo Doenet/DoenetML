@@ -241,10 +241,11 @@ describe("gradeState", () => {
         for (const [doenetML, credit] of [
             [`<p>No answers.</p>`, 1],
             [`<answer name="a" weight="0">x</answer>`, 1],
-            // The empty problem counts as full credit beside the unanswered answer
+            // The empty problem has full credit of its own but weighs nothing
+            // beside the unanswered answer, so it adds nothing to the document
             [
                 `<problem><p>Nothing to answer.</p></problem><answer name="a">x</answer>`,
-                0.5,
+                0,
             ],
         ] as const) {
             const state = await stateAfter(doenetML, async () => {});
