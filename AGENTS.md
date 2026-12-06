@@ -196,6 +196,10 @@ Match the footer to the agent that authored the content (and update the link/lab
 
 This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget. A PR description written with `gh api` (creating a PR, or editing one with `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`, the one PATCH the safety hook allows) needs the footer too.
 
+## Agent Skills
+
+Project skills live in `.claude/skills/<name>/SKILL.md`, where both Claude Code and GitHub Copilot find them. They cover changesets, DoenetML and PreTeXt authoring, docs authoring, and fetching the DoenetML behind a doenet.org activity link. Add new skills there too.
+
 ## Releasing
 
 DoenetML ships from two lines: `main` (current) and a maintenance branch (`0.7`) taking patch-only backports. **[`docs/RELEASING.md`](docs/RELEASING.md)** is the runbook — the dist-tag scheme and why maintenance tags carry a suffix, how a stable release is cut, the backport flow, how to open the next line, and the handful of npm and GitHub Actions behaviours that make this area surprising.
@@ -204,7 +208,7 @@ Two things worth knowing before touching anything here: a backport PR is based o
 
 ## Changesets
 
-The repo uses Changesets for version management. Configuration is in `.changeset/config.json`. **When creating or editing a file under `.changeset/`, invoke the [`changesets`](.github/skills/changesets/SKILL.md) skill** — it documents which `@doenet/*` packages a changeset must list, which must never appear, how version propagation works (one-directional, forward to consumers only), the private-flag trap, and the changeset file format. Don't pattern-match the package list from a sibling `.changeset/*.md` without consulting the skill — recurring mistakes have crept in that way, always the same shape: listing an internal package (`@doenet/utils`, `@doenet/lsp-tools`, `@doenet/static-assets`, …) instead of the published packages that carry the change to users. Only seven packages are ever published; every other `@doenet/*` package is bundled into `@doenet/doenetml` (and the core, into `@doenet/doenetml-headless` too).
+The repo uses Changesets for version management. Configuration is in `.changeset/config.json`. **When creating or editing a file under `.changeset/`, invoke the [`changesets`](.claude/skills/changesets/SKILL.md) skill** — it documents which `@doenet/*` packages a changeset must list, which must never appear, how version propagation works (one-directional, forward to consumers only), the private-flag trap, and the changeset file format. Don't pattern-match the package list from a sibling `.changeset/*.md` without consulting the skill — recurring mistakes have crept in that way, always the same shape: listing an internal package (`@doenet/utils`, `@doenet/lsp-tools`, `@doenet/static-assets`, …) instead of the published packages that carry the change to users. Only seven packages are ever published; every other `@doenet/*` package is bundled into `@doenet/doenetml` (and the core, into `@doenet/doenetml-headless` too).
 
 ## Key State & Data Flow
 
@@ -225,7 +229,7 @@ The worker receives serialized updates and returns rendered component states. Re
 2. Implement the **UI renderer** in `packages/doenetml/src/Viewer/renderers` or similar
 3. Register the component in `componentInfoObjects` so the worker knows about it; if the component appears in the DAST/normalized-DAST schema, update the relevant schema definitions too
 4. Add **tests** in both Vitest and Cypress
-5. Add a **changeset** if user-facing (see the [`changesets`](.github/skills/changesets/SKILL.md) skill for which packages to list)
+5. Add a **changeset** if user-facing (see the [`changesets`](.claude/skills/changesets/SKILL.md) skill for which packages to list)
 
 ### Debug a rendering issue
 1. Start `npm run dev` and inspect the browser console
