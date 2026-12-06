@@ -104,11 +104,16 @@ change, as here, and with a warning when the document decides it, as for
 
 An array in square brackets, such as `[5,6]`, isn't coordinates: the content of
 `<point>[5,6]</point>{:dn}` gives a blank coordinate, with a warning suggesting
-`(5,6)`. A vector in angle brackets, `⟨5,6⟩`, gives the coordinates `5` and `6`.
+`(5,6)`. Neither is a set, `{5,6}`, or an interval, `(5,6]`. A vector in angle
+brackets, `⟨5,6⟩` or `\langle 5,6 \rangle`, gives the coordinates `5` and `6`.
 An entry of a list of points written as an array, such as `[3,4]` in
 `<lineSegment endpoints="[3,4] (1,2)"/>{:dn}` or in a `<pointList>{:dn}`, is blank in
 the same way, with a warning at the list, and so is a point written as an
 attribute, such as `<ray endpoint="[3,4]"/>{:dn}`, with a warning at the attribute.
+When the array comes from a value that can change, such as a `<mathInput/>{:dn}` in
+`<point>$mi</point>{:dn}` or an entry `$mi` of a `<pointList>{:dn}`, it is an info
+instead. A blank coordinate takes no drag: dragging the point leaves what the array
+comes from as it was.
 
 A point is missing only when a coordinate it uses names nothing:
 `<point x="3" y="4">$nothing</point>{:dn}` is `(3, 4)`, while

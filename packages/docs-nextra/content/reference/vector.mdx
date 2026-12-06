@@ -101,13 +101,19 @@ as a reference, a tag or an expression like `(1,2)+(3,4)`, gives as many compone
 as its value has, as for a `<point>{:dn}`: `<vector x="3">$ml[$i]</vector>{:dn}` is
 `(3, 5)` while the entry is `(4,5)`, and `3`, a vector of one dimension, while it is
 `5`, with an info that the content isn't used. An array in square brackets, such as
-`[5,6]`, isn't a vector: it gives a blank component, with a warning. So does an entry of a `<vectorList>{:dn}` written that way, with the warning at the list.
+`[5,6]`, isn't a vector: it gives a blank component, with a warning, and so do a set,
+`{5,6}`, and an interval, `(5,6]`. So does an entry of a `<vectorList>{:dn}` written that way, with the warning at the list. `⟨5,6⟩` and `\langle 5,6 \rangle` are the vector `(5,6)`.
+
+Given only `x`, `y` or `z`, a vector has at least two components, the others `0`,
+as a `<point>{:dn}` does: `<vector x="3"/>{:dn}` is `(3, 0)`, drawn in the graph's
+plane. Content gives its own number: `<vector>(7)</vector>{:dn}` and
+`<vector displacement="3"/>{:dn}` are vectors of one dimension.
 
 Dragging a vector whose content is a point, as in `<vector>$Q</vector>{:dn}`, moves
 `Q` by the components it gives: with `<vector z="7">$Q</vector>{:dn}` of a point `Q`
 in the plane, `Q` takes `x` and `y`, and the `z` component stays the vector's own. A
-vector of one dimension, such as `<vector x="3"/>{:dn}`, moves along its one axis
-when dragged.
+vector of one dimension, such as `<vector>(7)</vector>{:dn}`, moves along its one
+axis when dragged.
 
 
 
@@ -324,8 +330,10 @@ The uses of the following standard graphical attributes are illustrated: `hide`,
 The `numDimensions` property returns the number of dimensions of the `<vector>{:dn}`.
 
 When what gives the vector its value has different numbers of components, such as
-`<vector x="3" head="(5,6)"/>{:dn}`, whose `x` gives one and whose `head` has two, the
-vector has no value, and a warning names both and says what to write (here, `y`).
+`<vector x="3" head="(5,6,7)"/>{:dn}`, whose `x` gives two and whose `head` has three,
+the vector has no value, and a warning names both and says what to write (here, `z`).
+When one of them isn't coordinates, such as `tail="[1,2]"`, only its own warning is
+given.
 
 An edit doesn't change it: typing a value with another number of coordinates into a `<mathInput/>{:dn}` bound to the vector (or its `head`, `tail` or `displacement`), adding a row to a `<matrixInput/>{:dn}` bound to it, or setting one with an `<updateValue/>{:dn}`, leaves the vector as it was (the `<updateValue/>{:dn}` says why).
 
