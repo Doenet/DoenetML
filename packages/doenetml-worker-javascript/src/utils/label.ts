@@ -32,7 +32,7 @@ export function returnWrapNonLabelsDescriptionsSugarFunction({
     ) => { newChildren: (SerializedComponent | string)[]; nComponents: number };
     wrapSingleIfNotWrappingComponentType?: boolean;
 }) {
-    return function ({
+    const sugarFunction = function ({
         matchedChildren,
         componentInfoObjects,
         nComponents,
@@ -211,6 +211,18 @@ export function returnWrapNonLabelsDescriptionsSugarFunction({
             };
         }
     };
+    // The type every child but a label or description is read as, made an
+    // attribute or a child of the tag (a `<line>`'s children are the math of
+    // its `equation`, a `<textInput>`'s a text), which a `copy` given
+    // children reads (`Copy.js`, `isNotTakenByCopy`)
+    return Object.assign(sugarFunction, {
+        wrapsContentAs:
+            (createAttributeOfType || wrapSingleIfNotWrappingComponentType) &&
+            !onlyStringOrMacros &&
+            !customWrappingFunction
+                ? wrappingComponentType
+                : undefined,
+    });
 }
 
 /**
