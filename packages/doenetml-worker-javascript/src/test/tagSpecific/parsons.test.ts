@@ -1147,6 +1147,63 @@ describe("Parsons tag tests @group1", async () => {
         }
     });
 
+    it("blocks written alike that draw differently are never interchangeable", async () => {
+        // Each pair has the same text (none) and the same DoenetML, yet the
+        // two draw different things: swapped is wrong.
+        for (const pair of [
+            // two composites with the same template, different values
+            `<repeat for="1" valueName="v"><block><graph><point>($v, 1)</point></graph></block></repeat>
+        <repeat for="2" valueName="v"><block><graph><point>($v, 1)</point></graph></block></repeat>`,
+            // the same random content written twice
+            `<block><graph><point>(<selectFromSequence from="1" to="1000000"/>, 1)</point></graph></block>
+        <block><graph><point>(<selectFromSequence from="1" to="1000000"/>, 1)</point></graph></block>`,
+            `<block><pre>x = <selectFromSequence from="1" to="1000000"/></pre></block>
+        <block><pre>x = <selectFromSequence from="1" to="1000000"/></pre></block>`,
+            // a block that extends another and adds a child of its own
+            `<block name="a"><graph><point>(1,2)</point></graph></block>
+        <block extend="$a"><graph><point>(5,6)</point></graph></block>`,
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <parsons name="p" shuffleOrder="false">
+        <label>Alike</label>
+        ${pair}
+    </parsons>
+    `,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            let sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.numBlocks, pair).eq(2);
+            expect(sv.blockClasses, pair).eqls([1, 2]);
+            await arrange({ core, parsonsIdx, solution: [2, 1] });
+            sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, pair).eq(0);
+        }
+    });
+
+    it("a reference to a block, or a plain extend, reads like the original", async () => {
+        // The copy shows what the original shows, so the two still swap.
+        for (const copy of [`$a`, `<block extend="$a" />`]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <parsons name="p" shuffleOrder="false">
+        <label>Copies</label>
+        <block>start</block>
+        <block name="a">}</block>
+        ${copy}
+    </parsons>
+    `,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            let sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.numBlocks, copy).eq(3);
+            expect(sv.blockClasses, copy).eqls([1, 2, 2]);
+            await arrange({ core, parsonsIdx, solution: [1, 3, 2] });
+            sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, copy).eq(1);
+        }
+    });
+
     it("the w0232 warning is placed on the distractor", async () => {
         const { core } = await createTestCore({
             doenetML: `

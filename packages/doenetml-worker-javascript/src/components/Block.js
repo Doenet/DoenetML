@@ -8,6 +8,20 @@ function normalizeWhitespace(s) {
 }
 
 /**
+ * Whether `doenetML` writes a component whose type is in `typeNames` (lower
+ * case): a tag such as `<selectFromSequence` or `<choiceInput>`.
+ */
+function writesVariantComponent(doenetML, typeNames) {
+    const names = new Set(typeNames);
+    for (const match of doenetML.matchAll(/<([A-Za-z_][\w-]*)/g)) {
+        if (names.has(match[1].toLowerCase())) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * One candidate step of a `<parsons>` problem.
  *
  * A block is a plain block-level container, drawn by the same renderer as
@@ -105,6 +119,24 @@ export default class Block extends BlockComponent {
             },
         };
 
+        // How many children the block has, so a block that extends another
+        // can tell whether it added children of its own (`contentKey`).
+        stateVariableDefinitions.numContentChildren = {
+            returnDependencies: () => ({
+                children: {
+                    dependencyType: "child",
+                    childGroups: ["anything"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        numContentChildren: dependencyValues.children.length,
+                    },
+                };
+            },
+        };
+
         // What decides whether two blocks are the same line to the reader, so
         // the `<parsons>` grades them as interchangeable (two `}` blocks
         // swapped are still the right program). Two blocks share a key only
@@ -113,13 +145,24 @@ export default class Block extends BlockComponent {
         // only: inside `<pre>` the spaces before a line are its indentation,
         // which is the whole difference between a right and a wrong line of
         // Python) agree. The text alone is not enough: a graph or an image
-        // has no text, so two different pictures would agree. A block whose
-        // DoenetML cannot be read (no source position) has no key and so
-        // matches no other block. Blocks stamped from one template, which
-        // share their DoenetML, are kept apart by the `<parsons>`
-        // (`computeBlockClasses`).
+        // has no text, so two different pictures would agree.
+        //
+        // The DoenetML decides what a block shows only when nothing else
+        // does, so a block has no key, and matches no other block, when
+        // - its DoenetML cannot be read (no source position);
+        // - it was made by a composite (a `<repeat>`, a `<select>`, a
+        //   `<conditionalContent>`), whose values, not its DoenetML, decide
+        //   what it shows; a plain reference (`$a`) is not such a composite,
+        //   and its copy shows what the original shows;
+        // - its DoenetML writes a component that creates variants (a random
+        //   number, a `<select>`, a shuffle, a `<choiceInput>`), so the same
+        //   DoenetML written twice may draw two different things;
+        // - it extends another block and adds children of its own, which
+        //   its DoenetML (the original's) does not show.
+        // Blocks stamped from one template, which share their DoenetML, are
+        // also kept apart by the `<parsons>` (`computeBlockClasses`).
         stateVariableDefinitions.contentKey = {
-            returnDependencies: () => ({
+            returnDependencies: ({ componentInfoObjects }) => ({
                 text: {
                     dependencyType: "stateVariable",
                     variableName: "text",
@@ -128,11 +171,60 @@ export default class Block extends BlockComponent {
                     dependencyType: "doenetML",
                     displayOnlyChildren: true,
                 },
+                sourceComposite: {
+                    dependencyType: "sourceCompositeIdentity",
+                },
+                // The component types that create variants, by the name an
+                // author may write them with (any case).
+                variantTypeNames: {
+                    dependencyType: "value",
+                    value: Object.keys(
+                        componentInfoObjects.componentTypeLowerCaseMapping,
+                    ).filter(
+                        (lower) =>
+                            componentInfoObjects.componentTypeLowerCaseMapping[
+                                lower
+                            ] in
+                            componentInfoObjects.componentTypesCreatingVariants,
+                    ),
+                },
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                    variableNames: ["numContentChildren"],
+                },
+                numContentChildren: {
+                    dependencyType: "stateVariable",
+                    variableName: "numContentChildren",
+                },
             }),
             definition({ dependencyValues }) {
-                const { text, doenetML } = dependencyValues;
+                const {
+                    text,
+                    doenetML,
+                    sourceComposite,
+                    variantTypeNames,
+                    shadowSource,
+                    numContentChildren,
+                } = dependencyValues;
+                const noKey = { setValue: { contentKey: null } };
                 if (typeof text !== "string" || typeof doenetML !== "string") {
-                    return { setValue: { contentKey: null } };
+                    return noKey;
+                }
+                if (
+                    sourceComposite &&
+                    sourceComposite.componentType !== "_copy"
+                ) {
+                    return noKey;
+                }
+                if (writesVariantComponent(doenetML, variantTypeNames)) {
+                    return noKey;
+                }
+                if (
+                    shadowSource &&
+                    shadowSource.stateValues?.numContentChildren !==
+                        numContentChildren
+                ) {
+                    return noKey;
                 }
                 return {
                     setValue: {
