@@ -583,13 +583,18 @@ export function determineVariantsForSection({
             !uniqueResult.success ||
             !(
                 uniqueResult.numVariants > 0 &&
-                // If there are more than 10000000 variants,
-                // there is no more than about a 0.05% chance of getting a duplicate in 100 tries
-                // and no more than about a 5% chance of getting a duplicate in 1000 tries,
-                // so we'll just randomly and independently select variants.
-                // (Choosing the unique indices no longer builds an array of all of them,
-                // see `shuffledFirstUniqueIndices`; the limit stays so that which documents
-                // get unique variants, and which variants they get, is unchanged.)
+                // Above 10000000 variants, we randomly and independently select variants.
+                // Unique variants gain little there: there is no more than about a 0.05% chance
+                // of getting a duplicate in 100 tries and no more than about a 5% chance in 1000.
+                // And the limit is still needed, though `shuffledFirstUniqueIndices` no longer
+                // builds an array of every unique index:
+                // - Turning a unique index into each descendant's variant takes time or memory
+                //   that grows with the descendant's number of variants: `<select>` builds every
+                //   combination of its options, and `<selectFromSequence>` and
+                //   `<selectPrimeNumbers>` step through the combinations before the one wanted.
+                //   A descendant has no more variants than the whole, so this limit bounds them.
+                // - The index arithmetic must stay exact: `numVariants` is a product that can
+                //   pass `Number.MAX_SAFE_INTEGER`, or overflow to `Infinity`, which `> 0` accepts.
                 uniqueResult.numVariants <= 10000000
             )
         ) {
