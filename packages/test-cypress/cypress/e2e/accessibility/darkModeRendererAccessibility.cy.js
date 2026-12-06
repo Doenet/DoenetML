@@ -330,7 +330,10 @@ and <tagc>section</tagc> to close one.</p>`,
                     cy.focused()
                         .should("have.attr", "data-test", "matching-apply")
                         .then(($button) => {
-                            expect($button.is(":focus-visible")).to.equal(true);
+                            // jQuery has no :focus-visible; ask the element
+                            expect(
+                                $button[0].matches(":focus-visible"),
+                            ).to.equal(true);
                             const style = getComputedStyle($button[0]);
                             expect(style.outlineStyle).to.equal("solid");
                             expect(
