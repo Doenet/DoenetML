@@ -105,8 +105,16 @@ moved rigidly when it can be; when the writes of one drag disagree, it takes wha
 deforms, rather than staying put. An author sees it move and can decide whether that is wanted,
 and some uses want an object to deform to match its constraints. An author who wants rigidity
 writes `rigid` (on `<polyline>`, `<polygon>` and the tags built on them), and then a drag that
-can't be rigid leaves the object as it was. The fixed-part case above is unchanged. **Not yet on
-main:** implemented on branch `claude/busy-ride-2fam8t-108-d5`, awaiting its own PR (#2796).
+can't be rigid leaves the object as it was. The fixed-part case above is unchanged. **Done by
+#2795**, with the maintainer's rule for shapes that keep their shape: a drag of a `<polyline>`,
+`<polygon>` or `<triangle>` that is `rigid` or has `preserveSimilarity` ends only in a move its
+attributes allow (a translation with `allowTranslation`, a turn about the chosen center with
+`allowRotation`, a uniform scale with `allowDilation` down to `minShrink`, never a flip: only the
+reflect action flips); when constraints would end it otherwise, it snaps to the nearest allowed
+move every constrained vertex accepts, else the drag is refused and what its vertices read stays as
+written. Such a drag is tentative, so its `triggerWhen` actions wait until it is kept, and a
+refused drag sets none off. Leftovers #2800 (the first write across a drag's separate
+instructions, a `rigid` `<rectangle>`).
 
 The cells core generalizes this (ADR 0006).
 

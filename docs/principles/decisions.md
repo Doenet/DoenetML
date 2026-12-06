@@ -3594,7 +3594,7 @@ Each follows the recommendation in #2509, except where noted.
    scalar-tag wording was then refined by #2779 (`e0066` naming the branches for an item). Items 1–4
    **done by #2790** (closing #2781): a scalar tag of such a name is `e0094`; a number beside a math
    is one type, also for what a one-shown-thing shows (`<math extend="$cc"/>`); the setup row's
-   `w0107` says why. Item 5 is on branch `claude/busy-ride-2fam8t-108-d5`, for its own PR (#2796). Item 5: INT-4
+   `w0107` says why. Item 5 **done by #2795** (INT-4, with shapes that keep their shape); leftovers #2800. Item 5: INT-4
    (amended): a drag whose writes disagree deforms the object; `rigid` keeps it whole.
    **Done by #2776** (closing #2750, items 3, 4, 11 carried to #2781): the first write wins in
    every graphical component (each inverse writes in reverse order; `<math>`'s too); `fixLocation`
