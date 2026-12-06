@@ -1,5 +1,5 @@
 import BlockScoredComponent from "./abstract/BlockScoredComponent";
-import { enumerateCombinations } from "@doenet/utils";
+import { combinationAtIndex, permutationAtIndex } from "@doenet/utils";
 import { setUpVariantSeedAndRng } from "../utils/variants";
 import { codedDiagnostic } from "../utils/diagnostics";
 import {
@@ -11,7 +11,7 @@ import {
     returnSubmittedResponsesStateVariableDefinitions,
     submitScoredComponentResponses,
 } from "../utils/answer";
-import { permutationAtIndex, shufflesOrder } from "../utils/permutations";
+import { shufflesOrder } from "../utils/permutations";
 
 /**
  * Compute the credit for a set of matches.
@@ -1581,28 +1581,36 @@ export default class Matching extends BlockScoredComponent {
         const numbersOfOptions = [...numVariantsByDescendant];
         numbersOfOptions.push(numberOfPermutations);
 
-        const indicesForEachOption = enumerateCombinations({
+        // Worked out directly from the index, as `<choiceInput>` and
+        // `<parsons>` do: a document can have millions of unique variants,
+        // and enumerating every combination up to this one allocates for
+        // each of them.
+        const combination = combinationAtIndex({
             numberOfOptionsByIndex: numbersOfOptions,
-            maxNumber: variantIndex,
-        })[variantIndex - 1].map((x) => x + 1);
+            index: variantIndex - 1,
+        });
+        if (combination === undefined) {
+            return { success: false };
+        }
+        const indicesForEachOption = combination.map((x) => x + 1);
 
         // Split the combined permutation index into one for the premises
         // and one for the responses.
         const permutationsIndex = indicesForEachOption.pop() - 1;
         const numResponsePermutations = factorial(numResponses);
-        const premisePermutationIndex =
-            Math.floor(permutationsIndex / numResponsePermutations) + 1;
-        const responsePermutationIndex =
-            (permutationsIndex % numResponsePermutations) + 1;
-
         const range = (n) => [...Array(n).keys()].map((x) => x + 1);
-        const indices = [
-            ...permutationAtIndex(range(numPremises), premisePermutationIndex),
-            ...permutationAtIndex(
-                range(numResponses),
-                responsePermutationIndex,
-            ),
-        ];
+        const premiseOrder = permutationAtIndex({
+            values: range(numPremises),
+            index: Math.floor(permutationsIndex / numResponsePermutations),
+        });
+        const responseOrder = permutationAtIndex({
+            values: range(numResponses),
+            index: permutationsIndex % numResponsePermutations,
+        });
+        if (premiseOrder === undefined || responseOrder === undefined) {
+            return { success: false };
+        }
+        const indices = [...premiseOrder, ...responseOrder];
 
         let haveNontrivialSubvariants = false;
         const subvariants = [];

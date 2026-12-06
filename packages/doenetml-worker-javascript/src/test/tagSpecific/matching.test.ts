@@ -732,6 +732,65 @@ describe("Matching tag tests @group1", async () => {
         expect(seen.size).eq(5);
     });
 
+    it("a variant far into millions of unique variants gives the same orders", async () => {
+        // Seven premises (one holding a `<select>` of two) and six
+        // responses: 7! × 6! × 2 = 7,257,600 unique variants, under the ten
+        // million at which variants stop being unique. The orders were
+        // recorded when each unique variant was found by enumerating every
+        // combination before it; working it out directly must give the
+        // same ones.
+        let matches = "";
+        for (let i = 1; i <= 6; i++) {
+            matches += `<match><premise>p${i}</premise><response>r${i}</response></match>`;
+        }
+        const doenetML = `
+    <matching name="m">
+        <label>Match each</label>
+        ${matches}
+        <premise><select>1 2</select></premise>
+    </matching>
+    `;
+        const expected = [
+            {
+                ind: 1,
+                premiseOrder: [2, 3, 7, 5, 6, 1, 4],
+                responseOrder: [5, 6, 4, 2, 1, 3],
+            },
+            {
+                ind: 2,
+                premiseOrder: [5, 2, 6, 7, 1, 3, 4],
+                responseOrder: [3, 2, 4, 1, 6, 5],
+            },
+            {
+                ind: 3,
+                premiseOrder: [2, 6, 7, 4, 1, 3, 5],
+                responseOrder: [3, 1, 6, 4, 5, 2],
+            },
+            {
+                ind: 4,
+                premiseOrder: [3, 4, 6, 2, 5, 7, 1],
+                responseOrder: [1, 5, 2, 4, 3, 6],
+            },
+            {
+                ind: 1000,
+                premiseOrder: [5, 7, 4, 6, 2, 1, 3],
+                responseOrder: [4, 5, 6, 2, 1, 3],
+            },
+        ];
+        for (const { ind, premiseOrder, responseOrder } of expected) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: ind,
+            });
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx("m"),
+            );
+            expect(sv.premiseOrder).eqls(premiseOrder);
+            expect(sv.responseOrder).eqls(responseOrder);
+        }
+    });
+
     it("shuffleOrder false keeps document order", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: dates(`shuffleOrder="false"`),
