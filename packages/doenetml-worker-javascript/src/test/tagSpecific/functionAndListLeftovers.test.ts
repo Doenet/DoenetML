@@ -163,6 +163,68 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
+        "a function whose variables are not variables gives only that warning, not a count (DIAG-4)",
+        { tags: principle("DIAG-4") },
+        async () => {
+            const { text, codes } = await load(`
+    <text name="v">x y</text>
+    <function name="f" variables="$v">x+y</function>
+    <math name="a">$$f(1, 2)</math>
+    <math name="b">$$f(1)</math>
+    `);
+            expect(await text("a")).eq("＿");
+            expect(codes()).toEqual(["doenet-w0017"]);
+        },
+    );
+
+    it(
+        "an argument count in a graph is a warning: a drag changes the values, not how many (DIAG-2)",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics } = await load(`
+    ${F2}
+    <graph>
+      <point name="Q">($$f(1), 2)</point>
+      <point name="P">(1,2)</point>
+      <point name="A">(1,2)</point>
+      <point name="B">(3,4)</point>
+      <function name="g" through="$A $B"/>
+    </graph>
+    <math name="a">$$f($P)</math>
+    <math name="b">$$f($P.x)</math>
+    <math name="c">$$g(1, 2)</math>
+    <mathInput name="n" prefill="2"/>
+    <function name="h" numInputs="$n">x+y</function>
+    <math name="d">$$h(1)</math>
+    `);
+            expect(
+                diagnostics("doenet-w0249").map((m) => m.split(":")[0]),
+            ).toEqual(["warning", "warning", "warning", "warning", "info"]);
+        },
+    );
+
+    it(
+        "a function of no inputs given no arguments is its value, as its message suggests (DIAG-1)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    <function name="h" numInputs="0">5</function>
+    <function name="hn" numInputs="0" symbolic="false">5</function>
+    <math name="a">$$h()</math>
+    <math name="b">$$hn()</math>
+    <math name="c">$$h(1)</math>
+    `);
+            expect(await text("a")).eq("5");
+            expect(await text("b")).eq("5");
+            expect(await text("c")).eq("＿");
+            expect(diagnostics("doenet-w0249")).toHaveLength(1);
+            expect(diagnostics("doenet-w0249")[0]).toContain(
+                "Give it no arguments.",
+            );
+        },
+    );
+
+    it(
         "a vector of four entries to a function of four variables suggests its entries, not a list (DIAG-1)",
         { tags: principle("DIAG-1") },
         async () => {

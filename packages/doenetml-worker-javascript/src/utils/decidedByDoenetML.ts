@@ -76,6 +76,13 @@ export function changeContext(core: {
  * reader drags `P` and `V`; `<point coords="$mi"/>`, with `mi` an input,
  * does not. For the level of a write refused for giving such an object
  * another dimension (DIAG-2, #2775).
+ *
+ * A function's dimension is its number of inputs, which no drag or write to
+ * it changes either (dragging a function in a graph, or a point it passes
+ * through, changes its values): so the count of arguments a function takes,
+ * and the count it is given (`$$f($P)` is one argument however `P` is
+ * dragged), are asked this way, for the level of a call given another
+ * number of arguments (`doenet-w0249`, DIAG-2, #2794).
  */
 export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
     return { ...ctx, memo: new Map(), dimension: true };
@@ -83,16 +90,19 @@ export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
 
 /**
  * Whether the live `component` is a graphical object with a dimension (a
- * point, a vector, a polygon), which no edit changes (INT-1): asked by
+ * point, a vector, a polygon), or a function, whose number of inputs is its
+ * dimension, which no edit changes (INT-1): asked by
  * {@link dimensionChangeContext}.
  */
 function keepsItsDimension(component: any, componentInfoObjects: any): boolean {
-    return (
-        Boolean(component.state?.numDimensions) &&
+    const isOfType = (baseComponentType: string) =>
         componentInfoObjects.isInheritedComponentType({
             inheritedComponentType: component.componentType,
-            baseComponentType: "_graphical",
-        })
+            baseComponentType,
+        });
+    return (
+        (Boolean(component.state?.numDimensions) && isOfType("_graphical")) ||
+        isOfType("function")
     );
 }
 

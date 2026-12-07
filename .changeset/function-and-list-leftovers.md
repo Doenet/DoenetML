@@ -9,8 +9,8 @@
 
 Functions and lists: wrong argument counts, lists read as one value, and a few load checks now say what happened.
 
-- A function given the wrong number of arguments (`$$f((2,3))` or `$$f($P)` for a function of two variables, or an `<evaluate>` whose `input` gives one value) is still a blank, and now says so with the new `doenet-w0249`, suggesting separate arguments (`$$f(2,3)`, `$$f($P.x, $P.y)`) or a list (`$$f($P.xs)`). It is a warning when the DoenetML decides the count, and an info when a value does (a `<mathInput>`).
-- A setting after a list a property makes (`$P.xs.hide`) is `doenet-w0200`, suggesting `$P.hide`.
+- A function given the wrong number of arguments (`$$f((2,3))` or `$$f($P)` for a function of two variables, or an `<evaluate>` whose `input` gives one value) is still a blank, and now says so with the new `doenet-w0249`, suggesting separate arguments (`$$f(2,3)`, `$$f($P.x, $P.y)`) or a list (`$$f($P.xs)`). It is a warning when the DoenetML decides the count (also in a graph, where a drag changes values, not how many), and an info when a value does (a `<mathInput>`). A function whose `variables` are not variables has only `doenet-w0017`. `$$h()` of a `<function numInputs="0">` is its value (was a blank).
+- A setting after a list a property makes (`$P.xs.hide`) is `doenet-w0200`, suggesting `$P.hide`. Any other name after such a list that was left to run time (`$P.xs.styleNumber`, `$P.xs.displayDigits`, a miscased `$P.xs.Hide`) is `doenet-w0200` too, as `$P.xs.latex` already was (was the info `doenet-i0018`).
 - A `<function>` whose formula calls a function with a tuple (`$$f2((x, y))`) no longer stops the document from loading.
 - `<point>$l</point>`, `<vector>$l</vector>` and `coords="$l"` of a `<mathList>`, and `<math>$g</math>` of a group holding a list or a `<repeat>`, are `doenet-w0203`.
 - `$$f($g)` of a `<group>` holding one list spreads its items, as `$$f($l)` does.

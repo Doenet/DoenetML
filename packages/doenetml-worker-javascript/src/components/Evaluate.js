@@ -2,6 +2,7 @@ import MathComponent from "./Math";
 import { holdsBlank, holdsNaN } from "../utils/missing";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
+import { isValidVariable } from "../utils/math";
 import me from "math-expressions";
 import {
     returnNumericFunctionForEvaluate,
@@ -162,6 +163,7 @@ export default class Evaluate extends MathComponent {
                                 ? "symbolicfs"
                                 : "numericalfs",
                             "numInputs",
+                            "variables",
                             "valueMissing",
                         ],
                         variablesOptional: true,
@@ -174,8 +176,10 @@ export default class Evaluate extends MathComponent {
                     // doesn't take: the call as written, the property that
                     // gives the entries of its one argument as a list (set
                     // at load, `listArgumentsAtLoad.ts`), and whether the
-                    // function and the arguments are decided by the DoenetML
-                    // (DIAG-2)
+                    // count the function takes and the count it is given are
+                    // decided by the DoenetML (DIAG-2): asked of their
+                    // dimension, as a drag of a function or a point changes
+                    // its values, not how many there are
                     doenetML: {
                         dependencyType: "doenetML",
                     },
@@ -186,6 +190,7 @@ export default class Evaluate extends MathComponent {
                     countsDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["function", "input"],
+                        dimension: true,
                     },
                 };
             },
@@ -219,8 +224,16 @@ export default class Evaluate extends MathComponent {
                 // reference naming nothing, a container, `doenet-w0203`),
                 // and may stand for the arguments meant, so the count is not
                 // reported beside it (DIAG-4).
+                // A function whose variables are not all variables
+                // (`variables="x y"` from a text, `doenet-w0017`) has a
+                // count that is not the one meant, so it is not reported
+                // beside that (DIAG-4).
+                const variablesValid = (
+                    functionComp.stateValues.variables ?? []
+                ).every((variable) => isValidVariable(variable));
                 if (
                     !functionComp.stateValues.valueMissing &&
+                    variablesValid &&
                     Number.isInteger(numInputs) &&
                     dependencyValues.inputMaths.length !== numInputs &&
                     givenMaths.length !== numInputs &&
@@ -237,6 +250,14 @@ export default class Evaluate extends MathComponent {
                         }),
                     );
                 }
+
+                // `$$h()` of a function of no inputs gives it none (its
+                // `input` holds one blank, which a function of one input
+                // takes as its argument, `$$g()` being `g(＿)`)
+                const args =
+                    givenMaths.length === 0 && numInputs === 0
+                        ? givenMaths
+                        : dependencyValues.inputMaths;
 
                 let f;
                 if (dependencyValues.evaluateSymbolically) {
@@ -261,7 +282,7 @@ export default class Evaluate extends MathComponent {
                 if (
                     functionComp.stateValues.valueMissing ||
                     (!dependencyValues.evaluateSymbolically &&
-                        dependencyValues.inputMaths.some(holdsBlank))
+                        args.some(holdsBlank))
                 ) {
                     return {
                         setValue: { unnormalizedValue: me.fromAst("\uFF3F") },
@@ -269,13 +290,10 @@ export default class Evaluate extends MathComponent {
                     };
                 }
 
-                let unnormalizedValue = f(dependencyValues.inputMaths);
+                let unnormalizedValue = f(args);
 
                 // a `NaN` caused by a blank input is missing too
-                if (
-                    holdsNaN(unnormalizedValue) &&
-                    dependencyValues.inputMaths.some(holdsBlank)
-                ) {
+                if (holdsNaN(unnormalizedValue) && args.some(holdsBlank)) {
                     unnormalizedValue = me.fromAst("\uFF3F");
                 }
 
