@@ -1039,9 +1039,10 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
-    it("virtual keyboard | key enters a given bar", () => {
-        // The key used to write `\vert`, which MathQuill displayed as the
-        // words "vertical bar".
+    it("virtual keyboard | key behaves like a typed bar", () => {
+        // The key types `|`, so closing the bracket around it gives a given
+        // bar, as for a typed `|`. It used to write `\vert`, which MathQuill
+        // displayed as the words "vertical bar".
         postDoenetML(`
     <answer name="ans">
         <mathInput name="mi" />
@@ -1072,9 +1073,9 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
     });
 
     it("virtual keyboard abs key after a given bar does not reopen it", () => {
-        // A typed | after a bar that came from closing a bracket turns it
-        // back into an absolute value. The abs key asks for a new absolute
-        // value explicitly, so it must not do that.
+        // A typed | pairs with a single bar into an absolute value. The abs
+        // key asks for a new absolute value explicitly, so it must not do
+        // that.
         postDoenetML(`<mathInput name="mi" />`);
 
         cy.get("#mi textarea").type("f(|x)", { force: true });
@@ -1105,7 +1106,7 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
 
         // Two given bars in one block: unwrap the parentheses of
-        // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end reopens only
+        // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end pairs with only
         // the nearest bar, giving a∣b+c|d|.
         cy.get("#two textarea").type(
             "(a|b)+(c|d){home}{rightArrow}{backspace}" +
@@ -1126,6 +1127,84 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
             expect((await svs("two")).rawRendererValue).eq(
                 "a\\mid b+c\\left|d\\right|",
             );
+        });
+    });
+
+    it("deleting one bar of an absolute value leaves a single bar; typing | pairs it again", () => {
+        // Students see bars, not which bars MathQuill has paired. Leaving
+        // P(A|B unfinished makes MathQuill close it as P(A|B|). Deleting
+        // either bar must leave the other as a single bar, and typing a bar
+        // must pair with any single bar, wherever it came from.
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    <p>reopen: <mathInput name="reopen" /></p>
+    <p>left: <mathInput name="left" /></p>
+    <p>saved: <mathInput name="saved" prefillLatex="a\\mid b" /></p>
+    `);
+
+        cy.get("#mi textarea").type("P(A|B", { force: true });
+        cy.get("#mi textarea").blur();
+        cy.get("#mi .mq-ghost").should("not.exist");
+        // Focus rather than let .type() click, which would move the cursor.
+        cy.get("#mi textarea").focus();
+        // Move to just after the closing bar MathQuill added when the input
+        // lost focus (extra right arrows stop at the end), and delete it.
+        cy.get("#mi textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}{enter}",
+            {
+                force: true,
+            },
+        );
+        cy.get("#mi .mq-editable-field").should("contain.text", "∣");
+
+        cy.get("#reopen textarea").type("P(A|B", { force: true });
+        cy.get("#reopen textarea").blur();
+        cy.get("#reopen .mq-ghost").should("not.exist");
+        cy.get("#reopen textarea").focus();
+        cy.get("#reopen textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}",
+            {
+                force: true,
+            },
+        );
+        cy.get("#reopen .mq-editable-field").should("contain.text", "∣");
+        cy.get("#reopen textarea").type("|{enter}", { force: true });
+
+        // Deleting the opening bar leaves the closing one.
+        cy.get("#left textarea").type(
+            "|x|{leftArrow}{leftArrow}{leftArrow}{del}{enter}",
+            {
+                force: true,
+            },
+        );
+
+        // A single bar loaded from LaTeX pairs with a typed bar too.
+        cy.get("#saved .mq-editable-field").should("contain.text", "∣");
+        cy.get("#saved textarea").focus();
+        cy.get("#saved textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}|{enter}",
+            { force: true },
+        );
+
+        cy.get("#saved .mq-editable-field").should("not.contain.text", "∣");
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const latexOf = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues
+                    .rawRendererValue;
+            expect(await latexOf("mi")).eq("P\\left(A\\mid B\\right)");
+            expect(await latexOf("reopen")).eq(
+                "P\\left(A\\left|B\\right|\\right)",
+            );
+            expect(await latexOf("left")).eq("x\\mid");
+            expect(await latexOf("saved")).eq("a\\left|b\\right|");
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
         });
     });
 
