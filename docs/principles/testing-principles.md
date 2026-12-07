@@ -151,6 +151,33 @@ it("a copy of an extend pastes what the extend names", { tags: principle("CPY-4"
   [decisions.md](decisions.md)) get a `changed:D13`-style tag, so that they count as expected
   failures rather than gaps.
 
+**Done: the registry, the tags and `principle()`** (#2812 part 1). In
+`T/principles/`:
+- `registry.ts` has an entry for each of the 120 principles in this directory: the 101
+  `### ID:` headings, the two family headings `### SEL:` and `### TYPE:`, and the 17 rules
+  stated as bold bullets inside a section (`SEL-1`–`SEL-8`, `TYPE-1`–`TYPE-5`,
+  `COMP-12`–`COMP-15`). Each records its tier, family, file and statement.
+- A principle whose heading names two tiers is split: its entry's `tier` is the first, and
+  `parts` names the second (`VAL-7` has `write: 2`, `NAME-7` has `reporting: 3`). Thirteen are
+  split: COMP-2, CTX-2, CTX-3, INT-2, INT-3, ANS-2, NAME-7, REF-1, VAL-6, VAL-7, VAL-8, VAL-9 and
+  VAL-9a. A test of the second part names it, `principle("VAL-7", "write")`, which gives
+  `["VAL-7", "VAL-7.write", "tier2"]`, and is counted in that part's tier.
+- Two headings name no tier, so their entries carry a `note`: INT-6 is `tier: 2` (it gathers
+  CTX-1 to CTX-3), and SAVE-5, "not a guarantee", is `tier: 3`.
+- `principle()` with several ids gives every id and the lowest tier among them.
+- The worker's `vite.config.ts` registers a tag for every id and part, `tier1` to `tier3`,
+  `internal`, `rendering`, `math`, and a `changed:D…` tag for each decision listed in
+  `registry.ts`'s `changedDecisions` (none yet).
+- `registry.test.ts` fails when a principle here has no entry with the same tiers and
+  statement, or an entry has no principle here, and when a `principle()` call in a test file
+  names an id or part the registry doesn't have. It prints, without failing, how many
+  `principle()` calls name each id: the ids with none are the gaps.
+- `T/tagSpecific/sectionWeight.test.ts` is the worked example. [`AGENTS.md`](../../AGENTS.md)
+  says how to tag a new test.
+
+Still to do (#2812 part 2): tagging the existing files, seeding `internal`, the conformance
+matrix's groups, and the reports by principle.
+
 ### 2.3 Schema-driven sweeps
 `packages/static-assets/src/generated/doenet-schema.json` lists all 269 elements, with their
 attributes, public properties and abstract ancestors (`_graphical`, `_input`, `_composite`). CI
