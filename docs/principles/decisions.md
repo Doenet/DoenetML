@@ -4658,7 +4658,7 @@ against `{HT, TH}` (repeated elements are dropped), with no way to turn either o
 
 Issue: #2792.
 
-**Done by #TBD** (closing #2792): items 1 and 2, in every comparison of maths (an award, a
+**Done by #2817** (closing #2792): items 1 and 2, in every comparison of maths (an award, a
 `<when>`, `=` and `≠`); with `matchPartial` a lone value gets no partial credit against a set. A
 set with a blank element is compared by value, the blank equal to nothing (D88), so blanks are
 never merged as repeats unless `matchBlanks`. Membership and containment (`elementof`,
