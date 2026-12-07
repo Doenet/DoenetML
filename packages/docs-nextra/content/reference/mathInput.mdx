@@ -110,6 +110,29 @@ A `<mathInput/>{:dn}` can be placed on a `<graph>{:dn}`. Use the `anchor` attrib
 
 
 
+---
+
+### Example: Entering a "given" or "such that" bar
+
+
+```doenet-editor-horiz
+<answer>
+  <mathInput name="prob">
+    <label>Type <c>P(A|B)</c></label>
+  </mathInput>
+  <award>P(A|B)</award>
+</answer>
+<p>You typed: $prob</p>
+```
+
+
+
+A typed `|` starts an absolute value. To enter a single bar, as in $P(A \mid B)$ or $\{x \mid x>0\}$, a student types the `|` and then the closing bracket, `)`, `]` or `}`, that encloses it: the bar becomes a "given" bar. Typing a second `|` before the closing bracket makes an absolute value instead. If the student meant an absolute value and forgot its closing bar, so that `f(|x)` became $f(\mid x)$, typing the missing `|` later inside the same bracket turns it back into an absolute value.
+
+On the virtual keyboard, the `|` key on the `$%∞` palette inserts a given bar, and the `|a|` key on the `123` palette inserts an absolute value.
+
+
+
 ## Attribute Examples
 
 ### Attribute Example: prefill
