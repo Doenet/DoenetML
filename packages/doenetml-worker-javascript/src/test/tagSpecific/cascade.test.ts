@@ -3305,6 +3305,70 @@ describe("Cascade tag tests @group4", async () => {
         ]);
     });
 
+    // What a host sees: the document's items, the credit of each, and the
+    // item number each answer's submissions report. A cascade directly in
+    // the document leaves them as they are without it, one item per answer;
+    // `aggregateScores` on the steps makes each step one item.
+    it("a cascade leaves the document's items as they are without it", async () => {
+        const steps = (stepAttributes: string) => `
+  <section name="s1"${stepAttributes}>
+    <p><answer name="a1">1</answer></p>
+    <p><answer name="a2">2</answer></p>
+  </section>
+  <section name="s2"${stepAttributes}>
+    <p><answer name="a3">3</answer></p>
+  </section>`;
+
+        async function items(doenetML: string) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            let stateVariables = await getStateVariables(core);
+            const answerIdx = await resolvePathToNodeIdx("a1");
+            await submitMathAnswer({
+                core,
+                latex: "1",
+                answerIdx,
+                mathInputIdx: getMathInputIdx(stateVariables, answerIdx),
+            });
+            stateVariables = await getStateVariables(core);
+            const document =
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues;
+            const itemNumbers: number[] = [];
+            for (const name of ["a1", "a2", "a3"]) {
+                itemNumbers.push(
+                    document.componentNumberByAnswerName[
+                        await resolvePathToNodeIdx(name)
+                    ],
+                );
+            }
+            return {
+                credit: document.creditAchieved,
+                componentCreditAchieved: document.componentCreditAchieved,
+                itemNumbers,
+            };
+        }
+
+        const withoutCascade = {
+            credit: 1 / 3,
+            componentCreditAchieved: [1, 0, 0],
+            itemNumbers: [1, 2, 3],
+        };
+        expect(await items(`<div>${steps("")}</div>`)).toEqual(withoutCascade);
+        expect(await items(`<cascade>${steps("")}</cascade>`)).toEqual(
+            withoutCascade,
+        );
+
+        expect(
+            await items(`<cascade>${steps(" aggregateScores")}</cascade>`),
+        ).toEqual({
+            credit: 1 / 4,
+            componentCreditAchieved: [0.5, 0],
+            itemNumbers: [1, 1, 2],
+        });
+    });
+
     // A cascade has no score of its own, so a cascade nested in a cascade no
     // longer counts as one step toward a section around them: each of its
     // answers counts on its own.

@@ -824,8 +824,7 @@ export function returnScoredSectionStateVariableDefinition() {
      *   `weight="0"`, so its full credit of its own never reaches the
      *   container above as unearned credit. No warning here: the answers that
      *   would give it weight may simply not be shown yet, as in a
-     *   `<conditionalContent>` or an unopened `<solution>`, and a cascade step
-     *   of prose is routine.
+     *   `<conditionalContent>` or an unopened `<solution>`.
      *
      * The weights summed are those of its own `scoredDescendants`, each of
      * which is a `weight` like this one or an answer's, so a section holding
