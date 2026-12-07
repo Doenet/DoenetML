@@ -4624,6 +4624,15 @@ proved to name nothing an error at load, and a blank response never earns credit
 
 Issues: #2782 (rewritten), #2581.
 
+**Done by PR 109** (closing #2782): items 3 and 5–8. A comparison with a blank operand is `false`
+(`≠` included, unless `matchBlanks`), a blank operand of `not`, `and`, `or` is not true, and a
+`<boolean>` and every tag built on it is never blank (`neverBlank`), also when made for a reference
+that names nothing; logic holding a type mix has its blank and is two-valued. `<isBlank>`/`isblank()`
+are true for a math that is `＿`, a missing number, an empty text or one that is `＿`, and a
+reference that names nothing. `$a.submittedResponse` is the blank of its type before a submission.
+`valueOnBlank` on the four tags, before `valueOnNaN` on `<number>`. Item 4's diagnostics are
+unchanged.
+
 ## D89. A set answer: a lone value never matches a set, and duplicates count only as written (decided, December 2026; #2792)
 
 **Why.** An author's probability activity gave full credit for `HT` against `{HT}` (a lone value is

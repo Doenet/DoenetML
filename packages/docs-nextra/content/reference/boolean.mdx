@@ -19,9 +19,18 @@ Comparing a boolean with a number (`<boolean>$b = 1</boolean>{:dn}`) or a
 number with `true` or `false` (`<boolean>$n = true</boolean>{:dn}`) is a blank
 too.
 
-A `<boolean>{:dn}` whose content holds such a blank is itself a blank, shown as
-`＿`, not `false`: a blank is never equal to anything, so an `<answer>{:dn}`
-with a `<booleanInput>{:dn}` doesn't credit the response `false` for it.
+A `<boolean>{:dn}` is always `true` or `false`, never a blank. A blank
+operand (`＿`: an input left empty, a response not yet submitted, a reference
+that names nothing, or a value computed from one) is not true:
+
+- a comparison with a blank operand is `false`, whichever comparison it is:
+  `＿ = 1`, `＿ != 1` and `＿ < 2` are all `false`, since a blank equals
+  nothing;
+- `not ＿` is `true`, `＿ and true` is `false`, and `＿ or true` is `true`.
+
+So `not ($x = 1)` is `true` while `$x` is blank. To ask whether something is
+blank, use [`<isBlank>{:dn}`](isBlank), or `isblank()` in a
+`<boolean>{:dn}`'s text: `<boolean>isblank($x) or $x = 1</boolean>{:dn}`.
 
 <AttrPropDisplay name='boolean'/>
 
@@ -41,6 +50,25 @@ with a `<booleanInput>{:dn}` doesn't credit the response `false` for it.
 
 A `<boolean>{:dn}` component is used to render whether an 
 equation is `true` or `false` for a user-supplied response
+
+
+
+---
+
+### Example: a blank operand
+
+
+```doenet-editor-horiz
+<p><mathInput name="mi"><label>Enter a number</label></mathInput></p>
+<p>Equals 1: <boolean>$mi = 1</boolean></p>
+<p>Not equal to 1: <boolean>$mi != 1</boolean></p>
+<p>Not (equals 1): <boolean>not ($mi = 1)</boolean></p>
+<p>Blank: <boolean>isblank($mi)</boolean></p>
+```
+
+While the input is empty, its value is a blank. Both comparisons are `false`,
+since a blank equals nothing, while `not ($mi = 1)` is `true`. `isblank()`
+tells whether the input is still empty.
 
 
 

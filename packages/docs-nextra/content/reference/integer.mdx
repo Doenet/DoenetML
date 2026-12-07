@@ -49,3 +49,22 @@ The named `<mathInput/>{:dn}` is stored by the `<integer>{:dn}` component as
 the nearest integer value.
 
 
+
+---
+
+### Attribute Example: valueOnBlank
+
+
+```doenet-editor-horiz
+<p><mathInput name="userN"><label>Enter a number</label></mathInput></p>
+<p>Plain: <integer>$userN</integer></p>
+<p>With valueOnBlank: <integer valueOnBlank="0">$userN</integer></p>
+```
+
+
+
+While the input is empty, a plain `<integer>{:dn}` of it is blank, `＿`. With
+`valueOnBlank`, it is that value instead, rounded to an integer, and an
+ordinary number. As on a [`<number>{:dn}`](number), `valueOnBlank` replaces
+only a blank, not a `NaN` from a computation; `valueOnNaN` covers that.
+

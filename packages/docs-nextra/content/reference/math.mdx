@@ -344,3 +344,27 @@ several values are a [`<list>{:dn}`](list.mdx), which has its own `unordered`.)
 An alternative way to specify that ordering doesn't matter is 
 with the `unorderedCompare` attribute of `<answer>{:dn}`, `<award>{:dn}`, `<when>{:dn}`, or `<boolean>{:dn}`.
 
+
+
+---
+
+### Attribute Example: valueOnBlank
+
+
+```doenet-editor-horiz
+<p><mathInput name="mi"><label>Enter an expression</label></mathInput></p>
+<p>Plain: <math>$mi</math></p>
+<p>With valueOnBlank: <math valueOnBlank="0">$mi</math></p>
+<p>Holding a blank: <math valueOnBlank="0">$mi + 1</math></p>
+```
+
+
+
+While the input is empty, a plain `<math>{:dn}` of it is blank, `＿`. With
+`valueOnBlank`, the `<math>{:dn}` is that value instead, read as math, and is
+an ordinary value: shown, compared, and not blank to
+[`<isBlank>{:dn}`](isBlank). It replaces only a math that is blank as a whole:
+`$mi + 1` is `＿ + 1`, which holds a blank among other terms and is kept as
+it is, as is `x + ＿` from a student who typed `x +`. An input bound to the
+`<math>{:dn}` still changes what it is computed from.
+

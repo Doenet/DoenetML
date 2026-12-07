@@ -144,3 +144,23 @@ The `anchor` attribute determines the initial position of a `<text>{:dn}` on a `
 
 The `draggable` attribute determines whether the `<text>{:dn}` can be dragged around the `<graph>{:dn}`. All graphical objects are draggable by default.
 
+
+
+---
+
+### Attribute Example: valueOnBlank
+
+
+```doenet-editor-horiz
+<p><textInput name="ti"><label>Your name</label></textInput></p>
+<p>Hello, <text valueOnBlank="whoever you are">$ti</text>!</p>
+<p>Holding a blank: <text valueOnBlank="none">Name: $ti.</text></p>
+```
+
+
+
+While the input is empty, the first `<text>{:dn}` is the text of
+`valueOnBlank` instead of a blank. It replaces only a text that is blank as a
+whole: the second `<text>{:dn}` holds words around the empty input, so it is
+kept as it is.
+

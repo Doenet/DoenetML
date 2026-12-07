@@ -131,6 +131,7 @@ export default {
     ion: { title: "ion" },
     ionicCompound: { title: "ionicCompound" },
     isBetween: { title: "isBetween" },
+    isBlank: { title: "isBlank" },
     isInteger: { title: "isInteger" },
     isNumber: { title: "isNumber" },
     label: { title: "label" },
