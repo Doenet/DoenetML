@@ -1041,13 +1041,15 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
 
     it("virtual keyboard | key behaves like a typed bar", () => {
         // The key types `|`, so closing the bracket around it gives a given
-        // bar, as for a typed `|`. It used to write `\vert`, which MathQuill
-        // displayed as the words "vertical bar".
+        // bar, and it pairs with a single bar, as for a typed `|`. It once
+        // wrote `\vert`, which MathQuill displayed as the words "vertical
+        // bar", and then `\mid`, which never paired.
         postDoenetML(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
     </answer>
+    <p>pair: <mathInput name="pair" /></p>
     `);
 
         cy.get("#mi textarea").type("P(A", { force: true });
@@ -1058,6 +1060,12 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
         cy.get("#mi textarea").type("B){enter}", { force: true });
 
+        // f(|x) makes a given bar; the key's bar after x pairs with it.
+        cy.get("#pair textarea").type("f(|x){leftArrow}", { force: true });
+        cy.get("#pair .mq-editable-field").should("contain.text", "∣");
+        cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
+        cy.get("#pair textarea").type("{enter}", { force: true });
+
         cy.get("#mi .mq-editable-field").should("not.contain.text", "vertical");
         cy.window().then(async (win) => {
             const stateVariables = await win.returnAllStateVariables1();
@@ -1066,13 +1074,17 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
                     .rawRendererValue,
             ).eq("P\\left(A\\mid B\\right)");
             expect(
+                stateVariables[await win.resolvePath1("pair")].stateValues
+                    .rawRendererValue,
+            ).eq("f\\left(\\left|x\\right|\\right)");
+            expect(
                 stateVariables[await win.resolvePath1("ans")].stateValues
                     .creditAchieved,
             ).eq(1);
         });
     });
 
-    it("virtual keyboard abs key after a given bar does not reopen it", () => {
+    it("virtual keyboard abs key after a given bar does not pair with it", () => {
         // A typed | pairs with a single bar into an absolute value. The abs
         // key asks for a new absolute value explicitly, so it must not do
         // that.
@@ -1094,7 +1106,7 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
-    it("typed \\vert is a parseable bar; a forgotten | reopens only the nearest given bar", () => {
+    it("typed \\vert is a parseable bar; a forgotten | pairs with only the nearest given bar", () => {
         // `\vert` must keep producing the LaTeX `|`: the math parser rejects
         // `\vert`, which would leave the input with no value.
         postDoenetML(`
@@ -1143,6 +1155,10 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
     <p>reopen: <mathInput name="reopen" /></p>
     <p>left: <mathInput name="left" /></p>
     <p>saved: <mathInput name="saved" prefillLatex="a\\mid b" /></p>
+    <p>right: <mathInput name="right" prefillLatex="a\\mid b" /></p>
+    <p>adjacent: <mathInput name="adjacent" /></p>
+    <p>ghost: <mathInput name="ghost" /></p>
+    <p>solid: <mathInput name="solid" /></p>
     `);
 
         cy.get("#mi textarea").type("P(A|B", { force: true });
@@ -1190,6 +1206,25 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         );
 
         cy.get("#saved .mq-editable-field").should("not.contain.text", "∣");
+
+        // A bar typed before the content pairs with a single bar to its
+        // right.
+        cy.get("#right .mq-editable-field").should("contain.text", "∣");
+        cy.get("#right textarea").focus();
+        cy.get("#right textarea").type("{home}|{enter}", { force: true });
+
+        // A bar typed right next to a single bar does not pair with it, so
+        // {x∣|x|<1} can be typed.
+        cy.get("#adjacent textarea").type("{{}x|}{leftArrow}|x|<1{enter}", {
+            force: true,
+        });
+
+        // Deleting the faint closing bar of an unfinished |B leaves a single
+        // bar; deleting the only solid bar of |x removes the pair.
+        cy.get("#ghost textarea").type("P(A|B{del}){enter}", { force: true });
+        cy.get("#solid textarea").type("|x{leftArrow}{leftArrow}{del}{enter}", {
+            force: true,
+        });
         cy.window().then(async (win) => {
             const stateVariables = await win.returnAllStateVariables1();
             const latexOf = async (name) =>
@@ -1201,6 +1236,12 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
             );
             expect(await latexOf("left")).eq("x\\mid");
             expect(await latexOf("saved")).eq("a\\left|b\\right|");
+            expect(await latexOf("right")).eq("\\left|a\\right|b");
+            expect(await latexOf("adjacent")).eq(
+                "\\left\\{x\\mid\\left|x\\right|<1\\right\\}",
+            );
+            expect(await latexOf("ghost")).eq("P\\left(A\\mid B\\right)");
+            expect(await latexOf("solid")).eq("x");
             expect(
                 stateVariables[await win.resolvePath1("ans")].stateValues
                     .creditAchieved,

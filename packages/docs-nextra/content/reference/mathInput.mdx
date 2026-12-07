@@ -129,7 +129,7 @@ A `<mathInput/>{:dn}` can be placed on a `<graph>{:dn}`. Use the `anchor` attrib
 
 A typed `|` starts an absolute value. To enter a single bar, as in $P(A \mid B)$ or $\{x \mid x>0\}$, a student types the `|` and then the closing bracket, `)`, `]` or `}`, that encloses it: the bar becomes a "given" bar. Typing a second `|` before the closing bracket makes an absolute value instead.
 
-Bars pair the way they look. Deleting one bar of an absolute value leaves the other as a single bar, so a student who left `P(A|B` unfinished, which closes as $P(A|B|)$, can delete the extra bar to get $P(A \mid B)$. Typing a `|` with something between it and a single bar pairs the two into an absolute value, so `f(|x)`, which becomes $f(\mid x)$, turns into $f(|x|)$ when the student types the missing `|` after the $x$.
+Bars pair the way they look. Deleting one bar of an absolute value leaves the other as a single bar, so a student who left `P(A|B` unfinished, which the input completes as $P(A|B|)$ when the student moves away from it, can delete the extra bar to get $P(A \mid B)$. Typing a `|` pairs it with a single bar into an absolute value when something lies between them and both are inside the same brackets (not one of them in an exponent or a fraction), so `f(|x)`, which becomes $f(\mid x)$, turns into $f(|x|)$ when the student types the missing `|` after the $x$.
 
 On the virtual keyboard, the `|` key on the `$%∞` palette types a bar, just as typing `|` does, and the `|a|` key on the `123` palette inserts a new absolute value.
 
