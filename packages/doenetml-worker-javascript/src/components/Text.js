@@ -239,8 +239,9 @@ export default class Text extends InlineComponent {
             // a value instead of a blank, when `valueOnBlank` is given (D88).
             // The value the text holds, its essential one included
             // (`<text/>`, or one an input bound to it wrote), is
-            // `valuePreBlank`, saved under `value` as before; `value` is it,
-            // or `valueOnBlank` while it is blank, as for a `<math>`.
+            // `valuePreBlank` (saved state holds a write under that name);
+            // `value` is it, or `valueOnBlank` while it is blank, as for a
+            // `<math>`.
             renameStateVariable({
                 stateVariableDefinitions,
                 oldName: "value",
