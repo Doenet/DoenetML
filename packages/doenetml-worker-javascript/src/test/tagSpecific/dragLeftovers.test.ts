@@ -89,6 +89,48 @@ describe("Leftovers of the deforming drag @group3", async () => {
         );
 
         it(
+            "a whole vector given by its head and displacement, or ray by its through point and direction, takes the first point's write, its displacement or direction (INT-4)",
+            { tags: principle("INT-4") },
+            async () => {
+                for (const transient of [false, true]) {
+                    // The tail's write is the displacement, the head's x
+                    // minus the tail's, 3; the head's own write would give
+                    // x = 6. The tail can't land where it was dragged: its
+                    // x doesn't depend on `x`.
+                    const vector = await dragged(
+                        `<math name="x">1</math><graph><vector name="o" head="($x, 1)" displacement="($x, 2)"/></graph>`,
+                        "moveVector",
+                        { tailcoords: [3, 1], headcoords: [6, 3], transient },
+                    );
+                    expect((await vector.sv("x")).value.tree).eq(3);
+                    expect(
+                        [vector.o.tail, vector.o.head].map((p: any[]) =>
+                            p.map((v) => v.evaluate_to_constant()),
+                        ),
+                    ).eqls([
+                        [0, 1],
+                        [3, 3],
+                    ]);
+
+                    // The endpoint's write is the direction, 2; the
+                    // through point's would give x = 5.
+                    const ray = await dragged(
+                        `<math name="x">1</math><graph><ray name="o" through="($x, 0)" direction="($x, 1)"/></graph>`,
+                        "moveRay",
+                        {
+                            endpointcoords: [3, 1],
+                            throughcoords: [5, 2],
+                            transient,
+                        },
+                    );
+                    expect((await ray.sv("x")).value.tree).eq(2);
+                    expect(ray.o.numericalEndpoint).eqls([0, 1]);
+                    expect(ray.o.numericalThroughpoint).eqls([2, 2]);
+                }
+            },
+        );
+
+        it(
             "a circle whose center and through point read one value takes the center's write, with no follow-up shift (INT-4)",
             { tags: principle("INT-4") },
             async () => {

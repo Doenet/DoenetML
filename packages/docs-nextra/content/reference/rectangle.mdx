@@ -248,7 +248,7 @@ whole can still be repositioned on the `<graph>{:dn}`.
 
 
 
-A `<rectangle>{:dn}` keeps its shape as a [`<polygon>{:dn}`](polygon.mdx) does, but it stays upright, so it never rotates. Dragging a vertex of a `rigid` rectangle moves the whole rectangle; dragging a vertex of one with `preserveSimilarity` scales it about its center, no nearer the center than `minShrink`. A drag that would end in any other move (because of constraints, or values the vertices share) leaves it where it was.
+A `<rectangle>{:dn}` keeps its shape as a [`<polygon>{:dn}`](polygon.mdx) does, but it stays upright, so it never rotates. Dragging a vertex of a `rigid` rectangle moves the whole rectangle; dragging a vertex of one with `preserveSimilarity` scales it about its center (or the vertex or point `rotateAround` sets), so that the dragged vertex comes no nearer that center than `minShrink`. A drag that would end in any other move (because of constraints, or values the vertices share) leaves it where it was.
 
 
 
