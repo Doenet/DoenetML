@@ -4624,7 +4624,7 @@ proved to name nothing an error at load, and a blank response never earns credit
 
 Issues: #2782 (rewritten), #2581.
 
-**Done by PR 109** (closing #2782): items 3 and 5–8. A comparison with a blank operand is `false`
+**Done by #2815** (closing #2782): items 3 and 5–8. A comparison with a blank operand is `false`
 (`≠` included, unless `matchBlanks`), a blank operand of `not`, `and`, `or` is not true, and a
 `<boolean>` and every tag built on it is never blank (`neverBlank`), also when made for a reference
 that names nothing; logic holding a type mix has its blank and is two-valued. `<isBlank>`/`isblank()`

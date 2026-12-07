@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -132,16 +133,20 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
         });
     }
 
-    it("<boolean> of a label through a <conditionalContent> is a text, a blank with w0203, so false (VAL-5, D88)", async () => {
-        const d = await load(
-            `<conditionalContent name="cc"><case condition="true"><label>true</label></case></conditionalContent><boolean name="b">$cc</boolean>`,
-        );
-        expect(d.diagnostics()).eqls([
-            "doenet-w0203: `$cc` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `$cc = true`.",
-        ]);
-        // a boolean is never blank (D88)
-        expect(await d.stateValue("b", "value")).eq(false);
-    });
+    it(
+        "<boolean> of a label through a <conditionalContent> is a text, a blank with w0203, so false (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            const d = await load(
+                `<conditionalContent name="cc"><case condition="true"><label>true</label></case></conditionalContent><boolean name="b">$cc</boolean>`,
+            );
+            expect(d.diagnostics()).eqls([
+                "doenet-w0203: `$cc` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `$cc = true`.",
+            ]);
+            // a boolean is never blank (D88)
+            expect(await d.stateValue("b", "value")).eq(false);
+        },
+    );
 
     it("a composite that may show several components is not judged as a stand-in, since a property after it reaches into none", async () => {
         const d = await load(
@@ -228,14 +233,18 @@ describe("What stands in as more than a text is not one (D69, #2677 item 4) @gro
         ["an <ion>", `<ion name="x" symbol="Cl"/>`, "ion"],
         ["an <m>", `<m name="x">x</m>`, "m"],
     ]) {
-        it(`<boolean> of ${what} is a blank naming what it is read as, suggesting no comparison, so false (VAL-5, D88)`, async () => {
-            const d = await load(`${source}<boolean name="b">$x</boolean>`);
-            expect(d.diagnostics()).eqls([
-                `doenet-w0203: \`$x\` is a \`<${tag}>\`, which is read only as one of \`<math>\`, \`<text>\`, none of which a \`<boolean>\` takes, so it is a blank here. To show it, write it outside the \`<boolean>\`.`,
-            ]);
-            // a boolean is never blank (D88)
-            expect(await d.stateValue("b", "value")).eq(false);
-        });
+        it(
+            `<boolean> of ${what} is a blank naming what it is read as, suggesting no comparison, so false (VAL-5, D88)`,
+            { tags: [...principle("VAL-5"), "changed:D88"] },
+            async () => {
+                const d = await load(`${source}<boolean name="b">$x</boolean>`);
+                expect(d.diagnostics()).eqls([
+                    `doenet-w0203: \`$x\` is a \`<${tag}>\`, which is read only as one of \`<math>\`, \`<text>\`, none of which a \`<boolean>\` takes, so it is a blank here. To show it, write it outside the \`<boolean>\`.`,
+                ]);
+                // a boolean is never blank (D88)
+                expect(await d.stateValue("b", "value")).eq(false);
+            },
+        );
     }
 });
 

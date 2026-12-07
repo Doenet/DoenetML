@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     submitAnswer,
     updateMathInputValue,
@@ -60,9 +61,12 @@ async function rendererTypeOf(core: Core, name: string) {
 }
 
 describe("A blank is one value, and logic over it is two-valued (D88) @group2", () => {
-    it("a comparison with a blank operand is false, ≠ included (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a comparison with a blank operand is false, ≠ included (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <math name="bad">@</math>
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
@@ -80,59 +84,63 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <boolean name="not2">not ($nothing != 1)</boolean>
     <boolean name="mb" matchBlanks>$mi = ＿</boolean>
     `,
-            errorsAfterLoad: "allow",
-        });
-        expect(
-            await valuesOf(core, [
-                "eq1",
-                "ne1",
-                "lt1",
-                "sum1",
-                "eq2",
-                "ne2",
-                "ne3",
-                "ne4",
-                "ne5",
-                "eqb",
-                "not1",
-                "not2",
-                "mb",
-            ]),
-        ).eqls({
-            eq1: false,
-            ne1: false,
-            lt1: false,
-            sum1: false,
-            eq2: false,
-            ne2: false,
-            ne3: false,
-            ne4: false,
-            ne5: false,
-            // a blank equals nothing, another blank included
-            eqb: false,
-            not1: true,
-            not2: true,
-            // unless blanks are matched
-            mb: true,
-        });
+                errorsAfterLoad: "allow",
+            });
+            expect(
+                await valuesOf(core, [
+                    "eq1",
+                    "ne1",
+                    "lt1",
+                    "sum1",
+                    "eq2",
+                    "ne2",
+                    "ne3",
+                    "ne4",
+                    "ne5",
+                    "eqb",
+                    "not1",
+                    "not2",
+                    "mb",
+                ]),
+            ).eqls({
+                eq1: false,
+                ne1: false,
+                lt1: false,
+                sum1: false,
+                eq2: false,
+                ne2: false,
+                ne3: false,
+                ne4: false,
+                ne5: false,
+                // a blank equals nothing, another blank included
+                eqb: false,
+                not1: true,
+                not2: true,
+                // unless blanks are matched
+                mb: true,
+            });
 
-        // a value in the input: the comparisons compare it
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["eq1", "ne1", "lt1", "not1"])).eqls({
-            eq1: false,
-            ne1: true,
-            lt1: false,
-            not1: true,
-        });
-    });
+            // a value in the input: the comparisons compare it
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            expect(await valuesOf(core, ["eq1", "ne1", "lt1", "not1"])).eqls({
+                eq1: false,
+                ne1: true,
+                lt1: false,
+                not1: true,
+            });
+        },
+    );
 
-    it("a blank operand of a boolean operator is not true (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a blank operand of a boolean operator is not true (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <booleanList name="bl">true false</booleanList>
     <boolean name="n1">not $nothing</boolean>
@@ -153,48 +161,52 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <answer name="ans"><award><when>not ($mi = 1)</when></award></answer>
     <answer name="ans2"><award credit="not ($mi = 1)"><when>true</when></award></answer>
     `,
-        });
-        expect(
-            await valuesOf(core, [
-                "n1",
-                "a1",
-                "o1",
-                "o2",
-                "n2",
-                "n3",
-                "a2",
-                "o3",
-            ]),
-        ).eqls({
-            n1: true,
-            a1: false,
-            o1: true,
-            o2: false,
-            n2: true,
-            n3: true,
-            a2: false,
-            o3: true,
-        });
-        const sv = await stateValuesOf(core);
-        expect((await sv("t1")).hidden).eq(true);
-        expect((await sv("t2")).hidden).eq(false);
-        expect((await sv("t3")).hidden).eq(true);
-        expect((await sv("ca")).value).eq("A");
-
-        for (const name of ["ans", "ans2"]) {
-            await submitAnswer({
-                componentIdx: await core.resolvePathToNodeIdx(name),
-                core: core.core,
             });
-        }
-        const sv2 = await stateValuesOf(core);
-        expect((await sv2("ans")).creditAchieved).eq(1);
-        expect((await sv2("ans2")).creditAchieved).eq(1);
-    });
+            expect(
+                await valuesOf(core, [
+                    "n1",
+                    "a1",
+                    "o1",
+                    "o2",
+                    "n2",
+                    "n3",
+                    "a2",
+                    "o3",
+                ]),
+            ).eqls({
+                n1: true,
+                a1: false,
+                o1: true,
+                o2: false,
+                n2: true,
+                n3: true,
+                a2: false,
+                o3: true,
+            });
+            const sv = await stateValuesOf(core);
+            expect((await sv("t1")).hidden).eq(true);
+            expect((await sv("t2")).hidden).eq(false);
+            expect((await sv("t3")).hidden).eq(true);
+            expect((await sv("ca")).value).eq("A");
 
-    it("a boolean is never blank (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+            for (const name of ["ans", "ans2"]) {
+                await submitAnswer({
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+            }
+            const sv2 = await stateValuesOf(core);
+            expect((await sv2("ans")).creditAchieved).eq(1);
+            expect((await sv2("ans2")).creditAchieved).eq(1);
+        },
+    );
+
+    it(
+        "a boolean is never blank (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <mathInput name="i" prefill="5"><label>i</label></mathInput>
     <booleanList name="bl">true false</booleanList>
@@ -208,54 +220,62 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <hasSameFactoring name="h1">$nothing (x+1)</hasSameFactoring>
     <p name="p">$b1 $b2 $b3 $i1 $i2 $i3 $m1 $h1</p>
     `,
-        });
-        const names = ["b1", "b2", "b3", "i1", "i2", "i3", "m1", "h1"];
-        const sv = await stateValuesOf(core);
-        for (const name of names) {
-            const stateValues = await sv(name);
-            expect(stateValues.value, name).eq(false);
-            expect(stateValues.valueMissing, name).not.eq(true);
-            expect(await rendererTypeOf(core, name), name).eq("boolean");
-        }
-        expect((await sv("p")).text).eq(
-            "false false false false false false false false",
-        );
+            });
+            const names = ["b1", "b2", "b3", "i1", "i2", "i3", "m1", "h1"];
+            const sv = await stateValuesOf(core);
+            for (const name of names) {
+                const stateValues = await sv(name);
+                expect(stateValues.value, name).eq(false);
+                expect(stateValues.valueMissing, name).not.eq(true);
+                expect(await rendererTypeOf(core, name), name).eq("boolean");
+            }
+            expect((await sv("p")).text).eq(
+                "false false false false false false false false",
+            );
 
-        // `$bl[2]` is `false`, and `$bl[1]` `true`
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await core.resolvePathToNodeIdx("i"),
-            core: core.core,
-        });
-        expect((await valuesOf(core, ["b3"])).b3).eq(true);
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await core.resolvePathToNodeIdx("i"),
-            core: core.core,
-        });
-        expect((await valuesOf(core, ["b3"])).b3).eq(false);
-        expect(await rendererTypeOf(core, "b3")).eq("boolean");
-    });
+            // `$bl[2]` is `false`, and `$bl[1]` `true`
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await core.resolvePathToNodeIdx("i"),
+                core: core.core,
+            });
+            expect((await valuesOf(core, ["b3"])).b3).eq(true);
+            await updateMathInputValue({
+                latex: "7",
+                componentIdx: await core.resolvePathToNodeIdx("i"),
+                core: core.core,
+            });
+            expect((await valuesOf(core, ["b3"])).b3).eq(false);
+            expect(await rendererTypeOf(core, "b3")).eq("boolean");
+        },
+    );
 
-    it("a number or math computed from a blank still shows a blank (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a number or math computed from a blank still shows a blank (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <number name="n1">$mi</number>
     <number name="n2">$mi + 1</number>
     <math name="m1">$mi + 1</math>
     <number name="n3" convertBoolean>$nothing + 1</number>
     `,
-        });
-        expect(await shown(core, "n1")).eq("＿");
-        expect(await shown(core, "n2")).eq("＿");
-        expect(await shown(core, "m1")).eq("＿ + 1");
-        expect(await shown(core, "n3")).eq("＿");
-    });
+            });
+            expect(await shown(core, "n1")).eq("＿");
+            expect(await shown(core, "n2")).eq("＿");
+            expect(await shown(core, "m1")).eq("＿ + 1");
+            expect(await shown(core, "n3")).eq("＿");
+        },
+    );
 
-    it("logic holding a type mix has a blank in its place, and is two-valued (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "logic holding a type mix has a blank in its place, and is two-valued (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <boolean name="c1">$b = 1</boolean>
@@ -264,26 +284,30 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <boolean name="c4">not $n</boolean>
     <answer name="ans"><booleanInput name="bi"><label>bi</label></booleanInput><award><when>$bi = $c1</when></award></answer>
     `,
-        });
-        expect(await valuesOf(core, ["c1", "c2", "c3", "c4"])).eqls({
-            c1: false,
-            c2: true,
-            c3: false,
-            c4: true,
-        });
-        // `c1` is `false`, which the response "false" equals (D88: what it
-        // gives back)
-        await submitAnswer({
-            componentIdx: await core.resolvePathToNodeIdx("ans"),
-            core: core.core,
-        });
-        const sv = await stateValuesOf(core);
-        expect((await sv("ans")).creditAchieved).eq(1);
-    });
+            });
+            expect(await valuesOf(core, ["c1", "c2", "c3", "c4"])).eqls({
+                c1: false,
+                c2: true,
+                c3: false,
+                c4: true,
+            });
+            // `c1` is `false`, which the response "false" equals (D88: what it
+            // gives back)
+            await submitAnswer({
+                componentIdx: await core.resolvePathToNodeIdx("ans"),
+                core: core.core,
+            });
+            const sv = await stateValuesOf(core);
+            expect((await sv("ans")).creditAchieved).eq(1);
+        },
+    );
 
-    it("a type mix in an attribute is a blank in its place, as in a tag (VAL-5, REF-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a type mix in an attribute is a blank in its place, as in a tag (VAL-5, REF-5, D88)",
+        { tags: [...principle("VAL-5", "REF-5"), "changed:D88"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <boolean name="c2">not ($b = 1)</boolean>
@@ -296,20 +320,24 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
       <else><text name="cb">B</text></else>
     </conditionalContent>
     `,
-        });
-        // the same logic as in `c2`, which is `true`
-        expect(await valuesOf(core, ["c2"])).eqls({ c2: true });
-        const sv = await stateValuesOf(core);
-        expect((await sv("t1")).hidden).eq(true);
-        expect((await sv("t2")).hidden).eq(false);
-        expect((await sv("t3")).hidden).eq(true);
-        expect((await sv("t4")).hidden).eq(false);
-        expect((await sv("ca")).value).eq("A");
-    });
+            });
+            // the same logic as in `c2`, which is `true`
+            expect(await valuesOf(core, ["c2"])).eqls({ c2: true });
+            const sv = await stateValuesOf(core);
+            expect((await sv("t1")).hidden).eq(true);
+            expect((await sv("t2")).hidden).eq(false);
+            expect((await sv("t3")).hidden).eq(true);
+            expect((await sv("t4")).hidden).eq(false);
+            expect((await sv("ca")).value).eq("A");
+        },
+    );
 
-    it("a literal number where logic is wanted is a blank in its place (VAL-5, REF-5, D47, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a literal number where logic is wanted is a blank in its place (VAL-5, REF-5, D47, D88)",
+        { tags: [...principle("VAL-5", "REF-5"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <boolean name="b1">not 1</boolean>
     <boolean name="b2">not 0</boolean>
     <boolean name="b3">1 or true</boolean>
@@ -319,46 +347,56 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <text name="t2" hide="1">t2</text>
     <answer name="a"><award><when>not 1</when></award></answer>
     `,
-        });
-        // `not ＿`, `＿ or true` are true; `＿ and true`, `＿` are not
-        expect(await valuesOf(core, ["b1", "b2", "b3", "b4", "b5"])).eqls({
-            b1: true,
-            b2: true,
-            b3: true,
-            b4: false,
-            b5: false,
-        });
-        const sv = await stateValuesOf(core);
-        expect((await sv("t1")).hidden).eq(true);
-        expect((await sv("t2")).hidden).eq(false);
-        await submitAnswer({
-            componentIdx: await core.resolvePathToNodeIdx("a"),
-            core: core.core,
-        });
-        expect((await (await stateValuesOf(core))("a")).creditAchieved).eq(1);
-    });
+            });
+            // `not ＿`, `＿ or true` are true; `＿ and true`, `＿` are not
+            expect(await valuesOf(core, ["b1", "b2", "b3", "b4", "b5"])).eqls({
+                b1: true,
+                b2: true,
+                b3: true,
+                b4: false,
+                b5: false,
+            });
+            const sv = await stateValuesOf(core);
+            expect((await sv("t1")).hidden).eq(true);
+            expect((await sv("t2")).hidden).eq(false);
+            await submitAnswer({
+                componentIdx: await core.resolvePathToNodeIdx("a"),
+                core: core.core,
+            });
+            expect((await (await stateValuesOf(core))("a")).creditAchieved).eq(
+                1,
+            );
+        },
+    );
 
-    it("a number counting booleans decides its logic two-valued (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a number counting booleans decides its logic two-valued (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n1" convertBoolean>not $nothing</number>
     <number name="n2" convertBoolean>($nothing = 1) + 1</number>
     <number name="n3" convertBoolean>($nothing != 1) + $b</number>
     <number name="n4" convertBoolean>$nothing + $b</number>
     `,
-        });
-        expect(await shown(core, "n1")).eq("1");
-        expect(await shown(core, "n2")).eq("1");
-        expect(await shown(core, "n3")).eq("1");
-        expect(await shown(core, "n4")).eq("＿");
-    });
+            });
+            expect(await shown(core, "n1")).eq("1");
+            expect(await shown(core, "n2")).eq("1");
+            expect(await shown(core, "n3")).eq("1");
+            expect(await shown(core, "n4")).eq("＿");
+        },
+    );
 });
 
 describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
-    it("is true for a blank, false otherwise, and never blank (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "is true for a blank, false otherwise, and never blank (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <textInput name="ti"><label>ti</label></textInput>
     <math name="bad">@</math>
@@ -385,60 +423,61 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <text name="t" hide="not isblank($mi)">Enter something</text>
     <p name="p">$i1 $f1</p>
     `,
-            errorsAfterLoad: "allow",
-        });
-        const names = [
-            "i1",
-            "i2",
-            "i3",
-            "i4",
-            "i5",
-            "i6",
-            "i7",
-            "i8",
-            "i9",
-            "i10",
-            "i11",
-            "f1",
-            "f2",
-            "f3",
-            "f4",
-            "ii",
-        ];
-        expect(await valuesOf(core, names)).eqls({
-            i1: true,
-            i2: true,
-            i3: true,
-            i4: true,
-            i5: true,
-            i6: true,
-            i7: true,
-            i8: false,
-            i9: false,
-            i10: true,
-            i11: false,
-            f1: true,
-            f2: true,
-            f3: false,
-            f4: false,
-            ii: false,
-        });
-        let sv = await stateValuesOf(core);
-        expect((await sv("t")).hidden).eq(false);
-        expect((await sv("p")).text).eq("true true");
+                errorsAfterLoad: "allow",
+            });
+            const names = [
+                "i1",
+                "i2",
+                "i3",
+                "i4",
+                "i5",
+                "i6",
+                "i7",
+                "i8",
+                "i9",
+                "i10",
+                "i11",
+                "f1",
+                "f2",
+                "f3",
+                "f4",
+                "ii",
+            ];
+            expect(await valuesOf(core, names)).eqls({
+                i1: true,
+                i2: true,
+                i3: true,
+                i4: true,
+                i5: true,
+                i6: true,
+                i7: true,
+                i8: false,
+                i9: false,
+                i10: true,
+                i11: false,
+                f1: true,
+                f2: true,
+                f3: false,
+                f4: false,
+                ii: false,
+            });
+            let sv = await stateValuesOf(core);
+            expect((await sv("t")).hidden).eq(false);
+            expect((await sv("p")).text).eq("true true");
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        await updateTextInputValue({
-            text: "hello",
-            componentIdx: await core.resolvePathToNodeIdx("ti"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["i1", "i2", "i5", "f1", "f2", "f3"])).eqls(
-            {
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            await updateTextInputValue({
+                text: "hello",
+                componentIdx: await core.resolvePathToNodeIdx("ti"),
+                core: core.core,
+            });
+            expect(
+                await valuesOf(core, ["i1", "i2", "i5", "f1", "f2", "f3"]),
+            ).eqls({
                 i1: false,
                 i2: false,
                 // `x + 1` has no numerical value, but is not computed from a blank
@@ -446,17 +485,20 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
                 f1: false,
                 f2: false,
                 f3: true,
-            },
-        );
-        sv = await stateValuesOf(core);
-        expect((await sv("t")).hidden).eq(true);
-    });
+            });
+            sv = await stateValuesOf(core);
+            expect((await sv("t")).hidden).eq(true);
+        },
+    );
 
     // D88 item 8: `<isBlank>` is true, and `valueOnBlank` applies, only for
     // a value that is wholly `＿`. Each row of the issue's table.
-    it("a math of an empty input or a response not yet given is blank, and takes valueOnBlank (VAL-5, ANS-2, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a math of an empty input or a response not yet given is blank, and takes valueOnBlank (VAL-5, ANS-2, D88)",
+        { tags: principle("VAL-5", "ANS-2") },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
     <math name="m1">$mi</math>
@@ -466,41 +508,97 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <isBlank name="i1">$m1</isBlank>
     <isBlank name="i2">$m2</isBlank>
     `,
-        });
-        expect(await valuesOf(core, ["i1", "i2", "v1", "v2"])).eqls({
-            i1: true,
-            i2: true,
-            v1: 0,
-            v2: 0,
-        });
-    });
+            });
+            expect(await valuesOf(core, ["i1", "i2", "v1", "v2"])).eqls({
+                i1: true,
+                i2: true,
+                v1: 0,
+                v2: 0,
+            });
+        },
+    );
 
-    it("a math holding a blank part is not blank, and keeps it (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a math holding a blank part is not blank, and keeps it (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <math name="m">$mi</math>
     <math name="v" valueOnBlank="0">$mi</math>
     <isBlank name="i">$m</isBlank>
+    <boolean name="ne">$m != 1</boolean>
+    <boolean name="eq">$m = x + ＿</boolean>
+    <boolean name="self">$m = $m</boolean>
+    <boolean name="matched" matchBlanks>$m = x + ＿</boolean>
     `,
-        });
-        // a student typed `x +`, leaving the box after it empty
-        await updateMathInputValue({
-            latex: "x+{}",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["i", "m", "v"])).eqls({
-            i: false,
-            m: ["+", "x", "＿"],
-            v: ["+", "x", "＿"],
-        });
-        expect(await shown(core, "v")).eq("x + ＿");
-    });
+            });
+            // a student typed `x +`, leaving the box after it empty
+            await updateMathInputValue({
+                latex: "x+{}",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            expect(await valuesOf(core, ["i", "m", "v"])).eqls({
+                i: false,
+                m: ["+", "x", "＿"],
+                v: ["+", "x", "＿"],
+            });
+            expect(await shown(core, "v")).eq("x + ＿");
+            // not a blank operand: compared by its value, in which the blank
+            // equals nothing (D88 item 1)
+            expect(await valuesOf(core, ["ne", "eq", "self", "matched"])).eqls({
+                ne: true,
+                eq: false,
+                self: false,
+                matched: true,
+            });
+        },
+    );
 
-    it("a text holding a blank part is not blank, and keeps it (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a list or tuple with a blank entry is compared entry by entry, for partial credit (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
+    <mathInput name="p1"><label>p1</label></mathInput>
+    <mathInput name="p2"><label>p2</label></mathInput>
+    <mathInput name="q"><label>q</label></mathInput>
+    <answer name="lists"><award matchPartial><when><mathList>$p1 $p2</mathList> = <mathList>1 2</mathList></when></award></answer>
+    <answer name="tuple"><award matchPartial><when>$q = (1, 2)</when></award></answer>
+    `,
+            });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await core.resolvePathToNodeIdx("p1"),
+                core: core.core,
+            });
+            await updateMathInputValue({
+                latex: "(1,{})",
+                componentIdx: await core.resolvePathToNodeIdx("q"),
+                core: core.core,
+            });
+            for (const name of ["lists", "tuple"]) {
+                await submitAnswer({
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+            }
+            const sv = await stateValuesOf(core);
+            // the blank entry equals nothing, the other one matches
+            expect((await sv("lists")).creditAchieved).eq(0.5);
+            expect((await sv("tuple")).creditAchieved).eq(0.5);
+        },
+    );
+
+    it(
+        "a text holding a blank part is not blank, and keeps it (VAL-5, D88)",
+        { tags: principle("VAL-5") },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <text name="t">x $nothing y</text>
     <text name="v" valueOnBlank="none">x $nothing y</text>
     <isBlank name="i">$t</isBlank>
@@ -510,63 +608,75 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <boolean name="selfNe">$t != $t</boolean>
     <boolean name="matched" matchBlanks>$t = $t</boolean>
     `,
-        });
-        expect(await valuesOf(core, ["i", "t", "v"])).eqls({
-            i: false,
-            t: "x ＿ y",
-            v: "x ＿ y",
-        });
-        // compared by its value, in which the blank equals nothing, as a
-        // math holding a blank part is
-        expect(
-            await valuesOf(core, ["ne", "eq", "self", "selfNe", "matched"]),
-        ).eqls({
-            ne: true,
-            eq: false,
-            self: false,
-            selfNe: true,
-            matched: true,
-        });
-    });
+            });
+            expect(await valuesOf(core, ["i", "t", "v"])).eqls({
+                i: false,
+                t: "x ＿ y",
+                v: "x ＿ y",
+            });
+            // compared by its value, in which the blank equals nothing, as a
+            // math holding a blank part is
+            expect(
+                await valuesOf(core, ["ne", "eq", "self", "selfNe", "matched"]),
+            ).eqls({
+                ne: true,
+                eq: false,
+                self: false,
+                selfNe: true,
+                matched: true,
+            });
+        },
+    );
 
-    it("a text of a reference that names nothing is blank, and takes valueOnBlank (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a text of a reference that names nothing is blank, and takes valueOnBlank (VAL-5, D88)",
+        { tags: principle("VAL-5") },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <text name="t">$nothing</text>
     <text name="v" valueOnBlank="none">$nothing</text>
     <isBlank name="i">$t</isBlank>
     <isBlank name="iv">$v</isBlank>
     `,
-        });
-        expect(await valuesOf(core, ["i", "iv", "t", "v"])).eqls({
-            i: true,
-            iv: false,
-            t: "＿",
-            v: "none",
-        });
-    });
+            });
+            expect(await valuesOf(core, ["i", "iv", "t", "v"])).eqls({
+                i: true,
+                iv: false,
+                t: "＿",
+                v: "none",
+            });
+        },
+    );
 
-    it("a number of a math holding a blank part is blank, and takes valueOnBlank (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a number of a math holding a blank part is blank, and takes valueOnBlank (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <number name="n">x + ＿</number>
     <number name="v" valueOnBlank="0">x + ＿</number>
     <isBlank name="i">$n</isBlank>
     <isBlank name="iv">$v</isBlank>
     `,
-        });
-        expect(await shown(core, "n")).eq("＿");
-        expect(await valuesOf(core, ["i", "iv", "v"])).eqls({
-            i: true,
-            iv: false,
-            v: 0,
-        });
-    });
+            });
+            expect(await shown(core, "n")).eq("＿");
+            expect(await valuesOf(core, ["i", "iv", "v"])).eqls({
+                i: true,
+                iv: false,
+                v: 0,
+            });
+        },
+    );
 });
 
 describe("valueOnBlank (D88 item 7) @group2", () => {
-    it("each of the four tags takes valueOnBlank for every kind of blank (VAL-5, D88)", async () => {
-        const doenetML = `
+    it(
+        "each of the four tags takes valueOnBlank for every kind of blank (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const doenetML = `
     <mathInput name="mi"><label>mi</label></mathInput>
     <textInput name="ti"><label>ti</label></textInput>
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
@@ -597,89 +707,101 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     <text name="t4" valueOnBlank="none"><math>@</math></text>
     <text name="t5" valueOnBlank="none"><text>$nothing</text></text>
     `;
-        const core = await createTestCore({
-            doenetML,
-            errorsAfterLoad: "allow",
-        });
-        const names = [
-            "m1",
-            "m2",
-            "m3",
-            "m4",
-            "m5",
-            "n1",
-            "n2",
-            "n3",
-            "n4",
-            "n5",
-            "g1",
-            "g2",
-            "g3",
-            "g4",
-            "g5",
-            "t1",
-            "t2",
-            "t3",
-            "t4",
-            "t5",
-        ];
-        const expected = {
-            m1: "z",
-            m2: "z",
-            m3: "z",
-            m4: "z",
-            m5: "z",
-            n1: 7,
-            n2: 7,
-            n3: 7,
-            n4: 7,
-            n5: 7,
-            g1: 2,
-            g2: 2,
-            g3: 2,
-            g4: 2,
-            g5: 2,
-            t1: "none",
-            t2: "none",
-            t3: "none",
-            t4: "none",
-            t5: "none",
-        };
-        expect(await valuesOf(core, names)).eqls(expected);
-        // an ordinary value: not missing, shown as itself
-        const sv = await stateValuesOf(core);
-        for (const name of names) {
-            expect((await sv(name)).valueMissing, name).not.eq(true);
-        }
-        expect(await shown(core, "n1")).eq("7");
+            const core = await createTestCore({
+                doenetML,
+                errorsAfterLoad: "allow",
+            });
+            const names = [
+                "m1",
+                "m2",
+                "m3",
+                "m4",
+                "m5",
+                "n1",
+                "n2",
+                "n3",
+                "n4",
+                "n5",
+                "g1",
+                "g2",
+                "g3",
+                "g4",
+                "g5",
+                "t1",
+                "t2",
+                "t3",
+                "t4",
+                "t5",
+            ];
+            const expected = {
+                m1: "z",
+                m2: "z",
+                m3: "z",
+                m4: "z",
+                m5: "z",
+                n1: 7,
+                n2: 7,
+                n3: 7,
+                n4: 7,
+                n5: 7,
+                g1: 2,
+                g2: 2,
+                g3: 2,
+                g4: 2,
+                g5: 2,
+                t1: "none",
+                t2: "none",
+                t3: "none",
+                t4: "none",
+                t5: "none",
+            };
+            expect(await valuesOf(core, names)).eqls(expected);
+            // an ordinary value: not missing, shown as itself
+            const sv = await stateValuesOf(core);
+            for (const name of names) {
+                expect((await sv(name)).valueMissing, name).not.eq(true);
+            }
+            expect(await shown(core, "n1")).eq("7");
 
-        // a value given: it is the tag's value
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        await updateTextInputValue({
-            text: "hi",
-            componentIdx: await core.resolvePathToNodeIdx("ti"),
-            core: core.core,
-        });
-        expect(
-            await valuesOf(core, ["m1", "m5", "n1", "n5", "g1", "g5", "t1"]),
-        ).eqls({
-            m1: 3,
-            m5: 3,
-            n1: 3,
-            n5: 4,
-            g1: 3,
-            g5: 4,
-            t1: "hi",
-        });
-    });
+            // a value given: it is the tag's value
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            await updateTextInputValue({
+                text: "hi",
+                componentIdx: await core.resolvePathToNodeIdx("ti"),
+                core: core.core,
+            });
+            expect(
+                await valuesOf(core, [
+                    "m1",
+                    "m5",
+                    "n1",
+                    "n5",
+                    "g1",
+                    "g5",
+                    "t1",
+                ]),
+            ).eqls({
+                m1: 3,
+                m5: 3,
+                n1: 3,
+                n5: 4,
+                g1: 3,
+                g5: 4,
+                t1: "hi",
+            });
+        },
+    );
 
-    it("valueOnBlank and valueOnNaN on a number, given a blank and given 0/0 (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "valueOnBlank and valueOnNaN on a number, given a blank and given 0/0 (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <number name="nanBlank" valueOnNaN="5">$mi</number>
     <number name="nanZero" valueOnNaN="5">0/0</number>
@@ -689,42 +811,46 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     <number name="bothZero" valueOnBlank="7" valueOnNaN="5">0/0</number>
     <number name="bothInput" valueOnBlank="7" valueOnNaN="5">$mi/$mi</number>
     `,
-        });
-        expect(
-            await valuesOf(core, [
-                "nanBlank",
-                "nanZero",
-                "blankBlank",
-                "blankZero",
-                "bothBlank",
-                "bothZero",
-                "bothInput",
-            ]),
-        ).eqls({
-            // `valueOnNaN` covers any `NaN`, a blank included
-            nanBlank: 5,
-            nanZero: 5,
-            // `valueOnBlank` covers only a blank
-            blankBlank: 7,
-            blankZero: NaN,
-            // with both, a blank takes `valueOnBlank`, a `NaN` from a
-            // computation `valueOnNaN`
-            bothBlank: 7,
-            bothZero: 5,
-            bothInput: 7,
-        });
+            });
+            expect(
+                await valuesOf(core, [
+                    "nanBlank",
+                    "nanZero",
+                    "blankBlank",
+                    "blankZero",
+                    "bothBlank",
+                    "bothZero",
+                    "bothInput",
+                ]),
+            ).eqls({
+                // `valueOnNaN` covers any `NaN`, a blank included
+                nanBlank: 5,
+                nanZero: 5,
+                // `valueOnBlank` covers only a blank
+                blankBlank: 7,
+                blankZero: NaN,
+                // with both, a blank takes `valueOnBlank`, a `NaN` from a
+                // computation `valueOnNaN`
+                bothBlank: 7,
+                bothZero: 5,
+                bothInput: 7,
+            });
 
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        expect((await valuesOf(core, ["bothInput"])).bothInput).eq(5);
-    });
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            expect((await valuesOf(core, ["bothInput"])).bothInput).eq(5);
+        },
+    );
 
-    it("a tag showing its valueOnBlank is not blank (VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "a tag showing its valueOnBlank is not blank (VAL-5, D88)",
+        { tags: principle("VAL-5") },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <math name="m" valueOnBlank="0">$mi</math>
     <number name="n" valueOnBlank="0">$mi</number>
@@ -738,105 +864,125 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     <boolean name="b2">$n = 0</boolean>
     <boolean name="b3">isblank($n)</boolean>
     `,
-        });
-        expect(
-            await valuesOf(core, ["im", "in", "ig", "it", "b1", "b2", "b3"]),
-        ).eqls({
-            im: false,
-            in: false,
-            ig: false,
-            it: false,
-            b1: true,
-            b2: true,
-            b3: false,
-        });
-    });
+            });
+            expect(
+                await valuesOf(core, [
+                    "im",
+                    "in",
+                    "ig",
+                    "it",
+                    "b1",
+                    "b2",
+                    "b3",
+                ]),
+            ).eqls({
+                im: false,
+                in: false,
+                ig: false,
+                it: false,
+                b1: true,
+                b2: true,
+                b3: false,
+            });
+        },
+    );
 
-    it("an input bound to a tag showing its valueOnBlank writes through (INT-1, VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "an input bound to a tag showing its valueOnBlank writes through (INT-1, VAL-5, D88)",
+        { tags: [...principle("INT-1", "VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <math name="m" valueOnBlank="0">$mi</math>
     <mathInput name="bound" bindValueTo="$m"><label>bound</label></mathInput>
     <number name="n" valueOnBlank="0">$mi</number>
     <mathInput name="boundN" bindValueTo="$n"><label>boundN</label></mathInput>
     `,
-        });
-        const sv = await stateValuesOf(core);
-        expect((await sv("bound")).value.tree).eq(0);
-        expect((await sv("boundN")).value.tree).eq(0);
+            });
+            const sv = await stateValuesOf(core);
+            expect((await sv("bound")).value.tree).eq(0);
+            expect((await sv("boundN")).value.tree).eq(0);
 
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await core.resolvePathToNodeIdx("bound"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["mi", "m", "n"])).eqls({
-            mi: 5,
-            m: 5,
-            n: 5,
-        });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await core.resolvePathToNodeIdx("bound"),
+                core: core.core,
+            });
+            expect(await valuesOf(core, ["mi", "m", "n"])).eqls({
+                mi: 5,
+                m: 5,
+                n: 5,
+            });
 
-        await updateMathInputValue({
-            latex: "8",
-            componentIdx: await core.resolvePathToNodeIdx("boundN"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["mi", "m", "n"])).eqls({
-            mi: 8,
-            m: 8,
-            n: 8,
-        });
+            await updateMathInputValue({
+                latex: "8",
+                componentIdx: await core.resolvePathToNodeIdx("boundN"),
+                core: core.core,
+            });
+            expect(await valuesOf(core, ["mi", "m", "n"])).eqls({
+                mi: 8,
+                m: 8,
+                n: 8,
+            });
 
-        // cleared at its source, it is `valueOnBlank` again
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["m", "n"])).eqls({ m: 0, n: 0 });
-    });
+            // cleared at its source, it is `valueOnBlank` again
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            expect(await valuesOf(core, ["m", "n"])).eqls({ m: 0, n: 0 });
+        },
+    );
 
-    it("valueOnBlank holds after a reload (VAL-5, D88)", async () => {
-        const doenetML = `
+    it(
+        "valueOnBlank holds after a reload (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const doenetML = `
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
     <number name="n" valueOnBlank="0">$a</number>
     <math name="m" valueOnBlank="0">$a.submittedResponse</math>
     `;
-        let core = await createTestCore({ doenetML });
-        expect(await valuesOf(core, ["n", "m"])).eqls({ n: 0, m: 0 });
+            let core = await createTestCore({ doenetML });
+            expect(await valuesOf(core, ["n", "m"])).eqls({ n: 0, m: 0 });
 
-        await core.core.saveImmediately();
-        core = await createTestCore({
-            doenetML,
-            initialState: core.scoreState.state,
-        });
-        expect(await valuesOf(core, ["n", "m"])).eqls({ n: 0, m: 0 });
+            await core.core.saveImmediately();
+            core = await createTestCore({
+                doenetML,
+                initialState: core.scoreState.state,
+            });
+            expect(await valuesOf(core, ["n", "m"])).eqls({ n: 0, m: 0 });
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await core.resolvePathToNodeIdx("ami"),
-            core: core.core,
-        });
-        await submitAnswer({
-            componentIdx: await core.resolvePathToNodeIdx("a"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["n", "m"])).eqls({ n: 2, m: 2 });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await core.resolvePathToNodeIdx("ami"),
+                core: core.core,
+            });
+            await submitAnswer({
+                componentIdx: await core.resolvePathToNodeIdx("a"),
+                core: core.core,
+            });
+            expect(await valuesOf(core, ["n", "m"])).eqls({ n: 2, m: 2 });
 
-        await core.core.saveImmediately();
-        core = await createTestCore({
-            doenetML,
-            initialState: core.scoreState.state,
-        });
-        expect(await valuesOf(core, ["n", "m"])).eqls({ n: 2, m: 2 });
-    });
+            await core.core.saveImmediately();
+            core = await createTestCore({
+                doenetML,
+                initialState: core.scoreState.state,
+            });
+            expect(await valuesOf(core, ["n", "m"])).eqls({ n: 2, m: 2 });
+        },
+    );
 });
 
 describe("An answer's response is blank before the first submission (D88 item 6) @group2", () => {
-    it("submittedResponse, currentResponse and the record's fields are blank before a submission (ANS-2, VAL-5, D88)", async () => {
-        const core = await createTestCore({
-            doenetML: `
+    it(
+        "submittedResponse, currentResponse and the record's fields are blank before a submission (ANS-2, VAL-5, D88)",
+        { tags: [...principle("ANS-2", "VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
     <answer name="a"><mathInput name="mi"><label>a</label></mathInput>1</answer>
     <math name="s1">$a</math>
     <math name="s2" extend="$a.submittedResponse"/>
@@ -849,75 +995,87 @@ describe("An answer's response is blank before the first submission (D88 item 6)
     <isBlank name="i2">$a.submittedResponses.mi</isBlank>
     <isBlank name="i3">$a.currentResponse</isBlank>
     `,
-        });
-        expect(await valuesOf(core, ["s1", "s2", "s3", "c1"])).eqls({
-            s1: "＿",
-            s2: "＿",
-            s3: "＿",
-            c1: "＿",
-        });
-        // a blank, not a reference that names nothing: drawn as a math
-        expect(await rendererTypeOf(core, "s2")).eq("math");
-        expect(await valuesOf(core, ["b1", "b2", "b3", "i1", "i2", "i3"])).eqls(
-            {
+            });
+            expect(await valuesOf(core, ["s1", "s2", "s3", "c1"])).eqls({
+                s1: "＿",
+                s2: "＿",
+                s3: "＿",
+                c1: "＿",
+            });
+            // a blank, not a reference that names nothing: drawn as a math
+            expect(await rendererTypeOf(core, "s2")).eq("math");
+            expect(
+                await valuesOf(core, ["b1", "b2", "b3", "i1", "i2", "i3"]),
+            ).eqls({
                 b1: false,
                 b2: false,
                 b3: false,
                 i1: true,
                 i2: true,
                 i3: true,
-            },
-        );
+            });
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        await submitAnswer({
-            componentIdx: await core.resolvePathToNodeIdx("a"),
-            core: core.core,
-        });
-        expect(
-            await valuesOf(core, ["s1", "s2", "s3", "b1", "b2", "b3", "i1"]),
-        ).eqls({
-            s1: 1,
-            s2: 1,
-            s3: 1,
-            b1: true,
-            b2: true,
-            b3: true,
-            i1: false,
-        });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            await submitAnswer({
+                componentIdx: await core.resolvePathToNodeIdx("a"),
+                core: core.core,
+            });
+            expect(
+                await valuesOf(core, [
+                    "s1",
+                    "s2",
+                    "s3",
+                    "b1",
+                    "b2",
+                    "b3",
+                    "i1",
+                ]),
+            ).eqls({
+                s1: 1,
+                s2: 1,
+                s3: 1,
+                b1: true,
+                b2: true,
+                b3: true,
+                i1: false,
+            });
 
-        // a blank submission is blank again
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await core.resolvePathToNodeIdx("mi"),
-            core: core.core,
-        });
-        await submitAnswer({
-            componentIdx: await core.resolvePathToNodeIdx("a"),
-            core: core.core,
-        });
-        expect(await valuesOf(core, ["s1", "s2", "b1", "b2", "i1", "i2"])).eqls(
-            {
+            // a blank submission is blank again
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await core.resolvePathToNodeIdx("mi"),
+                core: core.core,
+            });
+            await submitAnswer({
+                componentIdx: await core.resolvePathToNodeIdx("a"),
+                core: core.core,
+            });
+            expect(
+                await valuesOf(core, ["s1", "s2", "b1", "b2", "i1", "i2"]),
+            ).eqls({
                 s1: "＿",
                 s2: "＿",
                 b1: false,
                 b2: false,
                 i1: true,
                 i2: true,
-            },
-        );
-    });
+            });
+        },
+    );
 
     // The author's activity behind D88: a response passed into a `<number>`
     // module attribute and compared. Each door shows `Selected: false` and
     // `Not selected: true` until a door is chosen, also after a blank
     // submission, and `hide="not $selected"` hides.
-    it("a door compared with a response not yet given is not selected (ANS-2, VAL-5, D88)", async () => {
-        const doenetML = `
+    it(
+        "a door compared with a response not yet given is not selected (ANS-2, VAL-5, D88)",
+        { tags: [...principle("ANS-2", "VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const doenetML = `
     <setup>
       <module name="door">
         <moduleAttributes>
@@ -934,68 +1092,70 @@ describe("An answer's response is blank before the first submission (D88 item 6)
     <module name="d1" copy="$door" doorNum="1" doorSelected="$selectDoorNum" />
     <module name="d2" copy="$door" doorNum="2" doorSelected="$selectDoorNum" />
     `;
-        let core = await createTestCore({ doenetML });
+            let core = await createTestCore({ doenetML });
 
-        async function doors() {
-            const sv = await stateValuesOf(core);
-            const result: Record<string, any> = {};
-            for (const door of ["d1", "d2"]) {
-                result[door] = [
-                    (await sv(`${door}.ps`)).text,
-                    (await sv(`${door}.pn`)).text,
-                    (await sv(`${door}.mark`)).hidden,
-                ];
+            async function doors() {
+                const sv = await stateValuesOf(core);
+                const result: Record<string, any> = {};
+                for (const door of ["d1", "d2"]) {
+                    result[door] = [
+                        (await sv(`${door}.ps`)).text,
+                        (await sv(`${door}.pn`)).text,
+                        (await sv(`${door}.mark`)).hidden,
+                    ];
+                }
+                return result;
             }
-            return result;
-        }
-        async function answer(latex: string) {
-            const sv = await stateValuesOf(core);
-            const input = (await sv("selectDoorNum")).inputChildren[0];
-            await updateMathInputValue({
-                latex,
-                componentIdx: input.componentIdx,
-                core: core.core,
-            });
-            await submitAnswer({
-                componentIdx: await core.resolvePathToNodeIdx("selectDoorNum"),
-                core: core.core,
-            });
-        }
-        async function reload() {
-            await core.core.saveImmediately();
-            core = await createTestCore({
-                doenetML,
-                initialState: core.scoreState.state,
-            });
-        }
-        const noneSelected = {
-            d1: ["Selected: false", "Not selected: true", true],
-            d2: ["Selected: false", "Not selected: true", true],
-        };
+            async function answer(latex: string) {
+                const sv = await stateValuesOf(core);
+                const input = (await sv("selectDoorNum")).inputChildren[0];
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: input.componentIdx,
+                    core: core.core,
+                });
+                await submitAnswer({
+                    componentIdx:
+                        await core.resolvePathToNodeIdx("selectDoorNum"),
+                    core: core.core,
+                });
+            }
+            async function reload() {
+                await core.core.saveImmediately();
+                core = await createTestCore({
+                    doenetML,
+                    initialState: core.scoreState.state,
+                });
+            }
+            const noneSelected = {
+                d1: ["Selected: false", "Not selected: true", true],
+                d2: ["Selected: false", "Not selected: true", true],
+            };
 
-        // before the first submission
-        expect(await doors()).eqls(noneSelected);
+            // before the first submission
+            expect(await doors()).eqls(noneSelected);
 
-        // after a blank submission
-        await answer("");
-        expect(await doors()).eqls(noneSelected);
+            // after a blank submission
+            await answer("");
+            expect(await doors()).eqls(noneSelected);
 
-        // after answering
-        await answer("2");
-        const secondSelected = {
-            d1: ["Selected: false", "Not selected: true", true],
-            d2: ["Selected: true", "Not selected: false", false],
-        };
-        expect(await doors()).eqls(secondSelected);
+            // after answering
+            await answer("2");
+            const secondSelected = {
+                d1: ["Selected: false", "Not selected: true", true],
+                d2: ["Selected: true", "Not selected: false", false],
+            };
+            expect(await doors()).eqls(secondSelected);
 
-        // after a reload
-        await reload();
-        expect(await doors()).eqls(secondSelected);
+            // after a reload
+            await reload();
+            expect(await doors()).eqls(secondSelected);
 
-        // a blank submission again, then a reload
-        await answer("");
-        expect(await doors()).eqls(noneSelected);
-        await reload();
-        expect(await doors()).eqls(noneSelected);
-    });
+            // a blank submission again, then a reload
+            await answer("");
+            expect(await doors()).eqls(noneSelected);
+            await reload();
+            expect(await doors()).eqls(noneSelected);
+        },
+    );
 });

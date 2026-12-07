@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -163,14 +164,18 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
         ],
     ];
     for (const [what, doenetML, message] of blanks) {
-        it(`${what} is a blank with w0203, so the boolean is false (VAL-5, D88)`, async () => {
-            const d = await load(doenetML);
-            expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-            // a boolean is never blank (D88)
-            expect(await d.stateValue("b", "value")).eq(false);
-            await d.reload();
-            expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-        });
+        it(
+            `${what} is a blank with w0203, so the boolean is false (VAL-5, D88)`,
+            { tags: [...principle("VAL-5"), "changed:D88"] },
+            async () => {
+                const d = await load(doenetML);
+                expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
+                // a boolean is never blank (D88)
+                expect(await d.stateValue("b", "value")).eq(false);
+                await d.reload();
+                expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
+            },
+        );
     }
 
     it("a text in a boolean attribute is a blank with w0203, so it doesn't hide", async () => {
@@ -430,19 +435,23 @@ ${line}
         ],
     ];
     for (const [what, doenetML, message] of inContent) {
-        it(`${what} is a blank with w0203, naming the property (VAL-5, D88)`, async () => {
-            const d = await load(doenetML);
-            expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-            // a boolean holding a blank is false, never blank (D88)
-            expect(
-                (await d.stateValue("x", "valueMissing")) === true ||
-                    (await d.text("x")) === "＿" ||
-                    (what.includes("<boolean>") &&
-                        (await d.stateValue("x", "value")) === false),
-            ).eq(true);
-            await d.reload();
-            expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-        });
+        it(
+            `${what} is a blank with w0203, naming the property (VAL-5, D88)`,
+            { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+            async () => {
+                const d = await load(doenetML);
+                expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
+                // a boolean holding a blank is false, never blank (D88)
+                expect(
+                    (await d.stateValue("x", "valueMissing")) === true ||
+                        (await d.text("x")) === "＿" ||
+                        (what.includes("<boolean>") &&
+                            (await d.stateValue("x", "value")) === false),
+                ).eq(true);
+                await d.reload();
+                expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
+            },
+        );
     }
 
     it("what a value tag takes as it stands in stays", async () => {

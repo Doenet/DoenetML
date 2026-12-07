@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import {
     updateBooleanInputValue,
@@ -12,9 +13,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Boolean tag tests @group1", async () => {
-    it("basic boolean evaluation (VAL-5, D88)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "basic boolean evaluation (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>
     <boolean name="t1">true</boolean>
     <boolean name="t2">trUe</boolean>
@@ -91,110 +95,121 @@ describe("Boolean tag tests @group1", async () => {
     </p>
 
     `,
-        });
+            });
 
-        let nTrues = 37,
-            nFalses = 31;
+            let nTrues = 37,
+                nFalses = 31;
 
-        // A number or a math where true or false is wanted is a type mix (D47
-        // decision 4, #2582): a blank in its place, with a warning at load,
-        // so the boolean is false, never blank (D88), and `not` of one is
-        // true (`not 1`, `not 0`). A `<boolean>` written in one is false, and
-        // compares as false. `true` and `false`, or a comparison, are the way
-        // to write them. So is a text (D68).
-        const mixes: Record<string, boolean> = {
-            t3: false, // 1
-            t4: false, // 10
-            t17: true, // not 0: not ＿
-            t20: false, // <math>1</math>
-            t21: false, // x-x+1
-            t22: false, // <math>x-x+1</math>
-            t26: false, // <boolean>1</boolean> = true
-            t27: true, // <boolean>0</boolean> = false: false = false
-            f5: false, // 0
-            f19: true, // not 1: not ＿
-            f21: false, // <math>2 > 1</math>
-            f24: true, // <boolean>1</boolean> != true: false != true
-            f25: false, // <boolean>0</boolean> != false
-            f26: false, // <text>true</text>: a text is not a boolean (D68)
-            f27: false, // <math>true</math>
-        };
+            // A number or a math where true or false is wanted is a type mix (D47
+            // decision 4, #2582): a blank in its place, with a warning at load,
+            // so the boolean is false, never blank (D88), and `not` of one is
+            // true (`not 1`, `not 0`). A `<boolean>` written in one is false, and
+            // compares as false. `true` and `false`, or a comparison, are the way
+            // to write them. So is a text (D68).
+            const mixes: Record<string, boolean> = {
+                t3: false, // 1
+                t4: false, // 10
+                t17: true, // not 0: not ＿
+                t20: false, // <math>1</math>
+                t21: false, // x-x+1
+                t22: false, // <math>x-x+1</math>
+                t26: false, // <boolean>1</boolean> = true
+                t27: true, // <boolean>0</boolean> = false: false = false
+                f5: false, // 0
+                f19: true, // not 1: not ＿
+                f21: false, // <math>2 > 1</math>
+                f24: true, // <boolean>1</boolean> != true: false != true
+                f25: false, // <boolean>0</boolean> != false
+                f26: false, // <text>true</text>: a text is not a boolean (D68)
+                f27: false, // <math>true</math>
+            };
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        for (let i = 1; i <= nTrues; i++) {
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (let i = 1; i <= nTrues; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`t${i}`)]
+                        .stateValues.value,
+                    `expected t${i} to be true`,
+                ).eq(mixes[`t${i}`] ?? true);
+            }
+            for (let i = 1; i <= nFalses; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`f${i}`)]
+                        .stateValues.value,
+                    `expected f${i} to be false`,
+                ).eq(mixes[`f${i}`] ?? false);
+            }
             expect(
-                stateVariables[await resolvePathToNodeIdx(`t${i}`)].stateValues
-                    .value,
-                `expected t${i} to be true`,
-            ).eq(mixes[`t${i}`] ?? true);
-        }
-        for (let i = 1; i <= nFalses; i++) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`f${i}`)].stateValues
-                    .value,
-                `expected f${i} to be false`,
-            ).eq(mixes[`f${i}`] ?? false);
-        }
-        expect(
-            core.core!.diagnostics.filter((d: any) => d.code === "doenet-w0203")
-                .length,
-        ).eq(Object.keys(mixes).length);
-    });
+                core.core!.diagnostics.filter(
+                    (d: any) => d.code === "doenet-w0203",
+                ).length,
+            ).eq(Object.keys(mixes).length);
+        },
+    );
 
     // A math is not true or false: `<boolean>$mi</boolean>` is a type mix,
     // false whatever `mi` holds, never blank (D88), with a warning at load
     // that suggests a comparison (D47 decision 4, #2582). Before, a nonzero
     // number was true.
-    it("boolean based on math is a type mix (VAL-5, D88)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "boolean based on math is a type mix (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="0" />
 
     <boolean name="b">$mi</boolean>
     <boolean name="c">$mi != 0</boolean>
     `,
-        });
+            });
 
-        async function check(c: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const b = stateVariables[await resolvePathToNodeIdx(`b`)];
-            expect(b.stateValues.valueMissing).not.eq(true);
-            expect(b.stateValues.value).eq(false);
+            async function check(c: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const b = stateVariables[await resolvePathToNodeIdx(`b`)];
+                expect(b.stateValues.valueMissing).not.eq(true);
+                expect(b.stateValues.value).eq(false);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`c`)].stateValues
+                        .value,
+                ).eq(c);
+            }
+
+            await check(false);
             expect(
-                stateVariables[await resolvePathToNodeIdx(`c`)].stateValues
-                    .value,
-            ).eq(c);
-        }
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => d.code === "doenet-w0203",
+                    )
+                    .map((d: any) => [d.position.start.line, d.message]),
+            ).eqls([
+                [
+                    4,
+                    "`$mi` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `$mi != 0`.",
+                ],
+            ]);
 
-        await check(false);
-        expect(
-            core
-                .core!.diagnostics.filter((d: any) => d.code === "doenet-w0203")
-                .map((d: any) => [d.position.start.line, d.message]),
-        ).eqls([
-            [
-                4,
-                "`$mi` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `$mi != 0`.",
-            ],
-        ]);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await check(true);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await check(true);
-
-        await updateMathInputValue({
-            latex: "2x",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await check(true);
-    });
+            await updateMathInputValue({
+                latex: "2x",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await check(true);
+        },
+    );
 
     it("boolean based on complex numbers", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1288,9 +1303,12 @@ describe("Boolean tag tests @group1", async () => {
         }
     });
 
-    it("math errors and invalid targets are not equal, and a blank is not unequal (VAL-5, D88)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math errors and invalid targets are not equal, and a blank is not unequal (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <boolean name="f1"><math></math> = <math></math></boolean>
     <boolean name="f7"><math></math> != <math></math></boolean>
@@ -1303,30 +1321,34 @@ describe("Boolean tag tests @group1", async () => {
     <boolean name="f6">$nothing != $nada</boolean>
     
     `,
-        });
-        // A comparison with a blank, an empty math or something that names
-        // nothing, is false, `!=` included (D88). A math holding blank parts
-        // (`/` and `-` that don't parse) is not a blank: it equals nothing,
-        // so `!=` is true.
-        let nTrues = 1,
-            nFalses = 7;
+            });
+            // A comparison with a blank, an empty math or something that names
+            // nothing, is false, `!=` included (D88). A math holding blank parts
+            // (`/` and `-` that don't parse) is not a blank: it equals nothing,
+            // so `!=` is true.
+            let nTrues = 1,
+                nFalses = 7;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        for (let i = 1; i <= nTrues; i++) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`t${i}`)].stateValues
-                    .value,
-                `expected t${i} to be true`,
-            ).to.be.true;
-        }
-        for (let i = 1; i <= nFalses; i++) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`f${i}`)].stateValues
-                    .value,
-                `expected f${i} to be false`,
-            ).to.be.false;
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (let i = 1; i <= nTrues; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`t${i}`)]
+                        .stateValues.value,
+                    `expected t${i} to be true`,
+                ).to.be.true;
+            }
+            for (let i = 1; i <= nFalses; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`f${i}`)]
+                        .stateValues.value,
+                    `expected f${i} to be false`,
+                ).to.be.false;
+            }
+        },
+    );
 
     it("boolean with number strings for text", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

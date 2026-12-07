@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     submitAnswer,
     updateBooleanInputValue,
@@ -538,9 +539,12 @@ describe("Booleans and numbers kept apart @group2", () => {
     // A mix in logic is a blank, and logic over a blank is two-valued (D88):
     // a comparison with it is false, so its `not` is true, and a boolean is
     // never blank (#2656).
-    it("logic holding a mix compares a blank, and is true or false (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "logic holding a mix compares a blank, and is true or false (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <boolean name="c1">$b = 1</boolean>
@@ -554,37 +558,44 @@ describe("Booleans and numbers kept apart @group2", () => {
     <text name="t" hide="not ($b = 1)">hi</text>
     <boolean name="c5">$nothing = 1</boolean>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        const expected: Record<string, boolean> = {
-            c1: false,
-            c2: false,
-            c3: true,
-            c4: true,
-            r1: false,
-            r2: false,
-            r3: false,
-            c5: false,
-        };
-        for (const [name, value] of Object.entries(expected)) {
-            expect((await sv(name)).value, name).eq(value);
-            expect((await sv(name)).valueMissing, name).not.eq(true);
-        }
-        expect((await sv("p")).text).eq("false");
-        // in an attribute the mix is a blank in its place too, so the logic
-        // is the same as `c4`'s
-        expect((await sv("t")).hidden).eq(true);
-    });
+            const expected: Record<string, boolean> = {
+                c1: false,
+                c2: false,
+                c3: true,
+                c4: true,
+                r1: false,
+                r2: false,
+                r3: false,
+                c5: false,
+            };
+            for (const [name, value] of Object.entries(expected)) {
+                expect((await sv(name)).value, name).eq(value);
+                expect((await sv(name)).valueMissing, name).not.eq(true);
+            }
+            expect((await sv("p")).text).eq("false");
+            // in an attribute the mix is a blank in its place too, so the logic
+            // is the same as `c4`'s
+            expect((await sv("t")).hidden).eq(true);
+        },
+    );
 
     // A blank never equals anything (VAL-5), so a comparison with one is
     // false, `!=` included, whether the blank is a reference that names
     // nothing or an input left blank (D88).
-    it("a comparison with a blank operand is false, `!=` included (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a comparison with a blank operand is false, `!=` included (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <boolean name="c1">$nothing = 1</boolean>
     <boolean name="c2">$nothing != 1</boolean>
@@ -599,46 +610,53 @@ describe("Booleans and numbers kept apart @group2", () => {
     <answer name="a3"><mathInput name="mi3"><label>mi3</label></mathInput><award credit="$mi3 != 5"><when>true</when></award></answer>
     <answer name="a4"><choiceInput name="ci"><label>ci</label><choice>a</choice><choice>b</choice></choiceInput><award><when>$ci.selectedIndex != 1</when></award></answer>
     `,
-        });
-        for (const name of ["a1", "a2", "a3", "a4"]) {
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
             });
-        }
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            for (const name of ["a1", "a2", "a3", "a4"]) {
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        const expected: Record<string, boolean> = {
-            c1: false,
-            c2: false,
-            c3: false,
-            // a blank operand of `or` is not true
-            c4: true,
-            c5: false,
-            c6: false,
-        };
-        for (const [name, value] of Object.entries(expected)) {
-            expect((await sv(name)).value, name).eq(value);
-            expect((await sv(name)).valueMissing, name).not.eq(true);
-        }
-        expect((await sv("a1")).creditAchieved).eq(0);
-        expect((await sv("a2")).creditAchieved).eq(0);
-        // the same in a `<number convertBoolean>`, and so in a `credit`
-        expect((await sv("n1")).value).eq(0);
-        expect((await sv("n2")).value).eq(0);
-        expect((await sv("a3")).creditAchieved).eq(0);
-        // a value with nothing to read yet is blank as well: no choice
-        expect((await sv("a4")).creditAchieved).eq(0);
-    });
+            const expected: Record<string, boolean> = {
+                c1: false,
+                c2: false,
+                c3: false,
+                // a blank operand of `or` is not true
+                c4: true,
+                c5: false,
+                c6: false,
+            };
+            for (const [name, value] of Object.entries(expected)) {
+                expect((await sv(name)).value, name).eq(value);
+                expect((await sv(name)).valueMissing, name).not.eq(true);
+            }
+            expect((await sv("a1")).creditAchieved).eq(0);
+            expect((await sv("a2")).creditAchieved).eq(0);
+            // the same in a `<number convertBoolean>`, and so in a `credit`
+            expect((await sv("n1")).value).eq(0);
+            expect((await sv("n2")).value).eq(0);
+            expect((await sv("a3")).creditAchieved).eq(0);
+            // a value with nothing to read yet is blank as well: no choice
+            expect((await sv("a4")).creditAchieved).eq(0);
+        },
+    );
 
     // In a `<number convertBoolean>`, also a `credit`, every boolean counts
     // as 1 or 0 (D67 decision 1), compared with a number too, which works
     // but is hard to read: `doenet-w0208` suggests the plainer form (#2656).
-    it("convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <boolean name="f">false</boolean>
     <number name="n">2</number>
@@ -657,88 +675,97 @@ describe("Booleans and numbers kept apart @group2", () => {
     <number name="n10" convertBoolean>$b > 0</number>
     <number name="n11" convertBoolean>($n > 1) = 1</number>
     `,
-        });
-        for (const name of ["a1", "a2", "a3"]) {
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
             });
-        }
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            for (const name of ["a1", "a2", "a3"]) {
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        const values: Record<string, any> = {};
-        for (const name of [
-            "n1",
-            "n2",
-            "n3",
-            "n4",
-            "n5",
-            "n6",
-            "n7",
-            "n8",
-            "n9",
-            "n10",
-            "n11",
-        ]) {
-            const stateValues = await sv(name);
-            values[name] = stateValues.valueMissing ? "＿" : stateValues.value;
-        }
-        expect(values).eqls({
-            n1: 1,
-            n2: 0,
-            n3: 0,
-            n4: 1,
-            n5: 1,
-            n6: 1,
-            // a comparison with a blank is false (D88)
-            n7: 0,
-            n8: 1,
-            n9: 0,
-            n10: 1,
-            n11: 1,
-        });
-        expect((await sv("a1")).creditAchieved).eq(1);
-        expect((await sv("a2")).creditAchieved).eq(1);
-        expect((await sv("a3")).creditAchieved).eq(0);
+            const values: Record<string, any> = {};
+            for (const name of [
+                "n1",
+                "n2",
+                "n3",
+                "n4",
+                "n5",
+                "n6",
+                "n7",
+                "n8",
+                "n9",
+                "n10",
+                "n11",
+            ]) {
+                const stateValues = await sv(name);
+                values[name] = stateValues.valueMissing
+                    ? "＿"
+                    : stateValues.value;
+            }
+            expect(values).eqls({
+                n1: 1,
+                n2: 0,
+                n3: 0,
+                n4: 1,
+                n5: 1,
+                n6: 1,
+                // a comparison with a blank is false (D88)
+                n7: 0,
+                n8: 1,
+                n9: 0,
+                n10: 1,
+                n11: 1,
+            });
+            expect((await sv("a1")).creditAchieved).eq(1);
+            expect((await sv("a2")).creditAchieved).eq(1);
+            expect((await sv("a3")).creditAchieved).eq(0);
 
-        const booleanMessage = (source: string) =>
-            `Here \`${source}\` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, write \`${source}\` or \`${source} = true\`.`;
-        const literalMessage = (rewritten: string) =>
-            `Here \`true\` counts as 1, so this compares \`$n\` with 1. To say so, write \`${rewritten}\`, or, to test a number, a comparison such as \`$n != 0\`.`;
-        // the form suggested means the same as the comparison written
-        expect(diagnosticsOf(core, ["doenet-w0208"])).eqls([
-            [5, booleanMessage("$b")],
-            [6, booleanMessage("$f")],
-            [7, literalMessage("$n = 1")],
-            [8, booleanMessage("$b")],
-            [12, booleanMessage("$b")],
-            [13, literalMessage("$n != 1")],
-            [14, booleanMessage("$f")],
-            [15, literalMessage("$n != 1")],
-            [
-                16,
-                "Here `$b` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test that it is false, write `not $b` or `$b = false`.",
-            ],
-            [
-                17,
-                "Here `$b` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, compare it with `true` or `false` instead, such as `$b = true`.",
-            ],
-            // logic compared with a number, too
-            [18, booleanMessage("($n > 1)")],
-        ]);
-        // none is a mix
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
-    });
+            const booleanMessage = (source: string) =>
+                `Here \`${source}\` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, write \`${source}\` or \`${source} = true\`.`;
+            const literalMessage = (rewritten: string) =>
+                `Here \`true\` counts as 1, so this compares \`$n\` with 1. To say so, write \`${rewritten}\`, or, to test a number, a comparison such as \`$n != 0\`.`;
+            // the form suggested means the same as the comparison written
+            expect(diagnosticsOf(core, ["doenet-w0208"])).eqls([
+                [5, booleanMessage("$b")],
+                [6, booleanMessage("$f")],
+                [7, literalMessage("$n = 1")],
+                [8, booleanMessage("$b")],
+                [12, booleanMessage("$b")],
+                [13, literalMessage("$n != 1")],
+                [14, booleanMessage("$f")],
+                [15, literalMessage("$n != 1")],
+                [
+                    16,
+                    "Here `$b` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test that it is false, write `not $b` or `$b = false`.",
+                ],
+                [
+                    17,
+                    "Here `$b` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, compare it with `true` or `false` instead, such as `$b = true`.",
+                ],
+                // logic compared with a number, too
+                [18, booleanMessage("($n > 1)")],
+            ]);
+            // none is a mix
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
+        },
+    );
 
     // D88: logic over a blank is two-valued wherever it is read, a
     // condition included: a comparison with a blank is false, a blank
     // operand of `not`, `and`, `or` is not true, and a test of a blank
     // (`<isNumber>`, `<isBetween>`, …) is false.
-    it("logic over a blank is two-valued wherever it is read as a condition (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "logic over a blank is two-valued wherever it is read as a condition (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <text name="t1" hide="$nothing != 1">t1</text>
     <text name="t2" hide="not ($nothing = 1)">t2</text>
@@ -754,48 +781,55 @@ describe("Booleans and numbers kept apart @group2", () => {
     <boolean name="b1">$nothing != 1</boolean>
     <answer name="a1"><award><when>not $i1</when></award></answer>
     `,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a1"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)]?.stateValues;
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a1"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)]?.stateValues;
 
-        // a comparison with a blank is false, also with an input left blank
-        expect((await sv("t1")).hidden).eq(false);
-        expect((await sv("t2")).hidden).eq(true);
-        expect((await sv("t3")).hidden).eq(false);
-        // a `condition` comparing a blank is not met: the `<else>` is shown
-        expect(await sv("ca")).eq(undefined);
-        expect((await sv("cb")).value).eq("B");
-        const expected: Record<string, boolean> = {
-            i1: false,
-            i2: false,
-            i3: false,
-            h1: false,
-            m1: false,
-            o1: true,
-            nt: true,
-            b1: false,
-        };
-        for (const [name, value] of Object.entries(expected)) {
-            const stateValues = await sv(name);
-            expect(stateValues.valueMissing, name).not.eq(true);
-            expect(stateValues.value, name).eq(value);
-        }
-        expect((await sv("a1")).creditAchieved).eq(1);
-    });
+            // a comparison with a blank is false, also with an input left blank
+            expect((await sv("t1")).hidden).eq(false);
+            expect((await sv("t2")).hidden).eq(true);
+            expect((await sv("t3")).hidden).eq(false);
+            // a `condition` comparing a blank is not met: the `<else>` is shown
+            expect(await sv("ca")).eq(undefined);
+            expect((await sv("cb")).value).eq("B");
+            const expected: Record<string, boolean> = {
+                i1: false,
+                i2: false,
+                i3: false,
+                h1: false,
+                m1: false,
+                o1: true,
+                nt: true,
+                b1: false,
+            };
+            for (const [name, value] of Object.entries(expected)) {
+                const stateValues = await sv(name);
+                expect(stateValues.valueMissing, name).not.eq(true);
+                expect(stateValues.value, name).eq(value);
+            }
+            expect((await sv("a1")).creditAchieved).eq(1);
+        },
+    );
 
     // A boolean made from a reference that names nothing is false, never
     // blank (D88), so a `hide` or a `condition` that refers to it (an
     // attribute held as an expression, with no attribute component,
     // `utils/expressionAttribute.js`) reads false, also as a list index
     // starts and stops naming an entry.
-    it("a boolean made from a reference that names nothing is false as a condition (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a boolean made from a reference that names nothing is false as a condition (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b0">$nothing</boolean>
     <boolean name="e" extend="$nothing"/>
     <booleanInput name="bie" bindValueTo="$e"><label>e</label></booleanInput>
@@ -814,53 +848,54 @@ describe("Booleans and numbers kept apart @group2", () => {
     <text name="t8" hide="not ($mx = x)">t8</text>
     <conditionalContent><case condition="not $bli"><text name="ca">A</text></case><else><text name="cb">B</text></else></conditionalContent>
     `,
-        });
-        const sv = async (name: string) =>
-            (await core.returnAllStateVariables(false, true))[
-                await resolvePathToNodeIdx(name)
-            ]?.stateValues;
+            });
+            const sv = async (name: string) =>
+                (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx(name)
+                ]?.stateValues;
 
-        expect((await sv("e")).valueMissing).not.eq(true);
-        expect((await sv("e")).value).eq(false);
+            expect((await sv("e")).valueMissing).not.eq(true);
+            expect((await sv("e")).value).eq(false);
 
-        // each is false, so its `not` is true
-        for (const name of ["t1", "t2", "t3", "t4", "t5", "t6"]) {
-            expect((await sv(name)).hidden, name).eq(true);
-        }
-        expect((await sv("t7")).hidden).eq(false);
-        // a comparison with an input left blank is false, so its `not` true
-        expect((await sv("t8")).hidden).eq(true);
+            // each is false, so its `not` is true
+            for (const name of ["t1", "t2", "t3", "t4", "t5", "t6"]) {
+                expect((await sv(name)).hidden, name).eq(true);
+            }
+            expect((await sv("t7")).hidden).eq(false);
+            // a comparison with an input left blank is false, so its `not` true
+            expect((await sv("t8")).hidden).eq(true);
 
-        // `$bl[5]` names nothing, so `bli` is false: the case
-        expect((await sv("ca")).value).eq("A");
-        expect(await sv("cb")).eq(undefined);
-        // `$bl[1]` is true: the `<else>`
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await sv("ca")).eq(undefined);
-        expect((await sv("cb")).value).eq("B");
-        // `$bl[7]` names nothing again: the case
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect((await sv("ca")).value).eq("A");
-        expect(await sv("cb")).eq(undefined);
+            // `$bl[5]` names nothing, so `bli` is false: the case
+            expect((await sv("ca")).value).eq("A");
+            expect(await sv("cb")).eq(undefined);
+            // `$bl[1]` is true: the `<else>`
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await sv("ca")).eq(undefined);
+            expect((await sv("cb")).value).eq("B");
+            // `$bl[7]` names nothing again: the case
+            await updateMathInputValue({
+                latex: "7",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect((await sv("ca")).value).eq("A");
+            expect(await sv("cb")).eq(undefined);
 
-        // a boolean of its own, so a write to it is kept (INT-1)
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bie"),
-            core,
-        });
-        expect((await sv("e")).value).eq(true);
-        expect((await sv("t6")).hidden).eq(false);
-        expect((await sv("t7")).hidden).eq(true);
-    });
+            // a boolean of its own, so a write to it is kept (INT-1)
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bie"),
+                core,
+            });
+            expect((await sv("e")).value).eq(true);
+            expect((await sv("t6")).hidden).eq(false);
+            expect((await sv("t7")).hidden).eq(true);
+        },
+    );
 
     // D67 decision 1 (#2656 item 2)
     it("convertBoolean counts every boolean in its expression", async () => {
@@ -960,9 +995,12 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
     });
 
-    it("a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">1</number>
     <boolean name="c1">$n = true</boolean>
@@ -972,45 +1010,52 @@ describe("Booleans and numbers kept apart @group2", () => {
     <boolean name="c5">$b = true</boolean>
     <boolean name="c6"><number>1</number> = false</boolean>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        // a blank in place of each mix, so each comparison is false (D88)
-        for (const name of ["c1", "c2", "c3", "c4", "c6"]) {
-            expect((await sv(name)).valueMissing, name).not.eq(true);
-            expect((await sv(name)).value, name).eq(false);
-        }
-        expect((await sv("c5")).value).eq(true);
-        expect((await sv("c5")).valueMissing).not.eq(true);
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            // a blank in place of each mix, so each comparison is false (D88)
+            for (const name of ["c1", "c2", "c3", "c4", "c6"]) {
+                expect((await sv(name)).valueMissing, name).not.eq(true);
+                expect((await sv(name)).value, name).eq(false);
+            }
+            expect((await sv("c5")).value).eq(true);
+            expect((await sv("c5")).valueMissing).not.eq(true);
 
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [
-                4,
-                "`$n` is a number, not true or false, so comparing it with `true` is a blank. To test it, write a comparison such as `$n != 0`.",
-            ],
-            [
-                5,
-                "`1` is a number, not true or false, so comparing it with `true` is a blank. Write `true` or `false` instead.",
-            ],
-            [6, booleanAsNumber("$b")],
-            [
-                7,
-                "`$b` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `$b = true`. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
-            ],
-            [
-                9,
-                "This `<number>` is a number, not true or false, so comparing it with `false` is a blank. To test it, write a comparison, such as one with `!= 0`.",
-            ],
-        ]);
-    });
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+                [
+                    4,
+                    "`$n` is a number, not true or false, so comparing it with `true` is a blank. To test it, write a comparison such as `$n != 0`.",
+                ],
+                [
+                    5,
+                    "`1` is a number, not true or false, so comparing it with `true` is a blank. Write `true` or `false` instead.",
+                ],
+                [6, booleanAsNumber("$b")],
+                [
+                    7,
+                    "`$b` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `$b = true`. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
+                ],
+                [
+                    9,
+                    "This `<number>` is a number, not true or false, so comparing it with `false` is a blank. To test it, write a comparison, such as one with `!= 0`.",
+                ],
+            ]);
+        },
+    );
 
     // A mix is a blank in its place only (VAL-5): a tag written there is
     // still a component of its own, which a reference elsewhere reads
     // (#2656 item 5).
-    it("a tag written where a mix is keeps its value elsewhere (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a tag written where a mix is keeps its value elsewhere (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <math name="m1"><boolean name="q">true</boolean> + 1</math>
     <boolean name="q2">$q</boolean>
     <boolean name="c1"><number name="z">2</number> = true</boolean>
@@ -1019,40 +1064,46 @@ describe("Booleans and numbers kept apart @group2", () => {
     <math name="w2">$w</math>
     <p name="p"><math><boolean name="h">true</boolean></math></p>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        expect((await sv("m1")).value.tree).eqls(["+", "＿", 1]);
-        expect((await sv("q")).value).eq(true);
-        expect((await sv("q2")).value).eq(true);
-        expect((await sv("q2")).valueMissing).not.eq(true);
-        // a comparison with the blank in place of the mix is false (D88)
-        expect((await sv("c1")).value).eq(false);
-        expect((await sv("z2")).value).eq(2);
-        expect((await sv("c2")).value).eq(false);
-        expect((await sv("w2")).value.tree).eq("x");
-        // kept, it shows nothing where the mix was
-        expect((await sv("p")).text).eq("＿");
+            expect((await sv("m1")).value.tree).eqls(["+", "＿", 1]);
+            expect((await sv("q")).value).eq(true);
+            expect((await sv("q2")).value).eq(true);
+            expect((await sv("q2")).valueMissing).not.eq(true);
+            // a comparison with the blank in place of the mix is false (D88)
+            expect((await sv("c1")).value).eq(false);
+            expect((await sv("z2")).value).eq(2);
+            expect((await sv("c2")).value).eq(false);
+            expect((await sv("w2")).value.tree).eq("x");
+            // kept, it shows nothing where the mix was
+            expect((await sv("p")).text).eq("＿");
 
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [
-                2,
-                "This `<boolean>` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write it inside a `<number convertBoolean>`.",
-            ],
-            [
-                4,
-                "This `<number>` is a number, not true or false, so comparing it with `true` is a blank. To test it, write a comparison, such as one with `!= 0`.",
-            ],
-            [6, literalAsBoolean("3")],
-            [
-                8,
-                "This `<boolean>` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write it inside a `<number convertBoolean>`.",
-            ],
-        ]);
-        expect(diagnosticsOf(core, ["doenet-w0106", "doenet-w0107"])).eqls([]);
-    });
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+                [
+                    2,
+                    "This `<boolean>` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write it inside a `<number convertBoolean>`.",
+                ],
+                [
+                    4,
+                    "This `<number>` is a number, not true or false, so comparing it with `true` is a blank. To test it, write a comparison, such as one with `!= 0`.",
+                ],
+                [6, literalAsBoolean("3")],
+                [
+                    8,
+                    "This `<boolean>` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write it inside a `<number convertBoolean>`.",
+                ],
+            ]);
+            expect(diagnosticsOf(core, ["doenet-w0106", "doenet-w0107"])).eqls(
+                [],
+            );
+        },
+    );
 
     // #2656 item 4
     it("a group holding a boolean beside other values in a math is judged at load", async () => {

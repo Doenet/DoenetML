@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { cleanLatex } from "../utils/math";
 import {
@@ -1287,9 +1288,12 @@ describe("Extend and references tests @group2", async () => {
         await test_copy_change_away_copy(core, resolvePathToNodeIdx);
     });
 
-    it("copy of invalid source gives math in boolean and math (VAL-5, D88)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy of invalid source gives math in boolean and math (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <p name="p1">We can't see $invalid in paragraph <text>or $invisible in text</text>.</p>
 
 <p>In math, we can: <math name="m1">$bad + $nothing</math></p>
@@ -1297,26 +1301,32 @@ describe("Extend and references tests @group2", async () => {
 <p>And in boolean as well: <boolean name="b1">not ($missing = x)</boolean></p>.
 
 `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("We can't see ＿ in paragraph or ＿ in text.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
-                .tree,
-        ).eqls(["+", "＿", "＿"]);
-        // a comparison with a blank is false, so its `not` is true, and a
-        // boolean is never blank (D88)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b1")].stateValues.value,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b1")].stateValues
-                .valueMissing,
-        ).not.eq(true);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("We can't see ＿ in paragraph or ＿ in text.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value.tree,
+            ).eqls(["+", "＿", "＿"]);
+            // a comparison with a blank is false, so its `not` is true, and a
+            // boolean is never blank (D88)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b1")].stateValues
+                    .value,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b1")].stateValues
+                    .valueMissing,
+            ).not.eq(true);
+        },
+    );
 
     it("copy of repeat item maintained when withheld", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

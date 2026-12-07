@@ -11,13 +11,13 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 component that renders the boolean value of `true` or `false` of the enclosed expression.
 
 A number is not true or false. A number where a boolean is wanted, such as
-`<boolean>$n</boolean>{:dn}`, `<boolean>1</boolean>{:dn}` or `hide="$n"`, is a
-blank, with a warning. Write `true` or `false`, or a comparison such as
+`<boolean>$n</boolean>{:dn}`, `<boolean>1</boolean>{:dn}` or `hide="$n"`, is read
+as a blank, with a warning, so each of these is `false`. Write `true` or `false`, or a comparison such as
 `<boolean>$n != 0</boolean>{:dn}`. Nor is a boolean a number: to count one as
 1 or 0, write [`<number convertBoolean>$b</number>{:dn}`](number.mdx).
 Comparing a boolean with a number (`<boolean>$b = 1</boolean>{:dn}`) or a
-number with `true` or `false` (`<boolean>$n = true</boolean>{:dn}`) is a blank
-too.
+number with `true` or `false` (`<boolean>$n = true</boolean>{:dn}`) compares a
+blank too, and is `false`.
 
 A `<boolean>{:dn}` is always `true` or `false`, never a blank. A blank
 operand (`＿`: an input left empty, a response not yet submitted, a reference

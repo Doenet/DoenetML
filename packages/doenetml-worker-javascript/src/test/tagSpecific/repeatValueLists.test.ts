@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import {
@@ -121,54 +122,58 @@ describe("Repeats whose template is one value @group4", () => {
         });
     });
 
-    it("an index past the end of the list read (VAL-5, D88)", async () => {
-        await compare({
-            doenetML: `
+    it(
+        "an index past the end of the list read (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            await compare({
+                doenetML: `
 <numberList name="l">10 20</numberList>
 <p name="p"><repeatForSequence name="r" from="1" to="3" indexName="i"><math>$l[$i] + 1</math></repeatForSequence></p>
 `,
-            names: ["p"],
-        });
-        // A number computed from an entry past the end is missing
-        // (`<number>$l[3] + 1</number>`, D40, #2460), and so is the list's
-        // entry (`entriesMissing`, #2544), so the list shows a blank there,
-        // as the composite does. A comparison with it is false (D88).
-        const computed = await compare({
-            doenetML: `
+                names: ["p"],
+            });
+            // A number computed from an entry past the end is missing
+            // (`<number>$l[3] + 1</number>`, D40, #2460), and so is the list's
+            // entry (`entriesMissing`, #2544), so the list shows a blank there,
+            // as the composite does. A comparison with it is false (D88).
+            const computed = await compare({
+                doenetML: `
 <numberList name="l">10 20</numberList>
 <p name="pn"><repeatForSequence name="r" from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence></p>
 <p name="pr">[$r[3]][<boolean>$r[3] = $r[3]</boolean>]</p>
 `,
-            names: ["pn", "pr"],
-        });
-        expect(computed).toEqual({ pn: "11, 21, ＿", pr: "[＿][false]" });
-        // the list's entry itself is missing
-        const asList = await load(
-            `
+                names: ["pn", "pr"],
+            });
+            expect(computed).toEqual({ pn: "11, 21, ＿", pr: "[＿][false]" });
+            // the list's entry itself is missing
+            const asList = await load(
+                `
 <numberList name="l">10 20</numberList>
 <p name="pn"><repeatForSequence name="r" from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence></p>
 `,
-            true,
-        );
-        const listState = await asList.core.returnAllStateVariables(
-            false,
-            true,
-        );
-        expect(
-            listState[await asList.resolvePathToNodeIdx("r")].stateValues
-                .entriesMissing,
-        ).toEqual([false, false, true]);
-        // A number that is only an entry past the end is missing too (D40),
-        // so the repeat is a list as well.
-        const texts = await compare({
-            doenetML: `
+                true,
+            );
+            const listState = await asList.core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                listState[await asList.resolvePathToNodeIdx("r")].stateValues
+                    .entriesMissing,
+            ).toEqual([false, false, true]);
+            // A number that is only an entry past the end is missing too (D40),
+            // so the repeat is a list as well.
+            const texts = await compare({
+                doenetML: `
 <numberList name="l">10 20</numberList>
 <p name="pd"><repeatForSequence name="r" from="1" to="3" indexName="i"><number>$l[$i]</number></repeatForSequence></p>
 `,
-            names: ["pd"],
-        });
-        expect(texts).toEqual({ pd: "10, 20, ＿" });
-    });
+                names: ["pd"],
+            });
+            expect(texts).toEqual({ pd: "10, 20, ＿" });
+        },
+    );
 
     it("a number computed from a missing value outside is missing at every index", async () => {
         // The value outside is a constant of the template; while it is

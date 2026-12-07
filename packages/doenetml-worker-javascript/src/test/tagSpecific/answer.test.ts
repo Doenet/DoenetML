@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { responseTypes } from "../utils/responseTypes";
 import { cleanLatex } from "../utils/math";
@@ -4523,9 +4524,12 @@ Enter any letter:
     // blank is missing, so it equals no response, "false" included (VAL-5,
     // #2656): before, `$b = 1` was false, which a `<booleanInput>` answer
     // credited for "false".
-    it("a boolean answer whose award holds a type mix compares a blank in its place (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a boolean answer whose award holds a type mix compares a blank in its place (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <answer name="a1"><booleanInput name="bi1"><label>1</label></booleanInput><award>$b = 1</award></answer>
@@ -4535,75 +4539,83 @@ Enter any letter:
     <answer name="a5"><booleanInput name="bi5"><label>5</label></booleanInput><award>$b = true</award></answer>
     <answer name="a6"><award><when>not ($b = 1)</when></award></answer>
     `,
-        });
-
-        async function creditFor(ind: number, response: boolean) {
-            await updateBooleanInputValue({
-                boolean: response,
-                componentIdx: await resolvePathToNodeIdx(`bi${ind}`),
-                core,
             });
-            const answerIdx = await resolvePathToNodeIdx(`a${ind}`);
-            await submitAnswer({ componentIdx: answerIdx, core });
+
+            async function creditFor(ind: number, response: boolean) {
+                await updateBooleanInputValue({
+                    boolean: response,
+                    componentIdx: await resolvePathToNodeIdx(`bi${ind}`),
+                    core,
+                });
+                const answerIdx = await resolvePathToNodeIdx(`a${ind}`);
+                await submitAnswer({ componentIdx: answerIdx, core });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[answerIdx].stateValues.creditAchieved;
+            }
+
+            // the mix is a blank, so the award is false, never blank (D88): a
+            // response of false matches it
+            for (const ind of [1, 2, 3]) {
+                expect(await creditFor(ind, false), `a${ind} false`).eq(1);
+                expect(await creditFor(ind, true), `a${ind} true`).eq(0);
+            }
+            // a boolean compared with logic is not valid, so never satisfied
+            expect(await creditFor(4, false), "a4 false").eq(0);
+            expect(await creditFor(4, true), "a4 true").eq(0);
+            // what the warning suggests works
+            expect(await creditFor(5, false)).eq(0);
+            expect(await creditFor(5, true)).eq(1);
+
+            // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
+            // `not ($b = 1)` is true (D88)
+            const a6Idx = await resolvePathToNodeIdx("a6");
+            await submitAnswer({ componentIdx: a6Idx, core });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            return stateVariables[answerIdx].stateValues.creditAchieved;
-        }
-
-        // the mix is a blank, so the award is false, never blank (D88): a
-        // response of false matches it
-        for (const ind of [1, 2, 3]) {
-            expect(await creditFor(ind, false), `a${ind} false`).eq(1);
-            expect(await creditFor(ind, true), `a${ind} true`).eq(0);
-        }
-        // a boolean compared with logic is not valid, so never satisfied
-        expect(await creditFor(4, false), "a4 false").eq(0);
-        expect(await creditFor(4, true), "a4 true").eq(0);
-        // what the warning suggests works
-        expect(await creditFor(5, false)).eq(0);
-        expect(await creditFor(5, true)).eq(1);
-
-        // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
-        // `not ($b = 1)` is true (D88)
-        const a6Idx = await resolvePathToNodeIdx("a6");
-        await submitAnswer({ componentIdx: a6Idx, core });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(1);
-    });
+            expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(1);
+        },
+    );
 
     // A credit is a `<number convertBoolean>`, so a blank one counts as 0
     // (VAL-5, #2656): before, `$nothing` counted as true, full credit. A
     // boolean is never blank, so `not $nothing` is true, full credit (D88).
-    it("a blank credit gives no credit, and a boolean computed from a blank is two-valued (VAL-5, D88)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <boolean name="bm">not $nothing</boolean>
     <answer name="a1"><award credit="$nothing"><when>true</when></award></answer>
     <answer name="a2"><award credit="$bm"><when>true</when></award></answer>
     <answer name="a3"><award credit="$b"><when>true</when></award></answer>
     `,
-        });
+            });
 
-        for (const [name, credit] of [
-            ["a1", 0],
-            ["a2", 1],
-            ["a3", 1],
-        ] as const) {
-            const answerIdx = await resolvePathToNodeIdx(name);
-            await submitAnswer({ componentIdx: answerIdx, core });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[answerIdx].stateValues.creditAchieved,
-                name,
-            ).eq(credit);
-        }
-    });
+            for (const [name, credit] of [
+                ["a1", 0],
+                ["a2", 1],
+                ["a3", 1],
+            ] as const) {
+                const answerIdx = await resolvePathToNodeIdx(name);
+                await submitAnswer({ componentIdx: answerIdx, core });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[answerIdx].stateValues.creditAchieved,
+                    name,
+                ).eq(credit);
+            }
+        },
+    );
 
     it("award credit from boolean", async () => {
         let options = ["meow", "woof", "squeak", "blub"];
@@ -5001,8 +5013,11 @@ Enter any letter:
         ).eq(1);
     });
 
-    it("number of awards credited, zero credits are triggered (VAL-5, D88)", async () => {
-        const doenetML = `
+    it(
+        "number of awards credited, zero credits are triggered (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            const doenetML = `
         <mathInput name="mi1" />
         <mathInput name="mi2" />
         <mathInput name="mi3" />
@@ -5025,59 +5040,64 @@ Enter any letter:
           </answer>
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answerName: "a",
-            answers: [
-                {
-                    // a comparison with a blank is false, `!=` too (D88)
-                    values: ["", "", ""],
-                    credit: 0,
-                    awardsUsed: [],
-                },
-                {
-                    values: ["z", "", ""],
-                    credit: 0,
-                    awardsUsed: ["zWrongSpot"],
-                },
-                {
-                    values: ["z", "y", ""],
-                    credit: 1 / 3,
-                    awardsUsed: ["right", "zWrongSpot"],
-                },
-                {
-                    values: ["z", "y", "x"],
-                    credit: 1 / 3,
-                    awardsUsed: ["right", "xWrongSpot", "zWrongSpot"],
-                },
-                {
-                    values: ["y", "y", "x"],
-                    credit: 1 / 3,
-                    awardsUsed: ["right", "xWrongSpot", "yWrongSpot"],
-                },
-                {
-                    values: ["y", "z", "x"],
-                    credit: 0,
-                    awardsUsed: ["NothingRight", "xWrongSpot", "yWrongSpot"],
-                },
-                {
-                    values: ["y", "y", "z"],
-                    credit: 2 / 3,
-                    awardsUsed: ["right", "yWrongSpot"],
-                },
-                {
-                    values: ["x", "y", "z"],
-                    credit: 1,
-                    awardsUsed: ["right"],
-                },
-            ],
-            inputs: [
-                { type: "math", name: "mi1" },
-                { type: "math", name: "mi2" },
-                { type: "math", name: "mi3" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answerName: "a",
+                answers: [
+                    {
+                        // a comparison with a blank is false, `!=` too (D88)
+                        values: ["", "", ""],
+                        credit: 0,
+                        awardsUsed: [],
+                    },
+                    {
+                        values: ["z", "", ""],
+                        credit: 0,
+                        awardsUsed: ["zWrongSpot"],
+                    },
+                    {
+                        values: ["z", "y", ""],
+                        credit: 1 / 3,
+                        awardsUsed: ["right", "zWrongSpot"],
+                    },
+                    {
+                        values: ["z", "y", "x"],
+                        credit: 1 / 3,
+                        awardsUsed: ["right", "xWrongSpot", "zWrongSpot"],
+                    },
+                    {
+                        values: ["y", "y", "x"],
+                        credit: 1 / 3,
+                        awardsUsed: ["right", "xWrongSpot", "yWrongSpot"],
+                    },
+                    {
+                        values: ["y", "z", "x"],
+                        credit: 0,
+                        awardsUsed: [
+                            "NothingRight",
+                            "xWrongSpot",
+                            "yWrongSpot",
+                        ],
+                    },
+                    {
+                        values: ["y", "y", "z"],
+                        credit: 2 / 3,
+                        awardsUsed: ["right", "yWrongSpot"],
+                    },
+                    {
+                        values: ["x", "y", "z"],
+                        credit: 1,
+                        awardsUsed: ["right"],
+                    },
+                ],
+                inputs: [
+                    { type: "math", name: "mi1" },
+                    { type: "math", name: "mi2" },
+                    { type: "math", name: "mi3" },
+                ],
+            });
+        },
+    );
 
     it("answer with choiceInput inside invalid child logic", async () => {
         const doenetML = `
