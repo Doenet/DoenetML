@@ -1,5 +1,6 @@
 import BooleanComponent from "./Boolean";
 import { MISSING_TEXT, textIsBlank } from "../utils/missing";
+import { valueHoldsBlank } from "../utils/booleanLogic";
 
 /**
  * `<isBlank>`: whether its one child is wholly blank, `＿` (D88 items 5 and
@@ -149,6 +150,33 @@ export default class IsBlank extends BooleanComponent {
                     value = false;
                 }
                 return { setValue: { value } };
+            },
+        };
+
+        // Whether its child is, or holds, a blank, as for `isblank()` in a
+        // `<when>`'s text: an award with credit doesn't credit
+        // `<when><isBlank>$mi</isBlank></when>` for an empty `mi` (D88 item
+        // 9). `matchBlanks` doesn't apply: `<isBlank>` compares nothing.
+        stateVariableDefinitions.readsBlank = {
+            returnDependencies: () => ({
+                valueChildren: {
+                    dependencyType: "child",
+                    childGroups: ["values"],
+                    variableNames: ["value", "valueMissing", "readsBlank"],
+                    variablesOptional: true,
+                },
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
+                const readsBlank = dependencyValues.valueChildren.some(
+                    (child) =>
+                        componentInfoObjects.isInheritedComponentType({
+                            inheritedComponentType: child.componentType,
+                            baseComponentType: "boolean",
+                        })
+                            ? Boolean(child.stateValues.readsBlank)
+                            : valueHoldsBlank(child),
+                );
+                return { setValue: { readsBlank } };
             },
         };
 
