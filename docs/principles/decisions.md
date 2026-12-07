@@ -617,6 +617,16 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
   its formatting up" (VAL-4) unless authors ask for more.
 - **Deep property chains** (`$l.points[1].coords`). Either commit to supporting them, and restore
   the 20 commented-out assertions, or document "one property after an index" as the limit.
+  **Decided December 2026: support them** (VAL-1, NAME-2). Each step after a property is a
+  property of the value so far: `$Q.x.latex` is `.latex` of the math `$Q.x` gives, as `$m.latex`
+  is; `$l.points[1].coords` is `.coords` of the point `$l.points[1]` gives; `$P.xs[1].text` is
+  `.text` of that math. A list's own properties still come first (D59): `$l.points.x` names
+  nothing. A step that names nothing gets the warning and suggestion a single property gets (D75),
+  not `i0018` ("Could not find prop …", an info naming an internal path). On `main` (probed,
+  December 2026) a coordinate after a property works (`$pg.vertices[3].x`, `$v.head[1]`) and any
+  other property after a property is `＿` with `i0018`. The 20 assertions in
+  `copying/extend_references.test.ts` (`XXX: restore`) come back, rewritten where D59 changed
+  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C).
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
   whose active case yields several items is a list. **Decided by D41:** the case is a wrapper,
   not a list.

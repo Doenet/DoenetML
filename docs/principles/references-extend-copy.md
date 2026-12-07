@@ -272,10 +272,13 @@ Cost (Tier 3): `$m[i]` of a `<math>` is now a copy rather than a value reference
 component per reference (#2431).
 
 Limits:
-- **Deep property chains** (`$l.points[1].coords`, `$l.points[1].xs[1]` of a `<line>` `l`) are not supported
-  today. About 20 assertions are commented out with `XXX: restore` at
-  `T/copying/extend_references.test.ts:4703`. Whether they are a guarantee is an open question
-  ([decisions.md](decisions.md), D19).
+- **Deep property chains** (`$l.points[1].coords`, `$l.points[1].xs[1]` of a `<line>` `l`,
+  `$Q.x.latex`) are not supported today: a coordinate after a property works
+  (`$pg.vertices[3].x`, `$v.head[1]`), any other property after a property is `＿` with info
+  `i0018`. About 20 assertions are commented out with `XXX: restore` in
+  `T/copying/extend_references.test.ts`. **Decided (D19, December 2026): they are a guarantee.**
+  Each step after a property is a property of the value so far (VAL-1); a step that names
+  nothing gets a single property's warning. **Known violation** until #2810 (PR 117).
 
 ### NAME-3: names inside a copy or a repeat iteration are private (Tier 1)
 A copy brings its content's names into existence only beneath the copy's own name:
