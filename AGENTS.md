@@ -130,7 +130,7 @@ it("drags a polygon rigidly", { tags: principle("INT-4") }, async () => { … })
 - A test that reads private state (`core.core`, `componentInfoObjects`, a state variable that is not a public property in the schema, census counts) also gets `internal`: `{ tags: [...principle("ANS-5"), "internal"] }`, or `{ tags: ["internal"] }` alone.
 - A test of behavior a decision deliberately changed gets `changed:D88`; add the decision to `changedDecisions` in `registry.ts` first. A `D…` decision is never a principle tag: tag the principle it serves.
 - Tags are strict: an unknown id or part throws when the file loads.
-- A changed principle heading in `docs/principles/` (a new id, a new statement, a new tier) needs the same change in `registry.ts`; `src/test/principles/registry.test.ts` fails until they agree, and prints how many `principle()` calls name each id.
+- A changed principle in `docs/principles/`, heading or bold bullet (a new id, a new statement, a new tier), needs the same change in `registry.ts`; `src/test/principles/registry.test.ts` fails until they agree, and prints how many `principle()` calls name each id.
 
 Run by tag with `--tags-filter`, which takes `!`, `&&`, `||` and `*`:
 

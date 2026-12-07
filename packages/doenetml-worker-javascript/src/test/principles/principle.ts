@@ -43,8 +43,9 @@ export function principle(
     ...refs: [PrincipleRef, ...(PrincipleRef | PrincipleRefPart)[]]
 ): string[] {
     const registry: Record<string, PrincipleEntry> = principles;
-    const has = (object: object, key: string) =>
-        Object.prototype.hasOwnProperty.call(object, key);
+    function has(object: object, key: string) {
+        return Object.prototype.hasOwnProperty.call(object, key);
+    }
 
     if (refs.length === 0) {
         throw new Error("principle(): name at least one principle");
