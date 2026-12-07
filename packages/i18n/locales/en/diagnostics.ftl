@@ -135,13 +135,17 @@ pretzel-indices-count-mismatch = Ignoring indices specified for problem as numbe
 
 shuffle-indices-count-mismatch = Ignoring indices specified for shuffle as number of indices doesn't match number of components.
 
-# $component is `choiceInput`, `pretzel` or `shuffle` — a DoenetML component
-# name, so it stays in English.
+# $component is `choiceInput`, `pretzel`, `shuffle` or `parsons` — a DoenetML
+# component name, so it stays in English.
 indices-ignored-out-of-range = Ignoring indices specified for { $component } as some indices out of range.
 
 pretzel-indices-repeated = Ignoring indices specified for pretzel as some indices are repeated.
 
 pretzel-circuit-first-index = Ignoring indices specified for pretzel in circuit mode as the first index must be 1.
+
+parsons-indices-count-mismatch = Ignoring indices specified for parsons as number of indices doesn't match number of block children.
+
+parsons-indices-repeated = Ignoring indices specified for parsons as some indices are repeated.
 
 ## `<shuffle>` and `<sort>`
 
@@ -889,7 +893,7 @@ answer-attributes-need-symbolic-equality =
 
 answer-invalid-type = Invalid type for answer: { $type }
 
-## `<module>`, `<conditionalContent>`, `<slider>`, `<pretzel>`
+## `<module>`, `<conditionalContent>`, `<slider>`, `<pretzel>`, `<parsons>`
 
 module-attribute-child-needs-name = Since the component `<{ $component }>` does not have a name, it cannot be used for a module attribute
 
@@ -911,6 +915,51 @@ pretzel-problem-copy-not-supported = A `<problem>` that copies or extends anothe
 pretzel-extend-changes-ignored = A `<pretzel>` that extends another shows the same problems in the same mode, so the problems or `mode` given to it are ignored. To add problems or change the mode, use `copy` instead of `extend`.
 
 pretzel-circuit-first-problem-distractor = Invalid pretzel: in mode="circuit", the first `<problem>` cannot be a distractor.
+
+parsons-no-blocks = A `<parsons>` has no `<block>` children, so there is nothing for the reader to arrange.
+
+parsons-all-distractors = Every `<block>` in the `<parsons>` is a distractor, so the only correct solution is to leave them all unused.
+
+parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution (unless the `<parsons>` has too many identical blocks to match them); change the distractor's content to make it a distractor.
+
+# Translators: `matchPartial` is an attribute name and stays in English.
+parsons-match-partial-no-effect = `matchPartial` has no effect on a `<parsons>`, because its grading is all-or-nothing: an arrangement earns full credit or none.
+
+# $index is the block's place among the `<block>` children, counting from 1.
+# Translators: `dependsOn` is an attribute name and stays in English.
+parsons-dependency-unconstrained = Block { $index } of the `<parsons>` has no `dependsOn` and no block depends on it, so it is accepted anywhere in the solution. Give it a `dependsOn`, or write `dependsOn=""` if it may go anywhere.
+
+# $index is the place among the `<block>` children, counting from 1, of the
+# block whose `dependsOn` is at fault. $reason is `distractor` (it names a
+# distractor), `hidden` (it names a hidden block), `onDistractor` (the
+# `dependsOn` is on a distractor) or `other` (it names something that is not
+# a block of this `<parsons>`, or text that is not a reference).
+# Translators: `dependsOn` is an attribute name and stays in English.
+parsons-dependency-bad-reference = { $reason ->
+        [distractor] The `dependsOn` of block { $index } of the `<parsons>` names a distractor, which is never in the solution. Until this is fixed, the only order accepted is the one the other `dependsOn` lists give, which is the order the blocks are written in where they allow it.
+        [hidden] The `dependsOn` of block { $index } of the `<parsons>` names a hidden block, which is never in the solution. Until this is fixed, the only order accepted is the one the other `dependsOn` lists give, which is the order the blocks are written in where they allow it.
+        [onDistractor] Block { $index } of the `<parsons>` is a distractor, so its `dependsOn` is ignored.
+       *[other] The `dependsOn` of block { $index } of the `<parsons>` names something that is not a `<block>` of this `<parsons>`, or has text that is not a reference (a reference begins with `$`). Until this is fixed, the only order accepted is the one the other `dependsOn` lists give, which is the order the blocks are written in where they allow it.
+    }
+
+# Translators: `dependsOn` is an attribute name and stays in English.
+parsons-dependency-cycle = The `dependsOn` attributes of the `<parsons>` form a cycle, so no order satisfies them all, and no solution earns credit until this is fixed.
+
+# $max is the most ways of matching identical blocks that are tried.
+parsons-identical-lines-cap = The `<parsons>` has so many blocks that read the same that matching them would take more than { $max } tries, so each block is graded as itself: identical blocks are not interchangeable here.
+
+# Translators: `indent` and `indentation` are attribute names and stay in
+# English.
+parsons-indent-ignored = A `<block>` has an `indent`, but its `<parsons>` does not grade indentation, so the `indent` is ignored. Add `indentation` to the `<parsons>` to grade it.
+
+# $index is the block's place among the `<block>` children, counting from 1;
+# $indent is its `indent` as written; $maxIndent is the deepest level a
+# reader can reach.
+# Translators: `indent` and `maxIndent` are attribute names and stay in
+# English.
+parsons-indent-out-of-range = The `indent` of block { $index } of the `<parsons>` is { $indent }, but a level must be a whole number from 0 to { $maxIndent } (`maxIndent`), so no solution can earn credit.
+
+parsons-all-correct-blocks-hidden = Every correct `<block>` in the `<parsons>` is hidden, and a hidden block is not expected in the solution, so an empty solution earns full credit. Show at least one correct block.
 
 ## Attribute values
 

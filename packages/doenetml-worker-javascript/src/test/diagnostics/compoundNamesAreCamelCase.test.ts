@@ -544,6 +544,8 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "hidden",
         "hide",
         "horizontal",
+        "indent",
+        "indentation",
         "inline",
         "input",
         "interval",

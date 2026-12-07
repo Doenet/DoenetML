@@ -1948,6 +1948,14 @@ export class AttributeRefResolutions extends Dependency {
 
         this.attributeName = this.definition.attributeName;
 
+        // Also give each piece of plain text written in the attribute, as an
+        // entry `{ componentIdx: -1, unresolvedPath: null, stringChild }`,
+        // for a consumer that must not take text the author meant as a
+        // reference for nothing (`<block dependsOn>`).
+        this.includeStringChildren = Boolean(
+            this.definition.includeStringChildren,
+        );
+
         this.originalDownstreamVariableNames = [
             "extendIdx",
             "unresolvedPath",
@@ -2073,6 +2081,22 @@ export class AttributeRefResolutions extends Dependency {
                         );
                     }
                 }
+            }
+        }
+
+        if (this.includeStringChildren) {
+            const attribute =
+                this.dependencyHandler._components[this.parentIdx]?.attributes[
+                    this.attributeName
+                ];
+            for (const stringChild of attribute?.stringChildren ?? []) {
+                newValue.push({
+                    componentIdx: -1,
+                    unresolvedPath: null,
+                    stringChild,
+                    position: attribute.position,
+                    sourceDoc: attribute.sourceDoc,
+                });
             }
         }
 

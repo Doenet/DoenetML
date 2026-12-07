@@ -187,6 +187,8 @@ import Description from "./components/Description";
 import StickyGroup from "./components/StickyGroup";
 import Pretzel from "./components/Pretzel";
 import PretzelArranger from "./components/PretzelArranger";
+import Parsons from "./components/Parsons";
+import Block from "./components/Block";
 import Cascade from "./components/Cascade";
 import Page from "./components/Page";
 import DynamicChildren from "./components/DynamicChildren";
@@ -409,6 +411,8 @@ const componentTypeArray = [
     StickyGroup,
     Pretzel,
     PretzelArranger,
+    Parsons,
+    Block,
     Cascade,
     Page,
     DynamicChildren,

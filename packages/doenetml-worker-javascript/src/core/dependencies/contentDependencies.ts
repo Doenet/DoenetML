@@ -114,6 +114,8 @@ export class DoenetMLDependency extends Dependency {
         }
 
         this.displayOnlyChildren = this.definition.displayOnlyChildren;
+        // The source exactly as written, not shaped for showing to a reader.
+        this.raw = this.definition.raw === true;
     }
 
     async determineDownstreamComponents() {
@@ -174,6 +176,7 @@ export class DoenetMLDependency extends Dependency {
         let doenetML = this.dependencyHandler.core.requestComponentDoenetML(
             this.componentIdx,
             this.displayOnlyChildren,
+            this.raw,
         );
 
         return {

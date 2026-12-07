@@ -131,6 +131,83 @@ orbital-row-label = Label for row { $row }
 # Labels the answer column of a pretzel exercise's grid.
 pretzel-answer = Answer
 
+## Parsons
+##
+## The controls of a `<parsons>` problem, where the reader arranges blocks
+## into a solution. The two area headings are content, in the document's
+## language, and live in `content.ftl`; everything here is chrome the
+## reader operates.
+
+# Accessible name of the whole problem when the author gave it neither a
+# label nor a short description.
+parsons-default-name = Arrange the blocks
+
+# Accessible names of the icon buttons on each block.
+parsons-move-to-solution = Move to solution
+parsons-move-to-unused = Remove from solution
+parsons-move-up = Move up
+parsons-move-down = Move down
+
+# Accessible names of the buttons that change a solution block's indentation,
+# shown when the problem grades indentation.
+parsons-indent = Indent
+parsons-outdent = Outdent
+
+# Accessible names of the group of buttons on one block. $position counts
+# the block's place in its area from 1.
+parsons-solution-block-controls = Controls for solution step { $position }
+parsons-unused-block-controls = Controls for unused block { $position }
+
+# Accessible names of a block's content, and of the problem's statement,
+# when it is too wide for its box and scrolls sideways: it is then a tab
+# stop of its own, which a screen reader names with these.
+parsons-scrolling-block = Block content, scrolls sideways
+parsons-scrolling-statement = Statement, scrolls sideways
+
+# The name of the modifier key the shortcuts below are held with, as it is
+# printed on the keyboard: Option on Apple platforms, Alt elsewhere.
+parsons-modifier-option = Option
+parsons-modifier-alt = Alt
+
+# Read to a screen reader as the description of every block, so a keyboard
+# user learns the shortcuts a focused block answers to. $modifier is
+# `parsons-modifier-option` or `parsons-modifier-alt`.
+parsons-block-instructions = Press Enter or Space to move this block between the solution and the unused blocks. Hold { $modifier } and press the up or down arrow to move it within the solution.
+
+# The button under the problem that opens and closes the list of keyboard
+# shortcuts.
+parsons-shortcuts-toggle = Keyboard shortcuts
+
+# The items of that list. $modifier is as above.
+parsons-shortcut-move = Enter or Space: move a block between the solution and the unused blocks
+parsons-shortcut-reorder = { $modifier }+Up or { $modifier }+Down: move a block within the solution
+# Listed only when the problem grades indentation.
+parsons-shortcut-indent = { $modifier }+Left or { $modifier }+Right: change a block's indentation in the solution
+
+# The same, for a problem that grades indentation: the modifier with the
+# left or right arrow changes the level of a block in the solution.
+# $modifier is as above.
+parsons-block-instructions-indent = Press Enter or Space to move this block between the solution and the unused blocks. Hold { $modifier } and press the up or down arrow to move it within the solution, or the left or right arrow to change its indentation.
+
+# Read as part of the description of a solution block when the problem grades
+# indentation, since a screen reader does not speak indentation. $position is
+# the block's place in the solution, counting from 1, $count the number of
+# blocks there, and $level its indentation level, counting from 0.
+parsons-block-position-indent = Step { $position } of { $count }, indent level { $level }.
+
+# Announced to a screen reader after a move into or within the solution.
+# $position is the block's new place in the solution, counting from 1, and
+# $count the number of blocks in the solution after the move.
+parsons-moved-to-solution = Moved to the solution, position { $position } of { $count }.
+parsons-moved-within-solution = Moved to position { $position } of { $count }.
+
+# Announced after a block is removed from the solution; takes no arguments.
+parsons-moved-to-unused = Moved to the unused blocks.
+
+# Announced after a solution block's indentation changes. $level is its new
+# level, counting from 0.
+parsons-indented-to = Indented to level { $level }.
+
 # Caption above the table a `<summaryStatistics>` renders. It used to name the
 # data column being summarized; the statistics now come from values written in
 # the document, so there is no column to name and the message takes no

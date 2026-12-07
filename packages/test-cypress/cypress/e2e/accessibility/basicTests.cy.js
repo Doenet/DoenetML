@@ -1175,6 +1175,123 @@ describe("Basic accessibility tests", { tags: ["@group5"] }, function () {
         });
     });
 
+    it("parsons", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <parsons name="p">
+        <label>Order the steps</label>
+        <statement><p>Start here</p></statement>
+        <block><p>first</p></block>
+        <block><p>second</p></block>
+        <block isDistractor><p>wrong</p></block>
+    </parsons>
+
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#p").should("be.visible");
+        // checked with the keyboard shortcuts open
+        cy.get('#p [data-test="parsons-shortcuts-toggle"]').click();
+        cy.get('#p [data-test="parsons-shortcuts"]').should("be.visible");
+
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
+    it("parsons with indentation", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <parsons name="p" indentation shuffleOrder="false">
+        <label>Return 1 for a true x</label>
+        <block>def f(x):</block>
+        <block indent="1">if x:</block>
+        <block indent="2">return 1</block>
+        <block isDistractor>return x</block>
+    </parsons>
+
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#p").should("be.visible");
+        // Blocks in the solution, one indented, so the level controls, the
+        // guides and the descriptions are on the page.
+        for (let i = 0; i < 2; i++) {
+            cy.get(
+                '#p [data-test="parsons-unused"] [data-test="parsons-move-to-solution"]',
+            )
+                .first()
+                .click();
+        }
+        cy.get('#p [data-test="parsons-solution"] li[data-slot]').should(
+            "have.length",
+            2,
+        );
+        cy.get('#p [data-test="parsons-solution"] [data-test="parsons-indent"]')
+            .last()
+            .click();
+        cy.get('#p [data-test="parsons-solution"] li[data-level="1"]').should(
+            "exist",
+        );
+
+        // with the keyboard shortcuts open, the indent item among them
+        cy.get('#p [data-test="parsons-shortcuts-toggle"]').click();
+        cy.get('#p [data-test="parsons-shortcuts"] li').should(
+            "have.length",
+            3,
+        );
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+
+        // At 320 px, with the level badge showing
+        cy.viewport(320, 640);
+        cy.get('#p [data-test="parsons-level-badge"]').should("be.visible");
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
+    it("parsons with code too wide for its blocks, at 320 px", () => {
+        cy.viewport(320, 800);
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <parsons name="p">
+        <label>Order the code</label>
+        <block><pre>def f(sequence):</pre></block>
+        <block><pre>    for index, value in enumerate(sequence):</pre></block>
+    </parsons>
+
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#p").should("be.visible");
+        // the long line scrolls inside its block and is a tab stop
+        cy.get('#p .parsons-block-content[tabindex="0"]').should(
+            "have.length",
+            1,
+        );
+
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
     it("feedback, solution, hint", () => {
         cy.window().then(async (win) => {
             win.postMessage(
