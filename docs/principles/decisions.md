@@ -4107,7 +4107,9 @@ written (`mean` on a uniform `<sampleRandomNumbers>`, `<proof includeAutoNumber>
    below the graph; decided
    December 2026, #2738 item 1): DIAG-4 puts an error at its cause, and DIAG-5 keeps what can be
    shown. `<math foo="1">x</math>` shows `x`, with `e0004` at `foo`. A module's undeclared
-   attribute too.
+   attribute too. **Amended (December 2026, on review of #2780; DIAG-8):** the error is also
+   shown: an error box follows the tag, so `<math foo="1">x</math>` shows `x` and then the box.
+   Every error shows as a box in the rendered document, so an author can't miss it (#2825).
 
 Implementation: **done by #2726** (PR 51b, closing #2675, #164): `w0187` retired, a module's
 undeclared attribute `e0004`, the new `doenet-w0217` for an attribute its mode doesn't read,

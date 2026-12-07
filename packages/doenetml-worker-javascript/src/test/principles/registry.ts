@@ -70,6 +70,7 @@ export const principles = {
     "DIAG-5": { tier: 2, family: "DIAG", doc: "diagnostics.md", statement: "an error does not stop the rest of the document" },
     "DIAG-6": { tier: 2, family: "DIAG", doc: "diagnostics.md", statement: "the diagnostics are the same after a reload" },
     "DIAG-7": { tier: 1, family: "DIAG", doc: "diagnostics.md", statement: "an error is decided at load, from the DoenetML alone" },
+    "DIAG-8": { tier: 1, family: "DIAG", doc: "diagnostics.md", statement: "every error shows as a box in the rendered document" },
     "CTX-1": { tier: 1, family: "CTX", doc: "inherited-attributes.md", statement: "`fixed`: it follows what defines it, and nothing can push a change into it" },
     "CTX-2": { tier: 1, parts: { location: 2 }, family: "CTX", doc: "inherited-attributes.md", statement: "`fixLocation`: it cannot move, by drag or by any other write" },
     "CTX-3": { tier: 1, parts: { write: 2 }, family: "CTX", doc: "inherited-attributes.md", statement: "`draggable=\"false\"`: the reader cannot drag it; other writes still move it" },
